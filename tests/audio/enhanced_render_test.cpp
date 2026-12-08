@@ -293,7 +293,7 @@ void test_pool_and_independence() {
         e.submit(at_us(0), Command::output_ready(true));
         e.submit(at_us(0), Command::output_start());
         i64 t = 1000;
-        for (u16 id : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10}) e.submit(at_us(t += 500), Command::sound_effect(id));   // 6 has no data
+        for (u16 id = 0; id <= 10; ++id) e.submit(at_us(t += 500), Command::sound_effect(id));   // 6 has no data
         render_frames(e, 4800);
         CHECK(e.stats().effects_started == static_cast<u64>(kEffectVoices) && e.stats().effects_stolen == static_cast<u64>(10 - kEffectVoices),
               "pool: started %llu stolen %llu",

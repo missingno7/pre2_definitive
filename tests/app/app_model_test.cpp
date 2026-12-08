@@ -220,11 +220,13 @@ void overlay_model(const std::filesystem::path& dir) {
     OverlayContext ctx;
     Overlay o;
     o.open();
-    check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Fullscreen, "opens on the first row");
+    check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Mode, "opens on the first row");
     o.command(UiCommand::Up, store.active(), ctx);
     check(o.selected() == SettingId::PixelAspect, "up wraps");
     o.command(UiCommand::NextTab, store.active(), ctx);
-    check(o.tab() == OverlayTab::Enhancements && o.selected() == SettingId::Mode, "next tab");
+    check(o.tab() == OverlayTab::Window && o.selected() == SettingId::Fullscreen, "next tab");
+    o.command(UiCommand::PrevTab, store.active(), ctx);
+    check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Mode, "prev tab");
     o.command(UiCommand::Down, store.active(), ctx);
     const UiAction a = o.command(UiCommand::Right, store.active(), ctx);
     check(a.kind == UiAction::Kind::Changed && a.id == SettingId::Aspect && store.active().aspect == Aspect::R16x10, "edit aspect");
@@ -243,10 +245,9 @@ void overlay_model(const std::filesystem::path& dir) {
     check(!row_unavailable(SettingId::Volume, store.active(), ctx).empty(), "no audio reason");
     // Controls: information rows are skipped; the pad rows edit the mapping.
     o.command(UiCommand::PrevTab, store.active(), ctx);
-    check(o.tab() == OverlayTab::Display, "prev tab");
+    check(o.tab() == OverlayTab::Controls, "prev tab wraps");
     o.command(UiCommand::PrevTab, store.active(), ctx);
-    o.command(UiCommand::PrevTab, store.active(), ctx);
-    check(o.tab() == OverlayTab::Audio, "prev tab wraps");
+    check(o.tab() == OverlayTab::Audio, "prev tab");
     o.command(UiCommand::NextTab, store.active(), ctx);
     check(o.tab() == OverlayTab::Controls && o.selected() == pad_setting(PadSlot::South), "first editable control row");
     // Drawing and taps: a tap on a row's right side steps forward, outside closes.

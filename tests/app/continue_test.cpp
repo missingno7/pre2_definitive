@@ -43,10 +43,10 @@ struct Run {
     std::unique_ptr<SettingsStore> store;
     ProgressStore progress;
     std::unique_ptr<Host> host;
-    Run(const std::filesystem::path& data, const Progress& start, bool direct = false) {
+    Run(const std::filesystem::path& data, const Progress& start, bool direct = false, const GameConfig& config = program_config()) {
         SessionOptions so;
         if (direct) so.direct_start = Game::DirectStart{0, false};
-        session = std::make_unique<GameSession>(data, GameConfig{}, so);
+        session = std::make_unique<GameSession>(data, config, so);
         store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(true));
         progress.set(start);
         HostOptions ho;
@@ -155,11 +155,12 @@ int main(int argc, char** argv) {
     pick_by_touch(data, 7, false, 7, Progress{7, 9});         // BEGINNER LEVEL 8, the last one
     pick_by_touch(data, 9, true, 9, Progress{7, 9}, true);    // EXPERT LEVEL 10: no code of its own
 
-    // The fallback: the menu's '2' is typed into the first box (no Tab), the macro fills the
-    // boxes with a wrong code, waits for them to clear and types the real code. Opened through
-    // the pause dialog (gamepad Guide) and the keyboard.
+    // The fallback, with the reference configuration (in which the key that opens the code screen
+    // is its first typed key): the menu's '2' is typed into the first box (no Tab), the macro
+    // fills the boxes with a wrong code, waits for them to clear and types the real code. Opened
+    // through the pause dialog (gamepad Guide) and the keyboard.
     {
-        Run r(data, Progress{5, 2});
+        Run r(data, Progress{5, 2}, false, GameConfig{});
         check(r.reach_menu(), "fallback: menu");
         r.host->set_code_macro_tab(false);
         r.host->pad(PadInput::Guide, true);

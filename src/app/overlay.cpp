@@ -13,13 +13,16 @@ constexpr OverlayRow pad(PadSlot s) {
     return {true, static_cast<SettingId>(static_cast<unsigned>(SettingId::PadFirst) + static_cast<unsigned>(s)), ""};
 }
 
+// Display: what the picture shows and how it moves (presentation only; changes apply at once).
 constexpr OverlayRow kDisplay[] = {
-    edit(SettingId::Fullscreen), edit(SettingId::WindowScale),    edit(SettingId::Vsync),       edit(SettingId::FrameCap),
-    edit(SettingId::IntegerScaling), edit(SettingId::Filter), edit(SettingId::PixelAspect),
-};
-constexpr OverlayRow kEnhancements[] = {
     edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::SmoothCamera),
     edit(SettingId::CameraTau),  edit(SettingId::SmoothTransitions), edit(SettingId::Hud),         edit(SettingId::Backdrop),
+    edit(SettingId::PixelAspect),
+};
+// Window: how the picture reaches the screen.
+constexpr OverlayRow kWindow[] = {
+    edit(SettingId::Fullscreen), edit(SettingId::WindowScale), edit(SettingId::Vsync),
+    edit(SettingId::FrameCap),   edit(SettingId::IntegerScaling), edit(SettingId::Filter),
 };
 // The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting that changes
 // the game itself.
@@ -59,7 +62,7 @@ constexpr OverlayRow kControls[] = {
     info("JUMP and BASH on the right"),
 };
 
-constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Enhance", "Gameplay", "Audio", "Controls"};
+constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Window", "Gameplay", "Audio", "Controls"};
 
 // Colours.
 constexpr u32 kDim = argb(0x000000, 150);
@@ -84,7 +87,7 @@ std::string fit(const std::string& s, int max_chars) {
 std::span<const OverlayRow> overlay_rows(OverlayTab tab) {
     switch (tab) {
         case OverlayTab::Display: return kDisplay;
-        case OverlayTab::Enhancements: return kEnhancements;
+        case OverlayTab::Window: return kWindow;
         case OverlayTab::Gameplay: return kGameplay;
         case OverlayTab::Audio: return kAudio;
         default: return kControls;

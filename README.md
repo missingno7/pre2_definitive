@@ -81,7 +81,7 @@ program does not know are kept. On the command line a key is written with `-` fo
 |---|---|---|
 | `mode` | `faithful` (the original picture), `enhanced` (320 wide with the enhancements below), `widescreen` (enhanced and wider) | `faithful` (Android: `widescreen`) |
 | `aspect` | widescreen shape: `16:9`, `16:10`, `21:9`, `window` | `16:9` (Android: `window`) |
-| `interpolate`, `smooth_camera`, `smooth_transitions` | Boolean (smooth camera implies interpolation) | off (Android: on) |
+| `interpolate`, `smooth_camera`, `smooth_transitions`, `smooth_fades` | Boolean: smooth movement between the game's frames; a camera that follows smoothly (implies interpolation); the iris, wipes and map scroll drawn continuously; palette fades blended between the original's steps | off (Android: on) |
 | `camera_tau` | smooth camera lag in seconds, above 0 up to 10 | `0.12` |
 | `hud` | `anchored`, `left`, `centre`, `right`, `none` | `anchored` |
 | `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `black` |
@@ -94,13 +94,37 @@ program does not know are kept. On the command line a key is written with `-` fo
 | `pixel_aspect` | `crt`: 320x200 shown 4:3 as on the original's display; `square`: 16:10 | `crt` |
 | `volume` | 0..100 | `100` |
 | `mute` | Boolean | off |
+| `audio` | `original` (the game's own 8-bit mono mix), `enhanced` (the same music and effects mixed in stereo at the device's quality) | `enhanced` |
+| `music_volume`, `effects_volume` | 0..100, with `enhanced` audio | `100` |
+| `spatial_effects` | Boolean, with `enhanced` audio: effects are placed left or right by where they happen on screen | on |
+| `simulation` | `classic` (the original game), `widescreen` (the game itself plays on the wide view; changes gameplay, see below) | `classic` |
 | `pad_south`, `pad_east`, `pad_west`, `pad_north`, `pad_back`, `pad_start`, `pad_left_stick`, `pad_right_stick`, `pad_left_shoulder`, `pad_right_shoulder`, `pad_left_trigger`, `pad_right_trigger` | `none`, `jump`, `down`, `left`, `right`, `fire`, `enter`, `look`, `pause`, `escape`, `restart` (F1), `give_up` (F2), `sound` (F3) | see Keys |
 
 In widescreen mode the picture is `ceil(200 * aspect / pixel shape / 2) * 2` columns (320..2048,
 pixel shape 1 for `square`, 5/6 for `crt`): with `square` pixels 16:9 is 356 wide, 16:10 is 320
 and 21:9 is 468; with `crt` pixels the displayed shape is the same and the picture is wider
-(16:9: 428). Only the presentation widens: the game always plays on its original 320-column
-screen.
+(16:9: 428). Only the presentation widens: the game still plays on its original 320-column
+screen, and the picture beside it shows what the level holds there (the map, and the pickups,
+platforms and waiting creatures as they stand, [`docs/WIDESCREEN.md`](docs/WIDESCREEN.md)).
+Rooms the original shows as one fixed screen stay 320 wide, centred. The world map and the
+mode and code screens fill the wide picture too.
+
+The smooth settings and the audio settings change only what you see and hear, and can be
+changed during play. With `smooth_fades` each colour of a fade moves evenly between the
+original's own steps and ends when the original's fade ends; palette changes the original does
+at once stay instant.
+
+`audio = enhanced` plays the original's music player note for note (same notes, tempo and song
+changes at the same moments) through a modern mixer: stereo, no 8-bit noise, sound effects
+that overlap and sit where they happen on screen. `audio = original` is the DOS game's mix,
+exactly. Either way the game itself is not affected.
+
+`simulation = widescreen` is the one setting that changes the game: with `mode = widescreen`
+the game's own view is as wide as the picture (up to 640 columns), so creatures wake, move and
+fight across all of it. It takes effect at the next level start; demos, menus, the level exit
+and game over stay classic, and so do the rooms and the two levels that are one screen wide.
+Passwords and progress are the same in both. `classic` is the default and is the original
+game. Details and what is not established: [`docs/WIDESCREEN_SIMULATION.md`](docs/WIDESCREEN_SIMULATION.md).
 
 ## Keys
 
@@ -119,7 +143,8 @@ The game reads the PC keyboard as the original did; the keys below are from the 
 | Fullscreen | Alt+Enter, F11 (F11 is left to the game with `--f11-fire`) |
 | Settings overlay | F10 (the game is paused while it is open) |
 
-In the settings overlay: Up/Down select a row, Left/Right (or Enter) change it, Tab and
+The settings overlay has the tabs Display (picture shape and the smooth settings), Window,
+Gameplay (the simulation), Audio and Controls. Up/Down select a row, Left/Right (or Enter) change it, Tab and
 Shift+Tab (or Page Up/Down) change the tab, Esc or F10 close it; the mouse clicks rows and tabs.
 
 Gamepads (plugged in at any time): D-pad and left stick move; by default A (south) jumps; B, X
@@ -134,9 +159,7 @@ a game, a stick appears where the thumb touches the left half and moves left, ri
 (up only while BASH is held, so walking up a slope never jumps); JUMP and BASH (fire) are the
 round buttons on the right. On the other screens a tap is fire and, on the mode screen, a
 vertical swipe is up or down. The main menu shows a PASSWORD button (the menu's key 2) and the
-code screen a keypad of the sixteen characters a code is made of; as in the original, the key
-that opened the code screen is typed as the first character, so the first attempt reads as a
-wrong code and the boxes clear. Beside it, CONTINUE opens a level select: two columns,
+code screen a keypad of the sixteen characters a code is made of. Beside it, CONTINUE opens a level select: two columns,
 BEGINNER and EXPERT, of the levels, where a level is unlocked once you have reached it in that
 mode. Beginner has eight levels and Expert ten: as in the original, a Beginner game ends at the
 castle picture after its eighth level, and only an Expert game goes on to levels 9 and 10.
@@ -195,6 +218,9 @@ three seconds of the real game through the whole program and exits 0 on success.
 
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers, build, the state, timing
 * [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md): every known difference from the original
+* [`docs/WIDESCREEN.md`](docs/WIDESCREEN.md): what the widescreen picture shows beside the original screen
+* [`docs/WIDESCREEN_SIMULATION.md`](docs/WIDESCREEN_SIMULATION.md): the optional widescreen simulation
+* [`src/audio/README.md`](src/audio/README.md): the two audio engines and how the original's music player differs from a standard one
 * [`docs/PROVENANCE.md`](docs/PROVENANCE.md): where the logic and the data tables come from
 * [`docs/VERIFICATION.md`](docs/VERIFICATION.md): how the engine is checked against the reference
 * [`docs/BUILDING.md`](docs/BUILDING.md): build notes, options, dependencies

@@ -422,11 +422,13 @@ void Host::record_progress() {
 
 // ---- the code macro -----------------------------------------------------------------------------
 //
-// The menu reads key 2 from the held-key table and opens ENTER CODE. The code screen types the
-// last keyboard byte on its first frame, which is still key 2's make code ('2'), unless a later
-// byte replaced it: Tab, pressed at the same instant, is such a byte and is "not a code key", so
-// the boxes start empty. Break codes (bit 7) are ignored by the screen. A wrong code is shown
-// for 8Ch frames, then the boxes clear.
+// The menu reads key 2 from the held-key table and opens ENTER CODE. With the program's
+// configuration (GameConfig::load_outlasts_key) the screen starts with empty boxes. Without it
+// the code screen types the last keyboard byte on its first frame, which is still key 2's make
+// code ('2'), unless a later byte replaced it: Tab, pressed at the same instant, is such a byte
+// and is "not a code key". The macro handles both: boxes that are not empty are filled up to a
+// wrong code first. Break codes (bit 7) are ignored by the screen. A wrong code is shown for 8Ch
+// frames, then the boxes clear.
 //
 // Every stage but expert level 10 has a code of its own (index 0..12h). Expert level 10 (index
 // 13h) is started the only way the original allows without playing there: the three codes DEAD,

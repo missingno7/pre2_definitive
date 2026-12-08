@@ -48,6 +48,14 @@ struct SessionOptions {
 // The picture: 0xFFRRGGBB pixels. pixel_aspect is the presenter's (5:6 for the 200-row pictures,
 // the original's 4:3 display; 1 for the 640x480 intro picture); the display settings may show
 // it otherwise (app/display_layout.hpp). `serial` changes whenever the picture does.
+// The configuration the program plays with: the reference configuration, and the keyboard rule
+// of live play (GameConfig::load_outlasts_key).
+inline GameConfig program_config() {
+    GameConfig c;
+    c.load_outlasts_key = true;
+    return c;
+}
+
 struct FrameView {
     int width = 0;
     int height = 0;

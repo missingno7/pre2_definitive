@@ -39,7 +39,7 @@ struct Run {
     Run(const std::filesystem::path& data, bool touch, bool direct = true) {
         SessionOptions so;
         if (direct) so.direct_start = Game::DirectStart{0, false};
-        session = std::make_unique<GameSession>(data, GameConfig{}, so);
+        session = std::make_unique<GameSession>(data, program_config(), so);
         store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(false));
         HostOptions ho;
         ho.touch = touch;
@@ -84,6 +84,10 @@ int main(int argc, char** argv) {
             b.host->key(Key::F10, true);
             check(b.host->paused() && b.host->overlay().is_open(), "F10 opens the overlay");
             b.host->key(Key::F10, false);
+            // To the Window tab: the keys below then act on its first row (fullscreen), which
+            // does not change the picture.
+            b.host->key(Key::Tab, true);
+            b.host->key(Key::Tab, false);
             b.host->key(Key::Right, false);
             b.host->key(Key::Space, true);
             b.host->key(Key::Space, false);
@@ -199,9 +203,8 @@ int main(int argc, char** argv) {
         press(0xA);
         press(6);
         const auto& box = c.session->game().scene().screen.ring.code_box;
-        // The menu's "2" is still the last key on the code screen's first frame and is typed
-        // as the first character, as in the original.
-        const bool typed = box[0] == '2' && box[1] == 'A' && box[2] == '6' && box[3] == '[';
+        // The menu's "2" is not typed (GameConfig::load_outlasts_key): the boxes start empty.
+        const bool typed = box[0] == 'A' && box[1] == '6' && box[2] == '[' && box[3] == '[';
         check(typed, "the keypad types into the boxes");
         if (!typed) std::printf("  boxes: %c%c%c%c\n", box[0], box[1], box[2], box[3]);
         check(c.host->touch_code_entry(), "still on the code screen");

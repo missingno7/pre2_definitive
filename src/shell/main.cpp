@@ -29,6 +29,7 @@
 #include "platform/entry.hpp"
 #include "platform/platform.hpp"
 #include "platform/user_folders.hpp"
+#include "render/regions.hpp"
 #include "pre2_build_info.hpp"
 #include "shell/app_loop.hpp"
 #include "shell/options.hpp"
@@ -354,6 +355,56 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
     }
 }
 
+// ---- a diagnostic ------------------------------------------------------------------------------
+
+// A play field that stays black for a second while the game shows a level with a picture is
+// written to the log once, with the state that decides the picture (level, camera, region,
+// widths). Such a picture was reported from play and could not be reproduced; this is the
+// evidence for the next time. It reads the scene and the presented frame only.
+class BlackWatch {
+public:
+    void look(const Scene& scene, const app::FrameView& f, LogicalTime now, bool paused) {
+        const bool level_picture = !paused && scene.kind == SceneKind::Gameplay && scene.game.surface == Surface::World && !scene.blank &&
+                                   scene.transition.kind == TransitionKind::None && f.width > 0 && f.height > 0;
+        if (!level_picture || !black(f)) {
+            since_set_ = false;
+            reported_ = false;
+            return;
+        }
+        if (!since_set_) {
+            since_ = now;
+            since_set_ = true;
+        }
+        if (reported_ || now - since_ < LogicalDuration::from_ns(1'000'000'000)) return;
+        reported_ = true;
+        const GameplayScene& g = scene.game;
+        const render::PresentWindow w = render::present_window(scene, g.camera_x - (f.width - 320) / 2.0, g.camera_y, f.width, kViewHeight);
+        int lit = 0;
+        for (const assets::Rgb6& c : scene.palette) lit += (c.r | c.g | c.b) != 0;
+        platform::print_err("diagnostic: the play field has been black for a second at %.3f s: level %u, camera %d,%d, view width %d, "
+                            "room %d, level flags %u, %zu sprites, %d palette entries lit; picture %dx%d, region %u bounds x %d..%d "
+                            "y %d..%d, window at %.1f,%.1f, visible x %d..%d y %d..%d\n",
+                            now.seconds(), static_cast<unsigned>(scene.level), g.camera_x, g.camera_y, static_cast<int>(g.view_width),
+                            g.room ? 1 : 0, static_cast<unsigned>(g.level_flags), g.sprites.size(), lit, f.width, f.height,
+                            static_cast<unsigned>(w.region.id), w.region.bounds.x0, w.region.bounds.x1, w.region.bounds.y0,
+                            w.region.bounds.y1, w.x, w.y, w.visible.x0, w.visible.x1, w.visible.y0, w.visible.y1);
+    }
+
+private:
+    // Every fourth pixel of every fourth play-field row is literal black.
+    static bool black(const app::FrameView& f) {
+        const int rows = std::min(f.height, kViewHeight);
+        for (int y = 0; y < rows; y += 4)
+            for (int x = 0; x < f.width; x += 4)
+                if ((f.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(f.width) + static_cast<std::size_t>(x)] & 0x00FFFFFFu) != 0) return false;
+        return true;
+    }
+
+    LogicalTime since_{};
+    bool since_set_ = false;
+    bool reported_ = false;
+};
+
 // ---- the program --------------------------------------------------------------------------------
 
 #if defined(__ANDROID__)
@@ -415,9 +466,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     so.wide_simulation_width = static_cast<u16>(app::simulation_width(s0, cfg.window_width, cfg.window_height));
     std::unique_ptr<app::GameSession> session;
     try {
-        GameConfig game_config;
-        game_config.load_outlasts_key = true;   // live keyboard (game/config.hpp)
-        session = std::make_unique<app::GameSession>(data.dir, game_config, so);
+        session = std::make_unique<app::GameSession>(data.dir, app::program_config(), so);
     } catch (const assets::AssetError& e) {
         const std::string msg = std::string("Prehistorik 2: the game data is missing or invalid.\n  ") + e.what() +
                                 "\n  folder searched: " + data.dir.string() +
@@ -463,6 +512,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     std::vector<Window> windows;
     platform::VideoFrame last_presented;
     platform::UiLayer last_ui;
+    BlackWatch black_watch;
     bool audio_paused = false;
     bool mouse_down = false;
     constexpr u64 kMouseFinger = ~u64{0};
@@ -542,6 +592,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     hooks.frame = [&] {
         const app::FrameView& f = host.frame();
         last_presented = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect};
+        black_watch.look(session->game().scene(), f, session->game().now(), host.paused());
         return last_presented;
     };
     hooks.ui = [&] {
