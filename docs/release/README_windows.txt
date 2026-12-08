@@ -13,14 +13,14 @@ Getting started
 ---------------
 1. Unpack this folder anywhere (it needs no installation).
 2. Copy the original game files into the "gamedata" folder next to
-   pre2.exe. gamedata\PUT_GAME_FILES_HERE.txt lists the file names.
-3. Start pre2.exe.
+   pre2_definitive.exe. gamedata\PUT_GAME_FILES_HERE.txt lists the file names.
+3. Start pre2_definitive.exe.
 
-Or the other way round: copy pre2.exe and SDL3.dll into the folder where
-your Prehistorik 2 already is (and leave out the "gamedata" folder); the
-program then reads the game files beside it. The original program there is
-also called PRE2.EXE: rename it, or this one, first, so that neither is
-replaced. This program can have any name.
+Or the other way round: copy pre2_definitive.exe and SDL3.dll into the folder
+where your Prehistorik 2 already is; the program then reads the game files
+beside it. You can also copy everything in this folder there: no file in it has
+the name of a file of the original game, and the original program, PRE2.EXE,
+stays as it is.
 
 Your copy is only read, never changed. If the game files are missing or
 damaged the program says which ones and where it looked.
@@ -45,7 +45,7 @@ Back leaves.
 
 Options
 -------
-Start pre2.exe from a command prompt with:
+Start pre2_definitive.exe from a command prompt with:
   --data DIR           folder with the original game files
   --fullscreen         start fullscreen
   --f11-fire           F11 is a game key, not the fullscreen toggle
@@ -67,6 +67,6 @@ is also searched for the game files, after the one next to the program.
 
 Notices
 -------
-THIRD_PARTY.md and the licenses folder list the libraries in this package
-(SDL3, zlib licence). The licence of Prehistorik 2 Definitive itself has not
+The pre2_definitive_licenses folder (THIRD_PARTY.md and the licence texts)
+lists the libraries in this package (SDL3, zlib licence). The licence of Prehistorik 2 Definitive itself has not
 been chosen yet.

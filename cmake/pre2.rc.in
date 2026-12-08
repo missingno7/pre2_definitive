@@ -1,4 +1,4 @@
-// Windows resources of pre2.exe (generated from cmake/pre2.rc.in by CMake).
+// Windows resources of pre2_definitive.exe (generated from cmake/pre2.rc.in by CMake).
 #include <winver.h>
 
 @PRE2_RC_ICON@
@@ -17,8 +17,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Prehistorik 2 Definitive\0"
             VALUE "FileVersion", "@PRE2_RC_VERSION@\0"
-            VALUE "InternalName", "pre2\0"
-            VALUE "OriginalFilename", "pre2.exe\0"
+            VALUE "InternalName", "pre2_definitive\0"
+            VALUE "OriginalFilename", "pre2_definitive.exe\0"
             VALUE "ProductName", "Prehistorik 2 Definitive\0"
             VALUE "ProductVersion", "@PRE2_RC_VERSION@\0"
         END

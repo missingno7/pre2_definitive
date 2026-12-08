@@ -37,7 +37,7 @@ The SDL3 CMake package is searched in this order:
 2. the environment variable `PRE2_SDL3_DIR`, with the same meaning (convenient in a shell profile)
 3. CMake's normal package search: `-DCMAKE_PREFIX_PATH=<prefix>`, or the system's installation.
 
-The program links SDL3 dynamically: `SDL3.dll` is copied beside `pre2.exe` after the build
+The program links SDL3 dynamically: `SDL3.dll` is copied beside `pre2_definitive.exe` after the build
 (Windows), and the install step and the packaging scripts put it in the package. SDL3 releases
 publish MinGW and MSVC development archives for Windows; for MinGW use the
 `x86_64-w64-mingw32` folder of the `-mingw` archive, for MSVC the `cmake` folder of the `-VC`
@@ -81,7 +81,7 @@ Android: `android/README.md`.
 `ctest --test-dir build --output-on-failure` (`-C Release` with a multi-configuration generator).
 Tests that need the game files take them from `PRE2_GAME_DATA`: either they are not registered
 when it is empty or they report "skipped" (exit code 77). CI has no game files. The headless
-platform check, `pre2 --platform-selftest`, needs no game files and may be run with
+platform check, `pre2_definitive --platform-selftest`, needs no game files and may be run with
 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` on a machine without a display.
 
 ## Install and release packages
@@ -89,9 +89,10 @@ platform check, `pre2 --platform-selftest`, needs no game files and may be run w
 `cmake --install <build> --prefix <dir>` installs into `<dir>`:
 
 ```
-pre2(.exe)  SDL3.dll (Windows)  README.txt  THIRD_PARTY.md
-gamedata/PUT_GAME_FILES_HERE.txt        (no game file, ever)
-licenses/SDL3.txt                       (when SDL's licence text is next to the SDL3 package)
+pre2_definitive(.exe)  SDL3.dll (Windows)  pre2_definitive.txt
+gamedata/PUT_GAME_FILES_HERE.txt              (no game file, ever)
+pre2_definitive_licenses/THIRD_PARTY.md
+pre2_definitive_licenses/SDL3.txt             (when SDL's licence text is next to the SDL3 package)
 ```
 
 `tools/package_release.sh` (Git Bash with MinGW, Python 3) makes
@@ -119,5 +120,5 @@ the build is not in a git checkout.
 
 ## Windows resources and the icon
 
-`pre2.exe` carries version information (`cmake/pre2.rc.in`). If `cmake/pre2.ico` exists it
+`pre2_definitive.exe` carries version information (`cmake/pre2.rc.in`). If `cmake/pre2.ico` exists it
 becomes the executable's icon; there is no icon yet.

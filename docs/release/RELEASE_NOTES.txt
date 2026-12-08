@@ -9,8 +9,8 @@ Packages
   Prehistorik2Definitive-@VERSION@-linux-x86_64.tar.gz  Linux, x86-64
   SHA256SUMS.txt
 
-Unpack, copy the game files into the gamedata folder, start pre2 (pre2.exe).
-Options and keys are in README.txt. Where this program differs from the DOS
+Unpack, copy the game files into the gamedata folder, start pre2_definitive
+(pre2_definitive.exe on Windows). Options and keys are in pre2_definitive.txt. Where this program differs from the DOS
 game is listed in docs/DEVIATIONS.md of the source repository.
 
 Known limits

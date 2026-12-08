@@ -7,7 +7,8 @@
 # build/package-linux/, installed (cmake --install) into
 # dist/Prehistorik2Definitive-<version>-linux-x86_64/ and packed beside it.
 # The package holds the program, libSDL3.so.0 beside it (found through
-# $ORIGIN), the player's README, the notices, the SDL licence text and an
+# $ORIGIN), the player's README (pre2_definitive.txt), the notices
+# (pre2_definitive_licenses/), the SDL licence text and an
 # empty gamedata/ folder with PUT_GAME_FILES_HERE.txt. It never contains game
 # data: the script compares the staged files with the list below and stops on
 # anything else.
@@ -34,12 +35,12 @@ system_sdl=0
 
 # The only files a package may hold (paths relative to its folder).
 allowed=(
-    "pre2"
+    "pre2_definitive"
     "libSDL3.so.0"
-    "README.txt"
-    "THIRD_PARTY.md"
+    "pre2_definitive.txt"
+    "pre2_definitive_licenses/THIRD_PARTY.md"
     "gamedata/PUT_GAME_FILES_HERE.txt"
-    "licenses/SDL3.txt"
+    "pre2_definitive_licenses/SDL3.txt"
 )
 
 sdl_args=()
@@ -89,15 +90,15 @@ mkdir -p "$out"
 cmake --install "$build" --prefix "$stage" > /dev/null
 
 # SDL beside the program.
-sdl_lib="$(ldd "$stage/pre2" | sed -n 's/^\s*libSDL3\.so\.0 => \(\S*\).*/\1/p')"
+sdl_lib="$(ldd "$stage/pre2_definitive" | sed -n 's/^\s*libSDL3\.so\.0 => \(\S*\).*/\1/p')"
 [ -n "$sdl_lib" ] || { echo "error: the program does not use libSDL3.so.0" >&2; exit 1; }
 cp -L "$sdl_lib" "$stage/libSDL3.so.0"
 if [ -z "$sdl_licence" ]; then
     sdl_licence="$(ls /usr/share/doc/libsdl3-0*/copyright 2> /dev/null | head -1 || true)"
 fi
 [ -f "$sdl_licence" ] || { echo "error: SDL's licence text was not found" >&2; exit 1; }
-mkdir -p "$stage/licenses"
-cp "$sdl_licence" "$stage/licenses/SDL3.txt"
+mkdir -p "$stage/pre2_definitive_licenses"
+cp "$sdl_licence" "$stage/pre2_definitive_licenses/SDL3.txt"
 
 # Nothing but what is listed (no game data can slip in).
 actual="$(cd "$stage" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
@@ -116,7 +117,7 @@ fi
 # Every library the program needs is in the package, or is the C library or
 # a driver-provided one.
 missing=0
-for f in "$stage/pre2"; do
+for f in "$stage/pre2_definitive"; do
     while read -r lib; do
         case "$lib" in
             libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|librt.so.1|ld-linux-x86-64.so.2|libgcc_s.so.1) continue ;;
@@ -128,7 +129,7 @@ for f in "$stage/pre2"; do
     done < <(objdump -p "$f" | sed -n 's/^\s*NEEDED\s*//p')
 done
 [ "$missing" = 0 ] || exit 1
-objdump -p "$stage/pre2" | grep -E 'R(UN)?PATH +\$ORIGIN *$' > /dev/null || {
+objdump -p "$stage/pre2_definitive" | grep -E 'R(UN)?PATH +\$ORIGIN *$' > /dev/null || {
     echo "error: the program does not look for its libraries beside itself" >&2
     exit 1
 }

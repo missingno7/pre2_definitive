@@ -26,8 +26,8 @@ The program looks for the folder in this order and uses the first that applies:
 2. the environment variable `PRE2_GAME_DATA`
 3. `gamedata/` next to the executable
 4. the executable's own folder, when the game files lie in it (the program dropped into the
-   folder of the original game; on Windows mind the original `PRE2.EXE`, which has the same
-   name: rename one of the two, this program can have any name)
+   folder of the original game: the program is `pre2_definitive.exe`, so it sits beside the
+   original `PRE2.EXE` without replacing it)
 5. `gamedata/` in the user data folder (below)
 6. Android only: `gamedata/` in the app's external storage folder (`android/README.md`)
 
@@ -43,7 +43,7 @@ on Windows, `~/.local/share/Prehistorik2Definitive/Prehistorik2` on Linux,
 ## Run
 
 ```
-pre2 [options]
+pre2_definitive [options]
   --data DIR           the folder with the original game files
   --fullscreen         start fullscreen (Alt+Enter or F11 toggles)
   --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle
@@ -69,7 +69,7 @@ pre2 [options]
   --help, -h           print this list
 ```
 
-(`pre2 --help` prints the authoritative list; `src/shell/options.cpp`.)
+(`pre2_definitive --help` prints the authoritative list; `src/shell/options.cpp`.)
 
 Settings live in `settings.json` in the user data folder and are changed in the game with F10
 (below). Precedence is defaults < file < command line; command-line values apply to that run
@@ -161,21 +161,21 @@ Windows (MinGW-w64, from a shell with GCC, CMake and Ninja on the path):
 ```
 cmake -S . -B build -G Ninja -DSDL3_DIR=<SDL3 folder>/lib/cmake/SDL3
 cmake --build build
-build/src/shell/pre2.exe --data <folder with the game files>
+build/src/shell/pre2_definitive.exe --data <folder with the game files>
 ```
 
 Windows (MSVC): `cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DSDL3_DIR=<...>` then
-`cmake --build build --config Release`; the program is `build\src\shell\Release\pre2.exe`.
+`cmake --build build --config Release`; the program is `build\src\shell\Release\pre2_definitive.exe`.
 
 Linux: install SDL3 development files (or build SDL3 and set `CMAKE_PREFIX_PATH`), then
-`cmake -S . -B build -G Ninja && cmake --build build && build/src/shell/pre2`.
+`cmake -S . -B build -G Ninja && cmake --build build && build/src/shell/pre2_definitive`.
 
 macOS: `brew install sdl3 ninja`, then as on Linux.
 
 Without SDL3, build the engine and the tests only with `-DPRE2_BUILD_APP=OFF`.
 
 `cmake --install build --prefix <dir>` produces a runnable folder (program, `SDL3.dll` on
-Windows, README, notices, an empty `gamedata/`). `tools/package_release.sh` (Windows ZIP) and
+Windows, `pre2_definitive.txt`, `pre2_definitive_licenses/`, an empty `gamedata/`). `tools/package_release.sh` (Windows ZIP) and
 `tools/package_linux.sh` (tar.gz) make the release packages into `dist/`; both stage only a fixed
 list of files and stop on anything else. Android: [`android/README.md`](android/README.md).
 
@@ -188,7 +188,7 @@ ctest --test-dir build --output-on-failure
 ```
 
 Tests that need the original files are skipped (or not registered) when `PRE2_GAME_DATA` is
-empty, as on CI, so a plain checkout builds and tests without them. `pre2 --selftest 3` plays
+empty, as on CI, so a plain checkout builds and tests without them. `pre2_definitive --selftest 3` plays
 three seconds of the real game through the whole program and exits 0 on success.
 
 ## Documentation

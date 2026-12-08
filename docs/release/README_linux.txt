@@ -14,7 +14,7 @@ Getting started
 1. Unpack this folder anywhere (it needs no installation).
 2. Copy the original game files into the "gamedata" folder next to
    the program. gamedata/PUT_GAME_FILES_HERE.txt lists the file names.
-3. Start ./pre2 from this folder.
+3. Start ./pre2_definitive from this folder.
 
 Or the other way round: copy the program (and libSDL3.so.0, if this folder
 has one) into the folder where your Prehistorik 2 already is, without the
@@ -43,7 +43,7 @@ Back leaves.
 
 Options
 -------
-Start ./pre2 from a terminal with:
+Start ./pre2_definitive from a terminal with:
   --data DIR           folder with the original game files
   --fullscreen         start fullscreen
   --f11-fire           F11 is a game key, not the fullscreen toggle
@@ -58,7 +58,7 @@ The environment variable PRE2_GAME_DATA also names the game folder.
 Where things are kept
 ---------------------
 A log (pre2.log, and pre2.old.log for the run before) is written to
-  %APPDATA%/Prehistorik2Definitive/Prehistorik2
+  ~/.local/share/Prehistorik2Definitive/Prehistorik2
 It is the first thing to send with a bug report. A "gamedata" folder there
 is also searched for the game files, after the one next to the program.
 
@@ -73,6 +73,6 @@ needs no installation.
 
 Notices
 -------
-THIRD_PARTY.md and the licenses folder list the libraries in this package
-(SDL3, zlib licence). The licence of Prehistorik 2 Definitive itself has not
+The pre2_definitive_licenses folder (THIRD_PARTY.md and the licence texts)
+lists the libraries in this package (SDL3, zlib licence). The licence of Prehistorik 2 Definitive itself has not
 been chosen yet.

@@ -6,8 +6,8 @@
 # A clean Release build of the program alone (no tools, no tests) in
 # build/package-release/, installed (cmake --install) into
 # dist/Prehistorik2Definitive-<version>-windows-x64/ and zipped beside it.
-# The package holds the program, SDL3.dll, the player's README, the notices,
-# the SDL licence text and an empty gamedata/ folder with
+# The package holds the program, SDL3.dll, the player's README (pre2_definitive.txt),
+# the notices (pre2_definitive_licenses/), the SDL licence text and an empty gamedata/ folder with
 # PUT_GAME_FILES_HERE.txt. It never contains game data: the script compares
 # the staged files with the list below and stops on anything else.
 #
@@ -31,12 +31,12 @@ py="$(command -v python3 || command -v python || true)"
 
 # The only files a package may hold (paths relative to its folder).
 allowed=(
-    "pre2.exe"
+    "pre2_definitive.exe"
     "SDL3.dll"
-    "README.txt"
-    "THIRD_PARTY.md"
+    "pre2_definitive.txt"
+    "pre2_definitive_licenses/THIRD_PARTY.md"
     "gamedata/PUT_GAME_FILES_HERE.txt"
-    "licenses/SDL3.txt"
+    "pre2_definitive_licenses/SDL3.txt"
 )
 # DLLs the program may import besides the ones in the package.
 system_dlls='^(kernel32|user32|gdi32|msvcrt|advapi32|shell32|ole32|oleaut32|imm32|winmm|version|setupapi|cfgmgr32|ws2_32|shlwapi|comdlg32|ntdll|bcrypt|crypt32|dwmapi|uxtheme|hid|dinput8|xinput1_4|d3d9|d3d11|dxgi|api-ms-win-.*)\.dll$'
@@ -79,7 +79,7 @@ fi
 
 # Every DLL the program imports is in the package or part of Windows.
 missing=0
-for f in "$stage/pre2.exe" "$stage/SDL3.dll"; do
+for f in "$stage/pre2_definitive.exe" "$stage/SDL3.dll"; do
     while read -r dll; do
         lower="$(echo "$dll" | tr 'A-Z' 'a-z')"
         if echo "$lower" | grep -qE "$system_dlls"; then continue; fi

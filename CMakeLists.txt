@@ -126,13 +126,16 @@ if(TARGET pre2 AND NOT ANDROID)
     else()
         set(PRE2_README_SOURCE "${PRE2_RELEASE_DOCS}/README_linux.txt")
     endif()
-    configure_file("${PRE2_README_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/generated/README.txt" @ONLY)
+    # Names that cannot clash with the original game's files when the folder is unpacked into it.
+    configure_file("${PRE2_README_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/generated/pre2_definitive.txt" @ONLY)
 
     install(TARGETS pre2 RUNTIME DESTINATION .)
     install(FILES
-        "${CMAKE_CURRENT_BINARY_DIR}/generated/README.txt"
-        "${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY.md"
+        "${CMAKE_CURRENT_BINARY_DIR}/generated/pre2_definitive.txt"
         DESTINATION .)
+    install(FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY.md"
+        DESTINATION pre2_definitive_licenses)
     install(FILES "${PRE2_RELEASE_DOCS}/PUT_GAME_FILES_HERE.txt" DESTINATION gamedata)
 
     # SDL3 runtime library and its licence (the zlib licence asks for the notice).
@@ -148,7 +151,7 @@ if(TARGET pre2 AND NOT ANDROID)
         foreach(_lic "${_pre2_sdl_prefix}/share/licenses/SDL3/LICENSE.txt"
                      "${SDL3_DIR}/../../../LICENSE.txt")
             if(EXISTS "${_lic}")
-                install(FILES "${_lic}" DESTINATION licenses RENAME SDL3.txt)
+                install(FILES "${_lic}" DESTINATION pre2_definitive_licenses RENAME SDL3.txt)
                 break()
             endif()
         endforeach()
