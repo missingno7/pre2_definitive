@@ -138,6 +138,62 @@ void draw_object(Sim& g, unsigned slot) {
     }
 }
 
+// Widescreen margin sources (pre2_recon 314aa21 native/enh_margin.c, enh_margin_capture):
+// terrain entities the sprite pass did not draw but whose rest position is known for certain,
+// recorded after the regular sprites as margin_only so a wider presentation can show them
+// outside the original 320x176 window. Only a SLEEPING directional entity qualifies: current
+// speed 0, target speed not negative, neither the ridden nor the always flag, i.e. the early
+// return of UpdateTerrainEntities, which leaves the record where the level file put it. Reads
+// only; the 320-wide picture never shows these sprites.
+constexpr u32 kMarginIdBit = 0x80000000u;
+constexpr unsigned kMarginTerrainOrdinal = 70;     // ordinals 0..69 are reserved for the effect sources
+constexpr u16 kMarginSlotBase = 0xF000;
+
+void record_margin_sources(Sim& g) {
+    const GameState& s = g.st;
+    PresentImage& img = composing(g);
+    if (img.game.surface != Surface::World) return;
+    const i32 camera_x = s.camera.camera_col << 4;
+    const i32 camera_y = (s.camera.camera_row << 4) + s.per_life.fine_scroll;
+    for (unsigned i = 0; i < assets::kTerrainEntityCount; ++i) {
+        const assets::TerrainEntity& t = s.live.terrain_entities[i];
+        if (t.sprite == assets::kTerrainFree || t.falling()) continue;
+        const assets::TerrainDirectional& m = std::get<assets::TerrainDirectional>(t.motion);
+        if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & 0xC0) != 0) continue;
+        // Already drawn through a terrain slot of this pass?
+        bool published = false;
+        for (const SceneSprite& sp : img.game.sprites) {
+            if (sp.slot < kSlotTerrain0 || sp.slot >= kSlotTerrain0 + kTerrainDrawSlots) continue;
+            if (s.slots.terrain[sp.slot - kSlotTerrain0].link.index == i) published = true;
+        }
+        if (published) continue;
+        const u16 f = static_cast<u16>(t.sprite & kFrameNumberMask);
+        if (f >= kFrameTableSize || f == kFrameGauge) continue;
+        const tables::FrameMetrics& fm = tables::kFrameMetrics[f];
+        const bool mirror = (t.sprite & kFrameMirror) != 0;
+        const u8 hx = mirror ? b8(fm.width - fm.hot_x) : fm.hot_x;
+        const i32 x = s16(t.x);
+        const i32 y = s16(w16(t.y - 2));
+        const i32 sx = x - static_cast<i8>(hx) - camera_x;
+        const i32 sy = y + static_cast<i8>(fm.hot_y) + s16(s.per_life.shake_rows) - camera_y - fm.height;
+        // Entirely inside the original window: the pass would have drawn it if the game meant to.
+        if (sx >= 0 && sx + fm.width <= kViewWidth && sy >= 0 && sy + fm.height <= kViewHeight) continue;
+        SceneSprite sp;
+        sp.slot = static_cast<u16>(kMarginSlotBase + kMarginTerrainOrdinal + i);
+        sp.gen = s.present.level_epoch;
+        sp.id = kMarginIdBit | (kMarginTerrainOrdinal + i);
+        sp.frame = f;
+        sp.mirror = mirror;
+        sp.pass = (t.sprite & kFrameFlash) ? SpritePass::Flash : SpritePass::Normal;
+        sp.margin_only = true;
+        sp.world_x = static_cast<i16>(x);
+        sp.world_y = static_cast<i16>(y);
+        sp.screen_x = static_cast<i16>(sx);
+        sp.screen_y = static_cast<i16>(sy);
+        if (!img.game.sprites.push_back(sp)) return;   // presentation extra: dropped when the list is full
+    }
+}
+
 }  // namespace
 
 // StepRandomSeed (cs:26CF).
@@ -159,6 +215,7 @@ void draw_sprite_objects(Sim& g) {
     for (unsigned slot = kSlotCount; slot-- > 0;) {
         if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
     }
+    if (img.transition.kind != TransitionKind::Iris) record_margin_sources(g);
 }
 
 void bump_slot_generation(Sim& g, unsigned slot) {

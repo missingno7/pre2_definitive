@@ -66,9 +66,18 @@ void Game::run_machine() {
         Sim g = sim();
         const Pace pace = step_program(g, hooks);
         drain_audio();
+        collect_scene();
         if (pace == Pace::Done) unreachable_quirk("the program returned (step_program Pace::Done)");
         sched_.begin_wait(pace);
     }
+}
+
+void Game::collect_scene() {
+    if (out_.scene_serial == scene_seen_) return;
+    scene_seen_ = out_.scene_serial;
+    if (!options_.collect_scenes) return;
+    if (!scenes_out_.empty() && scenes_out_.back().at == sched_.now) scenes_out_.back().scene = out_.scene;
+    else scenes_out_.push_back(ScenePublication{sched_.now, out_.scene});
 }
 
 void Game::drain_audio() {
@@ -134,6 +143,12 @@ void Game::key_event(Key key, bool down) {
 void Game::debug_keyboard_byte(u8 code) {
     Sim g = sim();
     if (keyboard_byte(g, code).quit) quit_requested_ = true;
+}
+
+std::vector<ScenePublication> Game::take_scenes() {
+    std::vector<ScenePublication> scenes;
+    scenes.swap(scenes_out_);
+    return scenes;
 }
 
 std::vector<AudioBlock> Game::take_audio() {

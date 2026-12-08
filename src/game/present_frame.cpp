@@ -47,6 +47,7 @@ void start_cleared_image(PresentImage& img) {
 void publish_gameplay_scene(Sim& g) {
     const GameState& s = g.st;
     Scene& sc = g.out.scene;
+    ++g.out.scene_serial;
     sc.kind = SceneKind::Gameplay;
     sc.sim_frame = s.present.sim_frame;
     sc.sim_step = s.present.sim_step;

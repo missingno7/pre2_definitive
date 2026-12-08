@@ -175,6 +175,7 @@ u16 fade_in_result(const Sim& g) {
 void publish_screen(Sim& g) {
     const FrontendState& f = g.st.frontend;
     Scene& s = g.out.scene;
+    ++g.out.scene_serial;
     s.kind = SceneKind::Screen;
     s.screen = f.display;
     s.palette = g.st.video.dac;
@@ -199,6 +200,7 @@ void publish_palette(Sim& g) {
         return;
     }
     g.out.scene.palette = g.st.video.dac;
+    ++g.out.scene_serial;
 }
 
 void set_dac_block_0_15(Sim& g, const tables::Rgb6* block) {

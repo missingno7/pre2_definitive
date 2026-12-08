@@ -37,6 +37,12 @@
 
 namespace pre2 {
 
+// A picture with the logical instant at which the program published it.
+struct ScenePublication {
+    LogicalTime at{};
+    Scene scene{};
+};
+
 // One PCM block of the faithful output with its logical start time.
 struct AudioBlock {
     LogicalTime start{};
@@ -59,6 +65,9 @@ public:
         // Verification and tooling: every audio command, in program order, when the runtime
         // hands it to the engine (with an observer, before each observation point).
         std::function<void(const AudioCommand&)> audio_observer;
+        // Presentation: keep every publication for take_scenes() (the last one of each instant).
+        // Off by default: a caller that only reads scene() needs no history.
+        bool collect_scenes = false;
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -85,11 +94,16 @@ public:
     bool quit_requested() const { return quit_requested_; }
     // The PCM blocks produced since the last call, in time order.
     std::vector<AudioBlock> take_audio();
+    // Options::collect_scenes: the publications since the last call, in time order. A picture
+    // is published when the program puts it on screen (page flip, transition step, HUD copy,
+    // palette change); several publications of one instant give one entry, the last.
+    std::vector<ScenePublication> take_scenes();
 
 private:
     Sim sim();
     void run_machine();
     void drain_audio();
+    void collect_scene();
     void on_clock_event(Scheduler::Event event, LogicalTime at);
     static void notify(void* context, const FlowEvent& event);
 
@@ -103,6 +117,8 @@ private:
     Scheduler sched_;
     audio::Engine engine_;
     std::vector<AudioBlock> audio_out_;
+    std::vector<ScenePublication> scenes_out_;
+    u64 scene_seen_ = 0;               // StepOutput::scene_serial at the last collect_scene
     bool quit_requested_ = false;
 };
 

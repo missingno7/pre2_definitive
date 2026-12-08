@@ -49,6 +49,8 @@ struct AudioCommand {
 struct StepOutput {
     std::vector<AudioCommand> audio;   // appended in program order; drained by the runtime
     Scene scene;                       // the newest presentation output
+    u64 scene_serial = 0;              // incremented by every publication (publish_gameplay_scene,
+                                       // the screens' publish_screen / publish_palette)
 };
 
 }  // namespace pre2
