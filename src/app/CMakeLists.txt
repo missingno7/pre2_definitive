@@ -1,11 +1,14 @@
 # pre2-app: the playable session (game + presenter + audio output stage), the settings, the
-# overlay and pause dialog, the touch-control models and the host that routes input. No SDL.
+# overlay and pause dialog, the level select and its progress file, the touch-control models and
+# the host that routes input. No SDL.
 add_library(pre2-app STATIC
     audio_pipe.cpp
     display_layout.cpp
     game_session.cpp
     host.cpp
+    level_select.cpp
     overlay.cpp
+    progress.cpp
     settings.cpp
     touch_controls.cpp
     ui_canvas.cpp

@@ -366,6 +366,9 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         }
     }
     if (!settings_path.empty()) std::printf("settings: %s\n", settings_path.string().c_str());
+    // The level select's progress lives beside the settings file (in memory with --no-settings-file).
+    app::ProgressStore progress(settings_path.empty() ? std::filesystem::path{} : settings_path.parent_path() / "progress.json");
+    progress.load();
     const app::Settings& s0 = store.active();
 
     platform::PlatformConfig cfg;
@@ -414,7 +417,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     ho.windowed = !kTouchDevice;
     ho.audio_available = p->audio().available();
     ho.vsync_supported = !s0.vsync || p->vsync_active();
-    app::Host host(*session, store, ho);
+    ho.direct_start = so.direct_start.has_value();
+    app::Host host(*session, store, ho, &progress);
     {
         int w = 0, h = 0;
         p->window_size(w, h);
@@ -496,6 +500,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         if (selftest && !o.selftest_menu.empty()) {
             if (menu_frames < 0 && session->game().now() >= selftest_end) {
                 if (o.selftest_menu == "overlay") host.open_overlay();
+                else if (o.selftest_menu == "levels") host.open_level_select();
                 else host.open_pause();
                 menu_frames = 0;
                 menu_opened_at = session->game().now();

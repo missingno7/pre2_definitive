@@ -95,12 +95,14 @@ int code_keypad_hit(const CodeKeypad& k, float x, float y);
 Key code_keypad_key(int digit);
 inline constexpr char kCodeKeypadLabels[kCodeKeypadKeys + 1] = "0123456789ABCDEF";
 
-// The PASSWORD button of the menu picture (the menu reads the keys 1 and 2; a tap anywhere is
-// the menu's own Space, which starts a game, so the code screen needs a control of its own).
+// The buttons of the menu picture (the menu reads the keys 1 and 2; a tap anywhere is the menu's
+// own Space, which starts a game, so the code screen needs a control of its own): CONTINUE (the
+// level select) on the left and PASSWORD on the right, the same size, side by side at the bottom.
 struct TouchButtonRect {
     float x = 0, y = 0, w = 0, h = 0;
     bool contains(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
+TouchButtonRect menu_continue_button(float w, float h);
 TouchButtonRect menu_code_button(float w, float h);
 
 // Menu gestures. One finger owns a gesture at a time (the first down).

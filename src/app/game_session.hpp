@@ -87,6 +87,7 @@ public:
 
     bool quit_requested() const { return game_->quit_requested(); }
     const Game& game() const { return *game_; }
+    const GameConfig& config() const { return config_; }
     const SessionStats& stats() const { return stats_; }
     const AudioPipe* audio() const { return audio_ ? &*audio_ : nullptr; }
 
@@ -96,6 +97,7 @@ private:
     void drain_audio();
 
     SessionOptions options_;
+    GameConfig config_;
     assets::FolderSource source_;
     assets::AssetStore store_;
     std::vector<assets::LevelAssets> levels_;   // the render's copy, all 16 levels

@@ -1,4 +1,5 @@
-# App-layer tests: settings, overlay, touch models (no game files), and the pause (game files).
+# App-layer tests: settings, overlay, touch, progress and level-select models (no game files), the
+# pause and the level select with the real game (game files).
 add_executable(pre2-app-model-test app_model_test.cpp)
 target_link_libraries(pre2-app-model-test PRIVATE pre2-app)
 pre2_warnings(pre2-app-model-test)
@@ -9,4 +10,11 @@ target_link_libraries(pre2-app-pause-test PRIVATE pre2-app)
 pre2_warnings(pre2-app-pause-test)
 if(PRE2_GAME_DATA)
   add_test(NAME app_pause COMMAND pre2-app-pause-test "${PRE2_GAME_DATA}")
+endif()
+
+add_executable(pre2-app-continue-test continue_test.cpp)
+target_link_libraries(pre2-app-continue-test PRIVATE pre2-app)
+pre2_warnings(pre2-app-continue-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME app_continue COMMAND pre2-app-continue-test "${PRE2_GAME_DATA}")
 endif()

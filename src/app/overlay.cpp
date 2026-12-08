@@ -274,9 +274,21 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
 
 // ---- the pause dialog ---------------------------------------------------------------------------
 
+void PauseMenu::open(bool offer_levels) {
+    open_ = true;
+    item_ = 0;
+    count_ = 0;
+    for (int i = 0; i < kMaxItems; ++i) {
+        const auto it = static_cast<Item>(i);
+        if (it != Item::Levels || offer_levels) shown_[count_++] = it;
+    }
+}
+
 UiAction PauseMenu::activate(int item) {
-    switch (static_cast<Item>(item)) {
+    if (item < 0 || item >= count_) return {};
+    switch (shown_[item]) {
         case Item::Resume: return {UiAction::Kind::Resume};
+        case Item::Levels: return {UiAction::Kind::OpenLevelSelect};
         case Item::Settings: return {UiAction::Kind::OpenSettings};
         case Item::Quit: return {UiAction::Kind::Quit};
         default: return {};
@@ -285,7 +297,7 @@ UiAction PauseMenu::activate(int item) {
 
 UiAction PauseMenu::command(UiCommand c) {
     if (!open_) return {};
-    constexpr int n = static_cast<int>(Item::Count);
+    const int n = count_;
     switch (c) {
         case UiCommand::Up: item_ = (item_ + n - 1) % n; return {};
         case UiCommand::Down: item_ = (item_ + 1) % n; return {};
@@ -297,7 +309,7 @@ UiAction PauseMenu::command(UiCommand c) {
 
 UiAction PauseMenu::tap(int x, int y) {
     if (!open_) return {};
-    for (int i = 0; i < static_cast<int>(Item::Count); ++i) {
+    for (int i = 0; i < count_; ++i) {
         if (items_[i].contains(x, y)) {
             item_ = i;
             return activate(i);
@@ -309,18 +321,21 @@ UiAction PauseMenu::tap(int x, int y) {
 void PauseMenu::draw(UiCanvas& c, bool touch) {
     c.fill({0, 0, c.width(), c.height()}, kDim);
     if (!open_) return;
-    static constexpr const char* kNames[] = {"Resume", "Settings", "Quit"};
-    const int bh = touch ? 26 : 16, bw = 8 * 12, gap = touch ? 8 : 4;
-    const int ph = 20 + 3 * (bh + gap) + 6, pw = bw + 32;
+    static constexpr const char* kNames[kMaxItems] = {"Resume", "Continue from a level", "Settings", "Quit"};
+    int bw = 8 * 12;
+    for (int i = 0; i < count_; ++i) bw = std::max(bw, UiCanvas::text_width(kNames[static_cast<int>(shown_[i])]) + 16);
+    const int bh = touch ? 26 : 16, gap = touch ? 8 : 4;
+    const int ph = 20 + count_ * (bh + gap) + 6, pw = bw + 32;
     const Rect panel{(c.width() - pw) / 2, (c.height() - ph) / 2, pw, ph};
     c.fill(panel, kPanel);
     c.frame(panel, kBorder);
     c.text(panel.x + (pw - UiCanvas::text_width("PAUSED")) / 2, panel.y + 6, "PAUSED", kTitle);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < count_; ++i) {
+        const char* name = kNames[static_cast<int>(shown_[i])];
         items_[i] = {panel.x + 16, panel.y + 20 + i * (bh + gap), bw, bh};
         if (i == item_) c.fill(items_[i], kSelected);
         c.frame(items_[i], kBorder);
-        c.text(items_[i].x + (bw - UiCanvas::text_width(kNames[i])) / 2, items_[i].y + (bh - 8) / 2, kNames[i], kText);
+        c.text(items_[i].x + (bw - UiCanvas::text_width(name)) / 2, items_[i].y + (bh - 8) / 2, name, kText);
     }
 }
 

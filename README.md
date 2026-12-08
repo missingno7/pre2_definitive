@@ -122,7 +122,7 @@ Shift+Tab (or Page Up/Down) change the tab, Esc or F10 close it; the mouse click
 Gamepads (plugged in at any time): D-pad and left stick move; by default A (south) jumps; B, X
 and the right trigger fire; Y and the right shoulder look around; the left shoulder is Enter;
 Start pauses the game; Back leaves. Every button but Guide can be rebound in the overlay's
-Controls tab (the `pad_*` settings). Guide opens the pause dialog (Resume, Settings, Quit); in
+Controls tab (the `pad_*` settings). Guide opens the pause dialog (Resume, Settings, Quit; on the main menu also Continue from a level); in
 the dialog and the overlay the pad navigates: D-pad or stick, A changes, B closes, the
 shoulders change the tab.
 
@@ -133,7 +133,19 @@ round buttons on the right. On the other screens a tap is fire and, on the mode 
 vertical swipe is up or down. The main menu shows a PASSWORD button (the menu's key 2) and the
 code screen a keypad of the sixteen characters a code is made of; as in the original, the key
 that opened the code screen is typed as the first character, so the first attempt reads as a
-wrong code and the boxes clear. The corner button and Android Back open the pause dialog.
+wrong code and the boxes clear. Beside it, CONTINUE opens a level select: two columns,
+BEGINNER and EXPERT, of the levels, where a level is unlocked once you have reached it in that
+mode. Beginner has eight levels and Expert ten: as in the original, a Beginner game ends at the
+castle picture after its eighth level, and only an Expert game goes on to levels 9 and 10.
+Picking a level enters that level's own code on the code screen for you, as ordinary key
+presses, and the game takes you there as if you had typed it. Expert's tenth level has no code
+of its own in the original; it is started with the original's hidden code sequence (three
+rejected codes, then the level's number), which takes about eight seconds longer. The furthest
+level reached per mode is kept in
+`progress.json` beside the settings file (in memory only with `--no-settings-file`; a direct
+start with `--level` records nothing). On the menu the pause dialog offers the same level select
+as "Continue from a level", so keyboard and gamepad players have it too. The corner button and
+Android Back open the pause dialog.
 
 ## Build
 

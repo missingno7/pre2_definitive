@@ -11,6 +11,11 @@
 //    the game. A key the game holds that is released meanwhile gets its release on resume; a
 //    key pressed during the pause never reaches the game.
 //  - Settings change presentation, window, audio output and input mapping only.
+//  - The level select (CONTINUE) starts a level the way a player with a keyboard would: the code
+//    macro presses the menu's key 2 and types the level's code into the game's ENTER CODE screen
+//    as ordinary key events (expert level 10, which has no code of its own, takes the screen's
+//    own three-rejections sequence). Progress (the furthest level reached per mode) is recorded from the
+//    scenes the game shows, never from inside the simulation.
 #pragma once
 
 #include <array>
@@ -18,7 +23,9 @@
 #include <vector>
 
 #include "app/game_session.hpp"
+#include "app/level_select.hpp"
 #include "app/overlay.hpp"
+#include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
 #include "app/ui_canvas.hpp"
@@ -30,6 +37,7 @@ struct HostOptions {
     bool windowed = true;          // the program has a window to size (false on Android)
     bool audio_available = true;
     bool vsync_supported = true;
+    bool direct_start = false;     // the session started in a level (--level): progress is not recorded
 };
 
 // Gamepad controls as the menus read them (the game reads the platform's key mapping).
@@ -54,7 +62,8 @@ class Host {
 public:
     static constexpr LogicalDuration kPulse = LogicalDuration::from_ns(100'000'000);   // one touch tap
 
-    Host(GameSession& session, SettingsStore& settings, const HostOptions& options);
+    // Without a progress store the host keeps one in memory.
+    Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress = nullptr);
 
     void set_options(const HostOptions& options) { options_ = options; }
     void set_window(int width, int height);   // window pixels
@@ -71,13 +80,16 @@ public:
     void advance(LogicalDuration wall);
 
     // Menus.
-    bool paused() const { return overlay_.is_open() || pause_.is_open(); }
+    bool paused() const { return overlay_.is_open() || pause_.is_open() || levels_.is_open(); }
     void open_overlay();
     void open_pause();
+    void open_level_select();
     void close_menus();
     bool quit_requested() const { return quit_ || session_.quit_requested(); }
     const Overlay& overlay() const { return overlay_; }
     const PauseMenu& pause_menu() const { return pause_; }
+    const LevelSelect& level_select() const { return levels_; }
+    const ProgressStore& progress() const { return *progress_; }
 
     // Output: the game picture (pixel_aspect as the settings show it) and the UI layer (empty
     // when nothing is drawn over the picture).
@@ -93,9 +105,26 @@ public:
     bool touch_gameplay() const { return gameplay_; }
     bool touch_code_entry() const { return code_entry_; }
     bool touch_menu() const { return menu_picture_; }
+    // The code macro is typing a level's code (pointer input is dropped meanwhile).
+    bool code_macro_active() const { return macro_ != MacroPhase::Idle; }
+    // Testing: false leaves out the macro's Tab, so the menu's '2' lands in the first box and the
+    // macro has to clear the boxes first.
+    void set_code_macro_tab(bool on) { macro_tab_ = on; }
+
+    static constexpr LogicalDuration kMacroOpenHold = LogicalDuration::from_ns(100'000'000);
+    static constexpr LogicalDuration kMacroRetry = LogicalDuration::from_ns(500'000'000);
+    static constexpr LogicalDuration kMacroSettle = LogicalDuration::from_ns(150'000'000);
+    static constexpr LogicalDuration kMacroKeyDown = LogicalDuration::from_ns(80'000'000);
+    static constexpr LogicalDuration kMacroKeyGap = LogicalDuration::from_ns(120'000'000);
+    static constexpr LogicalDuration kMacroTimeout = LogicalDuration::from_ns(30'000'000'000);
 
 private:
-    enum Source : u8 { kDevice = 1, kTouch = 2 };
+    enum Source : u8 { kDevice = 1, kTouch = 2, kMacro = 4 };
+    // The code macro: N2 and Tab on the menu (Open), a pause for the screen's first frames
+    // (Settle), filler digits when the boxes are not empty (Fill), the wrong-code display
+    // (WaitClear), a code (Type), the game's verdict (Typed). A level with a code of its own
+    // takes one code; expert level 10 has none and takes the original's four-code sequence.
+    enum class MacroPhase : u8 { Idle, Open, Settle, Fill, WaitClear, Type, Typed };
     void set_source(Key k, Source src, bool down);
     void forward(Key k);                       // brings the game's view of k in line with its sources
     void resume();                             // after the menus close
@@ -107,17 +136,28 @@ private:
     void pulse(Key k);
     OverlayContext overlay_context() const;
     void draw_touch(UiCanvas& c, int scale);
+    void start_macro(int level, bool expert);
+    void load_macro_code();
+    void stop_macro();
+    void step_macro();
+    void press_open(LogicalTime now);
+    bool press_digit(int digit, LogicalTime now);   // false while the previous key is held or in its gap
+    void record_progress();
 
     GameSession& session_;
     SettingsStore& store_;
     HostOptions options_;
+    ProgressStore own_progress_;
+    ProgressStore* progress_;
     int window_w_ = 960, window_h_ = 720;
 
     std::array<u8, kKeyCount> sources_{};      // Source bits per key
     std::array<bool, kKeyCount> game_down_{};  // what the game was last told
     Overlay overlay_;
     PauseMenu pause_;
+    LevelSelect levels_;
     bool overlay_from_pause_ = false;
+    bool levels_from_pause_ = false;
     bool quit_ = false;
     std::vector<SettingId> changes_;
 
@@ -132,6 +172,21 @@ private:
     bool ui_pointer_down_ = false;
     u64 ui_pointer_id_ = 0;
     float ui_down_x_ = 0, ui_down_y_ = 0;
+
+    MacroPhase macro_ = MacroPhase::Idle;
+    bool macro_tab_ = true;
+    int macro_level_ = 0;
+    std::array<u16, 19> macro_codes_{};           // every code the game accepts, by index 0..12h
+    std::array<u16, 4> macro_sequence_{};         // the codes to type, in order
+    int macro_sequence_count_ = 0;
+    int macro_sequence_pos_ = 0;
+    std::array<int, 4> macro_digits_{};           // the code being typed, top nibble first
+    int macro_typed_ = 0;                         // digits of the code typed
+    int macro_fill_left_ = 0;                     // filler digits still to type
+    int macro_fill_digit_ = 0;
+    bool macro_open_held_ = false;                // N2 (and Tab) down
+    Key macro_key_ = Key::None;                   // the digit key down
+    LogicalTime macro_start_{}, macro_open_up_{}, macro_retry_{}, macro_key_up_{}, macro_next_{};
 
     FrameView view_;
     UiCanvas canvas_;

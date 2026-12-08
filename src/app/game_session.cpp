@@ -20,7 +20,7 @@ bool time_dependent(const render::PresenterSettings& s) { return s.interpolation
 }  // namespace
 
 GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig& config, const SessionOptions& options)
-    : options_(options), source_(data_dir), store_(source_), sprites_(store_.assets().sprites) {
+    : options_(options), config_(config), source_(data_dir), store_(source_), sprites_(store_.assets().sprites) {
     levels_.reserve(kLevelCount);
     for (unsigned i = 0; i < kLevelCount; ++i) levels_.push_back(store_.load_level(static_cast<int>(i)));
     render::PresenterAssets pa;

@@ -60,15 +60,22 @@ Key code_keypad_key(int digit) {
     return digit >= 0 && digit < kCodeKeypadKeys ? keys[digit] : Key::None;
 }
 
-TouchButtonRect menu_code_button(float w, float h) {
+namespace {
+// Button `i` (0 left, 1 right) of the menu pair.
+TouchButtonRect menu_button(float w, float h, int i) {
     const float unit = std::min(w, h);
+    const float gap = 0.04f * unit;
     TouchButtonRect r;
-    r.w = 0.42f * unit;
+    r.w = std::min(0.42f * unit, 0.5f * (w - 3 * gap));
     r.h = 0.12f * unit;
-    r.x = 0.5f * (w - r.w);
+    r.x = 0.5f * (w - 2 * r.w - gap) + static_cast<float>(i) * (r.w + gap);
     r.y = h - r.h - 0.03f * h;
     return r;
 }
+}  // namespace
+
+TouchButtonRect menu_continue_button(float w, float h) { return menu_button(w, h, 0); }
+TouchButtonRect menu_code_button(float w, float h) { return menu_button(w, h, 1); }
 
 // ---- gameplay -----------------------------------------------------------------------------------
 

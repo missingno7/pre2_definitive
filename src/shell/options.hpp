@@ -24,7 +24,7 @@ struct Options {
     double selftest_seconds = 0.0;  // --selftest SECONDS: scripted run of the real game
     std::string selftest_shot;      // --selftest-shot FILE: the last presented picture as PNG
     std::string selftest_window_shot;   // --selftest-window-shot FILE: the window (picture + UI)
-    std::string selftest_menu;      // --selftest-menu overlay|pause: open it at the end
+    std::string selftest_menu;      // --selftest-menu overlay|pause|levels: open it at the end
     bool help = false;
     bool version = false;           // --version
     std::string error;              // set when the arguments are not understood

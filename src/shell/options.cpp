@@ -42,7 +42,7 @@ const char* usage() {
            "                       exit 0 on success\n"
            "  --selftest-shot FILE with --selftest: write the last presented picture (PNG)\n"
            "  --selftest-window-shot FILE  with --selftest: the whole window, picture and UI\n"
-           "  --selftest-menu overlay|pause  with --selftest: open it at the end, keep it 30\n"
+           "  --selftest-menu overlay|pause|levels  with --selftest: open it at the end, keep it 30\n"
            "                       frames and check the game stays paused\n"
            "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
            "  --version            print the version\n";
@@ -90,8 +90,8 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--selftest-window-shot" && has_value) o.selftest_window_shot = argv[++i];
         else if (a == "--selftest-menu" && has_value) {
             o.selftest_menu = argv[++i];
-            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause") {
-                o.error = "--selftest-menu: overlay or pause";
+            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause" && o.selftest_menu != "levels") {
+                o.error = "--selftest-menu: overlay, pause or levels";
                 break;
             }
         } else if (app::SettingId id{}; a.size() > 2 && a.compare(0, 2, "--") == 0 && app::find_setting(a.substr(2), id)) {

@@ -122,11 +122,15 @@ clearing its storage deletes these folders.
 ## What works and what does not
 
 * The activity forces landscape and immersive fullscreen (bars come back on a swipe).
-* Back opens the program's pause dialog (Resume, Settings, Quit). With predictive back the
+* Back opens the program's pause dialog (Resume, Settings, Quit; on the main menu also Continue from a level). With predictive back the
   activity hands the Back press to SDL as a key; the program traps it.
 * Touch controls are on: a stick and JUMP / BASH buttons in a game, taps and swipes on the other
   screens, a PASSWORD button on the menu and a keypad on the code screen (`README.md`,
   "Controls").
+* CONTINUE on the menu opens a level select of the levels reached so far in each mode (eight
+  in Beginner, which ends at the castle picture; ten in Expert); a pick types that level's code
+  into the game's code screen. Progress is kept in `progress.json`
+  beside `settings.json` in the app's internal files folder.
 * Keyboards and gamepads go through the program's normal input layer
   (`src/platform/platform_input.cpp`); the default gamepad mapping is in `README.md`.
 * No icon, no release signing, no Play Store packaging, no OBB or expansion files.

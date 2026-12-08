@@ -1,7 +1,8 @@
 // App-layer models that need no game files: the settings record and its JSON file (round trip,
 // precedence, unknown keys, invalid values, limits, atomic replacement), the display layout, the
-// overlay model (navigation, a row edit saves only its field) and the touch math (stick
-// thresholds, up only with BASH, edge-driven taps).
+// overlay model (navigation, a row edit saves only its field), the touch math (stick
+// thresholds, up only with BASH, edge-driven taps), the progress record and its file, and the
+// level select (unlocking, navigation, taps, layout).
 //
 // Usage: pre2-app-model-test <scratch folder>. Exit 0 = pass.
 #include <cmath>
@@ -9,11 +10,14 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "app/display_layout.hpp"
+#include "app/level_select.hpp"
 #include "app/overlay.hpp"
+#include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
 #include "app/ui_canvas.hpp"
@@ -333,6 +337,167 @@ void touch_math() {
     }
 }
 
+void progress_model(const std::filesystem::path& dir) {
+    // Record rules: grows only, bonus rooms (level >= 10) ignored, the modes apart.
+    Progress p;
+    check(record_reached(p, 0, false) && p.beginner == 0 && p.expert == -1, "first level reached");
+    check(record_reached(p, 3, false) && p.beginner == 3, "grows");
+    check(!record_reached(p, 2, false) && !record_reached(p, 3, false) && p.beginner == 3, "never shrinks");
+    check(!record_reached(p, 10, false) && !record_reached(p, 15, true) && !record_reached(p, -1, false) && p.beginner == 3 && p.expert == -1,
+          "bonus levels ignored");
+    check(record_reached(p, 1, true) && p.expert == 1 && p.beginner == 3, "modes separate");
+    check(!record_reached(p, 8, false) && !record_reached(p, 9, false) && p.beginner == 3, "beginner levels 9 and 10 do not exist");
+    {
+        Progress e;
+        check(record_reached(e, 9, true) && e.expert == 9 && record_reached(e, 7, false) && e.beginner == 7, "the last level of each mode");
+    }
+
+    // JSON: round trip, damaged text, clamping, wrong types.
+    Progress q;
+    check(parse_progress(serialize_progress(p), q) && q == p, "progress round trip");
+    check(!parse_progress("{\"beginner\": 5", q) && q == Progress{}, "truncated = nothing reached");
+    check(!parse_progress("not json", q) && q == Progress{}, "garbage = nothing reached");
+    check(!parse_progress("{\"beginner\": [5]}", q) && q == Progress{}, "nested = damaged");
+    check(parse_progress("{\"beginner\": 42, \"expert\": -7}", q) && q.beginner == 7 && q.expert == -1, "clamped to the mode's levels");
+    check(parse_progress("{\"beginner\": 8, \"expert\": 42}", q) && q.beginner == 7 && q.expert == 9, "beginner ends at level 8, expert at 10");
+    check(parse_progress("{\"beginner\": \"5\", \"expert\": 2.5, \"later\": true}", q) && q.beginner == -1 && q.expert == -1,
+          "wrong types: not reached");
+    check(parse_progress("{\"expert\": 4}", q) && q.beginner == -1 && q.expert == 4, "missing key: not reached");
+
+    // The store: a missing file is nothing reached; a record saves; a damaged file loads as
+    // nothing and is replaced by the next save; no temporary is left.
+    const std::filesystem::path path = dir / "progress.json";
+    std::filesystem::remove(path);
+    ProgressStore store(path);
+    store.load();
+    check(store.progress() == Progress{}, "missing file");
+    check(store.record(2, false) && std::filesystem::exists(path), "record saves");
+    check(!store.record(1, false), "no growth, no save");
+    ProgressStore again(path);
+    again.load();
+    check(again.progress().beginner == 2 && again.progress().expert == -1, "reloaded");
+    check(!std::filesystem::exists(dir / "progress.json.tmp"), "no temporary left");
+    write_file(path, "{\"beginner\": 4,,}");
+    ProgressStore damaged(path);
+    damaged.load();
+    check(damaged.progress() == Progress{}, "damaged file = nothing reached");
+    check(damaged.record(0, true) && read_file(path) == serialize_progress(damaged.progress()), "damaged file replaced");
+    // Memory only.
+    ProgressStore memory;
+    memory.load();
+    std::string error;
+    check(memory.record(5, false) && memory.progress().beginner == 5 && memory.save(error) && memory.path().empty(), "memory-only store");
+}
+
+void level_select_model() {
+    // Unlocking: a cell is unlocked when its index <= the mode's furthest level. Beginner has
+    // eight cells (the game ends at the CASTLE picture after level 8), expert all ten.
+    check(kBeginnerLevels == 8 && kExpertLevels == 10 && kLevelRows == 10, "eight beginner levels, ten expert");
+    const Progress none;
+    const Progress some{5, 2};
+    const Progress all{7, 9};
+    for (int i = 0; i < kLevelRows; ++i) {
+        check(!level_unlocked(none, i, false) && !level_unlocked(none, i, true), "nothing unlocked");
+        check(level_unlocked(some, i, false) == (i <= 5) && level_unlocked(some, i, true) == (i <= 2), "unlocked up to the furthest");
+        check(level_unlocked(all, i, false) == (i < kBeginnerLevels) && level_unlocked(all, i, true), "beginner has eight cells");
+        // Whatever a progress file says, a beginner level past the eighth is never offered.
+        check(level_unlocked(Progress{9, 9}, i, false) == (i < kBeginnerLevels), "no beginner cell for levels 9 and 10");
+    }
+
+    LevelSelect ls;
+    ls.open(some);
+    check(ls.is_open() && ls.focus() == LevelSelect::Focus{false, false, 5}, "opens on the furthest beginner level");
+    // Navigation: Down past the furthest unlocked cell goes to BACK (locked cells skipped).
+    ls.command(UiCommand::Down);
+    check(ls.focus().back, "down skips the locked cells to BACK");
+    ls.command(UiCommand::Up);
+    check(ls.focus() == LevelSelect::Focus{false, false, 5}, "up from BACK: the column's last unlocked cell");
+    ls.command(UiCommand::Right);
+    check(ls.focus() == LevelSelect::Focus{false, true, 2}, "right: the nearest unlocked expert cell");
+    ls.command(UiCommand::Up);
+    ls.command(UiCommand::Up);
+    check(ls.focus() == LevelSelect::Focus{false, true, 0}, "up in a column");
+    ls.command(UiCommand::Up);
+    check(ls.focus().back, "up past the top: BACK");
+    ls.command(UiCommand::Down);
+    check(ls.focus() == LevelSelect::Focus{false, true, 0}, "down from BACK: the column's top");
+    ls.command(UiCommand::Left);
+    check(ls.focus() == LevelSelect::Focus{false, false, 0}, "left: back to beginner");
+    UiAction a = ls.command(UiCommand::Activate);
+    check(a.kind == UiAction::Kind::PickLevel && a.level == 0 && !a.expert, "activate picks");
+    check(ls.command(UiCommand::Close).kind == UiAction::Kind::Close, "close");
+    // Only beginner unlocked: Right stays.
+    ls.open(Progress{1, -1});
+    ls.command(UiCommand::Right);
+    check(ls.focus() == LevelSelect::Focus{false, false, 1}, "right with no expert level: stays");
+    // Nothing unlocked: BACK only.
+    ls.open(none);
+    check(ls.focus().back, "nothing unlocked: BACK");
+    ls.command(UiCommand::Up);
+    ls.command(UiCommand::Down);
+    check(ls.focus().back && ls.command(UiCommand::Activate).kind == UiAction::Kind::Close, "BACK only");
+
+    // Layout and taps, for the canvases of a 960x720 touch window and of a small one.
+    for (const auto& [cw, ch] : {std::pair{480, 360}, std::pair{320, 240}}) {
+        for (const bool touch : {true, false}) {
+            UiCanvas canvas;
+            canvas.resize(cw, ch);
+            ls.open(some);
+            ls.draw(canvas, touch);
+            const Rect panel = ls.panel();
+            const auto inside = [&](const Rect& r) {
+                return r.w > 0 && r.h >= 10 && r.x >= panel.x && r.y >= panel.y && r.x + r.w <= panel.x + panel.w && r.y + r.h <= panel.y + panel.h;
+            };
+            check(panel.x >= 0 && panel.y >= 0 && panel.x + panel.w <= cw && panel.y + panel.h <= ch, "panel inside the canvas");
+            bool cells_inside = inside(ls.back_button());
+            for (const bool expert : {false, true})
+                for (int i = 0; i < level_count(expert); ++i) cells_inside = cells_inside && inside(ls.cell(i, expert));
+            check(cells_inside, "cells and BACK inside the panel");
+            check(ls.cell(9, true).y + ls.cell(9, true).h <= ls.back_button().y, "BACK below the cells");
+            check(ls.cell(8, false).w == 0 && ls.cell(9, false).w == 0, "no beginner cells for levels 9 and 10");
+            const auto centre = [](const Rect& r) { return std::pair{r.x + r.w / 2, r.y + r.h / 2}; };
+            auto [x, y] = centre(ls.cell(7, false));
+            check(ls.tap(x, y).kind == UiAction::Kind::None && ls.is_open(), "tap on a locked cell: nothing");
+            // Beside EXPERT LEVEL 9 and 10 the beginner column is empty.
+            check(ls.tap(x, centre(ls.cell(9, true)).second).kind == UiAction::Kind::None && ls.is_open(), "tap below the beginner column: nothing");
+            std::tie(x, y) = centre(ls.cell(3, true));
+            check(ls.tap(x, y).kind == UiAction::Kind::None, "tap on a locked expert cell: nothing");
+            std::tie(x, y) = centre(ls.cell(5, false));
+            a = ls.tap(x, y);
+            check(a.kind == UiAction::Kind::PickLevel && a.level == 5 && !a.expert, "tap on BEGINNER LEVEL 6");
+            std::tie(x, y) = centre(ls.cell(2, true));
+            a = ls.tap(x, y);
+            check(a.kind == UiAction::Kind::PickLevel && a.level == 2 && a.expert, "tap on EXPERT LEVEL 3");
+            std::tie(x, y) = centre(ls.back_button());
+            check(ls.tap(x, y).kind == UiAction::Kind::Close, "tap on BACK closes");
+            check(ls.tap(panel.x + 2, panel.y + panel.h / 2).kind == UiAction::Kind::None, "tap inside the panel between cells: nothing");
+            if (panel.x > 0) check(ls.tap(panel.x - 1, 0).kind == UiAction::Kind::Close, "tap outside closes");
+        }
+    }
+
+    // The pause dialog offers the level select only when asked to (on the game's menu).
+    PauseMenu p;
+    p.open(true);
+    check(p.item_count() == 4 && p.item_at(1) == PauseMenu::Item::Levels, "pause: levels offered second");
+    p.command(UiCommand::Down);
+    check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenLevelSelect, "pause: opens the level select");
+    p.command(UiCommand::Down);
+    check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: then settings");
+    p.open(false);
+    check(p.item_count() == 3, "pause: not offered elsewhere");
+    UiCanvas canvas;
+    canvas.resize(320, 240);
+    p.open(true);
+    p.draw(canvas, true);
+
+    // The menu's two buttons: side by side, the same size, inside the window.
+    for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {
+        const TouchButtonRect c = menu_continue_button(w, h), k = menu_code_button(w, h);
+        check(c.w == k.w && c.h == k.h && c.y == k.y && c.x + c.w < k.x && c.x >= 0 && k.x + k.w <= w && c.y + c.h <= h,
+              "menu buttons side by side");
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -343,6 +508,8 @@ int main(int argc, char** argv) {
     display_layout();
     overlay_model(dir);
     touch_math();
+    progress_model(dir);
+    level_select_model();
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return 1;

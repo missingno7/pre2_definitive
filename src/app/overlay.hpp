@@ -6,7 +6,7 @@
 // gamepad, mouse and touch all reach it through Command and tap().
 //
 // The pause dialog (Android Back, gamepad Guide, the touch pause corner) offers Resume,
-// Settings and Quit.
+// Settings and Quit, and on the game's menu "Continue from a level" (app/level_select.hpp).
 #pragma once
 
 #include <span>
@@ -33,9 +33,11 @@ struct OverlayContext {
 enum class UiCommand : u8 { Up, Down, Left, Right, Activate, NextTab, PrevTab, Close };
 
 struct UiAction {
-    enum class Kind : u8 { None, Changed, Close, Resume, OpenSettings, Quit };
+    enum class Kind : u8 { None, Changed, Close, Resume, OpenSettings, Quit, OpenLevelSelect, PickLevel };
     Kind kind = Kind::None;
     SettingId id = SettingId::Mode;   // Changed
+    int level = 0;                    // PickLevel: level index 0..9
+    bool expert = false;              // PickLevel
 };
 
 struct OverlayRow {
@@ -88,26 +90,29 @@ private:
 
 class PauseMenu {
 public:
-    enum class Item : u8 { Resume, Settings, Quit, Count };
+    // Levels ("Continue from a level") is offered only while the game's menu picture is up.
+    enum class Item : u8 { Resume, Levels, Settings, Quit, Count };
 
-    void open() {
-        open_ = true;
-        item_ = 0;
-    }
+    void open(bool offer_levels = false);
     void close() { open_ = false; }
     bool is_open() const { return open_; }
-    int item() const { return item_; }
+    int item() const { return item_; }            // index into the items shown
+    int item_count() const { return count_; }
+    Item item_at(int i) const { return shown_[i]; }
 
     UiAction command(UiCommand c);
     UiAction tap(int x, int y);
     void draw(UiCanvas& canvas, bool touch);
 
 private:
+    static constexpr int kMaxItems = static_cast<int>(Item::Count);
     UiAction activate(int item);
 
     bool open_ = false;
     int item_ = 0;
-    Rect items_[static_cast<int>(Item::Count)]{};
+    int count_ = 0;
+    Item shown_[kMaxItems]{};
+    Rect items_[kMaxItems]{};
 };
 
 }  // namespace pre2::app

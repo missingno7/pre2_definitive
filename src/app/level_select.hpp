@@ -1,0 +1,60 @@
+// The level select ("CONTINUE"): model and drawing, no SDL. Two columns, BEGINNER and EXPERT, of
+// the levels; a level is unlocked once the player has reached it in that mode (app/progress.hpp).
+// Beginner has eight cells and Expert ten: a beginner game ends at the CASTLE picture after its
+// eighth level, and only an expert game goes on to levels 9 and 10. A pick is started by typing
+// into the game's own code screen (app/host.hpp).
+//
+// Keyboard and gamepad move over the unlocked cells and BACK (Up/Down in a column, Left/Right
+// between the columns); a tap acts where it lands. Locked cells are drawn dim and do nothing.
+#pragma once
+
+#include "app/overlay.hpp"
+#include "app/progress.hpp"
+#include "app/ui_canvas.hpp"
+
+namespace pre2::app {
+
+inline constexpr int kLevelRows = kExpertLevels;   // the longer column
+bool level_unlocked(const Progress& p, int level, bool expert);
+
+class LevelSelect {
+public:
+    // What the keyboard and the gamepad have selected: a cell, or BACK.
+    struct Focus {
+        bool back = true;
+        bool expert = false;
+        int level = 0;
+        bool operator==(const Focus&) const = default;
+    };
+
+    void open(const Progress& p);
+    void close() { open_ = false; }
+    bool is_open() const { return open_; }
+    const Progress& progress() const { return progress_; }
+    Focus focus() const { return focus_; }
+
+    UiAction command(UiCommand c);
+    // A click or tap at canvas pixel (x, y), using the layout of the last draw(). A tap outside
+    // the panel closes; on a locked cell or between the controls it does nothing.
+    UiAction tap(int x, int y);
+    void draw(UiCanvas& canvas, bool touch);
+
+    // Layout of the last draw.
+    Rect panel() const { return panel_; }
+    Rect cell(int level, bool expert) const { return cells_[expert ? 1 : 0][level]; }
+    Rect back_button() const { return back_; }
+
+private:
+    UiAction activate() const;
+    bool unlocked(int level, bool expert) const { return level_unlocked(progress_, level, expert); }
+    void step_column(int d);
+    void switch_column(bool expert);
+
+    bool open_ = false;
+    Progress progress_;
+    Focus focus_;
+    Rect panel_{}, back_{};
+    Rect cells_[2][kLevelRows]{};
+};
+
+}  // namespace pre2::app
