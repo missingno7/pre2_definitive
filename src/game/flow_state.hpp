@@ -1,4 +1,4 @@
-// PlayFlowState: state of the runtime play flow (owner W2-6): the lifecycle machines of
+// PlayFlowState: state of the runtime play flow: the lifecycle machines of
 // ProgramEntry / LevelRestart / LevelStart / MainFrameLoop / UpdateLevelState and the multi-frame
 // sequences they run (iris close, staggered-block wipe, column reveal, death bounce, exit walk and
 // tally, pause, in-game credits, checkpoint restart, game-over path). STATE_MAP.md rows

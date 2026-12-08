@@ -1,6 +1,6 @@
 // Objects: UpdateObjects, the entity list and the child handlers, spawners, culling, the pool
 // allocators and the child scripts (recon c/objects.c, MODULE3 cs:6822..8294 without the boss,
-// level-5 and level-9 routines; entities.md, enemies.md). Owner W2-2.
+// level-5 and level-9 routines; entities.md, enemies.md).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 

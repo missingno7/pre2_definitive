@@ -34,7 +34,7 @@ Each directory under `src/` depends only on those listed before it.
 | `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time | `assets` |
 | `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
 | `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions) | `game`, `assets` |
-| `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, touch-control and gamepad models, the display layout. No SDL | all of the above |
+| `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, the level select and the progress file it reads (levels are started by key events typed into the game's own code screen; the game never reads the file), touch-control and gamepad models, the display layout. No SDL | all of the above |
 | `platform` | `pre2::platform` | everything that calls SDL3: window, presentation, input devices, audio output, user folders | `app` |
 | `shell` | - | the program: options, start-up, the main loop | `platform` |
 | `tools/` (top level) | - | headless runner, trace dumper, table generator, asset checks | all but `platform`, `shell` |

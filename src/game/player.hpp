@@ -1,5 +1,5 @@
 // Player: per-frame update, states, physics and tile collision, weapons launch, alt mode
-// (recon c/player.c, MODULE3 cs:5850..6821; player.md, physics-and-collision.md). Owner W2-1.
+// (recon c/player.c, MODULE3 cs:5850..6821; player.md, physics-and-collision.md).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 

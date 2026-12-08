@@ -1,4 +1,4 @@
-// Present: the drawing routines that carry gameplay and fill the Scene (owner W2-5b): the sprite
+// Present: the drawing routines that carry gameplay and fill the Scene: the sprite
 // pass (DrawSpriteObjects: visibility, drawn bit, blink, flash, SpritePassCounter), the displayed
 // tile grid (ring painting, scrolls with their edge loads, overlay redraw, the ring window copy),
 // foreground requests, effect particles / fireflies / wind and flakes (motion, RNG, plots), the

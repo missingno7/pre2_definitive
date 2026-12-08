@@ -1,6 +1,6 @@
 // Boss fight, level-5 sequence and level-9 script (recon c/objects.c cs:6ADD..757A and
 // cs:8182..81B4, c/effects.c ComputeBossPose / PlaceBossParts / FindBossJointOffset; bosses.md).
-// Owner W2-3. All three entries are called by objects::update_objects only.
+// All three entries are called by objects::update_objects only.
 #pragma once
 
 namespace pre2 {

@@ -7,14 +7,11 @@
 #include "assets/level_records.hpp"
 #include "core/int.hpp"
 #include "game/output.hpp"
+#include "game/present.hpp"
 #include "game/records.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
-
-// Render-slot generation bump of the scene identity rules (game/scene.hpp (a)..(c)). Provided by
-// the present module (W2-5b); not yet declared in game/present.hpp.
-void bump_slot_generation(Sim& g, unsigned slot);
 
 namespace effects_detail {
 

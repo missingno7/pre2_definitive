@@ -1,4 +1,4 @@
-// The play flow: the whole program as one hierarchy of explicit state machines (owner W2-6).
+// The play flow: the whole program as one hierarchy of explicit state machines.
 //
 //   step_program            ProgramEntry, the LevelRestart loop (restart_to_level), LevelStart,
 //                           MainFrameLoop (recon c/game.c)

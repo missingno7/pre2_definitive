@@ -15,8 +15,8 @@ Conventions:
 - "table -> see TABLE_MAP": a constant table emitted under `src/game/tables/`.
 - "not state": nothing in the native game holds it; the reason follows.
 - "owned by <Struct> (<owner>)": state that lives in an extension struct of `GameState` filled by
-  that owner: `s.flow` (`PlayFlowState`, W2-6), `s.frontend` (`FrontendState`, W2-7),
-  `s.present` (`PresentState`, W2-5b). Gameplay never reads it. "owned by runtime/loader": file
+  that owner: `s.flow` (`PlayFlowState`), `s.frontend` (`FrontendState`),
+  `s.present` (`PresentState`). Gameplay never reads it. "owned by runtime/loader": file
   names and resource placement, not state of the native game.
 - A word label whose byte reads take the low byte is kept as the word (notes say so). High-byte
   labels (`...High`, `...Hi`, `...Flags`) are accessors of the word.
@@ -218,36 +218,36 @@ Conventions:
 | BackFileChar | 2DAA | L | owned by runtime/loader |  | file-name character, derived from CurrentLevel |
 | ScreenRowBytes | 2DB0 | P | not state |  | platform: not needed |
 | SpriteDataSegment | 2DB4 | S | not state |  | segment of a loaded resource; the asset store owns the data |
-| RingTileOffset | 2DBA | T | owned by PresentState (W2-5b) |  | VRAM tile-ring bookkeeping |
+| RingTileOffset | 2DBA | T | owned by PresentState |  | VRAM tile-ring bookkeeping |
 | ScriptPointer | 2DBC | F | `s.life.script_pointer` | `WindScriptRef` | see Pointer-valued fields |
 | ScriptFrameCounter | 2DBE | F | `s.life.script_frame_counter` | `u16` |  |
-| IrisSpeed | 2DC0 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisSpeedCounter | 2DC2 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisBottomRow | 2DC4 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisCenterY | 2DC6 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisCenterX | 2DC8 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisSpanX | 2DCA | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisPrevPointY | 2DCC | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisAngleIndex | 2DCE | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisRadius | 2DD0 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisScanRow | 2DD2 | C/L/X | owned by PlayFlowState (W2-6) |  | iris close workspace |
+| IrisSpeed | 2DC0 | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisSpeedCounter | 2DC2 | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisBottomRow | 2DC4 | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisCenterY | 2DC6 | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisCenterX | 2DC8 | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisSpanX | 2DCA | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisPrevPointY | 2DCC | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisAngleIndex | 2DCE | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisRadius | 2DD0 | C/L/X | owned by PlayFlowState |  | iris close workspace |
+| IrisScanRow | 2DD2 | C/L/X | owned by PlayFlowState |  | iris close workspace |
 | DisplayPage | 2DD6 | P | not state |  | platform: not needed |
 | DrawPage | 2DD8 | P | not state |  | platform: not needed |
 | LevelSegment | 2DDA | L | not state |  | segment of a loaded resource; the asset store owns the data |
 | TileSheetSegment | 2DDC | L | not state |  | segment of a loaded resource; the asset store owns the data |
-| PrevCameraCol | 2DE0 | F | owned by PresentState (W2-5b) |  | redraw bookkeeping (55AAh = full redraw); gameplay never reads it |
-| PrevCameraRow | 2DE2 | F/L | owned by PresentState (W2-5b) |  | redraw bookkeeping |
+| PrevCameraCol | 2DE0 | F | owned by PresentState |  | redraw bookkeeping (55AAh = full redraw); gameplay never reads it |
+| PrevCameraRow | 2DE2 | F/L | owned by PresentState |  | redraw bookkeeping |
 | CameraCol | 2DE4 | F/L | `s.camera.camera_col` | `u16` | byte reads = low byte |
 | CameraRow | 2DE6 | F/L | `s.camera.camera_row` | `u16` | byte reads = low byte |
-| ColumnRing | 2DE8 | F/L | owned by PresentState (W2-5b) |  | VRAM column ring |
-| RowRing | 2DEA | F/L | owned by PresentState (W2-5b) |  | VRAM row ring |
+| ColumnRing | 2DE8 | F/L | owned by PresentState |  | VRAM column ring |
+| RowRing | 2DEA | F/L | owned by PresentState |  | VRAM row ring |
 | SpriteRelY | 2DEC | F/L | not state |  | DrawSpriteObjects local |
 | CurrentObject | 2DEE | F/L | not state |  | DrawSpriteObjects local (slot being drawn) |
-| VisibleTileFlags | 2DF2 | F/L | owned by PresentState (W2-5b) |  | overlay redraw flags |
+| VisibleTileFlags | 2DF2 | F/L | owned by PresentState |  | overlay redraw flags |
 | MixedTileCount | 2DF3 | F/L | not state |  | ClassifyTileCache writes it; never read |
 | GridDirtyFlag | 2DF4 | T (tick-to-tick) | `s.camera.grid_dirty_flag` | `u8` | read by the camera step choice |
-| ScrollAnimCounter | 2DF5 | F/L | owned by PresentState (W2-5b) |  | scroll redraw counter |
-| BackdropCursor | 2DF6 | L | owned by PresentState (W2-5b) |  | backdrop restore pointer |
+| ScrollAnimCounter | 2DF5 | F/L | owned by PresentState |  | scroll redraw counter |
+| BackdropCursor | 2DF6 | L | owned by PresentState |  | backdrop restore pointer |
 | TileClassTable | 4DF8 | L | `s.level.tile_class_table` | `u8[256]` | read by player.c (head bump) |
 | RenderSlots | 4F0A | F | `s.slots.attack.x` | `u16` | slot 0 +0; table base: slots.header(i) |
 | PlayerRenderY | 4F0C | F | `s.slots.attack.y` | `u16` | slot 0 +2 |
@@ -316,8 +316,8 @@ Conventions:
 | AnimPhase2At2 | 688A | S/L/X | `s.level.anim_phase_tables[2][2]` | `u8` |  |
 | AnimTileFlags | 6988 | L | `s.level.anim_tile_flags` | `u8[256]` | also the wrap mark of AnimRemapPtr |
 | AnimTileFlagsTail | 6989 | S/L/X | `s.level.anim_tile_flags[1..255]` | `u8` |  |
-| IrisPointX | 6A88 | X | owned by PlayFlowState (W2-6) |  | iris close workspace |
-| IrisPointY | 6B14 | X | owned by PlayFlowState (W2-6) |  | iris close workspace |
+| IrisPointX | 6A88 | X | owned by PlayFlowState |  | iris close workspace |
+| IrisPointY | 6B14 | X | owned by PlayFlowState |  | iris close workspace |
 | BridgeDipTile | 6BAB | S (never reset) | `s.session.bridge_dip_tile` | `u16` | image 55AAh |
 | CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `u16` |  |
 | CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `u16` |  |
@@ -381,11 +381,11 @@ Conventions:
 | ScoreHigh | 6C10 | G | `s.game.score_high` | `u16` |  |
 | ItemTallyCounts | 6C12 | G (per level) | `s.game.item_tally_counts` | `u8[71h]` | also holds the respawn snapshot in the original (Aliasing) |
 | ItemTotal | 6C9E | G (per level) | `s.game.item_total` | `u16` |  |
-| HudCacheScoreLow | 6CA0 | X | owned by PresentState (W2-5b) |  | last drawn HUD value |
-| HudCacheScoreHigh | 6CA2 | X | owned by PresentState (W2-5b) |  | last drawn HUD value |
-| HudCacheLives | 6CA4 | X | owned by PresentState (W2-5b) |  | last drawn HUD value |
-| HudCacheEnergy | 6CA5 | X | owned by PresentState (W2-5b) |  | last drawn HUD value |
-| HudCacheBonus | 6CA6 | X | owned by PresentState (W2-5b) |  | last drawn HUD value |
+| HudCacheScoreLow | 6CA0 | X | owned by PresentState |  | last drawn HUD value |
+| HudCacheScoreHigh | 6CA2 | X | owned by PresentState |  | last drawn HUD value |
+| HudCacheLives | 6CA4 | X | owned by PresentState |  | last drawn HUD value |
+| HudCacheEnergy | 6CA5 | X | owned by PresentState |  | last drawn HUD value |
+| HudCacheBonus | 6CA6 | X | owned by PresentState |  | last drawn HUD value |
 | BonusLetterMask | 6CA7 | G | `s.game.bonus_letter_mask` | `u8` |  |
 | SpecialItemMask | 6CA8 | G | `s.game.special_item_mask` | `u8` |  |
 | FlakeTable | 6CA9 | F | `s.life.flake_table` | `u16[256]` | fireflies follow at 6EA9h: life.fireflies |
@@ -526,28 +526,28 @@ Conventions:
 | MapScreenPalette | B118 | - | table -> see TABLE_MAP |  | emitted: kMapScreenPalette |
 | MapNodeTable | B148 | C | table -> see TABLE_MAP |  | emitted: kMapNodes |
 | MapNodeTableY | B14A | C | table -> see TABLE_MAP |  | emitted: kMapNodes |
-| ExpertFlag | B197 | X | owned by FrontendState (W2-7) |  | menu choice; copied into ExpertMode and DemoExpertFlag |
+| ExpertFlag | B197 | X | owned by FrontendState |  | menu choice; copied into ExpertMode and DemoExpertFlag |
 | ExpertMode | B198 | G | `s.game.expert_mode` | `u8` |  |
-| PrevMapScrollX | B199 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| PrevMapScrollY | B19B | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| MapScrollX | B19D | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| MapScrollY | B19F | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| ScreenStartOffset | B1A1 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| PrevScreenStartOffset | B1A3 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| WavePhase | B1A5 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| TextCursorOffset | B1A6 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeInputCount | B1A8 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeEntryState | B1AA | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| TextAdvance | B1AB | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| TextFontBank | B1AC | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| FrameCallback | B1AE | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeErrorTimer | B1B0 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| ScreenExitRequested | B1B2 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeHistory0 | B1B3 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeHistory1 | B1B5 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeHistory2 | B1B7 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| CodeValue | B1B9 | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
-| ScreenFirstFrame | B1BB | C/S/X | owned by FrontendState (W2-7) |  | world map / code entry screens |
+| PrevMapScrollX | B199 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| PrevMapScrollY | B19B | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| MapScrollX | B19D | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| MapScrollY | B19F | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| ScreenStartOffset | B1A1 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| PrevScreenStartOffset | B1A3 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| WavePhase | B1A5 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| TextCursorOffset | B1A6 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeInputCount | B1A8 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeEntryState | B1AA | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| TextAdvance | B1AB | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| TextFontBank | B1AC | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| FrameCallback | B1AE | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeErrorTimer | B1B0 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| ScreenExitRequested | B1B2 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeHistory0 | B1B3 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeHistory1 | B1B5 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeHistory2 | B1B7 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| CodeValue | B1B9 | C/S/X | owned by FrontendState |  | world map / code entry screens |
+| ScreenFirstFrame | B1BB | C/S/X | owned by FrontendState |  | world map / code entry screens |
 
 
 ## State-bearing CODE-segment labels
@@ -561,10 +561,10 @@ Conventions:
 | TimerTickCount | 1D67 | S | `s.clocks.timer_tick_count` | `u16` | |
 | SlowTickDivider | 1D6B | S | `s.clocks.slow_tick_divider` | `u8` | |
 | CameraFixedStep | 6771 | T | not state | | a parameter of UpdateCameraScroll (UpdateCameraFixedStep sets 1, UpdateCameraFollow 0) |
-| HudDirtyCount | 45AE | X | owned by PresentState (W2-5b) | | HUD strip copy request |
-| ShakeOffsetBytes | 3A25 | X | owned by PresentState (W2-5b) | | derived from ShakeRows at present time |
-| FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState (W2-7) | | picture-screen fade loop |
-| WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState (W2-6) | | staggered-block wipe / column reveal cursors |
+| HudDirtyCount | 45AE | X | owned by PresentState | | HUD strip copy request |
+| ShakeOffsetBytes | 3A25 | X | owned by PresentState | | derived from ShakeRows at present time |
+| FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState | | picture-screen fade loop |
+| WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState | | staggered-block wipe / column reveal cursors |
 | SoundState | 1D6E | S | `s.audio.sound_state` | `u8` | bit 0 output on (F3), bit 1 module started; image 0 |
 
 All other `CS_` labels are code, self-modified immediates of the sprite blitter

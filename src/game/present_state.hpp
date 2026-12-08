@@ -1,4 +1,4 @@
-// PresentState: presentation bookkeeping kept by the simulation side (owner W2-5b): the displayed
+// PresentState: presentation bookkeeping kept by the simulation side: the displayed
 // tile grid model (tile ring, ring rows/columns, the camera the ring was drawn for, redraw
 // counters), HUD displayed values and dirty count, display/draw page roles, the composing and
 // shown Scene image records and the render-slot generations (game/scene.hpp recording contract).

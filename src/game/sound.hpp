@@ -1,7 +1,7 @@
 // Sound: the game-side effects of the sound routines of c/system.c (StartSoundEffect,
 // ActivateResourceSlot): audio commands appended to g.out.audio and the state the logic reads
 // (audio.resource_flags, audio.sound_state). The tracker, mixer and device code are the audio
-// backend's (machine: dropped here). Owner W2-6.
+// backend's (machine: dropped here).
 #pragma once
 
 #include "core/int.hpp"

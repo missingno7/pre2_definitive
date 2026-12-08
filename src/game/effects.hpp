@@ -1,7 +1,7 @@
 // Effects: player contacts, items and rewards, score pop-ups, bursts and particles, the effect
 // draw list, secret cells, the password code (recon c/effects.c without the boss pose routines,
 // and TickDebrisSlots / UpdateBurstParticles of c/player.c; items-and-scoring.md, effects.md,
-// triggers.md 4, passwords.md). Owner W2-4.
+// triggers.md 4, passwords.md).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 

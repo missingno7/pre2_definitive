@@ -1,6 +1,6 @@
 // Input: the keyboard handler's effects, the timer tick counters, the logical inputs and the
 // input log (recon c/system.c KeyboardIsr, PollInputState, CalibrateJoystick, ReadJoystickTimes;
-// c/interrupts.c loc_07AD / loc_17C0; input.md, timing.md). Owner W2-6.
+// c/interrupts.c loc_07AD / loc_17C0; input.md, timing.md).
 #pragma once
 
 #include "core/int.hpp"

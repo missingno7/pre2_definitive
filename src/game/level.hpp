@@ -1,7 +1,7 @@
 // Level: the simulation parts of c/level.c (level load and resets, cave and proximity triggers,
 // terrain entities, camera chain and shake, trail ring, extra lives and collection rewards) and
 // the level-load parts of c/render.c (LoadLevel, tile classes, animated-tile tables, secret tile
-// patches, entity sprite rebase, pristine bank, decor list). Owner W2-5a.
+// patches, entity sprite rebase, pristine bank, decor list).
 // level.md is not a spec file: see level-format.md, level-progression.md, triggers.md, camera.md.
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once

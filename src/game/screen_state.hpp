@@ -1,4 +1,4 @@
-// FrontendState: state of the screens outside gameplay (owner W2-7): startup credits, TITUS,
+// FrontendState: state of the screens outside gameplay: startup credits, TITUS,
 // PRESENT, menu, MODE / ENTER CODE, attract intro scene, world map, CASTLE, game over, ending,
 // intro pictures. STATE_MAP.md rows "FrontendState" list the original labels that live here.
 //

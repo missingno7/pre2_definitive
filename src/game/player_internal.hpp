@@ -3,6 +3,7 @@
 #pragma once
 
 #include "core/int.hpp"
+#include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/physics.hpp"
 #include "game/tables/player.hpp"
@@ -21,13 +22,9 @@ inline u16& null_record_x(Sim& g) { return g.st.session.null_record_x; }
 // The word at ds:0002 (image 5756h): the Y of the CeilingPushPtr record. Nothing writes it.
 inline constexpr u16 kNullRecordY = 0x5756;
 
-// PrevCameraCol = 55AAh (full redraw request; PresentState, W2-5b). Requested field:
+// PrevCameraCol = 55AAh (full redraw request; PresentState). Requested field:
 // PresentState::prev_camera_col (u16).
 inline void request_full_redraw(Sim& g) { g.st.present.prev_camera_col = 0x55AA; }
-
-// game/scene.hpp identity rules (a)/(b): the generation of render slot `slot` is incremented.
-// Owned by present (W2-5b); declared here until game/present.hpp declares it.
-void bump_slot_generation(Sim& g, unsigned slot);
 
 // ---- slot frame writes with the identity rules ---------------------------------------------------
 

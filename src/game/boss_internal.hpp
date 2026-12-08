@@ -3,20 +3,11 @@
 #pragma once
 
 #include "core/int.hpp"
+#include "game/present.hpp"
 
 namespace pre2 {
 
 struct Sim;
-
-// ---- provided by the present module (W2-5b); declared here until present.hpp declares them -----
-
-// Scene identity rule (a)/(b) of game/scene.hpp: the generation of render slot `slot` (0..115)
-// is incremented.
-void bump_slot_generation(Sim& g, unsigned slot);
-
-// DrawLevel9Panel's picture (game/scene.hpp "tiles"): the composing image's paint cells
-// c = 12..17, r = 0..6 become {valid, map tile at column 20 + 6 * glyph + c - 12, row r, class 0}.
-void record_level9_panel(Sim& g, u8 glyph);
 
 namespace boss_detail {
 

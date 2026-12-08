@@ -15,8 +15,8 @@ Conventions:
 - "table -> see TABLE_MAP": a constant table emitted under `src/game/tables/`.
 - "not state": nothing in the native game holds it; the reason follows.
 - "owned by <Struct> (<owner>)": state that lives in an extension struct of `GameState` filled by
-  that owner: `s.flow` (`PlayFlowState`, W2-6), `s.frontend` (`FrontendState`, W2-7),
-  `s.present` (`PresentState`, W2-5b). Gameplay never reads it. "owned by runtime/loader": file
+  that owner: `s.flow` (`PlayFlowState`), `s.frontend` (`FrontendState`),
+  `s.present` (`PresentState`). Gameplay never reads it. "owned by runtime/loader": file
   names and resource placement, not state of the native game.
 - A word label whose byte reads take the low byte is kept as the word (notes say so). High-byte
   labels (`...High`, `...Hi`, `...Flags`) are accessors of the word.
@@ -38,10 +38,10 @@ Conventions:
 | TimerTickCount | 1D67 | S | `s.clocks.timer_tick_count` | `u16` | |
 | SlowTickDivider | 1D6B | S | `s.clocks.slow_tick_divider` | `u8` | |
 | CameraFixedStep | 6771 | T | not state | | a parameter of UpdateCameraScroll (UpdateCameraFixedStep sets 1, UpdateCameraFollow 0) |
-| HudDirtyCount | 45AE | X | owned by PresentState (W2-5b) | | HUD strip copy request |
-| ShakeOffsetBytes | 3A25 | X | owned by PresentState (W2-5b) | | derived from ShakeRows at present time |
-| FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState (W2-7) | | picture-screen fade loop |
-| WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState (W2-6) | | staggered-block wipe / column reveal cursors |
+| HudDirtyCount | 45AE | X | owned by PresentState | | HUD strip copy request |
+| ShakeOffsetBytes | 3A25 | X | owned by PresentState | | derived from ShakeRows at present time |
+| FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState | | picture-screen fade loop |
+| WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState | | staggered-block wipe / column reveal cursors |
 | SoundState | 1D6E | S | `s.audio.sound_state` | `u8` | bit 0 output on (F3), bit 1 module started; image 0 |
 
 All other `CS_` labels are code, self-modified immediates of the sprite blitter
