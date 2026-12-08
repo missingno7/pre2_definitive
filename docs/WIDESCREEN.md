@@ -123,3 +123,23 @@ The ctest `headless_margin_state_independent` runs 21 oracle scenarios (level00.
 checkpoint, expert_new, warp_bonus, boss02) with `--margin-sources none`, `terrain` and `all`.
 It uses `--trace-level full --frames --pcm-hash` and requires byte-identical traces: state,
 faithful pictures and audio.
+
+## The world map and the mode and code screens
+
+These three screens are also drawn as wide as the picture (`render/screens.hpp`
+`render_ring_wide`); the original's 312 columns are shown exactly as the original shows them.
+
+- World map: the original scrolls the map in from the right, so its window's right edge is the
+  column being revealed. The wide picture keeps that edge at its own right edge and shows more of
+  MAP.SQZ to the left, with the stage marker stamped where the original stamps it.
+- MODE and ENTER CODE: the original scrolls the MOTIF picture and feeds what leaves the window
+  on one side back in on the other, so the background is MOTIF.SQZ repeated every 320 columns and
+  every 199 rows. The scene publishes the phase of that pattern (`RingView::motif_x`,
+  `motif_y`) and the wide picture continues it on both sides of the window. The original's own
+  display memory beyond its window is not used: it holds stale bytes there. Inside the window the
+  original's last row is one scroll step stale, and is shown so.
+- With smooth transitions the scroll of all three is drawn between the original's steps.
+
+`tests/render/wide_screens_test.cpp` checks, at three widths, that the window equals the
+original picture, that the MODE window is the MOTIF pattern the margins continue (all rows but
+the last), and that consecutive world-map pictures are translations of each other.
