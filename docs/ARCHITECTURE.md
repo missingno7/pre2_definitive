@@ -84,6 +84,9 @@ call (scratch that the original keeps between calls is state and lives in `GameS
 `game/tables/` holds the embedded tables of the original program as typed constants, generated
 by `tools/gen_tables.py` from the reconstruction and committed, each with its provenance
 (source label and offset). `docs/TABLE_MAP.md` maps every original table label to its constant.
+The asset layer cannot depend on `game`, so the few program tables its decoders need (frame
+sizes, palettes, per-level file data) are generated a second time into `assets/exe_tables.cpp`;
+`tests/game/tables_agree_test.cpp` checks that the two agree.
 
 ## Simulation routines
 

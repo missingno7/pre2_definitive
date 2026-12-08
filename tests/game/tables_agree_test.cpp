@@ -1,0 +1,69 @@
+// The asset layer keeps the few program tables its decoders need (assets/exe_tables.hpp); the
+// game's typed tables (game/tables/) hold the same data in the game's terms. Both are generated
+// from the reconstruction, by different scripts. This checks that they agree.
+//
+// Exit 0 = pass. Needs no game files.
+#include <cstddef>
+#include <cstdio>
+
+#include "assets/exe_tables.hpp"
+#include "game/tables/frontend.hpp"
+#include "game/tables/level.hpp"
+#include "game/tables/palettes.hpp"
+#include "game/tables/sprites.hpp"
+
+using namespace pre2;
+namespace exe = pre2::assets::exe;
+
+namespace {
+
+int failures = 0;
+void check(bool ok, const char* what, std::size_t index) {
+    if (!ok && ++failures <= 20) std::printf("FAIL %s [%zu]\n", what, index);
+}
+
+template <std::size_t N>
+void same_palette(const std::array<tables::Rgb6, N>& game, const unsigned char* raw, const char* what) {
+    for (std::size_t i = 0; i < N; ++i)
+        check(game[i].r == raw[3 * i] && game[i].g == raw[3 * i + 1] && game[i].b == raw[3 * i + 2], what, i);
+}
+
+}  // namespace
+
+int main() {
+    // Frame metrics: the asset layer has the raw hot Y, the game the value after
+    // LoadSpriteSheet's transform (height - raw, 8-bit).
+    check(tables::kFrameMetrics.size() * 2 == sizeof(exe::kFrameSize), "frame count", 0);
+    for (std::size_t f = 0; f < tables::kFrameMetrics.size(); ++f) {
+        const tables::FrameMetrics& m = tables::kFrameMetrics[f];
+        check(m.width == exe::kFrameSize[2 * f] && m.height == exe::kFrameSize[2 * f + 1], "frame size", f);
+        check(m.hot_x == exe::kFrameHot[2 * f] && m.hot_y == static_cast<u8>(m.height - exe::kFrameHot[2 * f + 1]), "frame hot spot", f);
+    }
+
+    same_palette(tables::kStartupDacTable, exe::kStartupPalette, "start-up palette");
+    same_palette(tables::kGameOverPalette, exe::kGameOverPalette, "game-over palette");
+    same_palette(tables::kWorldMapPalette, exe::kWorldMapPalette, "world-map palette");
+    same_palette(tables::kMapScreenPalette, exe::kMapScreenPalette, "map-screen palette");
+    same_palette(tables::kDarkPalette, exe::kFadeTargetPalette, "fade-target palette");
+    same_palette(tables::kPresentMorphPalette, exe::kPresentMorphPalette, "PRESENT morph palette");
+    // The asset layer has one palette per level; the game has the blocks and the level's index.
+    for (std::size_t level = 0; level < tables::kLevelPaletteIndex.size(); ++level)
+        same_palette(tables::kLevelPaletteBank[tables::kLevelPaletteIndex[level]], exe::kLevelPalettes + 48 * level, "level palette");
+
+    for (std::size_t i = 0; i < 16; ++i) {
+        check(tables::kLevelMusicSlot[i] == exe::kLevelMusicSlot[i], "level music slot", i);
+        check(tables::kLevelMapRowsTable[i] == exe::kLevelMapRows[i], "level map rows", i);
+        check(static_cast<unsigned char>(tables::kBackFileChar[i]) == exe::kBackFileChar[i], "backdrop file letter", i);
+    }
+    for (std::size_t i = 0; i < tables::kWarpLevelTable.size(); ++i)
+        check(tables::kWarpLevelTable[i] == exe::kWarpLevel[i], "warp level", i);
+    for (std::size_t i = 0; i < tables::kMapNodes.size(); ++i)
+        check(tables::kMapNodes[i].x == exe::kMapNode[2 * i] && tables::kMapNodes[i].y == exe::kMapNode[2 * i + 1], "map node", i);
+
+    if (failures) {
+        std::printf("%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("the asset layer's tables agree with the game's\n");
+    return 0;
+}
