@@ -20,6 +20,7 @@
 // Each step publishes what is on screen in g.out.scene (kind Screen: game/scene_screens.hpp).
 #pragma once
 
+#include "core/int.hpp"
 #include "runtime/pace.hpp"
 
 namespace pre2 {
@@ -82,5 +83,63 @@ Pace step_fade_out_palette_to_black(Sim& g);
 // WaitForButtonPressRelease (system.c).
 void begin_wait_for_button_press_release(Sim& g);
 Pace step_wait_for_button_press_release(Sim& g);
+
+// ShowIntroPicture (MODULE2), from ShowEndingPicture: the intro picture when ClockYear >= 1994.
+// begin returns false when the year gate fails (CF = 1). TryShowIntroKeyed and this one share
+// ShowIntroBody (one machine).
+bool begin_show_intro_picture(Sim& g);
+Pace step_show_intro_picture(Sim& g);
+
+// ---- shared by the screen implementation files (runtime/screens_*.cpp) -----------------------
+
+namespace tables { struct Rgb6; }   // game/tables/refs.hpp
+enum class ScreenPicture : u8;       // game/scene_screens.hpp
+enum class MapScreenCallback : u8;   // game/screen_state.hpp
+
+namespace screens_detail {
+
+// g.out.scene = the screen in FrontendState::display (kind Screen), with the DAC, the video
+// gate and the transition of the moment.
+void publish_screen(Sim& g);
+// A palette-only change (fades): the screen again when a screen is published, otherwise only
+// Scene::palette of the scene in g.out (LevelRestart fades the last gameplay picture).
+void publish_palette(Sim& g);
+
+// INT 10h AX=1012h, BX=0, CX=10h: DAC entries 0..15 from a 16-entry program table.
+void set_dac_block_0_15(Sim& g, const tables::Rgb6* block);
+
+// A BIOS mode set the screens make themselves (12h, 13h): the BIOS default DAC, display memory
+// cleared, video output on, pel pan 0.
+void bios_mode_set(Sim& g, u8 mode);
+// SetLevelVideoMode plus the screens' own view of it (display black, video on, pel pan 0).
+void level_video_mode(Sim& g);
+
+// ShowMode13PictureFadeIn (MODULE3 cs:9190): FadeEntryCount = count, mode 13h, black DAC, the
+// picture, video on, fade_in_passes toward the picture's palette. BX in and out.
+void begin_show_mode13_picture_fade_in(Sim& g, u8 count, ScreenPicture picture, u16 bx);
+Pace step_show_mode13_picture_fade_in(Sim& g);
+u16 mode13_picture_result(const Sim& g);
+
+// ShowPlanarPicture (MODULE3) with the MENU2 picture (its only use).
+void begin_show_planar_picture(Sim& g);
+Pace step_show_planar_picture(Sim& g);
+
+// RunCallbackMapScreen (MODULE4 cs:96D5) with UpdateModeSelectFrame / UpdateCodeEntryFrame.
+void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback);
+Pace step_run_callback_map_screen(Sim& g);
+
+// The gate of TryShowCredits / TryShowIntroKeyed: Ctrl, Alt and the key `scan` held and no other
+// scan code 01h..7Eh.
+bool ctrl_alt_key_gate(const Sim& g, u8 scan);
+
+// Writes render slot `slot`'s frame word; a change between FFFFh (hidden) and a frame gives the
+// slot a new generation (game/present.hpp bump_slot_generation, identity rule (c)).
+void set_slot_frame(Sim& g, unsigned slot, u16 frame);
+
+// RunLevelIntroScene (MODULE3 cs:8F2D).
+void begin_run_level_intro_scene(Sim& g);
+Pace step_run_level_intro_scene(Sim& g);
+
+}  // namespace screens_detail
 
 }  // namespace pre2

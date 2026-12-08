@@ -14,6 +14,8 @@
 #include <cstring>
 #include <vector>
 
+#include "render/screens.hpp"
+
 namespace pre2::render {
 
 namespace {
@@ -552,6 +554,10 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
 }
 
 void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out) {
+    if (scene.kind == SceneKind::Screen) {
+        render_screen(scene, assets, out);
+        return;
+    }
     render_gameplay(scene, assets, GameplayRenderOptions{}, out);
 }
 
