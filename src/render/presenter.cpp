@@ -290,7 +290,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     bool lerp = false;   // the camera is interpolated between the two views
     if (world) {
         const double sw = std::max<int>(view->game.view_width, kViewWidth);
-        const PresentWindow window = present_window(*view, pose_.x - (w - sw) / 2.0, pose_.y, w, kViewHeight);
+        const PresentWindow window = present_window(*view, pose_.x - (w - sw) / 2.0, pose_.y, w, ph);
         visible = window.visible;
         lerp = pose_.interpolated;
         o.camera_set = true;

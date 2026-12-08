@@ -1,0 +1,27 @@
+# The engine and the tests on macOS.
+#
+# A workflow of its own, apart from CI: hosted macOS runners are often not
+# available, and a job that waits for one is cancelled after a quarter of an
+# hour. Kept apart, that does not turn the result of the other platforms red.
+# As in CI there is no game data here, so the tests that need it are skipped.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  macos:
+    name: Engine and tests (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: brew install ninja
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Tests (those that need game data are skipped)
+        run: ctest --test-dir build --output-on-failure -j 4

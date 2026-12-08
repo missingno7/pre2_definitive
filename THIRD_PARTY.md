@@ -20,9 +20,9 @@ the music player, the mixer and the renderer are written in this project. The PN
 
 ## Prehistorik 2 itself
 
-Prehistorik 2 is copyright Titus Interactive. Prehistorik 2 Definitive is an unofficial fan
-project and contains no game data: it plays the copy of Prehistorik 2 you point it at, which
-stays as it is. `docs/PROVENANCE.md` says which parts of the program were derived from which
-analysis of the original program.
-
-The licence of Prehistorik 2 Definitive itself has not been chosen yet.
+Prehistorik 2 is copyright Titus Interactive or its successors in title. Prehistorik 2
+Definitive is an unofficial fan project and contains none of the game's data files: it plays
+the copy of Prehistorik 2 you point it at, which stays as it is. `LICENSE` (in a release:
+`pre2_definitive_licenses/LICENSE.txt`) says under which terms each part of the project stands,
+and `docs/PROVENANCE.md` of the source repository says which part of the program was derived
+from which analysis of the original program.

@@ -1,0 +1,132 @@
+Prehistorik 2 Definitive - licensing
+====================================
+
+Prehistorik 2 Definitive is an unofficial fan reimplementation of
+Prehistorik 2 (Titus, 1993). It is not affiliated with or endorsed by the
+makers of the game or by whoever holds the rights in it today. It is made
+for preservation, for study, and so that the game can still be enjoyed on
+today's computers.
+
+Different parts of this repository are under different terms. Which file
+belongs to which part is recorded, directory by directory, in
+docs/PROVENANCE.md. Where that record leaves a file in doubt, treat the file
+as belonging to part 1.
+
+
+1. The original game, and what is reconstructed from it
+-------------------------------------------------------
+
+Prehistorik 2, its program, levels, pictures, music and sound effects are
+copyright (c) Titus Interactive or its successors in title. The game is a
+commercial work. It has not been released as freeware, and neither its source
+code nor its content has been released under an open-source licence.
+
+Part of this repository reproduces the original game: it was reconstructed
+from the original program and written to behave as that program does,
+routine for routine. That part is
+
+  - the game's logic and state, and the constant tables of the original
+    program that belong to it: animation and entity scripts, physics tables,
+    palettes, texts (src/game with src/game/tables, without the
+    follow_camera files),
+  - the game's own course: start-up, menus, screens, level sequences and
+    their timing (src/runtime),
+  - the decoders of the original's file formats (src/assets),
+  - the original's music player and mixer (src/audio, without the
+    output_stage and enhanced_engine files),
+  - the original's renderer for the game and its screens (the faithful,
+    screens, assets and frame files of src/render),
+  - the maps of the original program and the means of comparing with it
+    (docs/ROUTINE_MAP.md, docs/STATE_MAP.md, docs/TABLE_MAP.md,
+    tools/gen_tables.py, tools/tables_spec.py, tools/state_map,
+    tools/headless, verification, and the expected values of the original
+    kept in tests),
+  - and the program's icon, which is the head of the game's hero as the game
+    draws it (tools/icon_grid.png and what tools/make_icon.py makes from it:
+    cmake/pre2.ico, src/platform/icon_data.hpp,
+    docs/release/pre2_definitive.png and the launcher icons under android).
+
+NO licence, open-source or otherwise, is granted or implied on that part,
+by this file or by anything else in this repository. We do not claim
+ownership of the original work or of what derives from it, and all rights
+in it remain with their holders. It is published here so that the
+reimplementation can be read, checked against the original and built for
+personal use.
+
+The game's data files are not part of this repository and are not included
+in any release of Prehistorik 2 Definitive. The program plays the copy of
+Prehistorik 2 you give it, and only reads it.
+
+If you hold rights in Prehistorik 2 and have any concern about this project,
+please open an issue at https://github.com/missingno7/pre2_definitive or
+contact its maintainer through GitHub. We will answer, and will change or
+remove whatever is asked.
+
+
+2. What was written for Prehistorik 2 Definitive
+------------------------------------------------
+
+Everything that is not in part 1 or part 3 was written for this project
+and does not derive from the original work:
+
+  - the presenter: smooth movement between the game's frames, the widescreen
+    picture, continuous transitions and blended fades (the presenter, motion,
+    regions, camera_debug and scene_compare files of src/render),
+  - the modern camera (the follow_camera files of src/game),
+  - the stereo mixer and the output stage (the enhanced_engine and
+    output_stage files of src/audio),
+  - settings, the settings overlay, the pause dialog, the level select,
+    progress and the touch controls (src/app),
+  - the program itself and its platform layer (src/shell, src/platform,
+    without the icon data named in part 1),
+  - the general-purpose code (src/core),
+  - the test suite's own code and the development tools (tests and tools,
+    without what part 1 names),
+  - the Android application (android, without the launcher icons),
+  - the build, packaging and capture scripts, the CI workflows, and the
+    documentation (CMakeLists.txt, cmake, tools, .github, docs, README.md,
+    without what part 1 names).
+
+Where one of these files also holds something of part 1 - a constant, a
+table, a behaviour reproduced from the original - this licence covers only
+what is ours. The same holds the other way round for the optional modes that
+live inside files of part 1 (the widescreen simulation, the modern camera's
+place in the game's view): what they add is ours, and the files stay in
+part 1.
+
+That work is copyright (c) 2026 missingno7 and released under the MIT
+License:
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+    BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+    ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+    CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+
+3. Third-party components
+-------------------------
+
+These keep their own licences, which nothing above changes. THIRD_PARTY.md
+lists what a release contains and where each licence text is.
+
+  - SDL 3 (Simple DirectMedia Layer), linked as a shared library and shipped
+    beside the program: zlib licence.
+  - The VGA 8x8 font of the interface (src/app/vga_font8x8.hpp), from
+    SeaBIOS vgafonts.c: public domain.
+  - The GCC runtime libraries linked into the Windows program: GPL 3 with
+    the GCC Runtime Library Exception.

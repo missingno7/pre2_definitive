@@ -28,6 +28,7 @@
         android:hasFragileUserData="true"
         android:isGame="true"
         android:appCategory="game"
+        android:icon="@mipmap/ic_launcher"
         android:label="Prehistorik 2 Definitive"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
         <activity

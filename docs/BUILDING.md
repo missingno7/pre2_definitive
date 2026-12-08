@@ -120,5 +120,11 @@ the build is not in a git checkout.
 
 ## Windows resources and the icon
 
-`pre2_definitive.exe` carries version information (`cmake/pre2.rc.in`). If `cmake/pre2.ico` exists it
-becomes the executable's icon; there is no icon yet.
+`pre2_definitive.exe` carries version information (`cmake/pre2.rc.in`) and the icon
+`cmake/pre2.ico`. Elsewhere the window gets its icon from `src/platform/icon_data.hpp`, the Linux
+package ships `pre2_definitive.png` with a launcher entry to adapt, and the Android app has
+launcher icons under `android/app/src/main/res`.
+
+The icon's master is `tools/icon_grid.png`, a 19x16 pixel picture. `python tools/make_icon.py`
+(Python 3 with Pillow, development only) regenerates every file above from it; the generated
+files are committed, so a build needs neither Python nor Pillow.

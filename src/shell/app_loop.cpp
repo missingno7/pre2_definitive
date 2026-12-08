@@ -34,11 +34,13 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
         if (hooks.after_input) hooks.after_input();
         if (events.quit) break;
 
+        const LogicalDuration fixed = hooks.fixed_step ? hooks.fixed_step() : LogicalDuration{};
+        const bool stepped = fixed > LogicalDuration{};
         const i64 dt_ns = std::clamp<i64>(start - last, 0, kMaxStepNs);
         last = start;
         // While the app is in the background the game does not run.
         if (!platform.suspended()) {
-            const LogicalDuration dt = LogicalDuration::from_ns(dt_ns);
+            const LogicalDuration dt = stepped ? fixed : LogicalDuration::from_ns(dt_ns);
             if (hooks.advance) hooks.advance(dt);
             result.advanced = result.advanced + dt;
             if (hooks.fill_audio) hooks.fill_audio(platform.audio());
@@ -51,6 +53,7 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
         }
         if (max_frames != 0 && result.frames >= max_frames) break;
         if (hooks.done && hooks.done()) break;
+        if (stepped) continue;
 
         i64 min_iteration = platform.vsync_active() ? kMinIterationVsyncNs : kMinIterationFreeNs;
         // A frame cap limits presents; without vsync it replaces the default pace.

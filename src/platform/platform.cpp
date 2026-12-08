@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "platform/icon_data.hpp"
 #include "platform/platform_impl.hpp"
 
 // The window, the SDL subsystems and the app lifecycle. Input is in platform_input.cpp,
@@ -93,6 +94,16 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
         s.window = SDL_CreateWindow(config.title.c_str(), config.window_width, config.window_height,
                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (s.window == nullptr) fail("SDL_CreateWindow");
+#if !defined(__ANDROID__)
+        // The window icon (title bar, taskbar); a failure only leaves the default one.
+        if (SDL_Surface* icon = SDL_CreateSurfaceFrom(kWindowIconSize, kWindowIconSize, SDL_PIXELFORMAT_RGBA32,
+                                                      const_cast<unsigned char*>(kWindowIconRgba.data()),
+                                                      kWindowIconSize * 4)) {
+            SDL_SetWindowIcon(s.window, icon);
+            SDL_DestroySurface(icon);
+        }
+        SDL_ClearError();
+#endif
         SDL_SetWindowMinimumSize(s.window, 320, 200);
         SDL_SetWindowFullscreenMode(s.window, nullptr);   // borderless, desktop resolution
         s.renderer = SDL_CreateRenderer(s.window, nullptr);

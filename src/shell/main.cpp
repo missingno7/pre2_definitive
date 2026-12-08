@@ -534,6 +534,15 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     int menu_frames = -1;
     LogicalTime menu_opened_at{};
     bool menu_time_kept = true;
+    // --selftest-frames: every presented picture, one fixed step of game time apart.
+    const bool capturing = selftest && !o.selftest_frames.empty();
+    const LogicalDuration capture_step = LogicalDuration::from_ns(static_cast<i64>(1e9 / o.selftest_fps));
+    unsigned captured = 0;
+    bool capture_failed = false;
+    if (capturing) {
+        std::error_code ec;
+        std::filesystem::create_directories(o.selftest_frames, ec);
+    }
 
     shell::LoopHooks hooks;
     hooks.key = [&](const KeyEvent& k) { host.key(k.key, k.down); };
@@ -584,7 +593,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     };
     hooks.frame_cap = [&] { return store.active().frame_cap; };
     hooks.advance = [&](LogicalDuration dt) {
-        if (selftest && !host.paused()) {
+        if (selftest && !o.selftest_idle && !host.paused()) {
             int w = 0, h = 0;
             p->window_size(w, h);
             script.step(host, w, h);
@@ -607,8 +616,16 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         const app::FrameView& f = host.frame();
         last_presented = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect};
         black_watch.look(session->game().scene(), f, session->game().now(), host.paused());
+        if (capturing && !capture_failed && session->game().now().seconds() >= o.selftest_from) {
+            char name[32];
+            std::snprintf(name, sizeof name, "frame-%05u.png", captured);
+            const std::string path = (std::filesystem::path(o.selftest_frames) / name).string();
+            if (shell::write_png(path, f.width, f.height, f.xrgb)) ++captured;
+            else capture_failed = true;
+        }
         return last_presented;
     };
+    if (capturing) hooks.fixed_step = [&] { return capture_step; };
     hooks.ui = [&] {
         const app::UiLayer u = host.ui();
         last_ui = platform::UiLayer{u.width, u.height, u.argb, u.version};
@@ -721,6 +738,14 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             platform::print_out("selftest: %s open for %d frames, game time %s (%.4f s)\n", o.selftest_menu.c_str(), menu_frames,
                         menu_time_kept ? "frozen" : "MOVED", session->game().now().seconds());
             if (!menu_time_kept || menu_frames < 30) return kExitError;
+        }
+        if (capturing) {
+            if (capture_failed) {
+                platform::print_err("selftest: cannot write pictures to %s\n", o.selftest_frames.c_str());
+                return kExitError;
+            }
+            platform::print_out("selftest: wrote %u pictures to %s (%.3f per second of game time, from %.3f s)\n", captured,
+                        o.selftest_frames.c_str(), o.selftest_fps, o.selftest_from);
         }
         if (!o.selftest_shot.empty()) {
             if (last_presented.width == 0 || !shell::write_png(o.selftest_shot, last_presented.width, last_presented.height, last_presented.xrgb)) {

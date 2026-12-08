@@ -95,17 +95,3 @@ jobs:
         run: ctest --test-dir build/ci --output-on-failure -j 4
       - name: The program starts with dummy drivers
         run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/ci/src/shell/pre2_definitive.exe --platform-selftest
-
-  macos:
-    name: Engine and tests (macOS)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Ninja
-        run: brew install ninja
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
-      - name: Build
-        run: cmake --build build
-      - name: Tests (those that need game data are skipped)
-        run: ctest --test-dir build --output-on-failure -j 4

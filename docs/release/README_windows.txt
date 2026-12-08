@@ -49,8 +49,12 @@ F10 opens the settings while the game is paused; changes apply at once and
 are saved. The tabs:
   Display    Mode: faithful (the original picture), enhanced, or widescreen
              (a wider picture that shows more of the level beside the
-             original screen). Smooth movement, smooth camera, smooth
-             transitions and smooth palette fades can be switched on here.
+             original screen). Smooth movement, smooth transitions and
+             smooth palette fades can be switched on here, and so can the
+             modern camera: a camera that follows the hero closely and looks
+             ahead, in place of the original's. It is the game's own camera,
+             so the game plays a little differently with it; it is off by
+             default.
   Window     fullscreen, window size, vsync, scaling and filtering.
   Gameplay   Simulation: classic (the original game, the default) or
              widescreen. Widescreen changes the game itself: with the
@@ -93,6 +97,8 @@ is also searched for the game files, after the one next to the program.
 
 Notices
 -------
-The pre2_definitive_licenses folder (THIRD_PARTY.md and the licence texts)
-lists the libraries in this package (SDL3, zlib licence). The licence of Prehistorik 2 Definitive itself has not
-been chosen yet.
+The pre2_definitive_licenses folder holds the licence of Prehistorik 2
+Definitive (LICENSE.txt: what was written for it is under the MIT License; no
+licence is granted on what reproduces the original game, whose rights stay
+with their holders) and the notices of the libraries in this package
+(THIRD_PARTY.md; SDL3, zlib licence).

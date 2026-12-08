@@ -7,7 +7,8 @@
 # build/package-linux/, installed (cmake --install) into
 # dist/Prehistorik2Definitive-<version>-linux-x86_64/ and packed beside it.
 # The package holds the program, libSDL3.so.0 beside it (found through
-# $ORIGIN), the player's README (pre2_definitive.txt), the notices
+# $ORIGIN), the player's README (pre2_definitive.txt), the icon
+# (pre2_definitive.png) and a launcher entry to adapt (pre2_definitive.desktop), the notices
 # (pre2_definitive_licenses/), the SDL licence text and an
 # empty gamedata/ folder with PUT_GAME_FILES_HERE.txt. It never contains game
 # data: the script compares the staged files with the list below and stops on
@@ -38,6 +39,9 @@ allowed=(
     "pre2_definitive"
     "libSDL3.so.0"
     "pre2_definitive.txt"
+    "pre2_definitive.png"
+    "pre2_definitive.desktop"
+    "pre2_definitive_licenses/LICENSE.txt"
     "pre2_definitive_licenses/THIRD_PARTY.md"
     "gamedata/PUT_GAME_FILES_HERE.txt"
     "pre2_definitive_licenses/SDL3.txt"

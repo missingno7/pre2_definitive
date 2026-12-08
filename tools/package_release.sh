@@ -34,6 +34,7 @@ allowed=(
     "pre2_definitive.exe"
     "SDL3.dll"
     "pre2_definitive.txt"
+    "pre2_definitive_licenses/LICENSE.txt"
     "pre2_definitive_licenses/THIRD_PARTY.md"
     "gamedata/PUT_GAME_FILES_HERE.txt"
     "pre2_definitive_licenses/SDL3.txt"
@@ -74,6 +75,14 @@ if [ "$actual" != "$expected" ]; then
 fi
 if echo "$actual" | grep -qiE '\.(sqz|trk)$|(^|/)pre2\.sqz$'; then
     echo "error: a game data file is in the package" >&2
+    exit 1
+fi
+
+# The program carries its icon (cmake/pre2.ico is in its resources: they are larger than the .ico).
+ico_size="$(wc -c < "$root/cmake/pre2.ico")"
+rsrc_hex="$(objdump -h "$stage/pre2_definitive.exe" | awk '$2 == ".rsrc" { print $3 }')"
+if [ "$((16#${rsrc_hex:-0}))" -le "$ico_size" ]; then
+    echo "error: pre2_definitive.exe does not carry the icon (cmake/pre2.ico)" >&2
     exit 1
 fi
 

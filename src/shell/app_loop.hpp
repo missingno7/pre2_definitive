@@ -27,6 +27,9 @@ struct LoopHooks {
     std::function<void()> after_input;                              // optional: once per iteration
     std::function<int()> frame_cap;                                 // optional: presents per second, 0 = none
     std::function<bool()> done;                                     // optional: leave the loop
+    // Optional (frame capture): a duration above zero is the step of every iteration in place
+    // of the real clock, and the loop does not wait between iterations.
+    std::function<LogicalDuration()> fixed_step;
 };
 
 struct LoopResult {

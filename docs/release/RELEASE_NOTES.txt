@@ -1,20 +1,64 @@
-Prehistorik 2 Definitive @VERSION@
+Prehistorik 2 Definitive @VERSION@ - release notes
+===================================================
 
-A native reimplementation of Prehistorik 2 (Titus, 1993). Unofficial; it
-contains no game data. You need the original game files: see
-gamedata/PUT_GAME_FILES_HERE.txt in the package.
+0.1.0 - the first release
+-------------------------
+A native reimplementation of Prehistorik 2 (Titus, 1993) that plays your own
+copy of the game. Unofficial; it contains none of the game's data files. You
+need the original game files: see gamedata/PUT_GAME_FILES_HERE.txt in the
+package.
 
 Packages
-  Prehistorik2Definitive-@VERSION@-windows-x64.zip    Windows 10 or later, 64-bit
-  Prehistorik2Definitive-@VERSION@-linux-x86_64.tar.gz  Linux, x86-64
+  Prehistorik2Definitive-@VERSION@-windows-x64.zip      Windows 10 or later, 64-bit
+  Prehistorik2Definitive-@VERSION@-linux-x86_64.tar.gz  Linux, x86-64, glibc 2.39 or newer
   SHA256SUMS.txt
 
 Unpack, copy the game files into the gamedata folder, start pre2_definitive
-(pre2_definitive.exe on Windows). Options and keys are in pre2_definitive.txt. Where this program differs from the DOS
-game is listed in docs/DEVIATIONS.md of the source repository.
+(pre2_definitive.exe on Windows). Keys, settings and options are in
+pre2_definitive.txt.
 
-Known limits
-  - Android: a debug build exists in the repository, but there are no touch
-    controls yet, so it needs a keyboard or gamepad. It is not part of this
-    release.
-  - The licence of the project has not been chosen yet.
+The game
+  - The original game, tick for tick: every level in Beginner and Expert, the
+    start-up, the menus, level codes, the recorded demo, the bosses, the
+    ending. It is compared with a reconstruction of the original program that
+    rebuilds PRE2.EXE byte for byte.
+  - The original 320x200 picture, exact to the pixel, shown 4:3 or with
+    square pixels.
+  - The original sound, as the DOS game mixed it, or the same music and
+    effects through a stereo mixer (the default).
+
+Around it
+  - A widescreen picture (16:9, 16:10, 21:9 or the window's shape) that shows
+    more of the level beside the original screen, smooth movement at your
+    display's refresh rate, continuous transitions and blended fades. None of
+    them changes how the game plays.
+  - Two optional settings that do, both off by default: a modern camera that
+    follows the hero and looks ahead, and a widescreen simulation in which
+    creatures wake and fight across the whole wide picture.
+  - Settings in the game (F10), gamepads with rebindable buttons, touch
+    controls (--touch on a desktop), and a level select of the levels you
+    have reached, which enters the level's own code for you.
+  - No console window; a log of this run and the one before.
+
+
+Known issues
+------------
+  - Where this program knowingly differs from the DOS game is listed in
+    docs/DEVIATIONS.md of the source repository. The main points: loading
+    takes no game time, nothing depends on the machine's speed, and paths on
+    which the original reads memory it does not own either reproduce the
+    reference machine or, where no shipped level reaches them, stop with a
+    message.
+  - From 1996 on the game opens with its own page about the current year,
+    which waits for a fire key, as the original does. --year 1995 starts
+    without it.
+  - The widescreen picture, smooth movement, the enhanced audio, the modern
+    camera and the widescreen simulation have no original to compare with.
+  - Windows 10 and computers other than the developer's are not tested yet,
+    and the program is not signed: Windows SmartScreen may warn when it is
+    first started.
+  - Linux: this is the first Linux build. It is built and started by the
+    automated checks and has not yet been played on a Linux desktop: sound
+    devices, fullscreen and gamepads there are untested.
+  - There is no macOS build.
+  - The Android build is experimental and not part of this release.

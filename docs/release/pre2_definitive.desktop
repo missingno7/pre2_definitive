@@ -1,0 +1,11 @@
+[Desktop Entry]
+# Copy this file to ~/.local/share/applications and replace /FULL/PATH/TO with the folder
+# this file is in (Exec = the program, Icon = pre2_definitive.png beside it): both need absolute paths.
+Type=Application
+Name=Prehistorik 2 Definitive
+Comment=A native reimplementation of Prehistorik 2
+Exec=/FULL/PATH/TO/pre2_definitive
+Icon=/FULL/PATH/TO/pre2_definitive.png
+Path=/FULL/PATH/TO
+Terminal=false
+Categories=Game;ActionGame;

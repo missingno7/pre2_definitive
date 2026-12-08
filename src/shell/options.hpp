@@ -26,6 +26,10 @@ struct Options {
     std::string selftest_shot;      // --selftest-shot FILE: the last presented picture as PNG
     std::string selftest_window_shot;   // --selftest-window-shot FILE: the window (picture + UI)
     std::string selftest_menu;      // --selftest-menu overlay|pause|levels: open it at the end
+    bool selftest_idle = false;     // --selftest-idle: no scripted input (the attract demo comes up)
+    std::string selftest_frames;    // --selftest-frames DIR: every presented picture as a PNG, fixed steps
+    double selftest_fps = 50.0;     // --selftest-fps N: pictures per second of game time
+    double selftest_from = 0.0;     // --selftest-from SECONDS: pictures from this game time on
     bool camera_debug = false;      // --camera-debug: the presentation camera's overlay over gameplay pictures
     bool help = false;
     bool version = false;           // --version

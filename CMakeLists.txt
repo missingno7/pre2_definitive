@@ -136,7 +136,13 @@ if(TARGET pre2 AND NOT ANDROID)
     install(FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY.md"
         DESTINATION pre2_definitive_licenses)
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" DESTINATION pre2_definitive_licenses RENAME LICENSE.txt)
     install(FILES "${PRE2_RELEASE_DOCS}/PUT_GAME_FILES_HERE.txt" DESTINATION gamedata)
+    if(NOT WIN32)
+        # Windows has the icon inside the .exe; elsewhere the icon and a launcher entry to adapt.
+        install(FILES "${PRE2_RELEASE_DOCS}/pre2_definitive.png" "${PRE2_RELEASE_DOCS}/pre2_definitive.desktop"
+            DESTINATION .)
+    endif()
 
     # SDL3 runtime library and its licence (the zlib licence asks for the notice).
     if(TARGET SDL3::SDL3-shared)

@@ -49,6 +49,13 @@ const char* usage() {
            "  --selftest-window-shot FILE  with --selftest: the whole window, picture and UI\n"
            "  --selftest-menu overlay|pause|levels  with --selftest: open it at the end, keep it 30\n"
            "                       frames and check the game stays paused\n"
+           "  --selftest-idle      with --selftest: no scripted input, so the game runs its own\n"
+           "                       course (start-up, menu, the recorded demo)\n"
+           "  --selftest-frames DIR  with --selftest: write every presented picture to DIR as\n"
+           "                       frame-NNNNN.png; the run then advances in fixed steps of game\n"
+           "                       time instead of by the clock, without sound\n"
+           "  --selftest-fps N     with --selftest-frames: pictures per second of game time (50)\n"
+           "  --selftest-from SECONDS  with --selftest-frames: only from this game time on\n"
            "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
            "  --camera-debug       draw the camera's windows, the modern camera's zone,\n"
            "                       band and lead, and sprite boxes over gameplay pictures\n"
@@ -109,7 +116,18 @@ Options parse_options(int argc, char** argv) {
                 o.error = "--selftest-menu: overlay, pause or levels";
                 break;
             }
-        } else if (app::SettingId id{}; a.size() > 2 && a.compare(0, 2, "--") == 0 && app::find_setting(a.substr(2), id)) {
+        } else if (a == "--selftest-idle") o.selftest_idle = true;
+        else if (a == "--selftest-frames" && has_value) {
+            o.selftest_frames = argv[++i];
+            o.no_audio = true;   // the run is not paced by the clock
+        } else if (a == "--selftest-fps" && has_value) {
+            o.selftest_fps = std::atof(argv[++i]);
+            if (!(o.selftest_fps >= 10.0 && o.selftest_fps <= 1000.0)) {   // a step is at most 100 ms
+                o.error = "--selftest-fps: 10..1000";
+                break;
+            }
+        } else if (a == "--selftest-from" && has_value) o.selftest_from = std::atof(argv[++i]);
+        else if (app::SettingId id{}; a.size() > 2 && a.compare(0, 2, "--") == 0 && app::find_setting(a.substr(2), id)) {
             // A setting: booleans may stand alone.
             app::Settings probe;
             const bool boolean = app::set_setting(probe, id, "true") && app::set_setting(probe, id, "false");
@@ -129,6 +147,8 @@ Options parse_options(int argc, char** argv) {
     if (o.error.empty() && o.expert && o.level < 0) o.error = "--expert needs --level";
     if (o.error.empty() && (!o.selftest_window_shot.empty() || !o.selftest_menu.empty()) && o.selftest_seconds <= 0.0)
         o.error = "--selftest-window-shot and --selftest-menu need --selftest";
+    if (o.error.empty() && (o.selftest_idle || !o.selftest_frames.empty()) && o.selftest_seconds <= 0.0)
+        o.error = "--selftest-idle and --selftest-frames need --selftest";
     return o;
 }
 
