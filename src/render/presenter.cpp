@@ -1,0 +1,350 @@
+#include "render/presenter.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+
+#include "render/regions.hpp"
+#include "render/scene_compare.hpp"
+
+namespace pre2::render {
+
+namespace {
+
+constexpr u32 kBlack = 0xFF000000u;
+
+// presenter.c fraction: the position of t in [a, b], 0 when the interval is empty.
+double fraction(LogicalTime t, LogicalTime a, LogicalTime b) {
+    if (t <= a || b <= a) return 0;
+    if (t >= b) return 1;
+    return (t - a).seconds() / (b - a).seconds();
+}
+
+u32 rgb(assets::Rgb6 c) { return kBlack | static_cast<u32>(expand6(c.r)) << 16 | static_cast<u32>(expand6(c.g)) << 8 | expand6(c.b); }
+
+// presenter.c rgb: expanded components lerped and rounded.
+u32 rgb_lerp(assets::Rgb6 a, assets::Rgb6 b, double t) {
+    const auto mix = [t](u8 x, u8 y) {
+        const double ex = expand6(x), ey = expand6(y);
+        return static_cast<u32>(std::floor(ex + (ey - ex) * t + 0.5));
+    };
+    return kBlack | mix(a.r, b.r) << 16 | mix(a.g, b.g) << 8 | mix(a.b, b.b);
+}
+
+// presenter.c same_transition: consecutive steps of one transition that may be blended.
+bool same_transition(const Scene& a, const Scene* b) {
+    if (!b) return false;
+    const Transition& s = a.transition;
+    const Transition& t = b->transition;
+    if (a.kind != b->kind || a.blank != b->blank || s.kind == TransitionKind::None || s.kind != t.kind || s.phase != t.phase ||
+        s.steps != t.steps || t.step < s.step || a.level_epoch != b->level_epoch)
+        return false;
+    return a.kind != SceneKind::Screen || (a.screen.width == b->screen.width && a.screen.height == b->screen.height);
+}
+
+double pixel_aspect(int w, int h) { return w > 0 ? (4.0 / 3.0) * static_cast<double>(h) / static_cast<double>(w) : 1.0; }
+
+void black_frame(int w, int h, RgbFrame& out) {
+    out.width = w;
+    out.height = h;
+    out.xrgb.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), kBlack);
+    out.pixel_aspect = pixel_aspect(kScreenWidth, kScreenHeight);
+}
+
+// presenter.c scroll_steps: a map scroll between two endpoint images, sampled bilinearly in RGB,
+// only when the whole overlap of the displayed columns [0, vw) is an exact translation and the
+// palettes agree; new edge pixels come from the newer endpoint. False: keep the endpoint.
+bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int dx, int dy, double t, int vw, int ox, RgbFrame& out) {
+    const int w = std::min(vw, a.width), h = a.height;
+    if (a.width != b.width || a.height != b.height || (!dx && !dy) || std::abs(dx) >= w || std::abs(dy) >= h || a.palette != b.palette ||
+        a.blank || b.blank)
+        return false;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const int sx = x + dx, sy = y + dy;
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h && a.at(sx, sy) != b.at(x, y)) return false;
+        }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const double sx = x + dx * t, sy = y + dy * t;
+            const int ix = static_cast<int>(std::floor(sx)), iy = static_cast<int>(std::floor(sy));
+            const double fx = sx - ix, fy = sy - iy;
+            double ch[3] = {0, 0, 0};
+            for (int yy = 0; yy < 2; ++yy)
+                for (int xx = 0; xx < 2; ++xx) {
+                    int px = ix + xx, py = iy + yy;
+                    const IndexedFrame* f = &a;
+                    if (px < 0 || px >= w || py < 0 || py >= h) {
+                        px -= dx;
+                        py -= dy;
+                        f = &b;
+                    }
+                    px = std::clamp(px, 0, w - 1);
+                    py = std::clamp(py, 0, h - 1);
+                    const assets::Rgb6 c = f->palette[f->at(px, py)];
+                    const double k = (xx ? fx : 1 - fx) * (yy ? fy : 1 - fy);
+                    ch[0] += expand6(c.r) * k;
+                    ch[1] += expand6(c.g) * k;
+                    ch[2] += expand6(c.b) * k;
+                }
+            out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width) + static_cast<std::size_t>(x + ox)] =
+                kBlack | static_cast<u32>(ch[0] + 0.5) << 16 | static_cast<u32>(ch[1] + 0.5) << 8 | static_cast<u32>(ch[2] + 0.5);
+        }
+    return true;
+}
+
+}  // namespace
+
+Presenter::Presenter(const PresenterAssets& assets)
+    : assets_(assets), history_(kPresenterHistory), leaving_(std::make_unique<Scene>()) {}
+
+Presenter::~Presenter() = default;
+
+void Presenter::reset() {
+    head_ = 0;
+    count_ = 0;
+    camera_ = CameraFollow{};
+}
+
+RenderAssets Presenter::assets_for(const Scene& scene) const {
+    RenderAssets ra;
+    ra.game = assets_.game;
+    ra.sprites = assets_.sprites;
+    ra.level = scene.level < assets_.levels.size() ? &assets_.levels[scene.level] : nullptr;
+    return ra;
+}
+
+// presenter_push: repeats keep their first time; a simulation view keeps the time it was
+// first shown across the publications of that view (palette steps, HUD copies).
+void Presenter::push(const Scene& scene, LogicalTime shown_at) {
+    if (count_ && shown_at < record(count_ - 1).shown_at) reset();
+    if (count_) {
+        Record& last = history_[(head_ + count_ - 1) % kPresenterHistory];
+        if (same_picture(last.scene, scene)) {
+            last.scene = scene;
+            return;
+        }
+    }
+    LogicalTime view_at = shown_at;
+    if (count_) {
+        const Record& last = record(count_ - 1);
+        if (scene.kind == SceneKind::Gameplay && last.scene.kind == SceneKind::Gameplay && last.scene.sim_frame == scene.sim_frame &&
+            last.scene.sim_step == scene.sim_step && last.scene.level_epoch == scene.level_epoch)
+            view_at = last.view_at;
+    }
+    if (count_ == kPresenterHistory) {
+        head_ = (head_ + 1) % kPresenterHistory;
+        --count_;
+    }
+    Record& r = history_[(head_ + count_) % kPresenterHistory];
+    r.scene = scene;
+    r.shown_at = shown_at;
+    r.view_at = view_at;
+    ++count_;
+}
+
+void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out) {
+    PresenterSettings s = in;
+    if (s.smooth_camera) s.interpolation = true;
+    s.width = std::clamp(s.width & ~1, kScreenWidth, kMaxPresentWidth);
+    if (!std::isfinite(s.camera_tau) || s.camera_tau < 0 || s.camera_tau > 10) s.camera_tau = 0.12;
+
+    std::size_t available = count_;
+    while (available && now < record(available - 1).shown_at) --available;
+    if (!available) {
+        black_frame(s.width, kScreenHeight, out);
+        return;
+    }
+    const bool delayed = s.interpolation || s.smooth_transitions;
+    LogicalTime t = now;
+    if (delayed) t = now < kPresentationDelay ? LogicalTime{} : now - kPresentationDelay;
+    // Right after a reset the history may start later than the delayed time: hold its oldest
+    // picture (it was on screen at or before `now`) rather than show nothing.
+    if (t < record(0).shown_at) t = record(0).shown_at;
+    std::size_t at = 0;
+    while (at + 1 < available && record(at + 1).shown_at <= t) ++at;
+    const Scene& f = record(at).scene;
+
+    if (!delayed && s.width == kScreenWidth && s.hud != HudLayout::None) {
+        // The faithful picture, unchanged.
+        render_faithful(f, assets_for(f), frame_);
+        out.width = frame_.width;
+        out.height = frame_.height;
+        out.xrgb.resize(frame_.pixels.size());
+        to_xrgb(frame_, out.xrgb);
+        out.pixel_aspect = pixel_aspect(frame_.width, frame_.height);
+        return;
+    }
+    if (f.kind == SceneKind::Gameplay && assets_for(f).level)
+        render_gameplay_view(at, available, t, s, out);
+    else
+        render_other(at, available, t, s, out);
+}
+
+void Presenter::render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
+    const Record& r = record(at);
+    const Scene& f = r.scene;
+    const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
+    const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
+    const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
+    const TransitionKind kind = f.transition.kind;
+    const bool world = f.game.world_valid();
+    const int w = s.width;
+
+    // Interpolation (presenter_render): between this view and the next distinct view of the
+    // same level, only for ordinary world pictures.
+    interpolate(f, f, 1, pose_);
+    if (s.interpolation && world && kind == TransitionKind::None) {
+        for (std::size_t k = at + 1; k < available; ++k) {
+            const Record& b = record(k);
+            if (b.scene.kind != SceneKind::Gameplay || !b.scene.game.world_valid() || b.scene.transition.kind != TransitionKind::None ||
+                b.scene.level_epoch != f.level_epoch)
+                break;
+            if (b.scene.sim_frame == f.sim_frame && b.scene.sim_step == f.sim_step) continue;
+            interpolate(f, b.scene, fraction(t, r.view_at, b.view_at), pose_);
+            break;
+        }
+    }
+    // The simulation camera moves in whole tiles and culls what that step puts off screen: a
+    // sprite of the older view that the newer one lacks and that lies outside the newer view's
+    // window left the view (it was not removed). It is kept at its world position for this
+    // interval, so it slides out with the camera instead of vanishing.
+    const Scene* view = pose_.view;
+    if (view != &f && assets_.sprites) {
+        const GameplayScene& old = f.game;
+        const GameplayScene& nv = view->game;
+        const int vw = std::max<int>(nv.view_width, kViewWidth);
+        bool added = false;
+        std::size_t regular = 0, inserted = 0;
+        for (const SceneSprite& sp : old.sprites) {
+            if (sp.screen_space || sp.margin_only || sp.frame >= assets_.sprites->frame_count()) continue;
+            bool kept = false;
+            for (const SceneSprite& q : nv.sprites) kept = kept || (q.id == sp.id && q.gen == sp.gen);
+            if (kept) continue;
+            const int bx = sp.screen_x + old.camera_x - nv.camera_x, by = sp.screen_y + old.camera_y - nv.camera_y;
+            const int cw = assets_.sprites->width(sp.frame), ch = assets_.sprites->height(sp.frame);
+            if (!(bx >= vw || bx + cw <= 0 || by >= kViewHeight || by + ch <= 0)) continue;
+            if (!added) {
+                *leaving_ = *view;
+                regular = leaving_->game.sprites.size();
+                while (regular && leaving_->game.sprites[regular - 1].margin_only) --regular;
+                added = true;
+            }
+            auto& list = leaving_->game.sprites;
+            if (list.full()) break;
+            // Insert before the trailing margin sources (a separate rear pass).
+            for (std::size_t i = list.count; i > regular + inserted; --i) list.items[i] = list.items[i - 1];
+            SceneSprite moved = sp;
+            moved.screen_x = static_cast<i16>(bx);
+            moved.screen_y = static_cast<i16>(by);
+            list.items[regular + inserted] = moved;
+            ++list.count;
+            ++inserted;
+        }
+        if (added) {
+            // Points plotted after the last regular sprite stay after the foreground.
+            for (SceneDot& d : leaving_->game.dots)
+                if (d.before_sprite >= regular) d.before_sprite = static_cast<u16>(regular + inserted);
+            view = leaving_.get();
+        }
+    }
+
+    // Camera and region window (presenter_camera, pre2_present_window).
+    const double sw = std::max<int>(view->game.view_width, kViewWidth);
+    double cx = pose_.x - (w - sw) / 2.0, cy = pose_.y;
+    WorldRect visible{};
+    GameplayRenderOptions o;
+    o.width = w;
+    o.backdrop = s.backdrop;
+    o.hud = s.hud;
+    if (world) {
+        if (s.smooth_camera) follow_camera(camera_, pose_, t, w, s.camera_tau, cx, cy);
+        const PresentWindow window = present_window(*view, cx, cy, w, kViewHeight);
+        o.camera_set = true;
+        o.camera_x = static_cast<int>(std::floor(window.x));
+        o.camera_y = static_cast<int>(std::floor(window.y));
+        visible = window.visible;
+    } else {
+        camera_.seeded = 0;
+    }
+    o.positions = pose_.positions;
+
+    // Smooth transitions: the original's own timeline drawn continuously between two published
+    // steps; at a step's own time the published endpoint.
+    if (s.smooth_transitions) {
+        const double advance = pair ? (next->scene.transition.step - f.transition.step) * step_t : 0;
+        if (kind == TransitionKind::Iris && pair && step_t > 0) {
+            // A true circle over the frozen source world, then the retained sprites.
+            o.transition = TransitionDraw::Circle;
+            o.transition_value = f.transition.radius + (next->scene.transition.radius - f.transition.radius) * step_t;
+        } else if (kind == TransitionKind::ColumnReveal) {
+            // One curtain opening from the centre over the whole width; its half-width is the
+            // original's right edge (16 of 320 pixels per step), mirrored on the left.
+            o.transition = TransitionDraw::Curtain;
+            o.transition_value = (f.transition.step + advance) * w / 20.0;
+        } else if (kind == TransitionKind::StaggeredBlocks && pair && step_t > 0) {
+            o.transition = TransitionDraw::Bands;   // ten rows per step from the top and the bottom
+            o.transition_value = 10.0 * (f.transition.step + advance);
+        }
+    }
+
+    render_gameplay(*view, assets_for(*view), o, frame_);
+    out.width = w;
+    out.height = kScreenHeight;
+    out.pixel_aspect = pixel_aspect(kScreenWidth, kScreenHeight);
+    out.xrgb.resize(static_cast<std::size_t>(w) * kScreenHeight);
+    // The palette of the picture on screen at the sampled time.
+    frame_.palette = f.palette;
+    frame_.blank = f.blank;
+    to_xrgb(frame_, out.xrgb);
+    if (!world || f.blank) return;
+    // Outside the region's visible world: literal black, not DAC entry 0.
+    const int ph = s.hud == HudLayout::None ? kScreenHeight : kViewHeight;
+    for (int y = 0; y < ph; ++y) {
+        const int wy = o.camera_y + y;
+        const bool row_out = wy < visible.y0 || wy >= visible.y1;
+        for (int x = 0; x < w; ++x) {
+            const int wx = o.camera_x + x;
+            if (row_out || wx < visible.x0 || wx >= visible.x1) out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)] = kBlack;
+        }
+    }
+}
+
+// Screens and every picture that is not a gameplay world: the original picture centred with
+// literal black sides (pictures taller than 200 rows keep their size); palette fades and map
+// scrolls smoothed between published steps.
+void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
+    const Record& r = record(at);
+    const Scene& f = r.scene;
+    const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
+    const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
+    const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
+    camera_.seeded = 0;
+
+    render_faithful(f, assets_for(f), frame_);
+    const int ow = std::max(s.width, frame_.width), oh = frame_.height, ox = (ow - frame_.width) / 2;
+    out.width = ow;
+    out.height = oh;
+    out.pixel_aspect = pixel_aspect(frame_.width, frame_.height);
+    out.xrgb.assign(static_cast<std::size_t>(ow) * static_cast<std::size_t>(oh), kBlack);
+    if (frame_.blank) return;
+
+    // Palette fade: per-entry RGB lerp while the indexed image is unchanged.
+    const bool fade = pair && step_t > 0 && f.transition.kind == TransitionKind::PaletteFade && same_image(f, next->scene);
+    std::array<u32, 256> lut{};
+    for (std::size_t i = 0; i < 256; ++i) lut[i] = fade ? rgb_lerp(f.palette[i], next->scene.palette[i], step_t) : rgb(f.palette[i]);
+    for (int y = 0; y < frame_.height; ++y)
+        for (int x = 0; x < frame_.width; ++x)
+            out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];
+
+    if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
+        render_faithful(next->scene, assets_for(next->scene), next_frame_);
+        const int dx = next->scene.transition.centre_x - f.transition.centre_x;
+        const int dy = next->scene.transition.centre_y - f.transition.centre_y;
+        const int vw = f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Ring ? f.screen.ring.visible_width : frame_.width;
+        scroll_steps(frame_, next_frame_, dx, dy, step_t, vw, ox, out);
+    }
+}
+
+}  // namespace pre2::render

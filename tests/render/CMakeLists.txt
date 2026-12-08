@@ -1,0 +1,7 @@
+# Render tests: the enhanced presenter against the faithful renderer on scenes of a real Game.
+add_executable(pre2-presenter-test presenter_test.cpp)
+target_link_libraries(pre2-presenter-test PRIVATE pre2-runtime pre2-render)
+pre2_warnings(pre2-presenter-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME render_presenter COMMAND pre2-presenter-test "${PRE2_GAME_DATA}")
+endif()

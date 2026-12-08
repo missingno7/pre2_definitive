@@ -6,14 +6,16 @@
 // foreground tiles ignore ShakeRows, dots OR colours. Differences: input is the native Scene;
 // the destructive transition pages (iris, staggered blocks, column reveal) are regenerated from
 // the Scene's transition data instead of the capture's retained interval sets (the iris span
-// walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); integer cameras only;
-// position overrides (interpolation) are not part of the faithful path.
+// walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); integer cameras only
+// (the presenter floors its camera once, so tiles and sprites share one rounding).
 #include "render/faithful.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <vector>
 
+#include "render/regions.hpp"
 #include "render/screens.hpp"
 
 namespace pre2::render {
@@ -213,10 +215,6 @@ u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, BackdropPolic
     return b.at(sx, y);
 }
 
-// Playable backing columns (native/level_regions.c backing policy): level 9 keeps its panel
-// graphics in columns 20..49, which are never world scenery.
-int end_column(int level) { return level == 9 ? 20 : 256; }
-
 const assets::Tile16* front_graphic(const RenderAssets& a, u8 tile) {
     // DrawForegroundTile: the graphic offset is TileForegroundGraphic << 7 in a 16-bit register.
     const unsigned g = static_cast<unsigned>(a.level->file.tile_props.foreground_graphic[tile]) & 0x1FFu;
@@ -226,11 +224,11 @@ const assets::Tile16* front_graphic(const RenderAssets& a, u8 tile) {
 
 // One foreground graphic with its top-left at (ox, oy), colour 0 transparent. `exclude` (world
 // rectangle of the simulation window) skips pixels the original window already covers.
-struct WorldRect {
+struct ExcludeRect {
     bool active;
     int x0, y0, x1, y1;
 };
-void front_tile(const assets::Tile16* g, int ox, int oy, int w, int h, Canvas& im, const WorldRect& exclude, int cx, int cy) {
+void front_tile(const assets::Tile16* g, int ox, int oy, int w, int h, Canvas& im, const ExcludeRect& exclude, int cx, int cy) {
     if (!g) return;
     for (int y = 0; y < 16; ++y) {
         for (int x = 0; x < 16; ++x) {
@@ -277,26 +275,69 @@ u8 hud_pixel(const RenderAssets& a, HudArt art, u8 index, int x, int y) {
     return c;
 }
 
-// The HUD strip at rows top..top+23, the original 320 columns placed at ox.
-void draw_hud(const HudStrip& hud, const RenderAssets& a, int top, int ox, Canvas& im) {
-    im.fill_rows(top, top + kHudHeight, 0, im.width);
-    for (const HudElement& e : hud.elements) {
-        for (int y = e.y0; y < e.y1; ++y) {
-            if (y < 0 || y >= kHudHeight || top + y >= im.height) continue;
-            for (int x = e.x0; x < e.x1; ++x) {
-                if (x + ox < 0 || x + ox >= im.width) continue;
-                im.at(x + ox, top + y) = hud_pixel(a, e.art, e.index, x - e.x, y - e.y);
-            }
+// Where a field's 320 columns go in a `w`-wide output (enh_render.c hud / hud_field_offset).
+int hud_offset(HudLayout layout, HudField field, int w) {
+    switch (layout) {
+    case HudLayout::Left: return 0;
+    case HudLayout::Right: return w - kScreenWidth;
+    case HudLayout::Anchored:
+        if (field == HudField::Lives) return 0;
+        if (field == HudField::Energy || field == HudField::Bonus) return w - kScreenWidth;
+        return (w - kScreenWidth) / 2;
+    default: return (w - kScreenWidth) / 2;
+    }
+}
+
+void paint_hud_art(const HudElement& e, const RenderAssets& a, int x0, int x1, int top, int ox, Canvas& im) {
+    for (int y = e.y0; y < e.y1; ++y) {
+        if (y < 0 || y >= kHudHeight || top + y >= im.height) continue;
+        for (int x = x0; x < x1; ++x) {
+            if (x + ox < 0 || x + ox >= im.width) continue;
+            im.at(x + ox, top + y) = hud_pixel(a, e.art, e.index, x - e.x, y - e.y);
         }
     }
 }
 
-void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, Canvas& im) {
+// The HUD strip at rows top..top+23 (enh_render.c hud). Each element moves with its field; the
+// background art is split at the field boundaries, so a field carries its own labels and icons
+// (columns that equal the plain frame pattern draw the same pixels either way). Columns that
+// no field covers show the frame pattern (art column 1) where the background art was drawn.
+// At 320 columns every offset is 0 and this is the original strip.
+void draw_hud(const HudStrip& hud, const RenderAssets& a, int top, HudLayout layout, Canvas& im) {
+    const int w = im.width;
+    im.fill_rows(top, top + kHudHeight, 0, w);
+    int offset[4];
+    for (int f = 0; f < 4; ++f) offset[f] = hud_offset(layout, static_cast<HudField>(f), w);
+    bool frame = false;
+    for (const HudElement& e : hud.elements) frame = frame || e.art == HudArt::Background;
+    if (frame && w != kScreenWidth) {
+        for (int x = 0; x < w; ++x) {
+            bool covered = false;
+            for (int f = 0; f < 4 && !covered; ++f)
+                covered = x - offset[f] >= kHudFieldX[static_cast<std::size_t>(f)] && x - offset[f] < kHudFieldX[static_cast<std::size_t>(f + 1)];
+            if (covered) continue;
+            for (int y = 0; y < kHudHeight - 1 && top + y < im.height; ++y) im.at(x, top + y) = hud_pixel(a, HudArt::Background, 0, 1, y);
+        }
+    }
+    for (const HudElement& e : hud.elements) {
+        if (e.art == HudArt::Clear && e.x0 == 0 && e.x1 == kScreenWidth) {
+            im.fill_rows(top + e.y0, top + e.y1, 0, w);   // a full-row clear covers the gaps too
+        } else if (e.art == HudArt::Background) {
+            for (int f = 0; f < 4; ++f)
+                paint_hud_art(e, a, std::max<int>(e.x0, kHudFieldX[static_cast<std::size_t>(f)]),
+                              std::min<int>(e.x1, kHudFieldX[static_cast<std::size_t>(f + 1)]), top, offset[f], im);
+        } else {
+            paint_hud_art(e, a, e.x0, e.x1, top, hud_offset(layout, e.field, w), im);
+        }
+    }
+}
+
+void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, int oy, Canvas& im) {
     for (const PanelGlyph& p : g.panel) {
         const int w = HudStrip::art_width(p.art), h = HudStrip::art_height(p.art);
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
-                const int px = p.x + x + ox, py = p.y + y;
+                const int px = p.x + x + ox, py = p.y + y + oy;
                 if (px < 0 || px >= im.width || py < 0 || py >= im.height) continue;
                 im.at(px, py) = hud_pixel(a, p.art, p.index, x, y);
             }
@@ -319,7 +360,7 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
     const assets::LevelAssets& level = *a.level;
     const assets::LevelTiles& tiles = level.tiles;
     const int map_rows = g.map ? g.map->rows : level.info.map_rows;
-    const int last_column = end_column(level.info.id);
+    const int last_column = backing_end_column(level.info.id);
     const int cam_col = g.camera_x / 16;
     const int cam_row = (g.camera_y - g.fine_scroll) / 16;
     const int phase = g.anim_phase < 3 ? g.anim_phase : 0;
@@ -361,8 +402,21 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
     }
 }
 
+const SpritePosition* position_of(std::span<const SpritePosition> positions, u32 id) {
+    for (const SpritePosition& p : positions)
+        if (p.id == id) return &p;
+    return nullptr;
+}
+
+int floor_offset(double v) {
+    const double f = std::floor(v);
+    return f < -1.0e6 ? -1000000 : f > 1.0e6 ? 1000000 : static_cast<int>(f);
+}
+
 // Sprites with their dots, foreground, trailing dots: enh_render's passes after the raster.
-void draw_objects(const GameplayScene& g, const RenderAssets& a, int cx, int cy, int w, int ph, Canvas& im) {
+// A sprite with a presentation position moves by its anchor's displacement.
+void draw_objects(const GameplayScene& g, const RenderAssets& a, int cx, int cy, int w, int ph,
+                  std::span<const SpritePosition> positions, Canvas& im) {
     const int dx = g.camera_x - cx, dy = g.camera_y - cy;
     std::size_t regular = g.sprites.size();
     while (regular && g.sprites[regular - 1].margin_only) --regular;
@@ -375,8 +429,12 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, int cx, int cy,
             const SceneSprite& s = g.sprites[i];
             Cel cel{};
             if (!cel_for(a, s.frame, cel)) continue;
-            const int x = s.screen_x + (s.screen_space ? 0 : dx);
-            const int y = s.screen_y + (s.screen_space ? 0 : dy);
+            int x = s.screen_x + (s.screen_space ? 0 : dx);
+            int y = s.screen_y + (s.screen_space ? 0 : dy);
+            if (const SpritePosition* p = s.screen_space ? nullptr : position_of(positions, s.id)) {
+                x += floor_offset(p->x - s.world_x);
+                y += floor_offset(p->y - s.world_y);
+            }
             if (x >= w || x + cel.w < 0 || y >= ph || y + cel.h <= 0) continue;
             if (!s.margin_only) {
                 draw_sprite(s, cel, x, y, w, ph, im);
@@ -400,27 +458,35 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, int cx, int cy,
         }
     }
     // Foreground requests are world cells. Outside the original window, regenerate the
-    // DrawForegroundOverSprites neighbourhood of each listed sprite (wider outputs only: inside
-    // the window the recorded requests are the truth).
+    // DrawForegroundOverSprites neighbourhood of each listed sprite (inside the window the
+    // recorded requests are the truth). With moved sprites the whole neighbourhood is
+    // regenerated everywhere and the recorded requests are not replayed: they would leave the
+    // graphics at the old position.
+    const bool moved = !positions.empty();
     if (g.foreground_enabled && g.map && a.game) {
-        const WorldRect window{true, g.camera_x, g.camera_y, g.camera_x + kViewWidth, g.camera_y + kViewHeight};
-        const int last_column = end_column(a.level->info.id);
+        const ExcludeRect window{true, g.camera_x, g.camera_y, g.camera_x + kViewWidth, g.camera_y + kViewHeight};
+        const ExcludeRect none{false, 0, 0, 0, 0};
+        const int last_column = backing_end_column(a.level->info.id);
         for (const SceneSprite& s : g.sprites) {
             if (s.screen_space) continue;
-            const int ix = s.world_x, iy = s.world_y;
+            int ix = s.world_x, iy = s.world_y;
+            if (const SpritePosition* p = position_of(positions, s.id)) {
+                ix = floor_offset(p->x);
+                iy = floor_offset(p->y);
+            }
             const int col = divfloor(ix, 16), row = divfloor(iy, 16);
             for (int r = row - 3; r <= row - ((iy % 16) == 0 ? 1 : 0); ++r) {
                 for (int c = col - 2; c <= col + 1; ++c) {
                     if (r < 0 || r >= g.map->rows || c < 0 || c >= last_column) continue;
                     const u8 t = g.map->at(c, r);
                     if (a.level->file.tile_props.flags[t] & assets::kTileFlagForeground)
-                        front_tile(front_graphic(a, t), c * 16 - cx, r * 16 - cy, w, ph, im, window, cx, cy);
+                        front_tile(front_graphic(a, t), c * 16 - cx, r * 16 - cy, w, ph, im, moved && !s.margin_only ? none : window, cx, cy);
                 }
             }
         }
     }
-    if (a.game) {
-        const WorldRect none{false, 0, 0, 0, 0};
+    if (a.game && !moved) {
+        const ExcludeRect none{false, 0, 0, 0, 0};
         for (const ForegroundTile& f : g.foreground)
             front_tile(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, w, ph, im, none, cx, cy);
     }
@@ -429,37 +495,58 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, int cx, int cy,
 
 // ---- destructive transitions --------------------------------------------------------------------
 
+// Where the original image's cleared runs go in the output. The original image sits at (dx, dy)
+// in the play field; a run that reaches an edge of the original 320 columns extends to the edge
+// of the output (presenter.c "an interval reaching an original edge extends to the view edge").
+// HUD rows are only written when the strip is in its original place (320 columns); otherwise
+// the HUD is cut by the iris circle instead.
+struct SpanTarget {
+    Canvas& im;
+    int dx, dy;
+    bool world_hud_rows;   // HudLayout::None: rows 176..199 are play field
+    void clear(int row, int x0, int x1) const {
+        const bool world = row < kHudTop || world_hud_rows;
+        if (!world && im.width != kScreenWidth) return;
+        const int y = world ? row + dy : row;
+        const int left = x0 == 0 ? 0 : x0 + (world ? dx : 0);
+        const int right = x1 == kScreenWidth ? im.width : x1 + (world ? dx : 0);
+        im.fill_rows(y, y + 1, left, right);
+    }
+};
+
 // Clears positions [at, end) of the original 320x200 linear image (spans crossing x = 320 enter
-// the next row), placed at column offset ox of the canvas.
-void clear_linear(Canvas& im, int ox, unsigned at, unsigned end) {
-    for (unsigned p = at; p < end && p < 320u * 200u; ++p) {
-        const int x = static_cast<int>(p % 320) + ox, y = static_cast<int>(p / 320);
-        if (x >= 0 && x < im.width && y < im.height) im.at(x, y) = 0;
+// the next row).
+void clear_linear(const SpanTarget& out, unsigned at, unsigned end) {
+    end = std::min(end, 320u * 200u);
+    while (at < end) {
+        const unsigned row = at / 320, x0 = at % 320, x1 = std::min(320u, x0 + (end - at));
+        out.clear(static_cast<int>(row), static_cast<int>(x0), static_cast<int>(x1));
+        at += x1 - x0;
     }
 }
 
 // BlackoutSpan (MODULE2 cs:32DE; c/render.c): the head/run/tail byte arithmetic, including the
 // unaligned head's over-clear and the run decrement on the aligned head path.
-void blackout_span(Canvas& im, int ox, u16 x, u16 width, u16 y) {
+void blackout_span(const SpanTarget& out, u16 x, u16 width, u16 y) {
     if (x >= 0x140 || width > 0x140 || y >= 0xC8) return;
     unsigned at = y * 320u + (x / 8u) * 8u;
     unsigned w = width;
     if ((x & 7) || w >= 8) {
-        clear_linear(im, ox, at + (x & 7u), at + 8);
+        clear_linear(out, at + (x & 7u), at + 8);
         at += 8;
         w += x & 7u;
     }
     if (w >> 3) {
         const unsigned n = ((w >> 3) - 1) * 8;
-        clear_linear(im, ox, at, at + n);
+        clear_linear(out, at, at + n);
         at += n;
     }
-    if (w & 7) clear_linear(im, ox, at, at + (w & 7));
+    if (w & 7) clear_linear(out, at, at + (w & 7));
 }
 
 // One frame of RunIrisClose's blackout (MODULE2 cs:31F4; c/render.c): the 65-point quarter
 // circle walk, then the scan from the bottom row with its four mirrored spans per row.
-void iris_pass(Canvas& im, int ox, const Transition& t, const IrisPass& p) {
+void iris_pass(const SpanTarget& out, const Transition& t, const IrisPass& p) {
     const u8 r = static_cast<u8>(p.radius);
     const u16 cx = static_cast<u16>(t.centre_x), cy = static_cast<u16>(t.centre_y), bottom = t.iris_bottom_row;
     u16 xs[65] = {}, ys[65] = {};
@@ -484,34 +571,76 @@ void iris_pass(Canvas& im, int ox, const Transition& t, const IrisPass& p) {
             span_x = xs[n++];
         }
         const u16 w = static_cast<u16>(0x140 - span_x);
-        blackout_span(im, ox, span_x, w, row);
+        blackout_span(out, span_x, w, row);
         const u16 mirror = static_cast<u16>((cy << 1) - row);
-        blackout_span(im, ox, span_x, w, mirror);
+        blackout_span(out, span_x, w, mirror);
         const u16 w2 = static_cast<u16>((cx << 1) - span_x);
-        blackout_span(im, ox, 0, w2, mirror);
-        blackout_span(im, ox, 0, w2, row);
+        blackout_span(out, 0, w2, mirror);
+        blackout_span(out, 0, w2, row);
         row = static_cast<u16>(row - 1);
         if (row == 0) break;
     }
 }
 
-void apply_transition(const Scene& scene, const RenderAssets& a, int ox, Canvas& im) {
+// Colour 0 outside the circle of `radius` around (ix, iy), rows y0..y1 (enh_render_iris).
+void cut_circle(Canvas& im, double ix, double iy, double radius, int y0, int y1) {
+    for (int y = std::max(y0, 0); y < std::min(y1, im.height); ++y)
+        for (int x = 0; x < im.width; ++x)
+            if ((x - ix) * (x - ix) + (y - iy) * (y - iy) > radius * radius) im.at(x, y) = 0;
+}
+
+void draw_iris_sprites(const Transition& t, const RenderAssets& a, int dx, int dy, int ph, Canvas& im) {
+    for (const SceneSprite& s : t.iris_sprites) {
+        Cel cel{};
+        if (cel_for(a, s.frame, cel))
+            draw_sprite(s, cel, s.screen_x + (s.screen_space ? 0 : dx), s.screen_y + (s.screen_space ? 0 : dy), im.width, ph, im);
+    }
+}
+
+void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayRenderOptions& o, int dx, int dy, int ph, Canvas& im) {
     const Transition& t = scene.transition;
+    const int w = im.width;
+    if (o.transition == TransitionDraw::Off) return;
+    if (o.transition == TransitionDraw::Circle) {
+        if (t.kind != TransitionKind::Iris) return;
+        cut_circle(im, dx + t.centre_x, dy + t.centre_y, o.transition_value, 0, im.height);
+        draw_iris_sprites(t, a, dx, dy, ph, im);
+        return;
+    }
+    if (o.transition == TransitionDraw::Curtain) {
+        for (int x = 0; x < w; ++x)
+            if (std::fabs(x + 0.5 - w / 2.0) >= o.transition_value) im.fill_rows(0, kPlayRows, x, x + 1);
+        return;
+    }
+    if (o.transition == TransitionDraw::Bands) {
+        for (int y = 0; y < kPlayRows; ++y)
+            if (y < o.transition_value || y >= kPlayRows - o.transition_value) im.fill_rows(y, y + 1, 0, w);
+        return;
+    }
     switch (t.kind) {
     case TransitionKind::Iris: {
-        for (const IrisPass& p : t.iris_passes) iris_pass(im, ox, t, p);
-        for (const SceneSprite& s : t.iris_sprites) {
-            Cel cel{};
-            if (cel_for(a, s.frame, cel)) draw_sprite(s, cel, s.screen_x + (s.screen_space ? 0 : ox), s.screen_y, im.width, kPlayRows, im);
+        const SpanTarget target{im, dx, dy, o.hud == HudLayout::None};
+        for (const IrisPass& p : t.iris_passes) iris_pass(target, t, p);
+        if (w != kScreenWidth) {
+            // Beyond the original columns the spans say nothing until they reach an edge: the
+            // margins follow the published circle (as the smoothed steps do), and so does a
+            // moved HUD, which cannot take the original's spans.
+            const double ix = dx + t.centre_x, iy = dy + t.centre_y, r2 = static_cast<double>(t.radius) * t.radius;
+            for (int y = 0; y < ph; ++y)
+                for (int x = 0; x < w; ++x)
+                    if ((x < dx || x >= dx + kScreenWidth) && (x - ix) * (x - ix) + (y - iy) * (y - iy) > r2) im.at(x, y) = 0;
+            if (o.hud != HudLayout::None) cut_circle(im, ix, iy, t.radius, kHudTop, kScreenHeight);
         }
+        draw_iris_sprites(t, a, dx, dy, ph, im);
         break;
     }
     case TransitionKind::StaggeredBlocks: {
-        // ClearStaggeredBlocks (MODULE2 cs:30C6): band k = rows 10k..10k+9 and 166-10k..175-10k.
+        // ClearStaggeredBlocks (MODULE2 cs:30C6): band k = rows 10k..10k+9 and 166-10k..175-10k,
+        // whole rows of the output.
         const int steps = std::min<int>(t.step, 9);
         for (int k = 0; k < steps; ++k) {
-            im.fill_rows(10 * k, 10 * k + 10, 0, im.width);
-            im.fill_rows(166 - 10 * k, 176 - 10 * k, 0, im.width);
+            im.fill_rows(std::max(10 * k + dy, 0), std::min(10 * k + 10 + dy, kPlayRows), 0, w);
+            im.fill_rows(std::max(166 - 10 * k + dy, 0), std::min(176 - 10 * k + dy, kPlayRows), 0, w);
         }
         break;
     }
@@ -519,8 +648,8 @@ void apply_transition(const Scene& scene, const RenderAssets& a, int ox, Canvas&
         // RevealLevelColumns (MODULE2 cs:309B): step k copied columns 10-k and 10+k; column 0
         // is never copied. Wider outputs map x to the original column floor(x * 20 / width).
         const int steps = std::min<int>(t.step, 10);
-        for (int x = 0; x < im.width; ++x) {
-            const int col = static_cast<int>(static_cast<i64>(x) * 20 / im.width);
+        for (int x = 0; x < w; ++x) {
+            const int col = static_cast<int>(static_cast<i64>(x) * 20 / w);
             const int distance = col > 10 ? col - 10 : 10 - col;
             if (distance < steps && col >= 1) continue;
             for (int y = 0; y < kPlayRows; ++y) im.at(x, y) = 0;
@@ -542,15 +671,19 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     const GameplayScene& g = scene.game;
     Canvas im{out.pixels.data(), w, kScreenHeight};
     const int ox = (w - kScreenWidth) / 2;
-    const int cx = g.camera_x - ox, cy = g.camera_y;   // presentation camera (top-left world pixel)
+    // Presentation camera (top-left world pixel) and the original image's place in the output.
+    const int cx = options.camera_set ? options.camera_x : g.camera_x - ox;
+    const int cy = options.camera_set ? options.camera_y : g.camera_y;
+    const int dx = g.camera_x - cx, dy = g.camera_y - cy;
+    const int ph = options.hud == HudLayout::None ? kScreenHeight : kPlayRows;
     if (g.world_valid()) {
-        draw_tiles(g, assets, cx, cy, w, kPlayRows, options.backdrop, im);
+        draw_tiles(g, assets, cx, cy, w, ph, options.backdrop, im);
     } else {
-        draw_panel(g, assets, ox, im);
+        draw_panel(g, assets, dx, dy, im);
     }
-    draw_objects(g, assets, cx, cy, w, kPlayRows, im);
-    draw_hud(g.hud, assets, kHudTop, ox, im);
-    apply_transition(scene, assets, ox, im);
+    draw_objects(g, assets, cx, cy, w, ph, options.positions, im);
+    if (options.hud != HudLayout::None) draw_hud(g.hud, assets, kHudTop, options.hud, im);
+    apply_transition(scene, assets, options, dx, dy, ph, im);
 }
 
 void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out) {
