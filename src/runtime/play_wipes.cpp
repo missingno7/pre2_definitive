@@ -191,8 +191,8 @@ void begin_iris_close(Sim& g) {
     // 115 and 116; "slot 116" (ds:5736) is padding after the table (effects.md 7): no state.
     for (unsigned slot = kSlotProjectile0; slot < kSlotCount; ++slot) set_slot_frame(g, slot, kSlotFree);
 
-    // IrisCenterX = -(CameraCol * 16 - PlayerX).
-    f.iris_center_x = neg16(static_cast<u16>(static_cast<u16>(s.camera.camera_col << 4) - s.slots.player.x));
+    // IrisCenterX = -(CameraCol * 16 - PlayerX) (the camera's pixel X: view.hpp camera_px_x).
+    f.iris_center_x = neg16(static_cast<u16>(camera_px_x(s) - s.slots.player.x));
     // IrisCenterY = -(CameraRow * 16 - PlayerY) - 10h - FineScroll (byte sub, then sbb ah, 0).
     u16 ay = neg16(static_cast<u16>(static_cast<u16>(s.camera.camera_row << 4) - s.slots.player.y));
     ay = static_cast<u16>(ay - 0x10);

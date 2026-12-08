@@ -59,7 +59,7 @@ pre2_definitive [options]
   --<setting> VALUE    any setting below, for this run only
   --level N            testing: start a game at level N (0..15), skipping the start-up
   --expert             testing: with --level, in expert mode
-  --camera-debug       testing: draw the picture camera's zones, bands and windows and a box
+  --camera-debug       testing: draw the modern camera's zone, bands and window and a box
                        for every sprite over the game (docs/CAMERA.md)
   --selftest SECONDS   run the real game for SECONDS of logical time with a scripted input
                        schedule (touch input with --touch), print statistics, exit 0 on success
@@ -84,7 +84,8 @@ program does not know are kept. On the command line a key is written with `-` fo
 |---|---|---|
 | `mode` | `faithful` (the original picture), `enhanced` (320 wide with the enhancements below), `widescreen` (enhanced and wider) | `faithful` (Android: `widescreen`) |
 | `aspect` | widescreen shape: `16:9`, `16:10`, `21:9`, `window` | `16:9` (Android: `window`) |
-| `interpolate`, `smooth_camera`, `smooth_transitions`, `smooth_fades` | Boolean: smooth movement between the game's frames; a dead-zone camera for the picture that rests while the player moves inside a zone around the centre and follows him exactly beyond it (implies interpolation; the simulation keeps its own camera: [docs/CAMERA.md](docs/CAMERA.md)); the iris, wipes and map scroll drawn continuously; palette fades blended between the original's steps | off (Android: on) |
+| `interpolate`, `smooth_transitions`, `smooth_fades` | Boolean: smooth movement between the game's frames; the iris, wipes and map scroll drawn continuously; palette fades blended between the original's steps | off (Android: on) |
+| `modern_camera` | Boolean: a dead-zone camera with look-ahead in place of the original's park-and-pan camera. It is the game's own camera, so enemies wake, weapons end and spawners work at the edge of the picture; play differs from the original (implies `interpolate`; demos keep the original camera: [docs/CAMERA.md](docs/CAMERA.md)) | off |
 | `hud` | `anchored`, `left`, `centre`, `right`, `none` | `anchored` |
 | `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `black` |
 | `fullscreen` | Boolean | off (Android: on) |

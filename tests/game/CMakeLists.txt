@@ -8,3 +8,10 @@ add_executable(pre2-tables-agree-test tables_agree_test.cpp)
 target_link_libraries(pre2-tables-agree-test PRIVATE pre2-game)
 pre2_warnings(pre2-tables-agree-test)
 add_test(NAME game_tables_agree COMMAND pre2-tables-agree-test)
+
+# The modern camera's controller (game/follow_camera.hpp) against an integer model of the
+# player's movement.
+add_executable(pre2-follow-camera-test follow_camera_test.cpp)
+target_link_libraries(pre2-follow-camera-test PRIVATE pre2-game)
+pre2_warnings(pre2-follow-camera-test)
+add_test(NAME game_follow_camera COMMAND pre2-follow-camera-test)

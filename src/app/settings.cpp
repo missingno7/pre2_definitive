@@ -45,7 +45,7 @@ constexpr Field kFields[kSettingCount] = {
     PRE2_CHOICE("mode", "Mode", kModes),
     PRE2_CHOICE("aspect", "Wide aspect", kAspects),
     {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1},
-    {"smooth_camera", "Smooth camera", Kind::Bool, nullptr, 0, 0, 1},
+    {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1},
     {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1},
     {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_CHOICE("hud", "HUD layout", kHuds),
@@ -100,7 +100,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::Mode: return static_cast<double>(s.mode);
         case SettingId::Aspect: return static_cast<double>(s.aspect);
         case SettingId::Interpolate: return s.interpolate;
-        case SettingId::SmoothCamera: return s.smooth_camera;
+        case SettingId::ModernCamera: return s.modern_camera;
         case SettingId::SmoothTransitions: return s.smooth_transitions;
         case SettingId::SmoothFades: return s.smooth_fades;
         case SettingId::Hud: return hud_index(s.hud);
@@ -132,7 +132,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::Mode: s.mode = static_cast<Mode>(i); return;
         case SettingId::Aspect: s.aspect = static_cast<Aspect>(i); return;
         case SettingId::Interpolate: s.interpolate = i != 0; return;
-        case SettingId::SmoothCamera: s.smooth_camera = i != 0; return;
+        case SettingId::ModernCamera: s.modern_camera = i != 0; return;
         case SettingId::SmoothTransitions: s.smooth_transitions = i != 0; return;
         case SettingId::SmoothFades: s.smooth_fades = i != 0; return;
         case SettingId::Hud: s.hud = kHudValues[i]; return;
@@ -215,7 +215,6 @@ Settings default_settings(bool touch_device) {
         s.mode = Mode::Widescreen;
         s.aspect = Aspect::Window;
         s.interpolate = true;
-        s.smooth_camera = true;
         s.smooth_transitions = true;
         s.smooth_fades = true;
         s.fullscreen = true;

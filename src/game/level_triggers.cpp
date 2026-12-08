@@ -44,6 +44,7 @@ CaveTriggerHit try_cave_trigger_begin(Sim& g) {
 void try_cave_trigger_finish(Sim& g, u8 index) {
     GameState& s = g.st;
     s.per_life.fine_scroll = 0;
+    s.view.modern.fine_x = 0;   // the modern camera: the pan below is in whole columns
     const assets::CaveTrigger rec = s.live.cave_triggers[index];
     const u16 saved_limit = s.live.header.camera_right_limit_col;
     s.live.header.camera_right_limit_col = 0xEC;
@@ -107,6 +108,9 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         }
         level5_fill_terrain_slots(s);
     }
+    // The modern camera (project's own rule): a free arrival is placed by its controller before
+    // the reveal; a locked room keeps the record's camera.
+    if (rec.gate == 0) seed_modern_camera(g);
     redraw_overlay_tiles(g);
     copy_ring_window_to_page(g);
     update_terrain_entities(g);

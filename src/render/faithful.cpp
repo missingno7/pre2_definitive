@@ -7,8 +7,7 @@
 // the destructive transition pages (iris, staggered blocks, column reveal) are regenerated from
 // the Scene's transition data instead of the capture's retained interval sets (the iris span
 // walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); a presentation camera
-// with a fraction, placed by one rounding (faithful.hpp present_round, raster_camera); the free
-// camera's rules (GameplayRenderOptions::free_camera).
+// with a fraction, placed by one rounding (faithful.hpp present_round, raster_camera).
 #include "render/faithful.hpp"
 
 #include <algorithm>
@@ -24,9 +23,6 @@ namespace pre2::render {
 namespace {
 
 constexpr int kPlayRows = kViewHeight;   // 176
-// The flake field's rows: UpdateWindAndFlakes wraps its byte offsets at 1B58h = 7000 = 175 rows
-// of 40 bytes, so the field is periodic with 175 rows (its second rows reach row 175).
-constexpr int kFlakeRows = 175;
 
 // SineTable / CosineTable (MODULE1 DATA ds:6F90 / ds:7090), the 65 entries RunIrisClose reads.
 constexpr u8 kIrisSine[65] = {
@@ -372,10 +368,10 @@ void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, int oy, C
 
 // The world-to-screen transform of one picture.
 struct View {
-    double cam_x = 0, cam_y = 0;   // the camera anchors are placed against (free camera: the shake taken out)
+    double cam_x = 0, cam_y = 0;   // the camera anchors are placed against
     int cx = 0, cy = 0;            // the tile raster's camera (gameplay_raster): world pixel at the play field's top-left
-    bool free = false;             // GameplayRenderOptions::free_camera in force
     int w = 0, ph = 0;             // output width, play field rows
+    bool interpolating = false;    // GameplayRenderOptions::interpolating
 };
 
 View make_view(const GameplayScene& g, const GameplayRenderOptions& o, int w, int ph) {
@@ -383,23 +379,12 @@ View make_view(const GameplayScene& g, const GameplayRenderOptions& o, int w, in
     const RasterOrigin r = gameplay_raster(g, o);
     v.cx = r.x;
     v.cy = r.y;
-    v.free = o.camera_set && o.free_camera;
     v.cam_x = o.camera_set ? o.camera_x : r.x;
-    v.cam_y = o.camera_set ? (v.free ? o.camera_y - g.shake_rows : o.camera_y) : r.y;
+    v.cam_y = o.camera_set ? o.camera_y : r.y;
     v.w = w;
     v.ph = ph;
+    v.interpolating = o.interpolating;
     return v;
-}
-
-// A flake dot under a free camera: the flake field is a screen-space field (320 columns, 175
-// rows, periodic in both: UpdateWindAndFlakes wraps its offsets at whole rows), so it covers the
-// whole play field, its columns in phase with the simulation's window centred in the output.
-void draw_flake_tiled(const GameplayScene& g, const SceneDot& d, const View& v, Canvas& im) {
-    const int phase = (v.w - std::max<int>(g.view_width, kViewWidth)) / 2;
-    const int x0 = ((d.x + phase) % kViewWidth + kViewWidth) % kViewWidth;
-    const int y0 = (d.y % kFlakeRows + kFlakeRows) % kFlakeRows;
-    for (int y = y0; y < v.ph; y += kFlakeRows)
-        for (int x = x0; x < v.w; x += kViewWidth) im.at(x, y) = static_cast<u8>(im.at(x, y) | d.or_colour);
 }
 
 // The points plotted before sprite `before` (== the regular sprite count: after the foreground).
@@ -409,13 +394,8 @@ void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, const
     const int w = v.w, h = v.ph;
     for (const SceneDot& d : g.dots) {
         if (d.before_sprite != before) continue;
-        if (v.free && d.kind == DotKind::Flake) {
-            draw_flake_tiled(g, d, v, im);
-            continue;
-        }
-        // A margin point never lands in the simulation's window (under a free camera the window
-        // has no place of its own: drawn wherever it is).
-        if (!v.free && d.margin_only && d.x >= 0 && d.x < g.view_width && d.y >= 0 && d.y < g.view_height) continue;
+        // A margin point never lands in the simulation's window.
+        if (d.margin_only && d.x >= 0 && d.x < g.view_width && d.y >= 0 && d.y < g.view_height) continue;
         // The flake field is the original 320-wide screen-space field; the widescreen
         // simulation's wider view repeats it across its width (docs/WIDESCREEN_SIMULATION.md).
         const int repeat = d.kind == DotKind::Flake ? (std::max<int>(g.view_width, kViewWidth) + kViewWidth - 1) / kViewWidth : 1;
@@ -429,13 +409,9 @@ void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, const
 }
 
 // Tiles and backdrop of the play field for raster camera (cx, cy) (enh_render's raster). The
-// shake moves the world and the screen-fixed backdrop down by shake_rows: in the original image
-// with its top rows black; under a free camera (`free`: cy already shows the world shake_rows
-// higher) the world alone moves, in front of a backdrop that stays where it is (it is fixed to
-// the screen, so a camera's jolt does not move it), and there is no black band.
-void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, int w, int ph, BackdropPolicy policy, bool free, Canvas& im) {
+// shake moves the world and the screen-fixed backdrop down by shake_rows, with the top rows black.
+void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, int w, int ph, BackdropPolicy policy, Canvas& im) {
     const int shake = g.shake_rows;
-    const int cyu = free ? cy + shake : cy;   // the raster camera without the shake
     const assets::LevelAssets& level = *a.level;
     const assets::LevelTiles& tiles = level.tiles;
     const int map_rows = g.map ? g.map->rows : level.info.map_rows;
@@ -445,8 +421,8 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
     const int phase = g.anim_phase < 3 ? g.anim_phase : 0;
     for (int y = 0; y < ph; ++y) {
         for (int x = 0; x < w; ++x) {
-            u8 c = backdrop(level, x, free ? y : y - shake, w, policy);
-            const int wx = cx + x, wy = cyu + y - shake;
+            u8 c = backdrop(level, x, y - shake, w, policy);
+            const int wx = cx + x, wy = cy + y - shake;
             const int col = divfloor(wx, 16), row = divfloor(wy, 16);
             const int pc = col - cam_col, pr = row - cam_row;
             const bool painted = pc >= 0 && pc < kPaintColumns && pr >= 0 && pr < kPaintRows &&
@@ -464,9 +440,11 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
                     cls = p.tile_class;
                     if (cls) {
                         // The backdrop is screen-fixed: retarget the sampled patch when the
-                        // presentation camera differs from the simulation camera.
-                        const int bx = p.backdrop_x + wx - col * 16 + g.camera_x - cx;
-                        const int by = p.backdrop_y + wy - row * 16 + g.camera_y - cyu + (free ? shake : 0);
+                        // presentation camera differs from the simulation camera. The patch was
+                        // sampled for the ring's tile camera (CameraCol * 16), which the modern
+                        // camera's fine X leaves behind.
+                        const int bx = p.backdrop_x + wx - col * 16 + cam_col * 16 - cx;
+                        const int by = p.backdrop_y + wy - row * 16 + g.camera_y - cy;
                         c = backdrop(level, bx, by, w, policy);
                     }
                 }
@@ -475,7 +453,7 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
             } else {
                 c = 0;
             }
-            if (!free && y < shake) c = 0;
+            if (y < shake) c = 0;
             im.at(x, y) = c;
         }
     }
@@ -489,8 +467,7 @@ const SpritePosition* position_of(std::span<const SpritePosition> positions, u32
 
 // The place of a sprite: ONE rounding of its anchor's offset from the camera, plus the integer
 // offset of its cel from the record position in the discrete view (`hot`: the frame's hot spot,
-// FineScroll and, in the original image, ShakeRows; under a free camera the shake is the
-// camera's, so it is taken out of the recorded row). A sprite that does not move therefore keeps
+// FineScroll and ShakeRows). A sprite that does not move therefore keeps
 // its recorded place relative to the tiles (present_round(W - c) = W - raster_camera(c)), and
 // sprites with equal displacement keep their distance to the pixel.
 SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& v, std::span<const SpritePosition> positions) {
@@ -501,7 +478,7 @@ SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& 
         return p;
     }
     const int hot_x = s.screen_x - (s.world_x - g.camera_x);
-    const int hot_y = s.screen_y - (v.free ? g.shake_rows : 0) - (s.world_y - g.camera_y);
+    const int hot_y = s.screen_y - (s.world_y - g.camera_y);
     double ax = s.world_x, ay = s.world_y;
     if (const SpritePosition* q = position_of(positions, s.id)) {
         ax = q->x;
@@ -534,9 +511,7 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
             const SpritePlacement p = place(g, s, v, positions);
             const int x = p.x, y = p.y;
             if (x >= w || x + cel.w < 0 || y >= ph || y + cel.h <= 0) continue;
-            // Under a free camera the simulation's window has no place of its own in the
-            // picture: a margin sprite is drawn whole.
-            if (!s.margin_only || v.free) {
+            if (!s.margin_only) {
                 draw_sprite(s, cel, x, y, w, ph, im);
                 continue;
             }
@@ -561,13 +536,21 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
     // DrawForegroundOverSprites neighbourhood of each listed sprite (inside the window the
     // recorded requests are the truth). With moved sprites the whole neighbourhood is
     // regenerated everywhere and the recorded requests are not replayed: they would leave the
-    // graphics at the old position. Under a free camera the recorded requests (the original
-    // window's rows 0..159 only) are never replayed: every listed sprite's neighbourhood is
-    // regenerated everywhere, from its presented place, in every picture.
+    // graphics at the old position. An interpolating presentation
+    // (GameplayRenderOptions::interpolating) does the same in every picture, whether or not a
+    // sprite moved in this one: the two rules do not cover the same tiles (the row gate, the
+    // partly shown last row and column, large sprites, the widescreen simulation's whole-view
+    // list), so alternating between them would make the foreground over a sprite flicker. Drawing
+    // every foreground tile of the map instead is not an option: the front graphics of some tiles
+    // are not the tile layer's own pixels (level 2 tiles 49, 126, 176; level 8 tiles 102, 103,
+    // 104, 122, 124), so a tile that no sprite is near would change.
     const bool moved = !positions.empty();
-    const bool regenerate_all = moved || v.free;
+    const bool regenerate_all = moved || v.interpolating;
     if (g.foreground_enabled && g.map && a.game) {
-        const ExcludeRect window{true, g.camera_x, g.camera_y, g.camera_x + g.view_width, g.camera_y + g.view_height};
+        // The recorded requests cover the ring's columns, which start at the tile camera: with the
+        // modern camera's fine X the partly shown column past them is regenerated.
+        const int tile_x = g.camera_x & ~15;
+        const ExcludeRect window{true, tile_x, g.camera_y, tile_x + g.view_width, g.camera_y + g.view_height};
         const ExcludeRect none{false, 0, 0, 0, 0};
         const int last_column = backing_end_column(a.level->info.id);
         for (const SceneSprite& s : g.sprites) {
@@ -575,7 +558,7 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
             // The world anchor of the presented place (the record position when not moved).
             const SpritePlacement p = place(g, s, v, positions);
             const int ix = p.anchor_x + cx, iy = p.anchor_y + cy;
-            const ExcludeRect& keep = v.free || (moved && !s.margin_only) ? none : window;
+            const ExcludeRect& keep = regenerate_all && !s.margin_only ? none : window;
             const int col = divfloor(ix, 16), row = divfloor(iy, 16);
             for (int r = row - 3; r <= row - ((iy % 16) == 0 ? 1 : 0); ++r) {
                 for (int c = col - 2; c <= col + 1; ++c) {
@@ -590,7 +573,7 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
     if (a.game && !regenerate_all) {
         const ExcludeRect none{false, 0, 0, 0, 0};
         // The original image itself (320 columns at the simulation camera): its linear layout.
-        const bool original = w == kScreenWidth && cx == g.camera_x && cy == g.camera_y;
+        const bool original = w == kScreenWidth && cx == g.camera_x && cy == g.camera_y && (g.camera_x & 15) == 0;
         for (const ForegroundTile& f : g.foreground) {
             if (original) front_tile_linear(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, ph, im);
             else front_tile(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, w, ph, im, none, cx, cy);
@@ -708,7 +691,7 @@ void draw_iris_sprites(const Transition& t, const RenderAssets& a, int dx, int d
 int original_row(int y, int ph) { return static_cast<int>(static_cast<i64>(y) * kPlayRows / ph); }
 
 // (dx, dy): the original image's place in the output, its own shake included.
-void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayRenderOptions& o, int dx, int dy, int ph, bool free, Canvas& im) {
+void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayRenderOptions& o, int dx, int dy, int ph, Canvas& im) {
     const Transition& t = scene.transition;
     const int w = im.width;
     if (o.transition == TransitionDraw::Off) return;
@@ -733,13 +716,6 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
     switch (t.kind) {
     case TransitionKind::Iris: {
         const double ix = dx + t.centre_x, iy = dy + t.centre_y;
-        if (free) {
-            // The picture's rows and columns are not the original image's: the span arithmetic
-            // would be exact nowhere. The published circle, over the whole picture.
-            cut_circle(im, ix, iy, t.radius, 0, im.height);
-            draw_iris_sprites(t, a, dx, dy, ph, im);
-            break;
-        }
         const SpanTarget target{im, dx, dy, o.hud == HudLayout::None};
         for (const IrisPass& p : t.iris_passes) iris_pass(target, t, p);
         if (w != kScreenWidth || dx != 0 || dy != 0) {
@@ -759,17 +735,8 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
     }
     case TransitionKind::StaggeredBlocks: {
         // ClearStaggeredBlocks (MODULE2 cs:30C6): band k = rows 10k..10k+9 and 166-10k..175-10k,
-        // whole rows of the output: of the original image where it lies, of the play field's own
-        // rows under a free camera.
+        // whole rows of the output where the original image lies.
         const int steps = std::min<int>(t.step, 9);
-        if (free) {
-            for (int y = 0; y < ph; ++y) {
-                const int row = original_row(y, ph);
-                for (int k = 0; k < steps; ++k)
-                    if ((row >= 10 * k && row < 10 * k + 10) || (row >= 166 - 10 * k && row < 176 - 10 * k)) im.fill_rows(y, y + 1, 0, w);
-            }
-            break;
-        }
         for (int k = 0; k < steps; ++k) {
             im.fill_rows(std::max(10 * k + dy, 0), std::min(10 * k + 10 + dy, kPlayRows), 0, w);
             im.fill_rows(std::max(166 - 10 * k + dy, 0), std::min(176 - 10 * k + dy, kPlayRows), 0, w);
@@ -797,7 +764,7 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
 
 RasterOrigin gameplay_raster(const GameplayScene& g, const GameplayRenderOptions& o) {
     if (!o.camera_set) return {g.camera_x - (std::max(o.width, kScreenWidth) - kScreenWidth) / 2, g.camera_y};
-    return {raster_camera(o.camera_x), raster_camera(o.free_camera ? o.camera_y - g.shake_rows : o.camera_y)};
+    return {raster_camera(o.camera_x), raster_camera(o.camera_y)};
 }
 
 void gameplay_placements(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, std::vector<SpritePlacement>& out) {
@@ -827,19 +794,18 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     const GameplayScene& g = scene.game;
     Canvas im{out.pixels.data(), w, kScreenHeight};
     const int ph = options.hud == HudLayout::None ? kScreenHeight : kPlayRows;
-    // The presentation camera, its raster, and the original image's place in the output (with
-    // the image's own shake: under a free camera the raster carries it).
+    // The presentation camera, its raster, and the original image's place in the output.
     const View v = make_view(g, options, w, ph);
     const int dx = g.camera_x - v.cx;
-    const int dy = g.camera_y - (v.free ? v.cy + g.shake_rows : v.cy);
+    const int dy = g.camera_y - v.cy;
     if (g.world_valid()) {
-        draw_tiles(g, assets, v.cx, v.cy, w, ph, options.backdrop, v.free, im);
+        draw_tiles(g, assets, v.cx, v.cy, w, ph, options.backdrop, im);
     } else {
         draw_panel(g, assets, dx, dy, im);
     }
     draw_objects(g, assets, v, options.positions, im);
     if (options.hud != HudLayout::None) draw_hud(g.hud, assets, kHudTop, options.hud, im);
-    apply_transition(scene, assets, options, dx, dy, ph, v.free, im);
+    apply_transition(scene, assets, options, dx, dy, ph, im);
 }
 
 void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out) {

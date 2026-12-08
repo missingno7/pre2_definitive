@@ -136,6 +136,7 @@ void begin_run_game_over_screen(Sim& g) {
     m.phase = 0;
     if (s.input_log.demo_playback != 0) return;            // gameplay demo: nothing to show
     s.camera.camera_col = 0;
+    s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
     s.per_life.shake_rows = 0;
     s.per_life.fine_scroll = 0;

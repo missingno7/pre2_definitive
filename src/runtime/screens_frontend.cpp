@@ -72,6 +72,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.per_life.palette_fade_step = 0;
     s.per_life.fine_scroll = 0;
     s.camera.camera_col = 0;
+    s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
     s.slots.player.x = 0;
     s.slots.player.y = 0xA9;

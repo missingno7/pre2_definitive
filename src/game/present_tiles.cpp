@@ -200,13 +200,31 @@ bool scroll_view_up(Sim& g, u8 fine_step) {
     return false;
 }
 
+// ScrollViewDown's limit row (cs:33AD).
+u16 scroll_down_limit_row(const Sim& g) {
+    const GameState& s = g.st;
+    const u16 rows = s.view.geo.rows;
+    // c/render.c ScrollViewDown (variant): the view's rows, never below row 0.
+    return s.view.variant ? static_cast<u16>(s.level.map_rows > rows ? s.level.map_rows - rows : 0) : w16(s.level.map_rows - 0x0B);
+}
+
+// ScrollViewRight's limit column (cs:3435): CameraRightLimitCol while the player's column is at
+// most 20 beyond it (signed), else ECh.
+u16 scroll_right_limit_col(const Sim& g) {
+    const GameState& s = g.st;
+    // c/render.c ScrollViewRight (variant): the region's camera maximum replaces the
+    // conditional header / ECh limit.
+    if (s.view.variant) return s.view.camera_max_col;
+    const u16 ax = w16(sar16(s.slots.player.x, 4) - 0x14);
+    const u16 limit = s.live.header.camera_right_limit_col;
+    return s16(limit) >= s16(ax) ? limit : u16{0xEC};
+}
+
 // ScrollViewDown (cs:33AD).
 bool scroll_view_down(Sim& g, u8 fine_step) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    const u16 rows = s.view.geo.rows;
-    // c/render.c ScrollViewDown (variant): the view's rows, never below row 0.
-    const u16 lim = s.view.variant ? static_cast<u16>(s.level.map_rows > rows ? s.level.map_rows - rows : 0) : w16(s.level.map_rows - 0x0B);
+    const u16 lim = scroll_down_limit_row(g);
     if (s.camera.camera_row >= lim) return true;
     ps.scroll_anim_counter = b8(ps.scroll_anim_counter + 1);
     s.per_life.fine_scroll = b8(s.per_life.fine_scroll + fine_step);
@@ -225,8 +243,9 @@ bool scroll_view_down(Sim& g, u8 fine_step) {
 bool scroll_view_left(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    // c/render.c ScrollViewLeft (variant): the region's camera minimum.
-    if (s.camera.camera_col <= (s.view.variant ? s.view.camera_min_col : 0)) return true;
+    // c/render.c ScrollViewLeft (variant): the region's camera minimum (camera_left_limit_col:
+    // 0 for the original camera).
+    if (s.camera.camera_col <= camera_left_limit_col(g)) return true;
     s.camera.camera_col = w16(s.camera.camera_col - 1);
     u16 ax = w16(ps.column_ring - 1);
     if (s16(ax) < 0) ax = 0x13;
@@ -239,18 +258,10 @@ bool scroll_view_left(Sim& g) {
 bool scroll_view_right(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    u16 ax = sar16(s.slots.player.x, 4);
-    ax = w16(ax - 0x14);
-    const u16 limit = s.live.header.camera_right_limit_col;
-    if (s16(limit) >= s16(ax)) ax = limit;
-    else ax = 0xEC;
-    // c/render.c ScrollViewRight (variant): the region's camera maximum replaces the
-    // conditional header / ECh limit.
-    if (s.view.variant) ax = s.view.camera_max_col;
-    if (s.camera.camera_col >= ax) return true;
+    if (s.camera.camera_col >= scroll_right_limit_col(g)) return true;
     const u16 di = 0x13;
     s.camera.camera_col = w16(s.camera.camera_col + 1);
-    ax = w16(ps.column_ring + 1);
+    u16 ax = w16(ps.column_ring + 1);
     if (ax >= 0x14) ax = 0;
     ps.column_ring = ax;
     draw_tile_column(g, w16(camera_cell(s) + di), di);
@@ -391,7 +402,7 @@ void copy_ring_window_to_page(Sim& g) {
     gs.dots.clear();
     gs.foreground.clear();
     gs.panel.clear();
-    gs.camera_x = static_cast<i32>(s.camera.camera_col) * 16;
+    gs.camera_x = static_cast<i32>(s.camera.camera_col) * 16 + s.view.modern.fine_x;
     gs.camera_y = static_cast<i32>(s.camera.camera_row) * 16 + s.per_life.fine_scroll;
     gs.fine_scroll = s.per_life.fine_scroll;
     gs.shake_rows = s16(s.per_life.shake_rows);
@@ -403,12 +414,7 @@ void copy_ring_window_to_page(Sim& g) {
     gs.room = s.per_life.scroll_follow_gate;
     gs.camera_limit_column = s.live.header.camera_right_limit_col;
     gs.camera_limit_row = s.level.map_rows > 11 ? static_cast<u16>(s.level.map_rows - 11) : 0;
-    // Filled by the image's sprite pass (DrawSpriteObjects): until then no subject, the band at
-    // the limit and no coverage beyond the window.
-    gs.camera_band_row = gs.camera_limit_row;
-    gs.subject = CameraSubject{};
-    gs.reach_x = 0;
-    gs.reach_y = 0;
+    gs.modern = s.view.modern.active ? s.view.modern.view : ModernCameraView{};
     gs.foreground_enabled = g.cfg.foreground_tiles;
     gs.map = refresh_map_snapshot(g);
     gs.anim_phase = s.session.anim_remap_ptr.index;
@@ -463,6 +469,7 @@ void enter_level_view(Sim& g) {
     note_camera_cut(g, CameraCut::Respawn);
     s.camera.camera_col = 0;
     s.camera.camera_row = 0;
+    s.view.modern.fine_x = 0;
     refresh_view(g);   // c/level.c EnterLevelView: the region at the new camera
     ps.column_ring = 0;
     ps.row_ring = 0;
@@ -476,10 +483,12 @@ void enter_level_view(Sim& g) {
         }
         si = w16(si + 0xEC);
     }
+    // The modern camera: the fixed step seeds its controller (the camera placed, no glide); the
+    // entry pan is the original camera's (project's own rule: skipped).
     do {
         update_camera_fixed_step(g);
     } while ((s.per_life.v_scroll_active | s.per_life.h_scroll_dir) != 0);
-    if (!(s.live.header.level_flags & 2)) {
+    if (!(s.live.header.level_flags & 2) && !s.view.modern.active) {
         // c/level.c EnterLevelView (variant): the threshold and the pan are half the view.
         const u16 ax = w16(sar16(s.slots.player.x, 4) - s.camera.camera_col);
         if (ax >= s.view.geo.entry_pan_threshold) {

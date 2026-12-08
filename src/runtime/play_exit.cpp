@@ -159,8 +159,9 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             if (w != Pace::Done) return w;
             activate_resource_slot(g, kExitMusicSlot);
             p.y = static_cast<u16>(p.y - static_cast<u16>(s.camera.camera_row << 4));
-            p.x = static_cast<u16>(p.x - static_cast<u16>(s.camera.camera_col << 4));
+            p.x = static_cast<u16>(p.x - camera_px_x(s));
             s.camera.camera_col = 0;
+            s.view.modern.fine_x = 0;
             s.camera.camera_row = 0;
             p.facing = 0;
             p.vel_x = 0;

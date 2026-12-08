@@ -156,6 +156,7 @@ be reachable only by an edit of the state (moving the player a long way in one s
 | `GameConfig::trap_fill_bugfix` | a rising proximity-trap block leaves the cells it vacates unchanged |
 | direct start (`--level N`, `--expert`) | starts in a level without the startup screens and the front end |
 | `simulation` = `widescreen` (`Game::Options::wide_simulation_width`, `--wide-sim`) | the true widescreen simulation (below) |
+| `modern_camera` (`Game::request_modern_camera`) | a dead-zone camera drives the simulation in place of the original camera (below) |
 
 ## The true widescreen simulation (optional, off by default)
 
@@ -175,6 +176,21 @@ This is pre2_recon's native widescreen variant, with two named changes and two r
 (`docs/WIDESCREEN_SIMULATION.md`). It is not the original game: runs at different widths differ,
 and the classic oracle does not cover them. The classic simulation (the default) is unchanged,
 including its pool capacities, search orders and overflow quirks.
+
+## The modern camera (optional, off by default)
+
+With the setting `modern_camera` the simulation's camera is moved by a dead-zone follow controller
+instead of UpdateHorizontalCamera and UpdateVerticalCamera, with a horizontal position in pixels
+(`docs/CAMERA.md`). The camera is an input of the game: which objects are active, what the sprite
+pass draws, where a thrown weapon ends and where spawners place their objects all follow the
+camera, so a run with the modern camera differs from the original and from the demo recordings.
+
+- It is the one camera of the simulation; the picture shows it and has no camera of its own.
+- Demos always play with the original camera.
+- Locked rooms, boss arenas, levels without horizontal follow, the forced vertical scroll, the
+  camera limits and the camera band are kept: the controller moves the camera only where the
+  original routines would, and only through the original's scroll routines.
+- With the setting off (the default) the simulation is the original's, bit for bit.
 
 ## Audio
 

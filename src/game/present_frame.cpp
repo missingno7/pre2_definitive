@@ -46,10 +46,6 @@ void start_cleared_image(PresentImage& img) {
 void reframe_composing_image(Sim& g, int dx) {
     GameplayScene& gs = composing(g).game;
     gs.view_width = kViewWidth;
-    // The reframed picture's lists were captured around the wide window: no coverage beyond the
-    // new 320 window is claimed.
-    gs.reach_x = 0;
-    gs.reach_y = 0;
     if (!gs.world_valid()) return;
     gs.camera_x += dx;
     for (SceneSprite& sp : gs.sprites)
@@ -67,7 +63,7 @@ void reframe_composing_image(Sim& g, int dx) {
     for (std::size_t i = 0; i < gs.sprites.size(); ++i) {
         kept_before[i] = static_cast<u16>(kept);
         const SceneSprite& sp = gs.sprites[i];
-        // Margin sprites leave too: the frozen picture claims no reach (reach_x, reach_y = 0).
+        // Margin sprites leave too: the frozen picture covers only the 320 window.
         bool visible = !sp.margin_only;
         if (visible && !sp.screen_space && sp.frame < tables::kFrameMetrics.size()) {
             const tables::FrameMetrics& m = tables::kFrameMetrics[sp.frame];
@@ -230,9 +226,7 @@ void note_main_frame(Sim& g) { ++g.st.present.sim_frame; }
 
 void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row) {
     // The frozen picture of the iris: its lists stay those of the last pass, but the later passes
-    // (iris_sprites) do not renew them, so it claims no coverage beyond the window.
-    composing(g).game.reach_x = 0;
-    composing(g).game.reach_y = 0;
+    // (iris_sprites) do not renew them.
     shown(g) = composing(g);
     Transition t;
     t.kind = TransitionKind::Iris;

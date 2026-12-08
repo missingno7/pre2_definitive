@@ -232,7 +232,7 @@ void begin_death_bounce(Sim& g) {
     set_slot_frame(g, kSlotPlayer, 0x21);
     p.vel_y = 0x0F;
     // c/level.c PlayDeathBounce: the view centre, half the view's width from the camera.
-    const u16 limit = static_cast<u16>((s.camera.camera_col << 4) + s.view.geo.width_px / 2);
+    const u16 limit = static_cast<u16>(camera_px_x(s) + s.view.geo.width_px / 2);
     p.vel_x = p.x < limit ? u16{5} : u16{0xFFFB};
     s.flow.bounce = BouncePhase::Frame;
     s.flow.bounce_frames = 0;

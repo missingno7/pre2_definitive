@@ -38,7 +38,7 @@ AudioEvent audio_event(const AudioCommand& c, LogicalTime at, const GameState& s
     e.at = at;
     e.command = c;
     if (c.kind != AudioCommandKind::SoundEffect || c.source.kind == AudioSourceKind::None) return e;
-    const i32 camera_x = static_cast<i32>(st.camera.camera_col) * 16;
+    const i32 camera_x = static_cast<i32>(st.camera.camera_col) * 16 + st.view.modern.fine_x;
     const i32 screen_x = c.source.screen_space ? c.source.x : c.source.x - camera_x;
     const float half = static_cast<float>(c.source.screen_space ? kViewWidth : std::max<int>(st.view.geo.width_px, kViewWidth)) / 2.0f;
     e.pan = std::clamp((static_cast<float>(screen_x) - half) / half, -1.0f, 1.0f);
@@ -64,6 +64,7 @@ Game::Game(const assets::AssetStore& store, const GameConfig& config, Options op
     if (options_.direct_start) arm_direct_start(*st_, options_.direct_start->level, options_.direct_start->expert);
     if (!request_wide_simulation(options_.wide_simulation_width))
         unreachable_quirk("Game: widescreen simulation width outside 320..640 in steps of 16");
+    request_modern_camera(options_.modern_camera);
     run_machine();
 }
 

@@ -33,7 +33,7 @@ Each directory under `src/` depends only on those listed before it.
 | `game` | `pre2` | the game: `GameState`, the embedded tables as typed constants, every simulation routine, the per-tick presentation output (`Scene`) and audio commands. No I/O, no clock, no floating point | `assets` |
 | `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time. The enhanced engine beside it: the same sequencer, a float stereo mixer at the device rate; it reads copies of the same commands (with a stereo position for effects) | `assets` |
 | `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
-| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions, smooth palette fades) | `game`, `assets` |
+| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, widescreen, smooth transitions, smooth palette fades) | `game`, `assets` |
 | `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, the level select and the progress file it reads (levels are started by key events typed into the game's own code screen; the game never reads the file), touch-control and gamepad models, the display layout. No SDL | all of the above |
 | `platform` | `pre2::platform` | everything that calls SDL3: window, presentation, input devices, audio output, user folders | `app` |
 | `shell` | - | the program: options, start-up, the main loop | `platform` |
@@ -279,11 +279,14 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
 - Where the original's behaviour depends on the contents of DOS memory that this program does
   not have, the difference is written down in `docs/DEVIATIONS.md`. A difference that is not
   listed there is a defect.
-- Presentation enhancements (interpolation, smooth camera, widescreen margins, smooth
+- Presentation enhancements (interpolation, widescreen margins, smooth
   transitions, smooth palette fades, filters, volume) live in `render`, `app` and `platform` and cannot reach the
   simulation. The one exception is the widescreen margin capture: it reads the state at the
   end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
   (docs/WIDESCREEN.md).
+- The camera is the simulation's. The optional modern camera (docs/CAMERA.md) is a rule of the
+  game in `game`, requested as a run input and off by default; the presenter has no camera of
+  its own and shows the published one.
 - The one exception is the optional true widescreen simulation (`docs/WIDESCREEN_SIMULATION.md`).
   It changes the game and is off by default. It is a run input (`Game::request_wide_simulation`)
   latched at level start, not a second simulation. Every geometry-dependent rule reads

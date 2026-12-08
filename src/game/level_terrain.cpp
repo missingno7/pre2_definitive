@@ -176,7 +176,8 @@ void update_terrain_entities(Sim& g) {
             if (d == nullptr) unreachable_quirk("UpdateTerrainEntities: directional record without its parameters");
             terrain_directional(g, e, *d);
         }
-        const i16 rx = s16(w16(e.x - w16(s.camera.camera_col << 4)));
+        // A pixel window: the camera's pixel X (the modern camera's fine X included).
+        const i16 rx = s16(w16(e.x - camera_px_x(s)));
         // c/level.c UpdateTerrainEntities: the projection window is the view plus 20h on each
         // side (160h x D0h classic); the widescreen simulation also keeps to the region's columns,
         // with the same 20h pixels beyond them (view_terrain_candidate), and writes its own

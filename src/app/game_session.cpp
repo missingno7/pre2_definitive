@@ -12,12 +12,12 @@ namespace pre2::app {
 namespace {
 
 bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
-    return a.interpolation == b.interpolation && a.smooth_camera == b.smooth_camera &&
+    return a.interpolation == b.interpolation &&
            a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
 
 // Whether the picture can change with the rendered time alone (between publications).
-bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_camera || s.smooth_transitions || s.smooth_fades; }
+bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_transitions || s.smooth_fades; }
 
 }  // namespace
 
@@ -35,6 +35,7 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     game_options.collect_scenes = true;
     game_options.collect_audio_events = true;
     game_options.wide_simulation_width = options_.wide_simulation_width;
+    game_options.modern_camera = options_.modern_camera;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
     publish();
     if (stats_.pushes == 0) {   // the picture on screen at start-up, whether or not it was collected

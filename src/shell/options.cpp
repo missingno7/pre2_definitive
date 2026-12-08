@@ -27,7 +27,7 @@ const char* usage() {
            "Settings for this run only (saved settings are not changed; booleans take on/off,\n"
            "true/false or 1/0, and alone mean on):\n"
            "  --mode faithful|enhanced|widescreen     --aspect 16:9|16:10|21:9|window\n"
-           "  --interpolate [B]    --smooth-camera [B]\n"
+           "  --interpolate [B]    --modern-camera [B]\n"
            "  --smooth-transitions [B]    --hud anchored|left|centre|right|none\n"
            "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
            "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear\n"
@@ -50,8 +50,9 @@ const char* usage() {
            "  --selftest-menu overlay|pause|levels  with --selftest: open it at the end, keep it 30\n"
            "                       frames and check the game stays paused\n"
            "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
-           "  --camera-debug       draw the presentation camera's zones, bands, windows and\n"
-           "                       sprite boxes over gameplay pictures (developer aid)\n"
+           "  --camera-debug       draw the camera's windows, the modern camera's zone,\n"
+           "                       band and lead, and sprite boxes over gameplay pictures\n"
+           "                       (developer aid)\n"
            "  --version            print the version\n";
 }
 

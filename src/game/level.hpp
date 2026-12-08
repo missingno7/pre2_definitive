@@ -69,7 +69,16 @@ void update_camera_follow(Sim& g);
 
 // UpdateCameraFixedStep (cs:5634): UpdateCameraScroll with CameraFixedStep 1 (vertical steps
 // 10h, no forced down-scroll). Called by present enter_level_view until the pan is done.
+//
+// With the modern camera (view.hpp ModernCamera; project's own rule) UpdateCameraScroll keeps its
+// head (nothing while ScrollFollowGate is set) and moves the camera towards the controller's
+// position (game/follow_camera.hpp) through the scroll primitives: X unless LevelFlags bit 1, Y
+// unless bit 2 (the forced scroll keeps UpdateVerticalCamera). The fixed step seeds it.
 void update_camera_fixed_step(Sim& g);
+
+// The modern camera placed for a free cave arrival (TryCaveTrigger with a zero follow gate, at
+// the end of its pan): the controller seeded on its axes. Nothing with the original camera.
+void seed_modern_camera(Sim& g);
 
 // UpdateCameraShake (cs:4C30): ShakeMagnitude 0 idle, 1 clears ShakeRows, >= 2: on odd
 // SpritePassCounter PlayerY -3 (unless CurrentAnimId 5 or 20h) and magnitude +1; ShakeRows.

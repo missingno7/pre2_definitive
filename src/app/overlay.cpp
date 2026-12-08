@@ -15,7 +15,7 @@ constexpr OverlayRow pad(PadSlot s) {
 
 // Display: what the picture shows and how it moves (presentation only; changes apply at once).
 constexpr OverlayRow kDisplay[] = {
-    edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::SmoothCamera),
+    edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::ModernCamera),
     edit(SettingId::SmoothTransitions), edit(SettingId::SmoothFades),
     edit(SettingId::Hud),        edit(SettingId::Backdrop),          edit(SettingId::PixelAspect),
 };
@@ -103,7 +103,6 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
         case SettingId::Backdrop:
             return s.mode == Mode::Widescreen ? "" : "widescreen only";
         case SettingId::Interpolate:
-        case SettingId::SmoothCamera:
         case SettingId::SmoothTransitions:
         case SettingId::SmoothFades:
         case SettingId::Hud:

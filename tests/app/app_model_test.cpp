@@ -198,15 +198,23 @@ void display_layout() {
     s.mode = Mode::Enhanced;
     check(presentation_width(s, 0, 0) == 320, "enhanced = 320");
     s.mode = Mode::Faithful;
-    s.interpolate = s.smooth_camera = s.smooth_transitions = s.smooth_fades = true;
+    s.interpolate = s.smooth_transitions = s.smooth_fades = true;
     const render::PresenterSettings f = presenter_settings(s, 1920, 1080);
-    check(!f.interpolation && !f.smooth_camera && !f.smooth_transitions && !f.smooth_fades && f.width == 320, "faithful forces everything off");
+    check(!f.interpolation && !f.smooth_transitions && !f.smooth_fades && f.width == 320, "faithful forces everything off");
+    s.modern_camera = true;
+    s.interpolate = false;
+    check(presenter_settings(s, 1920, 1080).interpolation, "the modern camera implies interpolation (faithful)");
+    s.mode = Mode::Enhanced;
+    check(presenter_settings(s, 1920, 1080).interpolation, "the modern camera implies interpolation (enhanced)");
+    s.mode = Mode::Faithful;
+    s.modern_camera = false;
     check(std::fabs(frame_pixel_aspect(s, 356, 200) - 5.0 / 6.0) < 1e-12 && frame_pixel_aspect(s, 640, 480) == 1.0, "pixel aspect");
     s.pixel_aspect = PixelAspect::Square;
     check(frame_pixel_aspect(s, 320, 200) == 1.0, "square");
     int w = 0, h = 0;
     window_size_for(Settings{}, w, h);
     check(w == 960 && h == 720, "default window 960x720");
+    check(!default_settings(false).modern_camera && !default_settings(true).modern_camera, "the modern camera is off by default, touch included");
 }
 
 void overlay_model(const std::filesystem::path& dir) {

@@ -141,7 +141,8 @@ void draw_object(Sim& g, unsigned slot) {
         screen_x = ax;
         rel = w16(sx8(m.hot_y) + h.y);
     } else {
-        ax = w16(ax - w16(s.camera.camera_col << 4));
+        // The camera's pixel X (CameraCol * 16; plus the modern camera's fine X).
+        ax = w16(ax - camera_px_x(s));
         screen_x = ax;
         // c/sprites.c draw_object (variant): the view's width (140h classic) and, below, its
         // height (B0h) bound the visibility test.
@@ -187,13 +188,13 @@ void draw_object(Sim& g, unsigned slot) {
 //
 // After the regular sprites, DrawSpriteObjects appends margin_only sprites: world content that
 // the simulation's window (320x176, or the widescreen simulation's width_px x 176) does not show
-// and a presentation camera of its own may, drawn by the renderer behind the regular sprites and
+// and a wider or taller picture does, drawn by the renderer behind the regular sprites and
 // only outside that window. The capture reads the state (const) and writes only the composing
-// image's sprite list and its reach fields; nothing in the simulation reads them back.
+// image's sprite list; nothing in the simulation reads it back.
 //
 // Coverage: every sprite of the classes below whose rectangle (as the pass would place it, with
 // ShakeRows) touches the window grown by kMarginReach to the left and right and kMarginReachY
-// above and below (GameplayScene::reach_x / reach_y). The placement is computed in 32 bits from
+// above and below (the coverage note in scene.hpp). The placement is computed in 32 bits from
 // the signed world coordinates: inside the grown window it equals the pass's 16-bit arithmetic,
 // and no far record can wrap into it (|world - camera| stays below 8000h + 1100h).
 //
@@ -355,8 +356,8 @@ struct MarginCapture {
     }
 };
 
-// The margin capture of a World image after its sprite pass, and its reach fields (scene.hpp
-// GameplayScene::reach_x / reach_y: the grown window only when the whole capture ran).
+// The margin capture of a World image after its sprite pass (the grown window of scene.hpp's
+// coverage note is covered only when the whole capture ran).
 //
 // Worst case of the sprite list: every render slot once (regular or margin: 116 classic, 627 in
 // the widescreen simulation at every pool maximum), plus the records no slot holds (at most 70
@@ -364,11 +365,9 @@ struct MarginCapture {
 // = 359 classic, 627 + 243 = 870 wide, below kMaxSceneSprites. The drop-when-full rule of push()
 // is therefore never reached.
 void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplayScene& out) {
-    out.reach_x = 0;
-    out.reach_y = 0;
     if (cfg.margin_sources == GameConfig::MarginSources::None || out.surface != Surface::World) return;
     MarginCapture m{s, out};
-    m.camera_x = s.camera.camera_col << 4;
+    m.camera_x = camera_px_x(s);
     m.camera_y = (s.camera.camera_row << 4) + s.per_life.fine_scroll;
     m.view_w = s.view.geo.width_px;
     m.view_h = s.view.geo.height_px;
@@ -387,42 +386,6 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
         if (slot == kSlotDrawList0) m.sources();
         if (slot == kSlotChild0) m.entities();
     }
-    out.reach_x = kMarginReach;
-    out.reach_y = kMarginReachY;
-}
-
-// The lowest camera row the simulation's camera can rest at while the player stands where he is
-// (GameplayScene::camera_band_row; UpdateVerticalCamera, camera.md 3.3 / 3.4): while PlayerY <=
-// (CameraBandTopRow + 11) * 16 (unsigned) the follow pulls the camera up until CameraRow <=
-// CameraBandTopRow + 1 and refuses a down-scroll once CameraRow > CameraBandTopRow, so the camera
-// rests at CameraBandTopRow + 1 at the lowest; else ScrollViewDown's limit. LevelFlags bit 2 (the
-// forced down-scroll of levels 5 and 9) skips the band test.
-u16 camera_band_row(const GameState& s, u16 limit_row) {
-    if ((s.live.header.level_flags & 4) != 0) return limit_row;
-    const u16 band = s.live.header.camera_band_top_row;
-    if (s.slots.player.y > w16((band + 0x0B) << 4)) return limit_row;
-    const u32 row = u32{band} + 1u;
-    return row < limit_row ? static_cast<u16>(row) : limit_row;
-}
-
-// GameplayScene::subject from the state this pass draws (scene.hpp CameraSubject).
-CameraSubject camera_subject(const GameState& s, i8 look) {
-    CameraSubject c;
-    const PlayerSlot& p = s.slots.player;
-    c.present = !p.is_free();
-    c.x = s16(p.x);
-    c.y = s16(p.y);
-    // AirborneFlag after UpdatePlayerCollision: 2 = FinishPlayerLanding ran this tick (a landing
-    // on a ground tile, or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity
-    // sets for any ride, vertical ones included: PlayerVelY is then the platform's speed); 1 =
-    // in the air; 0 = the hard-landing bounce; FFh = above the map.
-    c.grounded = s.per_life.airborne_flag == 2;
-    c.flying = s.per_life.player_alt_mode_flag != 0;
-    const NestedKind nested = s.flow.nested;
-    c.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
-             s.per_life.respawn_state != 0 || s.per_life.end_signal != 0 || s.per_life.level_end_mode != 0;
-    c.look = look;
-    return c;
 }
 
 }  // namespace
@@ -454,15 +417,8 @@ void draw_sprite_objects(Sim& g) {
         const unsigned slot = render_slot(s, n);
         if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
     }
-    // Presentation bookkeeping (scene.hpp): the camera subject and band of a World image (the
-    // frozen iris image included: its subject follows the player through the iris), then the
-    // margin capture of a World image that is not frozen.
-    const i8 look = s.present.look_note;
-    s.present.look_note = 0;
-    if (img.game.surface == Surface::World) {
-        img.game.subject = camera_subject(s, look);
-        img.game.camera_band_row = camera_band_row(s, img.game.camera_limit_row);
-    }
+    // Presentation bookkeeping (scene.hpp): the margin capture of a World image that is not
+    // frozen.
     if (img.transition.kind != TransitionKind::Iris) record_margin_sources(g.st, g.cfg, img.game);
 }
 

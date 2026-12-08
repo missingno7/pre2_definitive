@@ -7,7 +7,7 @@ namespace pre2::render {
 namespace {
 
 constexpr u32 kYellow = 0xFFFFFF00u, kGreen = 0xFF00D000u, kCyan = 0xFF00FFFFu, kMagenta = 0xFFFF00FFu, kWhite = 0xFFFFFFFFu;
-constexpr u32 kRed = 0xFFFF2020u, kBlue = 0xFF4060FFu, kOrange = 0xFFFF9000u, kLime = 0xFFA0FF40u, kPink = 0xFFFF80C0u;
+constexpr u32 kRed = 0xFFFF2020u, kOrange = 0xFFFF9000u, kLime = 0xFFA0FF40u, kPink = 0xFFFF80C0u;
 
 // Lines clipped to the play field's rows.
 struct Plot {
@@ -51,28 +51,26 @@ void draw_camera_debug(const CameraDebug& d, RgbFrame& frame) {
         p.rect(screen(r.x0, d.raster_x), screen(r.y0, d.raster_y), screen(r.x1, d.raster_x), screen(r.y1, d.raster_y), c, dash);
     };
     world_rect(d.bounds, kOrange, 0);
-    world_rect(d.coverage, kBlue, 4);
     world_rect(d.sim, kRed, 0);
     for (const CameraDebugSprite& s : d.sprites)
         if (s.w > 0 && s.h > 0) p.rect(s.x, s.y, s.x + s.w, s.y + s.h, s.margin ? kPink : kLime);
-    if (d.follow) {
-        // The bands are rows of the camera's field: the free camera's shake shows them lower.
-        const FollowBands& b = d.bands;
-        p.vline(b.zone_left, 0, p.rows, kYellow, 3);
-        p.vline(b.zone_right, 0, p.rows, kYellow, 3);
-        p.hline(0, frame.width, b.ground_top + d.shake, kGreen);
-        p.hline(0, frame.width, b.ground_bottom + d.shake, kGreen);
-        p.hline(0, frame.width, b.air_top + d.shake, kCyan, 3);
-        p.hline(0, frame.width, b.air_bottom + d.shake, kCyan, 3);
-        if (d.fall_line != b.air_bottom) p.hline(0, frame.width, d.fall_line + d.shake, kMagenta);
-    }
-    if (d.subject) {
-        const int x = present_round(d.subject_x - d.camera_x);
-        const int y = present_round(d.subject_y - kBodyAbove - d.camera_y) + d.shake;
+    const ModernCameraView& m = d.modern;
+    if (m.active) {
+        // The controller's dead zone and vertical band are screen values of the simulation's
+        // window (whose top-left is world pixel sim.x0, sim.y0); the anchor is a world point.
+        const int x0 = screen(d.sim.x0, d.raster_x), y0 = screen(d.sim.y0, d.raster_y);
+        p.vline(x0 + m.zone_left, 0, p.rows, kYellow, 3);
+        p.vline(x0 + m.zone_right, 0, p.rows, kYellow, 3);
+        p.hline(0, frame.width, y0 + m.band_top, kGreen);
+        p.hline(0, frame.width, y0 + m.band_bottom, kGreen);
+        const int x = screen(m.anchor_x, d.raster_x), y = screen(m.anchor_y, d.raster_y);
+        const u32 c = m.held ? kMagenta : kWhite;
         for (int k = -3; k <= 3; ++k) {
-            p.px(x + k, y, kWhite);
-            p.px(x, y + k, kWhite);
+            p.px(x + k, y, c);
+            p.px(x, y + k, c);
         }
+        // The lead: a cyan tick from the anchor towards where the camera leads.
+        p.hline(std::min(x, x + m.lead), std::max(x, x + m.lead) + 1, y - 5, kCyan);
     }
 }
 

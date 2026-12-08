@@ -1,5 +1,5 @@
-// The follow camera (render/follow_camera.hpp) against a small integer model of the player's
-// movement: no game data.
+// The modern camera's controller (game/follow_camera.hpp) against a small integer model of the
+// player's movement: no game data.
 //
 // The model moves the record position as the game does, in whole pixels a tick: running with an
 // acceleration of 1 px/tick up to 5 px/tick and a friction of 3/4 when released; the jump's
@@ -7,31 +7,32 @@
 // pixel) with gravity +16 a tick up to 0xC0 (position += velocity >> 4; it reproduces the
 // measured peaks of 15, 33, 56 and 64 pixels); falls to the terminal speed; vertical, falling and
 // rising platforms; slopes; the hang-glider's climb, glide and dive; the landing shake's jolt
-// (PlayerY -3 on alternate ticks).
+// (PlayerY -3 on alternate ticks). The camera the controller asks for is fed back as the next
+// tick's camera (the simulation's scroll primitives reach any position inside the bounds).
 //
 // Checked on every tick of every scenario without limits (the invariants):
-//   - no recentring: a player inside his band after the tick (against the previous camera) does
-//     not move the camera;
-//   - the drag is exact: a player on an edge who moves out of the band moves the camera by
-//     exactly his displacement, compared in doubles (the presenter interpolates both with the
-//     same alpha, so he stands still in the picture between two views);
-//   - no camera move faster than the player's own plus kCatchUpMax (plus kFallSpeed vertically).
-// Then the scenarios' own properties (walks, widths, jumps, ledges, falls, rides, slopes, flying,
-// the jolt, the limits, cut, held, purity), and a table of measured figures.
+//   - no recentring: a player inside his zone (shifted by the lead) or band after the tick, against
+//     the previous camera, does not move the camera;
+//   - the drag is exact: a player on an edge who moves out of it moves the camera by exactly his
+//     displacement plus the lead's change, and the lead changes by half the drag (the odd pixel
+//     carried) within [-L, L];
+//   - no camera move faster than the player's own plus the lead's change plus kCatchUpMax (plus
+//     kFallSpeed vertically).
+// Then the scenarios' own properties (walks with the lead, the lead's carry, widths, jumps, ledges,
+// falls, rides, slopes, flying, the jolt, the bounds, the locks, cut, held, purity), and a table
+// of measured figures.
 //
 // Exit 0 = pass, 1 = failure.
 #include <algorithm>
-#include <bit>
-#include <cmath>
 #include <cstdarg>
-#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
-#include "render/follow_camera.hpp"
+#include "game/follow_camera.hpp"
 
-using namespace pre2::render;
+using namespace pre2::follow;
 
 namespace {
 
@@ -116,14 +117,19 @@ struct Player {
 
 // ---- a camera run --------------------------------------------------------------------------------
 
+// The controller's state with the camera it asked for (the next tick's camera).
+struct Cam : FollowState {
+    int x = 0, y = 0;
+};
+
 struct Sample {
     FollowView v;
-    FollowState s;
+    Cam s;
 };
 
 struct Run {
     FollowView v;
-    FollowState s;
+    Cam s;
     std::vector<Sample> log;
 
     explicit Run(int view_w = 320, int view_h = 176) {
@@ -137,33 +143,61 @@ struct Run {
         v.y = p.y;
         v.grounded = p.grounded;
     }
+    void take(const FollowStep& o) {
+        static_cast<FollowState&>(s) = o.state;
+        s.x = o.x;
+        s.y = o.y;
+    }
     void seed() {
-        s = follow_seed(v);
+        v.cam_x = s.x;
+        v.cam_y = s.y;
+        take(follow_seed(v));
         log.push_back({v, s});
     }
     void step() {
-        s = follow_step(s, v);
+        v.cam_x = s.x;
+        v.cam_y = s.y;
+        take(follow_step(s, v));
         log.push_back({v, s});
         v.cut = false;
     }
     FollowBands bands() const { return follow_bands(v.view_w, v.view_h); }
     int oy() const { return (v.view_h - 176) / 2; }
-    double screen_x() const { return v.x - s.x; }
-    double row() const { return v.y - kBodyRows - s.y; }   // the body's row in the picture
+    int screen_x() const { return v.x - s.x; }
+    int row() const { return v.y - kBodyRows - s.y; }   // the body's row in the picture
     // Rest the camera so that the body is at `row` (a valid state: a camera at rest).
-    void rest_at_row(double r) {
+    void rest_at_row(int r) {
         s.y = v.y - kBodyRows - r;
         log.back().s = s;
     }
 };
 
-bool same(double a, double b) { return std::bit_cast<std::uint64_t>(a) == std::bit_cast<std::uint64_t>(b); }
-
 bool same(const FollowState& a, const FollowState& b) {
-    return a.valid == b.valid && same(a.x, b.x) && same(a.y, b.y) && same(a.base_x, b.base_x) &&
-           a.has_subject == b.has_subject && a.subject_x == b.subject_x && a.subject_y == b.subject_y &&
-           a.ground_y == b.ground_y && same(a.catch_x, b.catch_x) && same(a.catch_y, b.catch_y) &&
-           same(a.fall_line, b.fall_line) && same(a.fall_rate, b.fall_rate) && same(a.look, b.look);
+    return a.valid == b.valid && a.has_subject == b.has_subject && a.subject_x == b.subject_x && a.subject_y == b.subject_y &&
+           a.ground_y == b.ground_y && a.catch_x == b.catch_x && a.catch_y == b.catch_y && a.fall_line == b.fall_line &&
+           a.fall_rate == b.fall_rate && a.look == b.look && a.lead == b.lead && a.lead_carry == b.lead_carry;
+}
+bool same(const FollowStep& a, const FollowStep& b) {
+    return same(a.state, b.state) && a.x == b.x && a.y == b.y && a.zone_left == b.zone_left && a.zone_right == b.zone_right &&
+           a.band_top == b.band_top && a.band_bottom == b.band_bottom;
+}
+
+// The lead after a drag of `drag` pixels: half the drag with the carry (the model of
+// follow_camera.hpp), clamped to [-lmax, lmax] (the carry lost there).
+void expect_lead(int lead, int carry, int drag, int lmax, int& out_lead, int& out_carry) {
+    if (drag == 0) {
+        out_lead = lead;
+        out_carry = carry;
+        return;
+    }
+    const int acc = carry + drag;
+    const int half = acc / 2;
+    out_carry = acc - 2 * half;
+    out_lead = lead + half;
+    if (out_lead > lmax || out_lead < -lmax) {
+        out_lead = std::clamp(out_lead, -lmax, lmax);
+        out_carry = 0;
+    }
 }
 
 // The invariants of a run without limits (see the file's comment).
@@ -174,22 +208,28 @@ void invariants(const Run& r, const std::string& name) {
         if (b.v.cut || b.v.held || !a.v.subject || !b.v.subject) continue;
         const FollowBands B = follow_bands(b.v.view_w, b.v.view_h);
         const int oy = (b.v.view_h - 176) / 2;
-        const double dx = b.v.x - a.v.x, dy = b.v.y - a.v.y;
-        const double cdx = b.s.x - a.s.x, cdy = b.s.y - a.s.y;
+        const int dx = b.v.x - a.v.x, dy = b.v.y - a.v.y;
+        const int cdx = b.s.x - a.s.x, cdy = b.s.y - a.s.y;
+        const int dlead = b.s.lead - a.s.lead;
         const std::string at = fmt("%s tick %zu", name.c_str(), i);
 
+        check(std::abs(b.s.lead) <= B.lead_max && std::abs(b.s.lead_carry) <= 1, at + fmt(": lead %d (carry %d) out of range", b.s.lead, b.s.lead_carry));
         if (a.s.look == 0 && b.s.look == 0 && b.v.look == 0) {
-            const double rel = b.v.x - a.s.x;
-            if (rel >= B.zone_left && rel <= B.zone_right) check(cdx == 0, at + ": camera X moved with the player inside the zone");
-            const double prel = a.v.x - a.s.x;
-            if ((prel == B.zone_right && dx > 0) || (prel == B.zone_left && dx < 0)) {
+            const int zl = B.zone_left - a.s.lead, zr = B.zone_right - a.s.lead;
+            const int rel = b.v.x - a.s.x;
+            if (rel >= zl && rel <= zr) check(cdx == 0 && dlead == 0, at + ": camera X or the lead moved with the player inside the zone");
+            const int prel = a.v.x - a.s.x;
+            if ((prel == zr && dx > 0) || (prel == zl && dx < 0)) {
                 ++g_drags;
-                check(cdx == dx, at + fmt(": X drag not exact (player %+g, camera %+g)", dx, cdx));
+                int lead = 0, carry = 0;
+                expect_lead(a.s.lead, a.s.lead_carry, dx, B.lead_max, lead, carry);
+                check(b.s.lead == lead && b.s.lead_carry == carry, at + fmt(": lead %d carry %d after a drag of %d, expected %d %d", b.s.lead, b.s.lead_carry, dx, lead, carry));
+                check(cdx == dx + dlead, at + fmt(": X drag not exact (player %+d, lead %+d, camera %+d)", dx, dlead, cdx));
             }
-            check(std::abs(cdx) <= std::abs(dx) + kCatchUpMax, at + fmt(": camera X too fast (%+g, player %+g)", cdx, dx));
+            check(std::abs(cdx) <= std::abs(dx) + std::abs(dlead) + kCatchUpMax, at + fmt(": camera X too fast (%+d, player %+d)", cdx, dx));
         }
 
-        double top = 0, bottom = 0, old_bottom = 0;
+        int top = 0, bottom = 0, old_bottom = 0;
         bool banded = true;
         if (a.v.grounded && b.v.grounded) {
             top = B.ground_top;
@@ -205,15 +245,15 @@ void invariants(const Run& r, const std::string& name) {
             banded = false;   // the band changed with the player's state
         }
         if (banded) {
-            const double rel = (b.v.y - kBodyRows) - a.s.y;
-            if (rel >= top && rel <= bottom) check(cdy == 0, at + fmt(": camera Y moved (%+g) with the body inside its band (row %g)", cdy, rel));
-            const double prel = (a.v.y - kBodyRows) - a.s.y;
+            const int rel = (b.v.y - kBodyRows) - a.s.y;
+            if (rel >= top && rel <= bottom) check(cdy == 0, at + fmt(": camera Y moved (%+d) with the body inside its band (row %d)", cdy, rel));
+            const int prel = (a.v.y - kBodyRows) - a.s.y;
             if ((prel == top && dy < 0) || (prel == old_bottom && bottom == old_bottom && dy > 0)) {
                 ++g_drags;
-                check(cdy == dy, at + fmt(": Y drag not exact (player %+g, camera %+g)", dy, cdy));
+                check(cdy == dy, at + fmt(": Y drag not exact (player %+d, camera %+d)", dy, cdy));
             }
         }
-        check(std::abs(cdy) <= std::abs(dy) + kCatchUpMax + kFallSpeed, at + fmt(": camera Y too fast (%+g, player %+g)", cdy, dy));
+        check(std::abs(cdy) <= std::abs(dy) + kCatchUpMax + kFallSpeed, at + fmt(": camera Y too fast (%+d, player %+d)", cdy, dy));
     }
 }
 
@@ -221,7 +261,7 @@ void invariants(const Run& r, const std::string& name) {
 // player's own motion; whether it is monotonic and whether the camera moved again after it ended.
 struct Glide {
     int ticks = 0;
-    double size = 0, extra = 0;
+    int size = 0, extra = 0;
     bool monotonic = true;
     bool moved_after = false;
 };
@@ -231,22 +271,22 @@ Glide glide_y(const Run& r, size_t from) {
     int sign = 0;
     size_t last = from;
     for (size_t i = from + 1; i < r.log.size(); ++i) {
-        const double c = r.log[i].s.y - r.log[i - 1].s.y;
+        const int c = r.log[i].s.y - r.log[i - 1].s.y;
         if (c == 0) continue;
         const int sgn = c > 0 ? 1 : -1;
         if (sign != 0 && sgn != sign) g.monotonic = false;
         sign = sgn;
         g.size += c;
         last = i;
-        const double own = r.log[i].v.y - r.log[i - 1].v.y;
-        g.extra = std::max(g.extra, std::abs(c) - std::max(0.0, own * sgn));
+        const int own = r.log[i].v.y - r.log[i - 1].v.y;
+        g.extra = std::max(g.extra, std::abs(c) - std::max(0, own * sgn));
     }
     g.ticks = static_cast<int>(last - from);
     // The glide ended once the camera stood still for 3 ticks; it must not move after that.
     int still = 0;
     bool ended = false;
     for (size_t i = from + 1; i < r.log.size(); ++i) {
-        const double c = r.log[i].s.y - r.log[i - 1].s.y;
+        const int c = r.log[i].s.y - r.log[i - 1].s.y;
         if (c == 0) {
             if (++still >= 3) ended = true;
         } else {
@@ -261,15 +301,17 @@ Glide glide_y(const Run& r, size_t from) {
 std::string profile_y(const Run& r, size_t from) {
     std::string out;
     for (size_t i = from + 1; i < r.log.size(); ++i) {
-        const double c = r.log[i].s.y - r.log[i - 1].s.y;
-        if (c != 0) out += fmt("%g ", std::abs(c));
+        const int c = r.log[i].s.y - r.log[i - 1].s.y;
+        if (c != 0) out += fmt("%d ", std::abs(c));
     }
     return out;
 }
 
 // ---- the scenarios -------------------------------------------------------------------------------
 
-// Walking from rest in the zone's middle, stopping, turning.
+// Walking from rest in the zone's middle, stopping, turning: the lead grows to the zone's width
+// during the drag (the player then on the shifted edge), the camera rests for the zone's width
+// after the turn, then the lead swings over.
 void walk(int view_w, int dir) {
     const std::string name = fmt("walk w%d %s", view_w, dir > 0 ? "right" : "left");
     Run r(view_w);
@@ -278,51 +320,58 @@ void walk(int view_w, int dir) {
     r.put(p);
     r.seed();
     const FollowBands B = r.bands();
-    const double half = (B.zone_right - B.zone_left) / 2.0;
-    const double width = B.zone_right - B.zone_left;
-    const double edge = dir > 0 ? B.zone_right : B.zone_left, other = dir > 0 ? B.zone_left : B.zone_right;
-    const double cam0 = r.s.x;
+    const int half = (B.zone_right - B.zone_left) / 2;
+    const int width = B.zone_right - B.zone_left;
+    const int edge = dir > 0 ? B.zone_right : B.zone_left, other = dir > 0 ? B.zone_left : B.zone_right;
+    const int cam0 = r.s.x;
     const int x0 = p.x;
-    check(r.screen_x() == view_w / 2, name + ": the seed is not in the zone's middle");
-    int first_move = -1;
-    for (int t = 0; t < 60; ++t) {
+    check(r.screen_x() == view_w / 2 && r.s.lead == 0, name + ": the seed is not in the zone's middle without a lead");
+    check(B.lead_max == width, name + ": the lead's limit is not the zone's width");
+    int first_move = -1, full_lead = -1;
+    for (int t = 0; t < 120; ++t) {
         p.tick(dir, flat);
         r.put(p);
         r.step();
         const int travel = std::abs(p.x - x0);
         if (travel <= half) check(r.s.x == cam0, name + fmt(": camera moved after %d px", travel));
-        else check(r.screen_x() == edge, name + fmt(": screen X %g, not the edge %g after %d px", r.screen_x(), edge, travel));
+        else check(r.screen_x() == edge - r.s.lead, name + fmt(": screen X %d, not the shifted edge %d after %d px", r.screen_x(), edge - r.s.lead, travel));
         if (first_move < 0 && r.s.x != cam0) first_move = travel;
+        if (full_lead < 0 && std::abs(r.s.lead) == B.lead_max) full_lead = travel;
     }
-    // Release: the player slows down and stops; the camera stops in the same tick.
+    check(r.s.lead == dir * B.lead_max, name + fmt(": the lead %d did not reach %d", r.s.lead, dir * B.lead_max));
+    check(r.screen_x() == other, name + ": a running player with the full lead is not on the zone's far edge position");
+    // Release: the player slows down and stops; the camera stops in the same tick (the lead full).
     for (int t = 0; t < 12; ++t) {
         const int before = p.x;
-        const double cam = r.s.x;
+        const int cam = r.s.x;
         p.tick(0, flat);
         r.put(p);
         r.step();
         check(r.s.x - cam == p.x - before, name + ": the camera does not move with the slowing player");
-        check(r.screen_x() == edge, name + ": screen X left the edge while slowing down");
     }
-    // Turn: the camera rests for exactly the zone's width of travel.
+    // Turn: the camera rests for exactly the zone's width of travel, then the lead swings over at
+    // half the player's speed.
     const int turn = p.x;
-    const double cam_turn = r.s.x;
-    int rest = -1;
-    for (int t = 0; t < 60; ++t) {
+    const int cam_turn = r.s.x;
+    int rest = -1, swung = -1;
+    for (int t = 0; t < 160; ++t) {
         p.tick(-dir, flat);
         r.put(p);
         r.step();
         const int travel = std::abs(p.x - turn);
         if (travel <= width) check(r.s.x == cam_turn, name + fmt(": camera moved %d px after the turn", travel));
-        else check(r.screen_x() == other, name + ": screen X not on the other edge after the turn");
+        else check(r.screen_x() == other - r.s.lead, name + ": screen X not on the other shifted edge after the turn");
         if (rest < 0 && r.s.x != cam_turn) rest = travel;
+        if (swung < 0 && r.s.lead == -dir * B.lead_max) swung = travel;
     }
+    check(r.s.lead == -dir * B.lead_max, name + ": the lead did not swing over");
     invariants(r, name);
-    figure(fmt("%-28s zone %3.0f px, first camera move after %d px of travel, after the turn after %d px", name.c_str(), width, first_move, rest));
+    figure(fmt("%-24s zone %3d px, camera moves after %3d px, full lead after %3d px; after the turn moves after %3d px, lead swung after %3d px",
+               name.c_str(), width, first_move, full_lead, rest, swung));
 }
 
 void widths() {
-    const int expected[][2] = {{320, 64}, {356, 72}, {468, 94}, {640, 128}, {852, 128}};
+    const int expected[][2] = {{320, 64}, {356, 72}, {464, 92}, {468, 94}, {640, 128}, {852, 128}};
     for (const auto& e : expected) {
         const FollowBands B = follow_bands(e[0], 176);
         const int w = B.zone_right - B.zone_left;
@@ -331,6 +380,107 @@ void widths() {
         check(w >= kZoneMin && w <= kZoneMax, fmt("zone width at %d outside the limits", e[0]));
         walk(e[0], 1);
         walk(e[0], -1);
+    }
+}
+
+// The lead's own rules: half the drag with the odd pixel carried, clamped to [-L, L]; reset by a
+// seed or a cut; untouched by the look-around, by `held` and by a bound.
+void lead_rules() {
+    // Odd drags: 3 px a tick on the edge gives 1, 2, 1, 2 ... (the carry).
+    {
+        Run r;
+        r.seed();
+        const FollowBands B = r.bands();
+        r.v.x = r.s.x + B.zone_right;   // on the right edge
+        r.step();
+        check(r.s.lead == 0, "lead: moved without a drag");
+        std::string seq;
+        int prev = r.s.lead;
+        for (int t = 0; t < 8; ++t) {
+            r.v.x += 3;
+            r.step();
+            seq += fmt("%d ", r.s.lead - prev);
+            prev = r.s.lead;
+        }
+        check(seq == "1 2 1 2 1 2 1 2 ", "lead: odd drags give " + seq);
+        check(r.s.lead == 12 && r.screen_x() == B.zone_right - 12, fmt("lead: %d after 24 px of drag", r.s.lead));
+        figure("lead per 3 px drag tick: " + seq);
+        // A drag back: the zone shifted by the lead, the carry kept with its sign.
+        for (int t = 0; t < 200; ++t) {
+            r.v.x += 1;
+            r.step();
+        }
+        check(r.s.lead == B.lead_max && r.s.lead_carry == 0, fmt("lead: %d (carry %d) after a long drag, expected %d", r.s.lead, r.s.lead_carry, B.lead_max));
+        invariants(r, "lead odd drags");
+    }
+    // A cut and a seed reset it.
+    {
+        Run r;
+        Player p;
+        Ground flat;
+        r.put(p);
+        r.seed();
+        for (int t = 0; t < 60; ++t) {
+            p.tick(1, flat);
+            r.put(p);
+            r.step();
+        }
+        check(r.s.lead > 0, "lead: no lead after a run");
+        r.v.cut = true;
+        r.step();
+        check(r.s.lead == 0 && r.s.lead_carry == 0 && r.screen_x() == 160, "lead: a cut keeps the lead");
+    }
+    // Held and the look-around keep it.
+    {
+        Run r;
+        Player p;
+        Ground flat;
+        r.put(p);
+        r.seed();
+        for (int t = 0; t < 40; ++t) {
+            p.tick(1, flat);
+            r.put(p);
+            r.step();
+        }
+        for (int t = 0; t < 10; ++t) {
+            p.tick(0, flat);
+            r.put(p);
+            r.step();
+        }
+        const int lead = r.s.lead;
+        r.v.held = true;
+        for (int t = 0; t < 10; ++t) {
+            r.v.x += 7;
+            r.step();
+        }
+        check(r.s.lead == lead, "lead: held changed it");
+        r.v.held = false;
+        r.v.x = r.log[r.log.size() - 11].v.x;
+        r.step();
+        for (int t = 0; t < 20; ++t) {
+            r.v.look = t < 10 ? -1 : 1;
+            r.step();
+            check(r.s.lead == lead, "lead: the look-around changed it");
+        }
+        r.v.look = 0;
+    }
+    // A bound: dragged against it, the lead stays.
+    {
+        Run r;
+        r.v.min_x = 0;
+        r.v.max_x = 1000;
+        r.v.x = 1100;
+        r.seed();
+        check(r.s.x == 940 && r.s.lead == 0, fmt("lead at a bound: seed %d", r.s.x));
+        int at_bound = -1000;   // the lead when the camera reached the bound
+        for (int t = 0; t < 40; ++t) {
+            r.v.x += 4;
+            r.step();
+            check(r.s.x <= 1000, "lead at a bound: the camera passed it");
+            if (r.s.x == 1000 && at_bound == -1000) at_bound = r.s.lead;
+            else if (r.s.x == 1000) check(r.s.lead == at_bound && r.s.catch_x == 0, fmt("lead at a bound: the lead changed to %d (%d)", r.s.lead, at_bound));
+        }
+        check(r.s.x == 1000 && at_bound > 0, fmt("lead at a bound: camera %d, lead at the bound %d", r.s.x, at_bound));
     }
 }
 
@@ -351,7 +501,7 @@ void jumps() {
                     r.put(p);
                     r.seed();
                     r.rest_at_row(row);
-                    const double cam_y = r.s.y;
+                    const int cam_y = r.s.y;
                     p.jump(hold);
                     int peak = 0, airborne = 0;
                     for (int t = 0; t < 40; ++t) {
@@ -397,18 +547,18 @@ void ledge_up(int h, int row) {
     }
     check(landing != 0 && p.y == 500 - h, name + ": the model did not land on the ledge");
     const FollowBands B = r.bands();
-    const double landing_row = (r.log[landing].v.y - kBodyRows) - r.log[landing - 1].s.y;
+    const int landing_row = (r.log[landing].v.y - kBodyRows) - r.log[landing - 1].s.y;
     // Before the landing the camera does not move (it is a jump).
     for (size_t i = 1; i < landing; ++i) check(r.log[i].s.y == r.log[0].s.y, name + ": camera Y moved during the jump");
     const Glide gl = glide_y(r, landing - 1);
-    const double expect_row = std::clamp(landing_row, double(B.ground_top), double(B.ground_bottom));
+    const int expect_row = std::clamp(landing_row, B.ground_top, B.ground_bottom);
     check(gl.monotonic, name + ": the glide is not monotonic");
     check(!gl.moved_after, name + ": the camera moved after the glide ended");
-    check(r.row() == expect_row, name + fmt(": the body rests at row %g, expected %g (overshoot or trailing)", r.row(), expect_row));
-    check(gl.extra <= kCatchUpMax, name + fmt(": glide speed %g beyond the player's motion", gl.extra));
+    check(r.row() == expect_row, name + fmt(": the body rests at row %d, expected %d (overshoot or trailing)", r.row(), expect_row));
+    check(gl.extra <= kCatchUpMax, name + fmt(": glide speed %d beyond the player's motion", gl.extra));
     check(gl.ticks <= 16, name + fmt(": the glide takes %d ticks", gl.ticks));
     invariants(r, name);
-    figure(fmt("%-28s landing row %4.0f, glide %3.0f px in %2d ticks: %s", name.c_str(), landing_row, -gl.size, gl.ticks, profile_y(r, landing - 1).c_str()));
+    figure(fmt("%-28s landing row %4d, glide %3d px in %2d ticks: %s", name.c_str(), landing_row, -gl.size, gl.ticks, profile_y(r, landing - 1).c_str()));
 }
 
 // Walking off a ledge `h` lower, from a resting row.
@@ -438,13 +588,13 @@ void ledge_down(int h, int row) {
     check(!after.moved_after, name + ": the camera moved after it settled");
     // The body rests where the drop left it, inside the band (higher than its bottom only by
     // what the fall's look-ahead lifted it), never pulled further.
-    const double drop_row = row + h;
-    check(r.row() >= B.ground_top && r.row() <= std::min(drop_row, double(B.ground_bottom)), name + fmt(": the body rests at row %g", r.row()));
-    if (h <= kFallStart) check(r.row() == std::min(drop_row, double(B.ground_bottom)), name + fmt(": the body rests at row %g", r.row()));
+    const int drop_row = row + h;
+    check(r.row() >= B.ground_top && r.row() <= std::min(drop_row, B.ground_bottom), name + fmt(": the body rests at row %d", r.row()));
+    if (h <= kFallStart) check(r.row() == std::min(drop_row, B.ground_bottom), name + fmt(": the body rests at row %d", r.row()));
     check(after.size == 0, name + ": reframing after the landing");
     check(after.extra <= kCatchUpMax, name + ": glide too fast");
     invariants(r, name);
-    figure(fmt("%-28s camera %3.0f px; after the landing %3.0f px in %2d ticks", name.c_str(), whole.size, after.size, after.ticks));
+    figure(fmt("%-28s camera %3d px; after the landing %3d px in %2d ticks", name.c_str(), whole.size, after.size, after.ticks));
 }
 
 // A fall of `h` pixels, walking off a ledge from the ground band's middle.
@@ -459,7 +609,7 @@ void fall(int h, bool shake) {
     r.seed();
     const FollowBands B = r.bands();
     size_t takeoff = 0, landing = 0;
-    double max_speed = 0, max_extra = 0, min_line = kAirBottom;
+    int max_speed = 0, max_extra = 0, min_line = kAirBottom;
     int engaged_depth = -1;
     std::string lead;
     for (int t = 0; t < 200; ++t) {
@@ -475,30 +625,30 @@ void fall(int h, bool shake) {
             const int depth = (b.v.y - kBodyRows) - b.s.ground_y;
             if (depth <= kFallStart) check(b.s.fall_line == kAirBottom, name + ": look-ahead before kFallStart");
             if (engaged_depth < 0 && b.s.fall_line != kAirBottom) engaged_depth = depth;
-            const double cdy = b.s.y - a.s.y, dy = b.v.y - a.v.y;
+            const int cdy = b.s.y - a.s.y, dy = b.v.y - a.v.y;
             check(cdy >= 0, name + ": camera Y not monotonic during the fall");
-            const double allow = dy + kFallSpeed + (b.s.catch_y != 0 || a.s.catch_y != 0 ? kCatchUpMax : 0);
-            check(cdy <= allow, name + fmt(": camera %g px/tick, player %g", cdy, dy));
+            const int allow = dy + kFallSpeed + (b.s.catch_y != 0 || a.s.catch_y != 0 ? kCatchUpMax : 0);
+            check(cdy <= allow, name + fmt(": camera %d px/tick, player %d", cdy, dy));
             max_speed = std::max(max_speed, cdy);
             max_extra = std::max(max_extra, cdy - dy);
-            if (cdy != 0) lead += fmt("%g ", cdy - dy);
+            if (cdy != 0) lead += fmt("%d ", cdy - dy);
             min_line = std::min(min_line, b.s.fall_line);
         }
     }
     check(landing != 0, name + ": the model did not land");
     // The last airborne view: where the fall ended in the picture.
     const Sample& last = r.log[landing - 1];
-    const double landing_row = (last.v.y - kBodyRows) - last.s.y;
-    const double line_row = last.s.fall_line + r.oy();
-    if (h >= 300) check(landing_row == line_row, name + fmt(": body at row %g at the end of the fall, the fall line at %g", landing_row, line_row));
+    const int landing_row = (last.v.y - kBodyRows) - last.s.y;
+    const int line_row = last.s.fall_line + r.oy();
+    if (h >= 300) check(landing_row == line_row, name + fmt(": body at row %d at the end of the fall, the fall line at %d", landing_row, line_row));
     if (h >= 800) check(min_line == kFallLine, name + ": the fall line did not reach kFallLine");
     const Glide after = glide_y(r, landing - 1);
     check(after.monotonic, name + ": the reframing after the landing is not one glide");
     check(!after.moved_after, name + ": the camera moved after the reframing");
-    check(std::abs(after.size) <= std::max(0, kGroundTop - kFallLine) + (shake ? 3 : 0), name + fmt(": reframing of %g px", after.size));
+    check(std::abs(after.size) <= std::max(0, kGroundTop - kFallLine) + (shake ? 3 : 0), name + fmt(": reframing of %d px", after.size));
     check(r.row() >= B.ground_top - (shake ? 3 : 0) && r.row() <= B.ground_bottom, name + ": the body does not rest in the ground band");
     if (!shake) invariants(r, name);
-    figure(fmt("%-28s look-ahead from depth %3d, line rose %2.0f px, last airborne row %3.0f (line %3.0f), camera <= %4.1f px/tick (+%3.1f), reframing %3.0f px in %2d ticks%s%s",
+    figure(fmt("%-28s look-ahead from depth %3d, line rose %2d px, last airborne row %3d (line %3d), camera <= %2d px/tick (+%d), reframing %3d px in %2d ticks%s%s",
                name.c_str(), engaged_depth, kAirBottom - min_line, landing_row, line_row, max_speed, max_extra, after.size, after.ticks,
                after.ticks ? ": " : "", after.ticks ? profile_y(r, landing - 1).c_str() : ""));
     figure(fmt("%-28s camera speed beyond the player's, per airborne tick: %s", "", lead.c_str()));
@@ -508,7 +658,7 @@ void fall(int h, bool shake) {
 void ride(const std::string& name, Run& r, const std::vector<int>& steps) {
     const FollowBands B = r.bands();
     int on_edge = 0;
-    double edge = -1;
+    int edge = -1;
     int last_dir = 0;
     for (int d : steps) {
         const int dir = d > 0 ? 1 : d < 0 ? -1 : 0;
@@ -517,9 +667,9 @@ void ride(const std::string& name, Run& r, const std::vector<int>& steps) {
         r.v.y += d;
         r.step();
         if (dir == 0) continue;
-        const double row = r.row();
-        const double target = dir > 0 ? B.ground_bottom : B.ground_top;
-        if (edge >= 0) check(row == edge, name + fmt(": the body left the edge (row %g, edge %g)", row, edge));
+        const int row = r.row();
+        const int target = dir > 0 ? B.ground_bottom : B.ground_top;
+        if (edge >= 0) check(row == edge, name + fmt(": the body left the edge (row %d, edge %d)", row, edge));
         else if (row == target) edge = row;
         if (edge >= 0) ++on_edge;
     }
@@ -552,7 +702,7 @@ void rides() {
 }
 
 // Slopes: 5 px/tick across, 1..3 px/tick up or down; both coordinates keep their place on the
-// edges once there.
+// (shifted) edges once there.
 void slopes() {
     for (int s = 1; s <= 3; ++s) {
         for (int dir : {-1, 1}) {
@@ -565,9 +715,9 @@ void slopes() {
                 r.v.x += 5;
                 r.v.y += dir * s;
                 r.step();
-                if (x_on) check(r.screen_x() == B.zone_right, name + ": screen X left the edge");
-                x_on = x_on || r.screen_x() == B.zone_right;
-                const double edge = dir < 0 ? B.ground_top : B.ground_bottom;
+                if (x_on) check(r.screen_x() == B.zone_right - r.s.lead, name + ": screen X left the shifted edge");
+                x_on = x_on || r.screen_x() == B.zone_right - r.s.lead;
+                const int edge = dir < 0 ? B.ground_top : B.ground_bottom;
                 if (y_on) check(r.row() == edge, name + ": the body left the edge");
                 y_on = y_on || r.row() == edge;
             }
@@ -611,7 +761,7 @@ void flying() {
     for (int i = 0; i < 40; ++i) t.step();
     const Glide g = glide_y(t, 0);
     check(t.row() == B.fly_bottom && g.monotonic && !g.moved_after, "flying: the take-off reframing");
-    figure(fmt("%-28s %3.0f px in %2d ticks", "take-off from row 120", g.size, g.ticks));
+    figure(fmt("%-28s %3d px in %2d ticks", "take-off from row 120", g.size, g.ticks));
 }
 
 // The landing shake's jolt (PlayerY -3 on alternate ticks) at rest on a row of the ground band;
@@ -637,10 +787,10 @@ void jolt(int row, bool airborne) {
     } else {
         // On the top edge the first jolt carries the camera once (it is a move out of the band);
         // the player is then inside the band and nothing follows: no oscillation.
-        check(moves <= 1 && g.monotonic && std::abs(g.size) <= 3, name + fmt(": %d moves, %g px", moves, g.size));
+        check(moves <= 1 && g.monotonic && std::abs(g.size) <= 3, name + fmt(": %d moves, %d px", moves, g.size));
     }
     invariants(r, name);
-    figure(fmt("%-40s camera moves %d, total %g px", name.c_str(), moves, g.size));
+    figure(fmt("%-40s camera moves %d, total %d px", name.c_str(), moves, g.size));
 }
 
 void limits() {
@@ -651,7 +801,8 @@ void limits() {
         Player p;
         p.x = 1300;
         Ground flat;
-        r.v.bounds = {0, 1600, 0, 1000};
+        r.v.min_x = 0;
+        r.v.max_x = 1600 - 320;
         r.put(p);
         r.seed();
         const FollowBands B = r.bands();
@@ -661,15 +812,15 @@ void limits() {
             r.step();
             check(r.s.x <= 1600 - 320, "level edge: the camera passed the bounds");
         }
-        check(r.s.x == 1280, fmt("level edge: the camera rests at %g", r.s.x));
+        check(r.s.x == 1280, fmt("level edge: the camera rests at %d", r.s.x));
         int moved_early = 0;
         for (int t = 0; t < 80; ++t) {
-            const double cam = r.s.x;
+            const int cam = r.s.x;
             p.tick(-1, flat);
             r.put(p);
             r.step();
-            if (r.s.x != cam && p.x - cam >= B.zone_left) ++moved_early;
-            if (r.s.x != cam) check(r.screen_x() == B.zone_left, "level edge: the camera left the bound without dragging");
+            if (r.s.x != cam && p.x - cam >= B.zone_left - r.s.lead) ++moved_early;
+            if (r.s.x != cam) check(r.screen_x() == B.zone_left - r.s.lead, "level edge: the camera left the bound without dragging");
         }
         check(moved_early == 0, "level edge: the camera moved before the player reached the zone's far edge");
         check(r.s.x < 1280, "level edge: the camera never followed back");
@@ -677,7 +828,8 @@ void limits() {
         Run l;
         Player q;
         q.x = 300;
-        l.v.bounds = {0, 1600, 0, 1000};
+        l.v.min_x = 0;
+        l.v.max_x = 1600 - 320;
         l.put(q);
         l.seed();
         for (int t = 0; t < 80; ++t) {
@@ -688,7 +840,7 @@ void limits() {
         }
         check(l.s.x == 0, "left edge: the camera does not rest at 0");
     }
-    // A region narrower and lower than the view: centred.
+    // A range narrower than nothing: centred between the two.
     {
         Run r;
         Player p;
@@ -696,126 +848,103 @@ void limits() {
         p.y = 480;
         Ground flat;
         flat.left = flat.right = 480;
-        r.v.bounds = {1000, 1200, 400, 500};
+        r.v.min_x = 1000;
+        r.v.max_x = 1200 - 320;
+        r.v.min_y = 400;
+        r.v.max_y = 500 - 176;
         r.put(p);
         r.seed();
         for (int t = 0; t < 40; ++t) {
             p.tick(t < 10 ? 1 : -1, flat);
             r.put(p);
             r.step();
-            check(r.s.x == 1000 - (320 - 200) / 2 && r.s.y == 400 - (176 - 100) / 2, fmt("small region: camera %g,%g not centred", r.s.x, r.s.y));
+            check(r.s.x == 1000 - (320 - 200) / 2 && r.s.y == 400 - (176 - 100) / 2, fmt("empty range: camera %d,%d not centred", r.s.x, r.s.y));
         }
     }
-    // The floor row: no row at or below floor_y, unless the bounds' top forbids it.
+    // A floor (the camera band): the camera's Y never below max_y.
     {
         Run r;
         Player p;
         Ground g;
         g.split = p.x + 20;
         g.right = 1400;
-        r.v.bounds = {0, 4000, 0, 3000};
-        r.v.floor_y = 900;
+        r.v.min_y = 0;
+        r.v.max_y = 900 - 176;
         r.put(p);
         r.seed();
         for (int t = 0; t < 120; ++t) {
             p.tick(t < 12 ? 1 : 0, g);
             r.put(p);
             r.step();
-            check(r.s.y + 176 <= 900, fmt("floor: camera bottom %g below the floor row", r.s.y + 176));
+            check(r.s.y + 176 <= 900, fmt("floor: camera bottom %d below the floor row", r.s.y + 176));
         }
         check(r.s.y == 900 - 176, "floor: the camera does not rest on the floor row");
-        Run b;
-        b.v.bounds = {0, 4000, 800, 3000};
-        b.v.floor_y = 900;
-        b.v.y = 1000;
-        b.seed();
-        check(b.s.y == 800, fmt("floor under the bounds' top: camera %g, expected 800", b.s.y));
     }
-    // Coverage: the window stays inside; a coverage narrower than the view gives the simulation's
-    // window, centred.
+    // The locks: an axis the caller decides stays where the caller puts it; released, one glide to
+    // the zone's edge.
     {
-        Run r;
+        Run r(464, 176);
         Player p;
         Ground flat;
-        r.v.coverage = {900, 1500, 0, 2000};
+        r.v.lock_x = true;
+        r.v.lock_y = true;
+        r.s.x = 777;
+        r.s.y = 333;
         r.put(p);
         r.seed();
-        for (int t = 0; t < 100; ++t) {
-            p.tick(t < 50 ? 1 : -1, flat);
-            r.put(p);
-            r.step();
-            check(r.s.x >= 900 && r.s.x + 320 <= 1500, "coverage: the window left the coverage");
-        }
-        Run n(468);
-        n.v.coverage = {900, 1300, 0, 2000};
-        n.v.sim_x = 950;
-        n.v.sim_w = 320;
-        n.seed();
-        check(n.s.x == 950 - 74, fmt("narrow coverage: camera %g, expected the simulation's window centred", n.s.x));
-    }
-    // The simulation's axes.
-    {
-        Run r(468, 200);
-        Player p;
-        Ground flat;
-        r.v.sim_axis_x = true;
-        r.v.sim_axis_y = true;
-        r.v.sim_x = 777;
-        r.v.sim_y = 333;
-        r.put(p);
-        r.seed();
+        check(r.s.x == 777 && r.s.y == 333, "locks: the seed moved a locked axis");
         for (int t = 0; t < 20; ++t) {
             p.tick(1, flat);
             r.put(p);
-            r.v.sim_x += 2;
+            r.s.x += 2;   // the original's routine moves it
             r.step();
-            check(r.s.x == r.v.sim_x - 74 && r.s.y == 333 - 12, "sim axes: not the simulation's window centred");
+            check(r.s.x == 777 + 2 * (t + 1) && r.s.y == 333 && r.s.catch_x == 0 && r.s.look == 0, "locks: a locked axis moved");
         }
-        // Released: the player is far outside the zone; one catch-up glide.
-        r.v.sim_axis_x = false;
-        r.v.sim_axis_y = false;
+        r.v.lock_x = false;
+        r.v.lock_y = false;
         const size_t from = r.log.size() - 1;
-        for (int t = 0; t < 60; ++t) {
+        for (int t = 0; t < 80; ++t) {
             p.tick(0, flat);
             r.put(p);
             r.step();
         }
         const FollowBands B = r.bands();
-        double extra = 0;
-        int sign = 0, ticks = 0;
+        int extra = 0, sign = 0, ticks = 0;
         bool mono = true;
         for (size_t i = from + 1; i < r.log.size(); ++i) {
-            const double c = r.log[i].s.x - r.log[i - 1].s.x;
+            const int c = r.log[i].s.x - r.log[i - 1].s.x;
             if (c == 0) continue;
             const int s = c > 0 ? 1 : -1;
             if (sign && s != sign) mono = false;
             sign = s;
             ticks = static_cast<int>(i - from);
-            extra = std::max(extra, std::abs(c) - std::abs(double(r.log[i].v.x - r.log[i - 1].v.x)));
+            extra = std::max(extra, std::abs(c) - std::abs(r.log[i].v.x - r.log[i - 1].v.x));
         }
-        check(mono && r.screen_x() == B.zone_right && extra <= kCatchUpMax, "sim axis released: not one glide to the zone's edge");
-        figure(fmt("%-28s gap %4.0f px closed in %2d ticks, peak %g px/tick", "sim X released", r.log[from].v.x - r.log[from].s.x - B.zone_right, ticks, extra));
+        check(mono && r.screen_x() == B.zone_right - r.s.lead && extra <= kCatchUpMax, "lock released: not one glide to the zone's edge");
+        check(r.s.lead == 0, "lock released: a glide changed the lead");
+        figure(fmt("%-28s gap %4d px closed in %2d ticks, peak %d px/tick", "lock X released", r.log[from].v.x - r.log[from].s.x - B.zone_right, ticks, extra));
     }
 }
 
 void look_around() {
     Run r;
     r.seed();
-    const double base = r.s.x;
+    const int base = r.s.x;
     for (int t = 0; t < 20; ++t) {
         r.v.look = 1;
-        const double cam = r.s.x;
+        const int cam = r.s.x;
         r.step();
         check(r.s.x - cam <= kLookSpeed && r.s.x >= cam, "look: not kLookSpeed a tick to the right");
     }
-    check(r.screen_x() == kLookEdge, fmt("look: the player at %g, not kLookEdge from the left edge", r.screen_x()));
+    check(r.screen_x() == kLookEdge, fmt("look: the player at %d, not kLookEdge from the left edge", r.screen_x()));
     for (int t = 0; t < 20; ++t) {
         r.v.look = 0;
         r.step();
     }
     check(r.s.x == base && r.s.look == 0, "look: the offset did not return");
     Run l;
-    l.v.bounds = {0, 4000, 0, 3000};
+    l.v.min_x = 0;
+    l.v.max_x = 4000 - 320;
     l.v.x = 3900;
     l.seed();
     for (int t = 0; t < 10; ++t) {
@@ -838,13 +967,18 @@ void cut_held_purity() {
     }
     // Cut: the seed of the view.
     FollowView v = r.v;
+    v.cam_x = r.s.x;
+    v.cam_y = r.s.y;
     v.cut = true;
     v.x += 5000;
     check(same(follow_step(r.s, v), follow_seed(v)), "cut: not the seed");
     FollowState invalid;
-    check(same(follow_step(invalid, r.v), follow_seed(r.v)), "invalid previous state: not the seed");
+    FollowView w = r.v;
+    w.cam_x = r.s.x;
+    w.cam_y = r.s.y;
+    check(same(follow_step(invalid, w), follow_seed(w)), "invalid previous state: not the seed");
     // Held: the camera does not move while the player is carried off.
-    const double cx = r.s.x, cy = r.s.y;
+    const int cx = r.s.x, cy = r.s.y;
     r.v.held = true;
     for (int t = 0; t < 10; ++t) {
         r.v.x += 30;
@@ -857,10 +991,10 @@ void cut_held_purity() {
     check(std::abs(r.s.x - cx) <= kCatchUpMax && std::abs(r.s.y - cy) <= kCatchUpMax, "held released: the camera jumped");
     // No subject: frozen as well.
     r.v.subject = false;
-    const FollowState before = r.s;
+    const Cam before = r.s;
     r.step();
     check(r.s.x == before.x && r.s.y == before.y, "no subject: the camera moved");
-    // Purity: the same inputs give bit-identical states.
+    // Purity: the same inputs give identical states.
     Run a, b;
     Player pa, pb;
     Ground g;
@@ -880,9 +1014,12 @@ void cut_held_purity() {
         a.put(pa);
         b.put(pb);
         a.step();
-        const FollowState again = follow_step(b.s, b.v);
+        FollowView bv = b.v;
+        bv.cam_x = b.s.x;
+        bv.cam_y = b.s.y;
+        const FollowStep again = follow_step(b.s, bv);
         b.step();
-        check(same(a.s, b.s) && same(again, b.s), fmt("purity: tick %d differs", t));
+        check(same(a.s, b.s) && a.s.x == b.s.x && a.s.y == b.s.y && same(again.state, b.s) && again.x == b.s.x, fmt("purity: tick %d differs", t));
     }
 }
 
@@ -890,6 +1027,7 @@ void cut_held_purity() {
 
 int main() {
     widths();
+    lead_rules();
     jumps();
     for (int row : {88, 104, 120}) {
         for (int h : {16, 32, 48}) ledge_up(h, row);

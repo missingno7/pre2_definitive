@@ -66,25 +66,24 @@ struct GameplayRenderOptions {
     // fraction. Unset: the scene's camera with the 320 window centred.
     bool camera_set = false;
     double camera_x = 0, camera_y = 0;
-    // A camera of the presentation's own (the follow camera; with camera_set only): the
-    // simulation's window has no place of its own in the picture. Margin sprites and margin
-    // points are drawn whole; the camera shake moves the whole play field as one (the camera
-    // shows the world shake_rows higher, no black band); the foreground is regenerated around
-    // every listed sprite and the recorded requests are never replayed; flakes tile the play
-    // field in screen space; the transitions act on the picture's own rows and columns and the
-    // iris on the published circle.
-    bool free_camera = false;
-    // Sprites drawn at another world anchor (interpolation). Without free_camera their
-    // foreground neighbourhood is regenerated over the whole view and the recorded foreground
-    // requests are not replayed while any sprite has one.
+    // Sprites drawn at another world anchor (interpolation). Their foreground neighbourhood is
+    // regenerated over the whole view and the recorded foreground requests are not replayed
+    // while any sprite has one (unless `interpolating`).
     std::span<const SpritePosition> positions;
+    // The presentation interpolates (set for every picture of it, also at alpha 0 and 1, cuts and
+    // transitions). The foreground over the sprites then follows ONE rule in every picture: the
+    // DrawForegroundOverSprites neighbourhood of every listed sprite is regenerated from the map
+    // (tile flag 40h) at the sprite's presented place, everywhere in the picture, whether or not
+    // any sprite has a position of its own in this picture; the recorded requests are never
+    // replayed. Unset: the original's own requests (replayed, or regenerated when `positions`
+    // is not empty).
+    bool interpolating = false;
     TransitionDraw transition = TransitionDraw::Endpoint;
     double transition_value = 0;
 };
 
 // The world pixel shown at the play field's top-left corner (the tile raster's camera): the
-// options' camera through raster_camera (under free_camera with the shake taken out, so the
-// world appears shake_rows lower), or the scene's camera with the 320 window centred.
+// options' camera through raster_camera, or the scene's camera with the 320 window centred.
 struct RasterOrigin {
     int x = 0, y = 0;
 };

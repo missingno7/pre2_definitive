@@ -91,6 +91,8 @@ public:
         // The TRUE WIDESCREEN SIMULATION (game/view.hpp, docs/WIDESCREEN_SIMULATION.md): the
         // view width requested for the first LevelStart. 320 is the classic game.
         u16 wide_simulation_width = kClassicViewWidth;
+        // The MODERN CAMERA (game/view.hpp ModernCamera): requested from the start.
+        bool modern_camera = false;
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -129,8 +131,13 @@ public:
     // always run at 320). Returns false, changing nothing, for any other width.
     bool request_wide_simulation(u16 width);
     // The simulation's current view width in pixels: 320, or the latched widescreen width while
-    // a widescreen level runs (the camera's view spans camera_col * 16 .. + view_width()).
+    // a widescreen level runs (the camera's view spans camera_px_x .. + view_width()).
     u16 view_width() const { return st_->view.geo.width_px; }
+    // The MODERN CAMERA request (game/view.hpp ModernCamera, project's own rule): the dead-zone
+    // camera drives the simulation's own camera. A run input like a key event: latched at the
+    // head of the next gameplay tick and at every LevelStart, so it may change during play;
+    // demos always run the original camera.
+    void request_modern_camera(bool on) { st_->view.modern.requested = on; }
 
 private:
     Sim sim();

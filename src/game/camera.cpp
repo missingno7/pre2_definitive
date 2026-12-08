@@ -1,7 +1,10 @@
 // Camera: UpdateCameraFixedStep (MODULE3 cs:5634), UpdateCameraFollow (cs:5643),
 // UpdateCameraScroll (cs:5649), UpdateVerticalCamera (cs:5663), UpdateHorizontalCamera
 // (cs:57A8) and UpdateCameraShake (cs:4C30) of c/level.c. camera.md 3, game-state.md 4.2.
+#include <algorithm>
+
 #include "core/trap.hpp"
+#include "game/follow_camera.hpp"
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
 #include "game/present.hpp"
@@ -166,14 +169,177 @@ void update_horizontal_camera(Sim& g) {
     if (scroll_view_left(g)) s.per_life.h_scroll_dir = 0;
 }
 
+// ---- the modern camera (view.hpp ModernCamera; project's own rule) ----------------------------
+
+// How far a tick may pull the modern camera up towards the camera band's floor when it lies below
+// it (the band's limit came into force under the camera): a glide, as the original's own pull-up
+// is a scroll, not a jump.
+constexpr int kBandPull = follow::kCatchUpMax;
+
+// The lowest camera row the original camera rests at while the player stands where he is
+// (UpdateVerticalCamera, camera.md 3.3 / 3.4): while PlayerY <= (CameraBandTopRow + 11) * 16
+// (unsigned) the follow pulls the camera up until CameraRow <= CameraBandTopRow + 1 and refuses a
+// down-scroll once CameraRow > CameraBandTopRow, so the camera rests at CameraBandTopRow + 1 at
+// the lowest; else ScrollViewDown's limit. LevelFlags bit 2 (the forced down-scroll of levels 5
+// and 9) skips the band test. It holds the modern camera's floor in levels 5, 8 and 0Dh.
+u16 camera_band_row(const GameState& s, u16 limit_row) {
+    if ((s.live.header.level_flags & 4) != 0) return limit_row;
+    const u16 band = s.live.header.camera_band_top_row;
+    if (s.slots.player.y > w16((band + 0x0B) << 4)) return limit_row;
+    const u32 row = u32{band} + 1u;
+    return row < limit_row ? static_cast<u16>(row) : limit_row;
+}
+
+// The controller's facts of this tick: the player after this tick's update (so a dragged camera
+// moves by exactly his displacement), the camera now, and the bounds the scroll primitives and the
+// camera band set.
+follow::FollowView modern_view(const Sim& g, bool cut) {
+    const GameState& s = g.st;
+    const PlayerSlot& p = s.slots.player;
+    follow::FollowView v;
+    v.view_w = s.view.geo.width_px;
+    v.view_h = s.view.geo.height_px;
+    // At a cut the player's record is placed but may not show a frame yet (EnterLevelView runs
+    // before the first sprite pass): the seed frames his position all the same.
+    v.subject = !p.is_free() || cut;
+    v.x = s16(p.x);
+    v.y = s16(p.y);
+    // AirborneFlag after UpdatePlayerCollision: 2 = FinishPlayerLanding ran this tick (a landing
+    // on a ground tile, or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity
+    // sets for any ride, vertical ones included); 1 = in the air; 0 = the hard-landing bounce;
+    // FFh = above the map.
+    v.grounded = s.per_life.airborne_flag == 2;
+    v.flying = s.per_life.player_alt_mode_flag != 0;
+    // Not under control: a nested Bounce / Exit / GameOver sequence, or RespawnState, EndSignal or
+    // LevelEndMode set (the tick that requested them).
+    const NestedKind nested = s.flow.nested;
+    v.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
+             s.per_life.respawn_state != 0 || s.per_life.end_signal != 0 || s.per_life.level_end_mode != 0;
+    v.look = s.view.modern.look;
+    v.cam_x = s.camera.camera_col * 16 + s.view.modern.fine_x;
+    v.cam_y = s.camera.camera_row * 16 + s.per_life.fine_scroll;
+    v.min_x = camera_left_limit_col(g) * 16;
+    v.max_x = scroll_right_limit_col(g) * 16;
+    v.min_y = 0;
+    const u16 limit_row = scroll_down_limit_row(g);
+    v.max_y = camera_band_row(s, limit_row) * 16;
+    if (!cut && v.cam_y > v.max_y) v.max_y = std::max(v.max_y, v.cam_y - kBandPull);
+    v.cut = cut;
+    v.lock_x = (s.live.header.level_flags & 2) != 0;
+    v.lock_y = (s.live.header.level_flags & 4) != 0;
+    return v;
+}
+
+// The camera's X to `target` through ScrollViewRight / ScrollViewLeft, one column at a time (each
+// loads its edge column and applies its limit); the rest is the fine X. At a limit (and at the
+// right one always) the fine X is 0.
+void move_camera_x(Sim& g, int target) {
+    GameState& s = g.st;
+    u8& fine = s.view.modern.fine_x;
+    while (target >= (s.camera.camera_col + 1) * 16) {
+        if (scroll_view_right(g)) {
+            fine = 0;
+            return;
+        }
+    }
+    while (target < s.camera.camera_col * 16) {
+        if (scroll_view_left(g)) {
+            fine = 0;
+            return;
+        }
+    }
+    fine = static_cast<u8>(target - s.camera.camera_col * 16);
+    if (s.camera.camera_col >= scroll_right_limit_col(g)) fine = 0;
+}
+
+// The camera's Y to `target` through ScrollViewDown / ScrollViewUp in pixel steps that end on a
+// tile row (each crossing loads its edge row and applies the limit). ScrollViewUp does nothing at
+// CameraRow 0, where a FineScroll above 0 is taken off directly (no row changes).
+void move_camera_y(Sim& g, int target) {
+    GameState& s = g.st;
+    u8& fine = s.per_life.fine_scroll;
+    for (;;) {
+        const int y = s.camera.camera_row * 16 + fine;
+        if (y < target) {
+            const int step = std::min(target - y, std::max(1, 16 - fine));
+            if (scroll_view_down(g, static_cast<u8>(step))) return;
+        } else if (y > target) {
+            if (s.camera.camera_row == 0) {
+                fine = static_cast<u8>(std::max(target, 0));
+                return;
+            }
+            const int step = std::min(y - target, fine == 0 ? 16 : static_cast<int>(fine));
+            if (scroll_view_up(g, static_cast<u8>(step))) return;
+        } else {
+            return;
+        }
+    }
+}
+
+// One step of the modern camera on its axes (`cut`: seeded). The original's scroll state of those
+// axes stays 0.
+void update_modern_camera(Sim& g, bool cut) {
+    GameState& s = g.st;
+    ModernCamera& m = s.view.modern;
+    const follow::FollowView v = modern_view(g, cut);
+    const follow::FollowStep r = follow::follow_step(m.state, v);
+    m.state = r.state;
+    m.look = 0;
+    if (!v.lock_x) {
+        s.per_life.h_scroll_dir = 0;
+        move_camera_x(g, r.x);
+    }
+    if (!v.lock_y) {
+        s.per_life.v_scroll_active = 0;
+        move_camera_y(g, r.y);
+    }
+    // The overlay's record, in the picture of the camera reached.
+    const int ox = r.x - (v.lock_x ? v.cam_x : s.camera.camera_col * 16 + m.fine_x);
+    const int oy = r.y - (v.lock_y ? v.cam_y : s.camera.camera_row * 16 + s.per_life.fine_scroll);
+    ModernCameraView& d = m.view;
+    d.active = true;
+    d.held = v.held;
+    d.zone_left = static_cast<i16>(r.zone_left + ox);
+    d.zone_right = static_cast<i16>(r.zone_right + ox);
+    d.band_top = static_cast<i16>(r.band_top + oy);
+    d.band_bottom = static_cast<i16>(r.band_bottom + oy);
+    d.lead = static_cast<i16>(r.state.lead);
+    d.look = static_cast<i16>(r.state.look);
+    d.anchor_x = static_cast<i16>(v.x);
+    d.anchor_y = static_cast<i16>(v.y - follow::kBodyAbove);
+}
+
+// While a follow gate holds the camera (a locked room, a boss arena) the controller keeps its
+// state but forgets the player's last position: when the gate opens, the gap is closed by a
+// glide, not by one tick's drag.
+void hold_modern_camera(Sim& g) {
+    ModernCamera& m = g.st.view.modern;
+    m.look = 0;
+    m.state.has_subject = false;
+    m.state.catch_x = m.state.catch_y = 0;
+    m.state.look = 0;
+}
+
 // UpdateCameraScroll (MODULE3 cs:5649): nothing while ScrollFollowGate is set (cave rooms).
 void update_camera_scroll(Sim& g, bool fixed_step) {
-    if (g.st.per_life.scroll_follow_gate != 0) return;
+    if (g.st.per_life.scroll_follow_gate != 0) {
+        if (g.st.view.modern.active) hold_modern_camera(g);
+        return;
+    }
+    if (g.st.view.modern.active) {
+        update_modern_camera(g, fixed_step);
+        if ((g.st.live.header.level_flags & 4) != 0) update_vertical_camera(g, fixed_step);
+        return;
+    }
     if ((g.st.live.header.level_flags & 2) == 0) update_horizontal_camera(g);
     update_vertical_camera(g, fixed_step);
 }
 
 }  // namespace
+
+void seed_modern_camera(Sim& g) {
+    if (g.st.view.modern.active) update_modern_camera(g, true);
+}
 
 // UpdateCameraFixedStep (MODULE3 cs:5634): CameraFixedStep 1 for the call, then 0 again.
 void update_camera_fixed_step(Sim& g) { update_camera_scroll(g, true); }

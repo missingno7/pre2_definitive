@@ -99,11 +99,10 @@ render::PresenterSettings wide(int w) {
     s.width = w;
     return s;
 }
-render::PresenterSettings smooth(int w, bool camera) {
+render::PresenterSettings smooth(int w) {
     render::PresenterSettings s;
     s.width = w;
     s.interpolation = true;
-    s.smooth_camera = camera;
     s.smooth_transitions = true;
     s.smooth_fades = true;
     return s;
@@ -229,7 +228,6 @@ void gameplay(Driver& d, int level) {
     int jumps = 0, smooth_shots = 0, map_x = -9999, map_y = -9999;
     bool map_done = false;
     LogicalTime map_at{};
-    render::RgbFrame smooth_cam;
     while (d.game.now() < end) {
         const LogicalTime now = d.game.now();
         if (!running && now >= run_from && now < run_to) {
@@ -264,16 +262,12 @@ void gameplay(Driver& d, int level) {
         const Scene& s = d.game.scene();
         const LogicalTime t = d.game.now();
         d.trace(s);
-        // The smooth camera integrates over the rendered times: render it at every step while
-        // running (about 143 Hz) and keep two pictures, with the plain interpolated one beside.
+        // Two interpolated pictures while running.
         if (running && t >= run_from + ms(2000)) {
-            d.presenter.render(t, smooth(468, true), smooth_cam);
             const double since = secs(t) - secs(run_from);
             if ((since >= 4.0 && smooth_shots == 0) || (since >= 7.0 && smooth_shots == 1)) {
-                const std::string n = "smoothcam_468_run" + std::to_string(smooth_shots);
-                d.write(n, smooth_cam);
                 render::RgbFrame plain;
-                d.presenter.render(t, smooth(468, false), plain);
+                d.presenter.render(t, smooth(468), plain);
                 d.write("interp_468_run" + std::to_string(smooth_shots), plain);
                 ++smooth_shots;
             }
@@ -284,8 +278,8 @@ void gameplay(Driver& d, int level) {
                 if (!map_done && t >= ms(3000) && map_at.sec + map_at.frac > 0) {
                     const LogicalTime mid = map_at + render::kPresentationDelay + LogicalDuration::from_units(((t - map_at).sec * kUnitsPerSecond + (t - map_at).frac) / 2);
                     d.shot_at(map_at, render::PresenterSettings{}, "mapscroll_end_320");
-                    d.shot_at(mid, smooth(468, false), "mapscroll_mid_468");
-                    d.shot_at(mid, smooth(320, false), "mapscroll_mid_320");
+                    d.shot_at(mid, smooth(468), "mapscroll_mid_468");
+                    d.shot_at(mid, smooth(320), "mapscroll_mid_320");
                     d.shot_at(t, render::PresenterSettings{}, "mapscroll_next_320");
                     map_done = true;
                 }
@@ -305,11 +299,10 @@ void gameplay(Driver& d, int level) {
             if (!mid_done && ordinary && t >= ms(14000)) {
                 // alpha 0.5 between the previous view and this one, plus the endpoints.
                 const LogicalTime mid = prev + render::kPresentationDelay + LogicalDuration::from_units(((t - prev).sec * kUnitsPerSecond + (t - prev).frac) / 2);
-                d.shot_at(prev + render::kPresentationDelay, smooth(320, false), "interp_320_alpha0");
-                d.shot_at(mid, smooth(320, false), "interp_320_alpha05");
-                d.shot_at(t + render::kPresentationDelay, smooth(320, false), "interp_320_alpha1");
-                d.shot_at(mid, smooth(468, false), "interp_468_alpha05");
-                d.shot_at(mid, smooth(468, true), "smoothcam_468_alpha05");
+                d.shot_at(prev + render::kPresentationDelay, smooth(320), "interp_320_alpha0");
+                d.shot_at(mid, smooth(320), "interp_320_alpha05");
+                d.shot_at(t + render::kPresentationDelay, smooth(320), "interp_320_alpha1");
+                d.shot_at(mid, smooth(468), "interp_468_alpha05");
                 d.shot_at(prev, render::PresenterSettings{}, "faithful_320");
                 d.shot_at(prev, wide(356), "wide_356");
                 d.shot_at(prev, wide(468), "wide_468");
@@ -342,8 +335,8 @@ void gameplay(Driver& d, int level) {
                 const std::string n = tag + std::to_string(ps);
                 d.shot_at(pat, render::PresenterSettings{}, n + "_end_320");
                 d.shot_at(pat, wide(468), n + "_end_468");
-                d.shot_at(mid, smooth(320, false), n + "_mid_320");
-                d.shot_at(mid, smooth(468, false), n + "_mid_468");
+                d.shot_at(mid, smooth(320), n + "_mid_320");
+                d.shot_at(mid, smooth(468), n + "_mid_468");
             };
             if (next_step && pk == TransitionKind::ColumnReveal && ps == 4 && !reveal_done) {
                 both("reveal");
@@ -356,8 +349,8 @@ void gameplay(Driver& d, int level) {
             if (pk == TransitionKind::Iris && s.transition.kind == TransitionKind::Iris && s.transition.step > ps && ps >= 120 && !iris_done) {
                 d.shot_at(pat, render::PresenterSettings{}, "iris_end_320");
                 d.shot_at(pat, wide(468), "iris_end_468");
-                d.shot_at(mid, smooth(320, false), "iris_mid_320");
-                d.shot_at(mid, smooth(468, false), "iris_mid_468");
+                d.shot_at(mid, smooth(320), "iris_mid_320");
+                d.shot_at(mid, smooth(468), "iris_mid_468");
                 iris_done = true;
             }
         }
@@ -399,7 +392,7 @@ void frontend(Driver& d) {
                 const LogicalTime mid = pat + render::kPresentationDelay + LogicalDuration::from_units(((t - pat).sec * kUnitsPerSecond + (t - pat).frac) / 2);
                 const std::string n = "fade" + std::to_string(fades) + "_step" + std::to_string(ps);
                 d.shot_at(pat, render::PresenterSettings{}, n + "_end_320");
-                d.shot_at(mid, smooth(468, false), n + "_mid_468");
+                d.shot_at(mid, smooth(468), n + "_mid_468");
                 ++fades;
             }
         }

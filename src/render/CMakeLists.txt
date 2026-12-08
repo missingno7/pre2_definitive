@@ -7,7 +7,6 @@ add_library(pre2-render STATIC
     screens.cpp
     regions.cpp
     motion.cpp
-    follow_camera.cpp
     camera_debug.cpp
     scene_compare.cpp
     presenter.cpp)

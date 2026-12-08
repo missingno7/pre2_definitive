@@ -1,5 +1,5 @@
-// The Scene's lists are COMPLETE around the simulation's window (game/scene.hpp GameplayScene
-// reach_x / reach_y, docs/WIDESCREEN.md): seeded random play of several levels in the classic
+// The Scene's lists are COMPLETE around the simulation's window (game/scene.hpp kMarginReach /
+// kMarginReachY, docs/WIDESCREEN.md): seeded random play of several levels in the classic
 // simulation and in the widescreen simulation (464 and 640), checked at every main sprite pass:
 //
 //   (a) every occupied render slot whose rectangle, as the pass places it, touches the window
@@ -9,8 +9,8 @@
 //   (b) a margin record (no slot) is not wholly inside the window and touches the grown window;
 //       margin sprites trail the regular ones; no sprite id twice; slot 0 and only slot 0 is
 //       `attached`; margin dots lie outside the window and inside the grown one;
-//   (c) reach_x / reach_y = kMarginReach / kMarginReachY with MarginSources::All, 0 with None;
-//       subject = the slot-1 record (present, x, y), camera_band_row <= camera_limit_row;
+//   (c) the scene's view_width is the pass's window;
+//       the slot-1 sprite at the player's record; the modern camera's record inactive (it is off);
 //   (d) the simulation is untouched: MarginSources::None and All give the same per-tick state
 //       (player, camera, fine scroll, score, lives, energy, random seed, every render slot).
 //
@@ -73,8 +73,7 @@ struct TickState {
 };
 
 struct Stats {
-    long passes = 0, wide_passes = 0, wide_margin = 0, regular = 0, live_margin = 0, record_margin = 0, margin_dots = 0, looks = 0, grounded = 0,
-         held = 0, band_below = 0, vertical_live = 0;
+    long passes = 0, wide_passes = 0, wide_margin = 0, regular = 0, live_margin = 0, record_margin = 0, margin_dots = 0, vertical_live = 0;
 };
 
 struct Rect {
@@ -109,11 +108,6 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
     if (v.view_w > kViewWidth) {
         ++st.wide_passes;
         for (const SceneSprite& sp : g.sprites) st.wide_margin += sp.margin_only ? 1 : 0;
-    }
-    if (all) {
-        if (g.reach_x != kMarginReach || g.reach_y != kMarginReachY) fail("(c) reach fields not set by a full capture", level, width, tick);
-    } else if (g.reach_x != 0 || g.reach_y != 0) {
-        fail("(c) reach fields set without a capture", level, width, tick);
     }
     if (g.view_width != v.view_w) fail("(c) view_width differs from the pass's window", level, width, tick);
     // (b) order, ids, attached
@@ -182,17 +176,11 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
             ++st.regular;
         }
     }
-    // (c) subject and band
-    if (g.subject.present != v.player_present) fail("(c) subject.present", level, width, tick);
-    if (v.player_present && (g.subject.x != static_cast<i16>(v.player_x) || g.subject.y != static_cast<i16>(v.player_y)))
-        fail("(c) subject position differs from slot 1", level, width, tick);
+    // (c) the player's sprite, the modern camera's record
     for (const SceneSprite& sp : g.sprites)
-        if (sp.slot == kSlotPlayer && (sp.world_x != g.subject.x || sp.world_y != g.subject.y)) fail("(c) slot-1 sprite differs from the subject", level, width, tick);
-    if (g.camera_band_row > g.camera_limit_row) fail("(c) camera_band_row below camera_limit_row", level, width, tick);
-    if (g.camera_band_row < g.camera_limit_row) ++st.band_below;
-    if (g.subject.look != 0) ++st.looks;
-    if (g.subject.grounded) ++st.grounded;
-    if (g.subject.held) ++st.held;
+        if (sp.slot == kSlotPlayer && (!v.player_present || sp.world_x != static_cast<i16>(v.player_x) || sp.world_y != static_cast<i16>(v.player_y)))
+            fail("(c) slot-1 sprite differs from the player's record", level, width, tick);
+    if (g.modern != ModernCameraView{}) fail("(c) modern camera record with the modern camera off", level, width, tick);
 }
 
 // One run: `level`, view `width`, the capture `mode`, random keys from `seed`, `ticks` ticks.
@@ -217,7 +205,7 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
             const GameState& s = game->state();
             view.valid = true;
             view.sim_step = s.present.sim_step + 1;
-            view.camera_x = s.camera.camera_col * 16;
+            view.camera_x = camera_px_x(s);
             view.camera_y = s.camera.camera_row * 16 + s.per_life.fine_scroll;
             view.shake = static_cast<i16>(s.per_life.shake_rows);
             view.view_w = s.view.geo.width_px;
@@ -336,9 +324,8 @@ int main(int argc, char** argv) {
             }
         }
     }
-    std::printf("All: %ld passes checked: %ld regular, %ld live margin, %ld record margin sprites, %ld margin dots; subject grounded %ld, held %ld, "
-                "look %ld; band above the limit in %ld passes\n",
-                all.passes, all.regular, all.live_margin, all.record_margin, all.margin_dots, all.grounded, all.held, all.looks, all.band_below);
+    std::printf("All: %ld passes checked: %ld regular, %ld live margin, %ld record margin sprites, %ld margin dots\n",
+                all.passes, all.regular, all.live_margin, all.record_margin, all.margin_dots);
     std::printf("None: %ld passes checked, %ld regular sprites; %ld ticks equal between None and All\n", none.passes, none.regular, compared);
     std::printf("All: %ld passes of a widescreen simulation window, %ld margin sprites in them; %ld live margin sprites above or below the window\n",
                 all.wide_passes, all.wide_margin, all.vertical_live);

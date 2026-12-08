@@ -43,9 +43,13 @@ int simulation_width(const Settings& s, int window_w, int window_h) {
 
 render::PresenterSettings presenter_settings(const Settings& s, int window_w, int window_h) {
     render::PresenterSettings p;
-    if (s.mode == Mode::Faithful) return p;
-    p.interpolation = s.interpolate || s.smooth_camera;
-    p.smooth_camera = s.smooth_camera;
+    // The modern camera (a simulation option, available in every mode) implies interpolation:
+    // its pixel steps are shown between the views.
+    if (s.mode == Mode::Faithful) {
+        p.interpolation = s.modern_camera;
+        return p;
+    }
+    p.interpolation = s.interpolate || s.modern_camera;
     p.smooth_transitions = s.smooth_transitions;
     p.smooth_fades = s.smooth_fades;
     p.width = presentation_width(s, window_w, window_h);

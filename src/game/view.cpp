@@ -163,6 +163,36 @@ RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind k
     return p;
 }
 
+u16 camera_px_x(const GameState& s) { return w16(w16(s.camera.camera_col << 4) + s.view.modern.fine_x); }
+
+u16 camera_px_y(const GameState& s) { return w16(w16(s.camera.camera_row << 4) + s.per_life.fine_scroll); }
+
+void latch_modern_camera(Sim& g, bool note_cut) {
+    ModernCamera& m = g.st.view.modern;
+    const bool want = m.requested && g.st.input_log.demo_playback == 0;
+    if (want == m.active) return;
+    m.active = want;
+    m.fine_x = 0;
+    m.look = 0;
+    m.state = follow::FollowState{};
+    m.view = ModernCameraView{};
+    if (note_cut) note_camera_cut(g, CameraCut::Room);
+}
+
+// Own rule (modern camera, classic simulation). The tower level's lower encounter (columns
+// 35..65, entered through its cave record) is walled in, so the original camera, which only moves
+// when the player nears an edge of its window, never shows the tower beside it; a camera that
+// keeps the player near the middle would. While the player is in the encounter's columns its
+// first column is the camera's minimum (the widescreen simulation's TowerLower region).
+u16 camera_left_limit_col(const Sim& g) {
+    const GameState& s = g.st;
+    if (s.view.variant) return s.view.camera_min_col;
+    if (!s.view.modern.active) return 0;
+    if (s.game.current_level == kLevelTower && (s.live.header.level_flags & 2) == 0 && s.slots.player.x / 16u >= kTowerLowerCamera)
+        return kTowerLowerCamera;
+    return 0;
+}
+
 // pre2_view_begin_level.
 void begin_level_view(Sim& g) {
     ViewState& v = g.st.view;
@@ -171,6 +201,12 @@ void begin_level_view(Sim& g) {
     v.region = RegionKind::Main;
     v.region_anchor_col = 0;
     v.geo = view_geometry(kClassicViewWidth);
+    // The modern camera: latched here too (a LoadLevel cut follows, so no cut of its own); a new
+    // level seeds the controller at its first step.
+    latch_modern_camera(g, false);
+    v.modern.fine_x = 0;
+    v.modern.look = 0;
+    v.modern.state = follow::FollowState{};
     refresh_view(g);
 }
 
@@ -184,6 +220,16 @@ void refresh_view(Sim& g) {
 void view_stage(Sim& g) {
     GameState& s = g.st;
     ViewState& v = s.view;
+    // Own rule: the modern camera ends at the stage. Its fine X goes (the camera back on its
+    // tile, as the original's exit walk and iris read it) and the composing image moves with it.
+    const int fine = v.modern.fine_x;
+    if (v.modern.active) {
+        v.modern.fine_x = 0;
+        v.modern.look = 0;
+        v.modern.state = follow::FollowState{};
+        v.modern.view = ModernCameraView{};
+    }
+    if (!v.variant && fine != 0) present_detail::reframe_composing_image(g, -fine);
     if (v.variant) {
         for (unsigned n = 2; n < render_count(s); ++n) {
             const unsigned slot = render_slot(s, n);
@@ -209,7 +255,7 @@ void view_stage(Sim& g) {
             delta = static_cast<u16>(col - s.camera.camera_col);
             s.camera.camera_col = col;
         }
-        present_detail::reframe_composing_image(g, static_cast<int>(delta) * 16);
+        present_detail::reframe_composing_image(g, static_cast<int>(delta) * 16 - fine);
     }
     v.variant = false;
     v.geo = view_geometry(kClassicViewWidth);

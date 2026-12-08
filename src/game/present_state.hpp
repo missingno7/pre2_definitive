@@ -65,10 +65,6 @@ struct PresentState {
     std::array<u32, kWideSlotCount> slot_generation{};
     // Slot 0 (the player's overlay) was occupied at the last sprite pass (scene.hpp rule (e)).
     bool overlay_seen = false;
-    // The idle look-around (UpdatePlayerStateIdle loc_5D83) ran its camera pan in this tick: -1
-    // left, +1 right (CameraSubject::look). Set by the idle state, consumed and cleared by the
-    // next DrawSpriteObjects; gameplay never reads it.
-    i8 look_note = 0;
     u32 level_epoch = 0;            // LoadLevel count (Scene::level_epoch)
     u32 sim_frame = 0;               // MainFrameLoop iterations (Scene::sim_frame)
     u32 sim_step = 0;                // DrawSpriteObjects calls (Scene::sim_step)

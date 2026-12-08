@@ -8,10 +8,9 @@
 //       the complete endpoint views (no position overrides, endpoint camera);
 //   (c) width 640, anchored HUD: each HUD field equals its 320 pixels moved as one piece, and
 //       the gap columns show the plain frame pattern;
-//   (d) every enhancement on (468 wide, smooth camera): rendering the same time twice gives the
-//       same picture, and a presenter fed the same pushes that renders only every seventh time
-//       gives the same picture too (the follow camera is decided per view in the history, not by
-//       the renders).
+//   (d) every enhancement on (468 wide): rendering the same time twice gives the same picture,
+//       and a presenter fed the same pushes that renders only every seventh time gives the same
+//       picture too (the picture depends on the history, not on the renders).
 // Plus synthetic checks of the region windows (fixed rooms are centred with black sides).
 //
 // Usage: pre2-presenter-test [game-data-folder]   (default: $PRE2_GAME_DATA). Exit 0 = pass,
@@ -68,7 +67,6 @@ void run(const assets::AssetStore& store, const render::PresenterAssets& pa, std
     render::PresenterSettings smooth_s;
     smooth_s.width = 468;
     smooth_s.interpolation = true;
-    smooth_s.smooth_camera = true;
     smooth_s.smooth_transitions = true;
     smooth_s.backdrop = render::BackdropPolicy::Mirror;
 

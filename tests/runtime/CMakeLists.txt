@@ -28,7 +28,7 @@ if(PRE2_GAME_DATA)
   add_test(NAME runtime_startup COMMAND pre2-startup-test "${PRE2_GAME_DATA}")
 endif()
 
-# The Scene's lists are complete around the simulation's window (reach_x / reach_y), classic and
+# The Scene's lists are complete around the simulation's window (kMarginReach / kMarginReachY), classic and
 # widescreen simulation, and the margin capture does not change the simulation.
 add_executable(pre2-scene-coverage-test scene_coverage_test.cpp)
 target_link_libraries(pre2-scene-coverage-test PRIVATE pre2-runtime)
@@ -43,4 +43,13 @@ target_link_libraries(pre2-cave-edge-test PRIVATE pre2-runtime)
 pre2_warnings(pre2-cave-edge-test)
 if(PRE2_GAME_DATA)
   add_test(NAME wide_cave_edge COMMAND pre2-cave-edge-test "${PRE2_GAME_DATA}")
+endif()
+
+# The modern camera in real play: limits, the player in the picture, bounded motion, caves,
+# respawns, the exit, switching it in play, weapons and spawning objects at the window's edge.
+add_executable(pre2-modern-camera-test modern_camera_test.cpp)
+target_link_libraries(pre2-modern-camera-test PRIVATE pre2-runtime)
+pre2_warnings(pre2-modern-camera-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME runtime_modern_camera COMMAND pre2-modern-camera-test "${PRE2_GAME_DATA}")
 endif()

@@ -81,6 +81,13 @@ bool scroll_view_down(Sim& g, u8 fine_step);
 bool scroll_view_left(Sim& g);
 bool scroll_view_right(Sim& g);
 
+// The limits those primitives apply (shared with the modern camera's bounds): the camera row
+// ScrollViewDown stops at (MapRows - 0Bh; the variant's rows) and the camera column
+// ScrollViewRight stops at (CameraRightLimitCol, or ECh once the player is more than 20 columns
+// beyond it; the variant's region maximum). ScrollViewLeft's is view.hpp camera_left_limit_col.
+u16 scroll_down_limit_row(const Sim& g);
+u16 scroll_right_limit_col(const Sim& g);
+
 // RedrawTileIfVisible (cs:653D, in player.c): paint `tile` at map cell `cell` (row << 8 | col)
 // into the ring when the cell is within 14h columns / 0Ch rows of the camera; then
 // AnimVisibleFlag = 1. Returns the CF (true = outside, nothing drawn).
@@ -96,7 +103,8 @@ void blit_tile_to_ring(Sim& g, u8 tile, u16 cell);
 // EnterLevelView body (cs:3AF2, between its ClearStaggeredBlocks and RevealLevelColumns calls):
 // CameraCol/Row 0, ring origin 0, the 20x12 ring from the map, level update_camera_fixed_step
 // until VScrollActive and HScrollDir are 0, the entry pan right (10 columns when the player is
-// far right, unless LevelFlags bit 1), GridDirtyFlag 1, PrevCameraCol 55AAh, RedrawOverlayTiles,
+// far right, unless LevelFlags bit 1 or the modern camera, which the fixed step has placed
+// already), GridDirtyFlag 1, PrevCameraCol 55AAh, RedrawOverlayTiles,
 // CopyRingWindowToPage. The runtime runs ClearStaggeredBlocks (FineScroll = 0) before it and
 // RevealLevelColumns after it.
 void enter_level_view(Sim& g);

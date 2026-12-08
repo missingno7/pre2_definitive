@@ -1,7 +1,7 @@
 // Motion between two published gameplay views: port of pre2_recon native/present_motion.c
 // (presenter_interpolate), commit 314aa21537ec5cef08722405405d7ef663025fdd, docs/REUSE.md 1.3.
-// The camera of the presentation's own is render/follow_camera.hpp; the presenter interpolates
-// it with the same alpha as the sprites (render/presenter.hpp).
+// The camera is the simulation's published one (the modern camera's included); the presenter
+// interpolates it with the same alpha as the sprites (render/presenter.hpp).
 #pragma once
 
 #include <vector>

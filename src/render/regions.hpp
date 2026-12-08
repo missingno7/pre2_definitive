@@ -1,13 +1,11 @@
-// Authored world regions for presentation-only widescreen and the follow camera: which world
+// Authored world regions for presentation-only widescreen: which world
 // rectangle a view may show beyond the simulation's 320x176 window, and where a wider window
 // rests. Port of pre2_recon native/level_regions.c (pre2_region_for_view, the presentation
 // tables, the cave records, the backing policy) and present_motion.c (pre2_present_window),
 // commit 314aa21537ec5cef08722405405d7ef663025fdd. Pure functions of the Scene.
 //
-// The follow camera (render/follow_camera.hpp) takes the region's bounds as one of its limits and
-// is not moved again by present_window; for it the region only decides the black mask. Without
-// it, present_window places the presentation window (the simulation's camera, centred) and
-// gives the mask.
+// present_window places the presentation window (the simulation's camera, centred) and gives the
+// mask.
 #pragma once
 
 #include "core/int.hpp"

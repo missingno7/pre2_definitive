@@ -95,6 +95,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             FlowEvent e;
             e.kind = FlowEventKind::TickBegin;
             hooks.fire(e);
+            latch_modern_camera(g, true);   // the modern camera's request (project's own rule)
             refresh_view(g);   // c/game.c MainFrameStep: the region at the current camera
             update_popup_ring(g);
             update_follower_slots(g);

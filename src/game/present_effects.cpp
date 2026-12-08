@@ -93,7 +93,7 @@ void update_effect_particles(Sim& g) {
 
         u16 ay = w16(neg16(sx8(s.per_life.fine_scroll)) + d.y);
         ay = w16(ay - w16(s.camera.camera_row << 4));
-        const u16 ax = w16(d.x - w16(s.camera.camera_col << 4));
+        const u16 ax = w16(d.x - camera_px_x(s));   // the camera's pixel X (modern camera: fine X)
         if (ay < view_h && ax < view_w) record_dot(g, ax, ay, 15, DotKind::Particle);
         else record_margin_dot(g, s16(ax), s16(ay), 15, DotKind::Particle);
         // quirk: every processed record is freed after its plot (level.c UpdateEffectParticles).
@@ -147,7 +147,7 @@ void update_fireflies(Sim& g) {
         const u8 colour = (f.timer & 1) ? 15 : 14;
         const u16 ay = w16((s16(f.y) >> 3) - s16(w16(s.camera.camera_row << 4)));
         // c/level.c UpdateFireflies: plotted inside the view's height and width.
-        const u16 ax = w16((s16(f.x) >> 3) - s16(w16(s.camera.camera_col << 4)));
+        const u16 ax = w16((s16(f.x) >> 3) - s16(camera_px_x(s)));
         if (ay >= s.view.geo.height_px || ax >= s.view.geo.width_px) {
             record_margin_dot(g, s16(ax), s16(ay), colour, DotKind::Firefly);
             continue;

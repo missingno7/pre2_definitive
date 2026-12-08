@@ -40,7 +40,7 @@ bool eq_game(const GameplayScene& a, const GameplayScene& b) {
         a.shake_rows != b.shake_rows || a.view_width != b.view_width || a.view_height != b.view_height || a.camera_cut != b.camera_cut ||
         a.level_flags != b.level_flags || a.room != b.room || a.camera_limit_column != b.camera_limit_column ||
         a.camera_limit_row != b.camera_limit_row || a.foreground_enabled != b.foreground_enabled || a.map != b.map ||
-        a.anim_phase != b.anim_phase)
+        a.anim_phase != b.anim_phase || a.modern != b.modern)
         return false;
     for (std::size_t i = 0; i < a.paints.size(); ++i)
         if (!eq(a.paints[i], b.paints[i])) return false;

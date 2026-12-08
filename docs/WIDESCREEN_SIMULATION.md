@@ -174,7 +174,8 @@ effective width: 320 inside a fixed region.
 - Screens, the tally and the exit keep the 320 layout.
 - The margin capture (`record_margin_sources`, docs/WIDESCREEN.md) runs in the variant too,
   relative to the variant's own window (`view_width` x 176), through the pool role accessors.
-  A presentation camera of its own can then show the world beside, above and below that window.
+  A picture wider or taller than that window (a width that is not a multiple of 16, no HUD) shows
+  the world beside and below it.
 - Map columns beyond the backdrop's 320 columns use the `backdrop` setting (black / mirror /
   stretch, or the seamless repeat of the levels whose backdrop tiles).
 

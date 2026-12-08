@@ -9,11 +9,20 @@
 // run input: Game::request_wide_simulation sets ViewState::requested_width; LevelStart latches it
 // (begin_level_view) unless a demo plays; the exit, tally and game-over stages select the 320
 // geometry again (view_stage). The width never changes inside a level.
+//
+// The optional MODERN CAMERA (project's own rule, not in the original) is a run input of the same
+// kind: Game::request_modern_camera sets ModernCamera::requested; the simulation latches it at the
+// head of every gameplay tick and in begin_level_view, never while a demo plays (demos are
+// recordings of the original game). While it is active the dead-zone controller of
+// game/follow_camera.hpp drives the simulation's own camera (camera.cpp), which then has a pixel
+// X: CameraCol * 16 + fine_x.
 #pragma once
 
 #include <array>
 
 #include "core/int.hpp"
+#include "game/follow_camera.hpp"
+#include "game/scene.hpp"
 
 namespace pre2 {
 
@@ -78,6 +87,22 @@ RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind k
 enum class PoolKind : u8 { Child, Particle, DrawList, Popup, Point, Terrain };
 inline constexpr unsigned kPoolKindCount = 6;
 
+// The modern camera (project's own rule; see the file's comment). Not original state. With it
+// inactive every member but `requested` keeps its initial value, so the original camera and the
+// classic simulation are unchanged to the byte.
+struct ModernCamera {
+    bool requested = false;     // S: the run input (Game::request_modern_camera)
+    bool active = false;        // the request as latched (never while a demo plays)
+    // The camera's pixel X is CameraCol * 16 + fine_x (0..15; 0 at the right limit, and wherever
+    // the original camera or an authored camera column is set).
+    u8 fine_x = 0;
+    // The idle look-around's request of this tick (UpdatePlayerStateIdle loc_5D83: +1 facing
+    // right, -1 facing left), consumed by the camera step.
+    i8 look = 0;
+    follow::FollowState state;  // the controller (invalid: it seeds at its next step)
+    ModernCameraView view;      // its last step, for the scene (developer overlay)
+};
+
 // Everything the view and its variant keep (S: the request; L: the rest, latched at LevelStart
 // and kept until the exit / game-over stage or the next LevelStart). Not original state.
 struct ViewState {
@@ -94,7 +119,25 @@ struct ViewState {
     // occupancy high-water marks (index + 1 of the highest record handed out) of this level.
     std::array<u16, kPoolKindCount> pool_count{};
     std::array<u16, kPoolKindCount> pool_highwater{};
+    ModernCamera modern{};
 };
+
+// The camera's world pixel at the view's top-left: CameraCol * 16 + the modern camera's fine X,
+// CameraRow * 16 + FineScroll (16-bit, as the original's camera arithmetic). With the modern
+// camera off, CameraCol * 16.
+u16 camera_px_x(const GameState& s);
+u16 camera_px_y(const GameState& s);
+
+// The modern camera's latch (play_frame.cpp's tick head; begin_level_view): the request becomes
+// active unless a demo plays. On a change the controller seeds at its next step; turning it off
+// puts the camera back on its tile (fine X 0). `note_cut`: the picture's camera is a cut
+// (no interpolation across the change).
+void latch_modern_camera(Sim& g, bool note_cut);
+
+// The lowest camera column the modern camera may show (scroll_view_left's limit): the
+// widescreen simulation's region minimum, or in the classic simulation the tower level's lower
+// encounter (project's own rule, see view.cpp); 0 otherwise.
+u16 camera_left_limit_col(const Sim& g);
 
 // Requested widths: 320 (classic) or 336..640 in multiples of 16 (pre2_view_configure).
 bool valid_wide_width(u16 width);

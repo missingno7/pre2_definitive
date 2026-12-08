@@ -32,7 +32,8 @@ int presentation_width(const Settings& s, int window_w, int window_h);
 // multiple of 16 and clamped to 320..640; otherwise 320 (the classic simulation).
 int simulation_width(const Settings& s, int window_w, int window_h);
 
-// The presenter's settings for these settings and this window: faithful forces everything off.
+// The presenter's settings for these settings and this window: faithful forces everything off
+// but the interpolation the modern camera implies.
 render::PresenterSettings presenter_settings(const Settings& s, int window_w, int window_h);
 
 // The window size for window_scale: the picture's displayed height (200 rows, 240 with crt)

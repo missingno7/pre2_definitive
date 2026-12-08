@@ -15,9 +15,7 @@ checked.
 - **The 320 picture is bit-exact.** Margin sprites have `margin_only` set. The renderer draws
   them in a rear pass and only outside the simulation's window (320x176 classic), so every pixel
   of that window is the faithful picture (the F and V lines of the oracle). Margin sprites trail
-  the sprite list as one run, after the regular sprites, in the pass's slot order. With the
-  follow camera (`docs/CAMERA.md`) the picture has no fixed simulation window, and margin
-  sprites are drawn whole.
+  the sprite list as one run, after the regular sprites, in the pass's slot order.
 - **A margin object is drawn where, and in the pose that, the simulation will use.** When the
   camera reaches it, the regular sprite takes over at the same position and frame.
   - Interpolation matches sprites by `SceneSprite::object` (the
@@ -36,11 +34,16 @@ checked.
   margins do not reveal unrelated rooms or graphics storage. This covers the locked 320
   aperture of caves, the level 5 tower, level 9 (and its panel columns), level 0Eh, and the
   bottom of level 0Dh. A margin sprite outside the region is not visible.
-- **The margins reach beside, above and below the window.** The capture covers the window grown
-  by `kMarginReach` (1728 px) to the left and right and `kMarginReachY` (176 px) up and down
-  (`src/game/scene.hpp`), so that a presentation camera of its own (a dead-zone camera that
-  leaves the simulation's window) never sees an object vanish at the top or bottom of its
-  picture.
+- **The margins reach beside and below the window.** The capture covers the window grown by
+  `kMarginReach` (1728 px) to the left and right and `kMarginReachY` (24 px) up and down
+  (`src/game/scene.hpp`). Both are what a picture can show beyond the window, not a camera's
+  freedom: the picture has the simulation's camera (`docs/CAMERA.md`).
+  - 1728 = the widest picture (2048) less the 320 window. A wide picture of the classic
+    simulation is held inside the level's region, so at a level's edge the window sits at one
+    end of the picture and the whole excess lies on the other side.
+  - 24 = a 200-row picture (HUD `none`) less the window's 176 rows.
+  - In the widescreen simulation the window is as wide as the picture (to within 16 pixels), so
+    the margins there are a few columns and those 24 rows.
 - **The widescreen simulation has margins too.** With `s.view.variant` the capture runs relative
   to the variant's own window (`view_width` x 176). It walks the render roles through
   `src/game/pools.hpp` (`render_count` / `render_slot`, `draw_list_at`, `terrain_at`,
@@ -52,25 +55,16 @@ checked.
     directional terrain entities at rest that no terrain slot draws, inside the window's rows.
   - `None` turns the capture off.
 
-## Coverage fields
+## Coverage
 
-`GameplayScene` says how far its lists can be trusted:
+With `All`, every occupied render slot whose sprite touches the window grown by the reach is in
+the scene's sprite list exactly once, as a regular sprite or a margin sprite
+(`tests/runtime/scene_coverage_test.cpp`). The frozen iris image and an image reframed to the 320
+stage by `view_stage` carry no margin sprites. `SceneSprite::attached` marks slot 0, the player's
+overlay, which moves with the player.
 
-- `reach_x`, `reach_y`: the lists are complete within this distance of the window. They are
-  `kMarginReach`, `kMarginReachY` on a World image whose capture ran completely (`All`). They are
-  0, 0 otherwise: with `None` or `SleepingTerrain`, on Cleared images, on the frozen iris image
-  (its lists are not renewed by the iris passes), and on an image reframed to the 320 stage by
-  `view_stage` (its margin sprites and points are removed).
-- `subject` (`CameraSubject`): the player's record as the pass draws it (`present`, `x`, `y`),
-  `grounded` (AirborneFlag 2 after UpdatePlayerCollision: on ground or riding a platform),
-  `flying` (alt mode), `held` (death bounce, exit, game over, or RespawnState / EndSignal /
-  LevelEndMode set) and `look` (the idle look-around asked for a pan to the left / right in this tick).
-- `camera_band_row`: the lowest row the simulation's camera can rest at with the player where he
-  is (CameraBandTopRow + 1 while the band holds the view up, else `camera_limit_row`).
-- `SceneSprite::attached`: slot 0, the player's overlay, moves with the player.
-
-Classes the capture does not represent are not covered by the reach: entity kinds 0, 10, 11 and
-12 before their spawn, and the snow flakes (a screen-space field).
+Classes the capture does not represent: entity kinds 0, 10, 11 and 12 before their spawn, and the
+snow flakes (a screen-space field).
 
 ## Classification
 
