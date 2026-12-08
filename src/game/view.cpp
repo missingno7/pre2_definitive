@@ -14,8 +14,6 @@ namespace pre2 {
 namespace {
 
 constexpr unsigned kLevelTower = 5;          // LEVEL6: the tower and its lower encounter
-constexpr unsigned kLevelGraphicsBank = 9;   // LEVELA: columns 20..49 hold the panel graphics
-constexpr unsigned kLevelVerticalBand = 14;  // LEVELF: a 20-column vertical band
 constexpr u16 kTowerLowerCamera = 35;        // TryCaveTrigger 7E0F -> camera column 35 (7223h)
 constexpr u16 kTowerLowerCameraMax = 46;     // LEVEL6 CameraRightLimitCol
 constexpr u16 kTowerLowerWorldRight = 66;    // 46 + 20
@@ -126,7 +124,8 @@ RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind k
         return p;
     }
     // A single authored 20-column band wins over a cave descriptor too: no arrival can expose
-    // level 9's graphics bank or move level 14 sideways out of its band.
+    // level 9's graphics bank (LEVELA: columns 20..49 hold the panel graphics) or move level 14
+    // (LEVELF: one 20-column vertical band) sideways out of its band.
     if (p.fixed_aperture && p.end_column - p.first_column == 20) {
         p.effective_width_px = kClassicViewWidth;
         return p;

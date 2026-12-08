@@ -49,8 +49,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # No generator is named: CMake takes the Visual Studio the runner image has (the image
+      # behind windows-latest moves to a newer one from time to time).
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
+        run: cmake -S . -B build -A x64 -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
       - name: Build
         run: cmake --build build --config Release
       - name: Tests (those that need game data are skipped)
