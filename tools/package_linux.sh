@@ -94,8 +94,18 @@ mkdir -p "$out"
 cmake --install "$build" --prefix "$stage" > /dev/null
 
 # SDL beside the program.
-sdl_lib="$(ldd "$stage/pre2_definitive" | sed -n 's/^\s*libSDL3\.so\.0 => \(\S*\).*/\1/p')"
-[ -n "$sdl_lib" ] || { echo "error: the program does not use libSDL3.so.0" >&2; exit 1; }
+needed="$(objdump -p "$stage/pre2_definitive" | sed -n 's/^\s*NEEDED\s*//p')"
+case "$needed" in
+    *libSDL3.so.0*) ;;
+    *) echo "error: the program does not use libSDL3.so.0" >&2; exit 1 ;;
+esac
+if [ "$system_sdl" = 0 ]; then
+    # The installed program looks beside itself ($ORIGIN), where the library is not yet.
+    sdl_lib="$prefix/lib/libSDL3.so.0"
+else
+    sdl_lib="$(ldd "$stage/pre2_definitive" | sed -n 's/^\s*libSDL3\.so\.0 => \(\/\S*\).*/\1/p')"
+fi
+[ -f "$sdl_lib" ] || { echo "error: libSDL3.so.0 was not found (${sdl_lib:-no path})" >&2; exit 1; }
 cp -L "$sdl_lib" "$stage/libSDL3.so.0"
 if [ -z "$sdl_licence" ]; then
     sdl_licence="$(ls /usr/share/doc/libsdl3-0*/copyright 2> /dev/null | head -1 || true)"
