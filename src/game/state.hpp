@@ -47,6 +47,11 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
     u8 alt_momentum_step = 0x03;      // AltMomentumStep
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
+    // The word a null record pointer addresses (the original's ds:0000, the last bytes of its
+    // code segment: 5651h, followed by 5756h). Read as a script word through a null PlayerAnimPtr
+    // and as the X of the record CeilingPushPtr (never set) points at; CeilingTileHeadBump can
+    // move it by 16 (physics-and-collision.md 9; STATE_MAP "Open questions" 1).
+    u16 null_record_x = 0x5651;
 };
 
 // ---- T: input (KeyboardIsr / PollInputState; input.md 2-5) ----------------------------------

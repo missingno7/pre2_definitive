@@ -1,0 +1,10 @@
+# The game: state, tables, every simulation routine. No I/O, no clock, no floating point.
+file(GLOB PRE2_GAME_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+if(PRE2_GAME_SOURCES)
+  add_library(pre2-game STATIC ${PRE2_GAME_SOURCES})
+  target_link_libraries(pre2-game PUBLIC pre2-assets)
+  pre2_warnings(pre2-game)
+else()
+  add_library(pre2-game INTERFACE)
+  target_link_libraries(pre2-game INTERFACE pre2-assets)
+endif()

@@ -4,10 +4,16 @@
 #pragma once
 
 #include "core/int.hpp"
+#include "game/tables/player.hpp"
 
 namespace pre2 {
 
 struct Sim;
+
+// PlayerAnimPtr after one AdvancePlayerAnim step from kNoPlayerAnim: the original pointer ds:0002
+// (STATE_MAP.md open question 1). Its low byte (02h) is what the attack tail reads for weapon 1;
+// a further step from it is not reachable and traps.
+inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 
 // ---- UpdatePlayer (cs:5850), split at its two waits -------------------------------------------
 //

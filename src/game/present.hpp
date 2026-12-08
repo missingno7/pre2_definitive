@@ -8,7 +8,11 @@
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 
+#include <array>
+
 #include "core/int.hpp"
+#include "game/scene.hpp"
+#include "game/tables/refs.hpp"
 
 namespace pre2 {
 
@@ -115,5 +119,75 @@ void clear_draw_page(Sim& g);
 // FlipDisplayPage (cs:4509): swap DisplayPage / DrawPage and the composing / shown Scene image
 // records; publish the shown record (game/scene.hpp). PresentFrame's flip.
 void flip_display_page(Sim& g);
+
+// SetDacBlock0To15IfFlag (cs:0BDC, in system.c): DAC 0..15 = `block` when OptionVByte is 5 (a
+// VGA, always so in the reference configuration). SetStartupPalette passes kStartupDacTable.
+void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block);
+
+// SetLevelVideoMode (cs:447D, render.c; its state effects): mode 0Dh (the BIOS default DAC: entries
+// 0..63 the CGA-compatible set, 64..255 zero; display memory cleared; video output on), DisplayPage
+// 0 / DrawPage 2000h (image 1 composing), both image records empty Cleared images (hud.reset(),
+// no transition), DAC 0..15 = the LevelPaletteBank block of CurrentLevel. Does not publish.
+void set_level_video_mode(Sim& g);
+
+// ClearDisplayPage (cs:314A, render.c): the shown image record becomes an empty Cleared image
+// (hud.reset(), no transition). Does not publish (only the credits screens use it).
+void clear_display_page(Sim& g);
+
+// ---- Scene bookkeeping (game/scene.hpp recording contract) ------------------------------------
+
+// Identity rules (a), (b), (c): render slot `slot` (0..115) gets a new generation (handed out,
+// freed, owner changed, frame word FFFFh <-> a frame).
+void bump_slot_generation(Sim& g, unsigned slot);
+
+// Identity rule (d): every render slot gets a new generation (ResetRenderSlots, LoadLevel).
+void bump_all_slot_generations(Sim& g);
+
+// A writer changed map cell `cell` (row << 8 | col). Optional: copy_ring_window_to_page compares
+// the live map with the snapshot anyway; a marked row is copied without the comparison.
+void note_map_cell_changed(Sim& g, u16 cell);
+
+// A camera cut (TryCaveTrigger: CameraCut::Room). The first World image composed into each of
+// the two images after it carries the strongest pending cut.
+void note_camera_cut(Sim& g, CameraCut cut);
+
+// LoadLevel finished: level_epoch + 1, a fresh map snapshot at the next image, the tile-paint
+// ring invalidated, CameraCut::Level pending for both images. (The level module bumps the slot
+// generations itself.)
+void note_level_loaded(Sim& g);
+
+// One MainFrameLoop iteration begins (Scene::sim_frame).
+void note_main_frame(Sim& g);
+
+// DrawLevel9Panel (cs:6C0D, objects.c), its picture: ring cells row r = 0..6, column 12 + c
+// (c = 0..5) = {valid, map tile at row r, column 14h + 6 * glyph + c, class 0}. The original
+// copies the tiles to the fixed ring offset 3F58h through the latches (no class, no backdrop),
+// so the panel stays in the ring until a later tile draw repaints those cells.
+void record_level9_panel(Sim& g, u8 glyph);
+
+// Publish the shown image record into g.out.scene (kind Gameplay, the header fields, the DAC).
+void publish_gameplay_scene(Sim& g);
+
+// ---- transition records for the runtime's wipe loops ------------------------------------------
+
+// RunIrisClose start, after its page copy: the shown record = a copy of the composing record
+// (HUD included); both records get the Iris transition (centre, bottom row, radius E6h, no passes,
+// no sprites). Publishes.
+void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row);
+
+// One RunIrisClose frame, after its blackout spans and before its DrawSpriteObjects: append
+// {radius, stale_row} to the composing record's passes; step = frames done (230 - radius).
+// draw_sprite_objects then records into Transition::iris_sprites while the composing record's
+// transition is Iris; flip_display_page publishes.
+void record_iris_frame(Sim& g, u16 radius, u16 stale_row, u16 step);
+
+// ClearStaggeredBlocks, after band step `step` (1..9): the shown record's transition becomes
+// StaggeredBlocks (step = the larger of the stored and the new step when it already is one).
+// Publishes.
+void record_staggered_blocks_step(Sim& g, u16 step);
+
+// RevealLevelColumns, after step `step` (1..10): the shown record = the composing record's picture
+// with the shown record's HUD; transition ColumnReveal. Publishes.
+void record_column_reveal_step(Sim& g, u16 step);
 
 }  // namespace pre2
