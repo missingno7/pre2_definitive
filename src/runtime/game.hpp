@@ -19,6 +19,7 @@
 //  - File loads take no logical time: every level is decoded before the program starts.
 #pragma once
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -152,6 +153,8 @@ private:
     std::vector<AudioEvent> audio_events_;
     std::vector<ScenePublication> scenes_out_;
     u64 scene_seen_ = 0;               // StepOutput::scene_serial at the last collect_scene
+    std::array<assets::Rgb6, 256> newest_palette_{};   // the palette of the newest collected publication
+    std::array<assets::Rgb6, 256> prior_palette_{};    // the palette before the newest collected entry
     bool quit_requested_ = false;
 };
 

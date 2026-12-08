@@ -105,6 +105,7 @@ render::PresenterSettings smooth(int w, bool camera) {
     s.interpolation = true;
     s.smooth_camera = camera;
     s.smooth_transitions = true;
+    s.smooth_fades = true;
     return s;
 }
 

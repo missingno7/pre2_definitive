@@ -655,10 +655,10 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                     static_cast<unsigned long long>(st.images), script.taps(), ho.touch ? "touch taps" : "key taps");
         const app::Settings& sa = store.active();
         const render::PresenterSettings& ps = session->presentation();
-        platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, smooth camera %s, smooth transitions %s\n",
+        platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, smooth camera %s, smooth transitions %s, smooth fades %s\n",
                     app::setting_text(sa, app::SettingId::Mode).c_str(), last_presented.width, last_presented.height,
                     last_presented.pixel_aspect, ps.interpolation ? "on" : "off", ps.smooth_camera ? "on" : "off",
-                    ps.smooth_transitions ? "on" : "off");
+                    ps.smooth_transitions ? "on" : "off", ps.smooth_fades ? "on" : "off");
         platform::print_out("selftest: simulation %s, simulation view width %u\n", app::setting_text(sa, app::SettingId::Simulation).c_str(),
                     static_cast<unsigned>(session->game().view_width()));
         platform::print_out("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),

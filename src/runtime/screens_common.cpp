@@ -132,6 +132,7 @@ Pace step_fade_in_passes(Sim& g) {
             // loc_925E: OptionBits bit 0 clear: 1E0h bytes (160 entries) written at once; BX as
             // it came in. FadeEntryCount is ignored.
             for (unsigned i = 0; i < 160; ++i) g.st.video.dac[i] = m.target[i];
+            g.out.palette_cut = true;   // fades disabled: the picture's palette at once
             m.phase = 0;
             f.transition_kind = 0;
             publish_palette(g);
@@ -170,12 +171,107 @@ u16 fade_in_result(const Sim& g) {
     return make16(m.bl, m.bh);
 }
 
+// Presentation only: the next change of every entry of the retrace-paced fade in progress, by the
+// rules of the routines above and of the PRESENT morph, from their current state (they publish
+// at the start of every 32-entry group, i.e. once per retrace; the group at FadeEntryIndex is
+// processed at the next retrace and published with it).
+std::shared_ptr<const PaletteAhead> fade_ahead(const Sim& g) {
+    const FrontendState& f = g.st.frontend;
+    const auto& dac = g.st.video.dac;
+    enum class Rule { None, In, Out, Morph } rule = Rule::None;
+    if (f.fade_in.phase != 0) rule = g.cfg.fades ? Rule::In : Rule::None;   // fades off: a snap, a cut
+    else if (f.fade_out.phase != 0) rule = Rule::Out;
+    else if (f.present.phase == 2) rule = Rule::Morph;
+    if (rule == Rule::None) return nullptr;
+
+    auto ahead = std::make_shared<PaletteAhead>();
+    ahead->next = dac;
+    bool any = false;
+    const auto comp = [](const assets::Rgb6& c, unsigned k) { return k == 0 ? c.r : k == 1 ? c.g : c.b; };
+    const auto set = [](assets::Rgb6& c, unsigned k, u8 v) { (k == 0 ? c.r : k == 1 ? c.g : c.b) = v; };
+    if (rule == Rule::In || rule == Rule::Out) {
+        const unsigned count = f.fade_entry_count, groups = (count + 31) / 32, g0 = f.fade_entry_index / 32;
+        for (unsigned e = 0; e < count && e < 256; ++e) {
+            assets::Rgb6 n = dac[e];
+            for (unsigned c = 0; c < 3; ++c) {
+                const u8 v = comp(dac[e], c);
+                if (rule == Rule::In) {
+                    if (comp(f.fade_in.target[e], c) > v && v <= 0x3D) set(n, c, static_cast<u8>(v + 2));
+                } else {
+                    set(n, c, v > 4 ? static_cast<u8>(v - 4) : u8{0});
+                }
+            }
+            if (n.r == dac[e].r && n.g == dac[e].g && n.b == dac[e].b) continue;
+            const unsigned grp = e / 32;
+            ahead->next[e] = n;
+            ahead->retraces[e] = static_cast<u16>(grp >= g0 ? grp - g0 + 1 : groups - g0 + grp + 1);
+            any = true;
+        }
+    } else {
+        // loc_90DE: 300h components, an 82-write counter that continues across passes; a pass
+        // that snapped nothing ends the morph.
+        const PresentMachine& m = f.present;
+        const unsigned first = m.bl >= 0x51 ? 1u : 0x52u - m.bl;   // writes until the next publication
+        const auto step = [&](unsigned k, u8& out) {
+            const tables::Rgb6 te = tables::kPresentMorphPalette[k / 3];
+            const u8 target = k % 3 == 0 ? te.r : k % 3 == 1 ? te.g : te.b;
+            const u8 cur = comp(dac[k / 3], k % 3);
+            const u8 d = static_cast<u8>(target - cur);
+            out = cur;
+            bool snap = false;
+            if (d != 0) {
+                const u8 ad = (d & 0x80) ? static_cast<u8>(-d) : d;
+                if (ad < 2) {
+                    out = target;
+                    snap = true;
+                } else {
+                    out = static_cast<u8>(target > cur ? cur + 2 : cur - 2);
+                }
+            }
+            return snap;
+        };
+        bool pass_snaps = m.bp != 0;
+        for (unsigned k = m.k; k < 0x300 && !pass_snaps; ++k) {
+            u8 o;
+            pass_snaps = step(k, o);
+        }
+        // The publication (1 = the next one) and the value of every component that will change.
+        std::array<std::array<unsigned, 3>, 256> pub{};
+        std::array<std::array<u8, 3>, 256> value{};
+        for (unsigned k = 0; k < 0x300; ++k) {
+            if (k < m.k && !pass_snaps) continue;   // the morph ends before the next pass
+            u8 o;
+            step(k, o);
+            if (o == comp(dac[k / 3], k % 3)) continue;
+            const unsigned writes = (k + 0x300 - m.k) % 0x300 + 1;
+            pub[k / 3][k % 3] = writes <= first ? 1 : 1 + (writes - first + 81) / 82;
+            value[k / 3][k % 3] = o;
+        }
+        // An entry's next change is the earliest publication that changes any of its components
+        // (a group boundary can fall inside an entry); that publication shows the components
+        // changed by it only.
+        for (unsigned e = 0; e < 256; ++e) {
+            unsigned first_pub = 0;
+            for (unsigned c = 0; c < 3; ++c)
+                if (pub[e][c] != 0 && (first_pub == 0 || pub[e][c] < first_pub)) first_pub = pub[e][c];
+            if (first_pub == 0) continue;
+            for (unsigned c = 0; c < 3; ++c)
+                if (pub[e][c] == first_pub) set(ahead->next[e], c, value[e][c]);
+            ahead->retraces[e] = static_cast<u16>(first_pub);
+            any = true;
+        }
+    }
+    if (!any) return nullptr;
+    return ahead;
+}
+
 }  // namespace
 
 void publish_screen(Sim& g) {
     const FrontendState& f = g.st.frontend;
     Scene& s = g.out.scene;
     ++g.out.scene_serial;
+    g.out.palette_ahead = fade_ahead(g);
     s.kind = SceneKind::Screen;
     s.screen = f.display;
     s.palette = g.st.video.dac;
@@ -201,10 +297,12 @@ void publish_palette(Sim& g) {
     }
     g.out.scene.palette = g.st.video.dac;
     ++g.out.scene_serial;
+    g.out.palette_ahead = fade_ahead(g);
 }
 
 void set_dac_block_0_15(Sim& g, const tables::Rgb6* block) {
     for (unsigned i = 0; i < 16; ++i) g.st.video.dac[i] = assets::Rgb6{block[i].r, block[i].g, block[i].b};
+    g.out.palette_cut = true;
 }
 
 void bios_mode_set(Sim& g, u8 mode) {
@@ -214,6 +312,7 @@ void bios_mode_set(Sim& g, u8 mode) {
         else if (mode == 0x0D) g.st.video.dac[i] = i < 64 ? dac_cga(i) : assets::Rgb6{};
         else g.st.video.dac[i] = i < 64 ? dac_ega(i) : assets::Rgb6{};
     }
+    g.out.palette_cut = true;
     f.video_disabled = false;   // the mode set programs the attribute controller with PAS set
     f.pel_pan = 0;
     f.display = ScreenScene{};
@@ -262,6 +361,7 @@ Pace step_show_mode13_picture_fade_in(Sim& g) {
     case 2: {
         // DAC all zero, then the 64000-byte picture (SetPictureCopyPointers); WaitVerticalRetrace.
         g.st.video.dac.fill(assets::Rgb6{});
+        g.out.palette_cut = true;
         show_picture(g, m.picture);
         publish_screen(g);
         m.phase = 3;
@@ -310,6 +410,7 @@ Pace step_show_planar_picture(Sim& g) {
         // 7D30h..7FFFh zeroed (entries 16..255 of the target are 0); fade_in_passes with BX = 0
         // and the stale FadeEntryCount.
         g.st.video.dac.fill(assets::Rgb6{});
+        g.out.palette_cut = true;
         show_picture(g, ScreenPicture::Menu2);
         std::array<assets::Rgb6, 256> target{};
         const assets::Palette& pal = g.game_assets().menu2.palette;

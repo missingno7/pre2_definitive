@@ -48,6 +48,7 @@ render::PresenterSettings presenter_settings(const Settings& s, int window_w, in
     p.smooth_camera = s.smooth_camera;
     p.camera_tau = s.camera_tau;
     p.smooth_transitions = s.smooth_transitions;
+    p.smooth_fades = s.smooth_fades;
     p.width = presentation_width(s, window_w, window_h);
     p.backdrop = s.backdrop;
     p.hud = s.hud;

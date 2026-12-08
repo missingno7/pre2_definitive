@@ -34,6 +34,65 @@ u32 rgb_lerp(assets::Rgb6 a, assets::Rgb6 b, double t) {
     return kBlack | mix(a.r, b.r) << 16 | mix(a.g, b.g) << 8 | mix(a.b, b.b);
 }
 
+// Palette fades (setting smooth_fades). Two consecutive published pictures are blended when the
+// later one says its palette continues a fade (Scene::palette_change) and nothing else about the
+// pair makes the colours incomparable: same kind of scene, same level, the video output on in
+// both (the blank gate is a cut), and an actual difference. Every changing entry then moves
+// linearly over the logical interval between the two publications; entries that do not change
+// stay put. Whether the indexed image changes at the same step does not matter: the colours of
+// the picture on screen move continuously and the image itself stays what the original shows
+// until its own step (and is interpolated by the other enhancements when they are on).
+bool fade_pair(const Scene& a, const Scene* b) {
+    return b && b->palette_change == PaletteChange::Fade && a.kind == b->kind && a.level_epoch == b->level_epoch && !a.blank && !b->blank &&
+           a.palette != b->palette;
+}
+
+// Where t lies in a fade between publications at a and b: the blend is complete at b, and it
+// lasts at most one presentation delay, because the destination of a longer interval only becomes
+// known that long before its own instant (the picture is never shown ahead of what is published).
+// Intervals up to one delay (every fade step of the game: a retrace, a gameplay frame) blend over
+// their whole length.
+double fade_fraction(LogicalTime t, LogicalTime a, LogicalTime b) {
+    const LogicalTime start = b - a > kPresentationDelay ? b - kPresentationDelay : a;
+    return fraction(t, start, b);
+}
+
+// The 0xFFRRGGBB of every palette entry at fraction t of a fade pair (rounded once, from the
+// exact colours of both endpoints); t = 0 gives the faithful colours.
+std::array<u32, 256> fade_lut(const Scene& a, const Scene* b, double t) {
+    std::array<u32, 256> lut{};
+    for (std::size_t i = 0; i < 256; ++i) lut[i] = b ? rgb_lerp(a.palette[i], b->palette[i], t) : rgb(a.palette[i]);
+    return lut;
+}
+
+// Whether the picture of record j continues the colours of record j - 1 as one fade: the same kind
+// of scene and level, the video output on in both, and the palette either unchanged or moved by a
+// fade (anything else is a cut).
+bool continues(const Scene& a, const Scene& b) {
+    return a.kind == b.kind && a.level_epoch == b.level_epoch && !a.blank && !b.blank &&
+           (a.palette == b.palette || b.palette_change == PaletteChange::Fade);
+}
+
+// The 0xFFRRGGBB of every palette entry at time t for a picture that carries a look-ahead
+// (Scene::palette_ahead, a retrace-paced fade): an entry that will change again moves linearly
+// from the instant of its last change (the colour it has then is exact) to the instant of its
+// next change (exact as well), so it keeps moving over the retraces in which it does not step.
+// The last change is found in the history (or the first record of the fade, or of the run of
+// continuing pictures, when there is none); entries that do not change again stay put.
+std::array<u32, 256> ramp_lut(const Scene& f, LogicalTime t, const std::array<LogicalTime, 256>& since) {
+    const PaletteAhead& a = *f.palette_ahead;
+    std::array<u32, 256> lut{};
+    for (std::size_t e = 0; e < 256; ++e) {
+        lut[e] = rgb(f.palette[e]);
+        if (a.retraces[e] == 0) continue;
+        LogicalTime to = a.first_at;
+        for (u16 n = 1; n < a.retraces[e]; ++n) to = to + kRetrace;
+        const LogicalTime from = since[e];
+        if (to > from) lut[e] = rgb_lerp(f.palette[e], a.next[e], fraction(t, from, to));
+    }
+    return lut;
+}
+
 // presenter.c same_transition: consecutive steps of one transition that may be blended.
 bool same_transition(const Scene& a, const Scene* b) {
     if (!b) return false;
@@ -124,7 +183,10 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     if (count_) {
         Record& last = history_[(head_ + count_ - 1) % kPresenterHistory];
         if (same_picture(last.scene, scene)) {
+            // The palette is the same, so how it was reached is the first publication's.
+            const PaletteChange change = last.scene.palette_change;
             last.scene = scene;
+            last.scene.palette_change = change;
             return;
         }
     }
@@ -158,7 +220,7 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
         black_frame(s.width, kScreenHeight, out);
         return;
     }
-    const bool delayed = s.interpolation || s.smooth_transitions;
+    const bool delayed = s.interpolation || s.smooth_transitions || s.smooth_fades;
     LogicalTime t = now;
     if (delayed) t = now < kPresentationDelay ? LogicalTime{} : now - kPresentationDelay;
     // Right after a reset the history may start later than the delayed time: hold its oldest
@@ -302,7 +364,12 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     // The palette of the picture on screen at the sampled time.
     frame_.palette = f.palette;
     frame_.blank = f.blank;
-    to_xrgb(frame_, out.xrgb);
+    std::array<u32, 256> lut;
+    if (fade_lut_at(at, available, t, s, lut)) {
+        for (std::size_t i = 0; i < frame_.pixels.size() && i < out.xrgb.size(); ++i) out.xrgb[i] = lut[frame_.pixels[i]];
+    } else {
+        to_xrgb(frame_, out.xrgb);
+    }
     if (!world || f.blank) return;
     // Outside the region's visible world: literal black, not DAC entry 0.
     const int ph = s.hud == HudLayout::None ? kScreenHeight : kViewHeight;
@@ -318,6 +385,34 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
 
 // The ring pixel a Ring screen shows at its window's top-left.
 static int ring_origin(const Scene& s) { return static_cast<int>(s.screen.ring.start) * 8 + s.screen.ring.pel; }
+
+bool Presenter::fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const {
+    const Record& r = record(at);
+    const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
+    if (!s.smooth_fades || !next) return false;
+    if (!r.scene.palette_ahead) {
+        // A fade whose steps are one delay apart or less (gameplay lights): the pair blend.
+        const double fade_t = fade_fraction(t, r.shown_at, next->shown_at);
+        if (fade_t <= 0 || !fade_pair(r.scene, &next->scene)) return false;
+        lut = fade_lut(r.scene, &next->scene, fade_t);
+        return true;
+    }
+    // An entry's last change lies at the oldest record of the run that shows its colour while the
+    // look-aheads keep it moving (its pass began there); where the fade began with it, that is the
+    // first record that expects it to change.
+    std::array<LogicalTime, 256> since{};
+    for (std::size_t e = 0; e < 256; ++e) {
+        std::size_t k = at;
+        while (k > 0) {
+            const Scene& before = record(k - 1).scene;
+            if (!before.palette_ahead || before.palette_ahead->retraces[e] == 0 || !(before.palette[e] == r.scene.palette[e]) || !continues(before, record(k).scene)) break;
+            --k;
+        }
+        since[e] = record(k).shown_at;
+    }
+    lut = ramp_lut(r.scene, t, since);
+    return true;
+}
 
 // Screens and every picture that is not a gameplay world: the original picture centred with
 // literal black sides (pictures taller than 200 rows keep their size); the world map and the
@@ -340,10 +435,9 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     out.xrgb.assign(static_cast<std::size_t>(ow) * static_cast<std::size_t>(oh), kBlack);
     if (frame_.blank) return;
 
-    // Palette fade: per-entry RGB lerp while the indexed image is unchanged.
-    const bool fade = pair && step_t > 0 && f.transition.kind == TransitionKind::PaletteFade && same_image(f, next->scene);
-    std::array<u32, 256> lut{};
-    for (std::size_t i = 0; i < 256; ++i) lut[i] = fade ? rgb_lerp(f.palette[i], next->scene.palette[i], step_t) : rgb(f.palette[i]);
+    // Palette fade: every changing entry blended between the two published palettes.
+    std::array<u32, 256> lut;
+    if (!fade_lut_at(at, available, t, s, lut)) lut = fade_lut(f, nullptr, 0);
     for (int y = 0; y < frame_.height; ++y)
         for (int x = 0; x < frame_.width; ++x)
             out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];

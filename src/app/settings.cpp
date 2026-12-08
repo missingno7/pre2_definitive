@@ -49,6 +49,7 @@ constexpr Field kFields[kSettingCount] = {
     {"smooth_camera", "Smooth camera", Kind::Bool, nullptr, 0, 0, 1},
     {"camera_tau", "Camera lag (s)", Kind::Real, nullptr, 0, 0, 10},
     {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1},
+    {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_CHOICE("hud", "HUD layout", kHuds),
     PRE2_CHOICE("backdrop", "Wide backdrop", kBackdrops),
     {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1},
@@ -104,6 +105,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::SmoothCamera: return s.smooth_camera;
         case SettingId::CameraTau: return s.camera_tau;
         case SettingId::SmoothTransitions: return s.smooth_transitions;
+        case SettingId::SmoothFades: return s.smooth_fades;
         case SettingId::Hud: return hud_index(s.hud);
         case SettingId::Backdrop: return static_cast<double>(s.backdrop);
         case SettingId::Fullscreen: return s.fullscreen;
@@ -135,6 +137,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::SmoothCamera: s.smooth_camera = i != 0; return;
         case SettingId::CameraTau: s.camera_tau = v; return;
         case SettingId::SmoothTransitions: s.smooth_transitions = i != 0; return;
+        case SettingId::SmoothFades: s.smooth_fades = i != 0; return;
         case SettingId::Hud: s.hud = kHudValues[i]; return;
         case SettingId::Backdrop: s.backdrop = static_cast<render::BackdropPolicy>(i); return;
         case SettingId::Fullscreen: s.fullscreen = i != 0; return;
@@ -226,6 +229,7 @@ Settings default_settings(bool touch_device) {
         s.interpolate = true;
         s.smooth_camera = true;
         s.smooth_transitions = true;
+        s.smooth_fades = true;
         s.fullscreen = true;
     }
     return s;

@@ -16,8 +16,8 @@ constexpr OverlayRow pad(PadSlot s) {
 // Display: what the picture shows and how it moves (presentation only; changes apply at once).
 constexpr OverlayRow kDisplay[] = {
     edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::SmoothCamera),
-    edit(SettingId::CameraTau),  edit(SettingId::SmoothTransitions), edit(SettingId::Hud),         edit(SettingId::Backdrop),
-    edit(SettingId::PixelAspect),
+    edit(SettingId::CameraTau),  edit(SettingId::SmoothTransitions), edit(SettingId::SmoothFades),
+    edit(SettingId::Hud),        edit(SettingId::Backdrop),          edit(SettingId::PixelAspect),
 };
 // Window: how the picture reaches the screen.
 constexpr OverlayRow kWindow[] = {
@@ -102,6 +102,7 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
         case SettingId::Interpolate:
         case SettingId::SmoothCamera:
         case SettingId::SmoothTransitions:
+        case SettingId::SmoothFades:
         case SettingId::Hud:
             return s.mode == Mode::Faithful ? "off in faithful" : "";
         case SettingId::CameraTau:

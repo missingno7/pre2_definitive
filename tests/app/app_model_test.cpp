@@ -199,9 +199,9 @@ void display_layout() {
     s.mode = Mode::Enhanced;
     check(presentation_width(s, 0, 0) == 320, "enhanced = 320");
     s.mode = Mode::Faithful;
-    s.interpolate = s.smooth_camera = s.smooth_transitions = true;
+    s.interpolate = s.smooth_camera = s.smooth_transitions = s.smooth_fades = true;
     const render::PresenterSettings f = presenter_settings(s, 1920, 1080);
-    check(!f.interpolation && !f.smooth_camera && !f.smooth_transitions && f.width == 320, "faithful forces everything off");
+    check(!f.interpolation && !f.smooth_camera && !f.smooth_transitions && !f.smooth_fades && f.width == 320, "faithful forces everything off");
     check(std::fabs(frame_pixel_aspect(s, 356, 200) - 5.0 / 6.0) < 1e-12 && frame_pixel_aspect(s, 640, 480) == 1.0, "pixel aspect");
     s.pixel_aspect = PixelAspect::Square;
     check(frame_pixel_aspect(s, 320, 200) == 1.0, "square");

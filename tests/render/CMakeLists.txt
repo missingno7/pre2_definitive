@@ -13,3 +13,11 @@ pre2_warnings(pre2-wide-screens-test)
 if(PRE2_GAME_DATA)
   add_test(NAME render_wide_screens COMMAND pre2-wide-screens-test "${PRE2_GAME_DATA}")
 endif()
+
+# Smooth palette fades on the sequences of a real Game (sub-step sampling, properties, rates).
+add_executable(pre2-fade-test fade_test.cpp)
+target_link_libraries(pre2-fade-test PRIVATE pre2-runtime pre2-render)
+pre2_warnings(pre2-fade-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME render_fades COMMAND pre2-fade-test "${PRE2_GAME_DATA}")
+endif()

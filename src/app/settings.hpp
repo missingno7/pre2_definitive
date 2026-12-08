@@ -58,6 +58,7 @@ struct Settings {
     bool smooth_camera = false;          // implies interpolation
     double camera_tau = 0.12;            // seconds, 0 < tau <= 10
     bool smooth_transitions = false;
+    bool smooth_fades = false;           // palette fades blended between their steps
     render::HudLayout hud = render::HudLayout::Anchored;
     render::BackdropPolicy backdrop = render::BackdropPolicy::Black;
     bool fullscreen = false;
@@ -87,7 +88,7 @@ struct Settings {
 Settings default_settings(bool touch_device);
 
 enum class SettingId : u8 {
-    Mode, Aspect, Interpolate, SmoothCamera, CameraTau, SmoothTransitions, Hud, Backdrop,
+    Mode, Aspect, Interpolate, SmoothCamera, CameraTau, SmoothTransitions, SmoothFades, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
     Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation,
     PadFirst,   // + PadSlot

@@ -33,7 +33,7 @@ Each directory under `src/` depends only on those listed before it.
 | `game` | `pre2` | the game: `GameState`, the embedded tables as typed constants, every simulation routine, the per-tick presentation output (`Scene`) and audio commands. No I/O, no clock, no floating point | `assets` |
 | `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time. The enhanced engine beside it: the same sequencer, a float stereo mixer at the device rate; it reads copies of the same commands (with a stereo position for effects) | `assets` |
 | `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
-| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions) | `game`, `assets` |
+| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions, smooth palette fades) | `game`, `assets` |
 | `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, the level select and the progress file it reads (levels are started by key events typed into the game's own code screen; the game never reads the file), touch-control and gamepad models, the display layout. No SDL | all of the above |
 | `platform` | `pre2::platform` | everything that calls SDL3: window, presentation, input devices, audio output, user folders | `app` |
 | `shell` | - | the program: options, start-up, the main loop | `platform` |
@@ -180,6 +180,95 @@ time and keep the device queue near 60 ms with the same law (bounded rate trim, 
 silent junctions, a one-second clear); switching crossfades 30 ms. Neither path can influence the
 simulation or its clock; pausing the game (logical time standing still) produces no audio.
 
+### Palette fades
+
+Every change of the DAC the simulation makes is published as a new `Scene::palette`; a fade is a
+series of such states, one per step of the original's loop. The faithful presentation shows each
+state until the next one. `Scene::palette_change` says how a state was reached from the one
+before: `Fade` (only steps of a fade that continues the earlier state) or `Cut` (anything else).
+It is presentation information: the DAC writers of the simulation raise `StepOutput::palette_cut`
+when they write instantaneously (mode set, palette load, DAC cleared before a picture, fades
+disabled, and the first step of a `StepPaletteFade` that does not start from the state it steps
+away from), and `Game::collect_scene` turns that into the flag of the collected scene (a palette
+load and a fade step in the same instant make a cut). Nothing in the simulation reads it.
+
+With `smooth_fades` (`PresenterSettings`, setting "Smooth palette fades") the presenter blends
+two consecutive pictures whenever the later one is a `Fade`, the palettes differ, both scenes are
+of one kind and level, and the video output is on in both (the blank gate is a cut). Every
+entry is interpolated in floating point between the exact colours of the two endpoints (8-bit
+expansion of the 6-bit DAC values) and rounded once, over the logical interval between the two
+publications; an entry that does not change does not move, and at a publication's own instant
+the colours are exactly the faithful ones. The blend is independent of the indexed image: a step
+that also changes the picture (gameplay frames, a map scroll step, the PRESENT logo) keeps the
+image the other settings give (stepped, interpolated, iris, wipe) and only the colours are
+continuous. A longer interval than one `kPresentationDelay` blends over its last
+`kPresentationDelay` only (the destination is only known that long before its instant, and the
+presentation never shows ahead of what has been published). Smooth fades apply the same
+presentation delay as the other interpolating settings, so a fade ends at its original instant
+plus that delay, exactly when the stepped palette would have reached its final state.
+A cut is held until its own instant. The blend is a function of the logical time only, so the
+rendering rate does not matter; `Presenter::reset` and out-of-order pushes drop the history
+like everywhere else.
+
+The retrace-paced fades (fade in, fade out, the PRESENT morph) publish after every retrace wait;
+fades over 160 or 255 entries touch 32 entries per retrace, so each publication changes one
+group and every entry's own period is the pass (5 to 9 retraces), longer than the presentation
+delay. Blending two consecutive pictures would move an entry only during the last retrace
+before its change, a staircase of its own. So the fade routines also publish a look-ahead,
+`Scene::palette_ahead` (`PaletteAhead`): for each entry the fade will still change, its colour
+at its next change and how many retraces after the publication that change is published, and
+the time of the first of them (`Game::collect_scene` adds it: the next retrace). It is computed
+by the same rules the routines run, from their current state, and nothing in the simulation reads
+it. A scene that carries one is presented per entry: an entry that changes again moves linearly
+from the instant of its last change (found in the presenter's history, or the first record that
+expects the change when the fade has only just begun) to the instant of its next one, exact at
+both and rounded once; entries that do not change again stay put, and the picture at a step
+instant is faithful for every entry that steps there. No extra delay is needed: the next change
+is known from the same publication, so the fade ends at its original last instant plus
+`kPresentationDelay`. The ramp also continues into a following cut, which then replaces it at
+its own instant. With the option for fades off the snap is a cut and carries no look-ahead.
+Fades whose step is at most one delay (the gameplay light fades) keep the pair blend above.
+
+Inventory of the palette-changing sequences (R = retrace, 14.27 ms; F = gameplay frame, 41.19 ms;
+"count" = FadeEntryCount, the entries a fade pass touches; a pass changes each component by 2
+(fade in, morph) or 4 (fade out)). Fade = smoothed with the setting; Cut = instantaneous, stays
+so. All reachable sequences were run against the real game (`tests/render/fade_test.cpp`).
+
+| Sequence | Published by | Steps and period | Entries | Target | |
+|---|---|---|---|---|---|
+| Start-up: black DAC, TITUS mode set | `bios_mode_set`, DAC cleared | once | all | black / BIOS DAC | Cut |
+| TITUS fade-in | `fade_in_passes`, count 10h | 30 steps, 1 R | 0..15 | TITUS palette | Fade |
+| TITUS fade-out (after a 70 R hold) | `FadeOutPaletteToBlack`, count 10h | 15 steps, 1 R | 0..15 | black | Fade |
+| PRESENT fade-in | `fade_in_passes`, count FFh | 241 steps, 1 R (32 entries per R, 8 R per pass) | 1..254 | PRESENT palette | Fade |
+| PRESENT logo strip over the picture | `ShowPresentTitle` | image change, palette unchanged | none | - | Cut (image) |
+| PRESENT palette morph | `ShowPresentTitle` loc_90DE | about 30 passes of 3..6 steps, 1 R per step (52h components = 27 entries), gaps up to 8 R | 48..255 | morph palette | Fade |
+| Fade-out after PRESENT | `FadeOutPaletteToBlack`, count FFh | 102 steps, 1 R (gaps up to 5 R) | 1..254 | black | Fade |
+| MENU picture fade-in | `fade_in_passes`, count A0h | 155 steps, 1 R (5 groups per pass) | 1..159 | MENU palette | Fade |
+| Menu idle timeout fade-out | `FadeOutPaletteToBlack`, count A0h | 80 steps, 1 R | 1..159 | black | Fade |
+| MENU2 picture (planar) fade-in | `fade_in_passes`, stale count A0h | 30 steps, 1 R | 1..15 | MENU2 palette | Fade |
+| Intro scene exit fade, then the demo's start fade | `FadeOutPaletteToBlack` | 15 steps (8..14 ms) and 32 steps (1 R) | 1..15, 1..63 | black | Fade |
+| Mode / code screens, world map: palette load | `set_dac_block_0_15` | once | 0..15 | screen palette | Cut |
+| Mode / code screens, world map: exit fade | `FadeOutPaletteToBlack`, count A0h | 32 steps, 1 R | 0..63 | black | Fade |
+| Mode set of a level / screen (BIOS DAC, video gate) | `set_level_video_mode`, `bios_mode_set` | once | 0..63 | BIOS DAC | Cut |
+| Level entry, checkpoint respawn, cave | `SetLevelPalette` | once | 0..15 | level palette | Cut |
+| Lights off in play (effect B5h) | `StepPaletteFade` once per frame | up to 56 steps, 1 F | 1..15 (one DAC unit per step) | dark palette | Fade |
+| Lights on in play (effect B4h) | `StepPaletteFade` | up to 56 steps, 1 F | 1..15 | level palette | Fade |
+| A lights-on that interrupts a fade or starts from the level palette | first `StepPaletteFade` step | once | 1..15 | step 1 of the fade | Cut, then Fade |
+| Exit from a level whose lights are off | `StepPaletteFade` inside RunIrisClose | per iris frame (1 R) | 1..15 | level palette | Fade |
+| Iris, tally, column reveal, staggered wipe, death bounce | no palette change | - | - | - | - |
+| Hits, flashes, weather, bosses, level 9 | white-silhouette sprite passes and tiles, no DAC write | - | - | - | - |
+| Game over screen | `set_dac_block_0_15` | once | 0..15 | game over palette | Cut |
+| Game over fade-out | `FadeOutPaletteToBlack`, count A0h | 32 steps, 1 R | 1..63 | black | Fade |
+| Keyed intro picture (640x480) | `bios_mode_set` 12h + 16 greys | once | 0..15 | grey ramp | Cut |
+| Late-year credits page, credits page | `set_dac_block_0_15`, `set_level_palette` | once | 0..15 | startup / level palette | Cut |
+| THEEND (ending) fade-in | `fade_in_passes`, count 10h | 28 steps, 1 R | 1..15 | THEEND palette | Fade |
+| THEEND fade-out | `FadeOutPaletteToBlack`, count 10h | 14 steps, 1 R | 1..15 | black | Fade |
+| CASTLE picture fade-in (levels 8 and 9, beginner) | `fade_in_passes`, count FFh | 248 steps, 1 R | 1..254 | CASTLE palette | Fade |
+| `GameConfig::fades == false` | fade-in writes 160 entries at once; fade-out does not run | once | 0..159 | picture palette | Cut |
+
+The PRESENT morph is not governed by `fades`, so it still runs with fades disabled and is
+smoothed like the others; with fades disabled every other picture fade is a cut and stays one.
+
 ## Fidelity
 
 - The faithful configuration is the default and is the declared reference (the `GameConfig`
@@ -191,7 +280,7 @@ simulation or its clock; pausing the game (logical time standing still) produces
   not have, the difference is written down in `docs/DEVIATIONS.md`. A difference that is not
   listed there is a defect.
 - Presentation enhancements (interpolation, smooth camera, widescreen margins, smooth
-  transitions, filters, volume) live in `render`, `app` and `platform` and cannot reach the
+  transitions, smooth palette fades, filters, volume) live in `render`, `app` and `platform` and cannot reach the
   simulation. The one exception is the widescreen margin capture: it reads the state at the
   end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
   (docs/WIDESCREEN.md).

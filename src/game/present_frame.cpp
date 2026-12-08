@@ -112,12 +112,14 @@ void clear_display_page(Sim& g) { start_cleared_image(shown(g)); }
 void set_level_palette(Sim& g) {
     const auto& block = level_palette(g.st);
     for (std::size_t i = 0; i < 16; ++i) g.st.video.dac[i] = to_dac(block[i]);
+    g.out.palette_cut = true;
 }
 
 // SetDacBlock0To15IfFlag (cs:0BDC).
 void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block) {
     // OptionVByte is 5 after CheckVgaAdapter found the VGA of the reference configuration.
     for (std::size_t i = 0; i < 16; ++i) g.st.video.dac[i] = to_dac(block[i]);
+    g.out.palette_cut = true;
 }
 
 // SetLevelVideoMode (cs:447D).
@@ -127,6 +129,7 @@ void set_level_video_mode(Sim& g) {
     // bios_set_mode(0Dh): default DAC, display memory cleared, attribute PAS set (video on),
     // attribute registers reset (pel pan 0).
     for (unsigned i = 0; i < s.video.dac.size(); ++i) s.video.dac[i] = i < 64 ? bios_cga_dac(i) : assets::Rgb6{};
+    g.out.palette_cut = true;
     for (PresentImage& img : ps.images) start_cleared_image(img);
     s.frontend.video_disabled = false;
     s.frontend.pel_pan = 0;
@@ -150,24 +153,40 @@ void step_palette_fade(Sim& g) {
         return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b;
     };
     const u8 step = pl.palette_fade_step;
-    unsigned bp = 0;
-    for (unsigned k = 0; k < 0x30; ++k) {
+    // Component k after `st` steps of this fade (st = 0: the fade's source palette).
+    auto value = [&](unsigned k, u8 st, bool& moving) {
         const u8 src = component(in ? dark : level, k);
         const u8 tgt = component(in ? level : dark, k);
-        const u8 dl = step;
-        u8 dh = step;
+        const u8 dl = st;
+        u8 dh = st;
         u8 al = b8(src - tgt);
         if (al & 0x80) {
             al = neg8(al);
             dh = neg8(dh);
         }
-        u8 out;
         if (al > dl) {
-            out = b8(src - dh);
-            ++bp;
-        } else {
-            out = tgt;
+            moving = true;
+            return b8(src - dh);
         }
+        return tgt;
+    };
+    // Presentation: this step continues the fade when the DAC held the previous step's state
+    // (the state before the first step is the fade's source palette). A fade requested while the
+    // DAC holds something else (the level palette under a fade-in's dark source) starts with a
+    // jump, which is a cut.
+    for (unsigned k = 0; k < 0x30; ++k) {
+        bool unused = false;
+        const assets::Rgb6& d = s.video.dac[k / 3];
+        if ((k % 3 == 0 ? d.r : k % 3 == 1 ? d.g : d.b) != value(k, b8(step - 1), unused)) {
+            g.out.palette_cut = true;
+            break;
+        }
+    }
+    unsigned bp = 0;
+    for (unsigned k = 0; k < 0x30; ++k) {
+        bool moving = false;
+        const u8 out = value(k, step, moving);
+        if (moving) ++bp;
         assets::Rgb6& d = s.video.dac[k / 3];
         if (k % 3 == 0) d.r = out;
         else if (k % 3 == 1) d.g = out;

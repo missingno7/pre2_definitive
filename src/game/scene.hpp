@@ -51,6 +51,7 @@
 
 #include "assets/types.hpp"
 #include "core/int.hpp"
+#include "core/logical_time.hpp"
 #include "game/scene_screens.hpp"
 
 namespace pre2 {
@@ -477,6 +478,28 @@ struct Transition {
 
 enum class SceneKind : u8 { None, Gameplay, Screen };
 
+// How the DAC reached Scene::palette from the palette of the scene before it (presentation only;
+// nothing in the simulation reads it; set by Game::collect_scene from StepOutput::palette_cut,
+// which the DAC writers of the simulation raise for instantaneous writes). Fade: only steps of a
+// fade that continues the earlier state (the presenter may blend between the two palettes over
+// the time between the publications, entry by entry); Cut: anything else (mode set, palette
+// load, a fade's first step when the DAC did not hold the state it steps away from, fades
+// disabled by the original's option). Meaningless when the two palettes are equal.
+enum class PaletteChange : u8 { Cut = 0, Fade = 1 };
+
+// What a fade in progress will do next, for presenting it continuously (presentation only; set by
+// the simulation's fade routines from the same rules they run, completed with the time by
+// Game::collect_scene; nothing in the simulation reads it). For each palette entry that the
+// fade will still change: the colour it will have at its next change and in how many retraces
+// after the publication that change is published (1 = at the first retrace after it, counted
+// from `first_at`, the time of that retrace; the clock grid is exact). 0 = the entry will not
+// change again.
+struct PaletteAhead {
+    std::array<assets::Rgb6, 256> next{};
+    std::array<u16, 256> retraces{};
+    LogicalTime first_at{};
+};
+
 struct Scene {
     SceneKind kind = SceneKind::None;
     u32 sim_frame = 0;      // MainFrameLoop iterations since start-up (the frame that produced it)
@@ -491,6 +514,8 @@ struct Scene {
     // StepPaletteFade (it runs after the flip: the faded entries belong to the next published
     // scene), front-end fades. Gameplay uses entries 0..15.
     std::array<assets::Rgb6, 256> palette{};
+    PaletteChange palette_change = PaletteChange::Cut;
+    std::shared_ptr<const PaletteAhead> palette_ahead;   // a retrace-paced fade in progress, else null
     Transition transition;
     GameplayScene game;     // kind == Gameplay
     ScreenScene screen;     // kind == Screen

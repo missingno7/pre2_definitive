@@ -9,7 +9,7 @@
 // Time conventions (native-presenter.md "Ownership and clocks"):
 //  - A pushed scene equal to the previous one (scene_compare.hpp same_picture) is a repeat: it
 //    keeps the time of its first push.
-//  - Interpolation and smooth transitions delay the whole presentation by one gameplay frame
+//  - Interpolation, smooth transitions and smooth fades delay the whole presentation by one gameplay frame
 //    (kPresentationDelay), so both endpoints of every interval have been published; nothing is
 //    extrapolated and no unpublished destination is shown.
 //  - With every enhancement off and width 320 the picture is exactly
@@ -44,7 +44,8 @@ struct PresenterSettings {
     bool interpolation = false;       // sprite and camera interpolation between published views
     bool smooth_camera = false;       // implies interpolation; first-order follow, tau below
     double camera_tau = 0.12;         // seconds of logical time, 0..10
-    bool smooth_transitions = false;  // iris, column reveal, staggered wipe, palette fades, map scroll
+    bool smooth_transitions = false;  // iris, column reveal, staggered wipe, map scroll
+    bool smooth_fades = false;        // palette fades blended between the published palette states
     int width = kScreenWidth;         // gameplay output width, even, 320..2048 (presentation only)
     BackdropPolicy backdrop = BackdropPolicy::Black;
     HudLayout hud = HudLayout::Anchored;
@@ -98,6 +99,8 @@ private:
     RenderAssets assets_for(const Scene& scene) const;
     void render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
     void render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
+    // The colours of the picture at `at` while a palette fade moves them (smooth_fades); false: the faithful ones.
+    bool fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const;
 
     PresenterAssets assets_;
     std::vector<Record> history_;   // ring of kPresenterHistory records

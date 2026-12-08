@@ -12,11 +12,11 @@ namespace {
 
 bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
     return a.interpolation == b.interpolation && a.smooth_camera == b.smooth_camera && a.camera_tau == b.camera_tau &&
-           a.smooth_transitions == b.smooth_transitions && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
+           a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
 
 // Whether the picture can change with the rendered time alone (between publications).
-bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_camera || s.smooth_transitions; }
+bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_camera || s.smooth_transitions || s.smooth_fades; }
 
 }  // namespace
 

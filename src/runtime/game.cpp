@@ -104,8 +104,36 @@ void Game::collect_scene() {
     if (out_.scene_serial == scene_seen_) return;
     scene_seen_ = out_.scene_serial;
     if (!options_.collect_scenes) return;
-    if (!scenes_out_.empty() && scenes_out_.back().at == sched_.now) scenes_out_.back().scene = out_.scene;
-    else scenes_out_.push_back(ScenePublication{sched_.now, out_.scene});
+    // How the palette got here: a fade when no instantaneous write happened since the last
+    // collection (the simulation raises palette_cut for those).
+    const PaletteChange moved = out_.palette_cut ? PaletteChange::Cut : PaletteChange::Fade;
+    out_.palette_cut = false;
+    // The fade in progress completed with the time of the retrace its first change comes with.
+    std::shared_ptr<const PaletteAhead> ahead;
+    if (out_.palette_ahead) {
+        auto a = std::make_shared<PaletteAhead>(*out_.palette_ahead);
+        a->first_at = sched_.next_retrace;
+        ahead = std::move(a);
+    }
+    out_.palette_ahead.reset();
+    if (!scenes_out_.empty() && scenes_out_.back().at == sched_.now) {
+        // Several publications of one instant give one entry. Its palette_change must still say
+        // how its palette was reached from the previous entry's: a fade only when each part of
+        // the chain was one (a palette load followed by a fade step in the same instant is a cut).
+        Scene& back = scenes_out_.back().scene;
+        PaletteChange change = moved;
+        if (out_.scene.palette == back.palette) change = back.palette_change;
+        else if (back.palette != prior_palette_ && (back.palette_change != PaletteChange::Fade || moved != PaletteChange::Fade)) change = PaletteChange::Cut;
+        back = out_.scene;
+        back.palette_change = change;
+        back.palette_ahead = ahead;
+    } else {
+        prior_palette_ = newest_palette_;
+        scenes_out_.push_back(ScenePublication{sched_.now, out_.scene});
+        scenes_out_.back().scene.palette_change = moved;
+        scenes_out_.back().scene.palette_ahead = ahead;
+    }
+    newest_palette_ = out_.scene.palette;
 }
 
 void Game::drain_audio() {

@@ -51,6 +51,15 @@ struct StepOutput {
     Scene scene;                       // the newest presentation output
     u64 scene_serial = 0;              // incremented by every publication (publish_gameplay_scene,
                                        // the screens' publish_screen / publish_palette)
+    // Presentation only (nothing in the simulation reads it): the DAC was written instantaneously
+    // since the runtime last took the palette (a mode set, a palette load, the first step of a
+    // fade that did not start from the state it steps away from, fades disabled by the original's
+    // option). Writes that are steps of a fade leave it alone. Game::collect_scene turns it into
+    // Scene::palette_change and clears it.
+    bool palette_cut = false;
+    // Presentation only: what the fade in progress does next (null when none); set by the screens'
+    // publications, taken by Game::collect_scene, which adds the time.
+    std::shared_ptr<const PaletteAhead> palette_ahead;
 };
 
 }  // namespace pre2
