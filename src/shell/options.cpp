@@ -3,6 +3,8 @@
 #include <cstdlib>
 #include <string>
 
+#include "app/settings.hpp"
+
 namespace pre2::shell {
 
 const char* usage() {
@@ -11,19 +13,46 @@ const char* usage() {
            "                       <exe folder>/gamedata, <user data folder>/gamedata)\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
            "  --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle\n"
-           "  --integer            integer scaling\n"
-           "  --linear             linear filtering (default: nearest)\n"
-           "  --no-vsync           do not wait for the display\n"
+           "  --integer            integer scaling (= --integer-scaling on)\n"
+           "  --linear             linear filtering (= --filter linear)\n"
+           "  --no-vsync           do not wait for the display (= --vsync off)\n"
            "  --no-audio           no sound\n"
+           "  --touch              on-screen touch controls; the mouse acts as one finger\n"
+           "  --settings FILE      read and save the settings there (default: settings.json in\n"
+           "                       the user data folder)\n"
+           "  --no-settings-file   use the defaults; read and save no settings file\n"
            "  --frames N           exit after N presented frames\n"
-           "  --level N            testing: start a game at level N (0..15), skipping the start-up\n"
-           "  --expert             testing: with --level, in expert mode\n"
+           "Settings for this run only (saved settings are not changed; booleans take on/off,\n"
+           "true/false or 1/0, and alone mean on):\n"
+           "  --mode faithful|enhanced|widescreen     --aspect 16:9|16:10|21:9|window\n"
+           "  --interpolate [B]    --smooth-camera [B]    --camera-tau SECONDS (0..10]\n"
+           "  --smooth-transitions [B]    --hud anchored|left|centre|right|none\n"
+           "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
+           "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear\n"
+           "  --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
+           "  --pad-south ACTION (also --pad-east, -west, -north, -back, -start, -left-stick,\n"
+           "                     -right-stick, -left-shoulder, -right-shoulder, -left-trigger,\n"
+           "                     -right-trigger); ACTION: none jump down left right fire enter\n"
+           "                     look pause escape restart give_up sound\n"
+           "Testing:\n"
+           "  --level N            start a game at level N (0..15), skipping the start-up\n"
+           "  --expert             with --level, in expert mode\n"
            "  --selftest SECONDS   run the real game for SECONDS of logical time with a scripted\n"
-           "                       key schedule, print statistics, exit 0 on success\n"
+           "                       input schedule (touch input with --touch), print statistics,\n"
+           "                       exit 0 on success\n"
            "  --selftest-shot FILE with --selftest: write the last presented picture (PNG)\n"
+           "  --selftest-window-shot FILE  with --selftest: the whole window, picture and UI\n"
+           "  --selftest-menu overlay|pause  with --selftest: open it at the end, keep it 30\n"
+           "                       frames and check the game stays paused\n"
            "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
            "  --version            print the version\n";
 }
+
+namespace {
+bool is_bool_word(const std::string& s) {
+    return s == "on" || s == "off" || s == "true" || s == "false" || s == "1" || s == "0";
+}
+}  // namespace
 
 Options parse_options(int argc, char** argv) {
     Options o;
@@ -31,17 +60,20 @@ Options parse_options(int argc, char** argv) {
         const std::string a = argv[i];
         const bool has_value = i + 1 < argc;
         if (a == "--platform-selftest") o.platform_selftest = true;
-        else if (a == "--fullscreen") o.fullscreen = true;
-        else if (a == "--integer") o.integer_scaling = true;
-        else if (a == "--linear") o.linear = true;
-        else if (a == "--no-vsync") o.no_vsync = true;
+        else if (a == "--fullscreen") o.settings.emplace_back("fullscreen", "true");
+        else if (a == "--integer") o.settings.emplace_back("integer_scaling", "true");
+        else if (a == "--linear") o.settings.emplace_back("filter", "linear");
+        else if (a == "--no-vsync") o.settings.emplace_back("vsync", "false");
         else if (a == "--no-audio") o.no_audio = true;
         else if (a == "--f11-fire") o.f11_fire = true;
+        else if (a == "--touch") o.touch = true;
+        else if (a == "--no-settings-file") o.no_settings_file = true;
         else if (a == "--expert") o.expert = true;
         else if (a == "--help" || a == "-h") o.help = true;
         else if (a == "--version") o.version = true;
         else if (a == "--frames" && has_value) o.frames = std::atoi(argv[++i]);
         else if (a == "--data" && has_value) o.data = argv[++i];
+        else if (a == "--settings" && has_value) o.settings_file = argv[++i];
         else if (a == "--level" && has_value) {
             o.level = std::atoi(argv[++i]);
             if (o.level < 0 || o.level > 15) {
@@ -55,12 +87,33 @@ Options parse_options(int argc, char** argv) {
                 break;
             }
         } else if (a == "--selftest-shot" && has_value) o.selftest_shot = argv[++i];
-        else {
+        else if (a == "--selftest-window-shot" && has_value) o.selftest_window_shot = argv[++i];
+        else if (a == "--selftest-menu" && has_value) {
+            o.selftest_menu = argv[++i];
+            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause") {
+                o.error = "--selftest-menu: overlay or pause";
+                break;
+            }
+        } else if (app::SettingId id{}; a.size() > 2 && a.compare(0, 2, "--") == 0 && app::find_setting(a.substr(2), id)) {
+            // A setting: booleans may stand alone.
+            app::Settings probe;
+            const bool boolean = app::set_setting(probe, id, "true") && app::set_setting(probe, id, "false");
+            std::string value;
+            if (boolean && !(has_value && is_bool_word(argv[i + 1]))) value = "true";
+            else if (has_value) value = argv[++i];
+            else {
+                o.error = a + " needs a value";
+                break;
+            }
+            o.settings.emplace_back(app::setting_key(id), value);
+        } else {
             o.error = "unknown or incomplete option: " + a;
             break;
         }
     }
     if (o.error.empty() && o.expert && o.level < 0) o.error = "--expert needs --level";
+    if (o.error.empty() && (!o.selftest_window_shot.empty() || !o.selftest_menu.empty()) && o.selftest_seconds <= 0.0)
+        o.error = "--selftest-window-shot and --selftest-menu need --selftest";
     return o;
 }
 

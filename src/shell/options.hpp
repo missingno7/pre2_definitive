@@ -2,23 +2,29 @@
 #pragma once
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace pre2::shell {
 
 struct Options {
     bool platform_selftest = false; // --platform-selftest: headless, ~120 frames, exit code
     int frames = 0;                 // --frames N: leave after N presented frames (0: run until closed)
-    bool fullscreen = false;        // --fullscreen
-    bool integer_scaling = false;   // --integer
-    bool linear = false;            // --linear
-    bool no_vsync = false;          // --no-vsync
     bool no_audio = false;          // --no-audio
     bool f11_fire = false;          // --f11-fire: F11 goes to the game (fire), not fullscreen
+    bool touch = false;             // --touch: on-screen touch controls (the mouse is one finger)
     std::string data;               // --data DIR
+    std::string settings_file;      // --settings FILE: instead of <user data folder>/settings.json
+    bool no_settings_file = false;  // --no-settings-file: defaults, nothing read or written
+    // Settings for this run only (--<key> VALUE, and the older --fullscreen, --integer,
+    // --linear, --no-vsync), in order: key, value.
+    std::vector<std::pair<std::string, std::string>> settings;
     int level = -1;                 // --level N: direct start (testing)
     bool expert = false;            // --expert: with --level
     double selftest_seconds = 0.0;  // --selftest SECONDS: scripted run of the real game
     std::string selftest_shot;      // --selftest-shot FILE: the last presented picture as PNG
+    std::string selftest_window_shot;   // --selftest-window-shot FILE: the window (picture + UI)
+    std::string selftest_menu;      // --selftest-menu overlay|pause: open it at the end
     bool help = false;
     bool version = false;           // --version
     std::string error;              // set when the arguments are not understood

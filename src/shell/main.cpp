@@ -1,9 +1,10 @@
 // Prehistorik 2 Definitive: the program.
 //
-// Finds the game files, starts the platform (window, audio, input) and runs app::GameSession
-// in the main loop of app_loop.hpp: wall-clock time measured here becomes logical time, keys go
-// straight to the game, the newest picture is presented at the display's pace and the game's
-// audio is queued to the device.
+// Finds the game files, reads the settings, starts the platform (window, audio, input) and runs
+// app::GameSession behind app::Host in the main loop of app_loop.hpp: wall-clock time measured
+// here becomes logical time, input goes to the host (the game gets keys; the overlay, the pause
+// dialog and the touch controls the rest), the picture for the current time is presented at the
+// display's pace with the UI layer over it, and the game's audio is queued to the device.
 
 #include <algorithm>
 #include <cstdio>
@@ -15,7 +16,11 @@
 #include <string>
 #include <vector>
 
+#include "app/display_layout.hpp"
 #include "app/game_session.hpp"
+#include "app/host.hpp"
+#include "app/settings.hpp"
+#include "app/touch_controls.hpp"
 #include "assets/error.hpp"
 #include "core/trap.hpp"
 #include "game/scene.hpp"
@@ -132,27 +137,32 @@ DataFolder find_game_data(const shell::Options& o) {
 
 // ---- the scripted self-test --------------------------------------------------------------------
 
-// Keys for --selftest, decided on logical time and on what the game shows: taps Space and
+// Input for --selftest, decided on logical time and on what the game shows. Keys: taps Space and
 // Enter (alternately, once a second) through the start-up screens, the front end and the mode
-// screen; in a live game holds Right and taps Up (jump) and Space (fire) in turn.
+// screen; in a live game holds Right and taps Up (jump) and Space (fire) in turn. Touch (--touch):
+// the same through the on-screen controls: taps in the menus, the stick pushed right and JUMP /
+// BASH taps in a live game.
 class Script {
 public:
-    void step(app::GameSession& s) {
+    explicit Script(bool touch) : touch_(touch) {}
+
+    void step(app::Host& h, int window_w, int window_h) {
+        app::GameSession& s = h.session();
         const double t = s.game().now().seconds();
+        const bool playing = s.game().scene().kind == SceneKind::Gameplay && s.game().state().input_log.demo_playback == 0;
+        if (touch_) return touch_step(h, t, playing, static_cast<float>(window_w), static_cast<float>(window_h));
         if (tap_ != Key::None && t >= release_at_) {
-            s.key(tap_, false);
+            h.key(tap_, false);
             tap_ = Key::None;
         }
-        const Scene& scene = s.game().scene();
-        const bool playing = scene.kind == SceneKind::Gameplay && s.game().state().input_log.demo_playback == 0;
         if (playing != right_) {
-            s.key(Key::Right, playing);
+            h.key(Key::Right, playing);
             right_ = playing;
         }
         if (tap_ == Key::None && t >= next_tap_) {
             if (playing) tap_ = (++count_ % 2) ? Key::Up : Key::Space;
             else tap_ = (++count_ % 2) ? Key::Space : Key::Enter;
-            s.key(tap_, true);
+            h.key(tap_, true);
             release_at_ = t + 0.15;
             next_tap_ = t + (playing ? 0.6 : 1.0);
             ++taps_;
@@ -161,7 +171,55 @@ public:
     unsigned taps() const { return taps_; }
 
 private:
+    static constexpr u64 kStick = 100, kTap = 101;
+
+    void finger(app::Host& h, app::PointerInput::Phase phase, u64 id, float x, float y) {
+        app::PointerInput p;
+        p.phase = phase;
+        p.id = id;
+        p.x = x;
+        p.y = y;
+        h.pointer(p);
+    }
+    void touch_step(app::Host& h, double t, bool playing, float w, float hgt) {
+        using Phase = app::PointerInput::Phase;
+        const app::TouchLayout l = app::touch_layout(w, hgt);
+        if (tap_down_ && t >= release_at_) {
+            finger(h, Phase::Up, kTap, tap_x_, tap_y_);
+            tap_down_ = false;
+        }
+        // The stick: planted at the left and pushed right while a live game runs.
+        if (playing != right_) {
+            const float x = 0.2f * w, y = 0.7f * hgt;
+            if (playing) {
+                finger(h, Phase::Down, kStick, x, y);
+                finger(h, Phase::Move, kStick, x + l.stick_radius, y);
+            } else {
+                finger(h, Phase::Up, kStick, x + l.stick_radius, y);
+            }
+            right_ = playing;
+        }
+        if (!tap_down_ && t >= next_tap_) {
+            if (playing) {
+                const bool jump = ++count_ % 2;
+                tap_x_ = jump ? l.jump_x : l.bash_x;
+                tap_y_ = jump ? l.jump_y : l.bash_y;
+            } else {
+                tap_x_ = 0.6f * w;
+                tap_y_ = 0.5f * hgt;
+            }
+            finger(h, Phase::Down, kTap, tap_x_, tap_y_);
+            tap_down_ = true;
+            release_at_ = t + 0.15;
+            next_tap_ = t + (playing ? 0.6 : 1.0);
+            ++taps_;
+        }
+    }
+
+    bool touch_ = false;
     Key tap_ = Key::None;
+    bool tap_down_ = false;
+    float tap_x_ = 0, tap_y_ = 0;
     double release_at_ = 0.0, next_tap_ = 1.0;
     bool right_ = false;
     unsigned count_ = 0, taps_ = 0;
@@ -176,7 +234,108 @@ const char* scene_name(const Scene& s) {
     return "?";
 }
 
+// The window as the player sees it: the picture letterboxed as present() places it, the UI
+// layer stretched over it. For --selftest-window-shot.
+std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, bool integer_scaling) {
+    std::vector<u32> out(static_cast<std::size_t>(ww) * static_cast<std::size_t>(wh), 0xFF000000u);
+    const platform::PixelRect r = platform::fit_frame(ww, wh, f.width, f.height, f.pixel_aspect, integer_scaling);
+    for (int y = 0; y < r.h; ++y) {
+        const int sy = y * f.height / r.h;
+        for (int x = 0; x < r.w; ++x) {
+            const int sx = x * f.width / r.w;
+            out[static_cast<std::size_t>(r.y + y) * static_cast<std::size_t>(ww) + static_cast<std::size_t>(r.x + x)] =
+                f.xrgb[static_cast<std::size_t>(sy) * static_cast<std::size_t>(f.width) + static_cast<std::size_t>(sx)];
+        }
+    }
+    if (ui.width <= 0) return out;
+    for (int y = 0; y < wh; ++y) {
+        const int sy = y * ui.height / wh;
+        for (int x = 0; x < ww; ++x) {
+            const u32 c = ui.argb[static_cast<std::size_t>(sy) * static_cast<std::size_t>(ui.width) + static_cast<std::size_t>(x * ui.width / ww)];
+            const u32 a = c >> 24;
+            if (a == 0) continue;
+            u32& d = out[static_cast<std::size_t>(y) * static_cast<std::size_t>(ww) + static_cast<std::size_t>(x)];
+            const auto mix = [&](int sh) { return ((((c >> sh) & 0xFF) * a + ((d >> sh) & 0xFF) * (255 - a)) / 255) << sh; };
+            d = 0xFF000000u | mix(16) | mix(8) | mix(0);
+        }
+    }
+    return out;
+}
+
+platform::PadButton pad_button(app::PadSlot slot) {
+    switch (slot) {
+        case app::PadSlot::South: return platform::PadButton::South;
+        case app::PadSlot::East: return platform::PadButton::East;
+        case app::PadSlot::West: return platform::PadButton::West;
+        case app::PadSlot::North: return platform::PadButton::North;
+        case app::PadSlot::Back: return platform::PadButton::Back;
+        case app::PadSlot::Start: return platform::PadButton::Start;
+        case app::PadSlot::LeftStick: return platform::PadButton::LeftStick;
+        case app::PadSlot::RightStick: return platform::PadButton::RightStick;
+        case app::PadSlot::LeftShoulder: return platform::PadButton::LeftShoulder;
+        case app::PadSlot::RightShoulder: return platform::PadButton::RightShoulder;
+        case app::PadSlot::LeftTrigger: return platform::PadButton::LeftTrigger;
+        case app::PadSlot::RightTrigger: return platform::PadButton::RightTrigger;
+        case app::PadSlot::Count: break;
+    }
+    return platform::PadButton::Count;
+}
+
+app::PadInput pad_input(const platform::PadEvent& e) {
+    if (e.is_direction) {
+        switch (e.direction) {
+            case platform::PadDirection::Up: return app::PadInput::Up;
+            case platform::PadDirection::Down: return app::PadInput::Down;
+            case platform::PadDirection::Left: return app::PadInput::Left;
+            case platform::PadDirection::Right: return app::PadInput::Right;
+        }
+    }
+    switch (e.button) {
+        case platform::PadButton::South: return app::PadInput::South;
+        case platform::PadButton::East: return app::PadInput::East;
+        case platform::PadButton::West: return app::PadInput::West;
+        case platform::PadButton::North: return app::PadInput::North;
+        case platform::PadButton::Back: return app::PadInput::Back;
+        case platform::PadButton::Guide: return app::PadInput::Guide;
+        case platform::PadButton::Start: return app::PadInput::Start;
+        case platform::PadButton::LeftShoulder: return app::PadInput::LeftShoulder;
+        case platform::PadButton::RightShoulder: return app::PadInput::RightShoulder;
+        default: return app::PadInput::Other;
+    }
+}
+
+// The settings that live in the platform: window, display, audio gain, the pad mapping.
+void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId id) {
+    using app::SettingId;
+    switch (id) {
+        case SettingId::Fullscreen: p.set_fullscreen(s.fullscreen); return;
+        case SettingId::WindowScale: {
+            int w = 0, h = 0;
+            app::window_size_for(s, w, h);
+            p.set_window_size(w, h);
+            return;
+        }
+        case SettingId::Vsync: p.set_vsync(s.vsync); return;
+        case SettingId::IntegerScaling: p.set_integer_scaling(s.integer_scaling); return;
+        case SettingId::Filter: p.set_filter(s.filter == app::Filter::Linear ? platform::Filter::Linear : platform::Filter::Nearest); return;
+        case SettingId::Volume:
+        case SettingId::Mute: p.audio().set_gain(s.mute ? 0.0f : static_cast<float>(s.volume) / 100.0f); return;
+        default: break;
+    }
+    const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
+    if (slot < app::kPadSlots) {
+        const auto ps = static_cast<app::PadSlot>(slot);
+        p.mapping()[pad_button(ps)] = app::pad_action_key(s.pad_at(ps));
+    }
+}
+
 // ---- the program --------------------------------------------------------------------------------
+
+#if defined(__ANDROID__)
+constexpr bool kTouchDevice = true;
+#else
+constexpr bool kTouchDevice = false;
+#endif
 
 int run_program(const shell::Options& o, const platform::AppLog& log) {
     const DataFolder data = find_game_data(o);
@@ -190,14 +349,32 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         return kExitGameData;
     }
 
+    // Settings: defaults < file < command line (the command line is never saved).
+    std::filesystem::path settings_path;
+    if (!o.no_settings_file) {
+        if (!o.settings_file.empty()) settings_path = o.settings_file;
+        else if (const std::filesystem::path pref = platform::pref_path(); !pref.empty()) settings_path = pref / "settings.json";
+    }
+    app::SettingsStore store(settings_path, app::default_settings(kTouchDevice));
+    if (!o.no_settings_file) store.load();
+    for (const std::string& w : store.warnings()) std::fprintf(stderr, "%s\n", w.c_str());
+    for (const auto& [key, value] : o.settings) {
+        std::string error;
+        if (!store.override_setting(key, value, error)) {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return kExitUsage;
+        }
+    }
+    if (!settings_path.empty()) std::printf("settings: %s\n", settings_path.string().c_str());
+    const app::Settings& s0 = store.active();
+
     platform::PlatformConfig cfg;
     cfg.title = "Prehistorik 2";
-    cfg.window_width = 960;
-    cfg.window_height = 720;   // 4:3
-    cfg.fullscreen = o.fullscreen;
-    cfg.integer_scaling = o.integer_scaling;
-    cfg.filter = o.linear ? platform::Filter::Linear : platform::Filter::Nearest;
-    cfg.vsync = !o.no_vsync;
+    app::window_size_for(s0, cfg.window_width, cfg.window_height);
+    cfg.fullscreen = s0.fullscreen;
+    cfg.integer_scaling = s0.integer_scaling;
+    cfg.filter = s0.filter == app::Filter::Linear ? platform::Filter::Linear : platform::Filter::Nearest;
+    cfg.vsync = s0.vsync;
     cfg.audio = !o.no_audio;
     cfg.f11_fullscreen = !o.f11_fire;
 
@@ -227,29 +404,119 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     std::printf("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
     if (p->audio().available()) std::printf(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);
     std::printf("\n");
+    for (std::size_t i = 0; i < app::kSettingCount; ++i) {
+        const auto id = static_cast<app::SettingId>(i);
+        if (id != app::SettingId::Fullscreen && id != app::SettingId::WindowScale) apply_setting(*p, s0, id);
+    }
+
+    app::HostOptions ho;
+    ho.touch = kTouchDevice || o.touch;
+    ho.windowed = !kTouchDevice;
+    ho.audio_available = p->audio().available();
+    ho.vsync_supported = !s0.vsync || p->vsync_active();
+    app::Host host(*session, store, ho);
+    {
+        int w = 0, h = 0;
+        p->window_size(w, h);
+        host.set_window(w, h);
+    }
 
     const bool selftest = o.selftest_seconds > 0.0;
     const LogicalDuration selftest_end = LogicalDuration::from_ns(static_cast<i64>(o.selftest_seconds * 1e9));
-    Script script;
+    Script script(ho.touch);
     std::vector<float> audio_buf;
     // Queue depth (frames, before each push) per 10 s window of logical time, for the report.
     struct Window { std::size_t min = ~std::size_t{0}, max = 0; u64 underruns = 0; int trim_min = 0, trim_max = 0; };
     std::vector<Window> windows;
     platform::VideoFrame last_presented;
+    platform::UiLayer last_ui;
+    bool audio_paused = false;
+    bool mouse_down = false;
+    constexpr u64 kMouseFinger = ~u64{0};
+    // --selftest-menu: frames shown with the menu open, and the game time when it opened.
+    int menu_frames = -1;
+    LogicalTime menu_opened_at{};
+    bool menu_time_kept = true;
 
     shell::LoopHooks hooks;
-    hooks.key = [&](const KeyEvent& k) { session->key(k.key, k.down); };
+    hooks.key = [&](const KeyEvent& k) { host.key(k.key, k.down); };
+    hooks.pad = [&](const platform::PadEvent& e) { host.pad(pad_input(e), e.down); };
+    hooks.back = [&] { host.back(); };
+    hooks.pointer = [&](const platform::PointerEvent& e) {
+        int w = 0, h = 0;
+        p->window_size(w, h);
+        app::PointerInput in;
+        in.x = e.x * static_cast<float>(w);
+        in.y = e.y * static_cast<float>(h);
+        if (e.device == platform::PointerEvent::Device::Finger) {
+            in.id = e.id;
+            in.phase = e.phase == platform::PointerEvent::Phase::Down   ? app::PointerInput::Phase::Down
+                       : e.phase == platform::PointerEvent::Phase::Move ? app::PointerInput::Phase::Move
+                       : e.phase == platform::PointerEvent::Phase::Up   ? app::PointerInput::Phase::Up
+                                                                        : app::PointerInput::Phase::Cancel;
+        } else {
+            // The left mouse button is one finger.
+            in.id = kMouseFinger;
+            if (e.phase == platform::PointerEvent::Phase::Move) {
+                if (!mouse_down) return;
+                in.phase = app::PointerInput::Phase::Move;
+            } else {
+                if (e.id != 1) return;
+                mouse_down = e.phase == platform::PointerEvent::Phase::Down;
+                in.phase = mouse_down ? app::PointerInput::Phase::Down : app::PointerInput::Phase::Up;
+            }
+        }
+        host.pointer(in);
+    };
+    hooks.window = [&](const platform::WindowEvent& w) {
+        switch (w.kind) {
+            case platform::WindowEvent::Kind::Resized: host.set_window(w.width, w.height); break;
+            case platform::WindowEvent::Kind::FullscreenChanged: host.note_fullscreen(w.fullscreen); break;
+            case platform::WindowEvent::Kind::FocusLost:
+            case platform::WindowEvent::Kind::Suspended: host.focus_lost(); break;
+            default: break;
+        }
+    };
+    hooks.after_input = [&] {
+        for (const app::SettingId id : host.take_changes()) apply_setting(*p, store.active(), id);
+        p->set_pad_keys(!host.paused());
+        if (host.paused() != audio_paused) {
+            audio_paused = host.paused();
+            p->audio().pause(audio_paused);
+        }
+    };
+    hooks.frame_cap = [&] { return store.active().frame_cap; };
     hooks.advance = [&](LogicalDuration dt) {
-        if (selftest) script.step(*session);
-        session->advance(dt);
+        if (selftest && !host.paused()) {
+            int w = 0, h = 0;
+            p->window_size(w, h);
+            script.step(host, w, h);
+        }
+        host.advance(dt);
+        if (selftest && !o.selftest_menu.empty()) {
+            if (menu_frames < 0 && session->game().now() >= selftest_end) {
+                if (o.selftest_menu == "overlay") host.open_overlay();
+                else host.open_pause();
+                menu_frames = 0;
+                menu_opened_at = session->game().now();
+            } else if (menu_frames >= 0) {
+                ++menu_frames;
+                if (session->game().now() != menu_opened_at) menu_time_kept = false;
+            }
+        }
     };
     hooks.frame = [&] {
-        const app::FrameView& f = session->frame();
+        const app::FrameView& f = host.frame();
         last_presented = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect};
         return last_presented;
     };
+    hooks.ui = [&] {
+        const app::UiLayer u = host.ui();
+        last_ui = platform::UiLayer{u.width, u.height, u.argb, u.version};
+        return last_ui;
+    };
     hooks.fill_audio = [&](platform::AudioOutput& a) {
-        if (!a.available()) return;
+        if (!a.available() || host.paused()) return;
         const std::size_t queued = a.queued_frames();
         const u64 underruns_before = session->audio() ? session->audio()->stats().underruns : 0;
         bool clear = false;
@@ -271,8 +538,10 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         }
     };
     hooks.done = [&] {
-        if (session->quit_requested()) return true;
-        return selftest && session->game().now() >= selftest_end;
+        if (host.quit_requested()) return true;
+        if (!selftest) return false;
+        if (!o.selftest_menu.empty()) return menu_frames >= 30;
+        return session->game().now() >= selftest_end;
     };
 
     const i64 wall0 = p->now_ns();
@@ -292,9 +561,17 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     if (selftest) {
         std::printf("selftest: %.3f s logical in %.3f s wall, %u frames presented (%.1f/s), vsync %s\n",
                     session->game().now().seconds(), wall, r.frames, r.frames / (wall > 0 ? wall : 1.0), p->vsync_active() ? "on" : "off");
-        std::printf("selftest: %llu steps (%llu clamped to 100 ms), %llu scenes rendered, %llu new pictures, %u scripted taps\n",
+        std::printf("selftest: %llu steps (%llu clamped to 100 ms), %llu scenes pushed, %llu pictures rendered, %llu new pictures, "
+                    "%u scripted %s\n",
                     static_cast<unsigned long long>(st.steps), static_cast<unsigned long long>(st.clamped),
-                    static_cast<unsigned long long>(st.renders), static_cast<unsigned long long>(st.images), script.taps());
+                    static_cast<unsigned long long>(st.pushes), static_cast<unsigned long long>(st.renders),
+                    static_cast<unsigned long long>(st.images), script.taps(), ho.touch ? "touch taps" : "key taps");
+        const app::Settings& sa = store.active();
+        const render::PresenterSettings& ps = session->presentation();
+        std::printf("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, smooth camera %s, smooth transitions %s\n",
+                    app::setting_text(sa, app::SettingId::Mode).c_str(), last_presented.width, last_presented.height,
+                    last_presented.pixel_aspect, ps.interpolation ? "on" : "off", ps.smooth_camera ? "on" : "off",
+                    ps.smooth_transitions ? "on" : "off");
         std::printf("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),
                     static_cast<double>(st.audio_blocks) * kAudioBlock.seconds());
         if (const app::AudioPipe* pipe = session->audio()) {
@@ -323,7 +600,12 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         std::printf("selftest: final scene %s, level %u, expert %u, lives %u, score %lu (ScoreHigh:ScoreLow %04X:%04X), demo %u, quit %s\n",
                     scene_name(session->game().scene()), gs.game.current_level, gs.game.expert_mode, gs.game.lives,
                     static_cast<unsigned long>((static_cast<u32>(gs.game.score_high) << 16) | gs.game.score_low), gs.game.score_high,
-                    gs.game.score_low, gs.input_log.demo_playback, session->quit_requested() ? "yes" : "no");
+                    gs.game.score_low, gs.input_log.demo_playback, host.quit_requested() ? "yes" : "no");
+        if (!o.selftest_menu.empty()) {
+            std::printf("selftest: %s open for %d frames, game time %s (%.4f s)\n", o.selftest_menu.c_str(), menu_frames,
+                        menu_time_kept ? "frozen" : "MOVED", session->game().now().seconds());
+            if (!menu_time_kept || menu_frames < 30) return kExitError;
+        }
         if (!o.selftest_shot.empty()) {
             if (last_presented.width == 0 || !shell::write_png(o.selftest_shot, last_presented.width, last_presented.height, last_presented.xrgb)) {
                 std::fprintf(stderr, "selftest: cannot write %s\n", o.selftest_shot.c_str());
@@ -331,6 +613,19 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             }
             std::printf("selftest: wrote %s (%dx%d, pixel aspect %.4f)\n", o.selftest_shot.c_str(), last_presented.width,
                         last_presented.height, last_presented.pixel_aspect);
+        }
+        if (!o.selftest_window_shot.empty()) {
+            int ww = 0, wh = 0;
+            p->window_size(ww, wh);
+            const std::vector<u32> shot = last_presented.width > 0 && ww > 0
+                                              ? compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling)
+                                              : std::vector<u32>{};
+            if (shot.empty() || !shell::write_png(o.selftest_window_shot, ww, wh, shot)) {
+                std::fprintf(stderr, "selftest: cannot write %s\n", o.selftest_window_shot.c_str());
+                return kExitError;
+            }
+            std::printf("selftest: wrote %s (window %dx%d, UI layer %dx%d)\n", o.selftest_window_shot.c_str(), ww, wh, last_ui.width,
+                        last_ui.height);
         }
     } else {
         std::printf("done: %u frames presented in %.1f s, %.1f s of game time, vsync %s\n", r.frames, wall,

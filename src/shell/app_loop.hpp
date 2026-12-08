@@ -18,9 +18,14 @@ struct LoopHooks {
     std::function<void(const KeyEvent&)> key;                       // input, in arrival order
     std::function<void(LogicalDuration)> advance;                   // run the game for dt
     std::function<platform::VideoFrame()> frame;                    // the newest picture
+    std::function<platform::UiLayer()> ui;                          // optional: drawn over it (width 0: none)
     std::function<void(platform::AudioOutput&)> fill_audio;         // keep the queue topped up
     std::function<void(const platform::WindowEvent&)> window;       // optional
     std::function<void(const platform::PointerEvent&)> pointer;     // optional (touch hook)
+    std::function<void(const platform::PadEvent&)> pad;             // optional (menus)
+    std::function<void()> back;                                     // optional (Android Back)
+    std::function<void()> after_input;                              // optional: once per iteration
+    std::function<int()> frame_cap;                                 // optional: presents per second, 0 = none
     std::function<bool()> done;                                     // optional: leave the loop
 };
 

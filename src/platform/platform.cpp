@@ -42,6 +42,8 @@ void teardown(Platform::Impl& s) {
         if (pad.handle != nullptr) SDL_CloseGamepad(pad.handle);
         pad = {};
     }
+    if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
+    s.ui_texture = nullptr;
     if (s.texture != nullptr) SDL_DestroyTexture(s.texture);
     if (s.renderer != nullptr) SDL_DestroyRenderer(s.renderer);
     if (s.window != nullptr) SDL_DestroyWindow(s.window);
@@ -67,6 +69,8 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
     // mouse events from touches would act a second time.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    // Android Back arrives as a key (the pause dialog) instead of ending the activity.
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     // Keep the pad working while the window is not focused? No: focus loss releases keys.
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) fail("SDL_Init(video)");
@@ -160,6 +164,30 @@ void Platform::set_filter(Filter f) {
 }
 
 void Platform::set_title(const std::string& title) { SDL_SetWindowTitle(impl_->window, title.c_str()); }
+
+void Platform::set_vsync(bool on) {
+    Impl& s = *impl_;
+    if (s.renderer == nullptr) return;
+    bool active = SDL_SetRenderVSync(s.renderer, on ? 1 : 0) && on;
+    if (!active) SDL_ClearError();
+    const char* driver = SDL_GetCurrentVideoDriver();
+    if (driver != nullptr && (SDL_strcmp(driver, "dummy") == 0 || SDL_strcmp(driver, "offscreen") == 0)) active = false;
+    s.vsync_active = active;
+    s.cfg.vsync = on;
+}
+
+void Platform::set_window_size(int width, int height) {
+    Impl& s = *impl_;
+    if (s.window == nullptr || s.fullscreen || width <= 0 || height <= 0) return;
+    // The size is asked in pixels; SDL sizes windows in its own units (points on high density
+    // displays).
+    const float density = SDL_GetWindowPixelDensity(s.window);
+    const float k = density > 0 ? density : 1.0f;
+    SDL_RestoreWindow(s.window);
+    if (!SDL_SetWindowSize(s.window, static_cast<int>(width / k), static_cast<int>(height / k))) SDL_ClearError();
+}
+
+void Platform::set_pad_keys(bool on) { impl_->pad_keys = on; }
 
 void Platform::window_size(int& width, int& height) const {
     width = height = 0;

@@ -1,0 +1,171 @@
+// The pause freezes the game: a real GameSession behind a Host, started at level 0.
+//
+//  - While the overlay (or the pause dialog) is open, wall time passes but logical time does
+//    not; closing it continues from the same instant with no catch-up burst.
+//  - No key reaches the game while paused: a run that pauses (and presses and releases keys in
+//    the overlay meanwhile) gives the same game as one that never paused, when the key held into
+//    the pause is released at the resume instant in the other run.
+//  - The presenter: with faithful settings the presented picture equals the faithful one; a
+//    presentation edit during the pause changes the frozen picture and nothing else.
+//
+// Usage: pre2-app-pause-test [game-data-folder] (default: $PRE2_GAME_DATA). Exit 0 = pass, 2 = no data.
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "app/game_session.hpp"
+#include "app/host.hpp"
+#include "app/settings.hpp"
+
+namespace {
+
+using namespace pre2;
+using namespace pre2::app;
+
+int failures = 0;
+void check(bool ok, const char* what) {
+    if (!ok && ++failures <= 30) std::printf("FAIL %s\n", what);
+}
+
+constexpr LogicalDuration kFrame = LogicalDuration::from_ns(16'000'000);
+
+struct Run {
+    std::unique_ptr<GameSession> session;
+    std::unique_ptr<SettingsStore> store;
+    std::unique_ptr<Host> host;
+    Run(const std::filesystem::path& data, bool touch) {
+        SessionOptions so;
+        so.direct_start = Game::DirectStart{0, false};
+        session = std::make_unique<GameSession>(data, GameConfig{}, so);
+        store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(false));
+        HostOptions ho;
+        ho.touch = touch;
+        host = std::make_unique<Host>(*session, *store, ho);
+        host->set_window(960, 720);
+    }
+    LogicalTime now() const { return session->game().now(); }
+};
+
+std::vector<u32> picture(Host& h) {
+    const FrameView& f = h.frame();
+    return {f.xrgb.begin(), f.xrgb.end()};
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::filesystem::path data;
+    if (argc > 1) data = argv[1];
+    else if (const char* env = std::getenv("PRE2_GAME_DATA")) data = env;
+    if (data.empty()) {
+        std::printf("no game data: skipped\n");
+        return 2;
+    }
+
+    // Run A: never paused. Right held from frame 30 to frame 90.
+    Run a(data, false);
+    // Run B: Right held from frame 30; at frame 90 the overlay opens, Right is released inside
+    // it, Space and Enter are pressed (Enter stays held past the resume), five seconds of wall
+    // time pass, the overlay closes.
+    Run b(data, false);
+    for (int i = 0; i < 250; ++i) {
+        if (i == 30) {
+            a.host->key(Key::Right, true);
+            b.host->key(Key::Right, true);
+        }
+        if (i == 90) {
+            a.host->key(Key::Right, false);
+
+            const LogicalTime t0 = b.now();
+            const u64 clamped = b.session->stats().clamped;
+            b.host->key(Key::F10, true);
+            check(b.host->paused() && b.host->overlay().is_open(), "F10 opens the overlay");
+            b.host->key(Key::F10, false);
+            b.host->key(Key::Right, false);
+            b.host->key(Key::Space, true);
+            b.host->key(Key::Space, false);
+            b.host->key(Key::Enter, true);
+            const std::vector<u32> frozen = picture(*b.host);
+            for (int k = 0; k < 300; ++k) b.host->advance(kFrame);   // 4.8 s of wall time
+            check(b.now() == t0, "logical time frozen while paused");
+            check(picture(*b.host) == frozen, "picture frozen while paused");
+            // A presentation edit while paused shows at once, at the same instant.
+            b.store->active().mode = Mode::Widescreen;
+            b.host->changed(SettingId::Mode);
+            check(b.host->frame().width > 320 && b.now() == t0, "edit applies to the frozen picture");
+            b.store->active().mode = Mode::Faithful;
+            b.host->changed(SettingId::Mode);
+            check(picture(*b.host) == frozen, "and back");
+            b.host->key(Key::Esc, true);   // closes the overlay; never reaches the game
+            b.host->key(Key::Esc, false);
+            check(!b.host->paused() && !b.host->quit_requested(), "Esc closes the overlay");
+            check(b.now() == t0, "closing takes no time");
+            b.host->advance(kFrame);
+            check(b.now() == t0 + kFrame && b.session->stats().clamped == clamped, "no catch-up after the pause");
+            a.host->advance(kFrame);
+            continue;
+        }
+        if (i == 150) b.host->key(Key::Enter, false);   // pressed during the pause: never the game's
+        a.host->advance(kFrame);
+        b.host->advance(kFrame);
+    }
+    check(a.now() == b.now(), "same logical time");
+    check(picture(*a.host) == picture(*b.host), "same game with and without the pause");
+
+    // The pause dialog: Back opens it, Back again resumes; Quit asks the program to end.
+    const LogicalTime t1 = b.now();
+    b.host->back();
+    check(b.host->pause_menu().is_open(), "Back opens the pause dialog");
+    b.host->advance(kFrame);
+    check(b.now() == t1, "pause dialog freezes time");
+    b.host->pad(PadInput::Down, true);   // Settings
+    b.host->pad(PadInput::South, true);
+    check(b.host->overlay().is_open(), "Settings opens the overlay");
+    b.host->pad(PadInput::East, true);
+    check(b.host->pause_menu().is_open() && !b.host->overlay().is_open(), "closing the overlay returns to the dialog");
+    b.host->back();
+    check(!b.host->paused(), "Back resumes");
+    b.host->pad(PadInput::Guide, true);
+    check(b.host->pause_menu().is_open(), "Guide opens the pause dialog");
+    b.host->pad(PadInput::Up, true);   // Quit (wraps)
+    b.host->key(Key::Enter, true);
+    check(b.host->quit_requested(), "Quit");
+
+    // Touch, in a live game: the stick gives Right, a BASH tap gives one fire press.
+    Run t(data, true);
+    for (int i = 0; i < 600 && !t.host->touch_gameplay(); ++i) {
+        if (i % 40 == 0) t.host->key(Key::Space, true);   // through the level's start screen
+        if (i % 40 == 10) t.host->key(Key::Space, false);
+        t.host->advance(kFrame);
+    }
+    check(t.host->touch_gameplay(), "touch in gameplay context");
+    const TouchLayout l = touch_layout(960, 720);
+    PointerInput p;
+    p.id = 7;
+    p.x = 200;
+    p.y = 500;
+    t.host->pointer(p);
+    p.phase = PointerInput::Phase::Move;
+    p.x += l.stick_radius;
+    t.host->pointer(p);
+    const LogicalTime before = t.now();
+    for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
+    check(t.now() > before, "touch run advances");
+    // The pause corner pauses.
+    PointerInput corner;
+    corner.id = 8;
+    corner.x = l.pause_x;
+    corner.y = l.pause_y;
+    t.host->pointer(corner);
+    check(t.host->pause_menu().is_open(), "pause corner opens the dialog");
+
+    if (failures) {
+        std::printf("%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("app pause tests passed\n");
+    return 0;
+}

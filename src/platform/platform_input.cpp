@@ -241,6 +241,17 @@ void Platform::Impl::close_pad(SDL_JoystickID id) {
 void Platform::Impl::pad_control(int slot, int control, bool down) {
     if (slot < 0 || slot >= kMaxPads) return;
     const int src = pad_source(slot, control);
+    if (sink != nullptr) {
+        PadEvent ev;
+        ev.down = down;
+        if (control < kButtonBase) {
+            ev.is_direction = true;
+            ev.direction = static_cast<PadDirection>(control % 4);   // up, down, left, right
+        } else {
+            ev.button = static_cast<PadButton>(control - kButtonBase);
+        }
+        sink->pads.push_back(ev);
+    }
     if (!down) {
         release(src);
         return;
@@ -261,7 +272,7 @@ void Platform::Impl::pad_control(int slot, int control, bool down) {
             }
             break;
     }
-    press(src, key);
+    if (pad_keys) press(src, key);
 }
 
 void Platform::Impl::pad_button(int slot, SDL_GamepadButton b, bool down) {
@@ -333,6 +344,10 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+            if (e.key.scancode == SDL_SCANCODE_AC_BACK) {
+                if (e.key.down && !e.key.repeat) sink->back = true;
+                break;
+            }
             handle_key(e.key);
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
@@ -386,6 +401,11 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             if (texture != nullptr) {
                 SDL_DestroyTexture(texture);
                 texture = nullptr;
+            }
+            if (ui_texture != nullptr) {
+                SDL_DestroyTexture(ui_texture);
+                ui_texture = nullptr;
+                ui_w = ui_h = 0;
             }
             push_window(WindowEvent::Kind::GraphicsReset);
             break;
@@ -533,6 +553,56 @@ bool Platform::self_test_input(std::string& why) {
     if (!same) {
         why = "gamepad: got ";
         why += describe(ev.keys);
+        return false;
+    }
+    // Menus read the pad itself: with pad keys off a press gives a PadEvent and no key.
+    s.sink = &ev;
+    ev.clear();
+    s.pad_keys = false;
+    s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    s.pad_keys = true;
+    s.sink = nullptr;
+    if (!ev.keys.empty() || ev.pads.size() != 2 || ev.pads[0].button != PadButton::South || !ev.pads[0].down || ev.pads[1].down) {
+        why = "gamepad with pad keys off: got keys " + describe(ev.keys) + "and " + std::to_string(ev.pads.size()) + " pad events";
+        return false;
+    }
+    return self_test_hotplug(why);
+}
+
+// Hot-plug with SDL's virtual gamepad: added -> opened, a button gives its key, removed ->
+// what it held is released.
+bool Platform::self_test_hotplug(std::string& why) {
+    Impl& s = *impl_;
+    if (!s.gamepad_inited) return true;   // no gamepad subsystem here: nothing to plug
+    InputEvents ev;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "pre2 self-test pad";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    if (id == 0) {
+        why = std::string("cannot attach a virtual gamepad: ") + SDL_GetError();
+        return false;
+    }
+    poll(ev);
+    const int slot = s.pad_slot(id);
+    if (slot < 0) {
+        SDL_DetachVirtualJoystick(id);
+        why = "a plugged gamepad was not opened";
+        return false;
+    }
+    SDL_Joystick* joy = SDL_GetGamepadJoystick(s.pads[static_cast<std::size_t>(slot)].handle);
+    SDL_SetJoystickVirtualButton(joy, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    poll(ev);
+    const bool pressed = ev.keys.size() == 1 && ev.keys[0].key == s.pad_map[PadButton::South] && ev.keys[0].down;
+    SDL_DetachVirtualJoystick(id);
+    poll(ev);
+    const bool released = ev.keys.size() == 1 && ev.keys[0].key == s.pad_map[PadButton::South] && !ev.keys[0].down;
+    if (!pressed || !released || s.pad_slot(id) >= 0) {
+        why = std::string("hot-plug: ") + (!pressed ? "button gave no key" : !released ? "unplug did not release" : "pad kept open");
         return false;
     }
     return true;

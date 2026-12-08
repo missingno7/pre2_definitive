@@ -27,6 +27,11 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
         for (const auto& p : events.pointers) {
             if (hooks.pointer) hooks.pointer(p);
         }
+        for (const auto& p : events.pads) {
+            if (hooks.pad) hooks.pad(p);
+        }
+        if (events.back && hooks.back) hooks.back();
+        if (hooks.after_input) hooks.after_input();
         if (events.quit) break;
 
         const i64 dt_ns = std::clamp<i64>(start - last, 0, kMaxStepNs);
@@ -38,14 +43,19 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
             result.advanced = result.advanced + dt;
             if (hooks.fill_audio) hooks.fill_audio(platform.audio());
             if (hooks.frame) {
-                platform.present(hooks.frame());
+                const platform::VideoFrame f = hooks.frame();
+                const platform::UiLayer ui = hooks.ui ? hooks.ui() : platform::UiLayer{};
+                platform.present(f, ui.width > 0 ? &ui : nullptr);
                 ++result.frames;
             }
         }
         if (max_frames != 0 && result.frames >= max_frames) break;
         if (hooks.done && hooks.done()) break;
 
-        const i64 min_iteration = platform.vsync_active() ? kMinIterationVsyncNs : kMinIterationFreeNs;
+        i64 min_iteration = platform.vsync_active() ? kMinIterationVsyncNs : kMinIterationFreeNs;
+        // A frame cap limits presents; without vsync it replaces the default pace.
+        if (const int cap = hooks.frame_cap ? hooks.frame_cap() : 0; cap > 0)
+            min_iteration = std::max<i64>(platform.vsync_active() ? min_iteration : kMinIterationVsyncNs, 1'000'000'000LL / cap);
         const i64 spent = platform.now_ns() - start;
         if (spent < min_iteration) platform.delay_ns(min_iteration - spent);
     }

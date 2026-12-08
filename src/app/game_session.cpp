@@ -4,15 +4,18 @@
 
 #include "game/scene.hpp"
 #include "game/sim.hpp"
-#include "render/faithful.hpp"
 
 namespace pre2::app {
 
 namespace {
 
-bool same_picture(const render::IndexedFrame& a, const render::IndexedFrame& b) {
-    return a.width == b.width && a.height == b.height && a.blank == b.blank && a.palette == b.palette && a.pixels == b.pixels;
+bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
+    return a.interpolation == b.interpolation && a.smooth_camera == b.smooth_camera && a.camera_tau == b.camera_tau &&
+           a.smooth_transitions == b.smooth_transitions && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
+
+// Whether the picture can change with the rendered time alone (between publications).
+bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_camera || s.smooth_transitions; }
 
 }  // namespace
 
@@ -20,9 +23,20 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     : options_(options), source_(data_dir), store_(source_), sprites_(store_.assets().sprites) {
     levels_.reserve(kLevelCount);
     for (unsigned i = 0; i < kLevelCount; ++i) levels_.push_back(store_.load_level(static_cast<int>(i)));
+    render::PresenterAssets pa;
+    pa.game = &store_.assets();
+    pa.levels = levels_;
+    pa.sprites = &sprites_;
+    presenter_ = std::make_unique<render::Presenter>(pa);
     Game::Options game_options;
     game_options.direct_start = options_.direct_start;
+    game_options.collect_scenes = true;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
+    publish();
+    if (stats_.pushes == 0) {   // the picture on screen at start-up, whether or not it was collected
+        presenter_->push(game_->scene(), game_->now());
+        ++stats_.pushes;
+    }
     if (options_.audio_rate > 0) open_audio(options_.audio_rate, options_.audio_channels);
     drain_audio();
 }
@@ -47,7 +61,7 @@ GameSession::~GameSession() = default;
 
 void GameSession::key(Key key, bool down) {
     game_->key_event(key, down);
-    dirty_ = true;
+    publish();   // a key event runs the play flow at once
     drain_audio();
 }
 
@@ -59,15 +73,15 @@ void GameSession::advance(LogicalDuration dt) {
     }
     if (dt <= LogicalDuration{}) return;
     game_->advance(dt);
-    // The scene can only change when the program steps, i.e. after a timer tick, a retrace or
-    // a key event; an advance that crossed none (or only audio blocks) left it as it was.
-    const Scheduler& sc = game_->scheduler();
-    if (sc.turn_serial != seen_turn_ || sc.retrace_count != seen_retrace_) {
-        seen_turn_ = sc.turn_serial;
-        seen_retrace_ = sc.retrace_count;
-        dirty_ = true;
-    }
+    publish();
     drain_audio();
+}
+
+void GameSession::publish() {
+    for (const ScenePublication& p : game_->take_scenes()) {
+        presenter_->push(p.scene, p.at);
+        ++stats_.pushes;
+    }
 }
 
 void GameSession::drain_audio() {
@@ -78,27 +92,30 @@ void GameSession::drain_audio() {
     }
 }
 
+void GameSession::set_presentation(const render::PresenterSettings& settings) { present_ = settings; }
+
 const FrameView& GameSession::frame() {
-    if (!dirty_ && view_.serial != 0) return view_;
-    dirty_ = false;
-    const Scene& scene = game_->scene();
-    render::RenderAssets ra;
-    ra.game = &store_.assets();
-    ra.sprites = &sprites_;
-    ra.level = scene.level < levels_.size() ? &levels_[scene.level] : nullptr;
-    render::render_faithful(scene, ra, frames_[1]);
+    const LogicalTime now = game_->now();
+    if (rendered_ && rendered_pushes_ == stats_.pushes && same_settings(rendered_settings_, present_) &&
+        (rendered_at_ == now || !time_dependent(present_)))
+        return view_;
+    rendered_ = true;
+    rendered_pushes_ = stats_.pushes;
+    rendered_at_ = now;
+    rendered_settings_ = present_;
+    presenter_->render(now, present_, pictures_[1]);
     ++stats_.renders;
-    if (view_.serial != 0 && same_picture(frames_[0], frames_[1])) return view_;
-    std::swap(frames_[0], frames_[1]);
-    const render::IndexedFrame& f = frames_[0];
-    xrgb_.resize(static_cast<std::size_t>(f.width) * static_cast<std::size_t>(f.height));
-    render::to_xrgb(f, xrgb_);
+    const render::RgbFrame& old = pictures_[0];
+    const render::RgbFrame& f = pictures_[1];
+    if (view_.serial != 0 && old.width == f.width && old.height == f.height && old.pixel_aspect == f.pixel_aspect && old.xrgb == f.xrgb)
+        return view_;
+    std::swap(pictures_[0], pictures_[1]);
     ++stats_.images;
-    view_.width = f.width;
-    view_.height = f.height;
-    view_.xrgb = xrgb_;
-    // Every picture is shown 4:3: 320x200 -> 5:6 pixels, 640x480 -> square.
-    view_.pixel_aspect = f.width > 0 ? (4.0 / 3.0) * static_cast<double>(f.height) / static_cast<double>(f.width) : 1.0;
+    const render::RgbFrame& shown = pictures_[0];
+    view_.width = shown.width;
+    view_.height = shown.height;
+    view_.xrgb = shown.xrgb;
+    view_.pixel_aspect = shown.pixel_aspect;
     ++view_.serial;
     return view_;
 }

@@ -44,23 +44,60 @@ pre2 [options]
   --data DIR           the folder with the original game files
   --fullscreen         start fullscreen (Alt+Enter or F11 toggles)
   --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle
-  --integer            integer scaling
-  --linear             linear filtering (default: nearest)
-  --no-vsync           do not wait for the display
+  --integer            integer scaling (= --integer-scaling on)
+  --linear             linear filtering (= --filter linear)
+  --no-vsync           do not wait for the display (= --vsync off)
   --no-audio           no sound
+  --touch              on-screen touch controls; the mouse acts as one finger
+  --settings FILE      read and save the settings there
+  --no-settings-file   use the defaults; read and save no settings file
   --frames N           exit after N presented frames
+  --<setting> VALUE    any setting below, for this run only
   --level N            testing: start a game at level N (0..15), skipping the start-up
   --expert             testing: with --level, in expert mode
-  --selftest SECONDS   run the real game for SECONDS of logical time with a scripted key
-                       schedule, print statistics, exit 0 on success
+  --selftest SECONDS   run the real game for SECONDS of logical time with a scripted input
+                       schedule (touch input with --touch), print statistics, exit 0 on success
   --selftest-shot FILE with --selftest: write the last presented picture (PNG)
+  --selftest-window-shot FILE  with --selftest: the whole window, picture and UI layer
+  --selftest-menu overlay|pause  with --selftest: open it at the end, keep it 30 frames and
+                       check that the game stays paused
   --platform-selftest  headless check of the platform layer; exit code 0 on success
   --version            print the version
   --help, -h           print this list
 ```
 
-(`pre2 --help` prints the authoritative list; `src/shell/options.cpp`.) The window is 4:3
-(960x720 to start) and scales; the game's own picture is 320x200.
+(`pre2 --help` prints the authoritative list; `src/shell/options.cpp`.)
+
+Settings live in `settings.json` in the user data folder and are changed in the game with F10
+(below). Precedence is defaults < file < command line; command-line values apply to that run
+only and are never saved, and the settings overlay saves only the field it changed. Keys the
+program does not know are kept. On the command line a key is written with `-` for `_`
+(`--window-scale 4`); booleans take `on`/`off`, `true`/`false` or `1`/`0` and alone mean on.
+
+| Key | Values | Default |
+|---|---|---|
+| `mode` | `faithful` (the original picture), `enhanced` (320 wide with the enhancements below), `widescreen` (enhanced and wider) | `faithful` (Android: `widescreen`) |
+| `aspect` | widescreen shape: `16:9`, `16:10`, `21:9`, `window` | `16:9` (Android: `window`) |
+| `interpolate`, `smooth_camera`, `smooth_transitions` | Boolean (smooth camera implies interpolation) | off (Android: on) |
+| `camera_tau` | smooth camera lag in seconds, above 0 up to 10 | `0.12` |
+| `hud` | `anchored`, `left`, `centre`, `right`, `none` | `anchored` |
+| `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `black` |
+| `fullscreen` | Boolean | off (Android: on) |
+| `window_scale` | 1..6: window height 200 (240 with `crt`) times this | `3` |
+| `vsync` | Boolean | on |
+| `frame_cap` | presents per second, 0 = no cap | `0` |
+| `integer_scaling` | Boolean | off |
+| `filter` | `nearest`, `linear` | `nearest` |
+| `pixel_aspect` | `crt`: 320x200 shown 4:3 as on the original's display; `square`: 16:10 | `crt` |
+| `volume` | 0..100 | `100` |
+| `mute` | Boolean | off |
+| `pad_south`, `pad_east`, `pad_west`, `pad_north`, `pad_back`, `pad_start`, `pad_left_stick`, `pad_right_stick`, `pad_left_shoulder`, `pad_right_shoulder`, `pad_left_trigger`, `pad_right_trigger` | `none`, `jump`, `down`, `left`, `right`, `fire`, `enter`, `look`, `pause`, `escape`, `restart` (F1), `give_up` (F2), `sound` (F3) | see Keys |
+
+In widescreen mode the picture is `ceil(200 * aspect / pixel shape / 2) * 2` columns (320..2048,
+pixel shape 1 for `square`, 5/6 for `crt`): with `square` pixels 16:9 is 356 wide, 16:10 is 320
+and 21:9 is 468; with `crt` pixels the displayed shape is the same and the picture is wider
+(16:9: 428). Only the presentation widens: the game always plays on its original 320-column
+screen.
 
 ## Keys
 
@@ -77,10 +114,24 @@ The game reads the PC keyboard as the original did; the keys below are from the 
 | Leave | Esc |
 | Main menu | 1, Space or Enter: new game (mode selection); 2: enter a level code |
 | Fullscreen | Alt+Enter, F11 (F11 is left to the game with `--f11-fire`) |
+| Settings overlay | F10 (the game is paused while it is open) |
 
-Gamepads (the defaults, `GamepadMapping` in `src/platform/platform.hpp`): D-pad and left stick
-move; A (south) jumps; B, X and the right trigger fire; Y and the right shoulder look around; the
-left shoulder is Enter; Start pauses; Back leaves. Touch controls are not implemented yet.
+In the settings overlay: Up/Down select a row, Left/Right (or Enter) change it, Tab and
+Shift+Tab (or Page Up/Down) change the tab, Esc or F10 close it; the mouse clicks rows and tabs.
+
+Gamepads (plugged in at any time): D-pad and left stick move; by default A (south) jumps; B, X
+and the right trigger fire; Y and the right shoulder look around; the left shoulder is Enter;
+Start pauses the game; Back leaves. Every button but Guide can be rebound in the overlay's
+Controls tab (the `pad_*` settings). Guide opens the pause dialog (Resume, Settings, Quit); in
+the dialog and the overlay the pad navigates: D-pad or stick, A changes, B closes, the
+shoulders change the tab.
+
+Touch controls (on Android, and with `--touch` on a desktop, where the mouse is one finger): in
+a game, a stick appears where the thumb touches the left half and moves left, right and down
+(up only while BASH is held, so walking up a slope never jumps); JUMP and BASH (fire) are the
+round buttons on the right. On the other screens a tap is fire and, on the mode screen, a
+vertical swipe is up or down. The corner button and Android Back open the pause dialog. Level
+codes need a keyboard.
 
 ## Build
 

@@ -34,6 +34,9 @@ struct Platform::Impl {
     SDL_Renderer* renderer = nullptr;
     SDL_Texture* texture = nullptr;
     int tex_w = 0, tex_h = 0;
+    SDL_Texture* ui_texture = nullptr;
+    int ui_w = 0, ui_h = 0;
+    u64 ui_version = 0;
     bool vsync_active = false;
     bool fullscreen = false;
     std::atomic<bool> suspended{false};
@@ -50,6 +53,7 @@ struct Platform::Impl {
 
     // input
     GamepadMapping pad_map;
+    bool pad_keys = true;
     std::array<u8, kSourceCount> source_key{};   // the Key each source holds (0 = none)
     std::array<u8, kKeyCount> holders{};         // sources holding each Key
     std::array<bool, SDL_SCANCODE_COUNT> kb_down{};

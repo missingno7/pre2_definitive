@@ -69,7 +69,10 @@ add_dependencies(pre2-build-info pre2-build-info-gen)
 
 function(pre2_warnings target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+        # C4127 (constant condition) fires on deliberate compile-time tests; the CRT's
+        # "secure" replacements for fopen and getenv are not portable.
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /wd4127)
+        target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
         if(PRE2_WERROR)
             target_compile_options(${target} PRIVATE /WX)
         endif()

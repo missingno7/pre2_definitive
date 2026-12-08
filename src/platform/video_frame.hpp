@@ -23,6 +23,16 @@ struct VideoFrame {
     double pixel_aspect = 1.0;
 };
 
+// A user-interface layer: 0xAARRGGBB with straight alpha, `width * height` pixels, stretched
+// over the whole window (nearest neighbour) and blended over the picture. `version` changes
+// whenever the pixels do (an unchanged layer is not uploaded again).
+struct UiLayer {
+    int width = 0;
+    int height = 0;
+    std::span<const u32> argb;
+    u64 version = 0;
+};
+
 inline constexpr double kPixelAspect320x200On4x3 = (4.0 / 3.0) * 200.0 / 320.0;   // 5/6
 
 // A rectangle in window pixels.

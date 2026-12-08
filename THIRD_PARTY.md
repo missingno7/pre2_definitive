@@ -6,6 +6,12 @@ The program uses one library, SDL3. Its licence text is in the `licenses/` folde
 |---|---|---|
 | SDL 3.4.16 (Simple DirectMedia Layer) | `SDL3.dll` (Windows), `libSDL3.so.0` (Linux), `libSDL3.so` and SDL's Java classes (Android build) | zlib licence (`licenses/SDL3.txt`) |
 
+The settings overlay, the pause dialog and the touch controls draw their text with the first
+128 glyphs of the VGA BIOS 8x8 font (`src/app/vga_font8x8.hpp`). The bytes were extracted
+mechanically, unmodified, from the `vgafont8` table of SeaBIOS `vgasrc/vgafonts.c` at commit
+`f93d9a49f7f1e6a90d1831fc415424d38681ea4e`; SeaBIOS states that the individual fonts it takes
+from the `fntcol16.zip` package are public domain. No glyph comes from the game's files.
+
 The Windows release is built with MinGW-w64 GCC and links the GCC runtime (`libstdc++`, `libgcc`)
 statically into `pre2.exe`; those libraries are covered by the GCC Runtime Library Exception.
 The engine itself has no other dependency: file formats (including the original's compression),

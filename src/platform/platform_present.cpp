@@ -26,7 +26,7 @@ PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel
     return r;
 }
 
-void Platform::present(const VideoFrame& frame) {
+void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
     Impl& s = *impl_;
     if (s.suspended.load()) return;
     if (frame.width <= 0 || frame.height <= 0 ||
@@ -65,6 +65,32 @@ void Platform::present(const VideoFrame& frame) {
     const SDL_FRect dst{static_cast<float>(s.last_dst.x), static_cast<float>(s.last_dst.y),
                         static_cast<float>(s.last_dst.w), static_cast<float>(s.last_dst.h)};
     SDL_RenderTexture(s.renderer, s.texture, nullptr, &dst);
+    if (ui != nullptr && ui->width > 0 && ui->height > 0 &&
+        ui->argb.size() >= static_cast<std::size_t>(ui->width) * static_cast<std::size_t>(ui->height)) {
+        if (s.ui_texture == nullptr || s.ui_w != ui->width || s.ui_h != ui->height) {
+            if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
+            s.ui_texture = SDL_CreateTexture(s.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ui->width, ui->height);
+            s.ui_w = s.ui_h = 0;
+            if (s.ui_texture != nullptr) {
+                SDL_SetTextureScaleMode(s.ui_texture, SDL_SCALEMODE_NEAREST);   // the 8x8 font stays sharp
+                SDL_SetTextureBlendMode(s.ui_texture, SDL_BLENDMODE_BLEND);
+                s.ui_w = ui->width;
+                s.ui_h = ui->height;
+                s.ui_version = ui->version - 1;   // upload
+            } else {
+                SDL_Log("present: cannot create the UI texture: %s", SDL_GetError());
+                SDL_ClearError();
+            }
+        }
+        if (s.ui_texture != nullptr) {
+            if (s.ui_version != ui->version) {
+                if (SDL_UpdateTexture(s.ui_texture, nullptr, ui->argb.data(), ui->width * 4)) s.ui_version = ui->version;
+                else SDL_ClearError();
+            }
+            const SDL_FRect all{0, 0, static_cast<float>(out_w), static_cast<float>(out_h)};
+            SDL_RenderTexture(s.renderer, s.ui_texture, nullptr, &all);
+        }
+    }
     SDL_RenderPresent(s.renderer);
     ++s.presented;
 }

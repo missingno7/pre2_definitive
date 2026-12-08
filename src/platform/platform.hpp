@@ -51,6 +51,18 @@ enum class PadButton : u8 {
     Count
 };
 
+enum class PadDirection : u8 { Up, Down, Left, Right };
+
+// A gamepad control as such (for menus and the pause dialog): a button, or a direction of the
+// d-pad or the left stick (the stick with the mapping's press/release hysteresis). Reported
+// whether or not the control also gives the game a key.
+struct PadEvent {
+    bool is_direction = false;
+    PadButton button = PadButton::Count;
+    PadDirection direction = PadDirection::Up;
+    bool down = false;
+};
+
 // Gamepad -> game key identities. Several controls may give the same key (held while any is).
 // The defaults follow the game's keys (input.md section 5): directions move, "up" jumps, fire
 // and look are the keys the front end and the game read.
@@ -83,9 +95,9 @@ struct WindowEvent {
     bool fullscreen = false;
 };
 
-// Touch / mouse hook. Not used by the game yet; surfaced so that on-screen touch controls and
-// menus can be added without touching this layer. Positions are normalised window coordinates
-// (0..1, origin top-left). Platform::window_to_frame converts them to frame pixels.
+// Mouse and touch. Positions are normalised window coordinates (0..1, origin top-left);
+// multiply by window_size() for window pixels. Mouse motion is reported with id 0, buttons with
+// their number (1 = left). Platform::window_to_frame converts positions to frame pixels.
 struct PointerEvent {
     enum class Device : u8 { Mouse, Finger };
     enum class Phase : u8 { Down, Move, Up, Cancel };
@@ -99,11 +111,15 @@ struct InputEvents {
     std::vector<KeyEvent> keys;           // in order
     std::vector<PointerEvent> pointers;   // in order
     std::vector<WindowEvent> window;      // in order
+    std::vector<PadEvent> pads;           // in order
+    bool back = false;                    // Android Back (trapped: it does not end the app)
     bool quit = false;                    // window closed, system quit, Android terminating
     void clear() {
         keys.clear();
         pointers.clear();
         window.clear();
+        pads.clear();
+        back = false;
         quit = false;
     }
 };
@@ -127,9 +143,10 @@ public:
     // release everything held.
     void poll(InputEvents& out);
 
-    // Shows a picture (letterboxed, aspect-correct), then returns once the frame is queued
+    // Shows a picture (letterboxed, aspect-correct) and, when given, a user-interface layer
+    // stretched over the whole window and blended on top; returns once the frame is queued
     // (with vsync, after waiting for the display). Skipped while suspended.
-    void present(const VideoFrame& frame);
+    void present(const VideoFrame& frame, const UiLayer* ui = nullptr);
 
     // Monotonic nanoseconds since an unspecified start. Never goes backwards.
     i64 now_ns() const;
@@ -144,6 +161,13 @@ public:
     void set_integer_scaling(bool on);
     void set_filter(Filter f);
     void set_title(const std::string& title);
+    void set_vsync(bool on);
+    // Resizes the window (not while fullscreen; pixels are logical window units scaled by the
+    // display's density).
+    void set_window_size(int width, int height);
+    // Whether gamepad presses give the game keys (off while a menu reads the pad: PadEvents
+    // still arrive, and releases of keys already given still do).
+    void set_pad_keys(bool on);
     void window_size(int& width, int& height) const;   // pixels
     // True when present() paces itself to the display. Without it the caller should delay.
     bool vsync_active() const;
@@ -159,6 +183,9 @@ public:
     // Exercises the keyboard and gamepad paths with synthetic events (no devices needed).
     // Returns true on success, else describes the first failure in `why`. For --platform-selftest.
     bool self_test_input(std::string& why);
+
+    // Part of self_test_input: plugs and unplugs a virtual gamepad.
+    bool self_test_hotplug(std::string& why);
 
     struct Impl;   // private to src/platform; public only so its translation units can name it
 
