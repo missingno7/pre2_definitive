@@ -127,36 +127,39 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
 }
 
 // UpdateHorizontalCamera (MODULE3 cs:57A8). Thresholds of the 20-column view: band 20, centre
-// 10, start <= 4 / >= 16, stop <= 5 / >= 15 (camera.md 3.1).
+// 10, start <= 4 / >= 16, stop <= 5 / >= 15 (camera.md 3.1). The widescreen simulation reads
+// them from the view geometry (c/level.c UpdateHorizontalCamera, pre2_view.cols and follow_*:
+// the original window centred in the wider view); classic they are the constants above.
 void update_horizontal_camera(Sim& g) {
     GameState& s = g.st;
+    const ViewGeometry& v = s.view.geo;
     const u16 dx = w16(sar16(s.slots.player.x, 4) - s.camera.camera_col);
     const i16 sdx = s16(dx);
-    if (!(dx >= 0x14 || s.per_life.player_on_platform != 0 || s.slots.player.vel_x != 0)) {
+    if (!(dx >= v.cols || s.per_life.player_on_platform != 0 || s.slots.player.vel_x != 0)) {
         s.per_life.h_scroll_dir = 0;
         return;
     }
     const u8 dir = s.per_life.h_scroll_dir;
     if (dir == 0) {   // loc_57F6: start a direction (no scroll this frame)
         bool right;
-        if (s.slots.player.vel_x == 0) right = sdx >= 0x0A;
+        if (s.slots.player.vel_x == 0) right = sdx >= s16(v.follow_center);
         else right = (s.slots.player.vel_x_high() & 0x80) == 0;
         if (!right) {
-            if (sdx <= 4) s.per_life.h_scroll_dir = 2;
+            if (sdx <= s16(v.follow_start_left)) s.per_life.h_scroll_dir = 2;
         } else {
-            if (sdx >= 0x10) s.per_life.h_scroll_dir = 1;
+            if (sdx >= s16(v.follow_start_right)) s.per_life.h_scroll_dir = 1;
         }
         return;
     }
     if (dir == 1) {
-        if (sdx <= 5) {
+        if (sdx <= s16(v.follow_stop_left)) {
             s.per_life.h_scroll_dir = 0;
             return;
         }
         if (scroll_view_right(g)) s.per_life.h_scroll_dir = 0;
         return;
     }
-    if (sdx >= 0x0F) {
+    if (sdx >= s16(v.follow_stop_right)) {
         s.per_life.h_scroll_dir = 0;
         return;
     }

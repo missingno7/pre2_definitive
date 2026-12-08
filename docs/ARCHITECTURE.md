@@ -195,6 +195,11 @@ simulation or its clock; pausing the game (logical time standing still) produces
   simulation. The one exception is the widescreen margin capture: it reads the state at the
   end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
   (docs/WIDESCREEN.md).
+- The one exception is the optional true widescreen simulation (`docs/WIDESCREEN_SIMULATION.md`).
+  It changes the game and is off by default. It is a run input (`Game::request_wide_simulation`)
+  latched at level start, not a second simulation. Every geometry-dependent rule reads
+  `GameState::view` (`game/view.hpp`), and the grown pools are reached through `game/pools.hpp`.
+  At 320 both are the original constants and capacities.
 
 ## Provenance and comments
 

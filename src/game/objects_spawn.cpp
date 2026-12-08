@@ -64,12 +64,15 @@ bool spawn_drop_over_player(Sim& g, EntityRef ref) {
     ChildSlot& ch = child_slot(g, c);
     ch.hit_counter = 0;
     g.st.scratch.last_spawned_child = static_cast<u8>(c);
-    u16 dx = 0xC0;
+    // c/objects.c SpawnDropOverPlayer: C0h (half the 320 view + 20h) to the side and B0h (the
+    // view height) above; the widescreen simulation uses its half width + 20h and its height.
+    const ViewState& v = g.st.view;
+    u16 dx = v.variant ? static_cast<u16>(v.geo.width_px / 2 + 32) : static_cast<u16>(0xC0);
     const u8 toggle = static_cast<u8>(g.st.per_life.spawn_side_toggle ^ 1);
     g.st.per_life.spawn_side_toggle = toggle;
     if (toggle != 0) dx = neg16(dx);
     ch.x = static_cast<u16>(g.st.slots.player.x + dx);
-    ch.y = static_cast<u16>(g.st.slots.player.y - 0xB0);
+    ch.y = static_cast<u16>(g.st.slots.player.y - (v.variant ? v.geo.height_px : static_cast<u16>(0xB0)));
     ch.frame = e.sprite;
     ch.owner = ref;
     e.flags = 7;
@@ -212,8 +215,12 @@ bool spawn_child_on_approach(Sim& g, EntityRef ref) {
     const u16 ey = e.y;
     if (s16(g.st.slots.player.y) <= s16(ey)) return true;
     u16 ax = abs16(static_cast<u16>(e.x - g.st.slots.player.x));
-    if (s16(ax) >= 0x140 + 0x140) return true;
-    if (s16(ax) < 0x140) {
+    // c/objects.c SpawnChildOnApproach: the near limit is a screen width (the entity point is
+    // then off screen wherever the player stands in the follow band); the widescreen simulation
+    // measures it in its own width. The far band stays 140h beyond it.
+    const int near_px = g.st.view.variant ? g.st.view.geo.width_px : 0x140;
+    if (s16(ax) >= near_px + 0x140) return true;
+    if (s16(ax) < near_px) {
         ax = static_cast<u16>(g.st.slots.player.y - ey);
         if (s16(ax) >= 0x168) return true;
         if (s16(ax) <= 0xB4) return true;

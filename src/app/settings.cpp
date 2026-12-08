@@ -35,6 +35,7 @@ constexpr const char* kBackdrops[] = {"black", "mirror", "stretch"};
 constexpr const char* kFilters[] = {"nearest", "linear"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
 constexpr const char* kAudioModes[] = {"original", "enhanced"};
+constexpr const char* kSimulations[] = {"classic", "widescreen"};
 constexpr const char* kPadActions[] = {"none", "jump", "down", "left", "right", "fire", "enter",
                                        "look", "pause", "escape", "restart", "give_up", "sound"};
 
@@ -63,6 +64,7 @@ constexpr Field kFields[kSettingCount] = {
     {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100},
     {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100},
     {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1},
+    PRE2_CHOICE("simulation", "Simulation", kSimulations),
     PRE2_PAD("pad_south", "A / Cross"),
     PRE2_PAD("pad_east", "B / Circle"),
     PRE2_PAD("pad_west", "X / Square"),
@@ -117,6 +119,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::MusicVolume: return s.music_volume;
         case SettingId::EffectsVolume: return s.effects_volume;
         case SettingId::SpatialEffects: return s.spatial_effects;
+        case SettingId::Simulation: return static_cast<double>(s.simulation);
         default: break;
     }
     const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
@@ -147,6 +150,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::MusicVolume: s.music_volume = i; return;
         case SettingId::EffectsVolume: s.effects_volume = i; return;
         case SettingId::SpatialEffects: s.spatial_effects = i != 0; return;
+        case SettingId::Simulation: s.simulation = static_cast<Simulation>(i); return;
         default: break;
     }
     const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);

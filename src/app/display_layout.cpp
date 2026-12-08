@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/view.hpp"
+
 namespace pre2::app {
 
 namespace {
@@ -31,6 +33,12 @@ int presentation_width(const Settings& s, int window_w, int window_h) {
     const double w = std::ceil(kScreenHeight * a / crt_factor(s) / 2.0 - 1e-9) * 2.0;
     if (!(w >= kScreenWidth)) return kScreenWidth;
     return w > render::kMaxPresentWidth ? render::kMaxPresentWidth : static_cast<int>(w);
+}
+
+int simulation_width(const Settings& s, int window_w, int window_h) {
+    if (s.simulation != Simulation::Widescreen || s.mode != Mode::Widescreen) return kClassicViewWidth;
+    const int w = presentation_width(s, window_w, window_h) / kWideViewStep * kWideViewStep;
+    return std::clamp<int>(w, kClassicViewWidth, kWideViewMaxWidth);
 }
 
 render::PresenterSettings presenter_settings(const Settings& s, int window_w, int window_h) {

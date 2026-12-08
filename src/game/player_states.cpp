@@ -78,11 +78,13 @@ void update_player_state_idle(Sim& g, u8 seq) {
             set_player_anim_locked(g, 0x13, 0x13);
             advance_player_anim(g);
             if ((s.live.header.level_flags & 2) == 0 && s.per_life.scroll_follow_gate == 0) {
+                // c/player.c idle look: the view geometry's idle_look_left / right (2 / 11h,
+                // measured on the original window centred in a wider view).
                 const u16 d = w16(sar16(p.x, 4) - s.camera.camera_col);
                 if ((p.flags() & 0x80) == 0) {
-                    if (d > 2) scroll_view_right(g);
+                    if (d > s.view.geo.idle_look_left) scroll_view_right(g);
                 } else {
-                    if (d < 0x11) scroll_view_left(g);
+                    if (d < s.view.geo.idle_look_right) scroll_view_left(g);
                 }
             }
             p.current_anim_id = 0;

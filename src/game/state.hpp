@@ -20,6 +20,7 @@
 #include "game/tables/level.hpp"
 #include "game/tables/player.hpp"
 #include "game/tables/refs.hpp"
+#include "game/view.hpp"
 
 namespace pre2 {
 
@@ -203,6 +204,8 @@ struct LifeState {
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
     std::array<Firefly, kFireflyCount> fireflies{};      // 6EA9h, 55AAh words when free
     std::array<ChainDot, kChainDotCount> chain_dots{};   // DebrisRecord
+    // The widescreen simulation's one-pass point records after the 20 originals (pools.hpp).
+    std::array<ChainDot, kWidePointMax - kChainDotCount> wide_chain_dots{};
     std::array<L5Projectile, kL5ProjectileCount> l5_projectiles{};  // L5Projectile
 };
 
@@ -332,6 +335,8 @@ struct GameState {
     PlayFlowState flow{};
     FrontendState frontend{};
     PresentState present{};
+    // the simulation's view geometry and the optional widescreen simulation (view.hpp)
+    ViewState view{};
 };
 
 // ---- reset helpers (game-state.md 2; pure data) -----------------------------------------------
@@ -347,7 +352,7 @@ inline void reset_render_slots(GameState& s) {
     s.screens = ScreenSlotBodies{};
     s.slots.attack.x = keep0.x;
     s.slots.attack.y = keep0.y;
-    for (unsigned i = 0; i < kSlotCount; ++i) {
+    for (unsigned i = 0; i < kWideSlotCount; ++i) {   // the widescreen extensions with them
         SlotHeader& h = s.slots.header(i);
         h.frame = kSlotFree;
         h.blink = 0;
@@ -363,6 +368,7 @@ inline void restore_level_block(GameState& s) { s.live = s.level.block_template;
 // ResetLevelState: DebrisRecord 78h bytes FFh.
 inline void free_chain_dots(GameState& s) {
     for (ChainDot& d : s.life.chain_dots) d = ChainDot{0xFFFF, 0xFFFF, 0xFF, 0xFF};
+    for (ChainDot& d : s.life.wide_chain_dots) d = ChainDot{0xFFFF, 0xFFFF, 0xFF, 0xFF};
 }
 
 // ResetLevelState: L5Projectile 37h bytes FFh.

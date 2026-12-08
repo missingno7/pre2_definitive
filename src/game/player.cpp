@@ -162,7 +162,9 @@ void update_player_after_pause(Sim& g) {
 
     // X integrate: committed only inside the window (signed compares)
     const u16 ax = w16(sar16(p.vel_x, 4) + p.x);
-    const u16 lim = w16((s.live.header.camera_right_limit_col + 0x14) << 4);
+    // c/player.c: the widescreen simulation's limit is the region's authored world-right edge
+    // (pre2_view.logical_right_px), not the camera limit + the view's 20 columns.
+    const u16 lim = s.view.variant ? s.view.logical_right_px : w16((s.live.header.camera_right_limit_col + 0x14) << 4);
     if (s16(lim) > s16(ax) && s16(ax) >= 8 && s16(ax) < 0x0FF8) p.x = ax;
     // Y integrate, unconditional
     p.y = w16(p.y + sar16(p.vel_y, 4));

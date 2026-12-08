@@ -145,6 +145,26 @@ be reachable only by an edit of the state (moving the player a long way in one s
 |---|---|
 | `GameConfig::trap_fill_bugfix` | a rising proximity-trap block leaves the cells it vacates unchanged |
 | direct start (`--level N`, `--expert`) | starts in a level without the startup screens and the front end |
+| `simulation` = `widescreen` (`Game::Options::wide_simulation_width`, `--wide-sim`) | the true widescreen simulation (below) |
+
+## The true widescreen simulation (optional, off by default)
+
+This is a deliberate, optional departure from the original game. With the setting `simulation` =
+`widescreen` (and the widescreen display mode), the simulation's own view is 336..640 pixels wide
+instead of 320. Objects are activated, woken, projected and culled across that view. The camera
+follows in it, and the effect pools grow past their original capacities (to recon's maxima,
+without the original's overflow quirks).
+
+The rules involved:
+
+- The width is latched at each level start and never changes inside a level.
+- Demos, screens, the exit, the tally and the game over stay 320.
+- Level 5's tower, level 9, level 14 and locked cave rooms keep a 320 view.
+
+This is pre2_recon's native widescreen variant, with two named changes and two rules of this port
+(`docs/WIDESCREEN_SIMULATION.md`). It is not the original game: runs at different widths differ,
+and the classic oracle does not cover them. The classic simulation (the default) is unchanged,
+including its pool capacities, search orders and overflow quirks.
 
 ## Audio
 

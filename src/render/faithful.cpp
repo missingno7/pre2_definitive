@@ -369,10 +369,17 @@ void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, int oy, C
 void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, int w, int h, Canvas& im) {
     for (const SceneDot& d : g.dots) {
         if (d.before_sprite != before) continue;
-        const int x = d.x + dx, y = d.y + dy;
         // A margin point never lands in the simulation's window.
         if (d.margin_only && d.x >= 0 && d.x < kViewWidth && d.y >= 0 && d.y < kViewHeight) continue;
-        if (x >= 0 && x < w && y >= 0 && y < h) im.at(x, y) = static_cast<u8>(im.at(x, y) | d.or_colour);
+        // The flake field is the original 320-wide screen-space field; the widescreen
+        // simulation's wider view repeats it across its width (docs/WIDESCREEN_SIMULATION.md).
+        const int repeat = d.kind == DotKind::Flake ? (std::max<int>(g.view_width, kViewWidth) + kViewWidth - 1) / kViewWidth : 1;
+        for (int k = 0; k < repeat; ++k) {
+            const int sx = d.x + k * kViewWidth;
+            if (k > 0 && sx >= g.view_width) break;
+            const int x = sx + dx, y = d.y + dy;
+            if (x >= 0 && x < w && y >= 0 && y < h) im.at(x, y) = static_cast<u8>(im.at(x, y) | d.or_colour);
+        }
     }
 }
 

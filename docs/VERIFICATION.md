@@ -242,6 +242,23 @@ The reconstruction's allowlist (sleeping directional terrain only) is kept as th
 - Tool: `tools/headless/ds_image.cpp` mapped the player's past-the-null animation pointer
   wrongly (found by the level05 soak).
 
+## The true widescreen simulation
+
+The optional widescreen simulation (`docs/WIDESCREEN_SIMULATION.md`) has no reference: recon's
+variant is native, so there is no reference trace for it. The CTests `wide_sim_480`,
+`wide_sim_640`, `wide_pools`, `wide_geometry`, `wide_regions`, `wide_progression_480` and
+`wide_progression_640` check what can be checked without one:
+
+- determinism (each run twice, equal hashes)
+- the latch
+- region and camera bounds
+- unique sprite ids
+- sprites inside the view
+- pool capacities and safe exhaustion
+- level progression, bosses, the game over and the ending
+
+The runs above are all classic. They stay as they are and prove that the default is unchanged.
+
 ## Not covered
 
 - Level-segment bytes past the backdrop (see "Soak"), and the VRAM word that LoadLevel pops to

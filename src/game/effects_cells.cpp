@@ -38,11 +38,14 @@ void cell_change_apply(Sim& g, CellChange& r) {
     const u8 row = hi8(cell);
     const u8 cam_col = lo8(s.camera.camera_col);
     const u8 cam_row = lo8(s.camera.camera_row);
+    // c/effects.c cell_change_apply (variant): the view's columns and summary rows.
     if (col < cam_col) return;
-    if (static_cast<u8>(col - cam_col) >= 20) return;
+    if (static_cast<u8>(col - cam_col) >= s.view.geo.cols) return;
     if (row < cam_row) return;
-    if (static_cast<u8>(row - cam_row) >= 12) return;
-    blit_tile_to_ring(g, tile, cell);
+    if (static_cast<u8>(row - cam_row) >= s.view.geo.summary_rows) return;
+    // The ring models the original 20x12 window: the widescreen simulation paints only its cells
+    // (presentation bookkeeping; the wide view is drawn from the map).
+    if (static_cast<u8>(col - cam_col) < 20 && static_cast<u8>(row - cam_row) < 12) blit_tile_to_ring(g, tile, cell);
     s.camera.anim_visible_flag = 1;
     s.camera.grid_dirty_flag = 1;
     s.present.prev_camera_col = 0x55AA;   // PrevCameraCol: full redraw request

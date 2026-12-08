@@ -6,8 +6,9 @@
 // that key's default; its siblings survive. The file is at most 64 KiB and nested at most 32
 // deep; a file that cannot be read or parsed is left as it is (changes apply to the run only).
 //
-// Nothing here reaches the simulation: every setting is presentation, audio output, window or
-// input mapping.
+// Nothing here reaches the simulation (every setting is presentation, audio output, window or
+// input mapping) except `simulation`: the optional TRUE WIDESCREEN SIMULATION
+// (docs/WIDESCREEN_SIMULATION.md), which changes gameplay and is latched at the next level start.
 #pragma once
 
 #include <array>
@@ -34,6 +35,9 @@ enum class Filter : u8 { Nearest, Linear };
 // original: the original's 8-bit mono mix at its own rate; enhanced: the same music and effects
 // mixed at the device rate in stereo (audio/enhanced_engine.hpp).
 enum class AudioMode : u8 { Original, Enhanced };
+// classic: the original game's 320-pixel simulation; widescreen: the simulation's own view is the
+// widescreen presentation's width (simulation_width), from the next level start on.
+enum class Simulation : u8 { Classic, Widescreen };
 
 // What a gamepad button gives the game (always a key of the original).
 enum class PadAction : u8 { None, Jump, Down, Left, Right, Fire, Enter, Look, Pause, Escape, Restart, GiveUp, Sound };
@@ -69,6 +73,7 @@ struct Settings {
     int music_volume = 100;              // percent, enhanced audio only
     int effects_volume = 100;            // percent, enhanced audio only
     bool spatial_effects = true;         // effects panned by their position on screen, enhanced audio only
+    Simulation simulation = Simulation::Classic;
     std::array<PadAction, kPadSlots> pad{};
 
     Settings();
@@ -84,7 +89,7 @@ Settings default_settings(bool touch_device);
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, SmoothCamera, CameraTau, SmoothTransitions, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
-    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects,
+    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation,
     PadFirst,   // + PadSlot
     Count = PadFirst + kPadSlots
 };

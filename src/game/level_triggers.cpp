@@ -49,8 +49,35 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     s.live.header.camera_right_limit_col = 0xEC;
     s.slots.player.x = static_cast<u16>(lo8(rec.dest) << 4);
     s.slots.player.y = static_cast<u16>(hi8(rec.dest) << 4);
-    const u8 tcol = lo8(rec.camera);
-    const u8 trow = hi8(rec.camera);
+    u8 tcol = lo8(rec.camera);
+    u8 trow = hi8(rec.camera);
+    if (s.view.variant) {
+        // c/level.c TryCaveTrigger (variant): the arrival region is selected first and its camera
+        // column clamped into that region (pre2_view_cave); the row target is clamped to the
+        // view's last row. The pan crosses regions, so the camera interval temporarily includes
+        // the departure column; the original's Y-then-X pan with its edge loads runs at every
+        // step; then a full redraw is requested.
+        ViewState& v = s.view;
+        tcol = lo8(view_cave(g, rec.gate, tcol));
+        const unsigned max_row = s.level.map_rows > v.geo.rows ? s.level.map_rows - v.geo.rows : 0;
+        if (trow > max_row) trow = static_cast<u8>(max_row);
+        const u16 min_col = v.camera_min_col;
+        const u16 max_col = v.camera_max_col;
+        if (v.camera_min_col > s.camera.camera_col) v.camera_min_col = s.camera.camera_col;
+        if (v.camera_max_col < s.camera.camera_col) v.camera_max_col = s.camera.camera_col;
+        while (lo8(s.camera.camera_row) != trow) {
+            const bool at_limit = lo8(s.camera.camera_row) < trow ? scroll_view_down(g, 0x10) : scroll_view_up(g, 0x10);
+            if (at_limit) unreachable_quirk("TryCaveTrigger: widescreen camera row target out of scroll range");
+        }
+        while (lo8(s.camera.camera_col) != tcol) {
+            const bool at_limit = lo8(s.camera.camera_col) < tcol ? scroll_view_right(g) : scroll_view_left(g);
+            if (at_limit) unreachable_quirk("TryCaveTrigger: widescreen camera column target out of the region's interval");
+        }
+        v.camera_min_col = min_col;
+        v.camera_max_col = max_col;
+        s.present.prev_camera_col = 0x55AA;   // PrevCameraCol: full redraw request
+        s.camera.grid_dirty_flag = 1;
+    }
     // The pan compares the low bytes of CameraRow / CameraCol and ignores the scroll's CF: a
     // target the scroll cannot reach makes the original loop forever.
     while (lo8(s.camera.camera_row) != trow) {

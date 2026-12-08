@@ -33,6 +33,7 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     game_options.direct_start = options_.direct_start;
     game_options.collect_scenes = true;
     game_options.collect_audio_events = true;
+    game_options.wide_simulation_width = options_.wide_simulation_width;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
     publish();
     if (stats_.pushes == 0) {   // the picture on screen at start-up, whether or not it was collected

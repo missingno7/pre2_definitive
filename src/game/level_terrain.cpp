@@ -8,6 +8,8 @@
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
 #include "game/player.hpp"
+#include "game/pools.hpp"
+#include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/sprites.hpp"
 
@@ -159,6 +161,8 @@ bool try_land_on_terrain_entity(Sim& g, unsigned slot) {
 void update_terrain_entities(Sim& g) {
     GameState& s = g.st;
     unsigned used = 0;     // render slots written from 91 (the original's di; bx = 7 - used)
+    const bool variant = s.view.variant;
+    const ViewGeometry& view = s.view.geo;
     s.per_life.player_on_platform = 0;
     for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
         assets::TerrainEntity& e = s.live.terrain_entities[k];
@@ -173,16 +177,25 @@ void update_terrain_entities(Sim& g) {
             terrain_directional(g, e, *d);
         }
         const i16 rx = s16(w16(e.x - w16(s.camera.camera_col << 4)));
-        if (rx >= 0x160 || rx <= -0x20) continue;
+        // c/level.c UpdateTerrainEntities: the projection window is the view plus 20h on each
+        // side (160h x D0h classic); the widescreen simulation also keeps to the region's columns
+        // and writes its own terrain pool (16 records: every source fits).
+        if (rx >= static_cast<int>(view.width_px) + 0x20 || rx <= -0x20) continue;
+        if (variant && !view_candidate(g, e.x, e.y)) continue;
         // quirk: more than 7 visible records go on into slots 98.. (STATE_MAP "Terrain overflow").
-        const unsigned slot = kSlotTerrain0 + used;
+        const unsigned slot = variant ? terrain_slot_number(used) : kSlotTerrain0 + used;
         SlotHeader& h = s.slots.header(slot);
         h.x = e.x;   // X is written before the Y test
         const i16 ry = s16(w16(e.y - w16(s.camera.camera_row << 4)));
-        if (ry >= 0xD0 || ry <= -0x20) continue;
+        if (ry >= static_cast<int>(view.height_px) + 0x20 || ry <= -0x20) continue;
+        if (variant) pool_note_use(s, PoolKind::Terrain, used);
         const bool fresh = h.is_free() && e.sprite != kSlotFree;
         bool new_owner = false;
-        if (used < kTerrainSlots) {
+        if (variant) {
+            TerrainSlot& ts = terrain_at(s, used);
+            new_owner = !(ts.link == TerrainRef{k});
+            ts.link = TerrainRef{k};
+        } else if (used < kTerrainSlots) {
             TerrainSlot& ts = s.slots.terrain[used];
             new_owner = used < kTerrainDrawSlots && !(ts.link == TerrainRef{k});
             ts.link = TerrainRef{k};
@@ -200,6 +213,16 @@ void update_terrain_entities(Sim& g) {
         e.flags = b8(e.flags & ~assets::kTerrainRidden);
         h.y = w16(h.y - 2);
         ++used;
+    }
+    if (variant) {
+        // c/level.c (variant): all sixteen sources fit; the unused records are freed, no
+        // decrement-from-zero terminator quirk.
+        for (; used < pool_count(s, PoolKind::Terrain); ++used) {
+            SlotHeader& h = s.slots.header(terrain_slot_number(used));
+            if (!h.is_free()) bump_slot_generation(g, terrain_slot_number(used));
+            h.frame = kSlotFree;
+        }
+        return;
     }
     // loc_4AF9: FFFFh terminators while --bx != 0, bx = 7 - used. quirk: with 7 or more visible
     // records bx starts at 0 or below and the loop writes FFFFh every 12h bytes across DATA

@@ -64,13 +64,26 @@ void script_step_forward(Sim& g, unsigned c) {
 // AllocChildRecord (cs:806C): the lowest free child slot. Returns the CF (true = all 12 in use;
 // `child` = kNoChild, the original's DI = 50A8h, which every caller discards). The slot's other
 // fields (blink included) keep their stale values (STATE_MAP "Stale fields on allocation").
+// Widescreen simulation (c/objects.c AllocChildRecord, PRE2_POOL_CHILD): the same lowest-free
+// search over the current capacity; a full pool doubles once (up to 128) and the search goes on
+// in the new records; at the maximum the allocation fails like the original's full pool.
 bool alloc_child_record(Sim& g, unsigned& child) {
-    for (unsigned c = 0; c < kChildSlots; ++c) {
-        if (child_slot(g, c).frame == kSlotFree) {
-            bump_slot_generation(g, child_render_slot(c));
-            child = c;
-            return false;
+    GameState& s = g.st;
+    const unsigned count = pool_count(s, PoolKind::Child);
+    unsigned from = 0;
+    unsigned to = count;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (unsigned c = from; c < to; ++c) {
+            if (child_slot(g, c).frame == kSlotFree) {
+                if (s.view.variant) pool_note_use(s, PoolKind::Child, c);
+                bump_slot_generation(g, child_render_slot(c));
+                child = c;
+                return false;
+            }
         }
+        if (pass != 0 || !pool_grow(s, PoolKind::Child)) break;
+        from = count;
+        to = pool_count(s, PoolKind::Child);
     }
     child = kNoChild;
     return true;
@@ -84,19 +97,48 @@ bool alloc_child_record(Sim& g, unsigned& child) {
 // positions are used up (39 to 83 of them) the scan reaches the cave triggers and the entity
 // list. Here a dot past the pool is dropped and the level data is left alone; nothing in the
 // simulation reads the dropped dots or the foreground table.
+// Widescreen simulation (c/objects.c AllocDebrisRecord, PRE2_POOL_POINT): the first free point
+// of the current capacity, one doubling (up to 256) when they are all taken, else nullptr (the
+// bounded exhaustion; SpawnDebrisLine leaves the rest of its line absent).
 ChainDot* alloc_debris_record(Sim& g) {
-    for (ChainDot& d : g.st.life.chain_dots)
+    GameState& s = g.st;
+    if (s.view.variant) {
+        const unsigned count = pool_count(s, PoolKind::Point);
+        for (unsigned i = 0; i < count; ++i) {
+            if (point_at(s, i).x == kChainDotFree) {
+                pool_note_use(s, PoolKind::Point, i);
+                return &point_at(s, i);
+            }
+        }
+        if (pool_grow(s, PoolKind::Point)) {
+            for (unsigned i = count; i < pool_count(s, PoolKind::Point); ++i) {
+                if (point_at(s, i).x == kChainDotFree) {
+                    pool_note_use(s, PoolKind::Point, i);
+                    return &point_at(s, i);
+                }
+            }
+        }
+        return nullptr;
+    }
+    for (ChainDot& d : s.life.chain_dots)
         if (d.x == kChainDotFree) return &d;
     return nullptr;
 }
 
 // IsInCameraWindow (cs:8022): CF = true when the world point is outside the tile window
 // [-2, 16h] x [-2, 0Dh] around CameraCol / CameraRow (signed).
+// Widescreen simulation (c/objects.c IsInCameraWindow): the window is the view's columns and
+// rows with the same margin of 2 ([-2, cols + 2] x [-2, rows + 2], which is 16h x 0Dh at 320),
+// and the point must lie in the region's columns (pre2_view_candidate).
 bool is_in_camera_window(Sim& g, u16 x, u16 y) {
+    const ViewState& v = g.st.view;
+    const int max_col = v.variant ? v.geo.cols + 2 : 0x16;
+    const int max_row = v.variant ? v.geo.rows + 2 : 0x0D;
     const u16 col = static_cast<u16>(sar16(x, 4) - g.st.camera.camera_col);
-    if (s16(col) < -2 || s16(col) > 0x16) return true;
+    if (s16(col) < -2 || s16(col) > max_col) return true;
     const u16 row = static_cast<u16>(sar16(y, 4) - g.st.camera.camera_row);
-    if (s16(row) < -2 || s16(row) > 0x0D) return true;
+    if (s16(row) < -2 || s16(row) > max_row) return true;
+    if (v.variant && !view_candidate(g, x, y)) return true;
     return false;
 }
 
@@ -146,7 +188,10 @@ void cull_child_at(Sim& g, unsigned c, u16 x, u16 y) {
     assets::Entity& owner = entity_at(g, ch.owner);
     if (ch.state == kChildDying) return;
     if (ch.flags() & kFlagsDrawn) return;
-    if (abs16(static_cast<u16>(x - g.st.slots.player.x)) <= 0x140) {
+    // c/objects.c CullChildAt: the horizontal retire distance is the view width (140h at 320);
+    // the vertical one stays 12Ch (the view height does not change).
+    const u16 retire_x = g.st.view.variant ? g.st.view.geo.width_px : static_cast<u16>(0x140);
+    if (abs16(static_cast<u16>(x - g.st.slots.player.x)) <= retire_x) {
         if (abs16(static_cast<u16>(y - g.st.slots.player.y)) <= 0x12C) return;
     }
     if (ch.state >= kChildCommitted) {
@@ -171,7 +216,11 @@ void spawn_debris_line(Sim& g, const assets::Entity& owner, u8 angle, u8 dl) {
     const u8 step = sar8(dl, 2);
     u8 distance = step;
     for (int i = 0; i < 3; ++i) {
-        if (ChainDot* d = alloc_debris_record(g)) {
+        ChainDot* d = alloc_debris_record(g);
+        // c/objects.c SpawnDebrisLine: the widescreen simulation's exhausted point pool leaves
+        // the rest of the line absent.
+        if (d == nullptr && g.st.view.variant) return;
+        if (d != nullptr) {
             d->x = owner.x;
             d->y = static_cast<u16>(owner.y - 0x18);
             d->angle = angle;
@@ -245,11 +294,17 @@ void drain_player_energy(Sim& g) {
 
 namespace {
 
-// The first free burst-particle slot (23..54), or kParticleSlots when the pool is full.
+// The first free burst-particle slot (23..54), or pool_count when the pool is full.
+// Widescreen simulation (c/objects.c SpawnDriftParticle / SpawnFallingParticle): a full pool
+// doubles once and hands out its first new record.
 unsigned first_free_particle(Sim& g) {
+    GameState& s = g.st;
+    const unsigned count = pool_count(s, PoolKind::Particle);
     unsigned n = 0;
-    for (; n < kParticleSlots; ++n)
-        if (g.st.slots.particle(n).frame == kSlotFree) break;
+    for (; n < count; ++n)
+        if (particle_at(s, n).frame == kSlotFree) break;
+    if (n == count && pool_grow(s, PoolKind::Particle)) n = count;
+    if (n < pool_count(s, PoolKind::Particle) && s.view.variant) pool_note_use(s, PoolKind::Particle, n);
     return n;
 }
 
@@ -259,10 +314,10 @@ unsigned first_free_particle(Sim& g) {
 // vel_x = -8 * (NextWindRandom & 0Fh), vel_y 0. Pool full: nothing.
 void spawn_drift_particle(Sim& g) {
     const unsigned n = first_free_particle(g);
-    if (n >= kParticleSlots) return;
-    PoolSlot& p = g.st.slots.particle(n);
+    if (n >= pool_count(g.st, PoolKind::Particle)) return;
+    PoolSlot& p = particle_at(g.st, n);
     p.frame = 0x1CA;
-    bump_slot_generation(g, kSlotPool0 + n);
+    bump_slot_generation(g, particle_slot_number(n));
     p.x = 0xC8;
     p.y = 0x58;
     p.blink = 0;
@@ -277,10 +332,10 @@ void spawn_drift_particle(Sim& g) {
 // no link, velocities 0. Pool full: nothing.
 void spawn_falling_particle(Sim& g) {
     const unsigned n = first_free_particle(g);
-    if (n >= kParticleSlots) return;
-    PoolSlot& p = g.st.slots.particle(n);
+    if (n >= pool_count(g.st, PoolKind::Particle)) return;
+    PoolSlot& p = particle_at(g.st, n);
     p.frame = 0x1CB;
-    bump_slot_generation(g, kSlotPool0 + n);
+    bump_slot_generation(g, particle_slot_number(n));
     p.x = static_cast<u16>((next_wind_random(g) & 0x7F) - 0x10);
     p.y = 0;
     p.blink = 0;
@@ -374,7 +429,9 @@ void update_objects(Sim& g) {
         update_level5_sequence(g);
     if (g.st.game.current_level == 9) run_level9_script(g);
 
-    for (unsigned c = 0; c < kChildSlots; ++c) {
+    // c/objects.c UpdateObjects: the child pool's current capacity (12 in the classic game);
+    // a record grown during the walk is visited in the same pass, as the recon's loop does.
+    for (unsigned c = 0; c < pool_count(g.st, PoolKind::Child); ++c) {
         if (child_slot(g, c).frame == kSlotFree) continue;
         update_child_slot(g, c);
     }

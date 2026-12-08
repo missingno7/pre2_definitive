@@ -224,10 +224,10 @@ private:
             if (kind >= 1 && kind <= 9) return true;
         }
         const auto it = generations_.find(pv.sim_frame);
-        return sp.slot < kSlotCount && it != generations_.end() && it->second[sp.slot] == sp.gen;
+        return sp.slot < kWideSlotCount && it != generations_.end() && it->second[sp.slot] == sp.gen;
     }
 
-    std::map<u32, std::array<u32, kSlotCount>> generations_;   // slot generations at each TickEnd
+    std::map<u32, std::array<u32, kWideSlotCount>> generations_;   // slot generations at each TickEnd
 
     void observe(const FlowEvent& e, const Game& g) {
         if (e.kind == FlowEventKind::TickBegin) {

@@ -90,6 +90,8 @@ void update_ground_child(Sim& g, unsigned c) {
     if (st == 0) {
         if (tick_entity_timer(owner)) return;
         const u16 dy = static_cast<u16>(ch.y - g.st.slots.player.y);
+        // c/objects.c UpdateGroundChild: B0h (ground_child_drop 176) in both simulations: the
+        // view height does not change.
         if (s16(dy) >= s16(0xB0)) {
             child_death(g, c);
             return;
@@ -415,16 +417,19 @@ void update_patrol_child(Sim& g, unsigned c) {
     auto& p = std::get<assets::KindPatrol>(owner.params);
     if (!(ch.flags() & kFlagsDrawn) && ch.state != kChildDying) {
         bool remove;
+        // c/objects.c UpdatePatrolChild: the widescreen simulation widens the band reach by the
+        // view's extra width (1E0h + width - 320); the vertical BEh stays.
+        const u16 reach = static_cast<u16>(0x1E0 + (g.st.view.variant ? g.st.view.geo.width_px - kClassicViewWidth : 0));
         if (abs16(static_cast<u16>(ch.y - g.st.slots.player.y)) >= 0xBE) {
             remove = true;
         } else {
             u16 ax = p.left_x;
             u16 dx = g.st.slots.player.x;
             if (s16(dx) < s16(ax)) {
-                dx = static_cast<u16>(dx + 0x1E0);
+                dx = static_cast<u16>(dx + reach);
                 remove = !(s16(dx) >= s16(ax));
             } else {
-                ax = static_cast<u16>(p.right_x + 0x1E0);
+                ax = static_cast<u16>(p.right_x + reach);
                 remove = !(s16(ax) > s16(dx));
             }
         }

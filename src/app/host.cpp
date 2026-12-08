@@ -53,8 +53,11 @@ void Host::set_window(int width, int height) {
     update_presentation();
 }
 
+// The presentation, the audio mode, and the widescreen simulation's request for the game's next
+// level start (a level that runs keeps the width it latched; docs/WIDESCREEN_SIMULATION.md).
 void Host::update_presentation() {
     session_.set_presentation(presenter_settings(store_.active(), window_w_, window_h_));
+    session_.set_wide_simulation(static_cast<u16>(simulation_width(store_.active(), window_w_, window_h_)));
     const Settings& s = store_.active();
     AudioSettings a;
     a.enhanced = s.audio == AudioMode::Enhanced;

@@ -87,6 +87,9 @@ public:
         // Presentation: keep every audio command with its instant for take_audio_events().
         // Off by default, like collect_scenes.
         bool collect_audio_events = false;
+        // The TRUE WIDESCREEN SIMULATION (game/view.hpp, docs/WIDESCREEN_SIMULATION.md): the
+        // view width requested for the first LevelStart. 320 is the classic game.
+        u16 wide_simulation_width = kClassicViewWidth;
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -119,6 +122,14 @@ public:
     // is published when the program puts it on screen (page flip, transition step, HUD copy,
     // palette change); several publications of one instant give one entry, the last.
     std::vector<ScenePublication> take_scenes();
+
+    // The TRUE WIDESCREEN SIMULATION request: 320 (classic) or 336..640 in steps of 16. A run
+    // input like a key event: it is latched at the next LevelStart (never inside a level; demos
+    // always run at 320). Returns false, changing nothing, for any other width.
+    bool request_wide_simulation(u16 width);
+    // The simulation's current view width in pixels: 320, or the latched widescreen width while
+    // a widescreen level runs (the camera's view spans camera_col * 16 .. + view_width()).
+    u16 view_width() const { return st_->view.geo.width_px; }
 
 private:
     Sim sim();

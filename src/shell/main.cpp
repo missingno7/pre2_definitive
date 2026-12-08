@@ -411,6 +411,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     // Game data first: a missing or invalid file is reported before any window opens.
     app::SessionOptions so;
     if (o.level >= 0) so.direct_start = Game::DirectStart{static_cast<u8>(o.level), o.expert};
+    // The widescreen simulation's width for the first level start (the host keeps it current).
+    so.wide_simulation_width = static_cast<u16>(app::simulation_width(s0, cfg.window_width, cfg.window_height));
     std::unique_ptr<app::GameSession> session;
     try {
         GameConfig game_config;
@@ -606,6 +608,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                     app::setting_text(sa, app::SettingId::Mode).c_str(), last_presented.width, last_presented.height,
                     last_presented.pixel_aspect, ps.interpolation ? "on" : "off", ps.smooth_camera ? "on" : "off",
                     ps.smooth_transitions ? "on" : "off");
+        platform::print_out("selftest: simulation %s, simulation view width %u\n", app::setting_text(sa, app::SettingId::Simulation).c_str(),
+                    static_cast<unsigned>(session->game().view_width()));
         platform::print_out("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),
                     static_cast<double>(st.audio_blocks) * kAudioBlock.seconds());
         if (const std::optional<app::AudioStatus> pipe = session->audio_status()) {

@@ -6,6 +6,7 @@
 
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
+#include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/level.hpp"
@@ -14,8 +15,11 @@ namespace pre2 {
 
 // ResetRenderSlots (MODULE3 cs:55FC): words 4F1Ch..5732h = 0, then every slot's frame FFFFh and
 // blink 0, PlayerX/Y = LevelStartX/Y (state.hpp reset_render_slots); identity rule (d).
+// c/level.c ResetRenderSlots: pre2_pools_reset (the widescreen simulation's pools back to their
+// initial capacities; classic: nothing).
 void reset_render_slots(Sim& g) {
     reset_render_slots(g.st);
+    pools_reset(g.st);
     bump_all_slot_generations(g);
 }
 

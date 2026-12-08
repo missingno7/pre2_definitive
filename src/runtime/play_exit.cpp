@@ -144,6 +144,8 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
         switch (f.exit) {
         case ExitPhase::Start:
             // LevelTransitionStart: the lights-off fade request, then RunIrisClose.
+            // c/level.c LevelTransitionStart: the widescreen simulation's authored 320 stage first.
+            view_stage(g);
             if (s.per_life.lights_off_flag != 0) {
                 s.per_life.fade_out_active = 0;
                 s.per_life.fade_in_active = 1;

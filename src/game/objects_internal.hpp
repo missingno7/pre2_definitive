@@ -6,6 +6,7 @@
 
 #include "assets/level_records.hpp"
 #include "core/int.hpp"
+#include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/records.hpp"
 #include "game/sim.hpp"
@@ -15,13 +16,16 @@ namespace pre2 {
 
 namespace objects_detail {
 
-// AllocChildRecord's failure result: DI = 50A8h, one past the child slots (slot 23).
-inline constexpr unsigned kNoChild = kChildSlots;
+// AllocChildRecord's failure result: DI = 50A8h, one past the child slots (slot 23). The
+// widescreen simulation's children reach index kWideChildMax - 1, so the sentinel lies past them.
+inline constexpr unsigned kNoChild = kWideChildMax;
 
-inline ChildSlot& child_slot(Sim& g, unsigned c) { return g.st.slots.children[c]; }
+// Child c: 0..11 the original slots 11..22, 12.. the widescreen simulation's grown records
+// (pools.hpp child_at; c/pools.c PRE2_POOL_CHILD).
+inline ChildSlot& child_slot(Sim& g, unsigned c) { return child_at(g.st, c); }
 inline assets::Entity& entity_at(Sim& g, EntityRef e) { return g.st.live.entities.records[e.index]; }
 inline assets::Entity& owner_of(Sim& g, unsigned c) { return entity_at(g, child_slot(g, c).owner); }
-inline unsigned child_render_slot(unsigned c) { return kSlotChild0 + c; }
+inline unsigned child_render_slot(unsigned c) { return child_slot_number(c); }
 
 // Word `index` of kChildScripts. The original walks DATA without a bound; leaving the heap is a
 // read of memory that is not a script (entities.md 5): trapped.

@@ -2,6 +2,7 @@
 // UpdateFireflies; c/render.c NextWindRandom, UpdateWindAndFlakes). Their motion, the generators
 // and the record frees are simulation; each plotted pixel is recorded as a SceneDot of the
 // composing image at the moment it is plotted.
+#include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
 #include "game/tables/level.hpp"
@@ -33,7 +34,8 @@ void record_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
 // relative to the window): recorded as a widescreen margin point (docs/WIDESCREEN.md) when it is
 // within the play field's rows and the margin reach. Reads nothing but its arguments.
 void record_margin_dot(Sim& g, i32 x, i32 y, u8 colour, DotKind kind) {
-    if (g.cfg.margin_sources != GameConfig::MarginSources::All) return;
+    // (Not in the widescreen simulation: its own view holds what the margins stand in for.)
+    if (g.cfg.margin_sources != GameConfig::MarginSources::All || g.st.view.variant) return;
     if (y < 0 || y >= kViewHeight || (x >= 0 && x < kViewWidth) || x < -kMarginReach || x >= kViewWidth + kMarginReach) return;
     PresentImage& img = composing(g);
     if (img.game.surface != Surface::World || img.transition.kind == TransitionKind::Iris) return;
@@ -72,8 +74,12 @@ u8 next_wind_random(Sim& g) {
 // UpdateEffectParticles (cs:4B8E).
 void update_effect_particles(Sim& g) {
     GameState& s = g.st;
-    // The 20 DebrisRecord entries.
-    for (ChainDot& d : s.life.chain_dots) {
+    // The 20 DebrisRecord entries (c/level.c UpdateEffectParticles: the widescreen simulation's
+    // point pool at its current capacity, plotted inside its view's width and height).
+    const u16 view_w = s.view.geo.width_px;
+    const u16 view_h = s.view.geo.height_px;
+    for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n) {
+        ChainDot& d = point_at(s, n);
         if (d.x == kChainDotFree) continue;
         const u8 ang = d.angle;
         const int tx = tables::kSineTable[ang] >> 2;
@@ -85,9 +91,9 @@ void update_effect_particles(Sim& g) {
 
         u16 ay = w16(neg16(sx8(s.per_life.fine_scroll)) + d.y);
         ay = w16(ay - w16(s.camera.camera_row << 4));
-        if (ay < kViewHeight) {
+        if (ay < view_h) {
             const u16 ax = w16(d.x - w16(s.camera.camera_col << 4));
-            if (ax < kViewWidth) record_dot(g, ax, ay, 15, DotKind::Particle);
+            if (ax < view_w) record_dot(g, ax, ay, 15, DotKind::Particle);
             else record_margin_dot(g, s16(ax), ay, 15, DotKind::Particle);
         }
         // quirk: every processed record is freed after its plot (level.c UpdateEffectParticles).
@@ -140,9 +146,10 @@ void update_fireflies(Sim& g) {
         // XOR plot through the set/reset planes: an odd timer ORs colour 15, an even one 14.
         const u8 colour = (f.timer & 1) ? 15 : 14;
         const u16 ay = w16((s16(f.y) >> 3) - s16(w16(s.camera.camera_row << 4)));
-        if (ay >= kViewHeight) continue;
+        // c/level.c UpdateFireflies: plotted inside the view's height and width.
+        if (ay >= s.view.geo.height_px) continue;
         const u16 ax = w16((s16(f.x) >> 3) - s16(w16(s.camera.camera_col << 4)));
-        if (ax >= kViewWidth) {
+        if (ax >= s.view.geo.width_px) {
             record_margin_dot(g, s16(ax), ay, colour, DotKind::Firefly);
             continue;
         }
@@ -173,7 +180,9 @@ void update_wind_and_flakes(Sim& g) {
 
     u16 dx = s.per_life.snow_wind;
     // The wind scripts limit SnowWind to FFh; more than 256 flakes would walk past FlakeTable
-    // into the fireflies.
+    // into the fireflies. (c/render.c clamps it to 256 in the widescreen simulation; the scripts
+    // never reach it, so the trap stands in both.) The flake field stays the original 320 x 176
+    // screen-space field; a wider view tiles it (render/faithful.cpp draw_dots).
     if (dx > kFlakeCount) unreachable_quirk("UpdateWindAndFlakes: SnowWind past FlakeTable");
     const u16 bp = static_cast<u16>(dx >> 1);
     std::size_t i = 0;

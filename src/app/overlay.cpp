@@ -21,6 +21,17 @@ constexpr OverlayRow kEnhancements[] = {
     edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::SmoothCamera),
     edit(SettingId::CameraTau),  edit(SettingId::SmoothTransitions), edit(SettingId::Hud),         edit(SettingId::Backdrop),
 };
+// The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting that changes
+// the game itself.
+constexpr OverlayRow kGameplay[] = {
+    edit(SettingId::Simulation),
+    info("CHANGES THE GAMEPLAY: widescreen lets"),
+    info("the game itself see, wake and fight"),
+    info("across the wide picture (mode must be"),
+    info("widescreen; width from the aspect)."),
+    info("Takes effect at the next level start"),
+    info("or new game; demos stay classic."),
+};
 constexpr OverlayRow kAudio[] = {
     edit(SettingId::Volume),        edit(SettingId::Mute),           edit(SettingId::Audio),
     edit(SettingId::MusicVolume),   edit(SettingId::EffectsVolume),  edit(SettingId::SpatialEffects),
@@ -48,7 +59,7 @@ constexpr OverlayRow kControls[] = {
     info("JUMP and BASH on the right"),
 };
 
-constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Enhance", "Audio", "Controls"};
+constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Enhance", "Gameplay", "Audio", "Controls"};
 
 // Colours.
 constexpr u32 kDim = argb(0x000000, 150);
@@ -74,6 +85,7 @@ std::span<const OverlayRow> overlay_rows(OverlayTab tab) {
     switch (tab) {
         case OverlayTab::Display: return kDisplay;
         case OverlayTab::Enhancements: return kEnhancements;
+        case OverlayTab::Gameplay: return kGameplay;
         case OverlayTab::Audio: return kAudio;
         default: return kControls;
     }

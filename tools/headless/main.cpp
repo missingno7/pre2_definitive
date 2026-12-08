@@ -68,6 +68,7 @@ struct Options {
     bool pcm_hash = false;          // A lines (--pcm-hash), as pre2-ref-trace --pcm-hash
     std::string pcm_file;           // every PCM block from boot, raw (--pcm), as pre2-ref-trace --pcm
     GameConfig::MarginSources margin = GameConfig::MarginSources::All;   // --margin-sources (presentation only)
+    int wide_sim = kClassicViewWidth;   // --wide-sim WIDTH: the TRUE WIDESCREEN SIMULATION (320 = classic)
 };
 
 [[noreturn]] void usage() {
@@ -77,6 +78,7 @@ struct Options {
                  "                     [--frames] [--frame-ppm-dir D [--frame-ppm-ticks S:T,...|all]]\n"
                  "                     [--pictures] [--picture-ppm-dir D] [--pcm-hash] [--pcm FILE]\n"
                  "                     [--margin-sources none|terrain|all]\n"
+                 "                     [--wide-sim WIDTH]   (336..640 in steps of 16: widescreen simulation)\n"
                  "       pre2-headless --data DIR --level N [--expert] --ticks T [--no-input] --ppm-dir D --ppm-every K\n"
                  "       pre2-headless --data DIR --from-start --seconds S --ppm-dir D --ppm-every K\n");
     std::exit(2);
@@ -452,7 +454,17 @@ void Runner::picture(const std::string& name) {
     ra.level = level_assets(sc.level < kLevelCount ? sc.level : 0);
     ra.sprites = &sprites_;
     render::IndexedFrame frame;
-    render::render_faithful(sc, ra, frame);
+    if (sc.kind == SceneKind::Gameplay && sc.game.view_width > kViewWidth) {
+        // The widescreen simulation's view (--wide-sim): the whole view at its own width.
+        render::GameplayRenderOptions o;
+        o.width = sc.game.view_width;
+        o.camera_set = true;
+        o.camera_x = sc.game.camera_x;
+        o.camera_y = sc.game.camera_y;
+        render::render_gameplay(sc, ra, o, frame);
+    } else {
+        render::render_faithful(sc, ra, frame);
+    }
     std::string file = name;
     for (char& c : file)
         if (c == ':' || c == '/') c = '_';
@@ -671,6 +683,7 @@ int Runner::run() {
     }
     go.observer = [this](const FlowEvent& e, const Game&) { on_event(e); };
     go.collect_scenes = opt_.pictures;
+    go.wide_simulation_width = static_cast<u16>(opt_.wide_sim);
     for (const TimedKey& k : sc_.timed) keys_.push_back({k.at_ms * kMs, static_cast<Key>(k.code), k.down});
     go.audio_observer = [this](const AudioCommand& c) {
         if (std::getenv("PRE2_DEBUG_AUDIO") && game_)
@@ -771,6 +784,9 @@ int main(int argc, char** argv) {
         else if (a == "--picture-ppm-dir") {
             o.picture_dir = take();
             o.pictures = true;
+        } else if (a == "--wide-sim") {
+            o.wide_sim = std::atoi(take().c_str());
+            if (o.wide_sim < 0 || o.wide_sim > 0xFFFF || !valid_wide_width(static_cast<u16>(o.wide_sim))) usage();
         }
         else usage();
     }

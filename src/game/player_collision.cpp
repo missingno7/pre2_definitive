@@ -321,9 +321,10 @@ void update_player_collision(Sim& g) {
 
     // out of range: |row - CameraRow| > 11, |col - CameraCol| > 20 (unsigned after the abs),
     // LevelFlags bit 2 and PlayerY < CameraRow * 16, or PlayerY >= 0 and below MapRows + 1
+    // c/player.c UpdatePlayerCollision: the view's rows (0Bh) and columns (14h).
     bool out = false;
-    if (abs16(w16(sar16(p.y, 4) - s.camera.camera_row)) > 0x0B) out = true;
-    if (!out && abs16(w16(sar16(p.x, 4) - s.camera.camera_col)) > 0x14) out = true;
+    if (abs16(w16(sar16(p.y, 4) - s.camera.camera_row)) > s.view.geo.rows) out = true;
+    if (!out && abs16(w16(sar16(p.x, 4) - s.camera.camera_col)) > s.view.geo.cols) out = true;
     if (!out && (s.live.header.level_flags & 4) != 0) {
         if (s16(p.y) < s16(w16(s.camera.camera_row << 4))) out = true;
     }

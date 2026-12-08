@@ -61,7 +61,15 @@ Game::Game(const assets::AssetStore& store, const GameConfig& config, Options op
     sim_assets_.game = &store_.assets();
     for (unsigned i = 0; i < kLevelCount; ++i) sim_assets_.levels[i] = &levels_[i];
     if (options_.direct_start) arm_direct_start(*st_, options_.direct_start->level, options_.direct_start->expert);
+    if (!request_wide_simulation(options_.wide_simulation_width))
+        unreachable_quirk("Game: widescreen simulation width outside 320..640 in steps of 16");
     run_machine();
+}
+
+bool Game::request_wide_simulation(u16 width) {
+    if (!valid_wide_width(width)) return false;
+    st_->view.requested_width = width;
+    return true;
 }
 
 Game::~Game() = default;

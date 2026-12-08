@@ -38,6 +38,8 @@ struct SessionOptions {
     double audio_target_ms = 60.0;
     float volume = 1.0f;
     std::optional<Game::DirectStart> direct_start;   // testing: start a live game at a level
+    // The TRUE WIDESCREEN SIMULATION width for the first level start (320: classic).
+    u16 wide_simulation_width = kClassicViewWidth;
     // The most logical time one advance() may run (after a stall or a debugger pause the game
     // continues where it was instead of catching up in a burst).
     LogicalDuration max_step = LogicalDuration::from_ns(100'000'000);
@@ -95,6 +97,9 @@ public:
     void key(Key key, bool down);
     // Runs the game for dt of logical time (at most options.max_step).
     void advance(LogicalDuration dt);
+    // The TRUE WIDESCREEN SIMULATION request (Game::request_wide_simulation): latched at the
+    // game's next level start. Returns false for a width outside 320..640 in steps of 16.
+    bool set_wide_simulation(u16 width) { return game_->request_wide_simulation(width); }
     // The presentation settings frame() uses (presentation only: the game never sees them).
     void set_presentation(const render::PresenterSettings& settings);
     const render::PresenterSettings& presentation() const { return present_; }

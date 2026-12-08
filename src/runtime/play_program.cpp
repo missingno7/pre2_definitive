@@ -86,6 +86,8 @@ namespace play {
 // LoadLevel goes through a stale ES and ResetRenderSlots overwrites RenderSlots afterwards: omitted.
 void begin_level_start(Sim& g) {
     GameState& s = g.st;
+    // c/game.c LevelStart: the widescreen simulation's request is latched here, once per level.
+    begin_level_view(g);
     activate_resource_slot(g, tables::kLevelMusicSlot[s.game.current_level]);
     if (s.game.current_level < kFirstBonusLevel) set_level_video_mode(g);
     s.flow.level_start = LevelStartPhase::Head;

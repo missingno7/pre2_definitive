@@ -7,6 +7,7 @@
 #include "assets/level_records.hpp"
 #include "core/int.hpp"
 #include "game/output.hpp"
+#include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/records.hpp"
 #include "game/sim.hpp"
@@ -15,15 +16,17 @@ namespace pre2 {
 
 namespace effects_detail {
 
-inline unsigned child_render_slot(unsigned c) { return kSlotChild0 + c; }
+// Child c (pools.hpp child_at: 0..11 the original slots, 12.. the widescreen simulation's).
+inline unsigned child_render_slot(unsigned c) { return child_slot_number(c); }
 inline assets::Entity& owner_of(Sim& g, unsigned c) {
-    return g.st.live.entities.records[g.st.slots.children[c].owner.index];
+    return g.st.live.entities.records[child_at(g.st, c).owner.index];
 }
 
 // audio_source(AUDIO_SRC_RECORD, rec, x, y) of the reconstruction: the record's position; `slot`
-// is the record's render slot.
+// is the record's render slot. The widescreen simulation's extension slots above FEh are
+// reported as FFh (the field is an observation byte; the position is what the mixer uses).
 inline AudioSource record_source(const SlotHeader& h, unsigned slot) {
-    return AudioSource{AudioSourceKind::Record, false, s16(h.x), s16(h.y), static_cast<u8>(slot)};
+    return AudioSource{AudioSourceKind::Record, false, s16(h.x), s16(h.y), static_cast<u8>(slot < 0xFF ? slot : 0xFF)};
 }
 
 // A write of FFFFh into the frame word of render slot `slot`; the generation moves when the

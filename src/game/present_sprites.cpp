@@ -5,6 +5,7 @@
 // slot that reaches the blitter), the flash request 4000h consumed at the same point, the blink
 // countdown and SpritePassCounter. The pixel work (clipping, mirrored/straight blits, plane passes)
 // is the renderer's: a slot that reaches loc_28B6 is recorded as a SceneSprite.
+#include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
 #include "game/tables/sprites.hpp"
@@ -137,7 +138,9 @@ void draw_object(Sim& g, unsigned slot) {
     } else {
         ax = w16(ax - w16(s.camera.camera_col << 4));
         screen_x = ax;
-        if (s16(ax) >= 0x140) return;
+        // c/sprites.c draw_object (variant): the view's width (140h classic) and, below, its
+        // height (B0h) bound the visibility test.
+        if (s16(ax) >= s16(s.view.geo.width_px)) return;
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
         const u16 cx = w16(ax + m.width);
         if (cx & 0x8000) return;
@@ -148,7 +151,7 @@ void draw_object(Sim& g, unsigned slot) {
         rel = ax;
     }
     const u16 top = w16(rel - m.height);
-    if (s16(top) >= 0xB0) return;
+    if (s16(top) >= s16(s.view.geo.height_px)) return;
 
     // loc_28B6: marked drawn, the flash request consumed.
     h.set_flags(static_cast<u8>((h.flags() | kFlagsDrawn) & 0xBF));
@@ -361,6 +364,17 @@ void draw_sprite_objects(Sim& g) {
     const bool overlay = s.slots.attack.frame != kSlotFree;
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];
     s.present.overlay_seen = overlay;
+    if (s.view.variant) {
+        // c/sprites.c DrawSpriteObjects (variant): descending role order, each role's extension
+        // at its own position in the original painter order.
+        for (unsigned n = render_count(s); n-- > 0;) {
+            const unsigned slot = render_slot(s, n);
+            if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
+        }
+        // The widescreen simulation's own view already holds what the margin sources stand in
+        // for: no margin capture while it is active.
+        return;
+    }
     for (unsigned slot = kSlotCount; slot-- > 0;) {
         if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
     }
@@ -368,7 +382,7 @@ void draw_sprite_objects(Sim& g) {
 }
 
 void bump_slot_generation(Sim& g, unsigned slot) {
-    if (slot >= kSlotCount) unreachable_quirk("bump_slot_generation: render slot out of range");
+    if (slot >= kWideSlotCount) unreachable_quirk("bump_slot_generation: render slot out of range");
     // Slot 0 is freed and rewritten inside every update (UpdatePlayer's head, a hit of the
     // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
     if (slot == kSlotAttack) return;

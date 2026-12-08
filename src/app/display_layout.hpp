@@ -27,6 +27,11 @@ double frame_pixel_aspect(const Settings& s, int frame_w, int frame_h);
 // The presented width (even, 320..2048).
 int presentation_width(const Settings& s, int window_w, int window_h);
 
+// The TRUE WIDESCREEN SIMULATION's requested view width (docs/WIDESCREEN_SIMULATION.md): with
+// simulation = widescreen and mode = widescreen, the presentation width rounded down to a
+// multiple of 16 and clamped to 320..640; otherwise 320 (the classic simulation).
+int simulation_width(const Settings& s, int window_w, int window_h);
+
 // The presenter's settings for these settings and this window: faithful forces everything off.
 render::PresenterSettings presenter_settings(const Settings& s, int window_w, int window_h);
 

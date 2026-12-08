@@ -30,4 +30,9 @@ void start_cleared_image(PresentImage& img);
 // The newest map snapshot, refreshed from the live map (copy_ring_window_to_page).
 std::shared_ptr<const MapSnapshot> refresh_map_snapshot(Sim& g);
 
+// The widescreen simulation's exit / game-over stage (view.hpp view_stage): the composing image
+// becomes the authored 320 window of a camera moved `dx` pixels right (sprites and dots keep
+// their world places; the tile paints are dropped: the map draws the window).
+void reframe_composing_image(Sim& g, int dx);
+
 }  // namespace pre2::present_detail

@@ -1,6 +1,6 @@
 // The in-game settings overlay and the pause dialog: models and drawing, no SDL.
 //
-// The overlay has four tabs (Display, Enhancements, Audio, Controls). Each editable row is one
+// The overlay has five tabs (Display, Enhancements, Gameplay, Audio, Controls). Each editable row is one
 // setting; a change takes effect at once and is saved alone (the host commits that one field).
 // A row that cannot apply here shows why instead of its value and cannot be edited. Keyboard,
 // gamepad, mouse and touch all reach it through Command and tap().
@@ -18,7 +18,7 @@
 
 namespace pre2::app {
 
-enum class OverlayTab : u8 { Display, Enhancements, Audio, Controls, Count };
+enum class OverlayTab : u8 { Display, Enhancements, Gameplay, Audio, Controls, Count };
 inline constexpr int kOverlayTabs = static_cast<int>(OverlayTab::Count);
 
 // What decides whether a row can apply on this machine and run.

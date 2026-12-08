@@ -69,7 +69,8 @@ inline constexpr int kPaintColumns = 20;      // the tile window the original ke
 inline constexpr int kPaintRows = 12;
 
 inline constexpr std::size_t kMaxSceneSprites = 1024;     // 116 slots + margin sources; wide variant up to 627
-inline constexpr std::size_t kMaxSceneDots = 1024;        // 255 flakes x 3 + 20 particles + 20 fireflies
+// 255 flakes x 3 + the particles (20; the widescreen simulation's point pool up to 256) + 20 fireflies.
+inline constexpr std::size_t kMaxSceneDots = 255 * 3 + 256 + 20;
 inline constexpr std::size_t kMaxForegroundTiles = 116 * 16;   // 116 slots x 4 rows x 4 neighbours
 inline constexpr std::size_t kMaxHudElements = 256;
 inline constexpr std::size_t kMaxPanelGlyphs = 64;        // tally panel: two text lines and their numbers

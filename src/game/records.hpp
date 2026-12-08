@@ -187,6 +187,36 @@ inline constexpr unsigned kBossPartSlots = 5;
 inline constexpr unsigned kSlotGauge0 = 108;
 inline constexpr unsigned kGaugeSlots = 8;
 
+// ---- the true-widescreen simulation's pool extensions (docs/WIDESCREEN_SIMULATION.md) --------
+//
+// pre2_recon c/pools.c: in the optional widescreen simulation the children, burst particles,
+// effect draw list (pickup/source projections), score pop-ups, chain dots (one-pass points) and
+// terrain projections grow past their original capacities up to these maxima. The original
+// records keep their slots and order; the extension records follow them in role order and get
+// render slot numbers 116.. (one block per role, in the order below), so a record's slot number
+// stays its identity (scene.hpp). The classic simulation never touches the extensions.
+inline constexpr unsigned kWideChildMax = 128;
+inline constexpr unsigned kWideParticleMax = 256;
+inline constexpr unsigned kWideDrawListMax = 70;    // every authored effect source
+inline constexpr unsigned kWidePopupMax = 128;
+inline constexpr unsigned kWidePointMax = 256;
+inline constexpr unsigned kWideTerrainMax = 16;     // every authored terrain entity
+
+inline constexpr unsigned kSlotWideChild0 = kSlotCount;                                       // 116
+inline constexpr unsigned kSlotWideParticle0 = kSlotWideChild0 + (kWideChildMax - kChildSlots);         // 232
+inline constexpr unsigned kSlotWideDrawList0 = kSlotWideParticle0 + (kWideParticleMax - kParticleSlots);  // 456
+inline constexpr unsigned kSlotWidePopup0 = kSlotWideDrawList0 + (kWideDrawListMax - kDrawListSlots);     // 506
+inline constexpr unsigned kSlotWideTerrain0 = kSlotWidePopup0 + (kWidePopupMax - kPopupSlots);            // 618
+inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax - kTerrainDrawSlots);     // 627
+
+struct WideSlots {
+    std::array<ChildSlot, kWideChildMax - kChildSlots> children{};
+    std::array<PoolSlot, kWideParticleMax - kParticleSlots> particles{};
+    std::array<PoolSlot, kWideDrawListMax - kDrawListSlots> draw_list{};
+    std::array<PopupSlot, kWidePopupMax - kPopupSlots> popups{};
+    std::array<TerrainSlot, kWideTerrainMax - kTerrainDrawSlots> terrain{};
+};
+
 struct RenderSlots {
     AttackSlot attack{};                                      // 0
     PlayerSlot player{};                                      // 1
@@ -198,14 +228,23 @@ struct RenderSlots {
     std::array<TerrainSlot, kTerrainSlots> terrain{};         // 91..102
     std::array<BossPartSlot, kBossPartSlots> boss_parts{};    // 103..107
     std::array<GaugeSlot, kGaugeSlots> gauge{};               // 108..115
+    WideSlots wide{};                                         // 116..626 (widescreen simulation only)
 
     PoolSlot& particle(unsigned i) { return pool[i]; }
     PoolSlot& draw_list(unsigned i) { return pool[kParticleSlots + i]; }
     TerrainSlot& l5_mirror(unsigned i) { return terrain[kTerrainDrawSlots + i]; }
 
-    // Common header of slot 0..115, for the generic walks (DrawSpriteObjects, visibility,
-    // hitbox tests on mixed groups, whole-table fills).
+    // Common header of slot 0..115 (and of the widescreen extension slots 116..626), for the
+    // generic walks (DrawSpriteObjects, visibility, hitbox tests on mixed groups, whole-table
+    // fills).
     SlotHeader& header(unsigned slot) {
+        if (slot >= kSlotCount) {
+            if (slot < kSlotWideParticle0) return wide.children[slot - kSlotWideChild0];
+            if (slot < kSlotWideDrawList0) return wide.particles[slot - kSlotWideParticle0];
+            if (slot < kSlotWidePopup0) return wide.draw_list[slot - kSlotWideDrawList0];
+            if (slot < kSlotWideTerrain0) return wide.popups[slot - kSlotWidePopup0];
+            return wide.terrain[slot - kSlotWideTerrain0];
+        }
         if (slot == kSlotAttack) return attack;
         if (slot == kSlotPlayer) return player;
         if (slot < kSlotTrail0) return projectiles[slot - kSlotProjectile0];

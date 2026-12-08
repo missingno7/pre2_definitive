@@ -25,19 +25,39 @@ void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot) {
         s.game.score_high = static_cast<u16>(s.game.score_high + static_cast<u16>(sum >> 16));
     }
     unsigned n = 0;
-    while (n < kPopupSlots && s.slots.popups[n].frame != kSlotFree) ++n;
-    // quirk: pool full: no pop-up and LastDebrisSlot keeps the previous one (entities.md 10).
-    if (n == kPopupSlots) return;
+    unsigned count = pool_count(s, PoolKind::Popup);
+    while (n < count && popup_at(s, n).frame != kSlotFree) ++n;
+    // Widescreen simulation (c/effects.c SpawnDebrisElement, PRE2_POOL_DEBRIS): a full pool
+    // doubles once (up to 128) and the search goes on in the new records.
+    if (n == count && pool_grow(s, PoolKind::Popup)) {
+        count = pool_count(s, PoolKind::Popup);
+        while (n < count && popup_at(s, n).frame != kSlotFree) ++n;
+    }
+    if (n == count) {
+        // quirk: pool full: no pop-up and LastDebrisSlot keeps the previous one (entities.md 10).
+        // The widescreen simulation reports the failure instead (LastDebrisSlot FFFFh), so
+        // DestroyObjectWithDebris does not shorten a stale pop-up.
+        if (s.view.variant) s.scratch.last_debris_slot = Scratch::kLastDebrisUnset;
+        return;
+    }
+    if (s.view.variant) pool_note_use(s, PoolKind::Popup, n);
 
-    PopupSlot& p = s.slots.popups[n];
+    PopupSlot& p = popup_at(s, n);
     const SlotHeader& src = s.slots.header(source_slot);
     p.frame = frame;
-    bump_slot_generation(g, kSlotPopup0 + n);
+    bump_slot_generation(g, popup_slot_number(n));
     p.x = src.x;
     p.y = src.y;
     p.life = 0x2C;   // blink is not reset: stale from the previous occupant
     s.scratch.last_debris_slot = static_cast<u8>(n);
-    if (source_slot >= kSlotPool0) {
+    if (s.view.variant) {
+        // c/effects.c SpawnDebrisElement (variant): only a source projection (draw-list record)
+        // retires its effect source; the slot roles are no longer ordered by address.
+        if (is_draw_list_slot(source_slot)) {
+            const SourceRef link = pool_record(s, source_slot)->link;
+            if (link.index != SourceRef::kNone) s.live.effect_sources[link.index].frame = assets::kEffectSourceUnused;
+        }
+    } else if (source_slot >= kSlotPool0) {
         // The +9 link word exists on the particle / draw-list records; no caller passes a later slot.
         if (source_slot >= kSlotPopup0)
             unreachable_quirk("effects: SpawnDebrisElement source past the pool records (no caller)");
@@ -55,11 +75,20 @@ u16 spawn_effect_burst(Sim& g, u16 vel_x, u16 vel_y, u16 count) {
     u16 dx = vel_y;
     u16 cx = count;
     u16 di = 0;
-    for (unsigned n = 0; n < kParticleSlots; ++n) {
-        PoolSlot& p = s.slots.particle(n);
+    // Widescreen simulation (c/effects.c SpawnEffectBurst, PRE2_POOL_BURST): at the end of the
+    // current capacity the pool doubles (up to 256) and the walk goes on; at the maximum it stops
+    // as the original stops at slot 54.
+    unsigned capacity = pool_count(s, PoolKind::Particle);
+    for (unsigned n = 0;; ++n) {
+        if (n >= capacity) {
+            if (!pool_grow(s, PoolKind::Particle)) break;
+            capacity = pool_count(s, PoolKind::Particle);
+        }
+        PoolSlot& p = particle_at(s, n);
         if (p.frame != kSlotFree) continue;
+        if (s.view.variant) pool_note_use(s, PoolKind::Particle, n);
         p.frame = s.scratch.effect_frame;
-        bump_slot_generation(g, kSlotPool0 + n);
+        bump_slot_generation(g, particle_slot_number(n));
         p.blink = 0;
         p.life = 0xC6;
         p.x = s.scratch.effect_origin_x;
@@ -176,8 +205,9 @@ void burst_physics(Sim& g, PoolSlot& p) {
 // UpdateBurstParticles (cs:60FE): life - 1; > 0 physics, = 0 blink 0Fh, < 0 freed once the
 // blink (counted down by the sprite pass) is 0.
 void update_burst_particles(Sim& g) {
-    for (unsigned n = 0; n < kParticleSlots; ++n) {
-        PoolSlot& p = g.st.slots.particle(n);
+    // c/player.c UpdateBurstParticles: the pool's current capacity (32 in the classic game).
+    for (unsigned n = 0; n < pool_count(g.st, PoolKind::Particle); ++n) {
+        PoolSlot& p = particle_at(g.st, n);
         if (p.frame == kSlotFree) continue;
         const u16 t = static_cast<u16>(p.life - 1);
         p.life = t;
@@ -186,20 +216,21 @@ void update_burst_particles(Sim& g) {
         } else if (t == 0) {
             p.blink = 0x0F;
         } else if (p.blink == 0) {
-            free_render_slot(g, kSlotPool0 + n);
+            free_render_slot(g, particle_slot_number(n));
         }
     }
 }
 
 // TickDebrisSlots (cs:60DF): pop-ups Y - 1, life - 1, freed when the life is exactly 0.
+// c/player.c TickDebrisSlots: the pool's current capacity (16 in the classic game).
 void tick_debris_slots(Sim& g) {
-    for (unsigned n = 0; n < kPopupSlots; ++n) {
-        PopupSlot& p = g.st.slots.popups[n];
+    for (unsigned n = 0; n < pool_count(g.st, PoolKind::Popup); ++n) {
+        PopupSlot& p = popup_at(g.st, n);
         if (p.frame == kSlotFree) continue;
         p.y = static_cast<u16>(p.y - 1);
         const u16 t = static_cast<u16>(p.life - 1);
         p.life = t;
-        if (t == 0) free_render_slot(g, kSlotPopup0 + n);
+        if (t == 0) free_render_slot(g, popup_slot_number(n));
     }
 }
 
@@ -209,6 +240,52 @@ void tick_debris_slots(Sim& g) {
 // source's Y in place. FFFFh terminators fill the rest unless all 20 were used.
 void build_effect_draw_list(Sim& g) {
     GameState& s = g.st;
+    if (s.view.variant) {
+        // c/effects.c BuildEffectDrawList (variant): columns -2..cols + 2 around the camera (the
+        // original drops a source as its anchor tile leaves the left edge while part of the
+        // sprite is still on screen; the variant gives the left the right's two-tile slack), rows
+        // 0..2Bh, the region's columns only, every source (the 70-record draw list holds all 70
+        // sources, so the original's 20-record freeze and missing terminator do not arise).
+        unsigned out = 0;
+        for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
+            assets::EffectSource& src = s.live.effect_sources[k];
+            if (src.frame == assets::kEffectSourceUnused) continue;
+            const u16 u = sar16(src.x, 4);
+            const u16 v = sar16(src.y, 4);
+            const u16 cam_col = s.camera.camera_col;
+            const u16 cam_row = s.camera.camera_row;
+            const i16 du = s16(static_cast<u16>(u - cam_col));
+            if (du < -2 || du > static_cast<int>(s.view.geo.cols) + 2) continue;
+            if (v < cam_row || s16(static_cast<u16>(v - cam_row)) > 0x2B) continue;
+            if (!view_candidate(g, src.x, src.y)) continue;
+            if (out >= pool_count(s, PoolKind::DrawList))
+                unreachable_quirk("effects: more visible effect sources than draw-list records");
+            PoolSlot& d = draw_list_at(s, out);
+            const unsigned slot = draw_list_slot_number(out);
+            pool_note_use(s, PoolKind::DrawList, out);
+            const bool new_record = d.frame == kSlotFree || d.link.index != k;
+            d.x = src.x;
+            u16 sway = 0;
+            if (!(lo8(s.per_life.sprite_pass_counter) & 1)) {
+                u16 a = static_cast<u16>(sx8(src.sway) + 1);
+                src.sway = lo8(a);
+                sway = a;
+                if (s8(lo8(a)) >= 4) {
+                    sway = static_cast<u16>(neg16(a) + 1);
+                    src.sway = lo8(sway);
+                }
+            }
+            const u16 y = static_cast<u16>(sway + src.y);
+            src.y = y;
+            d.y = y;
+            d.frame = src.frame;
+            d.link = SourceRef{k};
+            if (new_record) bump_slot_generation(g, slot);
+            ++out;
+        }
+        for (; out < pool_count(s, PoolKind::DrawList); ++out) free_render_slot(g, draw_list_slot_number(out));
+        return;
+    }
     unsigned out = 0;
     u16 bx = kDrawListSlots;
     for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {

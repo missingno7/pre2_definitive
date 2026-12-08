@@ -60,8 +60,9 @@ struct PresentState {
     u8 composing = 1;
     // The camera cut each image carries into its next World image (CopyRingWindowToPage).
     std::array<CameraCut, 2> pending_cut{{CameraCut::None, CameraCut::None}};
-    // Render-slot generations (scene.hpp "Identity of sprites").
-    std::array<u32, kSlotCount> slot_generation{};
+    // Render-slot generations (scene.hpp "Identity of sprites"), the widescreen simulation's
+    // extension slots 116.. included.
+    std::array<u32, kWideSlotCount> slot_generation{};
     // Slot 0 (the player's overlay) was occupied at the last sprite pass (scene.hpp rule (e)).
     bool overlay_seen = false;
     u32 level_epoch = 0;             // LoadLevel count (Scene::level_epoch)

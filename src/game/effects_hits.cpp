@@ -116,7 +116,7 @@ namespace effects_detail {
 // (owner flag 01h clear) or the knockback.
 void destroy_object_with_debris(Sim& g, unsigned c, unsigned hitter) {
     GameState& s = g.st;
-    ChildSlot& ch = s.slots.children[c];
+    ChildSlot& ch = child_at(s, c);
     assets::Entity& owner = owner_of(g, c);
     const u16 ax = static_cast<u16>(sx8(owner.score_class) + 0x4A);
     const unsigned k = (ch.hit_counter >> 3) & 7;
@@ -130,8 +130,10 @@ void destroy_object_with_debris(Sim& g, unsigned c, unsigned hitter) {
         const u8 lds = s.scratch.last_debris_slot;
         // quirk: with the pool full this is the previous pop-up (entities.md 9). Unset and full
         // writes ds:000Ch (unused DATA): no effect (STATE_MAP open question 7, unreachable).
+        // The widescreen simulation's exhausted pop-up pool leaves it unset (c/effects.c
+        // DestroyObjectWithDebris: no stale pointer).
         if (lds != Scratch::kLastDebrisUnset) {
-            PopupSlot& p = s.slots.popups[lds];
+            PopupSlot& p = popup_at(s, lds);
             p.life = static_cast<u16>(p.life - static_cast<u16>(dx << 2));
         }
         ch.y = static_cast<u16>(ch.y + 7);
@@ -166,8 +168,9 @@ void destroy_object_with_debris(Sim& g, unsigned c, unsigned hitter) {
 // flag 10h clear) that overlaps takes PlayerAttackPower; the follower is freed.
 bool apply_follower_hit_to_objects(Sim& g, unsigned slot) {
     GameState& s = g.st;
-    for (unsigned c = 0; c < kChildSlots; ++c) {
-        ChildSlot& ch = s.slots.children[c];
+    // c/effects.c ApplyFollowerHitToObjects: the child pool's current capacity (12 classic).
+    for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
+        ChildSlot& ch = child_at(s, c);
         if (ch.frame == kSlotFree) continue;
         if (ch.state == kChildDying) continue;
         if (owner_of(g, c).flags & assets::kEntNoHit) continue;

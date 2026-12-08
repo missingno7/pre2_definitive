@@ -31,7 +31,7 @@ void stomp_bounce(Sim& g, u16 vel_y) {
 // loc_838A: the player is hurt by child `c`.
 void hurt_by_child(Sim& g, unsigned c) {
     GameState& s = g.st;
-    start_sound_effect(g, 9, record_source(s.slots.children[c], child_render_slot(c)));
+    start_sound_effect(g, 9, record_source(child_at(s, c), child_render_slot(c)));
     assets::Entity& owner = owner_of(g, c);
     owner.flags = static_cast<u8>(owner.flags & 0xFE);
     s.slots.player.blink = 0x2C;   // PlayerHurtTimer
@@ -52,7 +52,7 @@ void hurt_by_child(Sim& g, unsigned c) {
 // bounce or a hurt), false to go on with the next child (transformed player).
 bool child_contact(Sim& g, unsigned c) {
     GameState& s = g.st;
-    ChildSlot& ch = s.slots.children[c];
+    ChildSlot& ch = child_at(s, c);
     if (s.per_life.enemy_transform_timer != 0) {
         destroy_object_with_debris(g, c, kSlotPlayer);
         return false;
@@ -129,8 +129,9 @@ struct PoolContact {
     // Every live child that is drawn and contactable (A9h / AAh).
     template <class F>
     void each_target_child(F&& f) {
-        for (unsigned c = 0; c < kChildSlots; ++c) {
-            ChildSlot& ch = g.st.slots.children[c];
+        // c/effects.c (A9h / AAh): the child pool's current capacity.
+        for (unsigned c = 0; c < pool_count(g.st, PoolKind::Child); ++c) {
+            ChildSlot& ch = child_at(g.st, c);
             if (ch.frame == kSlotFree) continue;
             if (owner_of(g, c).flags & assets::kEntNoHit) continue;
             if (!(ch.flags() & kFlagsDrawn)) continue;
@@ -341,11 +342,9 @@ struct PoolContact {
     }
 };
 
-// One pool record (slot 23 + n) against the player. Returns Pass::End when the routine returns.
-Pass pool_contact(Sim& g, unsigned n) {
-    GameState& s = g.st;
-    PoolSlot& p = s.slots.pool[n];
-    const unsigned slot = kSlotPool0 + n;
+// One pool record (render slot `slot`) against the player. Returns Pass::End when the routine
+// returns.
+Pass pool_contact(Sim& g, PoolSlot& p, unsigned slot) {
     if (p.frame == kSlotFree) return Pass::Next;
     if (s16(p.life) > 0xBC) return Pass::Next;
     if (!(p.flags() & kFlagsDrawn)) return Pass::Next;
@@ -354,7 +353,7 @@ Pass pool_contact(Sim& g, unsigned n) {
     if (code == 0xE5) return Pass::Next;
     if (code == 0x12C || code == 0x132 || code == 0x134 || code == 0x136) return Pass::Next;
     // xchg with FFFFh: the record is consumed
-    s.scratch.effect_frame = p.frame;
+    g.st.scratch.effect_frame = p.frame;
     p.frame = kSlotFree;
     const Pass r = PoolContact{g, p, slot}.act(code);
     // Identity (scene.hpp (b)): the record is gone unless the handler restored it (big-bonus bounce).
@@ -368,8 +367,9 @@ Pass pool_contact(Sim& g, unsigned n) {
 void process_player_contacts(Sim& g) {
     GameState& s = g.st;
     if (s.slots.player.blink == 0) {   // PlayerHurtTimer
-        for (unsigned c = 0; c < kChildSlots; ++c) {
-            ChildSlot& ch = s.slots.children[c];
+        // c/effects.c ProcessPlayerContacts: the child pool's current capacity (12 classic).
+        for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
+            ChildSlot& ch = child_at(s, c);
             if (ch.frame == kSlotFree) continue;
             if (!(ch.flags() & kFlagsDrawn)) continue;
             if (owner_of(g, c).flags & assets::kEntNoHit) continue;
@@ -378,9 +378,22 @@ void process_player_contacts(Sim& g) {
             if (child_contact(g, c)) return;
         }
     }
-    // loc_83D7: the 32 particles, then the 20 draw-list records
-    for (unsigned n = 0; n < kPoolSlots; ++n)
-        if (pool_contact(g, n) == Pass::End) return;
+    // loc_83D7: the 32 particles, then the 20 draw-list records. The widescreen simulation
+    // (c/effects.c, contact_count = bursts + projections) walks the union of both pools at their
+    // current capacities in the same order.
+    if (!s.view.variant) {
+        for (unsigned n = 0; n < kPoolSlots; ++n)
+            if (pool_contact(g, s.slots.pool[n], kSlotPool0 + n) == Pass::End) return;
+        return;
+    }
+    const unsigned bursts = pool_count(s, PoolKind::Particle);
+    const unsigned contacts = bursts + pool_count(s, PoolKind::DrawList);
+    for (unsigned n = 0; n < contacts; ++n) {
+        const bool burst = n < bursts;
+        PoolSlot& p = burst ? particle_at(s, n) : draw_list_at(s, n - bursts);
+        const unsigned slot = burst ? particle_slot_number(n) : draw_list_slot_number(n - bursts);
+        if (pool_contact(g, p, slot) == Pass::End) return;
+    }
 }
 
 }  // namespace pre2

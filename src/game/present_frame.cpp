@@ -8,6 +8,7 @@
 #include "game/present_internal.hpp"
 #include "game/tables/level.hpp"
 #include "game/tables/palettes.hpp"
+#include "game/tables/sprites.hpp"
 
 namespace pre2 {
 
@@ -40,6 +41,38 @@ namespace present_detail {
 void start_cleared_image(PresentImage& img) {
     img.game = GameplayScene{};      // Cleared, every list empty, hud.reset()
     img.transition = Transition{};
+}
+
+void reframe_composing_image(Sim& g, int dx) {
+    GameplayScene& gs = composing(g).game;
+    gs.view_width = kViewWidth;
+    if (!gs.world_valid()) return;
+    gs.camera_x += dx;
+    for (SceneSprite& sp : gs.sprites)
+        if (!sp.screen_space) sp.screen_x = static_cast<i16>(sp.screen_x - dx);
+    for (SceneDot& d : gs.dots)
+        if (d.kind != DotKind::Flake) d.x = static_cast<i16>(d.x - dx);
+    if (dx != 0)
+        for (TilePaint& p : gs.paints) p = TilePaint{};
+    // The frozen picture is now the 320 window: the sprites of the wide picture that lie wholly
+    // outside it cannot be seen and leave the record (own rule: the Scene of a 320 picture holds
+    // no sprite outside it, as the original's sprite pass guarantees). The dots keep their place
+    // in the draw order (before_sprite counts the kept sprites).
+    std::array<u16, kMaxSceneSprites + 1> kept_before{};
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < gs.sprites.size(); ++i) {
+        kept_before[i] = static_cast<u16>(kept);
+        const SceneSprite& sp = gs.sprites[i];
+        bool visible = true;
+        if (!sp.screen_space && sp.frame < tables::kFrameMetrics.size()) {
+            const tables::FrameMetrics& m = tables::kFrameMetrics[sp.frame];
+            visible = sp.screen_x < static_cast<int>(kViewWidth) && sp.screen_x + m.width > 0;
+        }
+        if (visible) gs.sprites[kept++] = sp;
+    }
+    kept_before[gs.sprites.size()] = static_cast<u16>(kept);
+    for (SceneDot& d : gs.dots) d.before_sprite = kept_before[std::min<std::size_t>(d.before_sprite, gs.sprites.size())];
+    gs.sprites.count = kept;
 }
 
 }  // namespace present_detail
