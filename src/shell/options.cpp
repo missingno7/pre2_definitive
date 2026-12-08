@@ -21,7 +21,8 @@ const char* usage() {
            "  --selftest SECONDS   run the real game for SECONDS of logical time with a scripted\n"
            "                       key schedule, print statistics, exit 0 on success\n"
            "  --selftest-shot FILE with --selftest: write the last presented picture (PNG)\n"
-           "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n";
+           "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
+           "  --version            print the version\n";
 }
 
 Options parse_options(int argc, char** argv) {
@@ -38,6 +39,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--f11-fire") o.f11_fire = true;
         else if (a == "--expert") o.expert = true;
         else if (a == "--help" || a == "-h") o.help = true;
+        else if (a == "--version") o.version = true;
         else if (a == "--frames" && has_value) o.frames = std::atoi(argv[++i]);
         else if (a == "--data" && has_value) o.data = argv[++i];
         else if (a == "--level" && has_value) {

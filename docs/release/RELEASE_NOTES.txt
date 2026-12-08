@@ -1,0 +1,20 @@
+Prehistorik 2 Definitive @VERSION@
+
+A native reimplementation of Prehistorik 2 (Titus, 1993). Unofficial; it
+contains no game data. You need the original game files: see
+gamedata/PUT_GAME_FILES_HERE.txt in the package.
+
+Packages
+  Prehistorik2Definitive-@VERSION@-windows-x64.zip    Windows 10 or later, 64-bit
+  Prehistorik2Definitive-@VERSION@-linux-x86_64.tar.gz  Linux, x86-64
+  SHA256SUMS.txt
+
+Unpack, copy the game files into the gamedata folder, start pre2 (pre2.exe).
+Options and keys are in README.txt. Where this program differs from the DOS
+game is listed in docs/DEVIATIONS.md of the source repository.
+
+Known limits
+  - Android: a debug build exists in the repository, but there are no touch
+    controls yet, so it needs a keyboard or gamepad. It is not part of this
+    release.
+  - The licence of the project has not been chosen yet.

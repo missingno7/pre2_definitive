@@ -1,0 +1,109 @@
+# Builds the project and runs the tests.
+#
+# No game data is available here and none can be: the original files are
+# copyrighted and are not in the repository. PRE2_GAME_DATA stays empty, so the
+# tests that need the files are skipped (they run on a developer's machine);
+# everything else (codecs on synthetic input, tables, determinism, ...) runs.
+#
+# The engine (every target but the SDL3 program) needs nothing but a C++20
+# compiler, so most jobs build with -DPRE2_BUILD_APP=OFF. One Windows job builds
+# the program too, with the pinned SDL3 MinGW development archive, and starts it
+# in SDL's dummy video and audio drivers.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux:
+    name: Engine and tests (Linux, ${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc
+            cc: gcc
+            cxx: g++
+          - compiler: clang
+            cc: clang
+            cxx: clang++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: >-
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Tests (those that need game data are skipped)
+        run: ctest --test-dir build --output-on-failure -j 4
+
+  windows-msvc:
+    name: Engine and tests (Windows, MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Tests (those that need game data are skipped)
+        run: ctest --test-dir build -C Release --output-on-failure -j 4
+
+  windows-app:
+    name: The program (Windows, MinGW, pinned SDL3)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      SDL3_VERSION: 3.4.16
+      SDL3_MINGW_SHA256: 9828bb735cf8a007bcf0ac5aa9f01f3fcb54b7ca67c932e775c905c5d5053a60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            curl
+            unzip
+      - name: Fetch the pinned SDL3 (checked against its SHA-256)
+        run: |
+          mkdir -p build/deps
+          curl -fsSL -o build/deps/sdl3.zip \
+            "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-devel-$SDL3_VERSION-mingw.zip"
+          echo "$SDL3_MINGW_SHA256  build/deps/sdl3.zip" | sha256sum -c -
+          unzip -q build/deps/sdl3.zip -d build/deps
+      - name: Configure
+        run: >-
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DSDL3_DIR="$PWD/build/deps/SDL3-$SDL3_VERSION/x86_64-w64-mingw32/lib/cmake/SDL3"
+      - name: Build
+        run: cmake --build build/ci
+      - name: Tests (those that need game data are skipped)
+        run: ctest --test-dir build/ci --output-on-failure -j 4
+      - name: The program starts with dummy drivers
+        run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/ci/src/shell/pre2.exe --platform-selftest
+
+  macos:
+    name: Engine and tests (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: brew install ninja
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Tests (those that need game data are skipped)
+        run: ctest --test-dir build --output-on-failure -j 4

@@ -1,0 +1,188 @@
+import java.security.MessageDigest
+
+plugins {
+    id "com.android.application"
+}
+
+// ---------------------------------------------------------------------------
+// Repository layout. This Gradle project lives in <repo>/android and builds
+// the repository's root CMakeLists.txt unchanged (target `pre2`, which
+// becomes libmain.so on Android; tools and tests are switched off there).
+// ---------------------------------------------------------------------------
+def repoRoot = rootProject.projectDir.parentFile
+
+// The version is the one of the CMake project: project(... VERSION x.y.z).
+def projectVersion = (new File(repoRoot, "CMakeLists.txt").text =~
+    /project\(\s*pre2_definitive\s+VERSION\s+([0-9]+(?:\.[0-9]+)*)/)[0][1]
+
+// ---------------------------------------------------------------------------
+// SDL3: the official SDL Android release AAR (android/README.md says where to
+// get it). It supplies both halves of SDL on Android:
+//   * the Java glue (org.libsdl.app.SDLActivity and friends) -> `implementation`
+//   * libSDL3.so + headers + CMake config -> reconstructed below as a plain
+//     CMake SDK so that find_package(SDL3 CONFIG REQUIRED) works without prefab.
+// The AAR is never committed (android/deps/ is git-ignored); its SHA-256 is
+// pinned below and the build fails when it differs.
+// ---------------------------------------------------------------------------
+def sdl3Version = "3.4.16"
+// SHA-256 of SDL3-${sdl3Version}.aar. EMPTY UNTIL SOMEONE HAS DOWNLOADED THE OFFICIAL
+// ARCHIVE AND COMPARED IT WITH THE RELEASE PAGE (android/README.md); the build then
+// prints the actual value to put here.
+def sdl3AarSha256 = ""
+// Lookup order: -PSDL3_AAR, $SDL3_AAR, then android/deps/.
+def sdl3AarOverride = providers.gradleProperty("SDL3_AAR")
+    .orElse(providers.environmentVariable("SDL3_AAR")).orNull
+def sdl3Aar = sdl3AarOverride ? file(sdl3AarOverride)
+    : new File(rootProject.projectDir, "deps/SDL3-${sdl3Version}.aar")
+if (!sdl3Aar.isFile()) {
+    throw new GradleException(
+        "SDL3 Android AAR not found at ${sdl3Aar}. Put the official " +
+        "SDL3-${sdl3Version}.aar in android/deps/ or pass -PSDL3_AAR=<path> " +
+        "(see android/README.md).")
+}
+
+def sha256Of = { File f ->
+    def digest = MessageDigest.getInstance("SHA-256")
+    f.withInputStream { input ->
+        byte[] buffer = new byte[1 << 16]
+        int n
+        while ((n = input.read(buffer)) > 0) digest.update(buffer, 0, n)
+    }
+    digest.digest().encodeHex().toString()
+}
+def sdl3ActualSha256 = sha256Of(sdl3Aar)
+if (!providers.gradleProperty("sdl3AllowUnpinned").isPresent()) {
+    if (sdl3AarSha256.isEmpty()) {
+        throw new GradleException(
+            "No SHA-256 is pinned for the SDL3 AAR yet. ${sdl3Aar} has SHA-256 " +
+            "${sdl3ActualSha256}. Compare it with the official SDL ${sdl3Version} " +
+            "release (android/README.md) and put it in app/build.gradle " +
+            "(sdl3AarSha256), or pass -Psdl3AllowUnpinned for a private build.")
+    }
+    if (sdl3ActualSha256 != sdl3AarSha256) {
+        throw new GradleException(
+            "SDL3 AAR ${sdl3Aar} has SHA-256 ${sdl3ActualSha256}; expected the " +
+            "pinned SDL ${sdl3Version} release ${sdl3AarSha256}. Pass " +
+            "-Psdl3AllowUnpinned to build with a different SDL3 AAR anyway.")
+    }
+}
+
+// Done at configuration time (not in a task) so that an Android Studio sync,
+// which configures CMake without running preBuild, also finds SDL3.
+def sdl3Sdk = new File(rootProject.projectDir, "build/sdl3-android-sdk/${sdl3Version}")
+def sdl3Stamp = new File(sdl3Sdk, ".source-sha256")
+if (!sdl3Stamp.isFile() || sdl3Stamp.text.trim() != sdl3ActualSha256) {
+    project.delete(sdl3Sdk)
+    // Same layout the AAR's own __main__.py produces (`python SDL3.aar -o`),
+    // which is what the AAR's cmake/SDL3Config.cmake expects.
+    project.copy {
+        into sdl3Sdk
+        includeEmptyDirs = false
+        from(zipTree(sdl3Aar)) {
+            include "prefab/modules/SDL3-Headers/include/**"
+            eachFile { it.path = it.path - "prefab/modules/SDL3-Headers/" }
+        }
+        from(zipTree(sdl3Aar)) {
+            include "prefab/modules/SDL3-shared/libs/android.*/libSDL3.so"
+            include "prefab/modules/SDL3_test/libs/android.*/libSDL3_test.a"
+            eachFile {
+                def m = (it.path =~ /libs\/android\.([^\/]+)\/([^\/]+)$/)
+                it.path = "lib/${m[0][1]}/${m[0][2]}"
+            }
+        }
+        from(zipTree(sdl3Aar)) {
+            include "cmake/*.cmake"
+            eachFile { it.path = "lib/cmake/SDL3/${it.name}" }
+        }
+        from(zipTree(sdl3Aar)) {
+            include "classes.jar"
+            eachFile { it.path = "share/java/SDL3/SDL3-${sdl3Version}.jar" }
+        }
+        from(zipTree(sdl3Aar)) {
+            include "META-INF/LICENSE.txt"
+            eachFile { it.path = "share/licenses/SDL3/LICENSE.txt" }
+        }
+    }
+    sdl3Stamp.text = sdl3ActualSha256 + "\n"
+}
+def sdl3CmakeDir = new File(sdl3Sdk, "lib/cmake/SDL3").absolutePath.replace('\\', '/')
+
+// ---------------------------------------------------------------------------
+// Game data. The APK contains NONE, and this build has no option to bundle
+// any: the original game files are the user's own and are copied to the
+// device (android/README.md).
+// ---------------------------------------------------------------------------
+
+android {
+    // Application id and namespace: PLACEHOLDER, to be decided by the project
+    // owner (also the Java package of the activity and the folder names in README.md).
+    namespace "org.pre2.definitive"
+    compileSdk 36
+    ndkVersion "27.0.12077973"
+
+    defaultConfig {
+        applicationId "org.pre2.definitive"
+        minSdk 21
+        targetSdk 36
+        versionCode 1
+        versionName projectVersion
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DSDL3_DIR=${sdl3CmakeDir}",
+                    "-DPRE2_BUILD_APP=ON",
+                    // libmain.so is the only C++ library in the APK
+                    // (libSDL3.so is built with stl=none), so a static C++
+                    // runtime avoids having to load libc++_shared.so first.
+                    "-DANDROID_STL=c++_static"
+                targets "pre2"
+            }
+        }
+
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            jniDebuggable true
+        }
+        release {
+            // No release signing is configured; see README.md.
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("../../CMakeLists.txt")
+            version "3.22.1"
+        }
+    }
+
+    sourceSets {
+        main {
+            // No assets at all: nothing of the game is packaged.
+            assets.srcDirs = []
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Keep .so files uncompressed and page-aligned in the APK.
+            useLegacyPackaging false
+        }
+    }
+}
+
+dependencies {
+    // SDL's Java glue (SDLActivity, SDLSurface, controller/HID managers).
+    implementation files(sdl3Aar)
+}

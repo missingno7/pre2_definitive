@@ -23,6 +23,7 @@
 #include "platform/entry.hpp"
 #include "platform/platform.hpp"
 #include "platform/user_folders.hpp"
+#include "pre2_build_info.hpp"
 #include "shell/app_loop.hpp"
 #include "shell/options.hpp"
 #include "shell/png.hpp"
@@ -342,12 +343,17 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
 
 int main(int argc, char** argv) {
     const shell::Options options = shell::parse_options(argc, argv);
+    // Before any output: a Windows-subsystem program has no console of its own.
+    platform::AppLog log(platform::connect_terminal());
     if (!options.error.empty() || options.help) {
         std::fprintf(options.error.empty() ? stdout : stderr, "%s%s", options.error.empty() ? "" : (options.error + "\n").c_str(),
                      shell::usage());
         return options.error.empty() ? 0 : kExitUsage;
     }
-    platform::AppLog log(platform::connect_terminal());
+    if (options.version) {
+        std::printf("Prehistorik 2 Definitive %s\n", PRE2_VERSION_FULL);
+        return 0;
+    }
     try {
         if (options.platform_selftest) return platform_selftest();
         log.open(platform::pref_path());

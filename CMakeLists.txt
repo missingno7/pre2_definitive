@@ -42,6 +42,31 @@ endif()
 
 set(PRE2_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
+# Windows resources (version info, optional icon) of the program: needs the RC language.
+if(WIN32 AND PRE2_BUILD_APP)
+    enable_language(RC)
+endif()
+
+# Version stamp: <build>/generated/pre2_build_info.hpp with PRE2_VERSION, PRE2_GIT_DESCRIBE and
+# PRE2_VERSION_FULL (cmake/build_info.cmake). Written at configure time and refreshed at every
+# build; a target that includes it links pre2-build-info (include directory plus the ordering).
+set(PRE2_BUILD_INFO_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(PRE2_BUILD_INFO_HEADER "${PRE2_BUILD_INFO_DIR}/pre2_build_info.hpp")
+set(PRE2_BUILD_INFO_ARGS
+    -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+    -DVERSION=${PROJECT_VERSION}
+    -DOUT=${PRE2_BUILD_INFO_HEADER}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_info.cmake)
+execute_process(COMMAND ${CMAKE_COMMAND} ${PRE2_BUILD_INFO_ARGS})
+add_custom_target(pre2-build-info-gen
+    COMMAND ${CMAKE_COMMAND} ${PRE2_BUILD_INFO_ARGS}
+    BYPRODUCTS ${PRE2_BUILD_INFO_HEADER}
+    COMMENT "Version stamp"
+    VERBATIM)
+add_library(pre2-build-info INTERFACE)
+target_include_directories(pre2-build-info INTERFACE "${PRE2_BUILD_INFO_DIR}")
+add_dependencies(pre2-build-info pre2-build-info-gen)
+
 function(pre2_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
@@ -85,4 +110,44 @@ endif()
 
 if(PRE2_BUILD_VERIFICATION AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/verification/CMakeLists.txt")
     add_subdirectory(verification)
+endif()
+
+# ---- install: `cmake --install <build> --prefix <dir>` gives a runnable folder -------------------
+# The program, SDL3.dll (Windows), the player's README, the notices and an empty gamedata/ folder.
+# Never any game file: gamedata/ gets only PUT_GAME_FILES_HERE.txt (docs/release/).
+if(TARGET pre2 AND NOT ANDROID)
+    set(PRE2_RELEASE_DOCS "${CMAKE_CURRENT_SOURCE_DIR}/docs/release")
+    set(PRE2_VERSION_TEXT "${PROJECT_VERSION}")
+    if(WIN32)
+        set(PRE2_README_SOURCE "${PRE2_RELEASE_DOCS}/README_windows.txt")
+    else()
+        set(PRE2_README_SOURCE "${PRE2_RELEASE_DOCS}/README_linux.txt")
+    endif()
+    configure_file("${PRE2_README_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/generated/README.txt" @ONLY)
+
+    install(TARGETS pre2 RUNTIME DESTINATION .)
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/generated/README.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY.md"
+        DESTINATION .)
+    install(FILES "${PRE2_RELEASE_DOCS}/PUT_GAME_FILES_HERE.txt" DESTINATION gamedata)
+
+    # SDL3 runtime library and its licence (the zlib licence asks for the notice).
+    if(TARGET SDL3::SDL3-shared)
+        get_target_property(_pre2_sdl_real SDL3::SDL3-shared ALIASED_TARGET)
+        if(NOT _pre2_sdl_real)
+            set(_pre2_sdl_real SDL3::SDL3-shared)
+        endif()
+        if(WIN32)
+            install(FILES $<TARGET_FILE:${_pre2_sdl_real}> DESTINATION .)
+        endif()
+        get_filename_component(_pre2_sdl_prefix "${SDL3_DIR}/../../.." ABSOLUTE)
+        foreach(_lic "${_pre2_sdl_prefix}/share/licenses/SDL3/LICENSE.txt"
+                     "${SDL3_DIR}/../../../LICENSE.txt")
+            if(EXISTS "${_lic}")
+                install(FILES "${_lic}" DESTINATION licenses RENAME SDL3.txt)
+                break()
+            endif()
+        endforeach()
+    endif()
 endif()

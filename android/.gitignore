@@ -1,0 +1,10 @@
+# Gradle and Android Studio
+.gradle/
+build/
+app/build/
+app/.cxx/
+local.properties
+*.iml
+.idea/
+# The pinned SDL3 Android archive is fetched by hand (README.md), never committed.
+deps/

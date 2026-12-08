@@ -1,0 +1,22 @@
+# Third-party software in Prehistorik 2 Definitive
+
+The program uses one library, SDL3. Its licence text is in the `licenses/` folder of a release.
+
+| component | files in a release | licence |
+|---|---|---|
+| SDL 3.4.16 (Simple DirectMedia Layer) | `SDL3.dll` (Windows), `libSDL3.so.0` (Linux), `libSDL3.so` and SDL's Java classes (Android build) | zlib licence (`licenses/SDL3.txt`) |
+
+The Windows release is built with MinGW-w64 GCC and links the GCC runtime (`libstdc++`, `libgcc`)
+statically into `pre2.exe`; those libraries are covered by the GCC Runtime Library Exception.
+The engine itself has no other dependency: file formats (including the original's compression),
+the music player, the mixer and the renderer are written in this project. The PNG writer used by
+`--selftest-shot` is a small encoder in `src/shell/png.cpp` and uses no library.
+
+## Prehistorik 2 itself
+
+Prehistorik 2 is copyright Titus Interactive. Prehistorik 2 Definitive is an unofficial fan
+project and contains no game data: it plays the copy of Prehistorik 2 you point it at, which
+stays as it is. `docs/PROVENANCE.md` says which parts of the program were derived from which
+analysis of the original program.
+
+The licence of Prehistorik 2 Definitive itself has not been chosen yet.

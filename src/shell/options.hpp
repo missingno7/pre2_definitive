@@ -20,6 +20,7 @@ struct Options {
     double selftest_seconds = 0.0;  // --selftest SECONDS: scripted run of the real game
     std::string selftest_shot;      // --selftest-shot FILE: the last presented picture as PNG
     bool help = false;
+    bool version = false;           // --version
     std::string error;              // set when the arguments are not understood
 };
 
