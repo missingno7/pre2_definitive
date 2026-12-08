@@ -1,13 +1,12 @@
 #include "runtime/game.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "core/trap.hpp"
 #include "game/input.hpp"
 
 namespace pre2 {
-
-namespace {
 
 audio::EngineAssets engine_assets(const assets::AssetStore& store) {
     const assets::GameAssets& a = store.assets();
@@ -24,6 +23,26 @@ audio::EngineAssets engine_assets(const assets::AssetStore& store) {
 audio::Command engine_command(const AudioCommand& c) {
     // SongEnd / DeviceInit carry no loader tail: the engine uses the reference constants.
     return audio::Command{static_cast<audio::CommandKind>(static_cast<u16>(c.kind)), c.id, std::nullopt};
+}
+
+namespace {
+
+// The pan of a positioned sound effect: the source's pixel x on the 320-pixel screen, -1 at the
+// left edge to +1 at the right edge. Sources in screen space (the exit tally's flying records)
+// are already screen pixels; the others are world pixels, so the camera's left edge is taken off.
+constexpr int kViewWidth = 320;
+
+AudioEvent audio_event(const AudioCommand& c, LogicalTime at, const GameState& st) {
+    AudioEvent e;
+    e.at = at;
+    e.command = c;
+    if (c.kind != AudioCommandKind::SoundEffect || c.source.kind == AudioSourceKind::None) return e;
+    const i32 camera_x = static_cast<i32>(st.camera.camera_col) * 16;
+    const i32 screen_x = c.source.screen_space ? c.source.x : c.source.x - camera_x;
+    const float half = static_cast<float>(kViewWidth) / 2.0f;
+    e.pan = std::clamp((static_cast<float>(screen_x) - half) / half, -1.0f, 1.0f);
+    e.positioned = true;
+    return e;
 }
 
 }  // namespace
@@ -83,6 +102,7 @@ void Game::collect_scene() {
 void Game::drain_audio() {
     for (const AudioCommand& c : out_.audio) {
         if (options_.audio_observer) options_.audio_observer(c);
+        if (options_.collect_audio_events) audio_events_.push_back(audio_event(c, sched_.now, *st_));
         const audio::CommandResult r = engine_.apply(engine_command(c));
         if (c.kind != AudioCommandKind::OutputStart) continue;
         if (r.block) audio_out_.push_back(AudioBlock{sched_.now, *r.block});
@@ -149,6 +169,12 @@ std::vector<ScenePublication> Game::take_scenes() {
     std::vector<ScenePublication> scenes;
     scenes.swap(scenes_out_);
     return scenes;
+}
+
+std::vector<AudioEvent> Game::take_audio_events() {
+    std::vector<AudioEvent> events;
+    events.swap(audio_events_);
+    return events;
 }
 
 std::vector<AudioBlock> Game::take_audio() {

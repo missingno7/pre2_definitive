@@ -31,7 +31,7 @@ Each directory under `src/` depends only on those listed before it.
 | `core` | `pre2` | fixed-width integer helpers, logical time, small utilities | the standard library |
 | `assets` | `pre2::assets` | the original file formats decoded into typed data: SQZ codecs, pictures, palettes, fonts, sprites, tiles, levels, music, samples; `AssetStore` reads a user-supplied game folder | `core` |
 | `game` | `pre2` | the game: `GameState`, the embedded tables as typed constants, every simulation routine, the per-tick presentation output (`Scene`) and audio commands. No I/O, no clock, no floating point | `assets` |
-| `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time | `assets` |
+| `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time. The enhanced engine beside it: the same sequencer, a float stereo mixer at the device rate; it reads copies of the same commands (with a stereo position for effects) | `assets` |
 | `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
 | `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions) | `game`, `assets` |
 | `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, the level select and the progress file it reads (levels are started by key events typed into the game's own code screen; the game never reads the file), touch-control and gamepad models, the display layout. No SDL | all of the above |
@@ -142,6 +142,8 @@ public:
     const GameState& state() const;
     const Scene& scene() const;                  // the newest presentation output
     std::vector<AudioBlock> take_audio();        // PCM produced during advance(), with start times
+    std::vector<AudioEvent> take_audio_events(); // the audio commands with their instants and effect pan
+                                                 // (Options::collect_audio_events; for the enhanced engine)
     std::vector<ScenePublication> take_scenes(); // every picture shown during advance(), with times
     bool quit_requested() const;
 };
@@ -167,6 +169,16 @@ original stays in its own clock domain (timing.md section 7).
 
 Presentation frequency never determines gameplay speed; the audio device never drives the
 clock; a run is a function of its configuration and its input schedule.
+
+Audio paths. `GameSession` feeds the device from one of two paths, chosen by the `audio` setting
+and changeable during play. The original's mixer runs inside `Game` and its blocks go through
+`AudioPipe`; the same commands, stamped with the logical instant they were emitted at and, for
+sound effects, a pan (the source's x on the 320-pixel screen, minus the camera's left edge unless
+the source is in screen space, mapped to -1..+1), go to `EnhancedPipe`, which renders them with
+`audio::EnhancedEngine` up to the game's current time. Both pipes consume every event all the
+time and keep the device queue near 60 ms with the same law (bounded rate trim, silence only at
+silent junctions, a one-second clear); switching crossfades 30 ms. Neither path can influence the
+simulation or its clock; pausing the game (logical time standing still) produces no audio.
 
 ## Fidelity
 

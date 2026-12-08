@@ -53,7 +53,16 @@ void Host::set_window(int width, int height) {
     update_presentation();
 }
 
-void Host::update_presentation() { session_.set_presentation(presenter_settings(store_.active(), window_w_, window_h_)); }
+void Host::update_presentation() {
+    session_.set_presentation(presenter_settings(store_.active(), window_w_, window_h_));
+    const Settings& s = store_.active();
+    AudioSettings a;
+    a.enhanced = s.audio == AudioMode::Enhanced;
+    a.music_gain = static_cast<float>(s.music_volume) / 100.0f;
+    a.effects_gain = static_cast<float>(s.effects_volume) / 100.0f;
+    a.spatial = s.spatial_effects;
+    session_.set_audio(a);
+}
 
 OverlayContext Host::overlay_context() const {
     OverlayContext c;

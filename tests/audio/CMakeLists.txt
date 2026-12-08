@@ -11,7 +11,30 @@ add_test(NAME audio_output_stage COMMAND audio_output_stage_test)
 add_library(audio_test_sqz STATIC sqz.c)
 target_include_directories(audio_test_sqz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_library(audio_test_util STATIC test_util.cpp)
+target_include_directories(audio_test_util PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(audio_test_util PUBLIC pre2-audio audio_test_sqz)
+pre2_warnings(audio_test_util)
+
+# The enhanced engine on synthetic assets: needs no game files.
+add_executable(audio_enhanced_render_test enhanced_render_test.cpp)
+target_link_libraries(audio_enhanced_render_test PRIVATE audio_test_util)
+pre2_warnings(audio_enhanced_render_test)
+add_test(NAME audio_enhanced_render COMMAND audio_enhanced_render_test)
+
 if(PRE2_GAME_DATA)
+    add_executable(audio_enhanced_sequencer_test enhanced_sequencer_test.cpp)
+    target_link_libraries(audio_enhanced_sequencer_test PRIVATE audio_test_util)
+    pre2_warnings(audio_enhanced_sequencer_test)
+    add_test(NAME audio_enhanced_sequencer COMMAND audio_enhanced_sequencer_test ${PRE2_GAME_DATA})
+    set_tests_properties(audio_enhanced_sequencer PROPERTIES TIMEOUT 900)
+
+    add_executable(audio_enhanced_songs_test enhanced_songs_test.cpp)
+    target_link_libraries(audio_enhanced_songs_test PRIVATE audio_test_util)
+    pre2_warnings(audio_enhanced_songs_test)
+    add_test(NAME audio_enhanced_songs COMMAND audio_enhanced_songs_test ${PRE2_GAME_DATA})
+    set_tests_properties(audio_enhanced_songs PROPERTIES TIMEOUT 900)
+
     add_executable(audio_engine_test engine_test.cpp)
     target_link_libraries(audio_engine_test PRIVATE pre2-audio audio_test_sqz)
     pre2_warnings(audio_engine_test)

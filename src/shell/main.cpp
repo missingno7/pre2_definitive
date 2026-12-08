@@ -550,7 +550,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     hooks.fill_audio = [&](platform::AudioOutput& a) {
         if (!a.available() || host.paused()) return;
         const std::size_t queued = a.queued_frames();
-        const u64 underruns_before = session->audio() ? session->audio()->stats().underruns : 0;
+        const std::optional<app::AudioStatus> before = session->audio_status();
+        const u64 underruns_before = before ? before->stats->underruns : 0;
         bool clear = false;
         session->pump_audio(queued, audio_buf, clear);
         if (clear) {
@@ -558,15 +559,17 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             a.clear();
         }
         if (!audio_buf.empty()) a.queue(std::span<const float>(audio_buf));
-        if (const app::AudioPipe* pipe = session->audio(); pipe != nullptr && pipe->stats().pumps_measured > 0 && !audio_buf.empty()) {
+        if (const std::optional<app::AudioStatus> now_status = session->audio_status();
+            now_status && now_status->stats->pumps_measured > 0 && !audio_buf.empty()) {
+            const app::AudioPipeStats& ps = *now_status->stats;
             const auto w = static_cast<std::size_t>(session->game().now().sec / 10);
             if (windows.size() <= w) windows.resize(w + 1);
             Window& win = windows[w];
             win.min = std::min(win.min, queued);
             win.max = std::max(win.max, queued);
-            win.underruns += pipe->stats().underruns - underruns_before;
-            win.trim_min = std::min(win.trim_min, pipe->stats().trim);
-            win.trim_max = std::max(win.trim_max, pipe->stats().trim);
+            if (before && before->stats == now_status->stats) win.underruns += ps.underruns - underruns_before;
+            win.trim_min = std::min(win.trim_min, ps.trim);
+            win.trim_max = std::max(win.trim_max, ps.trim);
         }
     };
     hooks.done = [&] {
@@ -605,11 +608,24 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                     ps.smooth_transitions ? "on" : "off");
         platform::print_out("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),
                     static_cast<double>(st.audio_blocks) * kAudioBlock.seconds());
-        if (const app::AudioPipe* pipe = session->audio()) {
-            const app::AudioPipeStats& as = pipe->stats();
-            const double ms = 1000.0 / pipe->device_rate();
+        if (const std::optional<app::AudioStatus> pipe = session->audio_status()) {
+            const app::AudioPipeStats& as = *pipe->stats;
+            const double ms = 1000.0 / pipe->device_rate;
+            platform::print_out("selftest: audio mode %s (setting %s)%s\n", pipe->enhanced ? "enhanced" : "original",
+                        app::setting_text(sa, app::SettingId::Audio).c_str(),
+                        session->enhanced_audio_error().empty() ? "" : (" - enhanced engine unavailable: " + session->enhanced_audio_error()).c_str());
+            if (const app::EnhancedPipe* ep = session->enhanced_audio()) {
+                const audio::EnhancedStats& es = ep->engine_stats();
+                platform::print_out("selftest: enhanced audio: %llu events, %llu frames rendered, %llu tracker ticks, effects started %llu "
+                            "(restarted %llu, stolen %llu), late commands %llu, limiter acted on %llu frames, music %d%%, effects %d%%, spatial %s\n",
+                            static_cast<unsigned long long>(ep->stats().blocks), static_cast<unsigned long long>(es.frames),
+                            static_cast<unsigned long long>(es.ticks), static_cast<unsigned long long>(es.effects_started),
+                            static_cast<unsigned long long>(es.effects_restarted), static_cast<unsigned long long>(es.effects_stolen),
+                            static_cast<unsigned long long>(es.late_commands), static_cast<unsigned long long>(es.peak_frames_limited),
+                            sa.music_volume, sa.effects_volume, sa.spatial_effects ? "on" : "off");
+            }
             platform::print_out("selftest: audio device %u Hz, target %zu frames (%.1f ms); queue before push min %zu (%.1f ms) max %zu (%.1f ms)\n",
-                        pipe->device_rate(), pipe->target_frames(), pipe->target_frames() * ms, as.queue_min, as.queue_min * ms,
+                        pipe->device_rate, pipe->target_frames, static_cast<double>(pipe->target_frames) * ms, as.queue_min, as.queue_min * ms,
                         as.queue_max, as.queue_max * ms);
             platform::print_out("selftest: audio underruns %llu, silence inserted %llu frames, silent frames dropped %llu, clears %llu, "
                         "block overlaps %llu, trim %d..%d ppm (now %d)\n",

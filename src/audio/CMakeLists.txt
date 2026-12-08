@@ -2,6 +2,9 @@
 # non-faithful output stage. Depends on pre2-core only; the engine owns no clock, thread or device.
 add_library(pre2-audio STATIC
     engine.cpp
+    module.cpp
+    sequencer.cpp
+    enhanced_engine.cpp
     output_stage.cpp
     core/audio_core.c
     core/audio_assets.c

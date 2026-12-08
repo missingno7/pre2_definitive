@@ -1,6 +1,7 @@
 #include "app/game_session.hpp"
 
 #include <algorithm>
+#include <exception>
 
 #include "game/scene.hpp"
 #include "game/sim.hpp"
@@ -31,6 +32,7 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     Game::Options game_options;
     game_options.direct_start = options_.direct_start;
     game_options.collect_scenes = true;
+    game_options.collect_audio_events = true;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
     publish();
     if (stats_.pushes == 0) {   // the picture on screen at start-up, whether or not it was collected
@@ -52,9 +54,47 @@ void GameSession::open_audio(u32 rate, int channels) {
         ac.volume = options_.volume;
         audio_.emplace(ac);
         for (const AudioBlock& b : early_audio_) audio_->add_block(b.start, b.pcm);
+        channels_ = channels;
+        EnhancedPipeConfig ec;
+        ec.device_rate = rate;
+        ec.channels = channels;
+        ec.target_ms = options_.audio_target_ms;
+        ec.music_gain = audio_settings_.music_gain;
+        ec.effects_gain = audio_settings_.effects_gain;
+        ec.spatial = audio_settings_.spatial;
+        try {
+            enhanced_.emplace(engine_assets(store_), ec);
+            for (const AudioEvent& e : early_events_) enhanced_->add_event(e);
+        } catch (const std::exception& e) {
+            enhanced_.reset();
+            enhanced_error_ = e.what();   // reported by audio_status() / the shell; the original's audio plays
+        }
     }
     early_audio_.clear();
     early_audio_.shrink_to_fit();
+    early_events_.clear();
+    early_events_.shrink_to_fit();
+}
+
+void GameSession::set_audio(const AudioSettings& settings) {
+    audio_settings_ = settings;
+    if (enhanced_) enhanced_->set_gains(settings.music_gain, settings.effects_gain, settings.spatial);
+}
+
+std::optional<AudioStatus> GameSession::audio_status() const {
+    if (!audio_) return std::nullopt;
+    AudioStatus s;
+    if (using_enhanced_ && enhanced_) {
+        s.stats = &enhanced_->stats();
+        s.device_rate = enhanced_->device_rate();
+        s.target_frames = enhanced_->target_frames();
+        s.enhanced = true;
+    } else {
+        s.stats = &audio_->stats();
+        s.device_rate = audio_->device_rate();
+        s.target_frames = audio_->target_frames();
+    }
+    return s;
 }
 
 GameSession::~GameSession() = default;
@@ -90,6 +130,10 @@ void GameSession::drain_audio() {
         if (audio_) audio_->add_block(b.start, b.pcm);
         else if (!audio_decided_) early_audio_.push_back(b);
     }
+    for (const AudioEvent& e : game_->take_audio_events()) {
+        if (enhanced_) enhanced_->add_event(e);
+        else if (!audio_decided_) early_events_.push_back(e);
+    }
 }
 
 void GameSession::set_presentation(const render::PresenterSettings& settings) { present_ = settings; }
@@ -123,7 +167,39 @@ const FrameView& GameSession::frame() {
 void GameSession::pump_audio(std::size_t device_queued_frames, std::vector<float>& out, bool& clear_device) {
     out.clear();
     clear_device = false;
-    if (audio_) audio_->pump(game_->now(), device_queued_frames, out, clear_device);
+    if (!audio_) return;
+    const LogicalTime now = game_->now();
+    bool clear_faithful = false, clear_enhanced = false;
+    audio_->pump(now, device_queued_frames, faithful_out_, clear_faithful);
+    if (enhanced_) enhanced_->pump(now, device_queued_frames, enhanced_out_, clear_enhanced);
+    else enhanced_out_.clear();
+
+    const bool want_enhanced = audio_settings_.enhanced && enhanced_.has_value();
+    if (want_enhanced != using_enhanced_) {
+        using_enhanced_ = want_enhanced;
+        if (audio_pumped_) {   // a change during play: crossfade (the very first choice is not a change)
+            fade_total_ = static_cast<std::size_t>(kAudioFadeMs * 1e-3 * static_cast<double>(audio_->device_rate()));
+            fade_left_ = fade_total_;
+        }
+    }
+    audio_pumped_ = true;
+
+    const std::vector<float>& now_out = using_enhanced_ ? enhanced_out_ : faithful_out_;
+    const std::vector<float>& old_out = using_enhanced_ ? faithful_out_ : enhanced_out_;
+    clear_device = using_enhanced_ ? clear_enhanced : clear_faithful;
+    out = now_out;
+    if (fade_left_ > 0) {
+        const auto ch = static_cast<std::size_t>(std::max(channels_, 1));
+        const std::size_t frames = out.size() / ch;
+        for (std::size_t f = 0; f < frames && fade_left_ > 0; ++f, --fade_left_) {
+            const float t = static_cast<float>(fade_total_ - fade_left_ + 1) / static_cast<float>(fade_total_);   // weight of the new path
+            for (std::size_t c = 0; c < ch; ++c) {
+                const std::size_t i = f * ch + c;
+                const float o = i < old_out.size() ? old_out[i] : 0.0f;
+                out[i] = out[i] * t + o * (1.0f - t);
+            }
+        }
+    }
 }
 
 }  // namespace pre2::app

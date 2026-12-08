@@ -30,6 +30,8 @@ const char* usage() {
            "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
            "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear\n"
            "  --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
+           "  --audio original|enhanced    --music-volume 0..100    --effects-volume 0..100\n"
+           "  --spatial-effects [B]        (the last three apply to the enhanced audio only)\n"
            "  --pad-south ACTION (also --pad-east, -west, -north, -back, -start, -left-stick,\n"
            "                     -right-stick, -left-shoulder, -right-shoulder, -left-trigger,\n"
            "                     -right-trigger); ACTION: none jump down left right fire enter\n"

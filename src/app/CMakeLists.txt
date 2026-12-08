@@ -4,6 +4,7 @@
 add_library(pre2-app STATIC
     audio_pipe.cpp
     display_layout.cpp
+    enhanced_pipe.cpp
     game_session.cpp
     host.cpp
     level_select.cpp

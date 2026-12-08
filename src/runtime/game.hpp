@@ -49,6 +49,22 @@ struct AudioBlock {
     audio::PcmBlock pcm{};
 };
 
+// One audio command with the logical instant it was emitted at, for an enhanced audio engine (the
+// faithful engine inside Game has applied it already). `pan` is the stereo position of a sound
+// effect with a source: -1 (left edge of the 320-pixel view) .. +1 (right edge), from the source's
+// screen position at the trigger; 0 and `positioned` false when the effect has no position.
+struct AudioEvent {
+    LogicalTime at{};
+    AudioCommand command{};
+    float pan = 0.0f;
+    bool positioned = false;
+};
+
+// The audio engines' inputs from the game's assets and commands (shared by the faithful engine in
+// Game and the enhanced one in the app).
+audio::EngineAssets engine_assets(const assets::AssetStore& store);
+audio::Command engine_command(const AudioCommand& c);
+
 class Game {
 public:
     struct DirectStart {
@@ -68,6 +84,9 @@ public:
         // Presentation: keep every publication for take_scenes() (the last one of each instant).
         // Off by default: a caller that only reads scene() needs no history.
         bool collect_scenes = false;
+        // Presentation: keep every audio command with its instant for take_audio_events().
+        // Off by default, like collect_scenes.
+        bool collect_audio_events = false;
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -94,6 +113,8 @@ public:
     bool quit_requested() const { return quit_requested_; }
     // The PCM blocks produced since the last call, in time order.
     std::vector<AudioBlock> take_audio();
+    // Options::collect_audio_events: the audio commands since the last call, in program order.
+    std::vector<AudioEvent> take_audio_events();
     // Options::collect_scenes: the publications since the last call, in time order. A picture
     // is published when the program puts it on screen (page flip, transition step, HUD copy,
     // palette change); several publications of one instant give one entry, the last.
@@ -117,6 +138,7 @@ private:
     Scheduler sched_;
     audio::Engine engine_;
     std::vector<AudioBlock> audio_out_;
+    std::vector<AudioEvent> audio_events_;
     std::vector<ScenePublication> scenes_out_;
     u64 scene_seen_ = 0;               // StepOutput::scene_serial at the last collect_scene
     bool quit_requested_ = false;

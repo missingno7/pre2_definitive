@@ -145,3 +145,27 @@ be reachable only by an edit of the state (moving the player a long way in one s
 |---|---|
 | `GameConfig::trap_fill_bugfix` | a rising proximity-trap block leaves the cells it vacates unchanged |
 | direct start (`--level N`, `--expert`) | starts in a level without the startup screens and the front end |
+
+## Audio
+
+The `audio` setting chooses what the device plays. `original` (the faithful mix at its own rate,
+resampled) is bit-exact with the reference; `enhanced` (the default) is a different mixer for the
+same music, so it is a deviation by design. The sequencer is the original's exactly (the same
+notes, tempo, loops and song changes at the same instants; `src/audio/README.md` lists the cells a
+standard tracker would play differently, which are kept). What the enhanced mixer does differently:
+
+- 8-bit samples are played at full resolution, interpolated and band-limited, with no 6-bit
+  rescale, no aliasing and no 8-bit wrap-around, so it has more treble and less noise and
+  distortion than the original;
+- the four music channels are always all heard (the original silences the fourth while a sound
+  effect plays) and are placed left, right, right, left with partial separation; the original is
+  mono;
+- sound effects overlap on several voices and, with `spatial_effects`, are panned by their screen
+  position (the original plays one effect at a time);
+- a loop that wraps no longer corrupts the first channel's volume slide (an out-of-array store of
+  the original's mixer; it changes the volume of some notes of the songs GLACE and MYSTERY);
+- starts and stops are de-clicked, a soft limiter keeps the sum in range;
+- the tracker tick is heard one block (20 ms) earlier than in the original path, which holds
+  every block back one block period;
+- effect numbers of 11 and above are ignored and a song whose file has no orders or names pattern
+  255 is rejected (none is shipped).

@@ -34,6 +34,7 @@ constexpr render::HudLayout kHudValues[] = {render::HudLayout::Anchored, render:
 constexpr const char* kBackdrops[] = {"black", "mirror", "stretch"};
 constexpr const char* kFilters[] = {"nearest", "linear"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
+constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kPadActions[] = {"none", "jump", "down", "left", "right", "fire", "enter",
                                        "look", "pause", "escape", "restart", "give_up", "sound"};
 
@@ -58,6 +59,10 @@ constexpr Field kFields[kSettingCount] = {
     PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects),
     {"volume", "Volume (%)", Kind::Int, nullptr, 0, 0, 100},
     {"mute", "Mute", Kind::Bool, nullptr, 0, 0, 1},
+    PRE2_CHOICE("audio", "Audio", kAudioModes),
+    {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100},
+    {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100},
+    {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_PAD("pad_south", "A / Cross"),
     PRE2_PAD("pad_east", "B / Circle"),
     PRE2_PAD("pad_west", "X / Square"),
@@ -108,6 +113,10 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::PixelAspect: return static_cast<double>(s.pixel_aspect);
         case SettingId::Volume: return s.volume;
         case SettingId::Mute: return s.mute;
+        case SettingId::Audio: return static_cast<double>(s.audio);
+        case SettingId::MusicVolume: return s.music_volume;
+        case SettingId::EffectsVolume: return s.effects_volume;
+        case SettingId::SpatialEffects: return s.spatial_effects;
         default: break;
     }
     const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
@@ -134,6 +143,10 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::PixelAspect: s.pixel_aspect = static_cast<PixelAspect>(i); return;
         case SettingId::Volume: s.volume = i; return;
         case SettingId::Mute: s.mute = i != 0; return;
+        case SettingId::Audio: s.audio = static_cast<AudioMode>(i); return;
+        case SettingId::MusicVolume: s.music_volume = i; return;
+        case SettingId::EffectsVolume: s.effects_volume = i; return;
+        case SettingId::SpatialEffects: s.spatial_effects = i != 0; return;
         default: break;
     }
     const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
@@ -312,9 +325,10 @@ void adjust_setting(Settings& s, SettingId id, int direction) {
                 return;
             }
             {
-                const double step = id == SettingId::Volume ? 10 : 1;
+                const bool percent = id == SettingId::Volume || id == SettingId::MusicVolume || id == SettingId::EffectsVolume;
+                const double step = percent ? 10 : 1;
                 double nv = v + d * step;
-                if (id == SettingId::Volume && d > 0) nv = std::floor(v / step) * step + step;   // back on the grid
+                if (percent && d > 0) nv = std::floor(v / step) * step + step;   // back on the grid
                 if (nv > f.max) nv = f.min;
                 if (nv < f.min) nv = f.max;
                 put_value(s, id, nv);

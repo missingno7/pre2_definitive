@@ -54,6 +54,39 @@ void settings_values() {
     check(set_setting(s, pad_setting(PadSlot::South), "give_up") && s.pad_at(PadSlot::South) == PadAction::GiveUp, "pad action");
     SettingId id{};
     check(find_setting("frame-cap", id) && id == SettingId::FrameCap, "option name");
+    // The audio settings: defaults, names, ranges and the overlay rows.
+    {
+        const Settings d;
+        check(d.audio == AudioMode::Enhanced && d.music_volume == 100 && d.effects_volume == 100 && d.spatial_effects, "audio defaults");
+        Settings a;
+        check(set_setting(a, SettingId::Audio, "original") && a.audio == AudioMode::Original, "audio original");
+        check(!set_setting(a, SettingId::Audio, "stereo") && a.audio == AudioMode::Original, "bad audio mode");
+        check(find_setting("music-volume", id) && id == SettingId::MusicVolume, "music-volume option");
+        check(find_setting("effects-volume", id) && id == SettingId::EffectsVolume, "effects-volume option");
+        check(find_setting("spatial-effects", id) && id == SettingId::SpatialEffects, "spatial-effects option");
+        check(set_setting(a, SettingId::MusicVolume, "40") && a.music_volume == 40 && !set_setting(a, SettingId::MusicVolume, "101"), "music range");
+        check(set_setting(a, SettingId::EffectsVolume, "0") && a.effects_volume == 0 && !set_setting(a, SettingId::EffectsVolume, "-1"), "effects range");
+        adjust_setting(a, SettingId::MusicVolume, 1);
+        check(a.music_volume == 50, "music steps by ten");
+        const auto rows = overlay_rows(OverlayTab::Audio);
+        auto has = [&](SettingId want, const char* label) {
+            for (const OverlayRow& r : rows)
+                if (r.editable && r.id == want) return std::string(setting_label(want)) == label;
+            return false;
+        };
+        check(has(SettingId::Audio, "Audio") && has(SettingId::MusicVolume, "Music volume") && has(SettingId::EffectsVolume, "Effects volume") &&
+                  has(SettingId::SpatialEffects, "Spatial effects"),
+              "overlay audio rows");
+        OverlayContext ctx;
+        Settings e;
+        check(row_unavailable(SettingId::MusicVolume, e, ctx).empty() && row_unavailable(SettingId::SpatialEffects, e, ctx).empty(), "rows available in enhanced");
+        e.audio = AudioMode::Original;
+        check(row_unavailable(SettingId::MusicVolume, e, ctx) == "enhanced only" && row_unavailable(SettingId::EffectsVolume, e, ctx) == "enhanced only" &&
+                  row_unavailable(SettingId::SpatialEffects, e, ctx) == "enhanced only" && row_unavailable(SettingId::Audio, e, ctx).empty(),
+              "rows unavailable in original");
+        ctx.audio_available = false;
+        check(row_unavailable(SettingId::Audio, e, ctx) == "no audio device", "audio unavailable without a device");
+    }
     // Every setting cycles back to itself and survives text.
     for (std::size_t i = 0; i < kSettingCount; ++i) {
         const auto sid = static_cast<SettingId>(i);

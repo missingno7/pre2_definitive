@@ -31,6 +31,9 @@ enum class Aspect : u8 { R16x9, R16x10, R21x9, Window };
 // square: 320x200 shows 16:10; crt: the original's 4:3 display (pixels 6/5 taller than wide).
 enum class PixelAspect : u8 { Square, Crt };
 enum class Filter : u8 { Nearest, Linear };
+// original: the original's 8-bit mono mix at its own rate; enhanced: the same music and effects
+// mixed at the device rate in stereo (audio/enhanced_engine.hpp).
+enum class AudioMode : u8 { Original, Enhanced };
 
 // What a gamepad button gives the game (always a key of the original).
 enum class PadAction : u8 { None, Jump, Down, Left, Right, Fire, Enter, Look, Pause, Escape, Restart, GiveUp, Sound };
@@ -62,6 +65,10 @@ struct Settings {
     PixelAspect pixel_aspect = PixelAspect::Crt;
     int volume = 100;                    // percent
     bool mute = false;
+    AudioMode audio = AudioMode::Enhanced;
+    int music_volume = 100;              // percent, enhanced audio only
+    int effects_volume = 100;            // percent, enhanced audio only
+    bool spatial_effects = true;         // effects panned by their position on screen, enhanced audio only
     std::array<PadAction, kPadSlots> pad{};
 
     Settings();
@@ -77,7 +84,7 @@ Settings default_settings(bool touch_device);
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, SmoothCamera, CameraTau, SmoothTransitions, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
-    Volume, Mute,
+    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects,
     PadFirst,   // + PadSlot
     Count = PadFirst + kPadSlots
 };

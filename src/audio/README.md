@@ -104,3 +104,96 @@ reproduces this from explicit inputs, not from a memory model:
   effect, reload), `/B`, the gating and chain lifecycle, explicit tails, and two interleaved
   engines. Not covered: anything the original does outside these commands (the runtime must
   emit them; tests cannot check what the simulation emits).
+
+## Enhanced engine
+
+`enhanced_engine.hpp`: `EnhancedEngine`, the enhanced audio mode. It keeps the original's
+**sequencer** exactly and replaces only the **mixer**. It is a second engine beside `Engine`: it
+reads copies of the same commands (`submit(at, command, pan)`), never the faithful engine's state,
+and nothing it does reaches the game. It is not a general tracker player (see "Against a standard
+ProTracker player").
+
+Files: `module.*` (the song file as typed data: 15 or 31 instruments, lengths and loops in bytes,
+volumes, orders, patterns and the loader's reads past them), `sequencer.*` (an exact port of
+`ac_tracker`: effects A, B, C, D and F-as-speed only, a note alone changes the pitch step, an
+instrument number restarts the sample, the order wraps when its low byte exceeds the song length),
+`enhanced_engine.*` (the mixer and the chain gating).
+
+What stays the original's: the songs, the tempo (one tracker tick per 19992 us from the instant
+the block chain starts), the pitch of every note (the original's step table: the playback rate is
+`(1 + s16(step) / 256) * 8403.36` Hz), the loops, and when sound is on at all (device, readiness,
+F3, the music path, the song change rules: the same flags and boundaries as the faithful chain,
+including a command and a block boundary at the same instant, the boundary first).
+
+What is new:
+
+- the music voices play the 8-bit samples at full resolution through a windowed-sinc
+  interpolator (Kaiser, 8 taps per side, 256 phases; a widened kernel above the original rate
+  ratio): no 6-bit rescale, no volume table, no aliasing, no 8-bit wrap-around;
+- the four channels are placed left, right, right, left, with 30 % crossfeed into the far ear;
+- sound effects play on a pool of 8 voices with a constant-power pan law; the music never loses a
+  channel to an effect; the same effect restarts, otherwise a free voice, otherwise the oldest is
+  stolen; effect numbers of 11 and above, and the empty effect 6, are ignored (they index past
+  the effect table);
+- start, stop, volume changes and the gate are de-clicked with short ramps (0.4 to 15 ms); a 5 Hz
+  DC blocker; a soft limiter (tanh above 0.8) keeps the sum in range; music and effects have
+  separate gains.
+
+Timing is exact: `render(span, covered)` produces frames covering a stretch of logical time and
+applies every command and tracker tick at the first frame that starts at or after its instant
+(a 128-bit product maps an instant to a frame). Splitting the same time into other chunks gives
+the same audio to float rounding (measured 3e-8). A command that arrives behind the render cursor
+is applied at the next render and counted (`stats().late_commands`).
+
+### Against a standard ProTracker player
+
+`tests/audio/enhanced_sequencer_test.cpp` walks every shipped song over two order loops and counts
+the cells a standard ProTracker player would play differently from the original sequencer. The
+result (cells; "differing" are cells whose effect the original ignores or reads differently):
+
+| Song | Ticks (2 loops) | Orders | Non-empty cells | Differing cells |
+|---|---|---|---|---|
+| PRES | 9253 | 13 | 964 | 2xx portamento down 16; E0y 1 and E9y 24 (filter, retrigger); F24 once (a tempo of 36 BPM in a standard player, a speed of 36 ticks per row here) |
+| CODE | 1549 | 3 | 108 | none |
+| CARTE | 2299 | 3 | 128 | none |
+| PRESENTA | 8314 | 13 | 1047 | none |
+| GLACE | 11191 | 17 | 832 | E0y 1, E9y 2 |
+| MINES | 5687 | 13 | 1016 | E0y 1 |
+| MYSTERY | 14487 | 13 | 1172 | 1xx portamento up 3; 8xx (panning) 220; E0y 1 |
+| MONSTER | 6077 | 10 | 1034 | none |
+| FINAL | 15283 | 22 | 1906 | 0xy arpeggio 2; 1xx portamento up 20; 2xx down 1; 4xy vibrato 2; E9y 5; an instrument without a note 15 (the original restarts the sample, a standard player only reloads the volume) |
+| BRAVO | 3357 | 6 | 492 | none |
+| KOOL | 10795 | 15 | 1114 | none |
+| BOULA | 62609 | 129 | 898 | E0y 1, E9y 46 |
+
+Slots 5 to 8, 11 and 12 carry no music. In none of the twelve songs: volume slide (A), 5xy, 6xy,
+tone portamento, tremolo, sample offset, Fxx = 0, a decimal Dxx, a note without an instrument, an
+instrument number of 16 or more. The Enhanced mode follows the original in every one of the cells
+above: those songs were written for, and have always been heard on, this sequencer, and the
+position, pitch and speed of every note is what the parity test checks. Where a standard player
+would differ most is PRES (the F24 changes the whole tempo), FINAL (portamento, arpeggio, vibrato)
+and BOULA (46 E9y retriggers). Whether any of this is audible was not judged by ear (see the report
+of the change that added the mode).
+
+Parity (same test): for every song the faithful `Engine` and the `Sequencer` get the same commands
+at the same instants; after each of about 175k ticks the order, row, speed, tick countdown and, per
+channel, instrument and step are equal; effect, note, volume and slide too, except for channel 0 in
+GLACE (456 ticks) and MYSTERY (3333 ticks), where the faithful mixer's stray store (a looping sample
+that wraps writes `loop length + loop start` at `ChannelEnd + 16 * instrument`, beyond the array,
+onto channel 0's effect, note and slide when the instrument is 1 to 3) corrupts channel 0's volume
+slide in the original. The Enhanced mixer has no such store: those channel 0 notes keep their
+volume, which is the song as written.
+
+### Verification
+
+- `audio_enhanced_render` (no game data): determinism; chunking invariance; gating (no device,
+  F3, song change, `/B`, rejected slot); frame-exact effect and tick timing across chunk sizes;
+  late commands; pan law and gains; the effect pool (restart, steal); music and effect
+  linearity; de-click; interpolation image rejection; an effect storm; no tick drift over 60 s.
+- `audio_enhanced_sequencer` (game data): the module data against the faithful loader, per-tick
+  parity of the sequencer for all songs, and the analysis above (a regression key per song).
+- `audio_enhanced_songs` (game data): 40 s of every song at 48 kHz is finite, within range and not
+  silent; the per-tick level envelope correlates with the faithful PCM (0.75 to 1.00) at the
+  tick, and better there than one tick off; an effect storm on every song.
+- `tools/audio_render` (`pre2-audio-render`, `PRE2_BUILD_TOOLS`): renders a song slot to a WAV in
+  either mode (and effect triggers at given times), printing peak, RMS and DC.

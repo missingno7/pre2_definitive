@@ -21,7 +21,10 @@ constexpr OverlayRow kEnhancements[] = {
     edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::SmoothCamera),
     edit(SettingId::CameraTau),  edit(SettingId::SmoothTransitions), edit(SettingId::Hud),         edit(SettingId::Backdrop),
 };
-constexpr OverlayRow kAudio[] = {edit(SettingId::Volume), edit(SettingId::Mute)};
+constexpr OverlayRow kAudio[] = {
+    edit(SettingId::Volume),        edit(SettingId::Mute),           edit(SettingId::Audio),
+    edit(SettingId::MusicVolume),   edit(SettingId::EffectsVolume),  edit(SettingId::SpatialEffects),
+};
 constexpr OverlayRow kControls[] = {
     info("Keys: arrows move, Up jumps"),
     info("Space/Enter fire, keypad 5 looks"),
@@ -99,6 +102,13 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
         case SettingId::Volume:
         case SettingId::Mute:
             return ctx.audio_available ? "" : "no audio device";
+        case SettingId::Audio:
+            return ctx.audio_available ? "" : "no audio device";
+        case SettingId::MusicVolume:
+        case SettingId::EffectsVolume:
+        case SettingId::SpatialEffects:
+            if (!ctx.audio_available) return "no audio device";
+            return s.audio == AudioMode::Enhanced ? "" : "enhanced only";
         default:
             return "";
     }
@@ -109,7 +119,9 @@ std::string row_value(SettingId id, const Settings& s) {
     switch (id) {
         case SettingId::FrameCap: return s.frame_cap == 0 ? "off" : v + "/s";
         case SettingId::WindowScale: return v + "x";
-        case SettingId::Volume: return v + "%";
+        case SettingId::Volume:
+        case SettingId::MusicVolume:
+        case SettingId::EffectsVolume: return v + "%";
         case SettingId::CameraTau: return v + " s";
         default: break;
     }

@@ -13,9 +13,11 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "app/audio_pipe.hpp"
+#include "app/enhanced_pipe.hpp"
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "core/keys.hpp"
@@ -50,6 +52,23 @@ struct FrameView {
     std::span<const u32> xrgb;
     double pixel_aspect = 1.0;
     u64 serial = 0;
+};
+
+// Which audio the device gets. The game's audio commands reach both mixers all the time (the
+// original's in the Game, the enhanced one in the session), so the choice can change during play.
+struct AudioSettings {
+    bool enhanced = true;
+    float music_gain = 1.0f;      // 0..1, enhanced only
+    float effects_gain = 1.0f;    // 0..1, enhanced only
+    bool spatial = true;          // enhanced only
+};
+
+// The queue figures of the audio path in use.
+struct AudioStatus {
+    const AudioPipeStats* stats = nullptr;
+    u32 device_rate = 0;
+    std::size_t target_frames = 0;
+    bool enhanced = false;
 };
 
 struct SessionStats {
@@ -89,7 +108,20 @@ public:
     const Game& game() const { return *game_; }
     const GameConfig& config() const { return config_; }
     const SessionStats& stats() const { return stats_; }
+    // The original's mixer path (always present when there is a device).
     const AudioPipe* audio() const { return audio_ ? &*audio_ : nullptr; }
+    // The enhanced path: null without a device, or when the enhanced engine could not be built
+    // (enhanced_audio_error() says why).
+    const EnhancedPipe* enhanced_audio() const { return enhanced_ ? &*enhanced_ : nullptr; }
+    const std::string& enhanced_audio_error() const { return enhanced_error_; }
+
+    // Chooses the audio (see AudioSettings); switching crossfades over kAudioFadeMs. When the
+    // enhanced engine is unavailable the original's audio plays and audio_status().enhanced is false.
+    void set_audio(const AudioSettings& settings);
+    const AudioSettings& audio_settings() const { return audio_settings_; }
+    // The path in use; empty without a device.
+    std::optional<AudioStatus> audio_status() const;
+    static constexpr double kAudioFadeMs = 30.0;
 
 private:
     // Pushes every publication since the last call (Game::take_scenes) to the presenter.
@@ -106,6 +138,16 @@ private:
     std::optional<AudioPipe> audio_;
     bool audio_decided_ = false;
     std::vector<AudioBlock> early_audio_;   // produced before open_audio
+    std::optional<EnhancedPipe> enhanced_;
+    std::string enhanced_error_;
+    std::vector<AudioEvent> early_events_;
+    AudioSettings audio_settings_;
+    int channels_ = 2;
+    bool audio_pumped_ = false;
+    bool using_enhanced_ = false;           // the path whose output is handed out
+    std::size_t fade_left_ = 0;             // frames of crossfade still to do
+    std::size_t fade_total_ = 0;
+    std::vector<float> faithful_out_, enhanced_out_;   // scratch
 
     std::unique_ptr<render::Presenter> presenter_;
     render::PresenterSettings present_;
