@@ -73,7 +73,7 @@ LevelAssets AssetStore::load_level(int level) const {
     LevelAssets l;
     l.info = level_info(level);   // throws std::out_of_range
     l.file = decode_level_file(load(source_, l.info.file_name.c_str()), l.info.map_rows, l.info.file_name);
-    l.tiles = build_level_tiles(l.file, assets_.shared_tiles);
+    l.tiles = build_level_tiles(l.file, assets_.shared_tiles, &assets_.sprites);
     l.state = parse_level_state(l.file);
     l.backdrop = assets_.backdrops[static_cast<std::size_t>(l.info.backdrop_id)];
     return l;

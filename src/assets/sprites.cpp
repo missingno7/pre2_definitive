@@ -1,5 +1,6 @@
 #include "assets/sprites.hpp"
 
+#include <algorithm>
 #include <string>
 
 #include "assets/error.hpp"
@@ -36,11 +37,41 @@ SpriteSheet decode_sprite_sheet(std::span<const u8> d) {
         pos += 4 * plane;
         sheet.frames.push_back(std::move(fr));
     }
+    sheet.raw.assign(d.begin(), d.end());
     if (pos != d.size()) {
         throw AssetError(AssetError::Kind::Corrupt, "SPRITES.SQZ",
                          "decoded size " + std::to_string(d.size()) + " differs from the frame table total " + std::to_string(pos));
     }
     return sheet;
+}
+
+std::vector<u8> SpriteSheet::expanded_bytes(std::size_t offset, std::size_t count) const {
+    std::vector<u8> out;
+    if (raw.empty()) return out;
+    out.assign(count, 0);
+    std::size_t exp = 0, rawpos = 0;   // start of the current frame in the expanded sheet / in `raw`
+    for (const SpriteFrame& fr : frames) {
+        const std::size_t plane = static_cast<std::size_t>(fr.row_bytes()) * fr.height;
+        if (plane == 0) continue;
+        const std::size_t end = exp + 5 * plane;
+        if (end > offset && exp < offset + count) {
+            for (std::size_t k = std::max(exp, offset); k < std::min(end, offset + count); ++k) {
+                const std::size_t block = (k - exp) / plane, at = (k - exp) % plane;
+                u8 v;
+                if (block == 0) {
+                    v = static_cast<u8>(raw[rawpos + at] | raw[rawpos + plane + at] | raw[rawpos + 2 * plane + at] |
+                                        raw[rawpos + 3 * plane + at]);
+                } else {
+                    v = raw[rawpos + (block - 1) * plane + at];
+                }
+                out[k - offset] = v;
+            }
+        }
+        exp = end;
+        rawpos += 4 * plane;
+        if (exp >= offset + count) break;
+    }
+    return out;
 }
 
 }  // namespace pre2::assets

@@ -156,6 +156,7 @@ hot = img[B + 0x752A:B + 0x752A + 920]
 d = files['SPRITES.SQZ']
 pos = 0
 allpx, allhot = bytearray(), bytearray()
+expanded = bytearray()   # the sheet as LoadSpriteSheet lays it out: per frame a mask block (OR of the planes), then planes 0..3
 for fr in range(460):
     w, hh = wh[2 * fr], wh[2 * fr + 1]
     rb = (w + 7) // 8
@@ -167,6 +168,10 @@ for fr in range(460):
             for p in range(4):
                 c |= ((d[pos + p * sz + y * rb + (x >> 3)] >> (7 - (x & 7))) & 1) << p
             px.append(c)
+    blocks = [d[pos + p * sz:pos + (p + 1) * sz] for p in range(4)]
+    expanded += bytes(blocks[0][k] | blocks[1][k] | blocks[2][k] | blocks[3][k] for k in range(sz))
+    for b in blocks:
+        expanded += b
     pos += 4 * sz
     allpx += px
     allhot += bytes([w, hh, hot[2 * fr], (hh - hot[2 * fr + 1]) & 255])
@@ -191,6 +196,8 @@ union = files['UNION.SQZ']
 emit('tiles:UNION', b''.join(tile(union, o) for o in range(0, len(union), 128)))
 front = files['FRONT.SQZ']
 emit('tiles:FRONT', b''.join(tile(front, o) for o in range(0, len(front), 128)))
+# proximity-trap-residue.md 7.4: a TileIndexTable word FFFFh draws the 128 bytes at expanded-sheet offset 27E20h
+stray = tile(expanded, 0x27E20)
 
 # ---- levels --------------------------------------------------------------------------------------
 manifest = json.load(open(recon / 'docs/specification/content-manifest.json'))
@@ -205,7 +212,9 @@ for lv in range(16):
         i = sp['index'][t]
         if i < 0x100:
             tiles.append(tile(sp['gfx'], 128 * i))
-        elif i != 0xFFFF and 128 * (i - 0x100) + 128 <= len(union):
+        elif i == 0xFFFF:
+            tiles.append(stray)
+        elif 128 * (i - 0x100) + 128 <= len(union):
             tiles.append(tile(union, 128 * (i - 0x100)))
         else:
             tiles.append(None)

@@ -39,6 +39,13 @@ struct SpriteFrame {
 
 struct SpriteSheet {
     std::vector<SpriteFrame> frames;   // frame numbers 0..459 (the 13-bit frame word of an object)
+    std::vector<u8> raw;               // SPRITES.SQZ as decoded: per frame four plane blocks (kept for expanded_bytes)
+
+    // Bytes [offset, offset + count) of the sheet as the original holds it in memory after LoadSpriteSheet /
+    // ExpandSpriteFrames: frames in table order, each a coverage-mask block (the OR of the four planes)
+    // followed by its plane 0..3 blocks, every block ceil(width / 8) * height bytes. Bytes beyond the
+    // expanded sheet are returned as 0. Empty when `raw` is empty (a sheet built without files).
+    std::vector<u8> expanded_bytes(std::size_t offset, std::size_t count) const;
 
     std::size_t size() const { return frames.size(); }
     const SpriteFrame& operator[](std::size_t frame) const { return frames[frame]; }

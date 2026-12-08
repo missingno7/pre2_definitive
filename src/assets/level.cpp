@@ -1,5 +1,6 @@
 #include "assets/level.hpp"
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -125,8 +126,13 @@ LevelFile decode_level_file(std::span<const u8> d, int map_rows, const std::stri
 
 // ---- LevelTiles --------------------------------------------------------------------------------
 
-LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared) {
+LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, const SpriteSheet* sprites) {
     LevelTiles r;
+    std::optional<Tile16> stray;   // UploadSpriteTiles reads FFFFh as sheet graphic FEFFh: wraps into the sprite sheet
+    if (sprites) {
+        const std::vector<u8> b = sprites->expanded_bytes(kStrayTileSheetOffset, kTileBytes);
+        if (b.size() == kTileBytes) stray = decode_tile(b);
+    }
     r.graphic.resize(kTileIdCount);
     std::array<bool, kTileIdCount> valid{};
 
@@ -138,7 +144,12 @@ LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared) {
                 r.graphic[t] = level.graphics[w];
                 valid[t] = true;
             }
-        } else if (w != 0xFFFF && static_cast<std::size_t>(w - 0x100) < shared.tiles.size()) {
+        } else if (w == 0xFFFF) {
+            if (stray) {
+                r.graphic[t] = *stray;
+                valid[t] = true;
+            }
+        } else if (static_cast<std::size_t>(w - 0x100) < shared.tiles.size()) {
             r.graphic[t] = shared.tiles[static_cast<std::size_t>(w - 0x100)];
             valid[t] = true;
         }

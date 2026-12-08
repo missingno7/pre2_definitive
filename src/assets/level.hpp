@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "assets/level_records.hpp"
+#include "assets/sprites.hpp"
 #include "assets/tiles.hpp"
 #include "assets/types.hpp"
 
@@ -141,12 +142,14 @@ struct TileMask {
 
 struct LevelTiles {
     // graphic[t] = pixels of tile id t: TileIndexTable[t] < 100h -> file graphic, else UNION graphic - 100h.
-    // An unused id (FFFFh, or a UNION index beyond the sheet) is blank (all colour 0): the original draws
-    // arbitrary memory for it, and no map cell uses such a tile.
+    // FFFFh is read like any word >= 100h and lands on the stray graphic (kStrayTileSheetOffset): the 128
+    // bytes at that offset of the expanded sprite sheet, decoded as any tile; it is classified (and may take a
+    // masked class) like every other tile. This needs the sprite sheet: build_level_tiles without one (or a
+    // UNION index beyond the sheet) leaves the id blank (all colour 0, kTileTransparent), which no map cell uses.
     std::vector<Tile16> graphic;                 // 256 entries
-    std::array<u8, kTileIdCount> tile_class{};   // TileClassTable (an unused id is kTileTransparent)
+    std::array<u8, kTileIdCount> tile_class{};   // TileClassTable
     std::vector<TileMask> masks;                 // one per masked class, in class order
-    u8 mixed_tile_count = 1;                     // MixedTileCount: 1 + masks.size() (unused ids take no class)
+    u8 mixed_tile_count = 1;                     // MixedTileCount: 1 + masks.size()
     bool grid_dirty = false;                     // GridDirtyFlag: any transparent or masked tile exists
 
     // Animated triples (BuildAnimatedTileTables). phase[p][t] is the tile id drawn in animation phase p
@@ -156,9 +159,14 @@ struct LevelTiles {
     bool anim_visible = false;                   // AnimVisibleFlag: any triple exists
 };
 
-// ClassifyTileCache + BuildAnimatedTileTables over the level's graphics. `shared` is UNION.SQZ.
+// Byte offset in the expanded sprite sheet (SpriteSheet::expanded_bytes) of the stray tile graphic every
+// TileIndexTable word FFFFh resolves to (proximity-trap-residue.md 7.4): byte 43 of frame 19Fh's plane-1 block.
+constexpr std::size_t kStrayTileSheetOffset = 0x27E20;
+
+// ClassifyTileCache + BuildAnimatedTileTables over the level's graphics. `shared` is UNION.SQZ, `sprites`
+// the decoded SPRITES.SQZ (source of the stray graphic of FFFFh ids; nullptr = none, such ids stay blank).
 // Pure function: usable for a level constructed without files.
-LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared);
+LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, const SpriteSheet* sprites = nullptr);
 
 // ---- typed state block ---------------------------------------------------------------------------
 
