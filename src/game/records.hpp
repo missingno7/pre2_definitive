@@ -1,0 +1,317 @@
+// Runtime-only records of the game state: typed references that replace the original DATA
+// pointers, the 116 render slots, and the small pools (chain dots, fireflies, level-5
+// projectiles, boss pose, input log, pristine bank). Layout sources: include/RECORDS.INC,
+// entities.md 4 and 10, effects.md 1 and 5, bosses.md 2-4, input.md 6. docs/STATE_MAP.md maps
+// every original label and record offset to these fields.
+#pragma once
+
+#include <array>
+#include <cstddef>
+
+#include "assets/level_records.hpp"
+#include "core/int.hpp"
+#include "game/tables/player.hpp"
+#include "game/tables/refs.hpp"
+
+namespace pre2 {
+
+// ---- references ---------------------------------------------------------------------------
+//
+// One convention (docs/TABLE_MAP.md "Reference types"): a reference is an element index in the
+// unit of the thing it points into. Script-heap references are the generated tables:: types
+// (original pointer p -> (p - base) / unit; a jump word w moves a word-heap index by s16(w) / 2,
+// a byte-heap index by s8(b)). The remaining references are defined here. STATE_MAP.md lists the
+// conversion, range and sentinel of every pointer-valued field.
+
+using tables::BossAnimRef;          // kBossAnimScripts, byte index
+using tables::ChildScriptRef;       // kChildScripts, word index
+using tables::GameOverPathRef;      // kGameOverOrbitPaths, word index
+using tables::Level9ScriptRef;      // kLevel9Scripts, byte index
+using tables::PlayerAnimRef;        // kPlayerAnimScripts, word index
+using tables::ProjectileScriptRef;  // kProjectileScripts, word index
+using tables::WindScriptRef;        // kWindScripts, word index
+
+struct EntityRef {           // child +6 owner: index into LevelBlock::entities.records (list order)
+    u16 index = 0;
+    friend constexpr bool operator==(EntityRef, EntityRef) = default;
+};
+struct SourceRef {           // pool slot +9: index into LevelBlock::effect_sources
+    u16 index = kNone;
+    static constexpr u16 kNone = 0xFFFF;   // the original FFFFh
+    friend constexpr bool operator==(SourceRef, SourceRef) = default;
+};
+struct TerrainRef {          // terrain slot +9: index into LevelBlock::terrain_entities
+    u16 index = 0;
+    friend constexpr bool operator==(TerrainRef, TerrainRef) = default;
+};
+struct Level9ScheduleRef {   // entry index into tables::kLevel9Schedule (4-byte entries; wrap -6)
+    u16 index = 0;
+    friend constexpr bool operator==(Level9ScheduleRef, Level9ScheduleRef) = default;
+};
+struct VScrollStepRef {      // start index into tables::kVScrollStepReadWindow
+    u16 index = kCoarse;
+    static constexpr u16 kFine = 0;      // VScrollStepTable
+    static constexpr u16 kCoarse = 132;  // VScrollCoarseStepTable (image value)
+    friend constexpr bool operator==(VScrollStepRef, VScrollStepRef) = default;
+};
+struct AnimPhaseRef {        // tile-animation phase table number: 0..2 (AnimPhaseTables[n]);
+    u8 index = 0;            // the advance wraps at 3 (the original compares with AnimTileFlags)
+    static constexpr u8 kPhaseCount = 3;
+    friend constexpr bool operator==(AnimPhaseRef, AnimPhaseRef) = default;
+};
+
+// State-only sentinels the tables do not name (STATE_MAP.md "Pointer-valued fields").
+inline constexpr BossAnimRef kNoBossAnim{0xFFFF};          // BossAnimPtr/BossAnimLatch 0000h ("none")
+inline constexpr Level9ScriptRef kLevel9NotStarted{0xFFFF};  // Level9ScriptPtr FFFFh (ResetLevelState)
+
+
+// ---- render slots (ds:4F0A, 116 x 12h; entities.md 4, game-state.md 5) --------------------
+//
+// One typed record per slot group, each deriving from the common header. Draw order is slot
+// 115 down to 0; group capacities and allocation order are gameplay. Only the fields a group's
+// code (or a documented cross-group reader) uses are stored; STATE_MAP.md lists them all.
+
+inline constexpr u16 kSlotFree = 0xFFFF;          // frame word of an empty slot
+inline constexpr u16 kFrameNumberMask = 0x1FFF;
+inline constexpr u16 kFrameDrawn = 0x2000;        // drawn by the last DrawSpriteObjects pass
+inline constexpr u16 kFrameFlash = 0x4000;        // flash request, consumed by the draw
+inline constexpr u16 kFrameMirror = 0x8000;
+inline constexpr u8 kFlagsDrawn = 0x20;           // the same bits in the frame's high byte (+5)
+inline constexpr u8 kFlagsFlash = 0x40;
+inline constexpr u8 kFlagsMirror = 0x80;
+
+struct SlotHeader {
+    u16 x = 0;      // +0: world X pixels
+    u16 y = 0;      // +2: world Y pixels, bottom anchor
+    u16 frame = 0;  // +4: frame | 2000h drawn | 4000h flash | 8000h mirror; FFFFh = free
+    u8 blink = 0;   // +11h: blink countdown, ticked by DrawSpriteObjects
+
+    constexpr bool is_free() const { return frame == kSlotFree; }
+    constexpr u8 flags() const { return hi8(frame); }                 // +5
+    constexpr void set_flags(u8 v) { frame = with_hi8(frame, v); }
+    friend constexpr bool operator==(const SlotHeader&, const SlotHeader&) = default;
+};
+
+// Slot 0: the player's attack overlay, or the alt-mode pose sprite.
+struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
+
+// Slot 1: the player record. blink is PlayerHurtTimer.
+struct PlayerSlot : SlotHeader {
+    u16 vel_x = 0;              // +6 PlayerVelX: 1/16 px
+    u8 motion_shift = 0;        // +8 MotionShift
+    u16 facing = 0;             // +9 PlayerFacing: 1 or FFFFh (byte reads use bit 7 of the low byte)
+    u8 current_anim_id = 0;     // +0Bh CurrentAnimId
+    PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // +0Ch PlayerAnimPtr (0000h -> kNoPlayerAnim)
+    u16 vel_y = 0;              // +0Eh PlayerVelY: 1/16 px, + = down
+    u8 sub_anim_key = 0;        // +10h SubAnimKey
+
+    constexpr u8 vel_x_high() const { return hi8(vel_x); }   // PlayerVelXHigh (+7)
+    constexpr u8 vel_y_high() const { return hi8(vel_y); }   // PlayerVelYHigh (+0Fh)
+};
+
+// Slots 2..5: thrown weapons ("followers").
+struct ProjectileSlot : SlotHeader {
+    u16 vel_x = 0;              // +6: 1/16 px; +7 bit 7 = mirror source
+    u8 kind = 0;                // +8: ProjectileKindHandlers index
+    ProjectileScriptRef script{};  // +0Ch
+    u16 vel_y = 0;              // +0Eh
+};
+
+// Slots 6..10: the trail ring (PopupRingHead). Header only.
+struct TrailSlot : SlotHeader {};
+
+// Slots 11..22: enemy children (entities.md 4).
+struct ChildSlot : SlotHeader {
+    EntityRef owner{};          // +6: no sentinel; valid while the slot is live
+    u16 vel_x = 0;              // +8: 1/16 px; FFFFh = face left, no X step
+    u16 vel_y = 0;              // +0Ah: 1/16 px, + = down
+    ChildScriptRef script{};    // +0Ch
+    u8 state = 0;               // +0Eh: FFh dying; >= 0Ah committed
+    u8 hit_points = 0;          // +0Fh
+    u8 hit_counter = 0;         // +10h: bits 0..1 stomps, 2..5 pogo bounces
+
+    constexpr u8 facing() const { return hi8(vel_x); }   // +9: bit 7 = mirror
+};
+inline constexpr u8 kChildDying = 0xFF;
+inline constexpr u8 kChildCommitted = 0x0A;
+
+// Slots 23..54 (burst particles) and 55..74 (effect draw list, rebuilt per frame by
+// BuildEffectDrawList; also the exit-tally flights). One type for both groups because
+// ProcessPlayerContacts walks all 52 with this layout and the tally reuses vel_y.
+struct PoolSlot : SlotHeader {
+    u16 vel_x = 0;              // +6: 1/16 px (+7 = its high byte)
+    SourceRef link{};           // +9: effect source (draw list) or kNone (particles)
+    u16 life = 0;               // +0Ch: particle lifetime (signed); never written for the draw list
+    u16 vel_y = 0;              // +0Eh: 1/16 px; tally flight fall speed
+};
+
+// Slots 75..90: score popups (SpawnDebrisElement / TickDebrisSlots).
+struct PopupSlot : SlotHeader {
+    u16 life = 0;               // +0Ch: freed when it reaches exactly 0
+};
+
+// Slots 91..97: visible terrain entities (+ FFFFh terminator); 98..102: level-5 projectile mirrors.
+struct TerrainSlot : SlotHeader {
+    TerrainRef link{};          // +9: written by UpdateTerrainEntities, never read back
+};
+
+// Slots 103..107: boss parts / level-5 parts. Slots 108..115: gauge. Header only.
+struct BossPartSlot : SlotHeader {};
+struct GaugeSlot : SlotHeader {};
+
+inline constexpr unsigned kSlotCount = 116;
+inline constexpr unsigned kSlotAttack = 0;
+inline constexpr unsigned kSlotPlayer = 1;
+inline constexpr unsigned kSlotProjectile0 = 2;
+inline constexpr unsigned kProjectileSlots = 4;
+inline constexpr unsigned kSlotTrail0 = 6;
+inline constexpr unsigned kTrailSlots = 5;
+inline constexpr unsigned kSlotChild0 = 11;
+inline constexpr unsigned kChildSlots = 12;
+inline constexpr unsigned kSlotPool0 = 23;          // particles 23..54, draw list 55..74
+inline constexpr unsigned kParticleSlots = 32;
+inline constexpr unsigned kDrawListSlots = 20;
+inline constexpr unsigned kPoolSlots = kParticleSlots + kDrawListSlots;   // the 52-record contact walk
+inline constexpr unsigned kSlotDrawList0 = kSlotPool0 + kParticleSlots;   // 55
+inline constexpr unsigned kSlotPopup0 = 75;
+inline constexpr unsigned kPopupSlots = 16;
+inline constexpr unsigned kSlotTerrain0 = 91;       // terrain 91..97, L5 mirrors 98..102
+inline constexpr unsigned kTerrainDrawSlots = 7;
+inline constexpr unsigned kL5MirrorSlots = 5;
+inline constexpr unsigned kTerrainSlots = kTerrainDrawSlots + kL5MirrorSlots;
+inline constexpr unsigned kSlotL5Mirror0 = kSlotTerrain0 + kTerrainDrawSlots;  // 98
+inline constexpr unsigned kSlotBossPart0 = 103;
+inline constexpr unsigned kBossPartSlots = 5;
+inline constexpr unsigned kSlotGauge0 = 108;
+inline constexpr unsigned kGaugeSlots = 8;
+
+struct RenderSlots {
+    AttackSlot attack{};                                      // 0
+    PlayerSlot player{};                                      // 1
+    std::array<ProjectileSlot, kProjectileSlots> projectiles{};   // 2..5
+    std::array<TrailSlot, kTrailSlots> trail{};               // 6..10
+    std::array<ChildSlot, kChildSlots> children{};            // 11..22
+    std::array<PoolSlot, kPoolSlots> pool{};                  // 23..74
+    std::array<PopupSlot, kPopupSlots> popups{};              // 75..90
+    std::array<TerrainSlot, kTerrainSlots> terrain{};         // 91..102
+    std::array<BossPartSlot, kBossPartSlots> boss_parts{};    // 103..107
+    std::array<GaugeSlot, kGaugeSlots> gauge{};               // 108..115
+
+    PoolSlot& particle(unsigned i) { return pool[i]; }
+    PoolSlot& draw_list(unsigned i) { return pool[kParticleSlots + i]; }
+    TerrainSlot& l5_mirror(unsigned i) { return terrain[kTerrainDrawSlots + i]; }
+
+    // Common header of slot 0..115, for the generic walks (DrawSpriteObjects, visibility,
+    // hitbox tests on mixed groups, whole-table fills).
+    SlotHeader& header(unsigned slot) {
+        if (slot == kSlotAttack) return attack;
+        if (slot == kSlotPlayer) return player;
+        if (slot < kSlotTrail0) return projectiles[slot - kSlotProjectile0];
+        if (slot < kSlotChild0) return trail[slot - kSlotTrail0];
+        if (slot < kSlotPool0) return children[slot - kSlotChild0];
+        if (slot < kSlotPopup0) return pool[slot - kSlotPool0];
+        if (slot < kSlotTerrain0) return popups[slot - kSlotPopup0];
+        if (slot < kSlotBossPart0) return terrain[slot - kSlotTerrain0];
+        if (slot < kSlotGauge0) return boss_parts[slot - kSlotBossPart0];
+        return gauge[slot - kSlotGauge0];
+    }
+    const SlotHeader& header(unsigned slot) const { return const_cast<RenderSlots*>(this)->header(slot); }
+};
+
+// ---- bodies of slots reused by screens (class X) ------------------------------------------
+//
+// The level-intro scene and the game-over screen use slots with layouts of their own. Their
+// headers stay in RenderSlots (drawn by the same pass); the bytes +6..+10h they use live here.
+// No gameplay routine reads these bytes before ResetRenderSlots clears them (STATE_MAP.md
+// "Render slot aliasing").
+
+struct IntroSpriteBody {        // slots 2..9 in RunLevelIntroScene (RenderSlot2Owner..State)
+    u16 owner = 0;              // +6: written 0, not read
+    u16 facing = 0;             // +9: 0 or FFFFh; byte read bit 7 = mirror
+    ChildScriptRef script{};    // +0Ch: kIntroSceneChildScript at setup (StepSpriteAnimation)
+    u16 hop_vel = 0;            // +0Eh: walk-off hop velocity (word)
+};
+struct GameOverItemBody {       // slots 31..33 (pool 8..10) in RunGameOverScreen
+    u16 dy = 0;                 // +6: orbit Y offset
+    u8 phase = 0;               // +8: orbit phase
+    GameOverPathRef path{};     // +0Ch: kGameOverOrbitPath0..2
+};
+struct ScreenSlotBodies {
+    std::array<IntroSpriteBody, 8> intro{};          // slots 2..9
+    std::array<u16, 8> game_over_letter_sway{};      // slots 1..8, +0Eh
+    std::array<GameOverItemBody, 3> game_over_items{};  // slots 31..33
+};
+
+// ---- chain dots: DebrisRecord ds:7DE6, 20 x 6 (entities.md 10) -----------------------------
+
+struct ChainDot {
+    u16 x = 0;         // +0: anchor X; FFFFh = free
+    u16 y = 0;         // +2: anchor Y
+    u8 angle = 0;      // +4: 256 per turn (DEBRIS_KIND)
+    u8 distance = 0;   // +5: s8 px (DEBRIS_PHASE)
+};
+inline constexpr std::size_t kChainDotCount = 20;
+inline constexpr u16 kChainDotFree = 0xFFFF;
+
+// ---- level-5 projectiles: L5Projectile ds:7DAF, 5 x 0Bh (bosses.md 3.2) --------------------
+
+struct L5Projectile {
+    u16 x = 0;           // +0
+    u16 y = 0;           // +2
+    u16 frame = 0;       // +4: base frame; FFFFh = free
+    u16 vel_y = 0;       // +6: >> 4 per frame
+    u16 drift = 0;       // +8
+    u8 drift_step = 0;   // +0Ah: s8
+};
+inline constexpr std::size_t kL5ProjectileCount = 5;
+
+// ---- fireflies ds:6EA9, 20 x 8 (effects.md 1); also wall-impact markers ------------------
+
+struct Firefly {
+    u16 x = 0;        // +0: 1/8 px; 55AAh = free
+    u16 y = 0;        // +2: 1/8 px
+    u8 vel_x = 0;     // +4: s8, 1/8 px per frame
+    u8 vel_y = 0;     // +5: s8
+    u8 timer = 0;     // +6: s8 retarget timer (stale on creation)
+    u8 flee = 0;      // +7: low 3 bits
+};
+inline constexpr std::size_t kFireflyCount = 20;
+inline constexpr u16 kFireflyFree = 0x55AA;
+
+inline constexpr std::size_t kFlakeCount = 256;   // FlakeTable ds:6CA9, words
+
+// ---- boss pose: BossPart0..4 ds:A403, 5 x 6 (bosses.md 2.6) --------------------------------
+
+struct BossPose {
+    u16 x = 0;       // BossPartNX
+    u16 y = 0;       // BossPartNY
+    u16 frame = 0;   // BossPartNFrame; 8000h mirror (BossPartNFrameHi = high byte)
+
+    constexpr u8 frame_high() const { return hi8(frame); }
+};
+inline constexpr std::size_t kBossPoseCount = 5;
+inline constexpr u8 kBossPartUnset = 0xFF;   // Boss*PartSlot before the first PlaceBossParts (original 0000h)
+
+// ---- input log ds:003F..083E (input.md 6) --------------------------------------------------
+
+struct InputLogEntry {
+    u8 value = 0;   // bits 0 L, 1 R, 2 U, 3 D, 4 fire, 5 look
+    u8 count = 0;   // InputLogCounts: held for count + 1 polls
+};
+// Entries 0..1021 hold input; entry 1022 (083Bh) is the end word (55AAh in every recorded log).
+// Entry 1023 (083Dh..083Eh) is DemoExpertFlag/DemoStartLevel, kept as separate fields.
+inline constexpr std::size_t kInputLogEntries = 1023;
+inline constexpr u16 kInputLogEnd = 0x55AA;
+inline constexpr u16 kInputLogRecordLimit = 0x7FC;   // InputLogCursor bound (byte offset)
+
+// ---- pristine bank (SavePristineTriggerRows / RestoreSceneryMap; triggers.md 3) ----------
+
+struct PristineBlock {
+    u16 map_offset = 0;    // top-left cell of the saved rectangle
+    u8 rows = 0;           // rows + steps
+    u8 cols = 0;
+    std::array<u8, 256> cells{};   // row-major, rows * cols used
+};
+inline constexpr std::size_t kPristineBlockCount = assets::kProximityTriggerCount;
+
+}  // namespace pre2

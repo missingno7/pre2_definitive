@@ -1,0 +1,42 @@
+// Sim: what a simulation routine may touch.
+//
+//   g.st      the GameState (the only mutable game data)
+//   g.assets  the immutable decoded data of the game and of every level
+//   g.cfg     the GameConfig (reference configuration and named deviations)
+//   g.out     the outputs of the current step: audio commands and the Scene
+//
+// Every simulation routine is a free function taking `Sim& g` first (ARCHITECTURE.md
+// "Simulation routines").
+#pragma once
+
+#include <array>
+
+#include "assets/level.hpp"
+#include "assets/store.hpp"
+#include "game/config.hpp"
+#include "game/output.hpp"
+#include "game/state.hpp"
+
+namespace pre2 {
+
+inline constexpr unsigned kLevelCount = 16;
+
+// The decoded files, loaded before the game starts. The original reads them from disk in the
+// middle of the program; here a load is a lookup, and what it does to the game state is done
+// by the simulation (load_level and friends).
+struct SimAssets {
+    const assets::GameAssets* game = nullptr;
+    std::array<const assets::LevelAssets*, kLevelCount> levels{};
+};
+
+struct Sim {
+    GameState& st;
+    const SimAssets& assets;
+    const GameConfig& cfg;
+    StepOutput& out;
+
+    const assets::GameAssets& game_assets() const { return *assets.game; }
+    const assets::LevelAssets& level_assets(unsigned level) const { return *assets.levels[level]; }
+};
+
+}  // namespace pre2
