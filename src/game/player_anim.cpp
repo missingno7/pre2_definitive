@@ -38,9 +38,9 @@ void advance_player_anim(Sim& g) {
         if (s16(ax) < 0) unreachable_quirk("AdvancePlayerAnim: jump word at ds:0000");
         next = kPlayerAnimPastNullRecord;
     } else if (p.anim_ptr == kPlayerAnimPastNullRecord) {
-        // quirk: a second step from ds:0002 (5756h, then the jump B957h) needs AL = 0 again with
-        // PlayerVelX still 0: not reachable (STATE_MAP.md open question 1).
-        unreachable_quirk("AdvancePlayerAnim: second step from PlayerAnimPtr ds:0002");
+        // set_player_anim replaces this pointer before any caller can step it (DEVIATIONS.md,
+        // "null animation walk").
+        unreachable_quirk("AdvancePlayerAnim: step from PlayerAnimPtr ds:0002");
     } else {
         u16 index = p.anim_ptr.index;
         ax = anim_script_word(index);
@@ -60,7 +60,17 @@ void advance_player_anim(Sim& g) {
 // SetPlayerAnim (MODULE3): keyed by CurrentAnimId; a new key loads AnimSeqPtrTable[seq].
 void set_player_anim(Sim& g, u8 key, u8 seq) {
     PlayerSlot& p = g.st.slots.player;
-    if (p.current_anim_id == key) return;
+    if (p.current_anim_id == key) {
+        // deviation (DEVIATIONS.md, "null animation walk"): with no script loaded since
+        // ResetRenderSlots and key 0 on two frames running (charge held against a wall from the
+        // first frame of a life), the original steps on from ds:0002: a jump word into the font
+        // sheet, then font bytes, palette and map tables and finally live state as frame words,
+        // each frame's size read from unrelated memory. That walk is a property of the DOS
+        // memory image, which this program does not have; the script the caller names is loaded
+        // instead, as for any other key.
+        if (p.anim_ptr == kPlayerAnimPastNullRecord) p.anim_ptr = anim_seq_entry(seq);
+        return;
+    }
     p.current_anim_id = key;
     p.anim_ptr = anim_seq_entry(seq);
 }

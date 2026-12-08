@@ -273,7 +273,7 @@ or a callee waits for a frame, a key or a timer.
 | CheckVgaAdapter | render.c | machine: dropped | no |
 | ClassifyTileCache | render.c | private to level.hpp | no |
 | ClearBlock16x10 | render.c | runtime play flow | no |
-| ClearDisplayPage | render.c | renderer only: no state effect | no |
+| ClearDisplayPage | render.c | present.hpp | no |
 | ClearStaggeredBlocks | render.c | runtime play flow | contains wait |
 | ComputeRingTileOffset | render.c | private to present.hpp | no |
 | CopyColumnStrip | render.c | renderer only: no state effect | no |
@@ -304,7 +304,7 @@ or a callee waits for a frame, a key or a timer.
 | ScrollViewUp | render.c | present.hpp: scroll_view_up | no |
 | SetCpuWriteMode | render.c | machine: dropped | no |
 | SetLatchCopyMode | render.c | machine: dropped | no |
-| SetLevelVideoMode | render.c | runtime play flow | no |
+| SetLevelVideoMode | render.c | present.hpp | no |
 | UpdateWindAndFlakes | render.c | present.hpp: update_wind_and_flakes | no |
 | UploadSpriteTiles | render.c | renderer only: no state effect | no |
 | WaitVerticalRetrace | render.c | machine: dropped | contains wait |
@@ -404,7 +404,7 @@ or a callee waits for a frame, a key or a timer.
 | PrintDecimalWord | system.c | runtime frontend | no |
 | ReadJoystickTimes | system.c | private to input.hpp | no |
 | ResourceNameAt | system.c | machine: dropped (resource files) | no |
-| SetDacBlock0To15IfFlag | system.c | private to present.hpp | no |
+| SetDacBlock0To15IfFlag | system.c | present.hpp | no |
 | SetLevelPalette | system.c | present.hpp: set_level_palette | no |
 | SetStartupPalette | system.c | runtime frontend | no |
 | StartSoundEffect | system.c | sound.hpp: start_sound_effect | no |

@@ -728,8 +728,11 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
    tables: its width, height, HotX and HotY come from the level template (DATA 9203h + 0C2Fh,
    + 0C30h, + 0FC9h, + 0FCAh, per level). The tables spec carries the word and the per-level
    metrics (`kNoPlayerAnim` step: one constant script word 5651h). A second step from ds:0002
-   (5756h, then B957h = a jump) needs AL = 0 again on the next frame (charge with PlayerVelX
-   still 0 after ApplyPlayerAcceleration): not seen; a translator traps anim_ptr past that word.
+   needs AL = 0 again on the next frame: charge with PlayerVelX back at 0, which a wall in the
+   held direction gives (BlockPlayerHorizontal), so it is reachable. That step and the ones
+   after it read the jump word B957h, font bytes from offset 799h, the palette and map-node
+   tables at ds:B0EF..B153 and then live state from ds:4953 as frame words. Not reproduced:
+   `set_player_anim` loads the named script instead (DEVIATIONS.md, "null animation walk").
 2. **attack_tail operands.** The tail runs from three places; `row` = weapon overlay row, `w` =
    PlayerWeaponType:
    - attack_render (overlay row match): bx = 8 x row, si = the weapon's row base: the word is
@@ -750,7 +753,9 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
 3. **Map beyond MapRows.** LoadLevel's copy-back writes the four stash planes in sequence from
    offset 0 of the 64K segment, so the content beyond MapRows is level data, not zero; the
    native loader reproduces that layout (`load_level`).
-4. Terrain overflow terminator (R2) and chain-dot overflow (R1): trapped, not reproduced.
+4. Terrain overflow terminator (R2): trapped, not reproduced. Chain-dot overflow (R1): the
+   records past the pool are kept in `life.chain_dot_overflow`; the corruption of the tile
+   table and a scan past those eight records are not reproduced (the scan is trapped).
 5. **Boss*PartSlot before the first PlaceBossParts: not reachable.** The readers are
    CheckPlayerBossContact (boss states 2..7) and CheckHazardHitsBoss (CheckBossHits, after
    PlaceBossParts in the same frame). BossState is 0 at every level load and respawn (template),
