@@ -185,8 +185,8 @@ int main(int argc, char** argv) {
         check(c.host->touch_menu(), "taps reach the menu");
         run(150);   // the fade-in ends; the menu reads keys
         check(c.host->touch_menu(), "the menu waits");
-        const TouchButtonRect b = menu_code_button(960, 720);
-        tap(b.x + b.w / 2, b.y + b.h / 2);
+        const TouchButtonRect button = menu_code_button(960, 720);
+        tap(button.x + button.w / 2, button.y + button.h / 2);
         for (int i = 0; i < 1500 && !c.host->touch_code_entry(); ++i) c.host->advance(kFrame);
         check(c.host->touch_code_entry(), "ENTER CODE opens the code screen");
         run(120);
