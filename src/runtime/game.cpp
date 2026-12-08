@@ -1,0 +1,135 @@
+#include "runtime/game.hpp"
+
+#include <utility>
+
+#include "core/trap.hpp"
+#include "game/input.hpp"
+
+namespace pre2 {
+
+namespace {
+
+audio::EngineAssets engine_assets(const assets::AssetStore& store) {
+    const assets::GameAssets& a = store.assets();
+    audio::EngineAssets e;
+    e.sample_bank = std::span<const u8>(a.sound_bank);
+    for (const assets::MusicTrack& t : a.music) {
+        if (t.slot < 0 || t.slot >= audio::kSongSlots) continue;
+        // packed left empty: the region past the decoded module reads zero (audio README).
+        e.songs[static_cast<std::size_t>(t.slot)].decoded = std::span<const u8>(t.bytes);
+    }
+    return e;
+}
+
+audio::Command engine_command(const AudioCommand& c) {
+    // SongEnd / DeviceInit carry no loader tail: the engine uses the reference constants.
+    return audio::Command{static_cast<audio::CommandKind>(static_cast<u16>(c.kind)), c.id, std::nullopt};
+}
+
+}  // namespace
+
+Game::Game(const assets::AssetStore& store, const GameConfig& config) : Game(store, config, Options{}) {}
+
+Game::Game(const assets::AssetStore& store, const GameConfig& config, Options options)
+    : store_(store),
+      cfg_(config),
+      options_(std::move(options)),
+      st_(std::make_unique<GameState>()),
+      engine_(engine_assets(store)) {
+    // Every level decoded up front: the original's loads become zero-time lookups.
+    levels_.reserve(kLevelCount);
+    for (unsigned i = 0; i < kLevelCount; ++i) levels_.push_back(store_.load_level(static_cast<int>(i)));
+    sim_assets_.game = &store_.assets();
+    for (unsigned i = 0; i < kLevelCount; ++i) sim_assets_.levels[i] = &levels_[i];
+    if (options_.direct_start) arm_direct_start(*st_, options_.direct_start->level, options_.direct_start->expert);
+    run_machine();
+}
+
+Game::~Game() = default;
+
+Sim Game::sim() { return Sim{*st_, sim_assets_, cfg_, out_}; }
+
+void Game::notify(void* context, const FlowEvent& event) {
+    const Game& game = *static_cast<const Game*>(context);
+    if (game.options_.observer) game.options_.observer(event, game);
+}
+
+// Runs the play flow while the wait in force is over: each step runs to its next wait, its audio
+// commands are applied at the current instant, and its pace becomes the wait in force.
+void Game::run_machine() {
+    const FlowHooks hooks{&Game::notify, this};
+    while (sched_.wait_over(frame_wait_over(*st_))) {
+        Sim g = sim();
+        const Pace pace = step_program(g, hooks);
+        drain_audio();
+        if (pace == Pace::Done) unreachable_quirk("the program returned (step_program Pace::Done)");
+        sched_.begin_wait(pace);
+    }
+}
+
+void Game::drain_audio() {
+    for (const AudioCommand& c : out_.audio) {
+        const audio::CommandResult r = engine_.apply(engine_command(c));
+        if (c.kind != AudioCommandKind::OutputStart) continue;
+        if (r.block) audio_out_.push_back(AudioBlock{sched_.now, *r.block});
+        if (engine_.block_chain_armed()) {
+            sched_.start_audio_clock();
+        } else {
+            sched_.audio_running = false;
+        }
+    }
+    out_.audio.clear();
+}
+
+void Game::on_clock_event(Scheduler::Event event, LogicalTime at) {
+    switch (event) {
+    case Scheduler::Event::TimerTick: {
+        Sim g = sim();
+        timer_tick(g);
+        break;
+    }
+    case Scheduler::Event::Retrace:
+        break;   // counted by the scheduler
+    case Scheduler::Event::AudioBlock:
+        if (std::optional<audio::PcmBlock> b = engine_.mix_block()) audio_out_.push_back(AudioBlock{at, *b});
+        if (!engine_.block_chain_armed()) sched_.audio_running = false;
+        break;
+    case Scheduler::Event::None:
+        break;
+    }
+}
+
+void Game::advance(LogicalDuration dt) {
+    const LogicalTime target = sched_.now + dt;
+    for (;;) {
+        LogicalTime at{};
+        Scheduler::Event e = sched_.peek(target, at);
+        if (e == Scheduler::Event::None) break;
+        // Every event of this instant, in tie order, then the play flow.
+        const LogicalTime instant = at;
+        while (e != Scheduler::Event::None) {
+            sched_.consume(e);
+            on_clock_event(e, instant);
+            e = sched_.peek(instant, at);
+        }
+        run_machine();
+    }
+    sched_.now = target;
+}
+
+void Game::key_event(Key key, bool down) {
+    const u8 code = static_cast<u8>(key_index(key) | (down ? 0x00u : 0x80u));
+    Sim g = sim();
+    if (keyboard_byte(g, code).quit) quit_requested_ = true;
+    drain_audio();
+    sched_.note_key_event();
+    run_machine();
+}
+
+std::vector<AudioBlock> Game::take_audio() {
+    std::vector<AudioBlock> blocks;
+    blocks.swap(audio_out_);
+    return blocks;
+}
+
+}  // namespace pre2
