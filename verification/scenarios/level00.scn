@@ -1,0 +1,9 @@
+# Level id 0 entered through ENTER CODE (beginner code), played with the standard pattern.
+name level00
+start code 0 beginner
+max-ticks 600
+max-segments 1
+poke 0 0 Lives=09            # keep playing through deaths (each death respawns at the checkpoint)
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

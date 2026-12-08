@@ -1,0 +1,12 @@
+# Warp into a bonus room and back: stage 4 (id 3) warps to room 0Ah at tick 100
+# (LevelEndMode = FFh, what touching the warp object writes); the room warps back at its
+# tick 150, which runs the exit sequence and tally of stage 4 and enters stage 5 (id 4).
+name warp_bonus
+start code 3 beginner
+max-ticks 450
+max-segments 3
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire
+poke 0 100 LevelEndMode=FF
+poke 1 150 LevelEndMode=FF

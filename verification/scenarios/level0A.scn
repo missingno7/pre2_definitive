@@ -1,0 +1,11 @@
+# Level id 0A reached through the original transition from level 3: warp (WarpLevelTable[3] = 0Ah)
+# (segment 0 runs one tick of level 3; segment 1 is level 0A).
+name level0A
+start code 3 beginner
+max-ticks 601
+max-segments 2
+poke 0 0 LevelEndMode=FF
+poke 1 0 Lives=09
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

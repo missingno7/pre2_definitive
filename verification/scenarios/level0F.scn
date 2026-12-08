@@ -1,0 +1,11 @@
+# Level id 0F reached through the original transition from level 6: exit with the exit object's remap 6 -> 0Eh, then +1
+# (segment 0 runs one tick of level 6; segment 1 is level 0F).
+name level0F
+start code 6 beginner
+max-ticks 601
+max-segments 2
+poke 0 0 CurrentLevel=0E LevelEndMode=01
+poke 1 0 Lives=09
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

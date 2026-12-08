@@ -1,0 +1,6 @@
+# F2 (give up) in stage 1 at tick 80: life-lost path, death bounce, game-over screen.
+name giveup
+start new beginner
+max-ticks 1000
+hold * 0- right
+hold 0 80 f2

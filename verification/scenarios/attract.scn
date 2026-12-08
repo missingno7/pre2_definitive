@@ -1,0 +1,5 @@
+# The attract demo: hands off from the front end until its idle timeout starts the demo
+# (KEYB.SQZ log; needs a year before 1996). Traced until the demo ends at the front end.
+name attract
+start demo
+max-ticks 3000

@@ -1,0 +1,11 @@
+# Level exit with the tally into the next level: play stage 1 for 300 ticks, then the exit
+# (LevelEndMode = 1, what touching the exit object writes), exit sequence and tally, the
+# world map, and 200 ticks of stage 2.
+name exit_tally
+start code 0 beginner
+max-ticks 500
+max-segments 2
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire
+poke 0 300 LevelEndMode=01

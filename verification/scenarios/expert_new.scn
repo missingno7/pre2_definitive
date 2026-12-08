@@ -1,0 +1,9 @@
+# A new game in Expert mode through the MODE screen (stage 1), with a pause (P) at tick 50.
+name expert_new
+start new expert
+max-ticks 600
+max-segments 1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire
+hold 0 50 pause

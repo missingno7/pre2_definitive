@@ -1,0 +1,9 @@
+# Death and checkpoint respawn: F1 (lose a life) at tick 120 of stage 1, then play on.
+name respawn
+start code 0 beginner
+max-ticks 400
+max-segments 1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire
+hold 0 120 f1

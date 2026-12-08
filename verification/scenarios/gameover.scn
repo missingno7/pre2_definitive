@@ -1,0 +1,10 @@
+# Game over: F1 three times in stage 1 (two respawns at the checkpoint with lives 2 -> 1 -> 0,
+# then the death with no life left), the death bounce, the game-over screen, the front end.
+name gameover
+start new beginner
+max-ticks 1000
+hold * 0- right
+hold * 0-/24:0-3 up
+hold 0 60 f1
+hold 0 160 f1
+hold 0 260 f1

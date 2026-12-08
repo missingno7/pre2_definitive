@@ -1,0 +1,10 @@
+# Level id 9 (LEVELA): its expert code is not accepted by the game and its beginner code leads to
+# the CASTLE, so the level is set by the documented front-end exit poke (expert).
+name level09
+start poke 9 expert
+max-ticks 600
+max-segments 1
+poke 0 0 Lives=09            # keep playing through deaths (each death respawns at the checkpoint)
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire
