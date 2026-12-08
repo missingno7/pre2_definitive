@@ -22,10 +22,11 @@ TouchLayout touch_layout(float w, float h) {
     l.knob_radius = 0.07f * l.unit;
     l.left_zone_x = 0.48f * w;
     l.top_band = 0.16f * h;
-    l.jump_x = 0.75f * w;
-    l.jump_y = 0.60f * h;
-    l.bash_x = 0.90f * w;
-    l.bash_y = 0.76f * h;
+    // JUMP under the thumb's rest (low, at the edge), BASH up and inwards of it.
+    l.jump_x = 0.90f * w;
+    l.jump_y = 0.76f * h;
+    l.bash_x = 0.75f * w;
+    l.bash_y = 0.60f * h;
     l.button_radius = 0.11f * l.unit;
     l.pause_radius = 0.06f * l.unit;
     l.pause_x = w - 1.4f * l.pause_radius;

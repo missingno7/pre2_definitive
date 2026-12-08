@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -357,6 +358,12 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
 
 // ---- a diagnostic ------------------------------------------------------------------------------
 
+// Today's year (UTC).
+int calendar_year() {
+    const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
+    return static_cast<int>(std::chrono::year_month_day{today}.year());
+}
+
 // A play field that stays black for a second while the game shows a level with a picture is
 // written to the log once, with the state that decides the picture (level, camera, region,
 // widths). Such a picture was reported from play and could not be reproduced; this is the
@@ -466,7 +473,12 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     so.wide_simulation_width = static_cast<u16>(app::simulation_width(s0, cfg.window_width, cfg.window_height));
     std::unique_ptr<app::GameSession> session;
     try {
-        session = std::make_unique<app::GameSession>(data.dir, app::program_config(), so);
+        // The game's clock year is the calendar's (ReadClockYear): from 1996 on the program
+        // opens with the late-year credits page, as the original does on such a date.
+        GameConfig config = app::program_config();
+        config.clock_year = read_clock_year(static_cast<unsigned>(o.year >= 0 ? o.year : calendar_year()));
+        config.skippable_intro = s0.skip_intro;
+        session = std::make_unique<app::GameSession>(data.dir, config, so);
     } catch (const assets::AssetError& e) {
         const std::string msg = std::string("Prehistorik 2: the game data is missing or invalid.\n  ") + e.what() +
                                 "\n  folder searched: " + data.dir.string() +

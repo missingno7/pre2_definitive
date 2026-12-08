@@ -66,6 +66,7 @@ constexpr Field kFields[kSettingCount] = {
     {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100},
     {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_CHOICE("simulation", "Simulation", kSimulations),
+    {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_PAD("pad_south", "A / Cross"),
     PRE2_PAD("pad_east", "B / Circle"),
     PRE2_PAD("pad_west", "X / Square"),
@@ -122,6 +123,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::EffectsVolume: return s.effects_volume;
         case SettingId::SpatialEffects: return s.spatial_effects;
         case SettingId::Simulation: return static_cast<double>(s.simulation);
+        case SettingId::SkipIntro: return s.skip_intro;
         default: break;
     }
     const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
@@ -154,6 +156,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::EffectsVolume: s.effects_volume = i; return;
         case SettingId::SpatialEffects: s.spatial_effects = i != 0; return;
         case SettingId::Simulation: s.simulation = static_cast<Simulation>(i); return;
+        case SettingId::SkipIntro: s.skip_intro = i != 0; return;
         default: break;
     }
     const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
@@ -231,6 +234,7 @@ Settings default_settings(bool touch_device) {
         s.smooth_transitions = true;
         s.smooth_fades = true;
         s.fullscreen = true;
+        s.skip_intro = true;
     }
     return s;
 }

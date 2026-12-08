@@ -19,6 +19,7 @@ struct Options {
     // Settings for this run only (--<key> VALUE, and the older --fullscreen, --integer,
     // --linear, --no-vsync), in order: key, value.
     std::vector<std::pair<std::string, std::string>> settings;
+    int year = -1;                  // --year N: the calendar year the game sees (default: today's)
     int level = -1;                 // --level N: direct start (testing)
     bool expert = false;            // --expert: with --level
     double selftest_seconds = 0.0;  // --selftest SECONDS: scripted run of the real game

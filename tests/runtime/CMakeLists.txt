@@ -19,3 +19,11 @@ if(PRE2_GAME_DATA)
   add_test(NAME wide_progression_480 COMMAND pre2-wide-sim-test "${PRE2_GAME_DATA}" progression 480)
   add_test(NAME wide_progression_640 COMMAND pre2-wide-sim-test "${PRE2_GAME_DATA}" progression 640)
 endif()
+
+# The start-up: the late-year credits page and the demo log, the skippable intro.
+add_executable(pre2-startup-test startup_test.cpp)
+target_link_libraries(pre2-startup-test PRIVATE pre2-runtime)
+pre2_warnings(pre2-startup-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME runtime_startup COMMAND pre2-startup-test "${PRE2_GAME_DATA}")
+endif()

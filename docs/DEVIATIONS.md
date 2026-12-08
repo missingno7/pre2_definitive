@@ -10,7 +10,7 @@ The original takes these from the machine. Here they are constants or `GameConfi
 
 | Value | Original source | Here |
 |---|---|---|
-| Clock year | RTC | `GameConfig::clock_year`, default 1995 |
+| Clock year | RTC | `GameConfig::clock_year`, default 1995; the program sets it from the calendar (`read_clock_year`, with ReadClockYear's decoding), `--year N` overrides |
 | CPU class | CPU test | `GameConfig::cpu_class`, default 3 |
 | Password seed | hash of the BIOS ROM | `GameConfig::password_seed`, default 0020h |
 | Two bytes of the digit '1' glyph | the font's load segment, written over the font sheet by ProgramEntry | the segment of the reference load, 252Bh (`runtime/screens_credits.cpp`) |
@@ -116,6 +116,16 @@ the original depends on what was in memory before the level loaded.
   down, and "2" on the title would put a 2 into the code. The program therefore starts these
   screens as if the key had been released (`GameConfig::load_outlasts_key`, set by the program,
   clear in the reference configuration that the verification runs use).
+- The late-year credits page (clock year 1996 or later, so on any present-day date) does not
+  damage the attract demo. Its key wait polls the input before any front end, so the original
+  records the idle polls and the key over the head of the shipped demo log; how much depends on
+  the machine's speed, and the first demo is then stage 0 in expert mode with an empty or
+  misaligned recording. The program restores the shipped log when the page ends
+  (`GameConfig::late_year_wait_keeps_demo`, set by the program; clear in the reference
+  configuration, whose year 1995 shows no such page).
+- Optional, off by default (`skip_intro`, `GameConfig::skippable_intro`): a fire key held during
+  the TITUS picture or the PRESENT title ends it and continues at the point where the titles end
+  anyway (fade to black, title music, menu). The original reads no key on either screen.
 - There is no machine-speed dependence: waits that the original paces by the display retrace or
   by the timer are paced by the logical clocks of `runtime/scheduler.hpp`.
 

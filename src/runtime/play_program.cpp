@@ -4,6 +4,7 @@
 // File loads (KEYB.SQZ, ALLFONTS.SQZ, SAMPLE.SQZ, the level files, the pictures) take no logical
 // time here: the decoded files are in SimAssets before the program starts, and what a load does to
 // the game state is done by the routine that consumes it.
+#include "core/keys.hpp"
 #include "core/trap.hpp"
 #include "game/input.hpp"
 #include "game/level.hpp"
@@ -31,6 +32,16 @@ void seed_input_log(Sim& g) {
     for (std::size_t i = 0; i < kInputLogEntries; ++i) log.entries[i] = InputLogEntry{seed[2 * i], seed[2 * i + 1]};
     log.demo_expert_flag = seed[0x7FE];
     log.demo_start_level = seed[0x7FF];
+}
+
+// GameConfig::skippable_intro: a fire key (the keyboard group of InputFire) is held. The title
+// screens poll no input, so the held-key table is read as it is: nothing is recorded. The skip
+// continues at LevelRestart(AX != 0), where the titles end anyway: fade to black, the title
+// music, the menu.
+bool intro_skip_requested(const Sim& g) {
+    if (!g.cfg.skippable_intro) return false;
+    const auto& keys = g.st.input.key_down_table;
+    return (keys[key_index(Key::Enter)] | keys[key_index(Key::Space)] | keys[key_index(Key::Sc74)] | keys[key_index(Key::F11)]) != 0;
 }
 
 // InitSoundDevices (MODULE1, startup.c) in the reference configuration: with sound (no /M) the
@@ -163,12 +174,22 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         case ProgramPhase::LateYearCredits: {
             const Pace p = step_show_late_year_credits(g);
             if (p != Pace::Done) return p;
+            if (g.cfg.late_year_wait_keeps_demo) {
+                // GameConfig::late_year_wait_keeps_demo: the wait's recording is dropped.
+                seed_input_log(g);
+                s.input_log.input_log_cursor = 0;
+            }
             init_sound_devices(g);
             begin_show_titus_screen(g);
             f.program = ProgramPhase::Titus;
             break;
         }
         case ProgramPhase::Titus: {
+            if (intro_skip_requested(g)) {
+                f.restart_ax = 1;
+                f.program = ProgramPhase::Restart;
+                break;
+            }
             const Pace p = step_show_titus_screen(g);
             if (p != Pace::Done) return p;
             activate_resource_slot(g, kTitleMusicSlot);
@@ -177,6 +198,11 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             break;
         }
         case ProgramPhase::PresentTitle: {
+            if (intro_skip_requested(g)) {
+                f.restart_ax = 1;
+                f.program = ProgramPhase::Restart;
+                break;
+            }
             const Pace p = step_show_present_title(g);
             if (p != Pace::Done) return p;
             // InitResourceMemory (resource cache placement), FRONT.SQZ and LoadSpriteSheet:

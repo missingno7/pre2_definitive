@@ -25,7 +25,7 @@ constexpr OverlayRow kWindow[] = {
     edit(SettingId::FrameCap),   edit(SettingId::IntegerScaling), edit(SettingId::Filter),
 };
 // The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting that changes
-// the game itself.
+// the game itself. Skip intro changes the start-up only.
 constexpr OverlayRow kGameplay[] = {
     edit(SettingId::Simulation),
     info("CHANGES THE GAMEPLAY: widescreen lets"),
@@ -34,6 +34,9 @@ constexpr OverlayRow kGameplay[] = {
     info("widescreen; width from the aspect)."),
     info("Takes effect at the next level start"),
     info("or new game; demos stay classic."),
+    edit(SettingId::SkipIntro),
+    info("Fire ends the two title screens."),
+    info("Read when the program starts."),
 };
 constexpr OverlayRow kAudio[] = {
     edit(SettingId::Volume),        edit(SettingId::Mute),           edit(SettingId::Audio),

@@ -22,6 +22,8 @@ const char* usage() {
            "                       the user data folder)\n"
            "  --no-settings-file   use the defaults; read and save no settings file\n"
            "  --frames N           exit after N presented frames\n"
+           "  --year N             the calendar year the game sees (default: today's; from 1996 on\n"
+           "                       the game opens with its ENJOY OLDIES page, as the original does)\n"
            "Settings for this run only (saved settings are not changed; booleans take on/off,\n"
            "true/false or 1/0, and alone mean on):\n"
            "  --mode faithful|enhanced|widescreen     --aspect 16:9|16:10|21:9|window\n"
@@ -32,6 +34,7 @@ const char* usage() {
            "  --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
            "  --audio original|enhanced    --music-volume 0..100    --effects-volume 0..100\n"
            "  --spatial-effects [B]        (the last three apply to the enhanced audio only)\n"
+           "  --simulation classic|widescreen    --skip-intro [B] (fire ends the title screens)\n"
            "  --pad-south ACTION (also --pad-east, -west, -north, -back, -start, -left-stick,\n"
            "                     -right-stick, -left-shoulder, -right-shoulder, -left-trigger,\n"
            "                     -right-trigger); ACTION: none jump down left right fire enter\n"
@@ -76,7 +79,13 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--frames" && has_value) o.frames = std::atoi(argv[++i]);
         else if (a == "--data" && has_value) o.data = argv[++i];
         else if (a == "--settings" && has_value) o.settings_file = argv[++i];
-        else if (a == "--level" && has_value) {
+        else if (a == "--year" && has_value) {
+            o.year = std::atoi(argv[++i]);
+            if (o.year < 1980 || o.year > 9999) {
+                o.error = "--year: 1980..9999";
+                break;
+            }
+        } else if (a == "--level" && has_value) {
             o.level = std::atoi(argv[++i]);
             if (o.level < 0 || o.level > 15) {
                 o.error = "--level: 0..15";

@@ -56,6 +56,8 @@ are saved. The tabs:
              widescreen. Widescreen changes the game itself: with the
              widescreen picture, creatures wake and fight across the whole
              wide view. It takes effect at the next level start.
+             Skip intro: fire ends the two title screens at start-up
+             (off by default).
   Audio      Audio: enhanced (default; the original's music and effects,
              note for note, mixed in stereo at your sound device's quality)
              or original (the DOS game's own 8-bit mix, exactly). With

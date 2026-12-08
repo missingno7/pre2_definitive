@@ -55,6 +55,7 @@ pre2_definitive [options]
   --settings FILE      read and save the settings there
   --no-settings-file   use the defaults; read and save no settings file
   --frames N           exit after N presented frames
+  --year N             the calendar year the game sees (default: today's; see below)
   --<setting> VALUE    any setting below, for this run only
   --level N            testing: start a game at level N (0..15), skipping the start-up
   --expert             testing: with --level, in expert mode
@@ -98,6 +99,7 @@ program does not know are kept. On the command line a key is written with `-` fo
 | `music_volume`, `effects_volume` | 0..100, with `enhanced` audio | `100` |
 | `spatial_effects` | Boolean, with `enhanced` audio: effects are placed left or right by where they happen on screen | on |
 | `simulation` | `classic` (the original game), `widescreen` (the game itself plays on the wide view; changes gameplay, see below) | `classic` |
+| `skip_intro` | Boolean: a fire key (or a tap) during the TITUS picture or the PREHISTORIK 2 title goes straight on to the menu; the original shows both for their fixed time. Read when the program starts | off (on for touch) |
 | `pad_south`, `pad_east`, `pad_west`, `pad_north`, `pad_back`, `pad_start`, `pad_left_stick`, `pad_right_stick`, `pad_left_shoulder`, `pad_right_shoulder`, `pad_left_trigger`, `pad_right_trigger` | `none`, `jump`, `down`, `left`, `right`, `fire`, `enter`, `look`, `pause`, `escape`, `restart` (F1), `give_up` (F2), `sound` (F3) | see Keys |
 
 In widescreen mode the picture is `ceil(200 * aspect / pixel shape / 2) * 2` columns (320..2048,
@@ -118,6 +120,12 @@ at once stay instant.
 changes at the same moments) through a modern mixer: stereo, no 8-bit noise, sound effects
 that overlap and sit where they happen on screen. `audio = original` is the DOS game's mix,
 exactly. Either way the game itself is not affected.
+
+The game reads the calendar year, as the original does: from 1996 on it opens with its "ENJOY
+OLDIES" page ("MY GAME IS STILL WORKING IN" and the year), which waits for a fire key.
+`--year 1995` (any year before 1996) starts without it. On the original, waiting on that page
+also damages the recorded attract demo; here the demo stays as shipped
+([`docs/DEVIATIONS.md`](docs/DEVIATIONS.md)).
 
 `simulation = widescreen` is the one setting that changes the game: with `mode = widescreen`
 the game's own view is as wide as the picture (up to 640 columns), so creatures wake, move and
@@ -156,8 +164,8 @@ shoulders change the tab.
 
 Touch controls (on Android, and with `--touch` on a desktop, where the mouse is one finger): in
 a game, a stick appears where the thumb touches the left half and moves left, right and down
-(up only while BASH is held, so walking up a slope never jumps); JUMP and BASH (fire) are the
-round buttons on the right. On the other screens a tap is fire and, on the mode screen, a
+(up only while BASH is held, so walking up a slope never jumps); JUMP (low, at the edge) and
+BASH (fire; above and inwards of it) are the round buttons on the right. On the other screens a tap is fire and, on the mode screen, a
 vertical swipe is up or down. The main menu shows a PASSWORD button (the menu's key 2) and the
 code screen a keypad of the sixteen characters a code is made of. Beside it, CONTINUE opens a level select: two columns,
 BEGINNER and EXPERT, of the levels, where a level is unlocked once you have reached it in that

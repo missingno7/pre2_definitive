@@ -8,7 +8,8 @@
 //
 // Nothing here reaches the simulation (every setting is presentation, audio output, window or
 // input mapping) except `simulation`: the optional TRUE WIDESCREEN SIMULATION
-// (docs/WIDESCREEN_SIMULATION.md), which changes gameplay and is latched at the next level start.
+// (docs/WIDESCREEN_SIMULATION.md), which changes gameplay and is latched at the next level start,
+// and `skip_intro` (GameConfig::skippable_intro), which is read once when the program starts.
 #pragma once
 
 #include <array>
@@ -75,6 +76,7 @@ struct Settings {
     int effects_volume = 100;            // percent, enhanced audio only
     bool spatial_effects = true;         // effects panned by their position on screen, enhanced audio only
     Simulation simulation = Simulation::Classic;
+    bool skip_intro = false;             // a fire key ends the TITUS and PRESENT title screens (read at program start)
     std::array<PadAction, kPadSlots> pad{};
 
     Settings();
@@ -84,13 +86,13 @@ struct Settings {
 };
 
 // Desktop: faithful. Touch devices (no F10, no keyboard): the enhancements on, the window's own
-// aspect, fullscreen.
+// aspect, fullscreen, skippable intro.
 Settings default_settings(bool touch_device);
 
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, SmoothCamera, CameraTau, SmoothTransitions, SmoothFades, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
-    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation,
+    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, SkipIntro,
     PadFirst,   // + PadSlot
     Count = PadFirst + kPadSlots
 };
