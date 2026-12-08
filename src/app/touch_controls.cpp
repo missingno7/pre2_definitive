@@ -33,6 +33,43 @@ TouchLayout touch_layout(float w, float h) {
     return l;
 }
 
+// ---- the code keypad ----------------------------------------------------------------------------
+
+CodeKeypad code_keypad(float w, float h) {
+    CodeKeypad k;
+    const float unit = std::min(w, h);
+    k.key_w = std::min(w / kCodeKeypadColumns, 0.13f * unit);
+    k.key_h = k.key_w;
+    k.gap = 0.06f * k.key_w;
+    k.x0 = 0.5f * (w - kCodeKeypadColumns * k.key_w);
+    k.y0 = h - 2 * k.key_h - 0.02f * h;
+    return k;
+}
+
+int code_keypad_hit(const CodeKeypad& k, float x, float y) {
+    if (k.key_w <= 0 || x < k.x0 || y < k.y0) return -1;
+    const int col = static_cast<int>((x - k.x0) / k.key_w);
+    const int row = static_cast<int>((y - k.y0) / k.key_h);
+    if (col >= kCodeKeypadColumns || row >= kCodeKeypadKeys / kCodeKeypadColumns) return -1;
+    return row * kCodeKeypadColumns + col;
+}
+
+Key code_keypad_key(int digit) {
+    static constexpr Key keys[kCodeKeypadKeys] = {Key::N0, Key::N1, Key::N2, Key::N3, Key::N4, Key::N5, Key::N6, Key::N7,
+                                                  Key::N8, Key::N9, Key::A,  Key::B,  Key::C,  Key::D,  Key::E,  Key::F};
+    return digit >= 0 && digit < kCodeKeypadKeys ? keys[digit] : Key::None;
+}
+
+TouchButtonRect menu_code_button(float w, float h) {
+    const float unit = std::min(w, h);
+    TouchButtonRect r;
+    r.w = 0.42f * unit;
+    r.h = 0.12f * unit;
+    r.x = 0.5f * (w - r.w);
+    r.y = h - r.h - 0.03f * h;
+    return r;
+}
+
 // ---- gameplay -----------------------------------------------------------------------------------
 
 void TouchControls::set_size(float w, float h) {

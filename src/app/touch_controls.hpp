@@ -15,6 +15,7 @@
 #include <array>
 
 #include "core/int.hpp"
+#include "core/keys.hpp"
 
 namespace pre2::app {
 
@@ -76,6 +77,31 @@ private:
     bool jump_tap_ = false, bash_tap_ = false; // released since the last poll, not yet reported
     float base_x_ = 0, base_y_ = 0, knob_x_ = 0, knob_y_ = 0;
 };
+
+// The keypad of the level-code screen, which reads the keys 0..9 and A..F and has no other way
+// to be typed on a touch screen: 16 keys in two rows of eight along the bottom of the window.
+struct CodeKeypad {
+    float x0 = 0, y0 = 0;          // top-left of key 0
+    float key_w = 0, key_h = 0;    // one key's cell
+    float gap = 0;                 // margin inside a cell on every side
+};
+inline constexpr int kCodeKeypadKeys = 16;
+inline constexpr int kCodeKeypadColumns = 8;
+
+CodeKeypad code_keypad(float w, float h);
+// The key (0..15 = the hex digit) under the point, or -1.
+int code_keypad_hit(const CodeKeypad& k, float x, float y);
+// The keyboard key the code screen reads as that digit (CodeScanCharTable).
+Key code_keypad_key(int digit);
+inline constexpr char kCodeKeypadLabels[kCodeKeypadKeys + 1] = "0123456789ABCDEF";
+
+// The ENTER CODE button of the menu picture (the menu reads the keys 1 and 2; a tap anywhere is
+// the menu's own Space, which starts a game, so the code screen needs a control of its own).
+struct TouchButtonRect {
+    float x = 0, y = 0, w = 0, h = 0;
+    bool contains(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+};
+TouchButtonRect menu_code_button(float w, float h);
 
 // Menu gestures. One finger owns a gesture at a time (the first down).
 class MenuGestures {

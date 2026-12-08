@@ -91,6 +91,8 @@ public:
     const Settings& settings() const { return store_.active(); }
     GameSession& session() { return session_; }
     bool touch_gameplay() const { return gameplay_; }
+    bool touch_code_entry() const { return code_entry_; }
+    bool touch_menu() const { return menu_picture_; }
 
 private:
     enum Source : u8 { kDevice = 1, kTouch = 2 };
@@ -122,6 +124,8 @@ private:
     TouchControls touch_;
     MenuGestures gestures_;
     bool gameplay_ = false;                    // touch context: gameplay controls, else gestures
+    bool code_entry_ = false;                  // the level-code screen is up: its keypad is shown
+    bool menu_picture_ = false;                // the menu picture is up: its ENTER CODE button is shown
     TouchKeys touch_keys_;
     Key pulse_key_ = Key::None;
     LogicalTime pulse_end_{};

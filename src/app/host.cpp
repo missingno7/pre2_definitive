@@ -248,6 +248,18 @@ void Host::pointer(const PointerInput& p) {
                 open_pause();
                 return;
             }
+            if (menu_picture_ && menu_code_button(static_cast<float>(window_w_), static_cast<float>(window_h_)).contains(p.x, p.y)) {
+                pulse(Key::N2);   // the menu's "2": ENTER CODE
+                return;
+            }
+            if (code_entry_) {
+                // A key types its digit; a tap anywhere else is the screen's own fire (leave).
+                const int digit = code_keypad_hit(code_keypad(static_cast<float>(window_w_), static_cast<float>(window_h_)), p.x, p.y);
+                if (digit >= 0) {
+                    pulse(code_keypad_key(digit));
+                    return;
+                }
+            }
             touch_.down(p.id, p.x, p.y);
             gestures_.down(p.id, p.x, p.y);
             break;
@@ -270,7 +282,10 @@ void Host::pointer(const PointerInput& p) {
 void Host::update_context() {
     const Scene& s = session_.game().scene();
     const bool gameplay = s.kind == SceneKind::Gameplay && session_.game().state().input_log.demo_playback == 0;
-    gestures_.set_swipe(s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring && s.screen.ring.screen == RingScreen::ModeSelect);
+    const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring;
+    gestures_.set_swipe(ring && s.screen.ring.screen == RingScreen::ModeSelect);
+    code_entry_ = ring && s.screen.ring.screen == RingScreen::CodeEntry;
+    menu_picture_ = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Picture && s.screen.picture == ScreenPicture::Menu;
     if (gameplay == gameplay_) return;
     gameplay_ = gameplay;
     // A finger held across the switch must not carry into the other context.
@@ -339,6 +354,27 @@ void Host::draw_touch(UiCanvas& c, int scale) {
     // The pause corner, in every context.
     c.ring(l.pause_x * k, l.pause_y * k, l.pause_radius * k, 2, line);
     c.text(static_cast<int>(l.pause_x * k) - 8, static_cast<int>(l.pause_y * k) - 4, "II", label);
+    if (menu_picture_) {
+        const TouchButtonRect b = menu_code_button(static_cast<float>(window_w_), static_cast<float>(window_h_));
+        const Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
+        c.fill(r, pulse_key_ == Key::N2 ? held : fill);
+        c.frame(r, line);
+        const char* name = "ENTER CODE";
+        c.text(r.x + r.w / 2 - UiCanvas::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
+    }
+    if (code_entry_) {
+        const CodeKeypad pad = code_keypad(static_cast<float>(window_w_), static_cast<float>(window_h_));
+        for (int i = 0; i < kCodeKeypadKeys; ++i) {
+            const double x = (pad.x0 + (i % kCodeKeypadColumns) * pad.key_w + pad.gap) * k;
+            const double y = (pad.y0 + (i / kCodeKeypadColumns) * pad.key_h + pad.gap) * k;
+            const Rect r{static_cast<int>(x), static_cast<int>(y), static_cast<int>((pad.key_w - 2 * pad.gap) * k),
+                                   static_cast<int>((pad.key_h - 2 * pad.gap) * k)};
+            c.fill(r, pulse_key_ == code_keypad_key(i) ? held : fill);
+            c.frame(r, line);
+            const char name[2] = {kCodeKeypadLabels[i], 0};
+            c.text(r.x + r.w / 2 - 4, r.y + r.h / 2 - 4, name, label);
+        }
+    }
     if (!gameplay_) return;
     if (touch_.stick_active()) {
         c.ring(touch_.base_x() * k, touch_.base_y() * k, l.stick_radius * k, 2, line);

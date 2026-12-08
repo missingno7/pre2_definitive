@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "app/display_layout.hpp"
@@ -16,6 +17,7 @@
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
 #include "app/ui_canvas.hpp"
+#include "game/tables/frontend.hpp"
 
 namespace {
 
@@ -307,6 +309,28 @@ void touch_math() {
     g.up(1);
     m = g.poll();
     check(m.fire && m.arrow == 0, "without swipes a drag is a tap");
+
+    // The code keypad: every key is hit at its centre and types the digit the code screen reads.
+    for (const auto& [kw, kh] : {std::pair{1600.0f, 900.0f}, std::pair{960.0f, 720.0f}, std::pair{720.0f, 1280.0f}}) {
+        const CodeKeypad pad = code_keypad(kw, kh);
+        check(pad.x0 >= 0 && pad.x0 + kCodeKeypadColumns * pad.key_w <= kw + 0.01f && pad.y0 > 0.5f * kh &&
+                  pad.y0 + 2 * pad.key_h <= kh,
+              "keypad inside the lower half of the window");
+        for (int i = 0; i < kCodeKeypadKeys; ++i) {
+            const float cx = pad.x0 + (static_cast<float>(i % kCodeKeypadColumns) + 0.5f) * pad.key_w;
+            const float cy = pad.y0 + (static_cast<float>(i / kCodeKeypadColumns) + 0.5f) * pad.key_h;
+            check(code_keypad_hit(pad, cx, cy) == i, "keypad key at its centre");
+        }
+        check(code_keypad_hit(pad, pad.x0 - 1, pad.y0 + 1) == -1 && code_keypad_hit(pad, pad.x0 + 1, pad.y0 - 1) == -1 &&
+                  code_keypad_hit(pad, pad.x0 + kCodeKeypadColumns * pad.key_w + 1, pad.y0 + 1) == -1 &&
+                  code_keypad_hit(pad, pad.x0 + 1, pad.y0 + 2 * pad.key_h + 1) == -1,
+              "keypad misses outside");
+    }
+    // CodeScanCharTable gives each key's digit back.
+    for (int i = 0; i < kCodeKeypadKeys; ++i) {
+        const Key key = code_keypad_key(i);
+        check(tables::kCodeScanCharTable[static_cast<std::size_t>(key)] == kCodeKeypadLabels[i], "keypad key types its digit");
+    }
 }
 
 }  // namespace

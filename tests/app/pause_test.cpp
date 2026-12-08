@@ -36,9 +36,9 @@ struct Run {
     std::unique_ptr<GameSession> session;
     std::unique_ptr<SettingsStore> store;
     std::unique_ptr<Host> host;
-    Run(const std::filesystem::path& data, bool touch) {
+    Run(const std::filesystem::path& data, bool touch, bool direct = true) {
         SessionOptions so;
-        so.direct_start = Game::DirectStart{0, false};
+        if (direct) so.direct_start = Game::DirectStart{0, false};
         session = std::make_unique<GameSession>(data, GameConfig{}, so);
         store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(false));
         HostOptions ho;
@@ -161,6 +161,51 @@ int main(int argc, char** argv) {
     corner.y = l.pause_y;
     t.host->pointer(corner);
     check(t.host->pause_menu().is_open(), "pause corner opens the dialog");
+
+    // Touch, from the start of the program: taps pass the start-up screens, the menu's ENTER CODE
+    // button opens the code screen, the keypad types into its boxes.
+    {
+        Run c(data, true, false);
+        const auto tap = [&](float x, float y) {
+            PointerInput d;
+            d.id = 21;
+            d.x = x;
+            d.y = y;
+            c.host->pointer(d);
+            d.phase = PointerInput::Phase::Up;
+            c.host->pointer(d);
+        };
+        const auto run = [&](int frames) {
+            for (int i = 0; i < frames; ++i) c.host->advance(kFrame);
+        };
+        for (int i = 0; i < 6000 && !c.host->touch_menu(); ++i) {
+            if (i % 60 == 30) tap(480, 200);
+            c.host->advance(kFrame);
+        }
+        check(c.host->touch_menu(), "taps reach the menu");
+        run(150);   // the fade-in ends; the menu reads keys
+        check(c.host->touch_menu(), "the menu waits");
+        const TouchButtonRect b = menu_code_button(960, 720);
+        tap(b.x + b.w / 2, b.y + b.h / 2);
+        for (int i = 0; i < 1500 && !c.host->touch_code_entry(); ++i) c.host->advance(kFrame);
+        check(c.host->touch_code_entry(), "ENTER CODE opens the code screen");
+        run(120);
+        const CodeKeypad pad = code_keypad(960, 720);
+        const auto press = [&](int digit) {
+            tap(pad.x0 + (static_cast<float>(digit % kCodeKeypadColumns) + 0.5f) * pad.key_w,
+                pad.y0 + (static_cast<float>(digit / kCodeKeypadColumns) + 0.5f) * pad.key_h);
+            run(30);
+        };
+        press(0xA);
+        press(6);
+        const auto& box = c.session->game().scene().screen.ring.code_box;
+        // The menu's "2" is still the last key on the code screen's first frame and is typed
+        // as the first character, as in the original.
+        const bool typed = box[0] == '2' && box[1] == 'A' && box[2] == '6' && box[3] == '[';
+        check(typed, "the keypad types into the boxes");
+        if (!typed) std::printf("  boxes: %c%c%c%c\n", box[0], box[1], box[2], box[3]);
+        check(c.host->touch_code_entry(), "still on the code screen");
+    }
 
     if (failures) {
         std::printf("%d failure(s)\n", failures);
