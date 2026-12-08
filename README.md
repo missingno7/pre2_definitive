@@ -130,8 +130,10 @@ Touch controls (on Android, and with `--touch` on a desktop, where the mouse is 
 a game, a stick appears where the thumb touches the left half and moves left, right and down
 (up only while BASH is held, so walking up a slope never jumps); JUMP and BASH (fire) are the
 round buttons on the right. On the other screens a tap is fire and, on the mode screen, a
-vertical swipe is up or down. The corner button and Android Back open the pause dialog. Level
-codes need a keyboard.
+vertical swipe is up or down. The main menu shows a PASSWORD button (the menu's key 2) and the
+code screen a keypad of the sixteen characters a code is made of; as in the original, the key
+that opened the code screen is typed as the first character, so the first attempt reads as a
+wrong code and the boxes clear. The corner button and Android Back open the pause dialog.
 
 ## Build
 
