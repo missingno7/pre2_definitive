@@ -81,9 +81,14 @@ void update_player_state_idle(Sim& g, u8 seq) {
                 // c/player.c idle look: the view geometry's idle_look_left / right (2 / 11h,
                 // measured on the original window centred in a wider view).
                 const u16 d = w16(sar16(p.x, 4) - s.camera.camera_col);
+                // Presentation note (CameraSubject::look): the look-around is asked for, in the
+                // direction faced, whether or not the pan below still has room in this camera's
+                // own window (a camera of the presentation's own has another window).
                 if ((p.flags() & 0x80) == 0) {
+                    s.present.look_note = 1;
                     if (d > s.view.geo.idle_look_left) scroll_view_right(g);
                 } else {
+                    s.present.look_note = -1;
                     if (d < s.view.geo.idle_look_right) scroll_view_left(g);
                 }
             }

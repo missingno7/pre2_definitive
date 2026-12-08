@@ -49,7 +49,6 @@ void settings_values() {
     check(set_setting(s, SettingId::Mute, "on") && s.mute, "bool on");
     check(set_setting(s, SettingId::Mute, "0") && !s.mute, "bool 0");
     check(!set_setting(s, SettingId::WindowScale, "7") && !set_setting(s, SettingId::WindowScale, "2.5"), "window_scale range/integer");
-    check(!set_setting(s, SettingId::CameraTau, "0") && set_setting(s, SettingId::CameraTau, "10") && s.camera_tau == 10, "tau (0,10]");
     check(set_setting(s, SettingId::Hud, "none") && s.hud == render::HudLayout::None, "hud none");
     check(set_setting(s, pad_setting(PadSlot::South), "give_up") && s.pad_at(PadSlot::South) == PadAction::GiveUp, "pad action");
     SettingId id{};
@@ -107,10 +106,10 @@ void settings_json(const std::filesystem::path& dir) {
     SettingsDocument doc;
     doc.values = defaults;
     doc.values.mode = Mode::Enhanced;
-    doc.values.camera_tau = 0.3;
+    doc.values.frame_cap = 60;
     doc.values.volume = 40;
     doc.values.pad_at(PadSlot::West) = PadAction::Look;
-    const std::string with_unknown = R"({"future": {"a": [1, 2, {"b": null}]}, "mode": "enhanced", "camera_tau": 0.3,
+    const std::string with_unknown = R"({"future": {"a": [1, 2, {"b": null}]}, "mode": "enhanced", "frame_cap": 60,
         "volume": 40, "pad_west": "look", "note": "caf\u00e9"})";
     check(parse_settings(with_unknown, defaults, doc, warnings), "parse with unknown");
     check(doc.unknown.size() == 2 && doc.unknown[0].raw_value == R"({"a": [1, 2, {"b": null}]})" && doc.unknown[1].key == "note",

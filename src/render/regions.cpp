@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 
+#include "render/faithful.hpp"
+
 namespace pre2::render {
 
 namespace {
@@ -148,7 +150,8 @@ PresentWindow present_window(const Scene& scene, double x, double y, int w, int 
     const int bw = b.x1 - b.x0, bh = b.y1 - b.y0;
     out.x = bw < w ? b.x0 - (w - bw) / 2.0 : clamp(x, b.x0, b.x1 - w);
     out.y = bh < h ? b.y0 - (h - bh) / 2.0 : clamp(y, b.y0, b.y1 - h);
-    const double fx = std::floor(out.x), fy = std::floor(out.y);
+    // The window as the tile raster places it (faithful.hpp raster_camera).
+    const double fx = raster_camera(out.x), fy = raster_camera(out.y);
     out.visible = {static_cast<i32>(std::max<double>(b.x0, fx)), static_cast<i32>(std::min<double>(b.x1, fx + w)),
                    static_cast<i32>(std::max<double>(b.y0, fy)), static_cast<i32>(std::min<double>(b.y1, fy + h))};
     return out;

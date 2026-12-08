@@ -172,8 +172,9 @@ effective width: 320 inside a fixed region.
 - The presenter renders at that width and centres a narrower picture in the output.
 - The flake field stays the original 320-wide screen-space field, tiled across a wider view.
 - Screens, the tally and the exit keep the 320 layout.
-- Widescreen margin capture (`record_margin_sources`) is off while the variant runs, because the
-  simulation's own view already holds what the margin sources stand for.
+- The margin capture (`record_margin_sources`, docs/WIDESCREEN.md) runs in the variant too,
+  relative to the variant's own window (`view_width` x 176), through the pool role accessors.
+  A presentation camera of its own can then show the world beside, above and below that window.
 - Map columns beyond the backdrop's 320 columns use the `backdrop` setting (black / mirror /
   stretch, or the seamless repeat of the levels whose backdrop tiles).
 

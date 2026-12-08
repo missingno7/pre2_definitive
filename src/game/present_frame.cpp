@@ -46,6 +46,10 @@ void start_cleared_image(PresentImage& img) {
 void reframe_composing_image(Sim& g, int dx) {
     GameplayScene& gs = composing(g).game;
     gs.view_width = kViewWidth;
+    // The reframed picture's lists were captured around the wide window: no coverage beyond the
+    // new 320 window is claimed.
+    gs.reach_x = 0;
+    gs.reach_y = 0;
     if (!gs.world_valid()) return;
     gs.camera_x += dx;
     for (SceneSprite& sp : gs.sprites)
@@ -63,15 +67,23 @@ void reframe_composing_image(Sim& g, int dx) {
     for (std::size_t i = 0; i < gs.sprites.size(); ++i) {
         kept_before[i] = static_cast<u16>(kept);
         const SceneSprite& sp = gs.sprites[i];
-        bool visible = true;
-        if (!sp.screen_space && sp.frame < tables::kFrameMetrics.size()) {
+        // Margin sprites leave too: the frozen picture claims no reach (reach_x, reach_y = 0).
+        bool visible = !sp.margin_only;
+        if (visible && !sp.screen_space && sp.frame < tables::kFrameMetrics.size()) {
             const tables::FrameMetrics& m = tables::kFrameMetrics[sp.frame];
             visible = sp.screen_x < static_cast<int>(kViewWidth) && sp.screen_x + m.width > 0;
         }
         if (visible) gs.sprites[kept++] = sp;
     }
     kept_before[gs.sprites.size()] = static_cast<u16>(kept);
-    for (SceneDot& d : gs.dots) d.before_sprite = kept_before[std::min<std::size_t>(d.before_sprite, gs.sprites.size())];
+    std::size_t kept_dots = 0;
+    for (std::size_t i = 0; i < gs.dots.size(); ++i) {
+        SceneDot d = gs.dots[i];
+        if (d.margin_only) continue;
+        d.before_sprite = kept_before[std::min<std::size_t>(d.before_sprite, gs.sprites.size())];
+        gs.dots[kept_dots++] = d;
+    }
+    gs.dots.count = kept_dots;
     gs.sprites.count = kept;
 }
 
@@ -217,6 +229,10 @@ void note_level_loaded(Sim& g) {
 void note_main_frame(Sim& g) { ++g.st.present.sim_frame; }
 
 void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row) {
+    // The frozen picture of the iris: its lists stay those of the last pass, but the later passes
+    // (iris_sprites) do not renew them, so it claims no coverage beyond the window.
+    composing(g).game.reach_x = 0;
+    composing(g).game.reach_y = 0;
     shown(g) = composing(g);
     Transition t;
     t.kind = TransitionKind::Iris;

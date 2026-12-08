@@ -251,7 +251,7 @@ RECON splits cleanly into a DOS-bound **capture** side and a pure **consume** si
 - Best (content): `RECON/native/settings.[ch]` (232) key set and parsing rules, `overlay.[ch]` (127) tab
   layout (Display, Enhancements, Audio, Experimental), `docs/native-host.md` table.
   Keys: `mode` faithful|enhanced|widescreen, `aspect` 16:9|16:10|21:9|window, `interpolate`, `smooth_camera`
-  (implies interpolate), `camera_tau`, `smooth_transitions`, `hud`, `backdrop`, `wide_sim` off|auto|320..640,
+  (implies interpolate), `smooth_transitions`, `hud`, `backdrop`, `wide_sim` off|auto|320..640,
   `fullscreen`, `window_scale` 1..6, `vsync`, `frame_cap` 0..1000, `integer_scaling`, `pixel_aspect`
   square|crt, `volume`, `mute`, `performance`.
 - Rules to keep: precedence defaults < JSON < CLI; CLI overrides are run-only, only the field edited in the

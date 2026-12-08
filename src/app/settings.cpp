@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -15,7 +14,7 @@ namespace {
 
 // ---- the field table: one entry per setting --------------------------------------------------
 
-enum class Kind : u8 { Choice, Bool, Int, Real };
+enum class Kind : u8 { Choice, Bool, Int };
 
 struct Field {
     const char* key;
@@ -47,7 +46,6 @@ constexpr Field kFields[kSettingCount] = {
     PRE2_CHOICE("aspect", "Wide aspect", kAspects),
     {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1},
     {"smooth_camera", "Smooth camera", Kind::Bool, nullptr, 0, 0, 1},
-    {"camera_tau", "Camera lag (s)", Kind::Real, nullptr, 0, 0, 10},
     {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1},
     {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_CHOICE("hud", "HUD layout", kHuds),
@@ -87,7 +85,6 @@ constexpr Field kFields[kSettingCount] = {
 const Field& field(SettingId id) { return kFields[static_cast<std::size_t>(id)]; }
 
 // The menu's stops for the settings with a wide range.
-constexpr double kTauStops[] = {0.04, 0.08, 0.12, 0.16, 0.24, 0.32, 0.5, 1.0};
 constexpr int kCapStops[] = {0, 30, 60, 75, 120, 144, 165, 240};
 
 int hud_index(render::HudLayout h) {
@@ -104,7 +101,6 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::Aspect: return static_cast<double>(s.aspect);
         case SettingId::Interpolate: return s.interpolate;
         case SettingId::SmoothCamera: return s.smooth_camera;
-        case SettingId::CameraTau: return s.camera_tau;
         case SettingId::SmoothTransitions: return s.smooth_transitions;
         case SettingId::SmoothFades: return s.smooth_fades;
         case SettingId::Hud: return hud_index(s.hud);
@@ -137,7 +133,6 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::Aspect: s.aspect = static_cast<Aspect>(i); return;
         case SettingId::Interpolate: s.interpolate = i != 0; return;
         case SettingId::SmoothCamera: s.smooth_camera = i != 0; return;
-        case SettingId::CameraTau: s.camera_tau = v; return;
         case SettingId::SmoothTransitions: s.smooth_transitions = i != 0; return;
         case SettingId::SmoothFades: s.smooth_fades = i != 0; return;
         case SettingId::Hud: s.hud = kHudValues[i]; return;
@@ -166,7 +161,6 @@ void put_value(Settings& s, SettingId id, double v) {
 bool valid_number(SettingId id, double v) {
     const Field& f = field(id);
     if (!std::isfinite(v)) return false;
-    if (id == SettingId::CameraTau) return v > 0 && v <= f.max;
     return v >= f.min && v <= f.max && v == std::floor(v);
 }
 
@@ -177,15 +171,6 @@ bool parse_number(std::string_view text, double& v) {
     errno = 0;
     v = std::strtod(s.c_str(), &end);
     return end == s.c_str() + s.size() && errno == 0 && std::isfinite(v);
-}
-
-std::string format_real(double v) {
-    char buf[40];
-    for (int precision = 6; precision <= 17; ++precision) {
-        std::snprintf(buf, sizeof buf, "%.*g", precision, v);
-        if (std::strtod(buf, nullptr) == v) break;
-    }
-    return buf;
 }
 
 }  // namespace
@@ -273,8 +258,7 @@ bool set_setting(Settings& s, SettingId id, std::string_view text) {
             else if (text == "false" || text == "off" || text == "0") put_value(s, id, 0);
             else return false;
             return true;
-        case Kind::Int:
-        case Kind::Real: {
+        case Kind::Int: {
             double v = 0;
             if (!parse_number(text, v) || !valid_number(id, v)) return false;
             put_value(s, id, v);
@@ -295,7 +279,6 @@ std::string setting_text(const Settings& s, SettingId id) {
         }
         case Kind::Bool: return v != 0 ? "true" : "false";
         case Kind::Int: return std::to_string(static_cast<long>(v));
-        case Kind::Real: return format_real(v);
     }
     return {};
 }
@@ -308,20 +291,6 @@ void adjust_setting(Settings& s, SettingId id, int direction) {
     switch (f.kind) {
         case Kind::Choice: put_value(s, id, (static_cast<int>(v) + d + f.count) % f.count); return;
         case Kind::Bool: put_value(s, id, v != 0 ? 0 : 1); return;
-        case Kind::Real: {
-            // The next stop above (below) the current value, cycling.
-            const int n = static_cast<int>(std::size(kTauStops));
-            int i = 0;
-            if (d > 0) {
-                while (i < n && kTauStops[i] <= v + 1e-9) ++i;
-                put_value(s, id, kTauStops[i < n ? i : 0]);
-            } else {
-                i = n - 1;
-                while (i >= 0 && kTauStops[i] >= v - 1e-9) --i;
-                put_value(s, id, kTauStops[i >= 0 ? i : n - 1]);
-            }
-            return;
-        }
         case Kind::Int:
             if (id == SettingId::FrameCap) {
                 const int n = static_cast<int>(std::size(kCapStops));

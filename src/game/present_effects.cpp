@@ -30,13 +30,15 @@ void record_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
     push_or_trap(gs.dots, d, "point plot: more dots than Scene capacity");
 }
 
-// A world point the routine does not plot because it lies outside the 320x176 window (x, y
-// relative to the window): recorded as a widescreen margin point (docs/WIDESCREEN.md) when it is
-// within the play field's rows and the margin reach. Reads nothing but its arguments.
+// A world point the routine does not plot because it lies outside the simulation's window (x, y
+// relative to the window: 320x176, or the widescreen simulation's width_px x height_px): recorded
+// as a margin point (docs/WIDESCREEN.md) when it lies within the window grown by kMarginReach left
+// and right and kMarginReachY up and down. Reads the state only for the window and the image.
 void record_margin_dot(Sim& g, i32 x, i32 y, u8 colour, DotKind kind) {
-    // (Not in the widescreen simulation: its own view holds what the margins stand in for.)
-    if (g.cfg.margin_sources != GameConfig::MarginSources::All || g.st.view.variant) return;
-    if (y < 0 || y >= kViewHeight || (x >= 0 && x < kViewWidth) || x < -kMarginReach || x >= kViewWidth + kMarginReach) return;
+    if (g.cfg.margin_sources != GameConfig::MarginSources::All) return;
+    const i32 w = g.st.view.geo.width_px, h = g.st.view.geo.height_px;
+    if (x >= 0 && x < w && y >= 0 && y < h) return;
+    if (x < -kMarginReach || x >= w + kMarginReach || y < -kMarginReachY || y >= h + kMarginReachY) return;
     PresentImage& img = composing(g);
     if (img.game.surface != Surface::World || img.transition.kind == TransitionKind::Iris) return;
     GameplayScene& gs = img.game;
@@ -91,11 +93,9 @@ void update_effect_particles(Sim& g) {
 
         u16 ay = w16(neg16(sx8(s.per_life.fine_scroll)) + d.y);
         ay = w16(ay - w16(s.camera.camera_row << 4));
-        if (ay < view_h) {
-            const u16 ax = w16(d.x - w16(s.camera.camera_col << 4));
-            if (ax < view_w) record_dot(g, ax, ay, 15, DotKind::Particle);
-            else record_margin_dot(g, s16(ax), ay, 15, DotKind::Particle);
-        }
+        const u16 ax = w16(d.x - w16(s.camera.camera_col << 4));
+        if (ay < view_h && ax < view_w) record_dot(g, ax, ay, 15, DotKind::Particle);
+        else record_margin_dot(g, s16(ax), s16(ay), 15, DotKind::Particle);
         // quirk: every processed record is freed after its plot (level.c UpdateEffectParticles).
         d.x = kChainDotFree;
     }
@@ -147,10 +147,9 @@ void update_fireflies(Sim& g) {
         const u8 colour = (f.timer & 1) ? 15 : 14;
         const u16 ay = w16((s16(f.y) >> 3) - s16(w16(s.camera.camera_row << 4)));
         // c/level.c UpdateFireflies: plotted inside the view's height and width.
-        if (ay >= s.view.geo.height_px) continue;
         const u16 ax = w16((s16(f.x) >> 3) - s16(w16(s.camera.camera_col << 4)));
-        if (ax >= s.view.geo.width_px) {
-            record_margin_dot(g, s16(ax), ay, colour, DotKind::Firefly);
+        if (ay >= s.view.geo.height_px || ax >= s.view.geo.width_px) {
+            record_margin_dot(g, s16(ax), s16(ay), colour, DotKind::Firefly);
             continue;
         }
         record_dot(g, ax, ay, colour, DotKind::Firefly);

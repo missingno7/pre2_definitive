@@ -98,6 +98,10 @@ ChainDot& point_at(GameState& s, unsigned n) {
     return n < kChainDotCount ? s.life.chain_dots[n] : s.life.wide_chain_dots[n - kChainDotCount];
 }
 
+const ChildSlot& child_at(const GameState& s, unsigned c) { return child_at(const_cast<GameState&>(s), c); }
+const PoolSlot& draw_list_at(const GameState& s, unsigned n) { return draw_list_at(const_cast<GameState&>(s), n); }
+const TerrainSlot& terrain_at(const GameState& s, unsigned n) { return terrain_at(const_cast<GameState&>(s), n); }
+
 unsigned render_count(const GameState& s) {
     if (!s.view.variant) return kSlotCount;
     return 29u + pool_count(s, PoolKind::Child) + pool_count(s, PoolKind::Particle) + pool_count(s, PoolKind::DrawList) +

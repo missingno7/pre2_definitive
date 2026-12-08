@@ -88,16 +88,21 @@ Metrics frame_metrics(const Sim& g, u16 f) {
 }
 
 // The authored record a render slot shows (SceneSprite::object): a child's owner entity, a draw
-// list record's effect source, a terrain slot's terrain entity.
+// list record's effect source, a terrain slot's terrain entity (the widescreen simulation's
+// extension records of those roles included).
 u32 slot_object(const GameState& s, unsigned slot) {
-    if (slot >= kSlotChild0 && slot < kSlotChild0 + kChildSlots)
-        return world_object(WorldObjectKind::Entity, s.slots.children[slot - kSlotChild0].owner.index);
-    if (slot >= kSlotDrawList0 && slot < kSlotDrawList0 + kDrawListSlots) {
-        const SourceRef link = s.slots.pool[slot - kSlotPool0].link;
-        return link.index == SourceRef::kNone ? 0 : world_object(WorldObjectKind::EffectSource, link.index);
-    }
+    const ChildSlot* child = nullptr;
+    if (slot >= kSlotChild0 && slot < kSlotChild0 + kChildSlots) child = &s.slots.children[slot - kSlotChild0];
+    else if (slot >= kSlotWideChild0 && slot < kSlotWideParticle0) child = &s.slots.wide.children[slot - kSlotWideChild0];
+    if (child) return world_object(WorldObjectKind::Entity, child->owner.index);
+    const PoolSlot* listed = nullptr;
+    if (slot >= kSlotDrawList0 && slot < kSlotDrawList0 + kDrawListSlots) listed = &s.slots.pool[slot - kSlotPool0];
+    else if (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0) listed = &s.slots.wide.draw_list[slot - kSlotWideDrawList0];
+    if (listed) return listed->link.index == SourceRef::kNone ? 0 : world_object(WorldObjectKind::EffectSource, listed->link.index);
     if (slot >= kSlotTerrain0 && slot < kSlotTerrain0 + kTerrainDrawSlots)
         return world_object(WorldObjectKind::Terrain, s.slots.terrain[slot - kSlotTerrain0].link.index);
+    if (slot >= kSlotWideTerrain0 && slot < kWideSlotCount)
+        return world_object(WorldObjectKind::Terrain, s.slots.wide.terrain[slot - kSlotWideTerrain0].link.index);
     return 0;
 }
 
@@ -165,6 +170,7 @@ void draw_object(Sim& g, unsigned slot) {
     sp.mirror = mirror;
     sp.pass = pass;
     sp.screen_space = f == kFrameGauge;
+    sp.attached = slot == kSlotAttack;
     if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
     sp.world_x = s16(h.x);
     sp.world_y = s16(h.y);
@@ -180,16 +186,25 @@ void draw_object(Sim& g, unsigned slot) {
 // ---- widescreen margin sources (docs/WIDESCREEN.md) --------------------------------------------
 //
 // After the regular sprites, DrawSpriteObjects appends margin_only sprites: world content that
-// the original's 320x176 window does not show and a wider presentation may, drawn by the renderer
-// behind the regular sprites and only outside that window. The capture reads the state (const)
-// and writes only the composing image's sprite list; nothing in the simulation reads it back.
+// the simulation's window (320x176, or the widescreen simulation's width_px x 176) does not show
+// and a presentation camera of its own may, drawn by the renderer behind the regular sprites and
+// only outside that window. The capture reads the state (const) and writes only the composing
+// image's sprite list and its reach fields; nothing in the simulation reads them back.
 //
-// Classes, in the original's layering (slot 115 drawn first, slot 0 last):
-//   live    a record of a render slot that the pass culled by its X tests only: its own state,
-//           position, frame, mirror and blink, under its own sprite id (the presenter's
-//           interpolation and the handoff to the regular sprite are the slot's own motion). A
-//           pending flash (4000h) is shown as a normal draw: the original consumes it at the
-//           first draw inside the window and flashes there.
+// Coverage: every sprite of the classes below whose rectangle (as the pass would place it, with
+// ShakeRows) touches the window grown by kMarginReach to the left and right and kMarginReachY
+// above and below (GameplayScene::reach_x / reach_y). The placement is computed in 32 bits from
+// the signed world coordinates: inside the grown window it equals the pass's 16-bit arithmetic,
+// and no far record can wrap into it (|world - camera| stays below 8000h + 1100h).
+//
+// Classes, in the original's layering (slot 115 drawn first, slot 0 last; in the widescreen
+// simulation the descending role order of render_slot, each role's extension records next to it):
+//   live    a record of a render slot that the pass culled by any of its window tests (X or Y):
+//           its own state, position, frame, mirror and blink, under its own sprite id (the
+//           presenter's interpolation and the handoff to the regular sprite are the slot's own
+//           motion). Such a sprite lies wholly outside the window (the pass's culls). A pending
+//           flash (4000h) is shown as a normal draw: the original consumes it at the first draw
+//           inside the window and flashes there.
 //   source  an effect source (DATA 8F1Dh) BuildEffectDrawList did not take into a draw-list
 //           record: frozen there (Y and sway are not stepped while a source is out of the list),
 //           shown at its frame word and its current X/Y, which is exactly where the draw list
@@ -201,8 +216,14 @@ void draw_object(Sim& g, unsigned slot) {
 //           has no child (not busy), is not retired (sprite FFFFh) and is enabled in this
 //           difficulty (kind bit 7 only with ExpertMode 1): shown at its point with frame =
 //           its sprite word, the pose and place the spawn gives the child on its first frame.
-// The 320-wide picture never shows any of them; SleepingTerrain is the reconstruction's
-// allowlist (native/enh_margin.c): the terrain class restricted to directional records at rest.
+// A record of the last three classes is published only when some of it lies outside the window
+// (the pass would not have drawn it inside either). The simulation's picture never shows any of
+// them; SleepingTerrain is the reconstruction's allowlist (native/enh_margin.c): the terrain class
+// restricted to directional records at rest, a partial capture (reach 0, 0).
+//
+// Not represented: entity kinds 0 and 10 (spawn relative to the player), 11 (random spawn Y from
+// NextWindRandom, hidden first state), 12 (spawned by the player's distance, not by the camera:
+// the original shows nothing before the spawn, inside its window too).
 constexpr u32 kMarginSourceOrdinal = 0;      // effect sources: ordinals 0..69
 constexpr u32 kMarginTerrainOrdinal = 70;    // terrain entities: 70..85
 constexpr u32 kMarginEntityOrdinal = 86;     // entity records: 86..242
@@ -215,10 +236,14 @@ struct MarginCapture {
     GameplayScene& out;
     i32 camera_x = 0;
     i32 camera_y = 0;
+    i32 view_w = kViewWidth;    // the pass's window (draw_object: geo.width_px x geo.height_px)
+    i32 view_h = kViewHeight;
+    bool rows_only = false;     // SleepingTerrain: the reconstruction's rows (the pass's vertical culls)
     bool full = false;
 
     // The sprite pass's placement of frame word `fw` at (x, y) (draw_object for the frames of
-    // the tables), without its culls. False for frames outside the tables and the gauge.
+    // the tables, ShakeRows included), without its culls. False for frames outside the tables,
+    // the gauge, and a rectangle that does not touch the window grown by the reaches.
     bool place(u16 fw, u16 x, u16 y, SceneSprite& sp, const tables::FrameMetrics*& fm) const {
         const u16 f = static_cast<u16>(fw & 0x3FFF);
         if (f >= kFrameTableSize || f == kFrameGauge) return false;
@@ -226,19 +251,22 @@ struct MarginCapture {
         sp.frame = static_cast<u16>(fw & kFrameNumberMask);
         sp.mirror = (fw & kFrameMirror) != 0;
         const u8 hx = sp.mirror ? b8(fm->width - fm->hot_x) : fm->hot_x;
+        // 32-bit placement from the signed world words (see the coverage note above).
+        const i32 left = i32{s16(x)} - i32{static_cast<i8>(hx)} - camera_x;
+        const i32 bottom = i32{s16(y)} + i32{static_cast<i8>(fm->hot_y)} + i32{s16(s.per_life.shake_rows)} - camera_y;
+        const i32 top = bottom - fm->height;
+        if (left >= view_w + kMarginReach || left + fm->width <= -kMarginReach) return false;
+        if (rows_only ? (bottom <= 0 || top >= view_h) : (top >= view_h + kMarginReachY || bottom <= -kMarginReachY)) return false;
         sp.world_x = s16(x);
         sp.world_y = s16(y);
-        sp.screen_x = s16(w16(w16(x - sx8(hx)) - w16(camera_x)));
-        const u16 rel = w16(w16(sx8(fm->hot_y) + y + s.per_life.shake_rows) - w16(camera_y));
-        sp.screen_y = s16(w16(rel - fm->height));
-        // The pass's vertical culls (rel > 0, top < B0h): outside them the sprite is outside
-        // the play field's rows, which a wider presentation does not add.
-        return s16(rel) > 0 && sp.screen_y < 0xB0 && sp.screen_x < kViewWidth + kMarginReach &&
-               sp.screen_x + fm->width > -kMarginReach;
+        sp.screen_x = static_cast<i16>(left);
+        sp.screen_y = static_cast<i16>(top);
+        return true;
     }
 
-    void push(SceneSprite& sp) {
+    void push(SceneSprite& sp, unsigned slot) {
         sp.margin_only = true;
+        sp.attached = slot == kSlotAttack;
         if (!full && !out.sprites.push_back(sp)) full = true;   // presentation extra: dropped when full
     }
 
@@ -247,40 +275,41 @@ struct MarginCapture {
         SceneSprite sp;
         const tables::FrameMetrics* fm = nullptr;
         if (!place(fw, x, y, sp, fm)) return;
-        if (sp.screen_x >= 0 && sp.screen_x + fm->width <= kViewWidth && sp.screen_y >= 0 && sp.screen_y + fm->height <= kViewHeight)
+        if (sp.screen_x >= 0 && sp.screen_x + fm->width <= view_w && sp.screen_y >= 0 && sp.screen_y + fm->height <= view_h)
             return;
         sp.slot = static_cast<u16>(kMarginSlotBase + ordinal);
         sp.gen = s.present.level_epoch;
         sp.id = kMarginIdBit | ordinal;
         sp.pass = (fw & kFrameFlash) ? SpritePass::Flash : SpritePass::Normal;
         sp.object = object;
-        push(sp);
+        push(sp, kSlotCount);
     }
 
-    // A render slot the pass culled by its X tests (draw_object: X >= 140h or X + width < 0).
+    // An occupied render slot the pass did not draw: every occupied slot reaches draw_object,
+    // so an undrawn one failed one of its window culls (X >= width, X + width < 0, bottom <= 0,
+    // top >= height).
     void live_slot(unsigned slot) {
         const SlotHeader& h = s.slots.header(slot);
         if (h.is_free() || (h.flags() & kFlagsDrawn)) return;
         SceneSprite sp;
         const tables::FrameMetrics* fm = nullptr;
         if (!place(h.frame, h.x, h.y, sp, fm)) return;
-        const bool culled_x = sp.screen_x >= kViewWidth || static_cast<i16>(w16(static_cast<u16>(sp.screen_x) + fm->width)) < 0;
-        if (!culled_x) return;
         sp.slot = static_cast<u16>(slot);
         sp.gen = s.present.slot_generation[slot];
         sp.id = sprite_id(sp.gen, slot);
         sp.pass = h.blink == 0 || (lo8(s.per_life.sprite_pass_counter) & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
         sp.object = slot_object(s, slot);
-        push(sp);
+        push(sp, slot);
     }
 
     void sources() {
+        const unsigned listed_count = pool_count(s, PoolKind::DrawList);
         for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
             const assets::EffectSource& src = s.live.effect_sources[k];
             if (src.frame == assets::kEffectSourceUnused) continue;
             bool listed = false;
-            for (unsigned n = 0; n < kDrawListSlots && !listed; ++n) {
-                const PoolSlot& d = s.slots.pool[kParticleSlots + n];
+            for (unsigned n = 0; n < listed_count && !listed; ++n) {
+                const PoolSlot& d = draw_list_at(s, n);
                 listed = !d.is_free() && d.link.index == k;
             }
             if (!listed) push_record(src.frame, src.x, src.y, kMarginSourceOrdinal + k, world_object(WorldObjectKind::EffectSource, k));
@@ -290,8 +319,9 @@ struct MarginCapture {
     // In a terrain slot (any: a culled one is a live margin sprite), or drawn by one (the
     // reconstruction's test, for which a projected but culled record is still a candidate).
     bool projected(unsigned k, bool drawn_only) const {
-        for (unsigned n = 0; n < kTerrainDrawSlots; ++n) {
-            const TerrainSlot& t = s.slots.terrain[n];
+        const unsigned count = pool_count(s, PoolKind::Terrain);
+        for (unsigned n = 0; n < count; ++n) {
+            const TerrainSlot& t = terrain_at(s, n);
             if (t.is_free() || t.link.index != k) continue;
             if (!drawn_only || (t.flags() & kFlagsDrawn)) return true;
         }
@@ -325,21 +355,74 @@ struct MarginCapture {
     }
 };
 
+// The margin capture of a World image after its sprite pass, and its reach fields (scene.hpp
+// GameplayScene::reach_x / reach_y: the grown window only when the whole capture ran).
+//
+// Worst case of the sprite list: every render slot once (regular or margin: 116 classic, 627 in
+// the widescreen simulation at every pool maximum), plus the records no slot holds (at most 70
+// effect sources, 16 terrain entities and kEntityCapacity entity records): 116 + 70 + 16 + 157
+// = 359 classic, 627 + 243 = 870 wide, below kMaxSceneSprites. The drop-when-full rule of push()
+// is therefore never reached.
 void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplayScene& out) {
+    out.reach_x = 0;
+    out.reach_y = 0;
     if (cfg.margin_sources == GameConfig::MarginSources::None || out.surface != Surface::World) return;
     MarginCapture m{s, out};
     m.camera_x = s.camera.camera_col << 4;
     m.camera_y = (s.camera.camera_row << 4) + s.per_life.fine_scroll;
+    m.view_w = s.view.geo.width_px;
+    m.view_h = s.view.geo.height_px;
     if (cfg.margin_sources == GameConfig::MarginSources::SleepingTerrain) {
+        m.rows_only = true;
         m.terrain(true);
         return;
     }
-    for (unsigned slot = kSlotCount; slot-- > 0;) {
+    // The pass's order (render_slot: classic slot n at index n), each record class at the first
+    // render slot of the role it stands for (the original slot is that role's first in both
+    // simulations: kSlotChild0, kSlotDrawList0, kSlotTerrain0).
+    for (unsigned n = render_count(s); n-- > 0;) {
+        const unsigned slot = render_slot(s, n);
         m.live_slot(slot);
         if (slot == kSlotTerrain0) m.terrain(false);
         if (slot == kSlotDrawList0) m.sources();
         if (slot == kSlotChild0) m.entities();
     }
+    out.reach_x = kMarginReach;
+    out.reach_y = kMarginReachY;
+}
+
+// The lowest camera row the simulation's camera can rest at while the player stands where he is
+// (GameplayScene::camera_band_row; UpdateVerticalCamera, camera.md 3.3 / 3.4): while PlayerY <=
+// (CameraBandTopRow + 11) * 16 (unsigned) the follow pulls the camera up until CameraRow <=
+// CameraBandTopRow + 1 and refuses a down-scroll once CameraRow > CameraBandTopRow, so the camera
+// rests at CameraBandTopRow + 1 at the lowest; else ScrollViewDown's limit. LevelFlags bit 2 (the
+// forced down-scroll of levels 5 and 9) skips the band test.
+u16 camera_band_row(const GameState& s, u16 limit_row) {
+    if ((s.live.header.level_flags & 4) != 0) return limit_row;
+    const u16 band = s.live.header.camera_band_top_row;
+    if (s.slots.player.y > w16((band + 0x0B) << 4)) return limit_row;
+    const u32 row = u32{band} + 1u;
+    return row < limit_row ? static_cast<u16>(row) : limit_row;
+}
+
+// GameplayScene::subject from the state this pass draws (scene.hpp CameraSubject).
+CameraSubject camera_subject(const GameState& s, i8 look) {
+    CameraSubject c;
+    const PlayerSlot& p = s.slots.player;
+    c.present = !p.is_free();
+    c.x = s16(p.x);
+    c.y = s16(p.y);
+    // AirborneFlag after UpdatePlayerCollision: 2 = FinishPlayerLanding ran this tick (a landing
+    // on a ground tile, or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity
+    // sets for any ride, vertical ones included: PlayerVelY is then the platform's speed); 1 =
+    // in the air; 0 = the hard-landing bounce; FFh = above the map.
+    c.grounded = s.per_life.airborne_flag == 2;
+    c.flying = s.per_life.player_alt_mode_flag != 0;
+    const NestedKind nested = s.flow.nested;
+    c.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
+             s.per_life.respawn_state != 0 || s.per_life.end_signal != 0 || s.per_life.level_end_mode != 0;
+    c.look = look;
+    return c;
 }
 
 }  // namespace
@@ -364,19 +447,21 @@ void draw_sprite_objects(Sim& g) {
     const bool overlay = s.slots.attack.frame != kSlotFree;
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];
     s.present.overlay_seen = overlay;
-    if (s.view.variant) {
-        // c/sprites.c DrawSpriteObjects (variant): descending role order, each role's extension
-        // at its own position in the original painter order.
-        for (unsigned n = render_count(s); n-- > 0;) {
-            const unsigned slot = render_slot(s, n);
-            if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
-        }
-        // The widescreen simulation's own view already holds what the margin sources stand in
-        // for: no margin capture while it is active.
-        return;
-    }
-    for (unsigned slot = kSlotCount; slot-- > 0;) {
+    // Slot 115 down to 0; c/sprites.c DrawSpriteObjects (variant): descending role order, each
+    // role's extension at its own position in the original painter order (render_slot is the
+    // identity in the classic simulation).
+    for (unsigned n = render_count(s); n-- > 0;) {
+        const unsigned slot = render_slot(s, n);
         if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
+    }
+    // Presentation bookkeeping (scene.hpp): the camera subject and band of a World image (the
+    // frozen iris image included: its subject follows the player through the iris), then the
+    // margin capture of a World image that is not frozen.
+    const i8 look = s.present.look_note;
+    s.present.look_note = 0;
+    if (img.game.surface == Surface::World) {
+        img.game.subject = camera_subject(s, look);
+        img.game.camera_band_row = camera_band_row(s, img.game.camera_limit_row);
     }
     if (img.transition.kind != TransitionKind::Iris) record_margin_sources(g.st, g.cfg, img.game);
 }

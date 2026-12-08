@@ -106,6 +106,18 @@ bool same_transition(const Scene& a, const Scene* b) {
 
 double pixel_aspect(int w, int h) { return w > 0 ? (4.0 / 3.0) * static_cast<double>(h) / static_cast<double>(w) : 1.0; }
 
+// A record the follow camera frames: a gameplay picture of the world.
+bool camera_record(const Scene& s) { return s.kind == SceneKind::Gameplay && s.game.world_valid(); }
+
+// Two gameplay records of one simulation view (presenter_push's view rule) framed alike. The
+// simulation's step does not advance during the wipe and the reveal of a respawn or cave, so the
+// revealed image (a new camera, flagged camera_cut) shares the view of the wipe before it.
+bool same_framing(const Scene& a, const Scene& b) {
+    return a.sim_frame == b.sim_frame && a.sim_step == b.sim_step && a.level_epoch == b.level_epoch && a.game.camera_cut == b.game.camera_cut &&
+           a.game.camera_x == b.game.camera_x && a.game.camera_y == b.game.camera_y && a.game.reach_x == b.game.reach_x &&
+           a.game.reach_y == b.game.reach_y;
+}
+
 void black_frame(int w, int h, RgbFrame& out) {
     out.width = w;
     out.height = h;
@@ -157,15 +169,87 @@ bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int dx, int dy, 
 
 }  // namespace
 
-Presenter::Presenter(const PresenterAssets& assets)
-    : assets_(assets), history_(kPresenterHistory), leaving_(std::make_unique<Scene>()) {}
+// The facts the follow camera reads, in one place. The limits: the region's bounds, the camera
+// band's floor (no row at or below (camera_band_row + 11) * 16 + 16), and the world the lists are
+// complete for (the simulation's window grown by the reach). The simulation's camera is the
+// camera (centred) on an axis where nothing else may be shown or where the game's rules depend
+// on its view: a locked room, an axis without reach (a frozen or uncaptured image), the X of a
+// level without horizontal follow (LevelFlags 2) and the Y of a forced vertical scroll (LevelFlags
+// 4: the death rule there depends on the simulation's view top).
+FollowView follow_view(const Scene& scene, int view_w, int view_h) {
+    const GameplayScene& g = scene.game;
+    FollowView v;
+    v.view_w = view_w;
+    v.view_h = view_h;
+    v.subject = g.subject.present;
+    v.x = g.subject.x;
+    v.y = g.subject.y;
+    v.grounded = g.subject.grounded;
+    v.flying = g.subject.flying;
+    v.held = g.subject.held;
+    v.look = g.subject.look;
+    v.sim_x = g.camera_x;
+    v.sim_y = g.camera_y;
+    v.sim_w = std::max<int>(g.view_width, kViewWidth);
+    const AuthoredRegion region = region_for_view(scene);
+    v.bounds = region.bounds;
+    v.floor_y = (g.camera_band_row + 11) * 16 + 16;
+    v.coverage = {g.camera_x - g.reach_x, g.camera_x + v.sim_w + g.reach_x, g.camera_y - g.reach_y, g.camera_y + g.view_height + g.reach_y};
+    v.sim_axis_x = region.fixed_screen || g.reach_x == 0 || (g.level_flags & 2) != 0;
+    v.sim_axis_y = region.fixed_screen || g.reach_y == 0 || (g.level_flags & 4) != 0;
+    return v;
+}
+
+Presenter::Presenter(const PresenterAssets& assets) : assets_(assets), history_(kPresenterHistory) {}
 
 Presenter::~Presenter() = default;
 
 void Presenter::reset() {
     head_ = 0;
     count_ = 0;
-    camera_ = CameraFollow{};
+    debug_ = CameraDebug{};
+}
+
+// The follow state of record k from record k - 1's (already computed for this field).
+void Presenter::follow_record(std::size_t k, int w, int h) {
+    Record& r = record(k);
+    r.follow_ok = true;
+    r.follow_w = w;
+    r.follow_h = h;
+    r.follow_cut = false;
+    r.follow = FollowState{};
+    if (!camera_record(r.scene)) return;
+    const Record* p = k > 0 ? &record(k - 1) : nullptr;
+    const bool run = p && camera_record(p->scene) && p->scene.level_epoch == r.scene.level_epoch && p->follow.valid;
+    if (run && same_framing(p->scene, r.scene)) {   // another publication of the same view
+        r.follow = p->follow;
+        r.follow_cut = p->follow_cut;
+        return;
+    }
+    bool cut = !run;
+    if (run) {
+        // The simulation flags the first World image composed into each of its two images after
+        // a cut: only the first of two consecutive flagged views begins the new framing.
+        const bool flagged = r.scene.game.camera_cut != CameraCut::None, before = p->scene.game.camera_cut != CameraCut::None;
+        cut = (flagged && !before) || region_for_view(p->scene).id != region_for_view(r.scene).id;
+    }
+    if (!cut && r.scene.transition.kind != TransitionKind::None) {
+        // A transition picture: the frozen iris world or a wipe over the view before. The camera
+        // does not move while it lasts.
+        r.follow = p->follow;
+        return;
+    }
+    FollowView v = follow_view(r.scene, w, h);
+    v.cut = cut;
+    r.follow = follow_step(run ? p->follow : FollowState{}, v);
+    r.follow_cut = cut;
+}
+
+void Presenter::update_follow(std::size_t count, int w, int h) {
+    for (std::size_t k = 0; k < count; ++k) {
+        const Record& r = record(k);
+        if (!r.follow_ok || r.follow_w != w || r.follow_h != h) follow_record(k, w, h);
+    }
 }
 
 RenderAssets Presenter::assets_for(const Scene& scene) const {
@@ -187,6 +271,8 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
             const PaletteChange change = last.scene.palette_change;
             last.scene = scene;
             last.scene.palette_change = change;
+            last.follow_ok = false;   // decided again from the scene as it now is (nothing follows it)
+            if (follow_w_) update_follow(count_, follow_w_, follow_h_);
             return;
         }
     }
@@ -205,14 +291,18 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     r.scene = scene;
     r.shown_at = shown_at;
     r.view_at = view_at;
+    r.follow_ok = false;
     ++count_;
+    // The camera of the new view is decided now, from the state before it, for the play field in
+    // use, so that it never depends on how often pictures are rendered.
+    if (follow_w_) update_follow(count_, follow_w_, follow_h_);
 }
 
 void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out) {
     PresenterSettings s = in;
     if (s.smooth_camera) s.interpolation = true;
     s.width = std::clamp(s.width & ~1, kScreenWidth, kMaxPresentWidth);
-    if (!std::isfinite(s.camera_tau) || s.camera_tau < 0 || s.camera_tau > 10) s.camera_tau = 0.12;
+    debug_.gameplay = false;
 
     std::size_t available = count_;
     while (available && now < record(available - 1).shown_at) --available;
@@ -240,6 +330,11 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
         out.pixel_aspect = pixel_aspect(frame_.width, frame_.height);
         return;
     }
+    if (s.smooth_camera) {
+        follow_w_ = s.width;
+        follow_h_ = s.hud == HudLayout::None ? kScreenHeight : kViewHeight;
+        update_follow(count_, follow_w_, follow_h_);
+    }
     if (f.kind == SceneKind::Gameplay && assets_for(f).level)
         render_gameplay_view(at, available, t, s, out);
     else
@@ -260,7 +355,11 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     // same level and the same kind of image: ordinary world pictures, and the cleared images of
     // the exit sequence (the walk to the pot, the tally's flying items, the walk off), whose
     // sprites are render slots with identities like any other.
+    // A sprite culled by the simulation's window is still in the newer view's list (as a margin
+    // sprite with its own id: GameplayScene reach_x / reach_y), so the newer view is complete
+    // and is shown as published.
     interpolate(f, f, 1, pose_);
+    const Record* to = &r;   // the interval's newer view (r itself when there is none)
     if (s.interpolation && kind == TransitionKind::None) {
         for (std::size_t k = at + 1; k < available; ++k) {
             const Record& b = record(k);
@@ -269,71 +368,49 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
                 break;
             if (b.scene.sim_frame == f.sim_frame && b.scene.sim_step == f.sim_step) continue;
             interpolate(f, b.scene, fraction(t, r.view_at, b.view_at), pose_);
+            to = &b;
             break;
         }
     }
-    // The simulation camera moves in whole tiles and culls what that step puts off screen: a
-    // sprite of the older view that the newer one lacks and that lies outside the newer view's
-    // window left the view (it was not removed). It is kept at its world position for this
-    // interval, so it slides out with the camera instead of vanishing.
     const Scene* view = pose_.view;
-    if (view != &f && assets_.sprites) {
-        const GameplayScene& old = f.game;
-        const GameplayScene& nv = view->game;
-        const int vw = std::max<int>(nv.view_width, kViewWidth);
-        bool added = false;
-        std::size_t regular = 0, inserted = 0;
-        for (const SceneSprite& sp : old.sprites) {
-            if (sp.screen_space || sp.margin_only || sp.frame >= assets_.sprites->frame_count()) continue;
-            bool kept = false;
-            // Kept: the same sprite, or the same authored record now shown by a margin sprite.
-            for (const SceneSprite& q : nv.sprites) kept = kept || (q.id == sp.id && q.gen == sp.gen) || (sp.object && q.object == sp.object);
-            if (kept) continue;
-            const int bx = sp.screen_x + old.camera_x - nv.camera_x, by = sp.screen_y + old.camera_y - nv.camera_y;
-            const int cw = assets_.sprites->width(sp.frame), ch = assets_.sprites->height(sp.frame);
-            if (!(bx >= vw || bx + cw <= 0 || by >= kViewHeight || by + ch <= 0)) continue;
-            if (!added) {
-                *leaving_ = *view;
-                regular = leaving_->game.sprites.size();
-                while (regular && leaving_->game.sprites[regular - 1].margin_only) --regular;
-                added = true;
-            }
-            auto& list = leaving_->game.sprites;
-            if (list.full()) break;
-            // Insert before the trailing margin sources (a separate rear pass).
-            for (std::size_t i = list.count; i > regular + inserted; --i) list.items[i] = list.items[i - 1];
-            SceneSprite moved = sp;
-            moved.screen_x = static_cast<i16>(bx);
-            moved.screen_y = static_cast<i16>(by);
-            list.items[regular + inserted] = moved;
-            ++list.count;
-            ++inserted;
-        }
-        if (added) {
-            // Points plotted after the last regular sprite stay after the foreground.
-            for (SceneDot& d : leaving_->game.dots)
-                if (d.before_sprite >= regular) d.before_sprite = static_cast<u16>(regular + inserted);
-            view = leaving_.get();
-        }
-    }
+    const Record& shown = view == &f ? r : *to;
+    const int ph = s.hud == HudLayout::None ? kScreenHeight : kViewHeight;
+    const bool follow = s.smooth_camera && world && r.follow.valid && to->follow.valid;
 
-    // Camera and region window (presenter_camera, pre2_present_window).
-    const double sw = std::max<int>(view->game.view_width, kViewWidth);
-    double cx = pose_.x - (w - sw) / 2.0, cy = pose_.y;
+    // The camera and the world the region lets the picture show. The follow camera: the states
+    // of the two views interpolated with the sprites' alpha (no interpolation into a cut), its
+    // limits are its own; the region only masks. Otherwise the simulation's camera (interpolated
+    // with the sprites), its window centred and placed in the region (pre2_present_window).
     WorldRect visible{};
     GameplayRenderOptions o;
     o.width = w;
     o.backdrop = s.backdrop;
     o.hud = s.hud;
+    bool lerp = false;   // the camera is interpolated between the two views
     if (world) {
-        if (s.smooth_camera) follow_camera(camera_, pose_, t, w, s.camera_tau, cx, cy);
-        const PresentWindow window = present_window(*view, cx, cy, w, kViewHeight);
+        double cx = 0, cy = 0;
+        if (follow) {
+            lerp = pose_.interpolated && !to->follow_cut;
+            if (lerp) {
+                cx = r.follow.x + (to->follow.x - r.follow.x) * pose_.alpha;
+                cy = r.follow.y + (to->follow.y - r.follow.y) * pose_.alpha;
+            } else {
+                cx = shown.follow.x;
+                cy = shown.follow.y;
+            }
+            visible = region_for_view(*view).bounds;
+            o.free_camera = true;
+        } else {
+            const double sw = std::max<int>(view->game.view_width, kViewWidth);
+            const PresentWindow window = present_window(*view, pose_.x - (w - sw) / 2.0, pose_.y, w, kViewHeight);
+            cx = window.x;
+            cy = window.y;
+            visible = window.visible;
+            lerp = pose_.interpolated;
+        }
         o.camera_set = true;
-        o.camera_x = static_cast<int>(std::floor(window.x));
-        o.camera_y = static_cast<int>(std::floor(window.y));
-        visible = window.visible;
-    } else {
-        camera_.seeded = 0;
+        o.camera_x = cx;
+        o.camera_y = cy;
     }
     o.positions = pose_.positions;
 
@@ -370,16 +447,89 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     } else {
         to_xrgb(frame_, out.xrgb);
     }
-    if (!world || f.blank) return;
-    // Outside the region's visible world: literal black, not DAC entry 0.
-    const int ph = s.hud == HudLayout::None ? kScreenHeight : kViewHeight;
+    if (!world) return;
+    const RasterOrigin raster = gameplay_raster(view->game, o);
+    fill_debug(shown, r, *to, o, raster, visible, follow);
+    debug_.camera_interpolated = lerp;
+    if (f.blank) return;
+    // Outside the region's visible world: literal black, not DAC entry 0. The world pixel of a
+    // picture pixel is the tile raster's (the same integer camera as the renderer's).
     for (int y = 0; y < ph; ++y) {
-        const int wy = o.camera_y + y;
+        const int wy = raster.y + y;
         const bool row_out = wy < visible.y0 || wy >= visible.y1;
         for (int x = 0; x < w; ++x) {
-            const int wx = o.camera_x + x;
+            const int wx = raster.x + x;
             if (row_out || wx < visible.x0 || wx >= visible.x1) out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)] = kBlack;
         }
+    }
+}
+
+void Presenter::fill_debug(const Record& shown, const Record& from, const Record& to, const GameplayRenderOptions& o, const RasterOrigin& raster,
+                           const WorldRect& visible, bool follow) {
+    const Scene& view = shown.scene;
+    const GameplayScene& g = view.game;
+    CameraDebug& d = debug_;
+    d.gameplay = true;
+    d.follow = follow;
+    d.sim_frame = view.sim_frame;
+    d.sim_step = view.sim_step;
+    d.level_epoch = view.level_epoch;
+    d.interpolated = pose_.interpolated;
+    d.alpha = pose_.alpha;
+    d.camera_x = o.camera_x;
+    d.camera_y = o.camera_y;
+    d.raster_x = raster.x;
+    d.raster_y = raster.y;
+    d.shake = follow ? g.shake_rows : 0;
+    d.view_w = o.width;
+    d.view_h = o.hud == HudLayout::None ? kScreenHeight : kViewHeight;
+    const FollowView fv = follow_view(view, d.view_w, d.view_h);
+    d.sim = {fv.sim_x, fv.sim_x + fv.sim_w, fv.sim_y, fv.sim_y + g.view_height};
+    d.coverage = fv.coverage;
+    d.bounds = fv.bounds;
+    d.visible = visible;
+    d.bands = follow_bands(d.view_w, d.view_h);
+    d.from = follow ? (pose_.interpolated ? from.follow : shown.follow) : FollowState{};
+    d.to = follow ? (pose_.interpolated ? to.follow : shown.follow) : FollowState{};
+    const FollowState& st = shown.follow;
+    d.fall_line = follow ? static_cast<int>(std::lround(st.fall_line)) + (d.bands.air_bottom - kAirBottom) : d.bands.air_bottom;
+    d.catch_x = follow ? st.catch_x : 0;
+    d.catch_y = follow ? st.catch_y : 0;
+    d.subject = g.subject.present;
+    d.subject_x = g.subject.x;
+    d.subject_y = g.subject.y;
+    d.grounded = g.subject.grounded;
+    d.flying = g.subject.flying;
+    d.held = g.subject.held;
+    gameplay_placements(view, assets_for(view), o, placements_);
+    d.sprites.clear();
+    for (const SpritePlacement& p : placements_) {
+        const SceneSprite& s = g.sprites[p.index];
+        CameraDebugSprite c;
+        c.id = s.id;
+        c.slot = s.slot;
+        c.margin = s.margin_only;
+        c.attached = s.attached;
+        c.screen_space = s.screen_space;
+        c.moved = p.moved;
+        c.x = p.x;
+        c.y = p.y;
+        c.w = p.w;
+        c.h = p.h;
+        c.anchor_x = p.anchor_x;
+        c.anchor_y = p.anchor_y;
+        c.world_x = s.world_x;
+        c.world_y = s.world_y;
+        c.screen_x = s.screen_x;
+        c.screen_y = s.screen_y;
+        d.sprites.push_back(c);
+        // The player as his sprite is placed (interpolated like it).
+        if (s.slot == 1 && !s.screen_space && p.moved)
+            for (const SpritePosition& q : pose_.positions)
+                if (q.id == s.id) {
+                    d.subject_x = q.x;
+                    d.subject_y = q.y;
+                }
     }
 }
 
@@ -424,7 +574,6 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
     const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
     const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
-    camera_.seeded = 0;
 
     const bool wide_ring = render_ring_wide(f, assets_for(f), s.width, RingLayers::All, frame_);
     if (!wide_ring) render_faithful(f, assets_for(f), frame_);

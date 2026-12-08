@@ -39,6 +39,10 @@ unsigned popup_slot_number(unsigned n);
 TerrainSlot& terrain_at(GameState& s, unsigned n);   // terrain projections only (0..15)
 unsigned terrain_slot_number(unsigned n);
 ChainDot& point_at(GameState& s, unsigned n);
+// Read-only views of the same records (presentation readers such as the margin capture).
+const ChildSlot& child_at(const GameState& s, unsigned c);
+const PoolSlot& draw_list_at(const GameState& s, unsigned n);
+const TerrainSlot& terrain_at(const GameState& s, unsigned n);
 
 // The render slots in the sprite pass's ascending role order (pre2_render_count /
 // pre2_render_slot): slots 0..10, the children, the particles, the draw list, the pop-ups, the

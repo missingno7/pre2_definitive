@@ -469,6 +469,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     // Game data first: a missing or invalid file is reported before any window opens.
     app::SessionOptions so;
     if (o.level >= 0) so.direct_start = Game::DirectStart{static_cast<u8>(o.level), o.expert};
+    so.camera_debug = o.camera_debug;
     // The widescreen simulation's width for the first level start (the host keeps it current).
     so.wide_simulation_width = static_cast<u16>(app::simulation_width(s0, cfg.window_width, cfg.window_height));
     std::unique_ptr<app::GameSession> session;

@@ -43,6 +43,9 @@ struct SessionOptions {
     // The most logical time one advance() may run (after a stall or a debugger pause the game
     // continues where it was instead of catching up in a burst).
     LogicalDuration max_step = LogicalDuration::from_ns(100'000'000);
+    // Developer aid: the presentation camera's overlay (render/camera_debug.hpp) over every
+    // gameplay picture.
+    bool camera_debug = false;
 };
 
 // The picture: 0xFFRRGGBB pixels. pixel_aspect is the presenter's (5:6 for the 200-row pictures,

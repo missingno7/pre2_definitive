@@ -66,10 +66,13 @@ inline constexpr int kHudTop = 176;           // screen row of HUD strip row 0
 inline constexpr int kHudHeight = 24;         // rows 176..199 (the art covers 23; row 23 is only cleared/copied)
 inline constexpr int kMaxSceneWidth = 2048;   // the widest presentation (render kMaxPresentWidth)
 inline constexpr int kMarginReach = kMaxSceneWidth - kViewWidth;   // margin sources recorded this far beside the window
+inline constexpr int kMarginReachY = 176;     // and this far above and below it (a presentation camera of its own)
 inline constexpr int kPaintColumns = 20;      // the tile window the original keeps drawn
 inline constexpr int kPaintRows = 12;
 
-inline constexpr std::size_t kMaxSceneSprites = 1024;     // 116 slots + margin sources; wide variant up to 627
+// Every render slot once (116; the widescreen simulation up to 627) + the margin records no slot
+// holds (70 sources, 16 terrain entities, 157 entity records): at most 359 / 870.
+inline constexpr std::size_t kMaxSceneSprites = 1024;
 // 255 flakes x 3 + the particles (20; the widescreen simulation's point pool up to 256) + 20 fireflies.
 inline constexpr std::size_t kMaxSceneDots = 255 * 3 + 256 + 20;
 inline constexpr std::size_t kMaxForegroundTiles = 116 * 16;   // 116 slots x 4 rows x 4 neighbours
@@ -168,7 +171,13 @@ struct SceneSprite {
     bool mirror = false;    // frame word bit 15
     SpritePass pass = SpritePass::Normal;
     bool screen_space = false;   // frame 309 (boss gauge): placed without the camera
-    bool margin_only = false;    // widescreen margin source: drawn behind, only outside the 320x176 window
+    bool margin_only = false;    // margin source: not drawn by the sprite pass (a render slot culled by
+                                 // any of its window tests, so wholly outside the window; or a record
+                                 // no render slot holds, at least partly outside it); drawn behind
+                                 // the regular sprites. Margin sprites trail the list as one run.
+    bool attached = false;       // placed by the player's pose, not by a motion of its own (slot 0, the
+                                 // player's overlay, regular or margin): a presenter moves it with
+                                 // the player's sprite
     u32 object = 0;         // world_object() of the authored record shown, 0 = none
     i16 world_x = 0;        // record +0 / +2 (anchor; Y is the bottom anchor)
     i16 world_y = 0;
@@ -186,9 +195,10 @@ struct SceneDot {
     DotKind kind = DotKind::Particle;
     u16 before_sprite = 0;  // number of sprites recorded when it was plotted: it is drawn before
                             // that sprite; == sprite count: after the foreground tiles
-    bool margin_only = false;   // widescreen margin point: a record the routine did not plot
-                                // because it lies outside the 320x176 window (x, y relative to
-                                // that window); drawn only outside it, after the foreground
+    bool margin_only = false;   // margin point: a record the routine did not plot because it lies
+                                // outside the simulation's window (view_width x view_height; x, y
+                                // relative to that window), within reach_x / reach_y of it; drawn
+                                // only outside it, after the foreground
 };
 
 // One DrawForegroundTile call that passed its in-image gate.
@@ -344,6 +354,31 @@ enum class CameraCut : u8 {
     Level,     // LoadLevel (level_epoch bumped, identities reset)
 };
 
+// What a camera of the presentation's own needs to know about the player (render/follow_camera.hpp).
+// Presentation only: nothing in the simulation reads it. Recorded by DrawSpriteObjects for every
+// World image it draws into (the frozen iris image too), from the state the pass itself draws (so
+// x, y equal the world_x, world_y of the slot-1 sprite when that sprite is in the list). Reset by
+// CopyRingWindowToPage; a Cleared image has none.
+struct CameraSubject {
+    bool present = false;   // the player's record (slot 1) is occupied
+    i16 x = 0;              // PlayerX, PlayerY: the record position (Y = the feet)
+    i16 y = 0;
+    // AirborneFlag == 2 after this tick's UpdatePlayerCollision: FinishPlayerLanding ran (a landing
+    // on a ground tile, or the platform branch with PlayerOnPlatform, vertical rides included).
+    // False in the air (1), on the hard-landing bounce (0), above the map (FFh).
+    bool grounded = false;
+    bool flying = false;    // PlayerAltModeFlag != 0 (alt mode, the hang-glider)
+    // The player is not under control: a nested Bounce / Exit / GameOver sequence (the death
+    // bounce, the level exit and its iris, the game-over path), or RespawnState, EndSignal or
+    // LevelEndMode set (the tick that requested them).
+    bool held = false;
+    // The idle look-around (UpdatePlayerStateIdle loc_5D83; input_look = keypad 5, or left and
+    // right held together, while standing still off a platform) asked for a pan in this tick:
+    // +1 facing right, -1 facing left, whether or not the simulation's own window still had room
+    // for it (its column test). 0 when the pan is disabled (LevelFlags bit 1, a follow gate).
+    i8 look = 0;
+};
+
 struct GameplayScene {
     // What the image is. Recorded when the image is started: CopyRingWindowToPage starts a World
     // image (all world lists below emptied, camera fields set); ClearDrawPage and
@@ -366,7 +401,30 @@ struct GameplayScene {
     u8 room = 0;                // ScrollFollowGate (set by TryCaveTrigger)
     u16 camera_limit_column = 0;    // CameraRightLimitCol (conditional, not a hard clamp: camera.md)
     u16 camera_limit_row = 0;       // max(MapRows - 11, 0) (ScrollViewDown)
+    // The lowest row the simulation's camera may rest at while the player is where he is at this
+    // image's sprite pass: camera_limit_row, or less while the level's camera band holds the view
+    // up (UpdateVerticalCamera, CameraBandTopRow: camera.md 3). Recorded by DrawSpriteObjects:
+    // min(CameraBandTopRow + 1, camera_limit_row) while PlayerY <= (CameraBandTopRow + 11) * 16
+    // (unsigned) and LevelFlags bit 2 is clear, else camera_limit_row. A camera of the
+    // presentation's own shows no row below (camera_band_row + 11) * 16 + 15.
+    u16 camera_band_row = 0;
     bool foreground_enabled = false;   // OptionBits bit 1 (FRONT.SQZ loaded)
+
+    // ---- the camera subject and the coverage of the lists -------------------------------------
+    CameraSubject subject;
+    // How far beyond the simulation's window (camera_x, camera_y, view_width x view_height) the
+    // sprite and dot lists are COMPLETE: every occupied render slot and every authored record of
+    // the margin classes (present_sprites.cpp) whose sprite touches the window grown by reach_x
+    // to the left and right and reach_y up and down is in `sprites` (regular or margin_only), and
+    // every particle and firefly point in it is in `dots`. 0, 0: only the window itself (margin
+    // capture off or partial, a frozen image). A presentation camera never shows the world
+    // outside it. Set by DrawSpriteObjects when its capture ran completely
+    // (GameConfig::MarginSources::All, a World image not frozen by the iris); 0, 0 from
+    // CopyRingWindowToPage, for Cleared images, for the frozen iris image (RunIrisClose start)
+    // and for an image reframed to the 320 stage (view_stage). Classes the capture does not
+    // represent (entity kinds 0, 10, 11, 12 before their spawn, snow flakes) are not covered.
+    u16 reach_x = 0;
+    u16 reach_y = 0;
 
     // ---- tiles ------------------------------------------------------------------------------
     // The newest map snapshot at CopyRingWindowToPage (needed outside the 20x12 window only:
@@ -390,7 +448,9 @@ struct GameplayScene {
     // ---- sprites, points, foreground ------------------------------------------------------------
     // DrawSpriteObjects (draw_object, at loc_28B6, i.e. only for a slot that passed the culls and
     // reached the blitter, BLACK passes included): one entry per blit. The list is emptied at
-    // the start of each DrawSpriteObjects call of this image.
+    // the start of each DrawSpriteObjects call of this image. A World image's pass then appends
+    // the margin sprites (margin_only) as one trailing run in the same slot order
+    // (present_sprites.cpp record_margin_sources; reach_x / reach_y above).
     StaticList<SceneSprite, kMaxSceneSprites> sprites;
     // Every plotted point, in plot order, recorded as it is plotted (before its record moves on
     // or is freed):
@@ -401,7 +461,10 @@ struct GameplayScene {
     //   UpdateWindAndFlakes: flake byte a (0..6999 after the wrap), mask m = 02h << cl on row 0
     //     and 03h << cl on the next row for the first SnowWind - SnowWind/2 flakes: one dot per
     //     set bit (80h >> i) at (a % 40 * 8 + i, a / 40 [+ 1]); colour 15.
-    // before_sprite = sprites.size() at the plot.
+    // (320, 176: the widescreen simulation's width_px, height_px.) A particle or firefly point
+    // outside those bounds is recorded as a margin point (margin_only, signed coordinates) when it
+    // lies within reach_x / reach_y of the window (GameConfig::MarginSources::All).
+    // before_sprite = sprites.size() at the plot, the trailing margin sprites not counted.
     StaticList<SceneDot, kMaxSceneDots> dots;
     // DrawForegroundOverSprites: each DrawForegroundTile call that passes its gate (destination
     // inside rows 0..159 of the image), in call order. Drawn at (column*16 - camera_x,

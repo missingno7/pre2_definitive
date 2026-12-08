@@ -16,7 +16,7 @@ constexpr OverlayRow pad(PadSlot s) {
 // Display: what the picture shows and how it moves (presentation only; changes apply at once).
 constexpr OverlayRow kDisplay[] = {
     edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::SmoothCamera),
-    edit(SettingId::CameraTau),  edit(SettingId::SmoothTransitions), edit(SettingId::SmoothFades),
+    edit(SettingId::SmoothTransitions), edit(SettingId::SmoothFades),
     edit(SettingId::Hud),        edit(SettingId::Backdrop),          edit(SettingId::PixelAspect),
 };
 // Window: how the picture reaches the screen.
@@ -108,9 +108,6 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
         case SettingId::SmoothFades:
         case SettingId::Hud:
             return s.mode == Mode::Faithful ? "off in faithful" : "";
-        case SettingId::CameraTau:
-            if (s.mode == Mode::Faithful) return "off in faithful";
-            return s.smooth_camera ? "" : "needs smooth cam";
         case SettingId::Fullscreen:
             return ctx.windowed ? "" : "always on here";
         case SettingId::WindowScale:
@@ -141,7 +138,6 @@ std::string row_value(SettingId id, const Settings& s) {
         case SettingId::Volume:
         case SettingId::MusicVolume:
         case SettingId::EffectsVolume: return v + "%";
-        case SettingId::CameraTau: return v + " s";
         default: break;
     }
     if (v == "true") return "on";

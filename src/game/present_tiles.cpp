@@ -403,6 +403,12 @@ void copy_ring_window_to_page(Sim& g) {
     gs.room = s.per_life.scroll_follow_gate;
     gs.camera_limit_column = s.live.header.camera_right_limit_col;
     gs.camera_limit_row = s.level.map_rows > 11 ? static_cast<u16>(s.level.map_rows - 11) : 0;
+    // Filled by the image's sprite pass (DrawSpriteObjects): until then no subject, the band at
+    // the limit and no coverage beyond the window.
+    gs.camera_band_row = gs.camera_limit_row;
+    gs.subject = CameraSubject{};
+    gs.reach_x = 0;
+    gs.reach_y = 0;
     gs.foreground_enabled = g.cfg.foreground_tiles;
     gs.map = refresh_map_snapshot(g);
     gs.anim_phase = s.session.anim_remap_ptr.index;

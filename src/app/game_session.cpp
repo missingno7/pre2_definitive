@@ -5,13 +5,14 @@
 
 #include "game/scene.hpp"
 #include "game/sim.hpp"
+#include "render/camera_debug.hpp"
 
 namespace pre2::app {
 
 namespace {
 
 bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
-    return a.interpolation == b.interpolation && a.smooth_camera == b.smooth_camera && a.camera_tau == b.camera_tau &&
+    return a.interpolation == b.interpolation && a.smooth_camera == b.smooth_camera &&
            a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
 
@@ -149,6 +150,7 @@ const FrameView& GameSession::frame() {
     rendered_at_ = now;
     rendered_settings_ = present_;
     presenter_->render(now, present_, pictures_[1]);
+    if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1]);
     ++stats_.renders;
     const render::RgbFrame& old = pictures_[0];
     const render::RgbFrame& f = pictures_[1];

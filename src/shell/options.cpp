@@ -27,7 +27,7 @@ const char* usage() {
            "Settings for this run only (saved settings are not changed; booleans take on/off,\n"
            "true/false or 1/0, and alone mean on):\n"
            "  --mode faithful|enhanced|widescreen     --aspect 16:9|16:10|21:9|window\n"
-           "  --interpolate [B]    --smooth-camera [B]    --camera-tau SECONDS (0..10]\n"
+           "  --interpolate [B]    --smooth-camera [B]\n"
            "  --smooth-transitions [B]    --hud anchored|left|centre|right|none\n"
            "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
            "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear\n"
@@ -50,6 +50,8 @@ const char* usage() {
            "  --selftest-menu overlay|pause|levels  with --selftest: open it at the end, keep it 30\n"
            "                       frames and check the game stays paused\n"
            "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
+           "  --camera-debug       draw the presentation camera's zones, bands, windows and\n"
+           "                       sprite boxes over gameplay pictures (developer aid)\n"
            "  --version            print the version\n";
 }
 
@@ -74,6 +76,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--touch") o.touch = true;
         else if (a == "--no-settings-file") o.no_settings_file = true;
         else if (a == "--expert") o.expert = true;
+        else if (a == "--camera-debug") o.camera_debug = true;
         else if (a == "--help" || a == "-h") o.help = true;
         else if (a == "--version") o.version = true;
         else if (a == "--frames" && has_value) o.frames = std::atoi(argv[++i]);

@@ -9,9 +9,9 @@
 //   (c) width 640, anchored HUD: each HUD field equals its 320 pixels moved as one piece, and
 //       the gap columns show the plain frame pattern;
 //   (d) every enhancement on (468 wide, smooth camera): rendering the same time twice gives the
-//       same picture. The smooth camera is the only state carried between renders; it advances
-//       only when the rendered time increases (a repeated time integrates over zero seconds),
-//       so a repeat is a fixed point.
+//       same picture, and a presenter fed the same pushes that renders only every seventh time
+//       gives the same picture too (the follow camera is decided per view in the history, not by
+//       the renders).
 // Plus synthetic checks of the region windows (fixed rooms are centred with black sides).
 //
 // Usage: pre2-presenter-test [game-data-folder]   (default: $PRE2_GAME_DATA). Exit 0 = pass,
@@ -60,7 +60,7 @@ void run(const assets::AssetStore& store, const render::PresenterAssets& pa, std
     Game::Options options;
     options.direct_start = start;
     Game game(store, GameConfig{}, options);
-    render::Presenter faithful_p(pa), interp_p(pa), hud_p(pa), smooth_p(pa);
+    render::Presenter faithful_p(pa), interp_p(pa), hud_p(pa), smooth_p(pa), sparse_p(pa);
     render::PresenterSettings interp_s;
     interp_s.interpolation = true;
     render::PresenterSettings hud_s;
@@ -86,7 +86,7 @@ void run(const assets::AssetStore& store, const render::PresenterAssets& pa, std
         const LogicalTime now = game.now();
         const double secs = now.seconds();
         ++c.pushes;
-        for (render::Presenter* p : {&faithful_p, &interp_p, &hud_p, &smooth_p}) p->push(scene, now);
+        for (render::Presenter* p : {&faithful_p, &interp_p, &hud_p, &smooth_p, &sparse_p}) p->push(scene, now);
         const render::RenderAssets ra{pa.game, scene.level < pa.levels.size() ? &pa.levels[scene.level] : nullptr, pa.sprites};
         render::render_faithful(scene, ra, frame);
         expect.resize(frame.pixels.size());
@@ -162,6 +162,10 @@ void run(const assets::AssetStore& store, const render::PresenterAssets& pa, std
         smooth_p.render(now, smooth_s, again);
         ++c.purity;
         if (got.width != again.width || got.height != again.height || got.xrgb != again.xrgb) fail("(d) same time twice", secs);
+        if (c.purity % 7 == 0) {
+            sparse_p.render(now, smooth_s, again);
+            if (got.width != again.width || got.height != again.height || got.xrgb != again.xrgb) fail("(d) sparse renders", secs);
+        }
     };
 
     push();
