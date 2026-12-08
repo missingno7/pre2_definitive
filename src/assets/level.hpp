@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/level_records.hpp"
 #include "assets/tiles.hpp"
 #include "assets/types.hpp"
 
@@ -14,7 +15,7 @@ namespace pre2::assets {
 constexpr int kLevelCount = 16;                    // level ids 0..15 = LEVEL1..9, LEVELA..LEVELG
 constexpr int kMapColumns = 256;                   // the map is always 256 columns wide
 constexpr std::size_t kStateBlockSize = 0x13A5;    // 5029 bytes
-constexpr int kTileIdCount = 256;
+// kTileIdCount: level_records.hpp
 
 // ---- per-level static data of the program image ------------------------------------------------
 
@@ -81,11 +82,11 @@ const StateSectionInfo& state_section_info(StateSection s);
 constexpr u8 kTileFlagCeilingHandler = 0x0F;   // ceiling handler index
 constexpr u8 kTileFlagWallSolid = 0x10;
 constexpr u8 kTileFlagDipping = 0x20;
-constexpr u8 kTileFlagForeground = 0x40;       // redrawn over sprites with TileForegroundGraphic
+// 40h foreground: kTileFlagForeground (level_records.hpp), redrawn over sprites with TileForegroundGraphic
 constexpr u8 kTileFlagAnimatedStart = 0x80;    // first tile of an animated triple
 
 // The scalar words of the state block (level-format.md 5.1).
-struct LevelHeader {
+struct LevelFileHeader {
     u16 camera_band_top_row = 0;
     u16 start_x = 0;
     u16 start_y = 0;           // bottom anchor
@@ -112,7 +113,7 @@ struct LevelFile {
     std::array<u16, kTileIdCount> tile_index{};// TileIndexTable: < 100h file graphic, 100h.. UNION graphic - 100h, FFFFh unused
     std::vector<Tile16> graphics;              // the N file tile graphics
     std::vector<u8> state;                     // 13A5h bytes, see StateSection
-    LevelHeader header;
+    LevelFileHeader header;
     TileProperties tile_props;
 
     // Bytes of one section of the state block.
@@ -159,12 +160,13 @@ struct LevelTiles {
 // Pure function: usable for a level constructed without files.
 LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared);
 
-// ---- PENDING: typed state-block records ---------------------------------------------------------------
-// NOT IMPLEMENTED YET: src/assets/level_records.hpp (typed entity / trigger / cell-change / effect-source /
-// terrain / boss records, written by another engineer) did not exist when this layer was finished.
-// Once it does, add here and implement in level.cpp:
-//     <LevelState> parse_level_state(const LevelFile& level);   // parses level.state section by section
-// Until then the raw bytes are available through LevelFile::section(StateSection).
+// ---- typed state block ---------------------------------------------------------------------------
+
+// Parses level.state (13A5h bytes) section by section into the typed records of level_records.hpp.
+// Returns the file's values (no LoadLevel run-time fix-ups). Throws AssetError(Corrupt) with the
+// offending record and byte offsets when the block is malformed (wrong size, entity list that runs
+// past the arena or whose record does not fit its kind).
+LevelStateBlock parse_level_state(const LevelFile& level);
 
 // ---- the loaded level --------------------------------------------------------------------------
 
@@ -173,6 +175,7 @@ struct LevelAssets {
     LevelFile file;
     LevelTiles tiles;
     IndexedImage backdrop;   // 320x200 BACKn picture (no palette of its own: info.palette)
+    LevelStateBlock state;   // parse_level_state(file)
 };
 
 }  // namespace pre2::assets

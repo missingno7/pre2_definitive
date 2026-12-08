@@ -1,0 +1,287 @@
+// parse_level_state: the 13A5h-byte state block of a level file as typed records
+// (level_records.hpp; level-format.md section 5, docs/STATE_MAP.md "Record offsets").
+//
+// Every field is read with explicit little-endian loads at its original offset. Bytes no routine
+// reads (proximity +9, terrain +8 / +0Eh of the falling kind / +9 of the directional kind, kind 12
+// +0Eh) are skipped. The values are the file's: LoadLevel's run-time fix-ups are simulation.
+#include <cstddef>
+#include <span>
+#include <string>
+
+#include "assets/error.hpp"
+#include "assets/level.hpp"
+
+namespace pre2::assets {
+
+namespace {
+
+// A read cursor over one section of the block. `base` is the section's offset inside the state
+// block; messages report block offsets (and the DATA address of the original = 7E5Eh + offset).
+struct Reader {
+    std::span<const u8> bytes;   // the whole record or section
+    std::size_t base = 0;        // block offset of bytes[0]
+
+    u8 u8_at(std::size_t o) const { return bytes[o]; }
+    u16 u16_at(std::size_t o) const { return static_cast<u16>(bytes[o] | (bytes[o + 1] << 8)); }
+    Reader sub(std::size_t o, std::size_t n) const { return Reader{bytes.subspan(o, n), base + o}; }
+};
+
+std::string hex(std::size_t v) {
+    static const char* digits = "0123456789ABCDEF";
+    std::string s;
+    do {
+        s.insert(s.begin(), digits[v & 15]);
+        v >>= 4;
+    } while (v != 0);
+    return s + "h";
+}
+
+[[noreturn]] void fail(const LevelFile& /*level*/, const std::string& what) {
+    throw AssetError(AssetError::Kind::Corrupt, "level state block", what);
+}
+
+Reader section_reader(const LevelFile& level, StateSection s) {
+    const StateSectionInfo& info = state_section_info(s);
+    return Reader{level.section(s), info.offset};
+}
+
+// ---- tables and header -------------------------------------------------------------------------
+
+LevelTileTables parse_tile_tables(const LevelFile& level) {
+    LevelTileTables t;
+    const Reader side = section_reader(level, StateSection::SideTileClass);
+    const Reader ground = section_reader(level, StateSection::GroundType);
+    const Reader flags = section_reader(level, StateSection::TileFlags);
+    for (std::size_t i = 0; i < kTileIdCount; ++i) {
+        t.side_tile_class_table[i] = side.u8_at(i);
+        t.ground_type_table[i] = ground.u8_at(i);
+        t.tile_flags_table[i] = flags.u8_at(i);
+    }
+    return t;
+}
+
+LevelHeader parse_header(const LevelFile& level) {
+    LevelHeader h;
+    h.camera_band_top_row = section_reader(level, StateSection::CameraBandTopRow).u16_at(0);
+    h.level_start_x = section_reader(level, StateSection::LevelStartX).u16_at(0);
+    h.level_start_y = section_reader(level, StateSection::LevelStartY).u16_at(0);
+    h.camera_right_limit_col = section_reader(level, StateSection::CameraRightLimitCol).u16_at(0);
+    h.level_flags = section_reader(level, StateSection::LevelFlags).u8_at(0);
+    return h;
+}
+
+// ---- fixed-stride records ----------------------------------------------------------------------
+
+CaveTrigger parse_cave_trigger(const Reader& r) {
+    CaveTrigger c;
+    c.source_tile = r.u16_at(0);
+    c.camera = r.u16_at(2);
+    c.dest = r.u16_at(4);
+    c.gate = r.u8_at(6);
+    return c;
+}
+
+ProximityTrigger parse_proximity_trigger(const Reader& r) {
+    ProximityTrigger p;
+    p.map_offset = r.u16_at(0);
+    p.cols = r.u8_at(2);
+    p.rows = r.u8_at(3);
+    p.state = r.u16_at(4);
+    p.bank_cursor = r.u16_at(6);
+    p.steps = r.u8_at(8);   // +9 is read by no routine
+    return p;
+}
+
+CellChange parse_cell_change(const Reader& r) {
+    CellChange c;
+    c.camouflage_tile = r.u8_at(0);
+    c.saved_tile = r.u8_at(1);
+    c.timer_flags = r.u8_at(2);
+    c.cell = r.u16_at(3);
+    return c;
+}
+
+EffectSource parse_effect_source(const Reader& r) {
+    EffectSource e;
+    e.x = r.u16_at(0);
+    e.y = r.u16_at(2);
+    e.frame = r.u16_at(4);
+    e.sway = r.u8_at(6);
+    return e;
+}
+
+TerrainFalling parse_terrain_falling(const Reader& r) {
+    TerrainFalling f;
+    f.fall_speed = r.u8_at(0x07);   // +8 unread
+    f.reload = r.u8_at(0x09);
+    f.state = r.u8_at(0x0A);
+    f.displacement = r.u16_at(0x0B);
+    f.delay = r.u8_at(0x0D);        // +0Eh unread
+    return f;
+}
+
+TerrainDirectional parse_terrain_directional(const Reader& r) {
+    TerrainDirectional d;
+    d.target = r.u16_at(0x07);      // +9 unread
+    d.period = r.u16_at(0x0A);
+    d.counter = r.u16_at(0x0C);
+    d.cur_speed = r.u8_at(0x0E);
+    return d;
+}
+
+TerrainEntity parse_terrain_entity(const Reader& r) {
+    TerrainEntity t;
+    t.x = r.u16_at(0);
+    t.y = r.u16_at(2);
+    t.sprite = r.u16_at(4);
+    t.flags = r.u8_at(6);
+    if ((t.flags & 0x0F) == 8) {
+        t.motion = parse_terrain_falling(r);
+    } else {
+        t.motion = parse_terrain_directional(r);
+    }
+    return t;
+}
+
+BossBlock parse_boss(const Reader& r) {
+    BossBlock b;
+    b.boss_min_x = r.u16_at(0);
+    b.boss_max_x = r.u16_at(2);
+    b.boss_level_factor = r.u8_at(4);
+    b.boss_energy = r.u16_at(5);
+    b.boss_state = r.u8_at(7);
+    b.boss_x = r.u16_at(8);
+    b.boss_y = r.u16_at(10);
+    return b;
+}
+
+// ---- entity list -------------------------------------------------------------------------------
+
+// Kind parameters at +0Dh.. of the record (the record is `stride` bytes long, already checked to
+// hold the kind's stride).
+EntityParams parse_entity_params(u8 kind, const Reader& r) {
+    switch (kind) {
+    case 0: return KindGround{};
+    case 1: return KindPassive{};
+    case 2: return KindBob{r.u8_at(0x0D), r.u8_at(0x0E)};
+    case 3: return KindWalker{r.u8_at(0x0D)};
+    case 4: return KindOrbit{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F), r.u8_at(0x10)};
+    case 5: return KindPounce{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F)};
+    case 6:
+        return KindWanderer{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F),
+                            r.u8_at(0x10), r.u16_at(0x11), r.u16_at(0x13)};
+    case 7: return KindLeaper{r.u8_at(0x0D), r.u8_at(0x0E)};
+    case 8: return KindHopper{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F), r.u8_at(0x10)};
+    case 9: return KindPatrol{r.u16_at(0x0D), r.u16_at(0x0F), r.u8_at(0x11), r.u8_at(0x12)};
+    case 10: return KindCharger{r.u8_at(0x0D)};
+    case 11: return KindAmbush{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F)};
+    default: return KindRoller{r.u8_at(0x0D)};   // 12; +0Eh unread
+    }
+}
+
+Entity parse_entity(const Reader& r) {
+    Entity e;
+    e.stride = r.u8_at(0);
+    e.kind = r.u8_at(1);
+    e.sprite = r.u16_at(2);
+    e.flags = r.u8_at(4);
+    e.hp = r.u8_at(5);
+    e.period = r.u8_at(6);
+    e.timer = r.u8_at(7);
+    e.score_class = r.u8_at(8);
+    e.x = r.u16_at(9);
+    e.y = r.u16_at(0x0B);
+    e.params = parse_entity_params(static_cast<u8>(e.kind & kEntityKindMask), r);
+    return e;
+}
+
+// Walks the arena exactly like UpdateObjects: from its start, each record advances by its stride
+// byte; a stride >= kEntityEndStride ends the list.
+EntityList parse_entity_list(const LevelFile& level) {
+    const Reader arena = section_reader(level, StateSection::Entities);
+    EntityList list;
+    std::size_t pos = 0;
+    for (;;) {
+        if (pos >= arena.bytes.size()) {
+            fail(level, "entity list runs past the arena (" + hex(kEntityArenaBytes) + " bytes) after " +
+                            std::to_string(list.count) + " records without an end stride");
+        }
+        const u8 stride = arena.u8_at(pos);
+        if (stride >= kEntityEndStride) break;
+        const std::string where = "entity record " + std::to_string(list.count) + " at block offset " +
+                                  hex(arena.base + pos) + " (arena +" + hex(pos) + ")";
+        if (list.count >= kEntityCapacity) {
+            fail(level, where + ": more than " + std::to_string(kEntityCapacity) + " records");
+        }
+        if (stride < 0x0D) {
+            // The original never advances on a zero stride; below 0Dh the common header does not fit.
+            fail(level, where + ": stride " + hex(stride) + " is shorter than the 0Dh-byte common header");
+        }
+        if (pos + stride > arena.bytes.size()) {
+            fail(level, where + ": stride " + hex(stride) + " runs past the end of the arena");
+        }
+        const u8 kind = static_cast<u8>(arena.u8_at(pos + 1) & kEntityKindMask);
+        if (kind >= kEntityKindCount) {
+            fail(level, where + ": kind " + hex(arena.u8_at(pos + 1)) + " has no parameter type (kind & 7Fh >= 13)");
+        }
+        if (stride < kEntityKindStride[kind]) {
+            fail(level, where + ": stride " + hex(stride) + " is shorter than kind " + std::to_string(kind) +
+                            " needs (" + hex(kEntityKindStride[kind]) + ")");
+        }
+        // A stride longer than the kind's still fits the types: the extra bytes are not kept.
+        list.records[list.count] = parse_entity(arena.sub(pos, stride));
+        ++list.count;
+        pos += stride;
+    }
+    return list;
+}
+
+}  // namespace
+
+LevelStateBlock parse_level_state(const LevelFile& level) {
+    if (level.state.size() != kStateBlockSize) {
+        fail(level, "state block has " + std::to_string(level.state.size()) + " bytes, expected " +
+                        std::to_string(kStateBlockSize));
+    }
+    LevelStateBlock s;
+    s.tables = parse_tile_tables(level);
+
+    LevelBlock& b = s.block;
+    b.header = parse_header(level);
+
+    const Reader fg = section_reader(level, StateSection::TileForegroundGraphic);
+    for (std::size_t i = 0; i < kTileIdCount; ++i) b.tile_foreground_graphic[i] = fg.u16_at(2 * i);
+
+    const Reader cave = section_reader(level, StateSection::CaveTriggers);
+    for (std::size_t i = 0; i < kCaveTriggerCount; ++i) b.cave_triggers[i] = parse_cave_trigger(cave.sub(7 * i, 7));
+
+    const Reader prox = section_reader(level, StateSection::ProximityTriggers);
+    for (std::size_t i = 0; i < kProximityTriggerCount; ++i) {
+        b.proximity_triggers[i] = parse_proximity_trigger(prox.sub(0x0A * i, 0x0A));
+    }
+
+    b.entities = parse_entity_list(level);
+
+    const Reader banks = section_reader(level, StateSection::SpriteBanks);
+    b.sprite_banks.sprite_bank_a = banks.u16_at(0);
+    b.sprite_banks.sprite_bank_b = banks.u16_at(2);
+
+    const Reader cells = section_reader(level, StateSection::CellChanges);
+    for (std::size_t i = 0; i < kCellChangeCount; ++i) b.cell_changes[i] = parse_cell_change(cells.sub(5 * i, 5));
+
+    const Reader solid = section_reader(level, StateSection::TileSolidProps);
+    for (std::size_t i = 0; i < kTileIdCount; ++i) b.tile_solid_props[i] = solid.u8_at(i);
+
+    const Reader src = section_reader(level, StateSection::EffectSources);
+    for (std::size_t i = 0; i < kEffectSourceCount; ++i) b.effect_sources[i] = parse_effect_source(src.sub(7 * i, 7));
+
+    const Reader terr = section_reader(level, StateSection::TerrainEntities);
+    for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
+        b.terrain_entities[i] = parse_terrain_entity(terr.sub(0x0F * i, 0x0F));
+    }
+
+    b.boss = parse_boss(section_reader(level, StateSection::Boss));
+    return s;
+}
+
+}  // namespace pre2::assets

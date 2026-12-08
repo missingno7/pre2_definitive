@@ -9,6 +9,7 @@ add_library(pre2-assets STATIC
     sprites.cpp
     tiles.cpp
     level.cpp
+    level_state.cpp
     store.cpp
     exe_tables.cpp)
 target_include_directories(pre2-assets PUBLIC ${PRE2_SRC})

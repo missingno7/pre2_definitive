@@ -12,7 +12,9 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "assets/codec.hpp"
@@ -495,6 +497,242 @@ void test_errors(const FolderSource& src) {
     CHECK(!t.anim_visible);
 }
 
+// ---- typed state block ---------------------------------------------------------------------------
+
+void put8(std::span<u8> o, std::size_t at, u8 v) { o[at] = v; }
+void put16(std::span<u8> o, std::size_t at, u16 v) {
+    o[at] = static_cast<u8>(v);
+    o[at + 1] = static_cast<u8>(v >> 8);
+}
+std::size_t sec(StateSection s) { return state_section_info(s).offset; }
+
+// Test-only inverse of parse_level_state: writes every kept field back at its original offset.
+// Bytes the types do not keep (proximity +9, terrain +8/+0Eh falling and +9 directional, kind 12
+// +0Eh, entity bytes beyond the kind's stride, the end stride) are left as they are in `out`.
+void serialize_entity(std::span<u8> o, std::size_t at, const Entity& e) {
+    put8(o, at + 0, e.stride);
+    put8(o, at + 1, e.kind);
+    put16(o, at + 2, e.sprite);
+    put8(o, at + 4, e.flags);
+    put8(o, at + 5, e.hp);
+    put8(o, at + 6, e.period);
+    put8(o, at + 7, e.timer);
+    put8(o, at + 8, e.score_class);
+    put16(o, at + 9, e.x);
+    put16(o, at + 0x0B, e.y);
+    const std::size_t p = at + 0x0D;
+    struct V {
+        std::span<u8> o;
+        std::size_t p;
+        void operator()(const KindGround&) const {}
+        void operator()(const KindPassive&) const {}
+        void operator()(const KindBob& k) const { put8(o, p, k.depth); put8(o, p + 1, k.speed); }
+        void operator()(const KindWalker& k) const { put8(o, p, k.range); }
+        void operator()(const KindOrbit& k) const {
+            put8(o, p, k.radius); put8(o, p + 1, k.amplitude); put8(o, p + 2, k.angle); put8(o, p + 3, k.rate);
+        }
+        void operator()(const KindPounce& k) const {
+            put8(o, p, k.range_x); put8(o, p + 1, k.range_y); put8(o, p + 2, k.speed);
+        }
+        void operator()(const KindWanderer& k) const {
+            put8(o, p, k.range); put8(o, p + 1, k.vel_x); put8(o, p + 2, k.vel_y); put8(o, p + 3, k.replan);
+            put16(o, p + 4, k.acc_x); put16(o, p + 6, k.acc_y);
+        }
+        void operator()(const KindLeaper& k) const { put8(o, p, k.range_x); put8(o, p + 1, k.speed); }
+        void operator()(const KindHopper& k) const {
+            put8(o, p, k.range_x); put8(o, p + 1, k.jump_speed); put8(o, p + 2, k.speed_x); put8(o, p + 3, k.range_y);
+        }
+        void operator()(const KindPatrol& k) const {
+            put16(o, p, k.left_x); put16(o, p + 2, k.right_x); put8(o, p + 4, k.speed); put8(o, p + 5, k.max_speed);
+        }
+        void operator()(const KindCharger& k) const { put8(o, p, k.speed); }
+        void operator()(const KindAmbush& k) const {
+            put8(o, p, k.speed_x); put8(o, p + 1, k.jump_speed); put8(o, p + 2, k.fall_cap);
+        }
+        void operator()(const KindRoller& k) const { put8(o, p, k.speed); }
+    };
+    std::visit(V{o, p}, e.params);
+}
+
+void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
+    const LevelBlock& b = s.block;
+    for (std::size_t i = 0; i < 256; ++i) {
+        put8(out, sec(StateSection::SideTileClass) + i, s.tables.side_tile_class_table[i]);
+        put8(out, sec(StateSection::GroundType) + i, s.tables.ground_type_table[i]);
+        put8(out, sec(StateSection::TileFlags) + i, s.tables.tile_flags_table[i]);
+        put16(out, sec(StateSection::TileForegroundGraphic) + 2 * i, b.tile_foreground_graphic[i]);
+        put8(out, sec(StateSection::TileSolidProps) + i, b.tile_solid_props[i]);
+    }
+    put16(out, sec(StateSection::CameraBandTopRow), b.header.camera_band_top_row);
+    put16(out, sec(StateSection::LevelStartX), b.header.level_start_x);
+    put16(out, sec(StateSection::LevelStartY), b.header.level_start_y);
+    put16(out, sec(StateSection::CameraRightLimitCol), b.header.camera_right_limit_col);
+    put8(out, sec(StateSection::LevelFlags), b.header.level_flags);
+    for (std::size_t i = 0; i < kCaveTriggerCount; ++i) {
+        const std::size_t at = sec(StateSection::CaveTriggers) + 7 * i;
+        const CaveTrigger& c = b.cave_triggers[i];
+        put16(out, at, c.source_tile); put16(out, at + 2, c.camera); put16(out, at + 4, c.dest); put8(out, at + 6, c.gate);
+    }
+    for (std::size_t i = 0; i < kProximityTriggerCount; ++i) {
+        const std::size_t at = sec(StateSection::ProximityTriggers) + 10 * i;
+        const ProximityTrigger& p = b.proximity_triggers[i];
+        put16(out, at, p.map_offset); put8(out, at + 2, p.cols); put8(out, at + 3, p.rows);
+        put16(out, at + 4, p.state); put16(out, at + 6, p.bank_cursor); put8(out, at + 8, p.steps);
+    }
+    std::size_t at = sec(StateSection::Entities);
+    for (std::size_t i = 0; i < b.entities.count; ++i) {
+        serialize_entity(out, at, b.entities.records[i]);
+        at += b.entities.records[i].stride;
+    }
+    put16(out, sec(StateSection::SpriteBanks), b.sprite_banks.sprite_bank_a);
+    put16(out, sec(StateSection::SpriteBanks) + 2, b.sprite_banks.sprite_bank_b);
+    for (std::size_t i = 0; i < kCellChangeCount; ++i) {
+        const std::size_t a = sec(StateSection::CellChanges) + 5 * i;
+        const CellChange& c = b.cell_changes[i];
+        put8(out, a, c.camouflage_tile); put8(out, a + 1, c.saved_tile); put8(out, a + 2, c.timer_flags); put16(out, a + 3, c.cell);
+    }
+    for (std::size_t i = 0; i < kEffectSourceCount; ++i) {
+        const std::size_t a = sec(StateSection::EffectSources) + 7 * i;
+        const EffectSource& e = b.effect_sources[i];
+        put16(out, a, e.x); put16(out, a + 2, e.y); put16(out, a + 4, e.frame); put8(out, a + 6, e.sway);
+    }
+    for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
+        const std::size_t a = sec(StateSection::TerrainEntities) + 15 * i;
+        const TerrainEntity& t = b.terrain_entities[i];
+        put16(out, a, t.x); put16(out, a + 2, t.y); put16(out, a + 4, t.sprite); put8(out, a + 6, t.flags);
+        if (const auto* f = std::get_if<TerrainFalling>(&t.motion)) {
+            put8(out, a + 7, f->fall_speed); put8(out, a + 9, f->reload); put8(out, a + 0x0A, f->state);
+            put16(out, a + 0x0B, f->displacement); put8(out, a + 0x0D, f->delay);
+        } else {
+            const auto& d = std::get<TerrainDirectional>(t.motion);
+            put16(out, a + 7, d.target); put16(out, a + 0x0A, d.period); put16(out, a + 0x0C, d.counter);
+            put8(out, a + 0x0E, d.cur_speed);
+        }
+    }
+    const std::size_t bo = sec(StateSection::Boss);
+    put16(out, bo, b.boss.boss_min_x); put16(out, bo + 2, b.boss.boss_max_x); put8(out, bo + 4, b.boss.boss_level_factor);
+    put16(out, bo + 5, b.boss.boss_energy); put8(out, bo + 7, b.boss.boss_state);
+    put16(out, bo + 8, b.boss.boss_x); put16(out, bo + 10, b.boss.boss_y);
+}
+
+u16 raw16(const std::vector<u8>& v, std::size_t o) { return static_cast<u16>(v[o] | v[o + 1] << 8); }
+
+void test_level_state(const AssetStore& store) {
+    const bool summary = std::getenv("PRE2_LEVEL_SUMMARY") != nullptr;
+    for (int lv = 0; lv < kLevelCount; ++lv) {
+        const LevelAssets l = store.load_level(lv);   // parse_level_state ran inside
+        const std::vector<u8>& raw = l.file.state;
+        const LevelStateBlock& st = l.state;
+        const LevelStateBlock again = parse_level_state(l.file);
+        CHECK_EQ(again.block.entities.count, st.block.entities.count);
+
+        // Faithfulness: every kept field written back over a copy of the raw block reproduces it.
+        std::vector<u8> copy = raw;
+        serialize_level_state(st, copy);
+        bool same = copy == raw;
+        CHECK(same);
+        if (!same) {
+            for (std::size_t i = 0; i < raw.size(); ++i) {
+                if (copy[i] != raw[i]) { std::printf("level %d: first mismatch at block offset %zX\n", lv, i); break; }
+            }
+        }
+        const std::size_t ent0 = sec(StateSection::Entities);
+        // Independent raw walk of the entity arena.
+        std::size_t pos = 0, n = 0;
+        std::size_t kind_count[13] = {};
+        std::size_t expert = 0;
+        while (pos < 2048 && raw[ent0 + pos] < kEntityEndStride) {
+            const u8 stride = raw[ent0 + pos], kind = raw[ent0 + pos + 1];
+            if ((kind & 0x7F) >= 13) {
+                std::printf("ANOMALY level %d entity %zu at block %zX: kind %02X >= 13\n", lv, n, ent0 + pos, kind);
+            } else {
+                ++kind_count[kind & 0x7F];
+                if (stride != kEntityKindStride[kind & 0x7F]) {
+                    std::printf("ANOMALY level %d entity %zu at block %zX: kind %02X stride %02X, expected %02X\n", lv, n,
+                                ent0 + pos, kind, stride, kEntityKindStride[kind & 0x7F]);
+                }
+            }
+            expert += (kind & 0x80) != 0;
+            pos += stride;
+            ++n;
+        }
+        if (pos >= 2048) std::printf("ANOMALY level %d: entity list runs past the arena\n", lv);
+        CHECK_EQ(st.block.entities.count, n);
+        CHECK(n <= kEntityCapacity);
+        CHECK(raw[ent0 + pos] >= kEntityEndStride);
+        // The typed list follows the raw walk record by record.
+        std::size_t p2 = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const Entity& e = st.block.entities.records[i];
+            CHECK_EQ(e.stride, raw[ent0 + p2]);
+            CHECK_EQ(e.kind, raw[ent0 + p2 + 1]);
+            CHECK_EQ(e.sprite, raw16(raw, ent0 + p2 + 2));
+            CHECK_EQ(e.x, raw16(raw, ent0 + p2 + 9));
+            CHECK_EQ(e.y, raw16(raw, ent0 + p2 + 0x0B));
+            CHECK_EQ(e.params.index(), e.kind & 0x7F);
+            p2 += e.stride;
+        }
+
+        // Spot values against the raw bytes.
+        const LevelBlock& b = st.block;
+        CHECK_EQ(b.header.level_start_x, l.file.header.start_x);
+        CHECK_EQ(b.header.level_start_y, l.file.header.start_y);
+        CHECK_EQ(b.header.camera_band_top_row, l.file.header.camera_band_top_row);
+        CHECK_EQ(b.header.camera_right_limit_col, l.file.header.camera_right_limit_col);
+        CHECK_EQ(b.header.level_flags, l.file.header.flags);
+        CHECK_EQ(b.sprite_banks.sprite_bank_a, l.file.header.sprite_bank_a);
+        CHECK_EQ(b.sprite_banks.sprite_bank_b, l.file.header.sprite_bank_b);
+        CHECK_EQ(st.tables.side_tile_class_table[7], raw[7]);
+        CHECK_EQ(st.tables.ground_type_table[9], raw[0x100 + 9]);
+        CHECK_EQ(st.tables.tile_flags_table[200], raw[0x200 + 200]);
+        CHECK_EQ(b.tile_foreground_graphic[255], raw16(raw, 0x309 + 510));
+        CHECK_EQ(b.tile_solid_props[33], raw[0xFBF + 33]);
+        CHECK_EQ(b.cave_triggers[0].source_tile, raw16(raw, 0x509));
+        CHECK_EQ(b.cave_triggers[19].gate, raw[0x509 + 7 * 19 + 6]);
+        CHECK_EQ(b.proximity_triggers[14].steps, raw[0x595 + 140 + 8]);
+        CHECK_EQ(b.cell_changes[79].cell, raw16(raw, 0xE2F + 5 * 79 + 3));
+        CHECK_EQ(b.effect_sources[69].frame, raw16(raw, 0x10BF + 7 * 69 + 4));
+        CHECK_EQ(b.terrain_entities[15].sprite, raw16(raw, 0x12A9 + 15 * 15 + 4));
+        CHECK_EQ(b.boss.boss_state, raw[0x1399 + 7]);
+        CHECK_EQ(b.boss.boss_energy, raw16(raw, 0x1399 + 5));
+        // Terrain variant by flags nibble.
+        std::size_t falling = 0, directional = 0, terr_used = 0;
+        for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
+            const TerrainEntity& t = b.terrain_entities[i];
+            CHECK_EQ(t.motion.index() == 0, (raw[0x12A9 + 15 * i + 6] & 0x0F) == 8);
+            if (t.sprite == kTerrainFree) continue;
+            ++terr_used;
+            (t.falling() ? falling : directional)++;
+        }
+        // Specific per-kind values for the first record of each kind.
+        for (std::size_t i = 0; i < n; ++i) {
+            const Entity& e = b.entities.records[i];
+            std::size_t off = ent0;
+            for (std::size_t j = 0; j < i; ++j) off += b.entities.records[j].stride;
+            if (const auto* k = std::get_if<KindPatrol>(&e.params)) {
+                CHECK_EQ(k->left_x, raw16(raw, off + 0x0D));
+                CHECK_EQ(k->max_speed, raw[off + 0x12]);
+            } else if (const auto* w = std::get_if<KindWanderer>(&e.params)) {
+                CHECK_EQ(w->acc_y, raw16(raw, off + 0x13));
+            } else if (const auto* o = std::get_if<KindOrbit>(&e.params)) {
+                CHECK_EQ(o->rate, raw[off + 0x10]);
+            }
+        }
+
+        if (summary) {
+            std::size_t cave = 0, prox = 0, cells = 0, srcs = 0;
+            for (const CaveTrigger& c : b.cave_triggers) cave += c.source_tile != kCaveTriggerUnused;
+            for (const ProximityTrigger& p : b.proximity_triggers) prox += p.map_offset != kProximityUnused;
+            for (const CellChange& c : b.cell_changes) cells += c.cell != kCellConsumed;
+            for (const EffectSource& e : b.effect_sources) srcs += e.frame != kEffectSourceUnused;
+            std::printf("SUMMARY level %2d: entities %zu (expert-only %zu) kinds[", lv, n, expert);
+            for (int k = 0; k < 13; ++k) std::printf("%s%zu", k ? " " : "", kind_count[k]);
+            std::printf("] cave %zu prox %zu cells %zu sources %zu terrain %zu (falling %zu dir %zu) boss_state %02X\n", cave,
+                        prox, cells, srcs, terr_used, falling, directional, b.boss.boss_state);
+        }
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -513,6 +751,7 @@ int main(int argc, char** argv) {
         AssetStore store(src);
         test_shared(store.assets(), src);
         test_levels(store);
+        test_level_state(store);
         test_errors(src);
     } catch (const std::exception& e) {
         std::printf("FAIL exception: %s\n", e.what());
