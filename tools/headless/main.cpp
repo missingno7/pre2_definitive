@@ -67,6 +67,7 @@ struct Options {
     std::string picture_dir;        // PPM of every V picture (--picture-ppm-dir)
     bool pcm_hash = false;          // A lines (--pcm-hash), as pre2-ref-trace --pcm-hash
     std::string pcm_file;           // every PCM block from boot, raw (--pcm), as pre2-ref-trace --pcm
+    GameConfig::MarginSources margin = GameConfig::MarginSources::All;   // --margin-sources (presentation only)
 };
 
 [[noreturn]] void usage() {
@@ -75,6 +76,7 @@ struct Options {
                  "                     [--full-from S:T] [--ref REF.trace] [--ppm-dir D --ppm-every K]\n"
                  "                     [--frames] [--frame-ppm-dir D [--frame-ppm-ticks S:T,...|all]]\n"
                  "                     [--pictures] [--picture-ppm-dir D] [--pcm-hash] [--pcm FILE]\n"
+                 "                     [--margin-sources none|terrain|all]\n"
                  "       pre2-headless --data DIR --level N [--expert] --ticks T [--no-input] --ppm-dir D --ppm-every K\n"
                  "       pre2-headless --data DIR --from-start --seconds S --ppm-dir D --ppm-every K\n");
     std::exit(2);
@@ -659,6 +661,7 @@ int Runner::run() {
 
     GameConfig cfg;
     cfg.clock_year = static_cast<u16>(sc_.year);
+    cfg.margin_sources = opt_.margin;
     Game::Options go;
     if (sc_.start != StartKind::Demo && sc_.start != StartKind::Keys && !opt_.from_start) {
         Game::DirectStart ds;
@@ -758,6 +761,13 @@ int main(int argc, char** argv) {
         else if (a == "--pictures") o.pictures = true;
         else if (a == "--pcm-hash") o.pcm_hash = true;
         else if (a == "--pcm") o.pcm_file = take();
+        else if (a == "--margin-sources") {
+            const std::string m = take();
+            if (m == "none") o.margin = GameConfig::MarginSources::None;
+            else if (m == "terrain") o.margin = GameConfig::MarginSources::SleepingTerrain;
+            else if (m == "all") o.margin = GameConfig::MarginSources::All;
+            else usage();
+        }
         else if (a == "--picture-ppm-dir") {
             o.picture_dir = take();
             o.pictures = true;

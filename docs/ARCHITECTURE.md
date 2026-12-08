@@ -180,7 +180,9 @@ clock; a run is a function of its configuration and its input schedule.
   listed there is a defect.
 - Presentation enhancements (interpolation, smooth camera, widescreen margins, smooth
   transitions, filters, volume) live in `render`, `app` and `platform` and cannot reach the
-  simulation.
+  simulation. The one exception is the widescreen margin capture: it reads the state at the
+  end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
+  (docs/WIDESCREEN.md).
 
 ## Provenance and comments
 

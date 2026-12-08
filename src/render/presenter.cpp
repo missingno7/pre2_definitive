@@ -14,6 +14,7 @@ namespace pre2::render {
 namespace {
 
 constexpr u32 kBlack = 0xFF000000u;
+static_assert(kMaxPresentWidth <= kMaxSceneWidth, "margin sources are recorded for presentations up to kMaxSceneWidth");
 
 // presenter.c fraction: the position of t in [a, b], 0 when the interval is empty.
 double fraction(LogicalTime t, LogicalTime a, LogicalTime b) {
@@ -223,7 +224,8 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
         for (const SceneSprite& sp : old.sprites) {
             if (sp.screen_space || sp.margin_only || sp.frame >= assets_.sprites->frame_count()) continue;
             bool kept = false;
-            for (const SceneSprite& q : nv.sprites) kept = kept || (q.id == sp.id && q.gen == sp.gen);
+            // Kept: the same sprite, or the same authored record now shown by a margin sprite.
+            for (const SceneSprite& q : nv.sprites) kept = kept || (q.id == sp.id && q.gen == sp.gen) || (sp.object && q.object == sp.object);
             if (kept) continue;
             const int bx = sp.screen_x + old.camera_x - nv.camera_x, by = sp.screen_y + old.camera_y - nv.camera_y;
             const int cw = assets_.sprites->width(sp.frame), ch = assets_.sprites->height(sp.frame);

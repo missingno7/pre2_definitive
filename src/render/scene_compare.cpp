@@ -8,11 +8,12 @@ namespace {
 
 bool eq(const SceneSprite& a, const SceneSprite& b) {
     return a.slot == b.slot && a.id == b.id && a.gen == b.gen && a.frame == b.frame && a.mirror == b.mirror && a.pass == b.pass &&
-           a.screen_space == b.screen_space && a.margin_only == b.margin_only && a.world_x == b.world_x && a.world_y == b.world_y &&
-           a.screen_x == b.screen_x && a.screen_y == b.screen_y;
+           a.screen_space == b.screen_space && a.margin_only == b.margin_only && a.object == b.object && a.world_x == b.world_x &&
+           a.world_y == b.world_y && a.screen_x == b.screen_x && a.screen_y == b.screen_y;
 }
 bool eq(const SceneDot& a, const SceneDot& b) {
-    return a.x == b.x && a.y == b.y && a.or_colour == b.or_colour && a.kind == b.kind && a.before_sprite == b.before_sprite;
+    return a.x == b.x && a.y == b.y && a.or_colour == b.or_colour && a.kind == b.kind && a.before_sprite == b.before_sprite &&
+           a.margin_only == b.margin_only;
 }
 bool eq(const ForegroundTile& a, const ForegroundTile& b) { return a.column == b.column && a.row == b.row && a.tile == b.tile; }
 bool eq(const PanelGlyph& a, const PanelGlyph& b) { return a.art == b.art && a.index == b.index && a.x == b.x && a.y == b.y; }

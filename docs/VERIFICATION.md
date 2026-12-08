@@ -212,6 +212,18 @@ decoder and earlier loads left. Here it is zero (DEVIATIONS.md, "Map reads past 
 This is a found difference of the original's memory image, not a native defect. It is left
 visible as a FAIL; no ignore hides it.
 
+## Widescreen margins
+
+Two ctests check the widescreen margin capture (docs/WIDESCREEN.md):
+
+- `headless_margin_state_independent` runs 21 scenarios with each margin mode (`none`,
+  `terrain`, `all`) and requires identical full traces, F lines and PCM hashes.
+- `margin_probe_all_levels` measures pop-in, duplicates, handoff continuity, region-forbidden
+  content and the reappearance of collected objects over scripted runs of every level.
+
+The reconstruction's allowlist (sleeping directional terrain only) is kept as the
+`SleepingTerrain` mode. It serves as the probe's "before".
+
 ## Defects found and fixed by this verification
 
 - `render/present_effects.cpp`: trailing margin-only sprites were counted for the dots'

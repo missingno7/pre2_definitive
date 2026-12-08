@@ -29,6 +29,27 @@ void record_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
     push_or_trap(gs.dots, d, "point plot: more dots than Scene capacity");
 }
 
+// A world point the routine does not plot because it lies outside the 320x176 window (x, y
+// relative to the window): recorded as a widescreen margin point (docs/WIDESCREEN.md) when it is
+// within the play field's rows and the margin reach. Reads nothing but its arguments.
+void record_margin_dot(Sim& g, i32 x, i32 y, u8 colour, DotKind kind) {
+    if (g.cfg.margin_sources != GameConfig::MarginSources::All) return;
+    if (y < 0 || y >= kViewHeight || (x >= 0 && x < kViewWidth) || x < -kMarginReach || x >= kViewWidth + kMarginReach) return;
+    PresentImage& img = composing(g);
+    if (img.game.surface != Surface::World || img.transition.kind == TransitionKind::Iris) return;
+    GameplayScene& gs = img.game;
+    SceneDot d;
+    d.x = static_cast<i16>(x);
+    d.y = static_cast<i16>(y);
+    d.or_colour = colour;
+    d.kind = kind;
+    std::size_t before = gs.sprites.size();
+    while (before && gs.sprites[before - 1].margin_only) --before;
+    d.before_sprite = static_cast<u16>(before);
+    d.margin_only = true;
+    gs.dots.push_back(d);   // presentation extra: dropped when the list is full
+}
+
 }  // namespace
 
 // NextWindRandom (cs:39DF).
@@ -67,6 +88,7 @@ void update_effect_particles(Sim& g) {
         if (ay < kViewHeight) {
             const u16 ax = w16(d.x - w16(s.camera.camera_col << 4));
             if (ax < kViewWidth) record_dot(g, ax, ay, 15, DotKind::Particle);
+            else record_margin_dot(g, s16(ax), ay, 15, DotKind::Particle);
         }
         // quirk: every processed record is freed after its plot (level.c UpdateEffectParticles).
         d.x = kChainDotFree;
@@ -120,7 +142,10 @@ void update_fireflies(Sim& g) {
         const u16 ay = w16((s16(f.y) >> 3) - s16(w16(s.camera.camera_row << 4)));
         if (ay >= kViewHeight) continue;
         const u16 ax = w16((s16(f.x) >> 3) - s16(w16(s.camera.camera_col << 4)));
-        if (ax >= kViewWidth) continue;
+        if (ax >= kViewWidth) {
+            record_margin_dot(g, s16(ax), ay, colour, DotKind::Firefly);
+            continue;
+        }
         record_dot(g, ax, ay, colour, DotKind::Firefly);
     }
 }

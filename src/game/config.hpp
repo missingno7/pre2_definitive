@@ -34,6 +34,16 @@ struct GameConfig {
     // SoundEnabledFlag (cs:0002, default FFh; /M = 0): no sound device, music or effects.
     bool sound = true;
 
+    // ---- presentation records (no effect on the simulation) ----
+
+    // Widescreen margin sources appended to the Scene after the regular sprites
+    // (docs/WIDESCREEN.md). Nothing in the simulation reads them; the 320-column picture never
+    // shows them. None: no margin records. SleepingTerrain: the reconstruction's allowlist
+    // (pre2_recon native/enh_margin.c), kept to measure against. All: every class
+    // docs/WIDESCREEN.md admits.
+    enum class MarginSources : u8 { None, SleepingTerrain, All };
+    MarginSources margin_sources = MarginSources::All;
+
     // ---- deviations (off by default; excluded from lockstep comparison) ----
 
     // Proximity-trap fill bug fix (unresolved.md D1 "optional enhanced mode"): leave the cells a

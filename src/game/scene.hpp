@@ -63,6 +63,8 @@ inline constexpr int kViewWidth = 320;        // the simulation's play field (sp
 inline constexpr int kViewHeight = 176;
 inline constexpr int kHudTop = 176;           // screen row of HUD strip row 0
 inline constexpr int kHudHeight = 24;         // rows 176..199 (the art covers 23; row 23 is only cleared/copied)
+inline constexpr int kMaxSceneWidth = 2048;   // the widest presentation (render kMaxPresentWidth)
+inline constexpr int kMarginReach = kMaxSceneWidth - kViewWidth;   // margin sources recorded this far beside the window
 inline constexpr int kPaintColumns = 20;      // the tile window the original keeps drawn
 inline constexpr int kPaintRows = 12;
 
@@ -76,6 +78,25 @@ inline constexpr std::size_t kMaxIrisSprites = 2;         // RunIrisClose emptie
 
 inline constexpr unsigned kSpriteIdSlotBits = 11;
 constexpr u32 sprite_id(u32 generation, u32 slot) { return (generation << kSpriteIdSlotBits) | slot; }
+
+// World objects of the level file that a sprite shows (SceneSprite::object): the authored record
+// behind a render slot, so that a widescreen margin representation and the regular sprite that
+// takes over from it can be matched (docs/WIDESCREEN.md). 0 = no authored record (the player,
+// weapons, particles, pop-ups, boss parts). Within one image at most one sprite carries a key.
+enum class WorldObjectKind : u32 { None = 0, EffectSource = 1, Terrain = 2, Entity = 3 };
+inline constexpr unsigned kWorldObjectKindShift = 24;
+constexpr u32 world_object(WorldObjectKind kind, u32 index) {
+    return (static_cast<u32>(kind) << kWorldObjectKindShift) | index;
+}
+constexpr WorldObjectKind world_object_kind(u32 key) { return static_cast<WorldObjectKind>(key >> kWorldObjectKindShift); }
+constexpr u32 world_object_index(u32 key) { return key & ((1u << kWorldObjectKindShift) - 1u); }
+
+// A margin sprite that shows an authored record not held by any render slot (effect source,
+// terrain entity, entity record: present_sprites.cpp) has slot kMarginSlotBase + ordinal and id
+// kMarginIdBit | ordinal, gen = level_epoch. A margin sprite of a render slot keeps the slot's
+// own slot, id and gen.
+inline constexpr u16 kMarginSlotBase = 0xF000;
+inline constexpr u32 kMarginIdBit = 0x80000000u;
 
 // A fixed-capacity list (no allocation in the simulation; copies are plain memory copies).
 template <class T, std::size_t N>
@@ -146,6 +167,7 @@ struct SceneSprite {
     SpritePass pass = SpritePass::Normal;
     bool screen_space = false;   // frame 309 (boss gauge): placed without the camera
     bool margin_only = false;    // widescreen margin source: drawn behind, only outside the 320x176 window
+    u32 object = 0;         // world_object() of the authored record shown, 0 = none
     i16 world_x = 0;        // record +0 / +2 (anchor; Y is the bottom anchor)
     i16 world_y = 0;
     i16 screen_x = 0;       // left column and top row as the pass placed them (SpriteScreenX,
@@ -162,6 +184,9 @@ struct SceneDot {
     DotKind kind = DotKind::Particle;
     u16 before_sprite = 0;  // number of sprites recorded when it was plotted: it is drawn before
                             // that sprite; == sprite count: after the foreground tiles
+    bool margin_only = false;   // widescreen margin point: a record the routine did not plot
+                                // because it lies outside the 320x176 window (x, y relative to
+                                // that window); drawn only outside it, after the foreground
 };
 
 // One DrawForegroundTile call that passed its in-image gate.

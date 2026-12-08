@@ -18,13 +18,27 @@ void interpolate(const Scene& a, const Scene& b, double alpha, Pose& out) {
     out.y = a.game.camera_y + (b.game.camera_y - a.game.camera_y) * alpha;
     for (const SceneSprite& s : b.game.sprites) {
         if (s.screen_space) continue;
+        const SceneSprite* from = nullptr;
         for (const SceneSprite& old : a.game.sprites) {
             if (old.id != s.id || old.gen != s.gen || old.screen_space) continue;
-            const double dx = s.world_x - old.world_x, dy = s.world_y - old.world_y;
-            if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= kTeleportDistance * kTeleportDistance)
-                out.positions.push_back(SpritePosition{s.id, old.world_x + dx * alpha, old.world_y + dy * alpha});
+            from = &old;
             break;
         }
+        // A widescreen margin handoff (docs/WIDESCREEN.md): the same authored record shown by a
+        // margin record sprite and by a render slot, in either order, except a child replaced by
+        // its entity's record (the child is gone; the record is a new appearance at its point).
+        if (!from && s.object) {
+            for (const SceneSprite& old : a.game.sprites) {
+                if (old.object != s.object || old.screen_space) continue;
+                const bool record_to_any = old.slot >= kMarginSlotBase;
+                if (record_to_any || world_object_kind(s.object) != WorldObjectKind::Entity) from = &old;
+                break;
+            }
+        }
+        if (!from) continue;
+        const double dx = s.world_x - from->world_x, dy = s.world_y - from->world_y;
+        if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= kTeleportDistance * kTeleportDistance)
+            out.positions.push_back(SpritePosition{s.id, from->world_x + dx * alpha, from->world_y + dy * alpha});
     }
 }
 

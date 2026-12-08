@@ -370,6 +370,8 @@ void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, int w
     for (const SceneDot& d : g.dots) {
         if (d.before_sprite != before) continue;
         const int x = d.x + dx, y = d.y + dy;
+        // A margin point never lands in the simulation's window.
+        if (d.margin_only && d.x >= 0 && d.x < kViewWidth && d.y >= 0 && d.y < kViewHeight) continue;
         if (x >= 0 && x < w && y >= 0 && y < h) im.at(x, y) = static_cast<u8>(im.at(x, y) | d.or_colour);
     }
 }
