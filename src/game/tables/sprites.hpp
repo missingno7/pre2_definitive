@@ -111,5 +111,12 @@ inline constexpr u16 kMapMarkerFrame = 457;  // MapMarkerFrameSize (ds:7522) is 
 inline constexpr u8 kFrameWidthAtIndex1FFF = 0x20;
 inline constexpr u8 kFrameHeightAtIndex1FFF = 0x45;
 inline constexpr u16 kFrameHotXAtIndex1FFFFontSheetOffset = 0x0368;  // byte offset in decoded ALLFONTS.SQZ
+inline constexpr u16 kFrameHotYAtIndex1FFFFontSheetOffset = 0x0369;  // FrameHotY, the next byte (untransformed)
+// quirk: frame 1938h (Level5PartAPoses row FEh, slot 107, frame word 3938h with the drawn bit
+// cleared; bosses.md 3.3). The sprite pass reads its hot_x at ds:A79A = the dy byte of
+// BossJointTable record 28. The slot stands at X 3534h, right of every view, so its width, height
+// and hot_y are never read.
+inline constexpr u16 kFramePoseRowFESlot107 = 0x1938;
+inline constexpr u8 kFrameHotXAtIndex1938 = 0xEC;
 
 }  // namespace pre2::tables

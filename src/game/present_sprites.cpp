@@ -39,7 +39,13 @@ struct Metrics {
 //     height (8BEAh, inside the entity list) only matter for a slot that is not culled by the
 //     X test; the pose row places the slot at X 2D2Dh or 452Dh, always culled, so a draw that
 //     would need them traps instead of guessing.
-Metrics frame_metrics(const GameState& s, u16 f) {
+//   1938h (level 5, PartAPose FEh -> frame 3938h at X 3534h): FrameHotX at A79Ah, a constant of
+//     BossJointTable; culled by the X test like 0D2Dh.
+//   1FFFh (level 5: a hit while the target's second part is hidden flips bit 4000h of its free
+//     frame word FFFFh for one pass, UpdateLevel5Sequence loc_7001): width and height at B18Eh
+//     (the " EXPERT " text), hot_x and hot_y at B528h, bytes 368h/369h of the decoded font file.
+Metrics frame_metrics(const Sim& g, u16 f) {
+    const GameState& s = g.st;
     Metrics m;
     if (f < kFrameTableSize) {
         const tables::FrameMetrics& t = tables::kFrameMetrics[f];
@@ -60,6 +66,21 @@ Metrics frame_metrics(const GameState& s, u16 f) {
     if (f == kFramePoseRowFF) {
         m.hot_x = hi8(s.live.effect_sources[14].frame);
         m.size_known = false;
+        return m;
+    }
+    if (f == tables::kFramePoseRowFESlot107) {
+        m.hot_x = tables::kFrameHotXAtIndex1938;
+        m.size_known = false;
+        return m;
+    }
+    if (f == kFrameNumberMask) {
+        const auto& raw = g.game_assets().font.raw;
+        if (raw.size() <= tables::kFrameHotYAtIndex1FFFFontSheetOffset)
+            unreachable_quirk("DrawSpriteObjects: ALLFONTS.SQZ shorter than the frame-1FFFh hot spot read");
+        m.width = tables::kFrameWidthAtIndex1FFF;
+        m.height = tables::kFrameHeightAtIndex1FFF;
+        m.hot_x = raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset];
+        m.hot_y = raw[tables::kFrameHotYAtIndex1FFFFontSheetOffset];
         return m;
     }
     unreachable_quirk("DrawSpriteObjects: frame number past the sprite tables");
@@ -84,7 +105,7 @@ void draw_object(Sim& g, unsigned slot) {
     // bx = (fw << 1) & 7FFFh: the frame number with bit 13 (just cleared) included.
     const u16 f = static_cast<u16>(fw & 0x3FFF);
 
-    const Metrics m = frame_metrics(s, f);
+    const Metrics m = frame_metrics(g, f);
     u8 hx = m.hot_x;
     if (mirror) {
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: mirrored frame with unknown width");
@@ -103,7 +124,7 @@ void draw_object(Sim& g, unsigned slot) {
         ax = w16(ax - w16(s.camera.camera_col << 4));
         screen_x = ax;
         if (s16(ax) >= 0x140) return;
-        if (!m.size_known) unreachable_quirk("DrawSpriteObjects: frame 0D2Dh inside the view");
+        if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
         const u16 cx = w16(ax + m.width);
         if (cx & 0x8000) return;
         ax = w16(sx8(m.hot_y) + h.y + s.per_life.shake_rows);

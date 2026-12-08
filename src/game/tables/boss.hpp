@@ -139,6 +139,12 @@ inline constexpr std::array<Level5Pose, 3> kLevel5PartCFrames = {{
 // pose (bosses.md 3.3).
 inline constexpr std::array<Level5Pose, 2> kLevel5PartAPoseRowFF = {{{0x452D, 0x2D2D, 0x2D2D}, {0x2D2D, 0x2D2D, 0x2D2D}}};
 
+// (ds:B06D, 2 x Level5Pose): quirk: Level5PartAPoses row FEh. A second phase-2 hit on the frame the
+// pose becomes FFh (the parts are still placed from row 0 on that frame) takes it to FEh six frames
+// later (FEh * 0Ch = 0BE8h), again in the CodeScanCharTable text. Both rows stand off the map,
+// where no weapon reaches the target, so FEh is the lowest pose.
+inline constexpr std::array<Level5Pose, 2> kLevel5PartAPoseRowFE = {{{0x3534, 0x3736, 0x3938}, {0x2D30, 0x2D2D, 0x412D}}};
+
 // Level-9 schedule entry {script, repeat count} (4 bytes).
 struct Level9ScheduleEntry {
     Level9ScriptRef script;  // script to run; kLevel9ScheduleWrap marks the wrap entry

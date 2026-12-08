@@ -751,6 +751,19 @@ def b_frame_metrics(g, spec):
     L.append('inline constexpr u8 kFrameWidthAtIndex1FFF = 0x%02X;' % qw)
     L.append('inline constexpr u8 kFrameHeightAtIndex1FFF = 0x%02X;' % qh)
     L.append('inline constexpr u16 kFrameHotXAtIndex1FFFFontSheetOffset = 0x%04X;  // byte offset in decoded ALLFONTS.SQZ' % (hx_at - 0xB1C0))
+    L.append('inline constexpr u16 kFrameHotYAtIndex1FFFFontSheetOffset = 0x%04X;  // FrameHotY, the next byte (untransformed)' % (hx_at + 1 - 0xB1C0))
+    # Frame 1938h: the frame word 3938h of Level5PartAPoses row FEh with the drawn bit cleared.
+    f2 = 0x1938
+    jt, jt_end = rc.sym['DS']['BossJointTable'], rc.sym['DS']['BossJointTable'] + 46 * 6
+    hx2 = h0 + 2 * f2
+    need(jt <= hx2 < jt_end and (hx2 - jt) % 6 == 5, 'frame 1938h hot_x is not a BossJointTable dy byte')
+    L += comment_block(
+        'quirk: frame 1938h (Level5PartAPoses row FEh, slot 107, frame word 3938h with the drawn bit cleared; '
+        'bosses.md 3.3). The sprite pass reads its hot_x at ds:%04X = the dy byte of BossJointTable record %d. '
+        'The slot stands at X 3534h, right of every view, so its width, height and hot_y are never read.'
+        % (hx2, (hx2 - jt) // 6))
+    L.append('inline constexpr u16 kFramePoseRowFESlot107 = 0x%04X;' % f2)
+    L.append('inline constexpr u8 kFrameHotXAtIndex1938 = 0x%02X;' % rc.db(hx2))
     g.emit('sprites', '\n'.join(L))
     labels = ['FrameWidths', 'FrameHeights', 'FrameHotX', 'FrameHotY', 'MapMarkerFrameSize']
     g.cover(labels, 'kFrameMetrics')
@@ -796,24 +809,31 @@ def b_l5_row_ff(g, spec):
     rc = g.rc
     g.struct('Level5Pose')
     base = rc.sym['DS']['Level5PartAPoses']
-    off = (base + ((0xFF * 0x0C) & 0xFFFF)) & 0xFFFF
     cst = rc.sym['DS']['CodeScanCharTable']
-    need(cst <= off and off + 12 <= rc.sym['DS']['WorldMapPalette'], 'row FFh is not inside CodeScanCharTable')
-    recs = []
-    o = off
-    for _ in range(2):
-        r, o = fmt_record(rc, 'Level5Pose', o)
-        recs.append(r)
-    L = comment_block('(ds:%04X, 2 x Level5Pose): quirk: Level5PartAPoses row FFh. After a phase-2 hit at pose 0 '
-                      'Level5PartAPose becomes FFh and UpdateLevel5Sequence reads row FFh (8-bit mul: FFh * 0Ch = 0BF4h) '
-                      'from the CodeScanCharTable text: slots 107/106 move off the map until the next step wraps the pose '
-                      '(bosses.md 3.3).' % off)
-    L.append('inline constexpr std::array<Level5Pose, 2> kLevel5PartAPoseRowFF = {{%s}};' % ', '.join(recs))
-    g.emit('boss', '\n'.join(L))
-    g.row([], 'ds:%04X' % off, 12, 'kLevel5PartAPoseRowFF', 'std::array<Level5Pose, 2>', g.readers(spec),
-          'quirk read of row FFh (inside CodeScanCharTable)')
-    g.unlabeled.append(('ds:%04X' % off, 12, 'kLevel5PartAPoseRowFF', 'Level5PartAPoses row FFh (read past)'))
-    g.quirks.append(('kLevel5PartAPoseRowFF', 'Level5PartAPose = FFh reads 12 bytes at A485h + 0BF4h = B079h (CodeScanCharTable).', 'bosses.md 3.3'))
+    what = {0xFF: 'After a phase-2 hit at pose 0 Level5PartAPose becomes FFh and UpdateLevel5Sequence reads row FFh '
+                  '(8-bit mul: FFh * 0Ch = 0BF4h) from the CodeScanCharTable text: slots 107/106 move off the map '
+                  'until the next step wraps the pose (bosses.md 3.3).',
+            0xFE: 'A second phase-2 hit on the frame the pose becomes FFh (the parts are still placed from row 0 on '
+                  'that frame) takes it to FEh six frames later (FEh * 0Ch = 0BE8h), again in the CodeScanCharTable '
+                  'text. Both rows stand off the map, where no weapon reaches the target, so FEh is the lowest pose.'}
+    for pose in (0xFF, 0xFE):
+        off = (base + ((pose * 0x0C) & 0xFFFF)) & 0xFFFF
+        need(cst <= off and off + 12 <= rc.sym['DS']['WorldMapPalette'], 'row %02Xh is not inside CodeScanCharTable' % pose)
+        recs = []
+        o = off
+        for _ in range(2):
+            r, o = fmt_record(rc, 'Level5Pose', o)
+            recs.append(r)
+        for k in range(2):
+            need(rc.dw(off + 6 * k) >= 0x2000, 'row %02Xh slot X is inside a map' % pose)
+        name = 'kLevel5PartAPoseRow%02X' % pose
+        L = comment_block('(ds:%04X, 2 x Level5Pose): quirk: Level5PartAPoses row %02Xh. %s' % (off, pose, what[pose]))
+        L.append('inline constexpr std::array<Level5Pose, 2> %s = {{%s}};' % (name, ', '.join(recs)))
+        g.emit('boss', '\n'.join(L))
+        g.row([], 'ds:%04X' % off, 12, name, 'std::array<Level5Pose, 2>', g.readers(spec),
+              'quirk read of row %02Xh (inside CodeScanCharTable)' % pose)
+        g.unlabeled.append(('ds:%04X' % off, 12, name, 'Level5PartAPoses row %02Xh (read past)' % pose))
+        g.quirks.append((name, 'Level5PartAPose = %02Xh reads 12 bytes at ds:%04X (CodeScanCharTable).' % (pose, off), 'bosses.md 3.3'))
 
 
 def b_l9_schedule(g, spec):

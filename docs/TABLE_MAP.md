@@ -66,6 +66,7 @@ Other pointer conversions:
 | Level5PartBPoses | ds:A4B5 | 48 | `kLevel5PartBPoses` | `std::array<std::array<Level5Pose, 2>, 4>` | UpdateLevel5Sequence |  |
 | Level5PartCFrames | ds:A4E5 | 18 | `kLevel5PartCFrames` | `std::array<Level5Pose, 3>` | UpdateLevel5Sequence |  |
 | (no label) | ds:B079 | 12 | `kLevel5PartAPoseRowFF` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FFh (inside CodeScanCharTable) |
+| (no label) | ds:B06D | 12 | `kLevel5PartAPoseRowFE` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FEh (inside CodeScanCharTable) |
 | Level9Schedule | ds:A4F9 | 28 | `kLevel9Schedule` | `std::array<Level9ScheduleEntry, 7>` | RunLevel9Script | script pointers -> Level9ScriptRef; wrap word FFE8h -> -6 entries |
 | Level9Scripts | ds:A51B..A570 | 86 | `kLevel9Scripts` | `std::array<u8, 86> (heap, Level9ScriptRef)` | RunLevel9Script |  |
 | BonusPointTable | ds:A353 | 34 | `kBonusPointTable` | `std::array<u16, 17>` | ItemTallyPath, SpawnDebrisElement |  |
@@ -128,6 +129,7 @@ Other pointer conversions:
 | ds:79E0 | 12 | `kIdleGlanceWindows` | idle key windows (literal address in UpdatePlayerStateIdle) |
 | ds:7B29 | 84 | `kAltPoseTable` | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
 | ds:B079 | 12 | `kLevel5PartAPoseRowFF` | Level5PartAPoses row FFh (read past) |
+| ds:B06D | 12 | `kLevel5PartAPoseRowFE` | Level5PartAPoses row FEh (read past) |
 | ds:2D60..2D89 | 42 | `kWindScripts` | unlabeled: follows LevelScriptTable (ds:2D60..2D89); 2D62h is an unused copy of the level-15 script |
 | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | file name templates LEVEL?.SQZ / BACK?.SQZ |
 | ds:28B0 | 17 | `kPictureAttributePaletteRegs` | unlabeled: the 17 bytes after the PictureSegment word |
@@ -181,7 +183,8 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 | `kIdleGlanceWindows` | UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator. | timing.md 7; player.md 3 |
 | `kVScrollStepReadWindow` | UpdateVerticalCamera indexes the step table by the unbounded distance: index >= 132 reads the next table, then JumpArcVelTable, ProjectileKindHandlers and WeaponOverlayRows. Emitted as one explicit window of the 594 constant bytes up to PlayerWeaponType. | camera.md 3.5; unresolved.md R7 |
 | `kFrameWidthAtIndex1FFF, kFrameHeightAtIndex1FFF` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
-| `kLevel5PartAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at A485h + 0BF4h = B079h (CodeScanCharTable). | bosses.md 3.3 |
+| `kLevel5PartAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
+| `kLevel5PartAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
 | `kBonusItemClass[0x70]` | the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0]. | items-and-scoring.md; MODULE1 comment at StompPopupFrames |
 | `kWarpReverseScan` | reverse warp lookup scans WarpLevelTable without a bound; emitted as the resulting index per level 0Ah..0Fh (0Dh found in LevelMusicSlot, 0Fh at CurrentLevel itself). | level-progression.md; unresolved.md R11 |
 | `kAltStateHandlers[8]` | alt-mode state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |

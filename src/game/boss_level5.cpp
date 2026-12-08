@@ -38,9 +38,12 @@ void place_part(Sim& g, unsigned slot, const tables::Level5Pose& pose) {
 
 // Part A pose row (Level5PartAPoses + 0Ch * pose, 8-bit mul).
 const std::array<tables::Level5Pose, 2>& part_a_row(u8 pose) {
-    // quirk: row FFh after a phase-2 hit at pose 0 reads the scan-code text (bosses.md 3.3).
+    // quirk: row FFh after a phase-2 hit at pose 0 reads the scan-code text (bosses.md 3.3); a
+    // second hit on the frame the pose becomes FFh takes it to FEh. Both rows place the parts off
+    // the map, out of reach of any weapon, so the pose cannot go lower.
     if (pose == 0xFF) return tables::kLevel5PartAPoseRowFF;
-    if (pose >= tables::kLevel5PartAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3 and FFh");
+    if (pose == 0xFE) return tables::kLevel5PartAPoseRowFE;
+    if (pose >= tables::kLevel5PartAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
     return tables::kLevel5PartAPoses[pose];
 }
 
