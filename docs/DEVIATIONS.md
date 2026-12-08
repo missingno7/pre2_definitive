@@ -86,6 +86,26 @@ and both modes, only the second level in expert mode has that many: eight around
 y 274..776. Every other level and mode has at most six. Whether a player can actually bring
 seven of those eight to life at once was not established.
 
+### Display with FineScroll of 16 or more
+
+When ScrollViewUp is given a step from the bytes before VScrollStepTable (see "Stops"),
+FineScroll can leave 0..15 (F8h, E8h, ... in the level 8 expert boss fight). The original then
+sets the CRTC start FineScroll rows into the page and shows video memory outside the drawn page
+(camera.md 4.3). The scene renderer here draws only the page, so those frames differ in the rows
+that the original takes from outside it. The game state is the same (VERIFICATION.md, "boss08").
+
+### Map reads past the backdrop
+
+The level segment past the backdrop (offset MapRows * 256 + 32000 onwards) holds what the
+decoder's work area and earlier loads left there. This program keeps zeros there
+(`fill_level_segment`, `game/level_load.cpp`). A map-cell read at a row above the map top wraps
+the 16-bit offset to the end of the segment and reads those bytes. The player cannot get there,
+but a particle thrown far enough up can: in the level 9 random-input soak
+(`run_all.py --soak 3000 --seed 1`) a pool particle at y FFEFh makes its side probe at cell
+FD10h, gets a different tile class from the original and moves differently (VERIFICATION.md,
+"Soak"). Visible difference: the path of a particle above the top of the screen. That part of
+the original depends on what was in memory before the level loaded.
+
 ## Timing
 
 - File loads take no game time. The original blocks in DOS while the timer interrupt keeps
@@ -106,9 +126,12 @@ cases of the level 5 fight, which are now reproduced exactly (pose row FEh, and 
 on a free frame word with its flash bit flipped). The reviews read the code against the level
 data; they are not proofs.
 
-One stop is known to be reachable by an edit of the state but not by play as far as was
-checked: moving the player a long way in one step makes UpdateVerticalCamera's step index leave
-the range the original reads (unresolved.md R7).
+UpdateVerticalCamera's step index (unresolved.md R7) is modelled in both directions. A negative
+distance, which the level 8 boss fight produces in expert mode, wraps the 16-bit offset to the
+bytes before VScrollStepTable: VScrollDirtyStepPtr, a zero word and the sprite hot-spot table.
+These are reproduced (`vscroll_step`, `game/camera.cpp`). A forward index past the constant
+bytes after the table would read game state. That case still stops the program. It is known to
+be reachable only by an edit of the state (moving the player a long way in one step).
 
 ## Options that change behaviour (off by default)
 

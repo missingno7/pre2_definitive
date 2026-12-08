@@ -1,0 +1,15 @@
+# The level-2 boss defeated (bosses.md 2.9): as boss02, with BossEnergy poked to 1 at the head of
+# tick 61, whose hit (attack power 14h) makes it negative: state 6, the defeat, then 500 ticks
+# of play past the arena.
+name boss02_defeat
+start code 2 beginner
+max-ticks 600
+max-segments 2
+poke 0 1 Lives=09
+poke 0 1 CheckpointX=0D40
+poke 0 1 CheckpointY=02C0
+poke 0 61 BossEnergy=0001
+hold 0 2 f1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

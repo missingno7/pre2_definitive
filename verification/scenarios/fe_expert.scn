@@ -1,0 +1,13 @@
+# Front end by keys into an expert game (docs/VERIFICATION.md "Front end"): as fe_beginner, with
+# Right tapped on the MODE screen (ExpertFlag toggles to EXPERT) before Enter.
+name fe_expert
+start keys
+timing fast
+key 13000 sc:02
+key 14000 right
+key 15000 enter
+max-ticks 200
+max-segments 1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

@@ -1,0 +1,8 @@
+# The attract demo by the front end's own timeout (docs/VERIFICATION.md "Front end"): no keys; the
+# menu's idle timeout (10Eh slow ticks) starts the attract scene and the demo (KEYB.SQZ log; needs a
+# year before 1996); traced until the demo ends at the front end. As attract, with timing fast so
+# that the picture sequences of both sides can be compared (loads take no time on either side).
+name fe_attract
+start keys
+timing fast
+max-ticks 3000

@@ -60,12 +60,21 @@ struct Options {
     bool no_input = false;
     bool from_start = false;
     double seconds = 0;
+    bool frames = false;            // F lines (TRACE.md "Frame and PCM lines")
+    std::string frame_dir;          // PPM of the F frames (--frame-ppm-dir), as pre2-ref-trace --ppm-dir
+    std::string frame_ticks;        // SEG:TICK,... or all
+    bool pictures = false;          // V lines: the sequence of distinct pictures (--pictures)
+    std::string picture_dir;        // PPM of every V picture (--picture-ppm-dir)
+    bool pcm_hash = false;          // A lines (--pcm-hash), as pre2-ref-trace --pcm-hash
+    std::string pcm_file;           // every PCM block from boot, raw (--pcm), as pre2-ref-trace --pcm
 };
 
 [[noreturn]] void usage() {
     std::fprintf(stderr,
                  "usage: pre2-headless --data DIR --scenario X.scn --trace OUT [--trace-level brief|full]\n"
                  "                     [--full-from S:T] [--ref REF.trace] [--ppm-dir D --ppm-every K]\n"
+                 "                     [--frames] [--frame-ppm-dir D [--frame-ppm-ticks S:T,...|all]]\n"
+                 "                     [--pictures] [--picture-ppm-dir D] [--pcm-hash] [--pcm FILE]\n"
                  "       pre2-headless --data DIR --level N [--expert] --ticks T [--no-input] --ppm-dir D --ppm-every K\n"
                  "       pre2-headless --data DIR --from-start --seconds S --ppm-dir D --ppm-every K\n");
     std::exit(2);
@@ -99,14 +108,21 @@ std::map<std::pair<int, int>, u16> read_pins(const std::string& path) {
 struct AssistPin {
     std::vector<u8> codes;
 };
-std::map<std::string, AssistPin> read_assist_pins(const std::string& path) {
+// records: the number of the reference's T/N/P records, when the reference runs the ending
+// (else 0). The ending's button waits run inside the last tick, after its P record, and the
+// tracer writes that tick's T record only at the stop: once the native side has written all but
+// that record there is nothing left to pin from, and the native assist runs on its own clock.
+std::map<std::string, AssistPin> read_assist_pins(const std::string& path, std::size_t& records) {
     std::map<std::string, AssistPin> pins;
     std::ifstream f(path);
     if (!f) throw std::runtime_error("cannot read " + path);
     std::string line, prev_id;
     unsigned prev_code = 0;
+    records = 0;
+    bool ending = false;
     bool pressed = false;
     while (std::getline(f, line)) {
+        if (line[0] == 'L' && line.find(" sequence kind=ending") != std::string::npos) ending = true;
         if (line.size() < 4 || (line[0] != 'T' && line[0] != 'N' && line[0] != 'P')) continue;
         std::istringstream in(line);
         std::string tag, key, section, keys;
@@ -131,7 +147,9 @@ std::map<std::string, AssistPin> read_assist_pins(const std::string& path) {
         }
         prev_id = id;
         prev_code = code;
+        ++records;
     }
+    if (!ending) records = 0;
     return pins;
 }
 
@@ -152,6 +170,9 @@ private:
     std::string tick_key() const { return std::to_string(seg_) + ":" + std::to_string(tick_); }
     const assets::LevelAssets* level_assets(unsigned level);
     void picture(const std::string& name);
+    void frame_line(const std::string& key);
+    void picture_lines();
+    void pcm_lines();
 
     // ---- driving ----
     void tap(Key k, std::int64_t now);
@@ -170,11 +191,16 @@ private:
     std::unique_ptr<TraceWriter> tw_;
     std::map<std::pair<int, int>, u16> pins_;
     std::map<std::string, AssistPin> assist_pins_;
+    std::size_t ref_records_ = 0;    // T/N/P records of the reference trace
+    std::size_t records_ = 0;        // T/N/P records written here
+    bool past_ref_records_ = false;  // all but the reference's last written: the assist is not pinned
     DsImage ds_;
     TraceInput in_;
     std::vector<AudioCommand> audio_;
 
     int seg_ = -1, tick_ = -1, total_ = 0;
+    std::FILE* pcm_out_ = nullptr;
+    std::uint64_t pcm_blocks_ = 0;
     bool pending_level_start_ = false, gameplay_started_ = false, in_tick_ = false, stopped_ = false;
     bool front_end_done_ = false;
     int ctx_ = 0;                       // 0 main tick, 1 cave, 2 UpdateLevelState
@@ -198,6 +224,8 @@ private:
     };
     std::vector<Pending> keys_;
     int pictures_ = 0;
+    u64 last_vhash_ = 1;
+    unsigned vcount_ = 0;
 };
 
 const assets::LevelAssets* Runner::level_assets(unsigned level) {
@@ -228,9 +256,11 @@ void Runner::record(char tag, const std::string& key, bool nested) {
         audio_.clear();
         return;
     }
-    if (auto it = assist_pins_.find(std::string(1, tag) + " " + key); it != assist_pins_.end()) {
+    const std::string id = std::string(1, tag) + " " + key;
+    if (auto it = assist_pins_.find(id); it != assist_pins_.end()) {
         for (u8 code : it->second.codes) game_->debug_keyboard_byte(code);
     }
+    if (ref_records_ != 0 && ++records_ + 1 >= ref_records_) past_ref_records_ = true;
     const GameState& s = game_->state();
     build_ds_image(s, level_assets(s.level.loaded_level), ds_);
     in_.ds = &ds_;
@@ -272,7 +302,7 @@ void Runner::tick_begin() {
     std::array<u8, 128> want{};
     if (!s.input_log.demo_playback) want = scenario_keys(sc_, seg_, tick_);
     for (int c = 2; c < 128; ++c)
-        if (!want[static_cast<std::size_t>(c)] && game_->state().input.key_down_table[static_cast<std::size_t>(c)])
+        if (!want[static_cast<std::size_t>(c)] && game_->state().input.key_down_table[static_cast<std::size_t>(c)] && scenario_manages(sc_, c))
             game_->debug_keyboard_byte(static_cast<u8>(c | 0x80));
     for (int c = 2; c < 128; ++c)
         if (want[static_cast<std::size_t>(c)] && !game_->state().input.key_down_table[static_cast<std::size_t>(c)])
@@ -368,6 +398,7 @@ void Runner::on_event(const FlowEvent& e) {
         last_nested_ = e.sequence;
         const std::string k = tick_key() + "/" + nested_kind_ + ":" + std::to_string(nested_n_++);
         record('N', k, true);
+        frame_line(k);
         if (opt_.ppm_every > 0 && (nested_n_ - 1) % opt_.ppm_every == 0) picture(k);
         break;
     }
@@ -388,6 +419,7 @@ void Runner::on_event(const FlowEvent& e) {
     case FlowEventKind::TickEnd:
         if (stopped_ || !in_tick_) break;
         record('T', tick_key(), false);
+        frame_line(tick_key());
         if (opt_.ppm_every > 0 && tick_ % opt_.ppm_every == 0) picture(tick_key());
         in_tick_ = false;
         ctx_ = 0;
@@ -429,11 +461,109 @@ void Runner::picture(const std::string& name) {
     ++pictures_;
 }
 
+// The F line of a tick end (TRACE.md "Frame and PCM lines"): the faithful picture of the scene
+// published last (the image on screen after PresentFrame and StepPaletteFade), hashed as the
+// tracer hashes its composed frame: FNV-1a 64 over the indices, then the 768 DAC bytes.
+void Runner::frame_line(const std::string& key) {
+    if (!opt_.frames || !out_) return;
+    const Scene& sc = game_->scene();
+    render::RenderAssets ra;
+    ra.game = &store_.assets();
+    ra.level = level_assets(sc.level < kLevelCount ? sc.level : 0);
+    ra.sprites = &sprites_;
+    render::IndexedFrame frame;
+    render::render_faithful(sc, ra, frame);
+    u64 h = fnv(frame.pixels.data(), frame.pixels.size(), kFnv0);
+    for (const assets::Rgb6& c : frame.palette) {
+        const u8 rgb[3] = {c.r, c.g, c.b};
+        h = fnv(rgb, 3, h);
+    }
+    std::fprintf(out_, "F %s frame w=%d h=%d blank=%d hash=%016llX\n", key.c_str(), frame.width, frame.height, frame.blank ? 1 : 0,
+                 static_cast<unsigned long long>(h));
+    if (opt_.frame_dir.empty()) return;
+    if (opt_.frame_ticks != "all" && ("," + opt_.frame_ticks + ",").find("," + key + ",") == std::string::npos) return;
+    std::string file = key;
+    for (char& c : file)
+        if (c == ':' || c == '/') c = '_';
+    const std::string path = opt_.frame_dir + "/" + sc_.name + "_" + file + ".ppm";
+    if (std::FILE* f = std::fopen(path.c_str(), "wb")) {
+        std::fprintf(f, "P6\n%d %d\n255\n", frame.width, frame.height);
+        for (u8 i : frame.pixels) {
+            const assets::Rgb6 c = frame.palette[i];
+            const u8 rgb[3] = {render::expand6(c.r), render::expand6(c.g), render::expand6(c.b)};
+            std::fwrite(rgb, 1, 3, f);
+        }
+        std::fclose(f);
+    }
+}
+
+// The picture sequence (TRACE.md "Picture sequence lines"): every publication of the program,
+// rendered faithfully and hashed as the visible RGB picture (blank: token 0); a V line when the
+// hash differs from the previous one. The tracer samples at each displayed CRT frame instead.
+void Runner::picture_lines() {
+    if (!opt_.pictures || !out_ || stopped_) return;
+    for (const ScenePublication& p : game_->take_scenes()) {
+        render::RenderAssets ra;
+        ra.game = &store_.assets();
+        ra.level = level_assets(p.scene.level < kLevelCount ? p.scene.level : 0);
+        ra.sprites = &sprites_;
+        render::IndexedFrame frame;
+        render::render_faithful(p.scene, ra, frame);
+        std::vector<u32> xrgb(frame.pixels.size());
+        render::to_xrgb(frame, xrgb);
+        u64 h = 0;
+        if (!frame.blank) {
+            h = kFnv0;
+            for (u32 c : xrgb) {
+                const u8 rgb[3] = {static_cast<u8>(c >> 16), static_cast<u8>(c >> 8), static_cast<u8>(c)};
+                h = fnv(rgb, 3, h);
+            }
+        }
+        if (h == last_vhash_) continue;
+        last_vhash_ = h;
+        const bool ring = p.scene.kind == SceneKind::Screen && p.scene.screen.kind == ScreenKind::Ring;
+        std::fprintf(out_, "V %d:%d pic n=%u hash=%016llX in=%d t=%.1f phase=-", seg_, tick_, vcount_++, static_cast<unsigned long long>(h),
+                     in_tick_ ? 1 : 0, static_cast<double>(p.at.to_ns()) / 1e6);
+        if (ring) {
+            // retrace-start loops (RunCallbackMapScreen) are marked: pictures.py --skip-ring
+            const RingScreen rs = p.scene.screen.ring.screen;
+            std::fprintf(out_, " start=%04X pel=%d ring=%s", p.scene.screen.ring.start, p.scene.screen.ring.pel,
+                         rs == RingScreen::WorldMap ? "map" : rs == RingScreen::ModeSelect ? "mode" : "code");
+        }
+        std::fprintf(out_, "\n");
+        if (!opt_.picture_dir.empty()) {
+            char name[64];
+            std::snprintf(name, sizeof name, "_v%05u.png", vcount_ - 1);
+            const std::string path = opt_.picture_dir + "/" + sc_.name + name;
+            if (frame.blank) std::fill(xrgb.begin(), xrgb.end(), 0xFF000000u);
+            write_png(path, frame.width, frame.height, xrgb);
+        }
+    }
+}
+
+// The faithful audio output (TRACE.md "Frame and PCM lines"): every block from boot to --pcm; an
+// A line per block once gameplay has started, numbered from boot as the tracer numbers them.
+void Runner::pcm_lines() {
+    if (!opt_.pcm_hash && !pcm_out_) return;
+    static const bool debug = std::getenv("PRE2_DEBUG_AUDIO") != nullptr;   // block times on stderr
+    for (const AudioBlock& b : game_->take_audio()) {
+        if (debug) std::fprintf(stderr, "blk t=%.3f n=%llu\n", static_cast<double>(b.start.to_ns()) / 1e6,
+                                static_cast<unsigned long long>(pcm_blocks_));
+        if (stopped_) break;
+        if (pcm_out_) std::fwrite(b.pcm.data(), 1, b.pcm.size(), pcm_out_);
+        if (opt_.pcm_hash && gameplay_started_ && out_)
+            std::fprintf(out_, "A %d:%d pcm blk=%llu n=%zu hash=%016llX\n", seg_, tick_, static_cast<unsigned long long>(pcm_blocks_),
+                         b.pcm.size(), static_cast<unsigned long long>(fnv(b.pcm.data(), b.pcm.size(), kFnv0)));
+        ++pcm_blocks_;
+    }
+}
+
 // The tracer's machine charges every file load 30 ms per open and 10 us per byte read (native
 // machine.c load_time), which the native engine does not model; the assist service runs on that
 // clock. The disk loads after the front end: ActivateResourceSlot (SONG_BEGIN) and the game-over
 // picture.
 void Runner::add_load(int slot) {
+    if (sc_.timing_fast) return;   // timing fast: the tracer's loads take no time
     std::error_code ec;
     const auto bytes = std::filesystem::file_size(std::filesystem::path(opt_.data) / assets::resource_slot_file(slot), ec);
     if (ec) return;
@@ -443,7 +573,7 @@ void Runner::add_load(int slot) {
 
 bool Runner::assist_due(std::int64_t ref_now) const {
     const GameState& s = game_->state();
-    return opt_.ref.empty() && front_end_done_ && sc_.start != StartKind::Demo && !s.input_log.demo_playback &&
+    return (opt_.ref.empty() || past_ref_records_) && front_end_done_ && sc_.start != StartKind::Demo && !s.input_log.demo_playback &&
            s.flow.program != ProgramPhase::WorldMap && last_tick_ns_ >= 0 && ref_now - last_tick_ns_ >= 3000 * kMs &&
            ref_now - last_assist_ns_ >= 1200 * kMs;
 }
@@ -517,22 +647,32 @@ int Runner::run() {
         if (opt_.full_seg >= 0) std::fprintf(out_, "%d:%d\n", opt_.full_seg, opt_.full_tick);
         else std::fprintf(out_, "-\n");
     }
+    if (!opt_.pcm_file.empty()) {
+        pcm_out_ = std::fopen(opt_.pcm_file.c_str(), "wb");
+        if (!pcm_out_) throw std::runtime_error("cannot write " + opt_.pcm_file);
+    }
     if (!opt_.ref.empty()) {
         pins_ = read_pins(opt_.ref);
-        assist_pins_ = read_assist_pins(opt_.ref);
+        // start keys: the tracer runs no assist; every key is the scenario's.
+        if (sc_.start != StartKind::Keys) assist_pins_ = read_assist_pins(opt_.ref, ref_records_);
     }
 
     GameConfig cfg;
     cfg.clock_year = static_cast<u16>(sc_.year);
     Game::Options go;
-    if (sc_.start != StartKind::Demo && !opt_.from_start) {
+    if (sc_.start != StartKind::Demo && sc_.start != StartKind::Keys && !opt_.from_start) {
         Game::DirectStart ds;
         ds.level = static_cast<u8>(sc_.start == StartKind::New ? 0 : sc_.level);
         ds.expert = sc_.expert != 0;
         go.direct_start = ds;
     }
     go.observer = [this](const FlowEvent& e, const Game&) { on_event(e); };
+    go.collect_scenes = opt_.pictures;
+    for (const TimedKey& k : sc_.timed) keys_.push_back({k.at_ms * kMs, static_cast<Key>(k.code), k.down});
     go.audio_observer = [this](const AudioCommand& c) {
+        if (std::getenv("PRE2_DEBUG_AUDIO") && game_)
+            std::fprintf(stderr, "cmd t=%.3f kind=%d id=%d\n", static_cast<double>(game_->now().to_ns()) / 1e6, static_cast<int>(c.kind),
+                         static_cast<int>(c.id));
         if (c.kind == AudioCommandKind::SongBegin && front_end_done_) add_load(c.id);
         if (!stopped_) audio_.push_back(c);
     };
@@ -563,16 +703,20 @@ int Runner::run() {
                 next_picture = now + static_cast<std::int64_t>(opt_.ppm_every) * 41 * kMs;
             }
             game_->advance(step);
+            picture_lines();
+            pcm_lines();
         }
     } catch (const UnreachableQuirk& q) {
         std::fprintf(stderr, "%s: TRAP at %d:%d: %s\n", sc_.name.c_str(), seg_, tick_, q.what());
         if (!stopped_) marker("end reason=trap ticks=%d", total_);
         stopped_ = true;
         if (out_) std::fclose(out_);
+        if (pcm_out_) std::fclose(pcm_out_);
         return 3;
     }
     if (!stopped_ && reason) marker("end reason=%s ticks=%d", reason, total_);
     if (out_) std::fclose(out_);
+    if (pcm_out_) std::fclose(pcm_out_);
     std::fprintf(stderr, "%s: %d ticks in %d segments, %.2f s logical%s\n", sc_.name.c_str(), total_, seg_ + 1,
                  game_ ? game_->now().seconds() : 0.0, pictures_ ? (", " + std::to_string(pictures_) + " pictures").c_str() : "");
     return 0;
@@ -606,6 +750,18 @@ int main(int argc, char** argv) {
         else if (a == "--no-input") o.no_input = true;
         else if (a == "--from-start") o.from_start = true;
         else if (a == "--seconds") o.seconds = std::atof(take().c_str());
+        else if (a == "--frames") o.frames = true;
+        else if (a == "--frame-ppm-dir") {
+            o.frame_dir = take();
+            o.frames = true;
+        } else if (a == "--frame-ppm-ticks") o.frame_ticks = take();
+        else if (a == "--pictures") o.pictures = true;
+        else if (a == "--pcm-hash") o.pcm_hash = true;
+        else if (a == "--pcm") o.pcm_file = take();
+        else if (a == "--picture-ppm-dir") {
+            o.picture_dir = take();
+            o.pictures = true;
+        }
         else usage();
     }
     if (o.data.empty()) {

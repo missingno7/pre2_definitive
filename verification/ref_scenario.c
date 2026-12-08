@@ -85,7 +85,8 @@ int ref_scenario_load(RefScenario *s, const char *path)
             else if (!strcmp(tok[1], "code")) { s->start = START_CODE; want = 4; }
             else if (!strcmp(tok[1], "poke")) { s->start = START_POKE; want = 4; }
             else if (!strcmp(tok[1], "demo")) { s->start = START_DEMO; want = 2; }
-            else { fclose(f); return fail(path, ln, "start new|code|poke|demo"); }
+            else if (!strcmp(tok[1], "keys")) { s->start = START_KEYS; want = 2; }
+            else { fclose(f); return fail(path, ln, "start new|code|poke|demo|keys"); }
             if (n != want) { fclose(f); return fail(path, ln, "wrong number of start arguments"); }
             if (want == 4) s->level = (int)strtol(tok[2], 0, 0);
             if (want >= 3) {
@@ -103,6 +104,19 @@ int ref_scenario_load(RefScenario *s, const char *path)
         else if (!strcmp(tok[0], "max-seconds") && n == 2) s->max_seconds = atof(tok[1]);
         else if (!strcmp(tok[0], "pause-ms") && n == 2) s->pause_ms = (uint32_t)atoi(tok[1]);
         else if (!strcmp(tok[0], "stop-at-frontend") && n == 2) s->stop_at_frontend = !strcmp(tok[1], "yes");
+        else if (!strcmp(tok[0], "timing") && n == 2) s->timing_fast = !strcmp(tok[1], "fast");
+        else if (!strcmp(tok[0], "key") && (n == 3 || n == 4)) {
+            /* key MS NAME [tap|down|up]: tap = make at MS, break 100 ms later */
+            int c = ref_key_code(tok[2]);
+            if (c < 0) { fclose(f); return fail(path, ln, "unknown key"); }
+            const char *how = n == 4 ? tok[3] : "tap";
+            uint64_t at = (uint64_t)strtoull(tok[1], 0, 10);
+            int down = !strcmp(how, "down"), up = !strcmp(how, "up"), tap = !strcmp(how, "tap");
+            if (!down && !up && !tap) { fclose(f); return fail(path, ln, "key MS NAME [tap|down|up]"); }
+            if (s->ntimed + 2 > REF_MAX_TIMED) { fclose(f); return fail(path, ln, "too many key events"); }
+            if (down || tap) s->timed[s->ntimed++] = (RefTimedKey){ at, (uint8_t)c, 1 };
+            if (up || tap) s->timed[s->ntimed++] = (RefTimedKey){ tap ? at + 100 : at, (uint8_t)c, 0 };
+        }
         else if (!strcmp(tok[0], "hold") && n >= 4) {
             if (s->nholds >= REF_MAX_RULES) { fclose(f); return fail(path, ln, "too many hold rules"); }
             RefHold *h = &s->holds[s->nholds++];
@@ -154,4 +168,13 @@ void ref_scenario_keys(const RefScenario *s, int seg, int32_t tick, uint8_t out[
         }
         for (int k = 0; k < h->ncodes; k++) out[h->codes[k]] = 1;
     }
+}
+
+int ref_scenario_manages(const RefScenario *s, int code)
+{
+    if (s->start != START_KEYS) return 1;
+    for (int i = 0; i < s->nholds; i++)
+        for (int k = 0; k < s->holds[i].ncodes; k++)
+            if (s->holds[i].codes[k] == code) return 1;
+    return 0;
 }

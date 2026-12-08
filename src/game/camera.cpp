@@ -7,18 +7,42 @@
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/camera.hpp"
+#include "game/tables/sprites.hpp"
 
 namespace pre2 {
 namespace {
 
-// The step table byte at `base` + bx (bx the unbounded unsigned pixel distance). quirk: an index
-// past the 132-byte table reads on through the constant bytes after it (camera.md 3.5, R7,
-// tables::kVScrollStepReadWindow); further on it would read game state: not modelled.
+// The value VScrollDirtyStepPtr holds in the original: the DATA offset of the step table it
+// names (VScrollStepTable ds:78C6; the coarse table follows it).
+constexpr u16 kVScrollStepTableOffset = 0x78C6;
+
+// The step table byte at `base` + bx (bx the unbounded unsigned pixel distance; the original
+// reads DS:(table + bx) with a 16-bit offset).
+// quirk: an index past the 132-byte table reads on through the constant bytes after it
+// (camera.md 3.5, R7, tables::kVScrollStepReadWindow); further on it would read game state: not
+// modelled.
+// quirk: a negative distance (the band pull-up of the "up" path with the player below the target
+// row, e.g. -5) wraps the offset to the bytes before VScrollStepTable. Counted back from the
+// table: the two bytes of VScrollDirtyStepPtr, the zero word that ends FrameHotX / FrameHotY,
+// then those 460 byte pairs from the last frame down (hot_y as LoadSpriteSheet rewrote it).
 u8 vscroll_step(const Sim& g, u16 bx) {
-    const u32 base = g.st.camera.grid_dirty_flag == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_dirty_step_ptr.index;
-    const u32 i = base + bx;
-    if (i >= tables::kVScrollStepReadWindow.size()) unreachable_quirk("UpdateVerticalCamera: step index past the constant read window");
-    return tables::kVScrollStepReadWindow[i];
+    const u16 base = g.st.camera.grid_dirty_flag == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_dirty_step_ptr.index;
+    const u16 i = w16(base + bx);
+    if (i < tables::kVScrollStepReadWindow.size()) return tables::kVScrollStepReadWindow[i];
+    const unsigned back = 0x10000u - i;   // 1 = the byte just before the table
+    constexpr unsigned kPointerBytes = 2, kTerminatorBytes = 2;
+    const unsigned hot_bytes = 2 * static_cast<unsigned>(tables::kFrameMetrics.size());
+    if (back <= kPointerBytes) {
+        const u16 ptr = w16(kVScrollStepTableOffset + g.st.session.vscroll_dirty_step_ptr.index);
+        return back == 2 ? lo8(ptr) : hi8(ptr);
+    }
+    if (back <= kPointerBytes + kTerminatorBytes) return 0;
+    if (back <= kPointerBytes + kTerminatorBytes + hot_bytes) {
+        const unsigned off = hot_bytes - (back - kPointerBytes - kTerminatorBytes);
+        const tables::FrameMetrics& m = tables::kFrameMetrics[off / 2];
+        return (off & 1) != 0 ? m.hot_y : m.hot_x;
+    }
+    unreachable_quirk("UpdateVerticalCamera: step index past the constant read window");
 }
 
 // UpdateVerticalCamera (MODULE3 cs:5663). `fixed_step` is CameraFixedStep.

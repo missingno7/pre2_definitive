@@ -41,7 +41,7 @@
 /* ---- configuration ------------------------------------------------------------------------ */
 static RefScenario sc;
 static RefOut ro;
-static int opt_frames, opt_pcm_hash, opt_audio_native, opt_fast_load, opt_fast_vga;
+static int opt_frames, opt_pcm_hash, opt_audio_native, opt_fast_load, opt_fast_vga, opt_vga_check, opt_vga_bus;
 static int full_from_seg = -1; static int32_t full_from_tick;
 static int dump_seg = -1; static int32_t dump_tick;
 static const char *ppm_dir;
@@ -95,9 +95,11 @@ static void stop(const char *reason)
 
 static void audio_reset(void) { ref_naudio = 0; ref_audio_overflow = 0; }
 
+static int debug_audio = -1;   /* env PRE2_DEBUG_AUDIO: command and block times on stderr */
 static void on_audio(uint64_t t, const AudioCmd *c)
 {
-    (void)t;
+    if (debug_audio < 0) debug_audio = getenv("PRE2_DEBUG_AUDIO") != 0;
+    if (debug_audio) fprintf(stderr, "cmd t=%.3f kind=%d id=%d\n", t / 1e6, c->kind, c->id);
     if (stopped) return;
     if (ref_naudio >= REF_MAX_AUDIO) { ref_audio_overflow++; return; }
     RefAudio *a = &ref_audio[ref_naudio++];
@@ -107,7 +109,9 @@ static void on_audio(uint64_t t, const AudioCmd *c)
 static uint64_t pcm_blocks;
 static void on_pcm(uint64_t t, const uint8_t *pcm, uint32_t n, uint32_t rate)
 {
-    (void)t; (void)rate;
+    (void)rate;
+    if (debug_audio < 0) debug_audio = getenv("PRE2_DEBUG_AUDIO") != 0;
+    if (debug_audio) fprintf(stderr, "blk t=%.3f n=%llu\n", t / 1e6, (unsigned long long)pcm_blocks);
     if (stopped) return;
     if (pcm_file) fwrite(pcm, 1, n, pcm_file);
     if (opt_pcm_hash && gameplay_started)
@@ -119,27 +123,84 @@ static void on_pcm(uint64_t t, const uint8_t *pcm, uint32_t n, uint32_t rate)
 /* ---- frames ------------------------------------------------------------------------------- */
 static Pre2Frame frame;
 
-static int ppm_wanted(void)
+static int ppm_wanted(const char *key)
 {
     if (!ppm_dir) return 0;
-    char k[48];
-    snprintf(k, sizeof k, ",%d:%d,", seg, (int)tick);
+    char k[112];
+    snprintf(k, sizeof k, ",%s,", key);
     char list[1030];
     snprintf(list, sizeof list, ",%s,", ppm_ticks);
     return strstr(list, k) != 0 || !strcmp(ppm_ticks, "all");
 }
 
-static void frame_record(void)
+/* Picture sequence (--pictures, TRACE.md "Picture sequence lines"): at every displayed CRT frame
+ * the visible picture as RGB (6-bit DAC entries through the PEL mask, expanded to 8 bits), hashed;
+ * a blanked output is the token 0. A V line is written when the hash differs from the last one. */
+static int opt_pictures;
+static Pre2Frame vframe;
+static uint64_t last_vhash = 1;
+static uint32_t vcount;
+static uint64_t picture_hash(const Pre2Frame *f)
+{
+    if (f->blank) return 0;
+    uint64_t h = REF_FNV0;
+    for (size_t i = 0; i < (size_t)f->w * f->h; i++) {
+        const uint8_t *c = f->palette[f->index[i] & f->pel_mask];
+        uint8_t rgb[3] = { (uint8_t)(c[0] << 2 | c[0] >> 4), (uint8_t)(c[1] << 2 | c[1] >> 4), (uint8_t)(c[2] << 2 | c[2] >> 4) };
+        h = ref_fnv(rgb, 3, h);
+    }
+    return h;
+}
+
+static void on_display_frame(uint64_t t, uint16_t start)
+{
+    if (stopped || !opt_pictures) return;
+    compositor_publish(t, start, &vframe);
+    uint64_t h = picture_hash(&vframe);
+    if (h == last_vhash) return;
+    last_vhash = h;
+    if (opt_vga_check) {
+        uint32_t first = 0, n = compositor_diff_vga(&first);
+        if (n) fprintf(ro.f, "# vga-diff V%u n=%u first=%05X\n", (unsigned)vcount, (unsigned)n, (unsigned)first);
+    }
+    fprintf(ro.f, "V %d:%d pic n=%u hash=%016llX in=%d t=%.1f phase=%s start=%04X pel=%d\n", seg, (int)tick, (unsigned)vcount++,
+            (unsigned long long)h, in_tick, t / 1e6, pre2_phase, start, pre2_vga.attr[0x13] & 7);
+    if (ppm_dir && !strcmp(ppm_ticks, "pictures")) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/%s_v%05u.ppm", ppm_dir, sc.name, (unsigned)(vcount - 1));
+        FILE *p = fopen(path, "wb");
+        if (p) {
+            fprintf(p, "P6\n%u %u\n255\n", vframe.w, vframe.h);
+            for (size_t i = 0; i < (size_t)vframe.w * vframe.h; i++) {
+                const uint8_t *c = vframe.palette[vframe.index[i] & vframe.pel_mask];
+                uint8_t rgb[3] = { (uint8_t)(c[0] << 2 | c[0] >> 4), (uint8_t)(c[1] << 2 | c[1] >> 4), (uint8_t)(c[2] << 2 | c[2] >> 4) };
+                if (vframe.blank) rgb[0] = rgb[1] = rgb[2] = 0;
+                fwrite(rgb, 1, 3, p);
+            }
+            fclose(p);
+        }
+    }
+}
+
+/* The F line of a record (T at tick end, N after a nested sprite pass). */
+static void frame_record(const char *key)
 {
     if (!opt_frames) return;
     uint16_t start = (uint16_t)(pre2_vga.crtc[0x0C] << 8 | pre2_vga.crtc[0x0D]);
     compositor_publish(rt_now(), start, &frame);
     uint64_t h = ref_fnv(frame.index, (size_t)frame.w * frame.h, REF_FNV0);
     h = ref_fnv(frame.palette, sizeof frame.palette, h);
-    fprintf(ro.f, "F %s frame w=%u h=%u blank=%u hash=%016llX\n", tick_key(), frame.w, frame.h, frame.blank, (unsigned long long)h);
-    if (ppm_wanted()) {
-        char path[1024];
-        snprintf(path, sizeof path, "%s/%s_%d_%d.ppm", ppm_dir, sc.name, seg, (int)tick);
+    fprintf(ro.f, "F %s frame w=%u h=%u blank=%u hash=%016llX\n", key, frame.w, frame.h, frame.blank, (unsigned long long)h);
+    if (opt_vga_check) {
+        /* the compositor's store against the VGA model's planes (the pixels the real blitters wrote) */
+        uint32_t first = 0, n = compositor_diff_vga(&first);
+        if (n) fprintf(ro.f, "# vga-diff %s n=%u first=%05X\n", key, (unsigned)n, (unsigned)first);
+    }
+    if (ppm_wanted(key)) {
+        char path[1024], name[112];
+        snprintf(name, sizeof name, "%s", key);
+        for (char *c = name; *c; c++) if (*c == ':' || *c == '/') *c = '_';
+        snprintf(path, sizeof path, "%s/%s_%s.ppm", ppm_dir, sc.name, name);
         FILE *p = fopen(path, "wb");
         if (p) {
             fprintf(p, "P6\n%u %u\n255\n", frame.w, frame.h);
@@ -226,7 +287,9 @@ static void tick_begin(void)
     uint8_t want[128];
     if (DB(DS_DemoPlayback)) memset(want, 0, sizeof want);
     else ref_scenario_keys(&sc, seg, tick, want);
-    for (int c = 2; c < 128; c++) if (!want[c] && DB((uint16_t)(DS_KeyDownTable + c))) irq1((uint8_t)(c | 0x80));
+    /* start keys: the schedule manages only the codes its hold rules name (the timed key events
+     * own the rest) */
+    for (int c = 2; c < 128; c++) if (!want[c] && DB((uint16_t)(DS_KeyDownTable + c)) && ref_scenario_manages(&sc, c)) irq1((uint8_t)(c | 0x80));
     for (int c = 2; c < 128; c++) if (want[c] && !DB((uint16_t)(DS_KeyDownTable + c))) irq1((uint8_t)c);
     memcpy(ref_held, want, sizeof want);
     if (want[0x19]) pause_stage = 1;
@@ -236,7 +299,7 @@ static void tick_begin(void)
 static void tick_end(void)
 {
     record('T', tick_key(), 0);
-    frame_record();
+    frame_record(tick_key());
     if (dump_seg == seg && dump_tick == tick) ref_dump_everything(&ro, 'D', tick_key());
     in_tick = 0;
 }
@@ -276,6 +339,7 @@ void __wrap_DrawSpriteObjects(void)
     char k[96];
     snprintf(k, sizeof k, "%d:%d/%s:%d", seg, (int)tick, nested_kind, nested_n++);
     record('N', k, 1);
+    frame_record(k);
 }
 
 void __real_RunGameOverScreen(void);
@@ -328,7 +392,7 @@ int __wrap_LoadLevel(uint16_t ax)
 }
 
 /* ---- front end -------------------------------------------------------------------------- */
-enum { FE_BOOT, FE_MENU, FE_SCREEN_WAIT, FE_MODE, FE_CODE, FE_DEMO, FE_DONE };
+enum { FE_BOOT, FE_MENU, FE_SCREEN_WAIT, FE_MODE, FE_CODE, FE_DEMO, FE_DONE, FE_KEYS };
 static int fe = FE_BOOT, fe_target, fe_typed;
 static uint64_t fe_t, fe_busy, fe_last_tap, fe_last_assist;
 static uint8_t fe_wave;
@@ -425,10 +489,23 @@ static void assist_service(uint64_t now)
     fe_last_assist = now;
 }
 
+/* start keys: the scenario's timed key events, queued one second ahead of their time (the
+ * machine's key queue is a time-ordered FIFO; queuing late keeps the pause script's taps in order). */
+static int timed_next;
+static void timed_service(uint64_t now)
+{
+    while (timed_next < sc.ntimed && sc.timed[timed_next].at_ms * 1000000ull <= now + 1000000000ull) {
+        const RefTimedKey *k = &sc.timed[timed_next++];
+        uint64_t at = k->at_ms * 1000000ull;
+        rt_key_at((uint8_t)(k->code | (k->down ? 0 : 0x80)), at > now ? at : now);
+    }
+}
+
 static void service(void)
 {
     if (stopped) return;
     uint64_t now = rt_now();
+    timed_service(now);
     if (last_phase != pre2_phase && (!last_phase || strcmp(last_phase, pre2_phase))) {
         marker("phase %s", pre2_phase);
     }
@@ -450,8 +527,8 @@ int __wrap_RunFrontEnd(void)
         marker("frontend-poke CurrentLevel=%02X ExpertMode=%02X", sc.level, sc.expert);
     }
     marker("frontend-exit CurrentLevel=%02X ExpertMode=%02X DemoPlayback=%02X", DB(DS_CurrentLevel), DB(DS_ExpertMode), DB(DS_DemoPlayback));
-    if (fe != FE_DONE && fe != FE_DEMO && fe != FE_CODE) fprintf(stderr, "pre2-ref-trace: front end left in driver state %d\n", fe);
-    fe = sc.start == START_DEMO ? FE_DEMO : FE_DONE;
+    if (fe != FE_DONE && fe != FE_DEMO && fe != FE_CODE && fe != FE_KEYS) fprintf(stderr, "pre2-ref-trace: front end left in driver state %d\n", fe);
+    fe = sc.start == START_DEMO ? FE_DEMO : sc.start == START_KEYS ? FE_KEYS : FE_DONE;
     audio_reset();                          /* tick 0 carries the commands from here on (map, level start) */
     return r;
 }
@@ -463,7 +540,7 @@ static void usage(void)
         "usage: pre2-ref-trace --assets DIR --scenario FILE [--out FILE]\n"
         "         [--trace-level brief|full] [--nested-full] [--full-from SEG:TICK] [--dump-tick SEG:TICK]\n"
         "         [--frames] [--ppm-dir DIR --ppm-ticks SEG:TICK,...|all] [--pcm FILE] [--pcm-hash]\n"
-        "         [--audio sb|native] [--fast-load] [--fast-vga]\n");
+        "         [--audio sb|native] [--fast-load] [--fast-vga] [--vga-bus] [--vga-check] [--pictures]\n");
     exit(2);
 }
 
@@ -489,11 +566,19 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--audio") && v) { opt_audio_native = !strcmp(v, "native"); i++; }
         else if (!strcmp(a, "--fast-load")) opt_fast_load = 1;
         else if (!strcmp(a, "--fast-vga")) opt_fast_vga = 1;
+        else if (!strcmp(a, "--vga-bus")) opt_vga_bus = 1;
+        else if (!strcmp(a, "--vga-check")) { opt_vga_check = 1; opt_frames = 1; }
+        else if (!strcmp(a, "--pictures")) { opt_pictures = 1; opt_frames = 1; }
         else usage();
     }
     if (!assets || !scenario) usage();
     ref_labels_init();
     if (ref_scenario_load(&sc, scenario)) return 2;
+    if (sc.timing_fast) { opt_fast_load = 1; opt_fast_vga = 1; }   /* timing fast: the native clock */
+    /* --vga-bus: VGA bus time stays charged. A zero-cost machine runs several frames of a
+     * WaitVerticalRetraceStart loop (MODE / ENTER CODE) inside one retrace; with bus time the
+     * frame code outlasts the retrace, as on the machines the game was written for. */
+    if (opt_vga_bus) opt_fast_vga = 0;
     ro.f = outpath ? fopen(outpath, "w") : stdout;
     if (!ro.f) { fprintf(stderr, "cannot write %s\n", outpath); return 2; }
     if (pcm && !(pcm_file = fopen(pcm, "wb"))) { fprintf(stderr, "cannot write %s\n", pcm); return 2; }
@@ -506,14 +591,17 @@ int main(int argc, char **argv)
     if (full_from_seg >= 0) fprintf(ro.f, "%d:%d\n", full_from_seg, (int)full_from_tick);
     else fprintf(ro.f, "-\n");
 
+    if (sc.start == START_KEYS) fe = FE_KEYS;   /* no driver: the scenario's key events only */
     rt_boot(assets, sc.year, sc.month, sc.day);
-    vga_memory_off = 1;                     /* production: video memory not modelled (nullvga.c: same game) */
+    vga_memory_off = !opt_vga_check;        /* production: video memory not modelled (nullvga.c: same game);
+                                               --vga-check models it to check the compositor */
     if (opt_frames) compositor_init();      /* presentation only (present_purity.c) */
     RtConfig cfg = { 0 };
     cfg.fast_load = opt_fast_load; cfg.fast_vga = opt_fast_vga; cfg.audio_native = opt_audio_native;
     rt_on_service = service;
     rt_on_audio_command = on_audio;
     rt_on_pcm = on_pcm;
+    rt_on_display_frame = on_display_frame;
     if (rt_init(&cfg)) { fprintf(stderr, "rt_init failed\n"); return 1; }
 
     uint64_t limit = (uint64_t)(sc.max_seconds * 1e9), t = 0;

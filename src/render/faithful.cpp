@@ -241,6 +241,25 @@ void front_tile(const assets::Tile16* g, int ox, int oy, int w, int h, Canvas& i
     }
 }
 
+// A recorded DrawForegroundTile request in the original 320-column image: the routine gates
+// only the destination offset (inside rows 0..159 of the page), not the column, so a cell right
+// of column 19 (DrawForegroundOverSprites' di-2 / di-1 neighbours of a sprite near the right
+// edge) is written at byte offset row*640 + col*2 and lands in the following scan lines
+// (recon c/render.c DrawForegroundTile). Pixels go to the linear position (oy + y) * 320 + ox + x
+// of the play field; rows past it are not modelled (the gate keeps a tile's first row above 160,
+// so only a cell 8+ columns past the edge in the last tile row could reach the HUD strip).
+void front_tile_linear(const assets::Tile16* g, int ox, int oy, int h, Canvas& im) {
+    if (!g) return;
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            const long p = static_cast<long>(oy + y) * kScreenWidth + ox + x;
+            if (p < 0 || p >= static_cast<long>(h) * kScreenWidth) continue;
+            const u8 c = g->pixels[static_cast<std::size_t>(y * 16 + x)];
+            if (c) im.at(static_cast<int>(p % kScreenWidth), static_cast<int>(p / kScreenWidth)) = c;
+        }
+    }
+}
+
 // ---- HUD art ----------------------------------------------------------------------------------
 
 // Pixel (x, y) of an opaque HUD art draw, relative to its origin (enh_render.c hud_pixel).
@@ -487,8 +506,12 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, int cx, int cy,
     }
     if (a.game && !moved) {
         const ExcludeRect none{false, 0, 0, 0, 0};
-        for (const ForegroundTile& f : g.foreground)
-            front_tile(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, w, ph, im, none, cx, cy);
+        // The original image itself (320 columns at the simulation camera): its linear layout.
+        const bool original = w == kScreenWidth && cx == g.camera_x && cy == g.camera_y;
+        for (const ForegroundTile& f : g.foreground) {
+            if (original) front_tile_linear(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, ph, im);
+            else front_tile(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, w, ph, im, none, cx, cy);
+        }
     }
     draw_dots(g, regular, dx, dy, w, ph, im);
 }

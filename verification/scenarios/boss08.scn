@@ -1,0 +1,13 @@
+# The sprite boss of level 8 (expert; bosses.md 2, BossLevelFactor 3, energy 50): as boss02, the
+# checkpoint poked next to the arena and F1 to respawn there, then the standard pattern.
+name boss08
+start code 8 expert
+max-ticks 900
+max-segments 1
+poke 0 1 Lives=09
+poke 0 1 CheckpointX=0790
+poke 0 1 CheckpointY=00E0
+hold 0 2 f1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

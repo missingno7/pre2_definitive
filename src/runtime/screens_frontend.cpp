@@ -10,6 +10,7 @@
 #include "game/sim.hpp"
 #include "game/tables/entities.hpp"
 #include "game/tables/player.hpp"
+#include "runtime/play.hpp"
 #include "runtime/screens.hpp"
 
 namespace pre2 {
@@ -40,13 +41,15 @@ void step_sprite_animation(Sim& g, unsigned slot) {
 }
 
 // RestoreBackdropToDrawPage + DrawSpriteObjects + PresentFrame (FlipDisplayPage, then the frame
-// wait). The backdrop (MENU2, saved from page 0 at 3F40h) is copied over all 200 rows of the
+// wait: WaitSoundTicks, which the caller's next phase runs through play::wait_sound_ticks until it
+// releases, recon c/screens.c walk_in_frame / loc_9002). The backdrop (MENU2, saved from page 0 at 3F40h) is copied over all 200 rows of the
 // draw page; the sprite pass draws into rows 0..175. quirk: RestoreBackdropToDrawPage leaves DS
 // = A000h, so PresentFrame's FrameKeptPace compare reads video memory (loads the latches); its
 // branches are identical, so nothing visible follows.
 Pace present_intro_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
+    g.st.per_life.frame_kept_pace = 0;                     // WaitSoundTicks' first instruction
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::IntroScene;
@@ -100,6 +103,7 @@ Pace step_run_level_intro_scene(Sim& g) {
             m.phase = 2;
             return present_intro_frame(g);
         case 2: {
+            if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             s.slots.player.x = static_cast<u16>(s.slots.player.x + 5);
             const u16 ax = (m.bp & 3) == 0 ? 4 : 5;
             SlotHeader& chaser = s.slots.header(kIntroSlot0);
@@ -146,6 +150,7 @@ Pace step_run_level_intro_scene(Sim& g) {
             m.phase = 4;
             return present_intro_frame(g);
         case 4:
+            if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             s.slots.player.x = static_cast<u16>(s.slots.player.x - 7);
             if (static_cast<i16>(s.slots.player.x) >= 0) {
                 m.phase = 3;

@@ -78,7 +78,8 @@ Scenario load_scenario(const std::string& path) {
             else if (tok[1] == "code") { s.start = StartKind::Code; want = 4; }
             else if (tok[1] == "poke") { s.start = StartKind::Poke; want = 4; }
             else if (tok[1] == "demo") { s.start = StartKind::Demo; want = 2; }
-            else fail("start new|code|poke|demo");
+            else if (tok[1] == "keys") { s.start = StartKind::Keys; want = 2; }
+            else fail("start new|code|poke|demo|keys");
             if (n != want) fail("wrong number of start arguments");
             if (want == 4) s.level = static_cast<int>(std::strtol(tok[2].c_str(), nullptr, 0));
             if (want >= 3) {
@@ -100,6 +101,17 @@ Scenario load_scenario(const std::string& path) {
             s.pause_ms = static_cast<u32>(std::atoi(tok[1].c_str()));
         } else if (tok[0] == "stop-at-frontend" && n == 2) {
             s.stop_at_frontend = tok[1] == "yes";
+        } else if (tok[0] == "timing" && n == 2) {
+            s.timing_fast = tok[1] == "fast";    // the tracer's clock option; the native clock is that one
+        } else if (tok[0] == "key" && (n == 3 || n == 4)) {
+            // key MS NAME [tap|down|up]: tap = make at MS, break 100 ms later
+            const int c = key_code(tok[2]);
+            if (c < 0) fail("unknown key");
+            const std::string how = n == 4 ? tok[3] : "tap";
+            if (how != "tap" && how != "down" && how != "up") fail("key MS NAME [tap|down|up]");
+            const i64 at = std::atoll(tok[1].c_str());
+            if (how != "up") s.timed.push_back({at, static_cast<u8>(c), true});
+            if (how != "down") s.timed.push_back({how == "tap" ? at + 100 : at, static_cast<u8>(c), false});
         } else if (tok[0] == "hold" && n >= 4) {
             Hold h;
             h.seg = tok[1] == "*" ? -1 : std::atoi(tok[1].c_str());
@@ -134,6 +146,14 @@ Scenario load_scenario(const std::string& path) {
         }
     }
     return s;
+}
+
+bool scenario_manages(const Scenario& s, int code) {
+    if (s.start != StartKind::Keys) return true;
+    for (const Hold& h : s.holds)
+        for (u8 c : h.codes)
+            if (c == code) return true;
+    return false;
 }
 
 std::array<u8, 128> scenario_keys(const Scenario& s, int seg, int tick) {

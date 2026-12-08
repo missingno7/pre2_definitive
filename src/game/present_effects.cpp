@@ -20,7 +20,12 @@ void record_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
     d.y = static_cast<i16>(y);
     d.or_colour = colour;
     d.kind = kind;
-    d.before_sprite = static_cast<u16>(gs.sprites.size());
+    // The sprites the pass drew so far: the widescreen margin sources DrawSpriteObjects appends
+    // after its regular sprites (present_sprites.cpp record_margin_sources) are not part of the
+    // original order, and a dot plotted after the pass belongs after the last REGULAR sprite.
+    std::size_t before = gs.sprites.size();
+    while (before && gs.sprites[before - 1].margin_only) --before;
+    d.before_sprite = static_cast<u16>(before);
     push_or_trap(gs.dots, d, "point plot: more dots than Scene capacity");
 }
 
@@ -46,7 +51,7 @@ u8 next_wind_random(Sim& g) {
 // UpdateEffectParticles (cs:4B8E).
 void update_effect_particles(Sim& g) {
     GameState& s = g.st;
-    // The 20 DebrisRecord entries; the overflow records past them are never plotted (R1).
+    // The 20 DebrisRecord entries.
     for (ChainDot& d : s.life.chain_dots) {
         if (d.x == kChainDotFree) continue;
         const u8 ang = d.angle;

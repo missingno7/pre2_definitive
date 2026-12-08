@@ -13,11 +13,14 @@ Options:
                          (fnmatch) of any;
                          repeatable (e.g. --ignore SlowTickCount --ignore 'slot.raw')
   --ignore-section PAT   ignore whole sections (glob over the section name without #index)
+  --ignore-at KEY=PAT    ignore a field (as --ignore) only in the records of key KEY (SEG:TICK);
+                         repeatable
   --frontend-tolerant    tolerate differing front-end/load timing: ignores SlowTickCount,
                          SlowTickCount@begin, InputLogCursor, FrameKeptPace and the audio of
                          each segment's tick 0
   --strict               also compare phase/front-end markers, F (frame) and A (PCM) lines
   --frames               also compare F (frame hash) lines
+  --frames-until SEG:TICK  compare F lines only up to this key (a documented renderer limit)
   --pcm                  also compare A (PCM block) lines
   --no-nested            skip N (nested frame) records
 """
@@ -127,6 +130,10 @@ def detailed(header, rec):
 class Filter:
     def __init__(self, args):
         self.fields = list(args.ignore or [])
+        self.at = {}
+        for spec in args.ignore_at or []:
+            key, _, pat = spec.partition("=")
+            self.at.setdefault(key, []).append(pat)
         if args.frontend_tolerant:
             self.fields += TOLERANT_FIELDS
         self.sections = list(args.ignore_section or [])
@@ -140,10 +147,12 @@ class Filter:
         if rec.tag == "N":
             return not a.no_nested
         if rec.tag == "F":
+            if a.frames_until and key_tuple(rec.key) > key_tuple(a.frames_until):
+                return False
             return a.frames or a.strict
         if rec.tag == "A":
             return a.pcm or a.strict
-        if rec.tag == "D":
+        if rec.tag in ("D", "V"):        # V (picture sequence): tools/headless/pictures.py
             return False
         return True
 
@@ -155,10 +164,10 @@ class Filter:
             return False
         return True
 
-    def keep_field(self, sec, name):
+    def keep_field(self, sec, name, key=None):
         base = sec.split("#")[0]
         plain = name.split("~")[0]
-        for p in self.fields:
+        for p in self.fields + self.at.get(key, []):
             if (fnmatch.fnmatchcase(plain, p) or fnmatch.fnmatchcase(f"{base}.{plain}", p)
                     or fnmatch.fnmatchcase(f"{sec}.{plain}", p)):
                 return False
@@ -188,7 +197,7 @@ def diff_records(flt, ha, ra, hb, rb):
                         "present" if fb is not None else "absent"))
             continue
         for k in list(fa) + [k for k in fb if k not in fa]:
-            if not flt.keep_field(sec, k):
+            if not flt.keep_field(sec, k, ra.key):
                 continue
             va, vb = fa.get(k, "(absent)"), fb.get(k, "(absent)")
             if va != vb:
@@ -213,9 +222,11 @@ def main():
     ap.add_argument("--max-diffs", type=int, default=1)
     ap.add_argument("--ignore", action="append")
     ap.add_argument("--ignore-section", action="append")
+    ap.add_argument("--ignore-at", action="append")
     ap.add_argument("--frontend-tolerant", action="store_true")
     ap.add_argument("--strict", action="store_true")
     ap.add_argument("--frames", action="store_true")
+    ap.add_argument("--frames-until")
     ap.add_argument("--pcm", action="store_true")
     ap.add_argument("--no-nested", action="store_true")
     args = ap.parse_args()

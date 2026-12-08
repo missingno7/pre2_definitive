@@ -6,10 +6,11 @@
 
 /* ---- scenario (ref_scenario.c) ---------------------------------------------------------- */
 
-enum { START_NEW, START_CODE, START_POKE, START_DEMO };
+enum { START_NEW, START_CODE, START_POKE, START_DEMO, START_KEYS };
 
 #define REF_MAX_RULES 256
 #define REF_MAX_POKES 128
+#define REF_MAX_TIMED 512
 #define REF_ANY (-1)
 
 typedef struct RefHold {
@@ -28,6 +29,13 @@ typedef struct RefPoke {
     int width;                  /* 1, 2, 4 bytes; 0 = the label's declared width */
 } RefPoke;
 
+/* A key event at a logical time (start keys: the front end and the screens by script). */
+typedef struct RefTimedKey {
+    uint64_t at_ms;
+    uint8_t code;               /* make code */
+    uint8_t down;
+} RefTimedKey;
+
 typedef struct RefScenario {
     char name[64];
     int start;                  /* START_* */
@@ -43,11 +51,17 @@ typedef struct RefScenario {
     int nholds;
     RefPoke pokes[REF_MAX_POKES];
     int npokes;
+    RefTimedKey timed[REF_MAX_TIMED];
+    int ntimed;
+    int timing_fast;            /* timing fast: instant loads and free VGA bus (the native clock) */
 } RefScenario;
 
 int ref_scenario_load(RefScenario *s, const char *path);
 /* The scan codes the schedule holds for gameplay tick `tick` of segment `seg`: out[128] = 0/1. */
 void ref_scenario_keys(const RefScenario *s, int seg, int32_t tick, uint8_t out[128]);
+/* Whether the tick-begin schedule releases `code` when it is held and not scheduled: every code,
+ * except in start keys, where only the codes of the hold rules. */
+int ref_scenario_manages(const RefScenario *s, int code);
 /* Scan code of a key name (left, right, ..., sc:XX); -1 if unknown. */
 int ref_key_code(const char *name);
 const char *ref_key_name(int code);

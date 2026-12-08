@@ -49,7 +49,13 @@ pre2-ref-trace --assets DIR --scenario FILE [--out FILE]
     [--pcm FILE] [--pcm-hash]      raw PCM dump / A line per mixer block
     [--audio sb|native]            SB reference device model (default) or the native mixer
     [--fast-load] [--fast-vga]     non-reference timing (see "Load-time model")
+    [--vga-bus]                    keep the VGA bus time even under `timing fast`
+    [--pictures]                   V lines: the picture sequence at every displayed CRT frame
+    [--vga-check]                  model video memory and report where the compositor differs
 ```
+
+The environment variable `PRE2_DEBUG_AUDIO` prints every audio command and PCM block with its
+logical time on stderr (pre2-headless does the same).
 
 `stderr` gets a one-line summary: ticks, segments, logical seconds, timer ticks and audio
 blocks. A 600-tick brief trace is about 2 MB and takes about 0.5 to 0.8 s to produce.
@@ -59,7 +65,8 @@ Comparing two traces:
 ```sh
 python verification/compare.py REFERENCE.trace CANDIDATE.trace [--context N] [--max-diffs K]
     [--ignore FIELD|SECTION.FIELD|glob]... [--ignore-section GLOB]...
-    [--frontend-tolerant] [--strict] [--frames] [--pcm] [--no-nested]
+    [--frontend-tolerant] [--strict] [--frames] [--frames-until SEG:TICK] [--pcm] [--no-nested]
+    [--ignore-at SEG:TICK=FIELD]...
 ```
 
 Exit status is 0 for equal, 1 for different and 2 for an error.
@@ -89,6 +96,9 @@ start code <0..9> beginner|expert  # front end: '2' (ENTER CODE), types the leve
 start poke <0..15> beginner|expert # front end like `new`; then CurrentLevel/ExpertMode are written
                                    # when RunFrontEnd returns (marker frontend-poke)
 start demo                       # waits on the menu until the attract demo runs
+start keys                       # no driver and no assist: only the scenario's `key` events
+timing fast|period               # fast: --fast-load --fast-vga (the native engine's clock)
+key <ms> <key> [tap|down|up]     # a key event at logical time ms from boot (tap: up 100 ms later)
 date Y M D                       # DOS date (default 1995 6 1; the attract demo needs a date like it)
 max-ticks N                      # total gameplay ticks over all segments (0 = no limit)
 max-segments N                   # stop at the start of segment N
@@ -277,8 +287,12 @@ Level scenarios also poke `Lives=09` so that a level is not cut short by a game 
 | expert_new | new expert (mode select), `p` at tick 50 | expert stage 1 and pause | 600 | ok; SlowTickCount advances 11 over the pause |
 
 Every run is deterministic: two runs are byte-identical. No reference crash and no
-unsupported path was hit. Ending the game (EndSignal FFh, the ending) is not covered by a
-starter scenario.
+unsupported path was hit.
+
+Further scenarios (docs/VERIFICATION.md lists what each covers): `fe_beginner`, `fe_expert`,
+`fe_code`, `fe_castle`, `fe_attract` (front end by timed keys, `start keys`, `timing fast`),
+`ending`, `ending_1993` (EndSignal FFh on level 0Eh), `boss02`, `boss02_defeat`, `boss08`
+(the sprite boss) and `checkpoint` (respawn at a touched checkpoint).
 
 The pokes stand in for things that are slow to reach by play, such as touching an exit or a
 warp object (LevelEndMode) or a level the front end cannot select (`start poke`). A poke writes

@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <variant>
 
+#include "game/player.hpp"
 #include "labels.hpp"
 
 namespace pre2::headless {
@@ -15,6 +16,7 @@ u16 slot_addr(unsigned slot) { return static_cast<u16>(kRenderSlots + 0x12 * slo
 
 u16 player_anim_ptr(tables::PlayerAnimRef r) {
     if (r == tables::kNoPlayerAnim) return 0x0000;
+    if (r == kPlayerAnimPastNullRecord) return 0x0002;   // one step past the null record (ds:0000)
     return static_cast<u16>(0x7B9F + 2 * r.index);
 }
 // kProjectileScripts holds the two scripts of WeaponOverlayRows: words 0..4 at 7AB2h (weapon 2),
@@ -186,6 +188,8 @@ const Scalar kScalars[] = {
     RW8("LightsOffFlag", s.per_life.lights_off_flag),
     RW8("BossCounter", s.per_life.boss_counter),
     RW16("BossVelX", s.per_life.boss_vel_x),
+    // the level block's boss record (91F7h..9202h), for scenario pokes
+    RW16("BossEnergy", s.live.boss.boss_energy),
     RW16("BossVelY", s.per_life.boss_vel_y),
     RO("BossAnimLatch", 2, boss_anim_ptr(s.per_life.boss_anim_latch)),
     // boss workspace A3F7h..A426h

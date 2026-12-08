@@ -1,0 +1,14 @@
+# Front end by keys into a beginner game (docs/VERIFICATION.md "Front end"): boot through TITUS and
+# PRESENT, '1' at the menu opens MODE, Enter keeps BEGINNER; then the world-map scroll-in and the
+# first ticks of level 0. Timed keys act at logical times on both sides (timing fast: the tracer's
+# loads are instant and its VGA bus is free, i.e. the native clock).
+name fe_beginner
+start keys
+timing fast
+key 13000 sc:02
+key 15000 enter
+max-ticks 200
+max-segments 1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

@@ -1,0 +1,14 @@
+# The ending with ClockYear 1993 (docs/VERIFICATION.md "Ending"): as ending, but ShowIntroPicture
+# returns at once (ClockYear < 1994, 07CAh), so after the THEEND picture, its button wait and the
+# fade the program goes straight to LevelRestart AX=1 and the front end. Stops at the front end.
+name ending_1993
+start poke 9 expert
+timing fast
+date 1993 6 1
+max-ticks 200
+max-segments 2
+stop-at-frontend yes
+poke 0 0 LevelEndMode=FF
+poke 1 0 Lives=09
+poke 1 60 EndSignal=FF
+hold * 0- right

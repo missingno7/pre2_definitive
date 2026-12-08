@@ -17,6 +17,7 @@
 #include "game/tables/frontend.hpp"
 #include "game/tables/math.hpp"
 #include "game/tables/palettes.hpp"
+#include "runtime/play.hpp"
 #include "runtime/screens.hpp"
 
 namespace pre2 {
@@ -116,6 +117,7 @@ void update_game_over_sprites(Sim& g) {
 Pace present_game_over_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
+    g.st.per_life.frame_kept_pace = 0;                     // WaitSoundTicks' first instruction
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::GameOver;
@@ -184,6 +186,9 @@ Pace step_run_game_over_screen(Sim& g) {
             m.phase = 2;
             return present_game_over_frame(g);
         case 2:
+            // WaitSoundTicks (recon c/render.c PresentFrame), released by the scheduler's
+            // frame pace; it sets LastFrameTick.
+            if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             poll_input_state(g);
             m.phase = 3;
             return Pace::Retrace;                          // WaitNextVerticalRetrace

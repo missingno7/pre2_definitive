@@ -95,8 +95,9 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
 // Past the end of the decoded file the segment holds what the decoder's work area and earlier
 // loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
 // the allocation; before and beyond it, memory of earlier screens): not part of the decoded
-// assets. Reference value 0 (the C reference starts from zeroed memory); no shipped path reads it
-// (the player dies below row MapRows + 1, and no tile is read above row 0).
+// assets. Value 0 here. The player dies below row MapRows + 1, but a particle thrown above the
+// map top can probe a cell of row -1 and below (16-bit offset wrap to the segment end) and read
+// these bytes (docs/DEVIATIONS.md, "Map reads past the backdrop").
 void fill_level_segment(Sim& g, const assets::LevelFile& file) {
     std::array<u8, kMapBytes>& seg = g.st.level.map;
     seg.fill(0);

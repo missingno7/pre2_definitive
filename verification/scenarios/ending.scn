@@ -1,0 +1,18 @@
+# The ending (docs/VERIFICATION.md "Ending"): level 0Eh reached as in level0E (warp from level 9),
+# then EndSignal = FFh at its tick 60 (what leaving the level's play field writes on level 0Eh):
+# the THEEND picture, its button wait, the fade, the dated intro picture (ClockYear >= 1994), its
+# button wait, LevelRestart AX=1 into the front end (the button waits are the RETURN taps of the
+# after-front-end assist, docs/VERIFICATION.md "Driving the front end"). Stops at the front end.
+# timing fast: loads take no time on either side, so the picture sequences compare (with load
+# time the reference shows the intro picture's planes arriving one load at a time).
+name ending
+start poke 9 expert
+timing fast
+date 1995 6 1
+max-ticks 200
+max-segments 2
+stop-at-frontend yes
+poke 0 0 LevelEndMode=FF
+poke 1 0 Lives=09
+poke 1 60 EndSignal=FF
+hold * 0- right

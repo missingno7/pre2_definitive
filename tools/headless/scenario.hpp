@@ -9,7 +9,7 @@
 
 namespace pre2::headless {
 
-enum class StartKind { New, Code, Poke, Demo };
+enum class StartKind { New, Code, Poke, Demo, Keys };
 
 struct Hold {
     int seg = -1;                // -1 = every segment
@@ -26,6 +26,13 @@ struct Poke {
     int width = 0;               // 0 = the label's declared width
 };
 
+// A key event at a logical time (start keys: the front end and the screens by script).
+struct TimedKey {
+    i64 at_ms = 0;
+    u8 code = 0;                 // make code
+    bool down = true;
+};
+
 struct Scenario {
     std::string name = "unnamed";
     StartKind start = StartKind::New;
@@ -39,10 +46,15 @@ struct Scenario {
     u32 pause_ms = 500;
     std::vector<Hold> holds;
     std::vector<Poke> pokes;
+    std::vector<TimedKey> timed;
+    bool timing_fast = false;
 };
 
 // Throws std::runtime_error with "path:line: message".
 Scenario load_scenario(const std::string& path);
+// Whether the tick-begin schedule releases `code` when held and not scheduled: every code, except
+// in start keys, where only the codes its hold rules name (ref_scenario.c ref_scenario_manages).
+bool scenario_manages(const Scenario& s, int code);
 // The scan codes held at `tick` of segment `seg` (out[code] = 1).
 std::array<u8, 128> scenario_keys(const Scenario& s, int seg, int tick);
 

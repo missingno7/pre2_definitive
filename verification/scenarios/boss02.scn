@@ -1,0 +1,15 @@
+# The sprite boss of level 2 (docs/VERIFICATION.md "Gameplay coverage"; bosses.md 2): the
+# checkpoint is poked next to the arena (CheckpointX/Y, what touching a checkpoint writes) and F1
+# respawns the player there; then the standard pattern fights the boss: hits, stagger, leaps,
+# aimed jumps, pound, retreat, the player's death by the boss and the respawn that restores it.
+name boss02
+start code 2 beginner
+max-ticks 900
+max-segments 1
+poke 0 1 Lives=09
+poke 0 1 CheckpointX=0D40
+poke 0 1 CheckpointY=02C0
+hold 0 2 f1
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire

@@ -1,0 +1,13 @@
+# Checkpoint respawn after touching a checkpoint (docs/VERIFICATION.md "Gameplay coverage"): stage
+# 1 played with the standard pattern touches the checkpoint at X 0747h at tick 632 (CheckpointX/Y
+# from the player, the source frames 118h -> 119h); F1 at tick 700 loses a life and the respawn
+# restarts there (RestartFromCheckpoint: snapshot, ResetLevelState, EnterLevelView).
+name checkpoint
+start code 0 beginner
+max-ticks 900
+max-segments 1
+poke 0 0 Lives=09
+hold * 0- right
+hold * 0-/24:0-3 up
+hold * 0-/16:8-9 fire
+hold 0 700 f1

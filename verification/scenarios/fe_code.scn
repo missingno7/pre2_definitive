@@ -1,0 +1,19 @@
+# ENTER CODE by keys (docs/VERIFICATION.md "Front end"): '2' at the menu opens ENTER CODE, and its
+# make code is still LastScanCode on the first frame, so it is typed as the first character (as
+# in the original); 1, 2, 3 complete the invalid code 2123 (wrong-code display, 8Ch frames, then
+# the boxes reset); then A605, the beginner code of level 5 for the canonical machine profile;
+# the world map and the first ticks of level 5.
+name fe_code
+start keys
+timing fast
+key 13000 sc:03
+key 14000 sc:02
+key 14300 sc:03
+key 14600 sc:04
+key 18000 sc:1E
+key 18300 sc:07
+key 18600 sc:0B
+key 18900 sc:06
+max-ticks 100
+max-segments 1
+hold * 0- right

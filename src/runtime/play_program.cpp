@@ -45,8 +45,8 @@ void init_sound_devices(Sim& g) {
 }
 
 // The state RunFrontEnd leaves for a live game started at the armed level / expert flag: its top
-// (DemoPlayback, the log cursor and the replay counters 0), the menu wait's SlowTickCount = 0 and
-// the exit tail (screens_frontend.cpp exit_tail): the 55AAh log fill, DemoStartLevel, ExpertMode,
+// (DemoPlayback, the log cursor and the replay counters 0), the menu fade's FadeEntryCount = A0h,
+// the menu wait's SlowTickCount = 0 and the exit tail (screens_frontend.cpp exit_tail): the 55AAh log fill, DemoStartLevel, ExpertMode,
 // DemoExpertFlag, VScrollDirtyStepPtr on CpuClass >= 3.
 void apply_direct_start(Sim& g) {
     GameState& s = g.st;
@@ -57,6 +57,9 @@ void apply_direct_start(Sim& g) {
     s.input_log.demo_repeat_count = 0;
     s.clocks.slow_tick_count = 0;
     s.clocks.slow_tick_count_high = 0;
+    // The menu picture's ShowMode13PictureFadeIn(0A0h): every later FadeOutPaletteToBlack (world
+    // map, level exit) runs over 160 entries, one retrace per 32.
+    s.frontend.fade_entry_count = 0xA0;
     s.game.current_level = f.direct_level;
     s.frontend.expert_flag = f.direct_expert;
     fill_input_log_marker(s);

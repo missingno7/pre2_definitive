@@ -2,6 +2,7 @@
 
 #include <cstdarg>
 #include <cstring>
+#include <stdexcept>
 
 #include "labels.hpp"
 

@@ -51,7 +51,10 @@ void publish_gameplay_scene(Sim& g) {
     sc.kind = SceneKind::Gameplay;
     sc.sim_frame = s.present.sim_frame;
     sc.sim_step = s.present.sim_step;
-    sc.level = s.game.current_level;
+    // The level whose assets the images were drawn with: CurrentLevel moves ahead of it before
+    // the exit, warp and warp-return sequences still show the old level (UpdateLevelState sets
+    // it before the wipe / exit frames).
+    sc.level = s.level.loaded_level < kLevelCount ? s.level.loaded_level : s.game.current_level;
     sc.level_epoch = s.present.level_epoch;
     sc.blank = s.frontend.video_disabled;
     sc.palette = s.video.dac;

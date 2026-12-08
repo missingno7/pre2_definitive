@@ -26,6 +26,7 @@ The format has these properties:
 | `N` | nested frame inside a sequence | `seg:tick/kind:n` |
 | `F` | frame hash (only with `--frames`) | `seg:tick` |
 | `A` | PCM block hash (only with `--pcm-hash`) | `seg:tick` |
+| `V` | picture sequence (only with `--pictures`) | `seg:tick` |
 | `D` | full dump of one tick (only with `--dump-tick`) | `seg:tick` |
 
 A record is a run of consecutive lines that share the same tag and key.
@@ -192,20 +193,47 @@ F <seg:tick> frame w=320 h=200 blank=0|1 hash=<16 hex>
 A <seg:tick> pcm blk=<decimal> n=<bytes> hash=<16 hex>
 ```
 
-The `F` line is written after the T record of each tick. Its hash is defined as follows:
-- The frame is composed with the CRTC start address that is current at tick end.
+An `F` line is written after the T record of each tick and after each N record (with the N
+record's key, `seg:tick/kind:n`). Its hash is defined as follows:
+- The frame is composed with the CRTC start address that is current at that point.
 - The hash is FNV-1a 64 over the w×h palette-index bytes in row order.
 - The hash then continues over the 768 palette bytes, which are 6-bit VGA DAC values in
   R,G,B order.
 
-`--ppm-dir` writes `<name>_<seg>_<tick>.ppm` files for inspection. Each 6-bit value is expanded
-to 8 bits as `v<<2 | v>>4`.
+`--ppm-dir` writes `<name>_<key>.ppm` files for inspection (`:` and `/` of the key become `_`).
+Each 6-bit value is expanded to 8 bits as `v<<2 | v>>4`. The native dumper renders the published
+scene with the faithful renderer (`render::render_faithful`) at the same points.
 
 An `A` line is written for each mixer output block once gameplay has started. The PCM is
 8-bit unsigned mono at the device rate. `--pcm FILE` writes the raw bytes.
 
+The block number counts every block from boot. The native dumper takes its blocks from
+`Game::take_audio()` after each 1 ms step, so the key of a block can be one tick off the
+tracer's at a tick boundary; compare the raw dumps (`--pcm`, `tools/headless/pcm.py`) for an
+exact check.
+
 Both line types are presentation output. compare.py checks them only with `--frames` or
 `--pcm`.
+
+## Picture sequence lines
+
+```
+V <seg:tick> pic n=<decimal> hash=<16 hex> in=0|1 t=<ms> phase=<name>|- [start=<hex> pel=<n>] [ring=map|mode|code]
+```
+
+`--pictures` (both tools) lists the distinct pictures on screen, in order: a `V` line is written
+whenever the visible picture differs from the previous one. The hash is FNV-1a 64 over the
+visible RGB bytes (each 6-bit DAC value through the PEL mask, expanded as above), in row order; a
+blanked output (video disabled, or a screen-off mode set) is the hash `0`. `in` is 1 inside a
+gameplay tick, `t` the logical time in ms.
+- The tracer samples at every displayed CRT frame (`rt_on_display_frame`, 70 Hz, with the CRTC
+  start latched at the retrace start) and writes the CRTC start and pel pan of that frame.
+- The native dumper renders every scene publication (`Game::Options::collect_scenes`; the last
+  publication of each instant). For the ring screens it writes the ring's start and pel and
+  which screen it is (`ring=`).
+
+The two sequences differ by the reference display's latch: see docs/VERIFICATION.md, "Picture
+sequences", and `tools/headless/pictures.py`. compare.py ignores `V` lines.
 
 ## Hook points: when each record is taken
 

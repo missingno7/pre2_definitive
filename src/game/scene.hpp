@@ -453,7 +453,8 @@ struct Scene {
     u32 sim_step = 0;       // DrawSpriteObjects calls since start-up, nested loops included
                             // (death bounce, cave pass, iris, tally): distinct (sim_frame,
                             // sim_step) = distinct views
-    u8 level = 0;           // CurrentLevel
+    u8 level = 0;           // the level LoadLevel loaded (its assets): CurrentLevel runs ahead of
+                            // it during the exit / warp sequences
     u32 level_epoch = 0;    // incremented by every LoadLevel (selects the level assets)
     bool blank = false;     // DisableVideoOutput in force: the output shows black
     // The DAC as the original holds it when this picture is shown: SetLevelPalette,

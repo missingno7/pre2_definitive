@@ -1,0 +1,20 @@
+# CASTLE (docs/VERIFICATION.md "Front end"): ENTER CODE (the '2' that opens it is typed first,
+# see fe_code; A, A, A complete an invalid code), then the beginner code AB05 (level 8) leads to
+# the CASTLE picture instead of the level; a button press and release returns to the menu
+# (LevelRestart AX=1); then '1' and Enter start a beginner game at level 0.
+name fe_castle
+start keys
+timing fast
+key 13000 sc:03
+key 14000 sc:1E
+key 14300 sc:1E
+key 14600 sc:1E
+key 18000 sc:1E
+key 18300 sc:30
+key 18600 sc:0B
+key 18900 sc:06
+key 26000 fire
+key 40000 sc:02
+key 42000 enter
+max-ticks 60
+max-segments 1
