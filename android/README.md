@@ -10,8 +10,9 @@ off by the top-level `CMakeLists.txt` when `ANDROID` is set.
 toolchain below and was run on an Android 16 (API 36) x86_64 emulator: the missing-data message,
 the start-up screens, the menu with CONTINUE and PASSWORD, the level select (a pick of expert
 level 10 through the code screen), a game with the touch stick and buttons, the pause dialog from
-Back, sound output opened. **It has not been run on a physical device**, and the arm64 library was
-built but not executed. The touch controls, the settings overlay and the pause dialog are the
+Back, sound output opened. On a physical arm64 phone (Android 17) it was installed and started:
+the game files were found, sound output opened and the first picture appeared; **nothing further
+has been checked on a physical device**. The touch controls, the settings overlay and the pause dialog are the
 program's own (`src/app`) and are also tested on the desktop with `--touch`.
 
 ```
@@ -42,7 +43,10 @@ and this file). There is no launcher icon yet either (the system default is used
 
 These are the versions the sibling project uses; the engine was checked to compile with this NDK
 for arm64 (`-DPRE2_BUILD_APP=OFF`, no warnings). Gradle passes CMake `-DSDL3_DIR=<unpacked SDK>`,
-`-DPRE2_BUILD_APP=ON` and `-DANDROID_STL=c++_static`, and builds the target `pre2`. The APK holds
+`-DPRE2_BUILD_APP=ON`, `-DANDROID_STL=c++_static` and `-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON`
+(16 KB memory pages; without it Android 15 and later show a compatibility warning at start), and
+builds the target `pre2`. The debug APK's native code is built as `RelWithDebInfo` (optimized,
+with symbols), because the debug APK is the one that gets played. The APK holds
 `libmain.so`, `libSDL3.so` and the Java classes; no assets.
 
 ## SDL3: get the archive (not committed, not fetched by the build)

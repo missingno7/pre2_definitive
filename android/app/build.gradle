@@ -134,7 +134,10 @@ android {
                     // libmain.so is the only C++ library in the APK
                     // (libSDL3.so is built with stl=none), so a static C++
                     // runtime avoids having to load libc++_shared.so first.
-                    "-DANDROID_STL=c++_static"
+                    "-DANDROID_STL=c++_static",
+                    // 16 KB memory pages (Android 15 and later check this): NDK 27
+                    // aligns the library's segments to 16 KB only when asked to.
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
                 targets "pre2"
             }
         }
@@ -150,6 +153,13 @@ android {
         debug {
             debuggable true
             jniDebuggable true
+            // The debug APK is the one that gets played: its native code is optimized (the
+            // variant's default, CMAKE_BUILD_TYPE=Debug, is -O0) and keeps its symbols.
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+                }
+            }
         }
         release {
             // No release signing is configured; see README.md.
