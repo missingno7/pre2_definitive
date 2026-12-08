@@ -22,6 +22,14 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Where the reference tracer and the reference traces are (the verification build), and where
+# this run writes. A second checkout (a git worktree) reuses the first one's references with
+# PRE2_HT_BUILD=<first checkout>/build and writes to its own PRE2_HT_WORK, so two runs never
+# share an output folder.
+REF_BUILD = os.environ.get("PRE2_HT_BUILD") or os.path.join(ROOT, "build")
+WORK = os.environ.get("PRE2_HT_WORK") or os.path.join(ROOT, "build", "ht")
+
+
 def find_exe():
     # The first build tree that has the tool (override with --exe).
     for tree in ("main", "headless"):
@@ -37,7 +45,7 @@ EXE = find_exe()
 
 def find_ref_exe():
     for name in ("pre2-ref-trace.exe", "pre2-ref-trace"):
-        exe = os.path.join(ROOT, "build", "verification", "verification", name)
+        exe = os.path.join(REF_BUILD, "verification", "verification", name)
         if os.path.exists(exe):
             return exe
     return None
@@ -45,10 +53,10 @@ def find_ref_exe():
 
 REF_EXE = find_ref_exe()
 SCN = os.path.join(ROOT, "verification", "scenarios")
-BRIEF_REF = os.path.join(ROOT, "build", "verification", "traces")
-FULL_REF = os.path.join(ROOT, "build", "ht", "ref")
-NAT = os.path.join(ROOT, "build", "ht", "nat")
-FRAME_REF = os.path.join(ROOT, "build", "ht", "fref")
+BRIEF_REF = os.path.join(REF_BUILD, "verification", "traces")
+FULL_REF = os.path.join(REF_BUILD, "ht", "ref")
+NAT = os.path.join(WORK, "nat")
+FRAME_REF = os.path.join(WORK, "fref")
 
 ORDER = (["level%02X" % i for i in range(16)] +
          ["respawn", "exit_tally", "warp_bonus", "gameover", "giveup", "expert_new", "attract",
@@ -97,7 +105,7 @@ PICTURE_RING = {"fe_beginner", "fe_expert", "fe_code"}
 # rows), which the scene renderer does not hold (docs/VERIFICATION.md "Pictures"). The state
 # stays compared to the end.
 FRAMES_UNTIL = {"boss08": "0:847"}
-PICTURE_REF = os.path.join(ROOT, "build", "ht", "pref")
+PICTURE_REF = os.path.join(WORK, "pref")
 
 
 def ignore_args(name):
@@ -139,7 +147,7 @@ def pictures(exe, name, data):
     return ok, " | ".join(msgs)
 
 
-SOAK_DIR = os.path.join(ROOT, "build", "ht", "soak")
+SOAK_DIR = os.path.join(WORK, "soak")
 SOAK_KEYS = [["right"], ["left"], ["right", "fire"], ["left", "fire"], ["right", "up"], ["left", "up"],
              ["up"], ["down"], ["fire"], [], ["right", "down"], ["look"]]
 
