@@ -1,0 +1,192 @@
+# Architecture
+
+Prehistorik 2 Definitive is the original game's logic, kept exact, written as an ordinary
+native program. The algorithms, constants, integer arithmetic, update order and quirks come
+from the matching reconstruction (`pre2_recon`); the machine they ran on does not exist here.
+There is no DOS memory image, no segment or register model, no hardware emulation and no
+original executable at run time.
+
+This file is the contract every part of the code follows. Read it before changing anything.
+
+## Sources of truth
+
+| What | Where | Role |
+|---|---|---|
+| `pre2_recon` at commit `314aa21537ec5cef08722405405d7ef663025fdd` | sibling checkout (`PRE2_RECON_DIR`, default `../pre2_recon`) | the authority |
+| `src/*.ASM`, `include/RECORDS.INC` | recon | the original program: wins over everything |
+| `c/*.c` | recon | the verified C translation: the executable form of the algorithms |
+| `docs/specification/*` | recon | the behavioural specification: what each routine means |
+| `native/*`, `host/*` | recon | native codecs, renderer, audio engine, presenter: reuse |
+| `external/refs/pre2_port`, `external/refs/blues` | local clones, not committed | hypotheses and presentation ideas only; never gameplay rules |
+
+If the specification and the ASM disagree, the ASM wins. A recovered fact is never changed to
+make something look or feel right: a discrepancy is resolved by reading the source routine.
+
+## Layers
+
+Each directory under `src/` depends only on those listed before it.
+
+| Directory | Namespace | What it is | Needs |
+|---|---|---|---|
+| `core` | `pre2` | fixed-width integer helpers, logical time, small utilities | the standard library |
+| `assets` | `pre2::assets` | the original file formats decoded into typed data: SQZ codecs, pictures, palettes, fonts, sprites, tiles, levels, music, samples; `AssetStore` reads a user-supplied game folder | `core` |
+| `game` | `pre2` | the game: `GameState`, the embedded tables as typed constants, every simulation routine, the per-tick presentation output (`Scene`) and audio commands. No I/O, no clock, no floating point | `assets` |
+| `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time | `assets` |
+| `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
+| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions) | `game`, `assets` |
+| `app` | `pre2::app` | settings, the settings overlay, touch-control models. No SDL | all of the above |
+| `platform` | `pre2::platform` | everything that calls SDL3: window, presentation, input devices, audio output, user folders | `app` |
+| `shell` | - | the program: options, start-up, the main loop | `platform` |
+| `tools/` (top level) | - | headless runner, trace dumper, table generator, asset checks | all but `platform`, `shell` |
+| `verification/` (top level) | - | the offline oracle: builds the recon C reference and compares traces. Never linked into the game | recon |
+
+Rules:
+- `game` and `runtime` never include SDL, a renderer header, a file API or a real-time clock.
+- `render` and `audio` consume simulation output. They never write `GameState`.
+- `verification/` and `tests/` may depend on anything; nothing depends on them.
+- Includes are written from the `src` root: `#include "game/state.hpp"`.
+
+## Build
+
+CMake (3.20+), C++20, C11 for reused C. Each directory owns its `CMakeLists.txt`; the top-level
+file only adds subdirectories and options. Targets: `pre2-core`, `pre2-assets`, `pre2-game`,
+`pre2-audio`, `pre2-runtime`, `pre2-render`, `pre2-app`, `pre2` (the SDL3 program,
+`PRE2_BUILD_APP`), `pre2-headless` and the other tools (`PRE2_BUILD_TOOLS`), tests
+(`PRE2_BUILD_TESTS`, CTest). The engine targets build with nothing but a C++20 compiler.
+
+Warnings: `-Wall -Wextra -pedantic` (or `/W4`), clean. No compiler extensions, no
+`__int128`, no `std::format` (GCC 12 must build it). Signed overflow is never relied on:
+wrapping arithmetic is done in unsigned types.
+
+## The state
+
+`game/state.hpp` defines `GameState`: the single authoritative state of the game, as named,
+typed fields grouped by what they are and by lifetime (session, game, level, life). No other
+object holds game state: no file-scope statics, no globals, no hidden caches that outlive a
+call (scratch that the original keeps between calls is state and lives in `GameState`).
+
+- Field names are the reconstruction's labels in `snake_case` (`EnemyTransformTimer` ->
+  `enemy_transform_timer`). `docs/STATE_MAP.md` maps every original label to its field.
+- Each field keeps the original width. Fields the original treats as bit patterns, wrapping
+  counters or both signed and unsigned are `u8`/`u16` and are cast at the point of use, exactly
+  as the C translation does. Purely signed quantities may be `i8`/`i16`.
+- Positions are whole pixels (Y = bottom anchor); velocities are 1/16 pixel per frame
+  (`pos += sar(vel, 4)`); tiles are 16x16.
+- Original pointers become typed references: an index into the pool, table or script the
+  pointer ranges over, with the original "none" sentinel kept as a named constant.
+- Pool sizes, slot order, allocation order, iteration order and sentinel values are part of
+  the game and are kept. Memory sharing that the game does not rely on is not reproduced;
+  sharing it does rely on is implemented explicitly and commented.
+- Reads past a table, wrong-segment reads and overflows documented in the specification are
+  implemented as their documented effective behaviour, with a `// quirk:` comment naming the
+  specification section. They are never reproduced by laying memory out like the original.
+
+`game/tables/` holds the embedded tables of the original program as typed constants, generated
+by `tools/gen_tables.py` from the reconstruction and committed, each with its provenance
+(source label and offset). `docs/TABLE_MAP.md` maps every original table label to its constant.
+
+## Simulation routines
+
+Every simulation routine is a free function in namespace `pre2`, named after its source
+routine in `snake_case`, with the routine's label in a comment:
+
+```cpp
+// UpdatePlayerProjectiles (MODULE3): moves projectile slots 2..5; frees a slot not drawn last tick.
+void update_player_projectiles(Sim& g);
+```
+
+`Sim` (`game/sim.hpp`) is what a routine may touch: `g.st` (the `GameState`), `g.assets` (the
+immutable decoded data of the running game and level), `g.cfg` (the `GameConfig`) and `g.out`
+(the outputs of the current step: audio commands, presentation records).
+
+- Translate the algorithm, not the machine: registers become parameters, locals and return
+  values; flags become `bool` results; table dispatch becomes `switch` or a function table.
+- Keep the original order of reads and writes and every arithmetic detail (truncation,
+  arithmetic shifts, wraps, saturation, unsigned compares). When in doubt, copy the structure
+  of the C translation.
+- Do not fix, tune, simplify or generalise gameplay. A bug of the original is part of the
+  game; mark it `// quirk:`.
+- A routine never blocks, waits, sleeps or loops on input. Where the original waits in the
+  middle of a routine (pause, credits, reveal, death bounce, exit sequence, screens), the
+  routine is split at that point and the lifecycle (`runtime`) sequences the parts.
+- No floating point, no I/O, no time, no randomness other than the game's own generators.
+
+### Drawing routines that carry gameplay
+
+The original draws in the middle of the tick and some drawing routines write state the rules
+read. Those effects stay in the simulation, at their original position, exactly once per
+original call: the frame counter (`SpritePassCounter`), the drawn bit and the 320x176 sprite
+window, blink and hurt countdowns, flash clearing, `UpdateHud`'s extra lives, `GridDirtyFlag`,
+particle motion and freeing, firefly and flake motion and their random draws, the wind script,
+tile-animation phase, palette-fade stepping. The pixels are the renderer's.
+
+At those same points the simulation records what was shown into the `Scene` (`game/scene.hpp`):
+the presentation output of the step. The scene is plain data (camera, shake, displayed tile
+grid, sprites in draw order with stable identities, plotted points, HUD fields, palette and
+fade state, transition state, or the state of a front-end screen). Rendering a scene any number
+of times changes nothing.
+
+## Lifecycle and time
+
+`runtime/game.hpp` is the whole program as the caller sees it:
+
+```cpp
+class Game {
+public:
+    Game(const assets::AssetStore&, const GameConfig&);
+    void key_event(Key key, bool down);          // input, applied at the current logical time
+    void advance(LogicalDuration dt);            // run the game for dt of logical time
+    const GameState& state() const;
+    const Scene& scene() const;                  // the newest presentation output
+    // audio: PCM blocks produced during advance(), each with its logical start time
+};
+```
+
+Logical time is exact (`core/logical_time.hpp`). Four clocks run on it, with the periods of the
+reference (Sound Blaster) configuration, derived from the original divisors:
+
+| Clock | Period | Rate |
+|---|---|---|
+| timer tick T | 16384 / 1193182 s | 72.8261 Hz |
+| gameplay frame | 3 T (the `WaitSoundTicks` rule, no catch-up) | 24.2754 Hz |
+| slow tick | 4 T, free-running | 18.2065 Hz |
+| display retrace R | 359200 / 25175000 s | 70.0863 Hz |
+| audio block B | 168 * 119 us | 50.0200 Hz |
+
+The lifecycle is a hierarchy of explicit state machines (`runtime/`): plain structs with a
+phase and counters and a `step` function that does one iteration of the original loop and says
+how the next iteration is paced (`Pace`): at once, on the next gameplay frame, on the next
+retrace, or on the next turn of an unpaced wait. There are no coroutines, fibers, threads or
+blocking loops; the caller's `advance` is the only thing that moves time. Each loop of the
+original stays in its own clock domain (timing.md section 7).
+
+Presentation frequency never determines gameplay speed; the audio device never drives the
+clock; a run is a function of its configuration and its input schedule.
+
+## Fidelity
+
+- The faithful configuration is the default and is the declared reference
+  (`docs/REFERENCE_CONFIG.md`): Sound Blaster timing, the M1..M9 and D1 policies of the
+  specification's `unresolved.md`.
+- Anything that changes what the simulation does (true widescreen, the trap bug fix) is a named
+  option in `GameConfig`, off by default, and excluded from lockstep comparison.
+- Presentation enhancements (interpolation, smooth camera, widescreen margins, smooth
+  transitions, filters, volume) live in `render`, `app` and `platform` and cannot reach the
+  simulation.
+
+## Provenance and comments
+
+A comment on a recovered routine names the source routine (`// UpdateBossFight (MODULE3
+cs:6F6A)`); a comment on a quirk names the specification section. Comments say what the code
+does that is not obvious from it. They do not narrate the port, and they do not repeat the
+code. Historical addresses appear only in such provenance comments, in `tools/` and in
+`verification/`.
+
+## Verification
+
+Confidence comes first from direct correspondence to the reconstructed routines. On top of
+that, `verification/` builds the recon C reference headlessly and dumps a semantic trace per
+gameplay tick (player, sprites, pools, generators, camera, score, progression, audio commands)
+for a scripted input schedule; `pre2-headless --trace` dumps the same from `GameState`; a
+difference is investigated by reading the source routine, never tuned away.
+`docs/VERIFICATION.md` records what was compared and what was not.

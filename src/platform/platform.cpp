@@ -1,0 +1,174 @@
+#include "platform/platform.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <stdexcept>
+#include <string>
+
+#include "platform/platform_impl.hpp"
+
+// The window, the SDL subsystems and the app lifecycle. Input is in platform_input.cpp,
+// presenting in platform_present.cpp.
+
+namespace pre2::platform {
+
+namespace {
+
+// Android (and iOS) deliver "going to the background" as a last chance: the app may be frozen
+// right after. The watch runs at once, on whatever thread SDL receives it, before poll() sees
+// the event, so audio stops and drawing stops immediately.
+bool SDLCALL lifecycle_watch(void* userdata, SDL_Event* e) {
+    auto* impl = static_cast<Platform::Impl*>(userdata);
+    switch (e->type) {
+        case SDL_EVENT_WILL_ENTER_BACKGROUND:
+            impl->suspended.store(true);
+            if (impl->audio) impl->audio->pause(true);
+            break;
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+            impl->suspended.store(false);
+            if (impl->audio) impl->audio->pause(false);
+            break;
+        default:
+            break;
+    }
+    return true;
+}
+
+void teardown(Platform::Impl& s) {
+    if (s.watch_installed) SDL_RemoveEventWatch(lifecycle_watch, &s);
+    s.watch_installed = false;
+    s.audio.reset();
+    for (auto& pad : s.pads) {
+        if (pad.handle != nullptr) SDL_CloseGamepad(pad.handle);
+        pad = {};
+    }
+    if (s.texture != nullptr) SDL_DestroyTexture(s.texture);
+    if (s.renderer != nullptr) SDL_DestroyRenderer(s.renderer);
+    if (s.window != nullptr) SDL_DestroyWindow(s.window);
+    s.texture = nullptr;
+    s.renderer = nullptr;
+    s.window = nullptr;
+    SDL_Quit();
+}
+
+[[noreturn]] void fail(const char* what) {
+    throw std::runtime_error(std::string(what) + " failed: " + SDL_GetError());
+}
+
+}  // namespace
+
+Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>()) {
+    Impl& s = *impl_;
+    s.cfg = config;
+    if (!config.video_driver.empty()) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, config.video_driver.c_str());
+    if (!config.audio_driver.empty()) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, config.audio_driver.c_str());
+    SDL_SetHint(SDL_HINT_APP_NAME, "Prehistorik 2");
+    // Touches and mice are separate pointer sources here (see PointerEvent); SDL's synthetic
+    // mouse events from touches would act a second time.
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    // Keep the pad working while the window is not focused? No: focus loss releases keys.
+
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) fail("SDL_Init(video)");
+    try {
+        if (config.audio) {
+            s.audio_inited = SDL_InitSubSystem(SDL_INIT_AUDIO);
+            if (!s.audio_inited) {
+                SDL_Log("audio unavailable: %s", SDL_GetError());
+                SDL_ClearError();
+            }
+        }
+        if (config.gamepad) {
+            s.gamepad_inited = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+            if (!s.gamepad_inited) {
+                SDL_Log("gamepads unavailable: %s", SDL_GetError());
+                SDL_ClearError();
+            }
+        }
+
+        s.window = SDL_CreateWindow(config.title.c_str(), config.window_width, config.window_height,
+                                    SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        if (s.window == nullptr) fail("SDL_CreateWindow");
+        SDL_SetWindowMinimumSize(s.window, 320, 200);
+        SDL_SetWindowFullscreenMode(s.window, nullptr);   // borderless, desktop resolution
+        s.renderer = SDL_CreateRenderer(s.window, nullptr);
+        if (s.renderer == nullptr) fail("SDL_CreateRenderer");
+        if (config.vsync) {
+            s.vsync_active = SDL_SetRenderVSync(s.renderer, 1);
+            if (!s.vsync_active) SDL_ClearError();
+            // Offscreen and dummy drivers accept vsync but never wait for a display.
+            const char* driver = SDL_GetCurrentVideoDriver();
+            if (driver != nullptr && (SDL_strcmp(driver, "dummy") == 0 || SDL_strcmp(driver, "offscreen") == 0)) {
+                s.vsync_active = false;
+            }
+        }
+        if (config.fullscreen) set_fullscreen(true);
+
+        s.audio = std::make_unique<AudioOutput>();
+        if (!SDL_AddEventWatch(lifecycle_watch, &s)) fail("SDL_AddEventWatch");
+        s.watch_installed = true;
+
+        if (s.gamepad_inited) {
+            int count = 0;
+            SDL_JoystickID* ids = SDL_GetGamepads(&count);
+            if (ids != nullptr) {
+                for (int i = 0; i < count; ++i) s.open_pad(ids[i]);
+                SDL_free(ids);
+            } else {
+                SDL_ClearError();
+            }
+        }
+    } catch (...) {
+        teardown(s);
+        throw;
+    }
+}
+
+Platform::~Platform() {
+    if (impl_) teardown(*impl_);
+}
+
+i64 Platform::now_ns() const { return static_cast<i64>(SDL_GetTicksNS()); }
+
+void Platform::delay_ns(i64 ns) {
+    if (ns > 0) SDL_DelayNS(static_cast<Uint64>(ns));
+}
+
+AudioOutput& Platform::audio() { return *impl_->audio; }
+
+void Platform::set_fullscreen(bool on) { impl_->set_fullscreen(on); }
+void Platform::toggle_fullscreen() { impl_->set_fullscreen(!impl_->fullscreen); }
+bool Platform::fullscreen() const { return impl_->fullscreen; }
+
+void Platform::Impl::set_fullscreen(bool on) {
+    if (window == nullptr) return;
+    if (!SDL_SetWindowFullscreen(window, on)) {
+        SDL_Log("fullscreen: %s", SDL_GetError());
+        SDL_ClearError();
+        return;
+    }
+    fullscreen = on;
+}
+
+void Platform::set_integer_scaling(bool on) { impl_->cfg.integer_scaling = on; }
+
+void Platform::set_filter(Filter f) {
+    impl_->cfg.filter = f;
+    if (impl_->texture != nullptr) {
+        SDL_SetTextureScaleMode(impl_->texture, f == Filter::Linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+    }
+}
+
+void Platform::set_title(const std::string& title) { SDL_SetWindowTitle(impl_->window, title.c_str()); }
+
+void Platform::window_size(int& width, int& height) const {
+    width = height = 0;
+    SDL_GetWindowSizeInPixels(impl_->window, &width, &height);
+}
+
+bool Platform::vsync_active() const { return impl_->vsync_active; }
+bool Platform::suspended() const { return impl_->suspended.load(); }
+u64 Platform::frames_presented() const { return impl_->presented; }
+GamepadMapping& Platform::mapping() { return impl_->pad_map; }
+
+}  // namespace pre2::platform

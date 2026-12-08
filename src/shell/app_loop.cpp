@@ -1,0 +1,54 @@
+#include "shell/app_loop.hpp"
+
+#include <algorithm>
+
+namespace pre2::shell {
+
+namespace {
+constexpr i64 kMaxStepNs = 250'000'000;       // never advance the game by more than this at once
+constexpr i64 kMinIterationVsyncNs = 2'000'000;   // guards against a present() that does not block
+constexpr i64 kMinIterationFreeNs = 8'000'000;    // without vsync: about 120 iterations a second
+}  // namespace
+
+LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned max_frames) {
+    LoopResult result;
+    platform::InputEvents events;
+    i64 last = platform.now_ns();
+    for (;;) {
+        const i64 start = platform.now_ns();
+
+        platform.poll(events);
+        for (const auto& k : events.keys) {
+            if (hooks.key) hooks.key(k);
+        }
+        for (const auto& w : events.window) {
+            if (hooks.window) hooks.window(w);
+        }
+        for (const auto& p : events.pointers) {
+            if (hooks.pointer) hooks.pointer(p);
+        }
+        if (events.quit) break;
+
+        const i64 dt_ns = std::clamp<i64>(start - last, 0, kMaxStepNs);
+        last = start;
+        // While the app is in the background the game does not run.
+        if (!platform.suspended()) {
+            const LogicalDuration dt = LogicalDuration::from_ns(dt_ns);
+            if (hooks.advance) hooks.advance(dt);
+            result.advanced = result.advanced + dt;
+            if (hooks.fill_audio) hooks.fill_audio(platform.audio());
+            if (hooks.frame) {
+                platform.present(hooks.frame());
+                ++result.frames;
+            }
+        }
+        if (max_frames != 0 && result.frames >= max_frames) break;
+
+        const i64 min_iteration = platform.vsync_active() ? kMinIterationVsyncNs : kMinIterationFreeNs;
+        const i64 spent = platform.now_ns() - start;
+        if (spent < min_iteration) platform.delay_ns(min_iteration - spent);
+    }
+    return result;
+}
+
+}  // namespace pre2::shell

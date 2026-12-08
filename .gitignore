@@ -1,0 +1,17 @@
+/build/
+/build-*/
+/out/
+/external/
+/gamedata/
+CMakeUserPresets.json
+*.SQZ
+*.TRK
+*.EXE
+*.exe
+*.dll
+*.obj
+*.o
+__pycache__/
+.vs/
+.vscode/
+/tools/dev/
