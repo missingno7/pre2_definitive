@@ -34,7 +34,7 @@ Each directory under `src/` depends only on those listed before it.
 | `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time | `assets` |
 | `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
 | `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, smooth camera, widescreen, smooth transitions) | `game`, `assets` |
-| `app` | `pre2::app` | settings, the settings overlay, touch-control models. No SDL | all of the above |
+| `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, touch-control and gamepad models, the display layout. No SDL | all of the above |
 | `platform` | `pre2::platform` | everything that calls SDL3: window, presentation, input devices, audio output, user folders | `app` |
 | `shell` | - | the program: options, start-up, the main loop | `platform` |
 | `tools/` (top level) | - | headless runner, trace dumper, table generator, asset checks | all but `platform`, `shell` |
@@ -133,12 +133,14 @@ of times changes nothing.
 ```cpp
 class Game {
 public:
-    Game(const assets::AssetStore&, const GameConfig&);
+    Game(const assets::AssetStore&, const GameConfig&, Options = {});
     void key_event(Key key, bool down);          // input, applied at the current logical time
     void advance(LogicalDuration dt);            // run the game for dt of logical time
     const GameState& state() const;
     const Scene& scene() const;                  // the newest presentation output
-    // audio: PCM blocks produced during advance(), each with its logical start time
+    std::vector<AudioBlock> take_audio();        // PCM produced during advance(), with start times
+    std::vector<ScenePublication> take_scenes(); // every picture shown during advance(), with times
+    bool quit_requested() const;
 };
 ```
 
@@ -165,11 +167,14 @@ clock; a run is a function of its configuration and its input schedule.
 
 ## Fidelity
 
-- The faithful configuration is the default and is the declared reference
-  (`docs/REFERENCE_CONFIG.md`): Sound Blaster timing, the M1..M9 and D1 policies of the
-  specification's `unresolved.md`.
-- Anything that changes what the simulation does (true widescreen, the trap bug fix) is a named
-  option in `GameConfig`, off by default, and excluded from lockstep comparison.
+- The faithful configuration is the default and is the declared reference (the `GameConfig`
+  defaults): Sound Blaster timing, the M1..M9 and D1 policies of the specification's
+  `unresolved.md`.
+- Anything that changes what the simulation does (the trap bug fix) is a named option in
+  `GameConfig`, off by default, and excluded from lockstep comparison.
+- Where the original's behaviour depends on the contents of DOS memory that this program does
+  not have, the difference is written down in `docs/DEVIATIONS.md`. A difference that is not
+  listed there is a defect.
 - Presentation enhancements (interpolation, smooth camera, widescreen margins, smooth
   transitions, filters, volume) live in `render`, `app` and `platform` and cannot reach the
   simulation.
