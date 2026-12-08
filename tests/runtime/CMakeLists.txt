@@ -27,3 +27,11 @@ pre2_warnings(pre2-startup-test)
 if(PRE2_GAME_DATA)
   add_test(NAME runtime_startup COMMAND pre2-startup-test "${PRE2_GAME_DATA}")
 endif()
+
+# A locked cave plays the same in the widescreen simulation: the ride out of its right edge.
+add_executable(pre2-cave-edge-test cave_edge_test.cpp)
+target_link_libraries(pre2-cave-edge-test PRIVATE pre2-runtime)
+pre2_warnings(pre2-cave-edge-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME wide_cave_edge COMMAND pre2-cave-edge-test "${PRE2_GAME_DATA}")
+endif()

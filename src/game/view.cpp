@@ -238,4 +238,33 @@ bool view_candidate(const Sim& g, u16 x, u16 y) {
     return col >= p.first_column && col < p.end_column && col < p.world_right_column;
 }
 
+// Own rule (not in recon, whose projection keeps strictly to the region's columns). The original
+// projects a terrain entity while it is less than 20h pixels outside the view on either side
+// (UpdateTerrainEntities: -20h < x - camera < 160h), and a platform carries its rider for those
+// 20h pixels: that is what takes the player past the edge of a locked screen, where the
+// out-of-view rule kills him. With the region's columns alone the platform stopped existing at
+// the edge itself and the rider dropped off it inside the screen.
+bool view_terrain_candidate(const Sim& g, u16 x) {
+    if (!g.st.view.variant) return true;
+    const RegionPolicy p = current_policy(g);
+    const int left = p.first_column * 16;
+    const int right = std::min(p.end_column, p.world_right_column) * 16;
+    return static_cast<int>(x) > left - 0x20 && static_cast<int>(x) < right + 0x20;
+}
+
+// Own rule (not in recon, which keeps the cave's region). RestartFromCheckpoint runs
+// ResetLevelState, which clears the per-life ScrollFollowGate: the original's camera is free
+// again and EnterLevelView pans it from column 0 to the checkpoint. The region of a cave arrival
+// ends there too; kept, its camera interval (the locked screen's one column) holds the camera
+// away from the checkpoint, the player is out of view on the first frame, and every restart
+// costs a life until none is left. The tower level's lower encounter is a region by its columns.
+void view_checkpoint(Sim& g) {
+    ViewState& v = g.st.view;
+    if (!v.variant) return;
+    const unsigned col = g.st.level.checkpoint_x / 16u;
+    const bool lower = g.st.game.current_level == kLevelTower && col >= kTowerLowerCamera && col < kTowerLowerWorldRight;
+    v.region = lower ? RegionKind::TowerLower : RegionKind::Main;
+    v.region_anchor_col = lower ? kTowerLowerCamera : u16{0};
+}
+
 }  // namespace pre2

@@ -163,8 +163,12 @@ void update_player_after_pause(Sim& g) {
     // X integrate: committed only inside the window (signed compares)
     const u16 ax = w16(sar16(p.vel_x, 4) + p.x);
     // c/player.c: the widescreen simulation's limit is the region's authored world-right edge
-    // (pre2_view.logical_right_px), not the camera limit + the view's 20 columns.
-    const u16 lim = s.view.variant ? s.view.logical_right_px : w16((s.live.header.camera_right_limit_col + 0x14) << 4);
+    // (pre2_view.logical_right_px), not the camera limit + the view's 20 columns. Own rule (not
+    // in recon): never left of the original's limit. A locked screen's own right edge is no
+    // wall in the original: the player walks or rides through it and the out-of-view rule
+    // kills him.
+    const u16 classic_lim = w16((s.live.header.camera_right_limit_col + 0x14) << 4);
+    const u16 lim = s.view.variant && s16(s.view.logical_right_px) > s16(classic_lim) ? s.view.logical_right_px : classic_lim;
     if (s16(lim) > s16(ax) && s16(ax) >= 8 && s16(ax) < 0x0FF8) p.x = ax;
     // Y integrate, unconditional
     p.y = w16(p.y + sar16(p.vel_y, 4));

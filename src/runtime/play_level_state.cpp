@@ -45,6 +45,7 @@ void begin_checkpoint_restart(Sim& g) {
     reset_level_state(g);
     s.slots.player.x = s.level.checkpoint_x;
     s.slots.player.y = s.level.checkpoint_y;
+    view_checkpoint(g);
     begin_enter_view(g);
 }
 

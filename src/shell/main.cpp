@@ -765,7 +765,9 @@ int main(int argc, char** argv) {
     }
     try {
         if (options.platform_selftest) return platform_selftest();
-        log.open(platform::pref_path());
+        // A scripted self-test writes no log file: the player's pre2.log (and the one before it)
+        // stay those of real runs, where a diagnostic may be waiting to be read.
+        if (options.selftest_seconds <= 0.0) log.open(platform::pref_path());
         return run_program(options, log);
     } catch (const std::exception& e) {
         platform::print_err("error: %s\n", e.what());

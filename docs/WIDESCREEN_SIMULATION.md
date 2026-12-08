@@ -69,7 +69,7 @@ constant. Each site carries a comment that names its pre2_recon `c/` site.
 | drop-over-player spawn (`objects_spawn.cpp`) | dx 160+32, height 176 | half the width + 20h, the view's height | c/objects.c |
 | approach spawner (`objects_spawn.cpp`) | 320 | the view's width | c/objects.c |
 | effect source projection (`effects_pools.cpp` BuildEffectDrawList) | 20-record list | columns -2..cols+2, all 70 sources fit, the rest are freed | c/effects.c BuildEffectDrawList |
-| terrain projection (`level_terrain.cpp`) | 160h x D0h, 7 records, terminator quirk | width+20h x height+20h, 16 records, no terminator quirk | c/level.c UpdateTerrainEntities |
+| terrain projection (`level_terrain.cpp`) | 160h x D0h, 7 records, terminator quirk | width+20h x height+20h, inside the region's columns + 20h, 16 records, no terminator quirk | c/level.c UpdateTerrainEntities; the 20h beyond the region is this port's |
 | particle / firefly plotting (`present_effects.cpp`) | 320 x 176 | the view's width and height | c/level.c UpdateEffectParticles, UpdateFireflies |
 | sprite pass (`present_sprites.cpp`) | 140h-wide cull, original slot order | the view's width, descending role order with each role's extension records | c/sprites.c draw_object, DrawSpriteObjects |
 | cave arrival (`level_triggers.cpp`) | the record's camera | the arrival region is selected first and its column is clamped into it. The row is clamped to the view. | c/level.c TryCaveTrigger, c/view.c `pre2_view_cave` |
@@ -103,7 +103,29 @@ native-widescreen.md says those values are not the shipped header values (108/23
 let the player reach columns the presentation blacks out (level 1 ends at column 128). 140 would
 stop the player at column 160 of levels 3 and 12, whose worlds and exits reach column 256.
 
-Two rules are this port's own:
+These rules are this port's own:
+
+- **A locked room plays as the original does.** Recon's variant treats the edge of a locked
+  room's screen as the edge of the world; in the original it is only the edge of the picture.
+  Three consequences, each a defect that was found in play and fixed here
+  (`tests/runtime/cave_edge_test.cpp`):
+  - *Terrain projection.* The original projects a platform while it is less than 20h pixels
+    outside the view, and the platform carries its rider for those pixels. That is what takes
+    the player past the edge of a locked screen, where the out-of-view rule (more than 20
+    columns from the camera) kills him. Recon keeps the projection strictly to the region's
+    columns, so the platform stopped existing at the edge and the rider dropped off it inside
+    the screen. The projection now covers the region's columns and the same 20h pixels beyond
+    them (`view_terrain_candidate`).
+  - *The player's right limit* is never left of the original's (the level's camera limit + 20
+    columns). Recon's limit in a locked room is the screen's own right edge: an invisible wall
+    where the original lets the player walk out and die.
+  - *Checkpoint restart.* RestartFromCheckpoint clears the per-life follow gate, so the
+    original's camera is free again and pans to the checkpoint. Recon keeps the cave's region:
+    its camera interval (the locked screen's one column) then holds the camera away from the
+    checkpoint, the player is out of view on the first frame, and every restart costs a life
+    until the game is over. The region is now chosen again at the restart (`view_checkpoint`):
+    the main region, or in the tower level the lower encounter when the checkpoint lies in its
+    columns.
 
 - **Exit / game-over stage clamp.** `view_stage` clamps the reframed 320 camera to the region's
   last 320 column (world right - 20). A player at the world's right edge then does not pull
@@ -112,8 +134,8 @@ Two rules are this port's own:
   outside it leave the Scene record (`reframe_composing_image`). A 320 picture never holds an
   invisible sprite. Dots keep their place in the draw order.
 
-Unresolved (as in recon): the region stays the last cave region after a return trip (recon never
-restores Main after a cave). The extents of the 36 free-follow cave rooms are not proven.
+Unresolved (as in recon): after a return trip through a cave record the region is that record's
+cave region, not Main (a checkpoint restart and a level start choose it again). The extents of the 36 free-follow cave rooms are not proven.
 
 ## Pools
 
@@ -164,6 +186,7 @@ effective width: 320 inside a fixed region.
 | `wide_sim_480`, `wide_sim_640` | 16 levels x Beginner + Expert, 3000 ticks of scripted input (right, jump, fire). Each run is done twice and the hashes must match. Checked every tick: latch, camera inside the region, view inside the world, player inside the world, pool use within capacity. Checked every picture: no duplicate sprite id, every sprite inside the view. Beginner mode ends before levels 8 and 9 (the CASTLE picture). Those two runs check that no wide picture appears. |
 | `wide_pools` | Growth steps (24, 48, 96, 128 children; 64, 128, 256 bursts). Children, bursts, pop-ups and points are each driven to exhaustion: failure is clean, LastDebrisSlot stays unset, SpawnDebrisLine runs on an empty pool, the fixed roles do not grow, the render order is a bijection, and the per-frame passes and the sprite pass run with every pool full (no duplicate id). The classic counterpart keeps 12/32/16/20 and 116 slots. |
 | `wide_geometry` | Classic geometry equals the original constants. 640 geometry. The attract demo at a 640 request plays at 320. Camera edges of every level's main region. All 44 cave arrivals land inside their region's interval with the destination on screen. All 15 exit sources are candidates and reachable. |
+| `wide_cave_edge` (`cave_edge_test.cpp`) | The eight locked rooms. The platform ride out of a room's right edge ends in the same death as in the classic simulation (tick, player X, camera); the restart returns to the main region and costs no further life. Random play inside every room equals the classic simulation tick for tick (player, camera, lives, energy, score, random seed). |
 | `wide_regions` | Level 5 tower room and lower band. Levels 9 and 14 are one 20-column band (columns from 20 on are not world). Locked rooms: 320 at the arrival column, capped at ECh. Real arrivals: respawn on a cave source tile and crouch. |
 | `wide_progression_480`, `_640` | Level finish leads to the next level for all 16 levels, and the next level runs the variant. Death, respawn, game over and the front end. Boss arenas of levels 2 and 8, the level-2 defeat, the level-5 tower sequence, level 9's script, the warp to 0Eh, and the ending into the front end. |
 

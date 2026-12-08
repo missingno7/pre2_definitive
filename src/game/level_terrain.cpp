@@ -178,10 +178,11 @@ void update_terrain_entities(Sim& g) {
         }
         const i16 rx = s16(w16(e.x - w16(s.camera.camera_col << 4)));
         // c/level.c UpdateTerrainEntities: the projection window is the view plus 20h on each
-        // side (160h x D0h classic); the widescreen simulation also keeps to the region's columns
-        // and writes its own terrain pool (16 records: every source fits).
+        // side (160h x D0h classic); the widescreen simulation also keeps to the region's columns,
+        // with the same 20h pixels beyond them (view_terrain_candidate), and writes its own
+        // terrain pool (16 records: every source fits).
         if (rx >= static_cast<int>(view.width_px) + 0x20 || rx <= -0x20) continue;
-        if (variant && !view_candidate(g, e.x, e.y)) continue;
+        if (variant && !view_terrain_candidate(g, e.x)) continue;
         // quirk: more than 7 visible records go on into slots 98.. (STATE_MAP "Terrain overflow").
         const unsigned slot = variant ? terrain_slot_number(used) : kSlotTerrain0 + used;
         SlotHeader& h = s.slots.header(slot);
