@@ -76,16 +76,18 @@ bool alloc_child_record(Sim& g, unsigned& child) {
     return true;
 }
 
-// AllocDebrisRecord (cs:8014): the first free chain dot.
-// quirk: no bound in the original (unresolved.md R1, STATE_MAP "Chain-dot overflow"): past the
-// 20 records the scan writes records over TileForegroundGraphic that are never plotted or freed
-// until ResetLevelState. Those go to life.chain_dot_overflow; a scan past them is trapped.
-ChainDot& alloc_debris_record(Sim& g) {
+// AllocDebrisRecord (cs:8014): the first free chain dot, or nullptr when all 20 are taken.
+// deviation (DEVIATIONS.md "Rope overflow", unresolved.md R1): the original scan has no bound.
+// A 7th rope in one frame walks on in 6-byte steps to the first FFFFh word, which lies in the
+// level's TileForegroundGraphic table (ds:816Ah or 8170h in the shipped levels), and leaves its
+// dot there: never plotted, never freed before ResetLevelState. Once that table's free
+// positions are used up (39 to 83 of them) the scan reaches the cave triggers and the entity
+// list. Here a dot past the pool is dropped and the level data is left alone; nothing in the
+// simulation reads the dropped dots or the foreground table.
+ChainDot* alloc_debris_record(Sim& g) {
     for (ChainDot& d : g.st.life.chain_dots)
-        if (d.x == kChainDotFree) return d;
-    for (ChainDot& d : g.st.life.chain_dot_overflow)
-        if (d.x == kChainDotFree) return d;
-    unreachable_quirk("objects: AllocDebrisRecord overflow beyond the modelled records (unresolved.md R1)");
+        if (d.x == kChainDotFree) return &d;
+    return nullptr;
 }
 
 // IsInCameraWindow (cs:8022): CF = true when the world point is outside the tile window
@@ -169,11 +171,12 @@ void spawn_debris_line(Sim& g, const assets::Entity& owner, u8 angle, u8 dl) {
     const u8 step = sar8(dl, 2);
     u8 distance = step;
     for (int i = 0; i < 3; ++i) {
-        ChainDot& d = alloc_debris_record(g);
-        d.x = owner.x;
-        d.y = static_cast<u16>(owner.y - 0x18);
-        d.angle = angle;
-        d.distance = distance;
+        if (ChainDot* d = alloc_debris_record(g)) {
+            d->x = owner.x;
+            d->y = static_cast<u16>(owner.y - 0x18);
+            d->angle = angle;
+            d->distance = distance;
+        }
         distance = static_cast<u8>(distance + step);
     }
 }

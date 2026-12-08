@@ -57,10 +57,34 @@ read them.
 
 ### Sprite frames past the sprite sheet
 
-Frame numbers past the 460 frames of the sheet (1651h above, 0D2Dh of level 5's part A pose row
-FFh) have no picture here. The original draws whatever bytes the out-of-range table entry points
-at. Their position, size and the drawn flag are computed as in the original; only the pixels are
-missing.
+Frame numbers past the 460 frames of the sheet have no picture here: 1651h above, and three that
+the level 5 fight can produce (0D2Dh and 1938h of part A pose rows FFh and FEh, which stand far
+off the map, and 1FFFh, a free frame word with one bit flipped by a hit). The original draws
+whatever bytes the out-of-range table entry points at. Their position, size and the drawn flag
+are computed as in the original; only the pixels are missing.
+
+### Rope overflow
+
+A rope (the line of dots above a hanging or swinging enemy) takes three of 20 dot records every
+frame. AllocDebrisRecord has no bound: with seven ropes live, the 21st dot goes to the first
+FFFFh word found past the records in 6-byte steps, which is inside the level's table of
+foreground-tile graphics. It stays there, never drawn and never freed, until the next respawn or
+level start. Each later overflow dot takes the next such position; the table has 39 to 83 of
+them, depending on the level. After that the scan reaches the cave triggers, the proximity
+triggers and the entity list, and the original overwrites its own level data.
+
+Here a dot past the 20 records is dropped (`alloc_debris_record`, `game/objects.cpp`) and the
+level data is not touched. Differences from the original while seven or more ropes are live:
+foreground tiles whose table entries the original overwrites keep their correct graphic, and
+the level's triggers and entities stay intact however long it lasts. The 20 regular dots, the
+ropes' owners and everything else in the simulation are the same until the point where the
+original starts overwriting triggers.
+
+Seven live ropes need seven rope emitters inside the box in which CullChildAt keeps a child
+alive (320 pixels to either side of the player, 300 above and below). Counted over all levels
+and both modes, only the second level in expert mode has that many: eight around x 376..882,
+y 274..776. Every other level and mode has at most six. Whether a player can actually bring
+seven of those eight to life at once was not established.
 
 ## Timing
 
@@ -73,10 +97,18 @@ missing.
 
 Paths on which the original faults, hangs or reads memory it does not own, and which no shipped
 data reaches, stop the program with a message naming the path (`core/trap.hpp`,
-`unreachable_quirk`). They are not given invented behaviour. The stops of the player,
-effects and level modules were each checked for reachability against the shipped data; the null
-animation walk above is the only one found reachable. The stops of the objects and boss modules
-have not had that check.
+`unreachable_quirk`). They are not given invented behaviour.
+
+The stops of the player, effects, level, objects and boss modules were each reviewed for
+reachability against the shipped data. Four were found reachable or possibly reachable, and
+none of them is a stop any more: the null animation walk and the rope overflow (above), and two
+cases of the level 5 fight, which are now reproduced exactly (pose row FEh, and the sprite pass
+on a free frame word with its flash bit flipped). The reviews read the code against the level
+data; they are not proofs.
+
+One stop is known to be reachable by an edit of the state but not by play as far as was
+checked: moving the player a long way in one step makes UpdateVerticalCamera's step index leave
+the range the original reads (unresolved.md R7).
 
 ## Options that change behaviour (off by default)
 

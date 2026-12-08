@@ -686,9 +686,11 @@ expression and the effective behaviour:
 - **Chain-dot overflow (R1).** AllocDebrisRecord has no bound: a 7th rope in one frame scans past
   DebrisRecord to the first FFFFh word at a 6-byte step (816Ah with shipped data, inside
   TileForegroundGraphic) and writes records there that are never plotted or freed until the
-  next ResetLevelState. Here those records go to `life.chain_dot_overflow` (freed with the
-  others); the corruption of `live.tile_foreground_graphic` is not reproduced. Static
-  estimate: at most 6 ropes.
+  next ResetLevelState; once that table's free positions are used up the scan goes on into the
+  cave triggers and the entity list. Here a dot past the pool is dropped and the level data
+  stays as it is (DEVIATIONS.md "Rope overflow"). Seven live ropes need at least seven rope
+  emitters within the keep-alive box of CullChildAt: only level index 1 in expert mode has
+  that many (eight); every other level and mode has at most six.
 - **Respawn snapshot over ItemTallyCounts.** RestartFromCheckpoint stores the 70 source frame
   words at 6C12h..6C9Dh and 55AAh at ItemTotal, then ResetItemTally clears the tally. Here:
   `respawn.source_frames`; the tally is untouched by the snapshot and cleared by the same
@@ -755,9 +757,9 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
    BACKn load then decodes the backdrop into the variant block (NextFreeSegment = LevelSegment +
    MapRows*16), so rows MapRows.. hold its 32000 planar bytes. The native loader reproduces both
    (`fill_level_segment`, `overlay_backdrop`; the VRAM word popped to +2875h is not modelled).
-4. Terrain overflow terminator (R2): trapped, not reproduced. Chain-dot overflow (R1): the
-   records past the pool are kept in `life.chain_dot_overflow`; the corruption of the tile
-   table and a scan past those eight records are not reproduced (the scan is trapped).
+4. Terrain overflow terminator (R2): trapped, not reproduced. Chain-dot overflow (R1): a dot
+   past the pool is dropped; the original's writes over the foreground-tile table and beyond
+   are not reproduced (DEVIATIONS.md "Rope overflow").
 5. **Boss*PartSlot before the first PlaceBossParts: not reachable.** The readers are
    CheckPlayerBossContact (boss states 2..7) and CheckHazardHitsBoss (CheckBossHits, after
    PlaceBossParts in the same frame). BossState is 0 at every level load and respawn (template),

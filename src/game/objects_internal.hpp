@@ -35,7 +35,7 @@ u16 compute_bob_offset(Sim& g, unsigned c, u8 tile);
 void script_step_back(Sim& g, unsigned c);
 void script_step_forward(Sim& g, unsigned c);
 bool alloc_child_record(Sim& g, unsigned& child);
-ChainDot& alloc_debris_record(Sim& g);
+ChainDot* alloc_debris_record(Sim& g);
 bool is_in_camera_window(Sim& g, u16 x, u16 y);
 bool tick_entity_timer(assets::Entity& owner);
 void child_death(Sim& g, unsigned c);

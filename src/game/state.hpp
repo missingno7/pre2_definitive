@@ -203,7 +203,6 @@ struct LifeState {
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
     std::array<Firefly, kFireflyCount> fireflies{};      // 6EA9h, 55AAh words when free
     std::array<ChainDot, kChainDotCount> chain_dots{};   // DebrisRecord
-    std::array<ChainDot, 8> chain_dot_overflow{};        // records past 20 (R1; STATE_MAP)
     std::array<L5Projectile, kL5ProjectileCount> l5_projectiles{};  // L5Projectile
 };
 
@@ -361,10 +360,9 @@ inline void reset_render_slots(GameState& s) {
 // ResetLevelState step 2: template 9203h -> 815Eh.
 inline void restore_level_block(GameState& s) { s.live = s.level.block_template; }
 
-// ResetLevelState: DebrisRecord 78h bytes FFh (the overflow records go too: STATE_MAP).
+// ResetLevelState: DebrisRecord 78h bytes FFh.
 inline void free_chain_dots(GameState& s) {
     for (ChainDot& d : s.life.chain_dots) d = ChainDot{0xFFFF, 0xFFFF, 0xFF, 0xFF};
-    for (ChainDot& d : s.life.chain_dot_overflow) d = ChainDot{0xFFFF, 0xFFFF, 0xFF, 0xFF};
 }
 
 // ResetLevelState: L5Projectile 37h bytes FFh.
