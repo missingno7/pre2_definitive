@@ -125,7 +125,7 @@ private:
     MenuGestures gestures_;
     bool gameplay_ = false;                    // touch context: gameplay controls, else gestures
     bool code_entry_ = false;                  // the level-code screen is up: its keypad is shown
-    bool menu_picture_ = false;                // the menu picture is up: its ENTER CODE button is shown
+    bool menu_picture_ = false;                // the menu picture is up: its PASSWORD button is shown
     TouchKeys touch_keys_;
     Key pulse_key_ = Key::None;
     LogicalTime pulse_end_{};

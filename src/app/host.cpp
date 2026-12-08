@@ -359,7 +359,7 @@ void Host::draw_touch(UiCanvas& c, int scale) {
         const Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
         c.fill(r, pulse_key_ == Key::N2 ? held : fill);
         c.frame(r, line);
-        const char* name = "ENTER CODE";
+        const char* name = "PASSWORD";   // the menu picture's own word for its key 2
         c.text(r.x + r.w / 2 - UiCanvas::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
     }
     if (code_entry_) {
