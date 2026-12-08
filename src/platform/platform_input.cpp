@@ -192,7 +192,7 @@ void Platform::Impl::handle_key(const SDL_KeyboardEvent& e) {
     if (cfg.fullscreen_hotkeys) {
         const bool alt = kb_down[SDL_SCANCODE_LALT] || kb_down[SDL_SCANCODE_RALT];
         const bool enter = e.scancode == SDL_SCANCODE_RETURN || e.scancode == SDL_SCANCODE_KP_ENTER;
-        if (e.scancode == SDL_SCANCODE_F11 || (alt && enter)) {
+        if ((cfg.f11_fullscreen && e.scancode == SDL_SCANCODE_F11) || (alt && enter)) {
             if (!was_down) set_fullscreen(!fullscreen);
             kb_consumed[i] = true;   // neither the press nor its release reaches the game
             return;

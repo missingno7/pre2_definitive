@@ -35,6 +35,13 @@ public:
     void set_volume(float linear_gain);      // takes effect on the next frames popped, ramped
     void set_lowpass(float cutoff_hz);       // 0 = off
     void reset();                            // drop all queued audio and filter state
+    // Rate trim for clock-drift compensation (presentation only): the resampler's step becomes
+    // (1 + ppm / 10^6) times the nominal one, kept as an exact rational. Positive ppm produces
+    // fewer output frames per input sample (the queue drains), negative more. Clamped to
+    // +-kMaxTrimPpm; takes effect on the next frame produced. 0 restores the exact ratio.
+    static constexpr int kMaxTrimPpm = 5000;
+    void set_rate_trim_ppm(int ppm);
+    int rate_trim_ppm() const { return trim_ppm_; }
 
     // Appends faithful samples (any count; a block is 168).
     void push_block(std::span<const u8> pcm);
@@ -63,6 +70,7 @@ private:
     u64 den_ = 0;
     u64 step_int_ = 0;             // whole input samples per output frame
     u64 step_rem_ = 0;
+    int trim_ppm_ = 0;
     float dc_xp_ = -1.0f, dc_yp_ = 0.0f, dc_r_ = 1.0f;
     // kernel
     std::size_t taps_ = 0, half_ = 0, phases_ = 0;

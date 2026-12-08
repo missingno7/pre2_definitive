@@ -33,6 +33,8 @@ struct PlatformConfig {
     bool audio = true;              // false: no audio subsystem, AudioOutput is a no-op
     bool gamepad = true;
     bool fullscreen_hotkeys = true; // Alt+Enter and F11 toggle fullscreen and are not forwarded
+    bool f11_fullscreen = true;     // with fullscreen_hotkeys: false leaves F11 to the game
+                                    // (Alt+Enter alone toggles)
     bool forward_key_repeat = true; // typematic repeats arrive as extra `down` events (like the PC)
     // Headless runs (CI): "dummy" for either driver. Empty: SDL's choice.
     std::string video_driver;

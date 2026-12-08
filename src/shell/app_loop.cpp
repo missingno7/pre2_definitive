@@ -43,6 +43,7 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
             }
         }
         if (max_frames != 0 && result.frames >= max_frames) break;
+        if (hooks.done && hooks.done()) break;
 
         const i64 min_iteration = platform.vsync_active() ? kMinIterationVsyncNs : kMinIterationFreeNs;
         const i64 spent = platform.now_ns() - start;

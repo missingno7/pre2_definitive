@@ -88,6 +88,15 @@ void OutputStage::reset() {
     }
 }
 
+void OutputStage::set_rate_trim_ppm(int ppm) {
+    // The position unit is 1/den_ input sample and the nominal step is kInputRateNum = 10^6 of
+    // them, so one unit of step is exactly one ppm.
+    trim_ppm_ = std::clamp(ppm, -kMaxTrimPpm, kMaxTrimPpm);
+    const u64 step = static_cast<u64>(static_cast<i64>(kInputRateNum) + trim_ppm_);
+    step_int_ = step / den_;
+    step_rem_ = step % den_;
+}
+
 void OutputStage::set_volume(float linear_gain) {
     config_.volume = std::clamp(linear_gain, 0.0f, 4.0f);
     gain_target_ = config_.volume;

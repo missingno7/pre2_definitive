@@ -1,5 +1,4 @@
-// The program's main loop, written against callbacks so that the real game replaces the
-// bring-up content without touching the loop.
+// The program's main loop, written against callbacks (app::GameSession in main.cpp).
 //
 // Time: the loop measures real elapsed time with Platform::now_ns() and hands it to the game as
 // a LogicalDuration (`advance`). The game owns its clocks (core/logical_time.hpp) and steps
@@ -22,6 +21,7 @@ struct LoopHooks {
     std::function<void(platform::AudioOutput&)> fill_audio;         // keep the queue topped up
     std::function<void(const platform::WindowEvent&)> window;       // optional
     std::function<void(const platform::PointerEvent&)> pointer;     // optional (touch hook)
+    std::function<bool()> done;                                     // optional: leave the loop
 };
 
 struct LoopResult {
@@ -29,9 +29,9 @@ struct LoopResult {
     LogicalDuration advanced;           // total handed to advance()
 };
 
-// Runs until the window is closed or `max_frames` (0: no limit) frames were presented.
-// A pause in the real clock longer than kMaxStep (a breakpoint, a suspended app) is not
-// replayed as game time.
+// Runs until the window is closed, `done` returns true or `max_frames` (0: no limit) frames
+// were presented. A pause in the real clock longer than kMaxStep (a breakpoint, a suspended
+// app) is not replayed as game time (the game session clamps a step further).
 LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned max_frames);
 
 }  // namespace pre2::shell

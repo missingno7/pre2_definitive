@@ -1,11 +1,10 @@
-# pre2: the program. For now a platform bring-up (test picture, test tone, key print-out); the
-# real game loop replaces test_content in main.cpp, keeping app_loop and options.
+# pre2: the program. Options, data folder, the main loop around app::GameSession.
 
 set(PRE2_SHELL_SOURCES
     main.cpp
     options.cpp
     app_loop.cpp
-    test_content.cpp
+    png.cpp
 )
 
 if(ANDROID)
@@ -15,7 +14,7 @@ if(ANDROID)
 else()
     add_executable(pre2 ${PRE2_SHELL_SOURCES})
 endif()
-target_link_libraries(pre2 PRIVATE pre2-platform)
+target_link_libraries(pre2 PRIVATE pre2-app pre2-platform)
 if(COMMAND pre2_warnings)
     pre2_warnings(pre2)
 endif()
