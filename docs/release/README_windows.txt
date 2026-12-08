@@ -16,6 +16,12 @@ Getting started
    pre2.exe. gamedata\PUT_GAME_FILES_HERE.txt lists the file names.
 3. Start pre2.exe.
 
+Or the other way round: copy pre2.exe and SDL3.dll into the folder where
+your Prehistorik 2 already is (and leave out the "gamedata" folder); the
+program then reads the game files beside it. The original program there is
+also called PRE2.EXE: rename it, or this one, first, so that neither is
+replaced. This program can have any name.
+
 Your copy is only read, never changed. If the game files are missing or
 damaged the program says which ones and where it looked.
 

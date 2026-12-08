@@ -25,4 +25,5 @@ The program looks for this folder in this order:
   1. --data FOLDER on the command line
   2. the environment variable PRE2_GAME_DATA
   3. the "gamedata" folder next to the program (this one)
-  4. the "gamedata" folder in your user data folder (see README.txt)
+  4. the program's own folder, when the game files lie beside the program
+  5. the "gamedata" folder in your user data folder (see README.txt)

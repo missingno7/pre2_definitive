@@ -25,11 +25,14 @@ The program looks for the folder in this order and uses the first that applies:
 1. `--data DIR`
 2. the environment variable `PRE2_GAME_DATA`
 3. `gamedata/` next to the executable
-4. `gamedata/` in the user data folder (below)
-5. Android only: `gamedata/` in the app's external storage folder (`android/README.md`)
+4. the executable's own folder, when the game files lie in it (the program dropped into the
+   folder of the original game; on Windows mind the original `PRE2.EXE`, which has the same
+   name: rename one of the two, this program can have any name)
+5. `gamedata/` in the user data folder (below)
+6. Android only: `gamedata/` in the app's external storage folder (`android/README.md`)
 
 `--data` and `PRE2_GAME_DATA` are taken as given; for the others the first existing `gamedata`
-folder wins. If the files are missing or damaged the program says which and where it looked
+folder wins (for 4: the folder must hold `SPRITES.SQZ`). If the files are missing or damaged the program says which and where it looked
 (exit code 3).
 
 The user data folder is SDL's preference folder: `%APPDATA%\Prehistorik2Definitive\Prehistorik2`

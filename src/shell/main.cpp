@@ -7,6 +7,7 @@
 // display's pace with the UI layer over it, and the game's audio is queued to the device.
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -108,8 +109,21 @@ struct DataFolder {
     std::vector<std::filesystem::path> searched;
 };
 
-// --data, then PRE2_GAME_DATA (either is taken as given), then the first existing folder of
-// <exe folder>/gamedata, <user data folder>/gamedata, <external storage>/gamedata.
+// True when `folder` has a file named SPRITES.SQZ (in any letter case): the mark of a folder
+// with the original game in it.
+bool holds_game_files(const std::filesystem::path& folder) {
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        std::string name = it->path().filename().string();
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (name == "sprites.sqz") return true;
+    }
+    return false;
+}
+
+// --data, then PRE2_GAME_DATA (either is taken as given), then the first of: an existing
+// <exe folder>/gamedata, the exe folder itself when the game files lie in it, an existing
+// <user data folder>/gamedata, an existing <external storage>/gamedata.
 DataFolder find_game_data(const shell::Options& o) {
     DataFolder r;
     if (!o.data.empty()) {
@@ -122,12 +136,23 @@ DataFolder find_game_data(const shell::Options& o) {
         r.searched.push_back(r.dir);
         return r;
     }
-    for (const std::filesystem::path& base : {platform::base_path(), platform::pref_path(), platform::external_storage_path()}) {
+    const std::filesystem::path exe_folder = platform::base_path();
+    for (const std::filesystem::path& base : {exe_folder, platform::pref_path(), platform::external_storage_path()}) {
         if (base.empty()) continue;
         const std::filesystem::path p = base / "gamedata";
         r.searched.push_back(p);
         std::error_code ec;
-        if (std::filesystem::is_directory(p, ec)) {
+        const bool exists = std::filesystem::is_directory(p, ec);
+        // The program dropped into the folder of the original game: the files lie beside it.
+        // A gamedata folder without the game in it (the package's, copied along) does not hide them.
+        if (base == exe_folder && !(exists && holds_game_files(p))) {
+            r.searched.push_back(base);
+            if (holds_game_files(base)) {
+                r.dir = base;
+                return r;
+            }
+        }
+        if (exists) {
             r.dir = p;
             return r;
         }
