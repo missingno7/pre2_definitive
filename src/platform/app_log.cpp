@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-
+#include <cstdarg>
 #include <cstdio>
 #include <ctime>
 #include <iostream>
@@ -50,6 +50,8 @@ bool connect_terminal() {
     std::cout.clear();
     std::cerr.clear();
     return true;
+#elif defined(__ANDROID__)
+    return false;   // the standard streams of an app go nowhere
 #else
     return true;
 #endif
@@ -113,6 +115,18 @@ int AppLog::Tee::sync() {
 }
 
 void AppLog::write(const char* s, std::streamsize n) {
+#if defined(__ANDROID__)
+    // Complete lines to the system log, through SDL's own output (logcat tag "SDL/APP").
+    for (std::streamsize i = 0; i < n; ++i) {
+        if (s[i] != '\n') {
+            line_ += s[i];
+            continue;
+        }
+        if (const SDL_LogOutputFunction system_log = SDL_GetDefaultLogOutputFunction())
+            system_log(nullptr, SDL_LOG_CATEGORY_APPLICATION, SDL_LOG_PRIORITY_INFO, line_.c_str());
+        line_.clear();
+    }
+#endif
     if (!file_.is_open() || full_) return;
     if (written_ + std::uintmax_t(n) > kRunLimit) {
         full_ = true;
@@ -133,6 +147,36 @@ void show_fatal_error(const AppLog& log, const std::string& what) {
     std::string text = "Prehistorik 2 Definitive stopped:\n\n" + what;
     if (!log.path().empty()) text += "\n\nDetails are in\n" + log.path().string();
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Prehistorik 2 Definitive", text.c_str(), nullptr);
+}
+
+namespace {
+
+std::string format_text(const char* format, std::va_list args) {
+    std::va_list measure;
+    va_copy(measure, args);
+    const int n = std::vsnprintf(nullptr, 0, format, measure);
+    va_end(measure);
+    if (n <= 0) return {};
+    std::string text(static_cast<std::size_t>(n) + 1, '\0');
+    std::vsnprintf(text.data(), text.size(), format, args);
+    text.resize(static_cast<std::size_t>(n));
+    return text;
+}
+
+} // namespace
+
+void print_out(const char* format, ...) {
+    std::va_list args;
+    va_start(args, format);
+    std::cout << format_text(format, args);
+    va_end(args);
+}
+
+void print_err(const char* format, ...) {
+    std::va_list args;
+    va_start(args, format);
+    std::cerr << format_text(format, args) << std::flush;
+    va_end(args);
 }
 
 } // namespace pre2::platform

@@ -45,7 +45,7 @@ constexpr int kExitTrap = 4;
 // ---- the platform self-test (no game data needed) ---------------------------------------------
 
 int fail_check(const char* what, const std::string& detail = {}) {
-    std::fprintf(stderr, "platform-selftest FAILED: %s%s%s\n", what, detail.empty() ? "" : ": ", detail.c_str());
+    platform::print_err("platform-selftest FAILED: %s%s%s\n", what, detail.empty() ? "" : ": ", detail.c_str());
     return 1;
 }
 
@@ -94,10 +94,10 @@ int platform_selftest() {
     if (r.frames != 120 || p.frames_presented() != 120) return fail_check("frame count", std::to_string(r.frames));
     if (r.advanced <= LogicalDuration{}) return fail_check("no time advanced");
 
-    std::printf("platform-selftest ok: %u frames in %.2f s, audio %s", r.frames, static_cast<double>(t1 - t0) * 1e-9,
+    platform::print_out("platform-selftest ok: %u frames in %.2f s, audio %s", r.frames, static_cast<double>(t1 - t0) * 1e-9,
                 p.audio().available() ? "on" : "unavailable");
-    if (p.audio().available()) std::printf(" (%d Hz, %d ch)", p.audio().sample_rate(), p.audio().channels());
-    std::printf("\n");
+    if (p.audio().available()) platform::print_out(" (%d Hz, %d ch)", p.audio().sample_rate(), p.audio().channels());
+    platform::print_out("\n");
     return 0;
 }
 
@@ -333,8 +333,11 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
 
 #if defined(__ANDROID__)
 constexpr bool kTouchDevice = true;
+// What to do about missing game data: an app has no command line and no environment to set.
+constexpr const char* kDataHint = "Copy the original game files into that folder and start the game again.";
 #else
 constexpr bool kTouchDevice = false;
+constexpr const char* kDataHint = "Copy the original game files there, or use --data DIR or the environment variable PRE2_GAME_DATA.";
 #endif
 
 int run_program(const shell::Options& o, const platform::AppLog& log) {
@@ -342,9 +345,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     if (data.dir.empty()) {
         std::string msg = "Prehistorik 2: no game data folder found. Searched:\n";
         for (const auto& p : data.searched) msg += "  " + p.string() + "\n";
-        msg += "Copy the original game files there, or use --data DIR or the environment variable PRE2_GAME_DATA.";
-        std::fprintf(stderr, "%s\n", msg.c_str());
-        std::fflush(stderr);
+        msg += kDataHint;
+        platform::print_err("%s\n", msg.c_str());
         if (o.selftest_seconds <= 0.0 && !log.terminal()) platform::show_fatal_error(log, msg);
         return kExitGameData;
     }
@@ -357,15 +359,15 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     }
     app::SettingsStore store(settings_path, app::default_settings(kTouchDevice));
     if (!o.no_settings_file) store.load();
-    for (const std::string& w : store.warnings()) std::fprintf(stderr, "%s\n", w.c_str());
+    for (const std::string& w : store.warnings()) platform::print_err("%s\n", w.c_str());
     for (const auto& [key, value] : o.settings) {
         std::string error;
         if (!store.override_setting(key, value, error)) {
-            std::fprintf(stderr, "%s\n", error.c_str());
+            platform::print_err("%s\n", error.c_str());
             return kExitUsage;
         }
     }
-    if (!settings_path.empty()) std::printf("settings: %s\n", settings_path.string().c_str());
+    if (!settings_path.empty()) platform::print_out("settings: %s\n", settings_path.string().c_str());
     // The level select's progress lives beside the settings file (in memory with --no-settings-file).
     app::ProgressStore progress(settings_path.empty() ? std::filesystem::path{} : settings_path.parent_path() / "progress.json");
     progress.load();
@@ -390,23 +392,21 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     } catch (const assets::AssetError& e) {
         const std::string msg = std::string("Prehistorik 2: the game data is missing or invalid.\n  ") + e.what() +
                                 "\n  folder searched: " + data.dir.string() +
-                                "\nCopy the original game files there, or use --data DIR or PRE2_GAME_DATA.";
-        std::fprintf(stderr, "%s\n", msg.c_str());
-        std::fflush(stderr);
+                                "\n" + kDataHint;
+        platform::print_err("%s\n", msg.c_str());
         if (o.selftest_seconds <= 0.0 && !log.terminal()) platform::show_fatal_error(log, msg);
         return kExitGameData;
     } catch (const UnreachableQuirk& e) {
-        std::fprintf(stderr, "simulation trap (UnreachableQuirk) at start-up: %s\n", e.what());
-        std::fflush(stderr);
+        platform::print_err("simulation trap (UnreachableQuirk) at start-up: %s\n", e.what());
         return kExitTrap;
     }
-    std::printf("game data: %s\n", data.dir.string().c_str());
+    platform::print_out("game data: %s\n", data.dir.string().c_str());
 
     auto p = std::make_unique<platform::Platform>(cfg);
     session->open_audio(p->audio().available() ? static_cast<u32>(p->audio().sample_rate()) : 0, p->audio().channels());
-    std::printf("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
-    if (p->audio().available()) std::printf(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);
-    std::printf("\n");
+    platform::print_out("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
+    if (p->audio().available()) platform::print_out(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);
+    platform::print_out("\n");
     for (std::size_t i = 0; i < app::kSettingCount; ++i) {
         const auto id = static_cast<app::SettingId>(i);
         if (id != app::SettingId::Fullscreen && id != app::SettingId::WindowScale) apply_setting(*p, s0, id);
@@ -527,7 +527,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         bool clear = false;
         session->pump_audio(queued, audio_buf, clear);
         if (clear) {
-            std::printf("audio: queue beyond one second dropped at %.3f s\n", session->game().now().seconds());
+            platform::print_out("audio: queue beyond one second dropped at %.3f s\n", session->game().now().seconds());
             a.clear();
         }
         if (!audio_buf.empty()) a.queue(std::span<const float>(audio_buf));
@@ -554,8 +554,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     try {
         r = shell::run(*p, hooks, static_cast<unsigned>(o.frames > 0 ? o.frames : 0));
     } catch (const UnreachableQuirk& e) {
-        std::fprintf(stderr, "simulation trap (UnreachableQuirk) at logical time %.6f s: %s\n", session->game().now().seconds(), e.what());
-        std::fflush(stderr);
+        platform::print_err("simulation trap (UnreachableQuirk) at logical time %.6f s: %s\n", session->game().now().seconds(), e.what());
         if (!selftest && !log.terminal()) platform::show_fatal_error(log, std::string("simulation trap: ") + e.what());
         return kExitTrap;
     }
@@ -564,59 +563,59 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     const app::SessionStats& st = session->stats();
     const GameState& gs = session->game().state();
     if (selftest) {
-        std::printf("selftest: %.3f s logical in %.3f s wall, %u frames presented (%.1f/s), vsync %s\n",
+        platform::print_out("selftest: %.3f s logical in %.3f s wall, %u frames presented (%.1f/s), vsync %s\n",
                     session->game().now().seconds(), wall, r.frames, r.frames / (wall > 0 ? wall : 1.0), p->vsync_active() ? "on" : "off");
-        std::printf("selftest: %llu steps (%llu clamped to 100 ms), %llu scenes pushed, %llu pictures rendered, %llu new pictures, "
+        platform::print_out("selftest: %llu steps (%llu clamped to 100 ms), %llu scenes pushed, %llu pictures rendered, %llu new pictures, "
                     "%u scripted %s\n",
                     static_cast<unsigned long long>(st.steps), static_cast<unsigned long long>(st.clamped),
                     static_cast<unsigned long long>(st.pushes), static_cast<unsigned long long>(st.renders),
                     static_cast<unsigned long long>(st.images), script.taps(), ho.touch ? "touch taps" : "key taps");
         const app::Settings& sa = store.active();
         const render::PresenterSettings& ps = session->presentation();
-        std::printf("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, smooth camera %s, smooth transitions %s\n",
+        platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, smooth camera %s, smooth transitions %s\n",
                     app::setting_text(sa, app::SettingId::Mode).c_str(), last_presented.width, last_presented.height,
                     last_presented.pixel_aspect, ps.interpolation ? "on" : "off", ps.smooth_camera ? "on" : "off",
                     ps.smooth_transitions ? "on" : "off");
-        std::printf("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),
+        platform::print_out("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),
                     static_cast<double>(st.audio_blocks) * kAudioBlock.seconds());
         if (const app::AudioPipe* pipe = session->audio()) {
             const app::AudioPipeStats& as = pipe->stats();
             const double ms = 1000.0 / pipe->device_rate();
-            std::printf("selftest: audio device %u Hz, target %zu frames (%.1f ms); queue before push min %zu (%.1f ms) max %zu (%.1f ms)\n",
+            platform::print_out("selftest: audio device %u Hz, target %zu frames (%.1f ms); queue before push min %zu (%.1f ms) max %zu (%.1f ms)\n",
                         pipe->device_rate(), pipe->target_frames(), pipe->target_frames() * ms, as.queue_min, as.queue_min * ms,
                         as.queue_max, as.queue_max * ms);
-            std::printf("selftest: audio underruns %llu, silence inserted %llu frames, silent frames dropped %llu, clears %llu, "
+            platform::print_out("selftest: audio underruns %llu, silence inserted %llu frames, silent frames dropped %llu, clears %llu, "
                         "block overlaps %llu, trim %d..%d ppm (now %d)\n",
                         static_cast<unsigned long long>(as.underruns), static_cast<unsigned long long>(as.silence_inserted),
                         static_cast<unsigned long long>(as.silence_dropped), static_cast<unsigned long long>(as.clears),
                         static_cast<unsigned long long>(as.overlaps), as.trim_min, as.trim_max, as.trim);
             for (std::size_t i = 0; i < windows.size(); ++i) {
                 if (windows[i].max == 0 && windows[i].min == ~std::size_t{0}) continue;
-                std::printf("selftest:   %3zu-%3zu s: queue %.1f..%.1f ms, underruns %llu, trim %d..%d ppm\n", i * 10, i * 10 + 10,
+                platform::print_out("selftest:   %3zu-%3zu s: queue %.1f..%.1f ms, underruns %llu, trim %d..%d ppm\n", i * 10, i * 10 + 10,
                             windows[i].min * ms, windows[i].max * ms, static_cast<unsigned long long>(windows[i].underruns),
                             windows[i].trim_min, windows[i].trim_max);
             }
         } else {
-            std::printf("selftest: no audio device output\n");
+            platform::print_out("selftest: no audio device output\n");
         }
         if (session->game().scene().kind == SceneKind::Gameplay)
-            std::printf("selftest: final camera %d,%d\n", static_cast<int>(session->game().scene().game.camera_x),
+            platform::print_out("selftest: final camera %d,%d\n", static_cast<int>(session->game().scene().game.camera_x),
                         static_cast<int>(session->game().scene().game.camera_y));
-        std::printf("selftest: final scene %s, level %u, expert %u, lives %u, score %lu (ScoreHigh:ScoreLow %04X:%04X), demo %u, quit %s\n",
+        platform::print_out("selftest: final scene %s, level %u, expert %u, lives %u, score %lu (ScoreHigh:ScoreLow %04X:%04X), demo %u, quit %s\n",
                     scene_name(session->game().scene()), gs.game.current_level, gs.game.expert_mode, gs.game.lives,
                     static_cast<unsigned long>((static_cast<u32>(gs.game.score_high) << 16) | gs.game.score_low), gs.game.score_high,
                     gs.game.score_low, gs.input_log.demo_playback, host.quit_requested() ? "yes" : "no");
         if (!o.selftest_menu.empty()) {
-            std::printf("selftest: %s open for %d frames, game time %s (%.4f s)\n", o.selftest_menu.c_str(), menu_frames,
+            platform::print_out("selftest: %s open for %d frames, game time %s (%.4f s)\n", o.selftest_menu.c_str(), menu_frames,
                         menu_time_kept ? "frozen" : "MOVED", session->game().now().seconds());
             if (!menu_time_kept || menu_frames < 30) return kExitError;
         }
         if (!o.selftest_shot.empty()) {
             if (last_presented.width == 0 || !shell::write_png(o.selftest_shot, last_presented.width, last_presented.height, last_presented.xrgb)) {
-                std::fprintf(stderr, "selftest: cannot write %s\n", o.selftest_shot.c_str());
+                platform::print_err("selftest: cannot write %s\n", o.selftest_shot.c_str());
                 return kExitError;
             }
-            std::printf("selftest: wrote %s (%dx%d, pixel aspect %.4f)\n", o.selftest_shot.c_str(), last_presented.width,
+            platform::print_out("selftest: wrote %s (%dx%d, pixel aspect %.4f)\n", o.selftest_shot.c_str(), last_presented.width,
                         last_presented.height, last_presented.pixel_aspect);
         }
         if (!o.selftest_window_shot.empty()) {
@@ -626,14 +625,14 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                                               ? compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling)
                                               : std::vector<u32>{};
             if (shot.empty() || !shell::write_png(o.selftest_window_shot, ww, wh, shot)) {
-                std::fprintf(stderr, "selftest: cannot write %s\n", o.selftest_window_shot.c_str());
+                platform::print_err("selftest: cannot write %s\n", o.selftest_window_shot.c_str());
                 return kExitError;
             }
-            std::printf("selftest: wrote %s (window %dx%d, UI layer %dx%d)\n", o.selftest_window_shot.c_str(), ww, wh, last_ui.width,
+            platform::print_out("selftest: wrote %s (window %dx%d, UI layer %dx%d)\n", o.selftest_window_shot.c_str(), ww, wh, last_ui.width,
                         last_ui.height);
         }
     } else {
-        std::printf("done: %u frames presented in %.1f s, %.1f s of game time, vsync %s\n", r.frames, wall,
+        platform::print_out("done: %u frames presented in %.1f s, %.1f s of game time, vsync %s\n", r.frames, wall,
                     session->game().now().seconds(), p->vsync_active() ? "on" : "off");
     }
     return 0;
@@ -646,12 +645,12 @@ int main(int argc, char** argv) {
     // Before any output: a Windows-subsystem program has no console of its own.
     platform::AppLog log(platform::connect_terminal());
     if (!options.error.empty() || options.help) {
-        std::fprintf(options.error.empty() ? stdout : stderr, "%s%s", options.error.empty() ? "" : (options.error + "\n").c_str(),
-                     shell::usage());
+        if (options.error.empty()) platform::print_out("%s", shell::usage());
+        else platform::print_err("%s\n%s", options.error.c_str(), shell::usage());
         return options.error.empty() ? 0 : kExitUsage;
     }
     if (options.version) {
-        std::printf("Prehistorik 2 Definitive %s\n", PRE2_VERSION_FULL);
+        platform::print_out("Prehistorik 2 Definitive %s\n", PRE2_VERSION_FULL);
         return 0;
     }
     try {
@@ -659,8 +658,7 @@ int main(int argc, char** argv) {
         log.open(platform::pref_path());
         return run_program(options, log);
     } catch (const std::exception& e) {
-        std::fprintf(stderr, "error: %s\n", e.what());
-        std::fflush(stderr);
+        platform::print_err("error: %s\n", e.what());
         if (!options.platform_selftest && options.selftest_seconds <= 0.0) platform::show_fatal_error(log, e.what());
         return kExitError;
     }

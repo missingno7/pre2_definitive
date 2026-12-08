@@ -14,7 +14,9 @@ param(
                          else { "$env:LOCALAPPDATA\Android\Sdk" }),
     [string]$JavaHome = "",
     [switch]$Offline,
-    [switch]$Install
+    [switch]$Install,
+    # ABIs of the APK, comma separated (default arm64-v8a; x86_64 for the emulator on a PC).
+    [string]$Abis = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,12 +43,13 @@ $env:JAVA_HOME = $JavaHome
 
 $localProperties = Join-Path $project "local.properties"
 if (-not (Test-Path -LiteralPath $localProperties)) {
-    "sdk.dir=$($SdkRoot -replace '\','/')" |
+    "sdk.dir=$($SdkRoot.Replace('\','/'))" |
         Set-Content -LiteralPath $localProperties -Encoding ascii
 }
 
 $gradleArgs = @("--no-daemon", "assembleDebug")
 if ($Offline) { $gradleArgs += "--offline" }
+if ($Abis) { $gradleArgs += "-Ppre2Abis=$Abis" }
 
 Push-Location $project
 try {

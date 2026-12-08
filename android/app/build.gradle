@@ -25,10 +25,10 @@ def projectVersion = (new File(repoRoot, "CMakeLists.txt").text =~
 // pinned below and the build fails when it differs.
 // ---------------------------------------------------------------------------
 def sdl3Version = "3.4.16"
-// SHA-256 of SDL3-${sdl3Version}.aar. EMPTY UNTIL SOMEONE HAS DOWNLOADED THE OFFICIAL
-// ARCHIVE AND COMPARED IT WITH THE RELEASE PAGE (android/README.md); the build then
-// prints the actual value to put here.
-def sdl3AarSha256 = ""
+// SHA-256 of SDL3-${sdl3Version}.aar as found in the official SDL3-devel-3.4.16-android.zip,
+// whose own SHA-256 (e1da8d9298471ea4ab8c6d48a804c0ac5415f35f30fcf7eba61aa7357e165765) is the
+// one the SDL release page publishes for it.
+def sdl3AarSha256 = "03710fc7b49cc070551446841a843840fabf2aaaaa3043cd5739292a55e4e61c"
 // Lookup order: -PSDL3_AAR, $SDL3_AAR, then android/deps/.
 def sdl3AarOverride = providers.gradleProperty("SDL3_AAR")
     .orElse(providers.environmentVariable("SDL3_AAR")).orNull
@@ -140,7 +140,9 @@ android {
         }
 
         ndk {
-            abiFilters "arm64-v8a"
+            // arm64-v8a unless -Ppre2Abis=<comma separated list> says otherwise
+            // (x86_64 for the emulator on a PC).
+            abiFilters(*(providers.gradleProperty("pre2Abis").getOrElse("arm64-v8a").split(",")))
         }
     }
 

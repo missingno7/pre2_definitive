@@ -6,10 +6,13 @@ engine is the same C++ code as the desktop build; the program tells Android apar
 `__ANDROID__`. `PRE2_BUILD_TOOLS`, `PRE2_BUILD_TESTS` and `PRE2_BUILD_VERIFICATION` are switched
 off by the top-level `CMakeLists.txt` when `ANDROID` is set.
 
-**Status: experimental, debug builds only, not part of a release. The Android build has not been
-built on this project's machines (the SDL3 AAR is not fetched automatically) and has not been run
-on a device or an emulator.** The touch controls, the settings overlay and the pause dialog are
-the program's own (`src/app`) and are tested on the desktop with `--touch`.
+**Status: experimental, debug builds only, not part of a release.** The debug APK builds with the
+toolchain below and was run on an Android 16 (API 36) x86_64 emulator: the missing-data message,
+the start-up screens, the menu with CONTINUE and PASSWORD, the level select (a pick of expert
+level 10 through the code screen), a game with the touch stick and buttons, the pause dialog from
+Back, sound output opened. **It has not been run on a physical device**, and the arm64 library was
+built but not executed. The touch controls, the settings overlay and the pause dialog are the
+program's own (`src/app`) and are also tested on the desktop with `--touch`.
 
 ```
 android/
@@ -34,7 +37,7 @@ and this file). There is no launcher icon yet either (the system default is used
 | compileSdk / targetSdk | 36 | minSdk 21 |
 | NDK | 27.0.12077973 | `ndkVersion` in `app/build.gradle` |
 | CMake | 3.22.1 (SDK package) | |
-| ABI | `arm64-v8a` only | `ANDROID_STL=c++_static` |
+| ABI | `arm64-v8a`; others with `-Ppre2Abis=` | `ANDROID_STL=c++_static`; `x86_64` for the emulator on a PC |
 | SDL | 3.4.16, the official Android release AAR | below |
 
 These are the versions the sibling project uses; the engine was checked to compile with this NDK
@@ -53,12 +56,13 @@ The build never downloads SDL. Do this once:
    the archive's checksum with the one the release page publishes.
 3. Put the AAR in `android/deps/` (or pass `-PSDL3_AAR=<path>`, or set the environment variable
    `SDL3_AAR`).
-4. **Open point:** no checksum is pinned yet, because the archive was not available when this
-   project was set up. Put the verified SHA-256 of the AAR into `sdl3AarSha256` in
-   `app/build.gradle`. Until then the build stops and prints the actual value; `-Psdl3AllowUnpinned`
-   builds anyway for a private test.
+4. The build compares the AAR with the SHA-256 pinned in `app/build.gradle` (`sdl3AarSha256`)
+   and fails when it differs; `-Psdl3AllowUnpinned` builds with another AAR for a private test.
 
-Once pinned, the build fails when the AAR's SHA-256 differs.
+| File | SHA-256 |
+|---|---|
+| `SDL3-devel-3.4.16-android.zip` (as published on the release page) | `e1da8d9298471ea4ab8c6d48a804c0ac5415f35f30fcf7eba61aa7357e165765` |
+| `SDL3-3.4.16.aar` inside it (pinned) | `03710fc7b49cc070551446841a843840fabf2aaaaa3043cd5739292a55e4e61c` |
 
 How the AAR is used: the Java classes (`org.libsdl.app.SDLActivity` and helpers) come in as
 `implementation files(<aar>)`. For the native side, when Gradle configures the project,
@@ -75,6 +79,7 @@ Requirements: an Android SDK with `platforms;android-36`, `ndk;27.0.12077973` an
 powershell -ExecutionPolicy Bypass -File android\build.ps1            # debug APK
 powershell -ExecutionPolicy Bypass -File android\build.ps1 -Offline   # no network
 powershell -ExecutionPolicy Bypass -File android\build.ps1 -Install   # + adb install and start
+powershell -ExecutionPolicy Bypass -File android\build.ps1 -Abis "arm64-v8a,x86_64"   # also for the emulator on a PC
 ```
 
 `build.ps1` finds the SDK from `ANDROID_SDK_ROOT`, `ANDROID_HOME` or the default SDK folder
@@ -106,17 +111,17 @@ The program (`src/shell/main.cpp`) looks for `gamedata/` in, in this order, `--d
 | external app files | `/storage/emulated/0/Android/data/org.pre2.definitive/files/gamedata` | **where users put the files**: visible over USB (MTP) and to `adb push` |
 | internal app files | `/data/user/0/org.pre2.definitive/files/gamedata` | the preference folder; searched first |
 
-1. Install and start the app once (it says the data is missing and exits), so that the folder exists.
+1. Install and start the app once: it shows a message naming the folder and the first missing
+   file, and exits. The folder now exists.
 2. Copy the files into the external `gamedata` folder:
    * USB: `Android/data/org.pre2.definitive/files/gamedata/` in the phone's storage. Some phones
      hide `Android/data` from MTP; use adb then.
    * adb: `adb push <folder with the files>/. /sdcard/Android/data/org.pre2.definitive/files/gamedata/`
 3. Start the app again.
 
-Caveat to check on a device: on Android 13 and later, files that `adb push` puts into
-`Android/data` may not be visible to the app's process until the media store knows them; if the
-program reports missing files although they are there, copy over USB (MTP) or from a file manager
-instead, or put them in the internal folder with `adb shell run-as`. Uninstalling the app or
+On the API 36 emulator the files put there with `adb push` were read by the app at once. Not
+checked on a phone: if the program reports missing files although they are there, copy over USB
+(MTP) or from a file manager instead, or put them in the internal folder with `adb shell run-as`. Uninstalling the app or
 clearing its storage deletes these folders.
 
 ## What works and what does not
@@ -138,11 +143,11 @@ clearing its storage deletes these folders.
 ## Debugging
 
 ```sh
-adb logcat -s SDL:V SDL/APP:V Pre2:V
+adb logcat -s SDL:V SDL/APP:V
 adb shell run-as org.pre2.definitive ls -R files
 ```
 
-The program's own log is `pre2.log` in the app's internal files folder (SDL's preference path,
+The program's messages go to logcat under the tag `SDL/APP` and to `pre2.log` in the app's internal files folder (SDL's preference path,
 `files/` inside `/data/user/0/org.pre2.definitive/`).
 
 ## Third-party
