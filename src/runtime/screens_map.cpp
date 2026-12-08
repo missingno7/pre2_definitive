@@ -155,12 +155,14 @@ void advance_map_frame(Sim& g) {
     const u16 old = f.map_scroll_x;
     f.map_scroll_x = static_cast<u16>(old - 4);
     f.prev_map_scroll_x = old;
+    f.motif_x = static_cast<u16>((f.motif_x + kMotifPeriodX - 4) % kMotifPeriodX);
     f.wave_phase = static_cast<u8>(f.wave_phase + 1);
     if (g.cfg.cpu_class != 0) {
         const i16 d = static_cast<i16>(static_cast<i16>(tables::kSineTable[f.wave_phase]) >> 4);   // cbw; sar ax,4
         const u16 oldy = f.map_scroll_y;
         f.map_scroll_y = static_cast<u16>(oldy + static_cast<u16>(d));
         f.prev_map_scroll_y = oldy;
+        f.motif_y = static_cast<u16>((f.motif_y + kMotifPeriodY + d) % kMotifPeriodY);
     }
     f.text_font_bank = static_cast<u16>((old & 7) * kFontStride);
 }
@@ -301,6 +303,8 @@ namespace screens_detail {
 void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     FrontendState& f = g.st.frontend;
     f.frame_callback = callback;
+    // The loads below (CODE.TRK, MOTIF.SQZ) outlast the key press that led here (config.hpp).
+    if (g.cfg.load_outlasts_key) g.st.input.last_scan_code = static_cast<u8>(g.st.input.last_scan_code | 0x80);
     activate_resource_slot(g, 1);                        // CODE.TRK
     f.video_disabled = true;                             // DisableVideoOutput
     // PageInResource(6): MOTIF.SQZ. Planes 0 and 1 (8000 bytes each) to VRAM 0..1F3Fh; the
@@ -315,6 +319,8 @@ void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     // The font tables are built into the MOTIF segment (map_font_byte computes them).
     f.map_scroll_x = 0;
     f.map_scroll_y = 0;
+    f.motif_x = 0;
+    f.motif_y = 0;
     f.prev_map_scroll_x = 0;
     f.prev_map_scroll_y = 0;
     f.code_input_count = 0;
@@ -350,6 +356,8 @@ Pace step_run_callback_map_screen(Sim& g) {
             }
             f.display.ring.start = f.screen_start_offset;
             f.display.ring.pel = f.pel_pan;
+            f.display.ring.motif_x = f.motif_x;   // of the scroll this start and pel were made from
+            f.display.ring.motif_y = f.motif_y;
             if (f.frame_callback == MapScreenCallback::ModeSelect) update_mode_select_frame(g);
             else update_code_entry_frame(g);
             // SetLatchCopyMode: a byte column when bit 3 of MapScrollX changed (VRAM -> VRAM).
@@ -465,6 +473,9 @@ void begin_show_world_map_scroll_in(Sim& g) {
     f.ring.fill(0);
     start_ring_display(f, RingScreen::WorldMap);
     f.display.ring.marker_level = m.marker_level;
+    f.display.ring.marker_x = m.marker_x;
+    f.display.ring.marker_y = m.marker_y;
+    f.display.ring.marker_frame = tables::kMapMarkerFrame;
     m.phase = 1;
 }
 

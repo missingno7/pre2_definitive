@@ -110,6 +110,12 @@ the original depends on what was in memory before the level loaded.
 
 - File loads take no game time. The original blocks in DOS while the timer interrupt keeps
   running, so the tick counters advance by a machine-dependent amount during a load.
+- The key that opens the MODE or ENTER CODE screen is not that screen's first typed key. On the
+  original machine the load of the screen takes longer than a key press, so the screen starts
+  after the key was released; with loads that take no time it would start with the key still
+  down, and "2" on the title would put a 2 into the code. The program therefore starts these
+  screens as if the key had been released (`GameConfig::load_outlasts_key`, set by the program,
+  clear in the reference configuration that the verification runs use).
 - There is no machine-speed dependence: waits that the original paces by the display retrace or
   by the timer are paced by the logical clocks of `runtime/scheduler.hpp`.
 

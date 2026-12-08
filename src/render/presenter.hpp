@@ -106,7 +106,7 @@ private:
     // Scratch, kept to avoid reallocating per picture (no state between calls).
     std::unique_ptr<Scene> leaving_;
     Pose pose_;
-    IndexedFrame frame_, next_frame_;
+    IndexedFrame frame_, next_frame_, layer_;
 };
 
 }  // namespace pre2::render

@@ -47,6 +47,11 @@ enum class RingScreen : u8 {
     CodeEntry,    // RunCallbackMapScreen with UpdateCodeEntryFrame
 };
 
+// The periods of the MODE / ENTER CODE background (RunCallbackMapScreen's copies: a byte column
+// 40 bytes back, a row 1F18h bytes = 199 rows on).
+inline constexpr int kMotifPeriodX = 320;
+inline constexpr int kMotifPeriodY = 199;
+
 struct RingView {
     std::shared_ptr<const DisplayRingPixels> pixels;   // the ring as displayed (null: all colour 0)
     u16 start = 0;              // CRTC start address in bytes (0..1FFFh)
@@ -61,6 +66,14 @@ struct RingView {
     std::array<u8, 4> code_box{};   // the four ENTER CODE characters ('[' = empty box)
     u8 code_state = 0;          // CodeEntryState: 0 input, 1 wrong code, 2 accepted / cancelled
     u8 marker_level = 0;        // world map: CurrentLevel of the stamped stage marker
+    i16 marker_x = 0;           // world map: the stamp's top-left in map pixels
+    i16 marker_y = 0;
+    u16 marker_frame = 0;       // world map: the sprite frame stamped
+    // MODE / ENTER CODE: the MOTIF pixel at the window's top-left. The scroll feeds what leaves
+    // the window back in on the other side, so the background is MOTIF.SQZ repeated every
+    // kMotifPeriodX columns and kMotifPeriodY rows.
+    u16 motif_x = 0;
+    u16 motif_y = 0;
 };
 
 // ---- glyph cells of the text pages ----------------------------------------------------------------

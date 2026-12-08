@@ -7,6 +7,7 @@
 
 #include "render/regions.hpp"
 #include "render/scene_compare.hpp"
+#include "render/screens.hpp"
 
 namespace pre2::render {
 
@@ -193,12 +194,14 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     const int w = s.width;
 
     // Interpolation (presenter_render): between this view and the next distinct view of the
-    // same level, only for ordinary world pictures.
+    // same level and the same kind of image: ordinary world pictures, and the cleared images of
+    // the exit sequence (the walk to the pot, the tally's flying items, the walk off), whose
+    // sprites are render slots with identities like any other.
     interpolate(f, f, 1, pose_);
-    if (s.interpolation && world && kind == TransitionKind::None) {
+    if (s.interpolation && kind == TransitionKind::None) {
         for (std::size_t k = at + 1; k < available; ++k) {
             const Record& b = record(k);
-            if (b.scene.kind != SceneKind::Gameplay || !b.scene.game.world_valid() || b.scene.transition.kind != TransitionKind::None ||
+            if (b.scene.kind != SceneKind::Gameplay || b.scene.game.surface != f.game.surface || b.scene.transition.kind != TransitionKind::None ||
                 b.scene.level_epoch != f.level_epoch)
                 break;
             if (b.scene.sim_frame == f.sim_frame && b.scene.sim_step == f.sim_step) continue;
@@ -311,9 +314,13 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     }
 }
 
+// The ring pixel a Ring screen shows at its window's top-left.
+static int ring_origin(const Scene& s) { return static_cast<int>(s.screen.ring.start) * 8 + s.screen.ring.pel; }
+
 // Screens and every picture that is not a gameplay world: the original picture centred with
-// literal black sides (pictures taller than 200 rows keep their size); palette fades and map
-// scrolls smoothed between published steps.
+// literal black sides (pictures taller than 200 rows keep their size); the world map and the
+// MODE / ENTER CODE screens fill a wider output (screens.hpp render_ring_wide); palette fades
+// and map scrolls smoothed between published steps.
 void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
     const Record& r = record(at);
     const Scene& f = r.scene;
@@ -322,7 +329,8 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
     camera_.seeded = 0;
 
-    render_faithful(f, assets_for(f), frame_);
+    const bool wide_ring = render_ring_wide(f, assets_for(f), s.width, RingLayers::All, frame_);
+    if (!wide_ring) render_faithful(f, assets_for(f), frame_);
     const int ow = std::max(s.width, frame_.width), oh = frame_.height, ox = (ow - frame_.width) / 2;
     out.width = ow;
     out.height = oh;
@@ -338,7 +346,28 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
         for (int x = 0; x < frame_.width; ++x)
             out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];
 
-    if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
+    if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll && wide_ring) {
+        // The window moved along the ring by dx + 320 * dy pixels (dx is a few pixels, so the
+        // split is unique). The world map is one layer and moves as a whole; on the MODE and
+        // ENTER CODE screens only the background moves and the text stays where it is.
+        const bool map = f.screen.ring.screen == RingScreen::WorldMap;
+        const RingLayers layers = map ? RingLayers::All : RingLayers::Background;
+        if (!render_ring_wide(next->scene, assets_for(next->scene), s.width, layers, next_frame_)) return;
+        const int span = static_cast<int>(kDisplayRingPixels);
+        int d = (ring_origin(next->scene) - ring_origin(f)) % span;
+        if (d < -span / 2) d += span;
+        if (d >= span / 2) d -= span;
+        const int dy = static_cast<int>(std::lround(d / 320.0)), dx = d - 320 * dy;
+        if (map) {
+            scroll_steps(frame_, next_frame_, dx, dy, step_t, frame_.width, 0, out);
+        } else if (render_ring_wide(f, assets_for(f), s.width, layers, layer_) &&
+                   scroll_steps(layer_, next_frame_, dx, dy, step_t, layer_.width, 0, out)) {
+            for (int y = 0; y < frame_.height; ++y)
+                for (int x = 0; x < frame_.width; ++x)
+                    if (const u8 c = frame_.at(x, y); (c & 0x0C) != 0)
+                        out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)] = lut[c];
+        }
+    } else if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
         render_faithful(next->scene, assets_for(next->scene), next_frame_);
         const int dx = next->scene.transition.centre_x - f.transition.centre_x;
         const int dy = next->scene.transition.centre_y - f.transition.centre_y;

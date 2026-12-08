@@ -36,6 +36,10 @@
 //       when the source differs from the previous occupant's) and the terrain slots 91..97
 //       (record +9, TerrainRef);
 //   (d) ResetRenderSlots (level start, checkpoint respawn) and LoadLevel: every slot.
+//   (e) slot 0, the player's overlay, is the exception to (a) and (b): the player update frees
+//       and rewrites it every frame, so its generation is incremented by the sprite pass when
+//       the slot is occupied and was free at the previous pass (the overlay appeared), and by
+//       nothing else. An overlay present in consecutive passes keeps its identity.
 // Animation (frame changes, blink, flash, mirror) never bumps. Cave/room cuts keep identities.
 // A presenter interpolates only between sprites of equal id (gen included).
 #pragma once

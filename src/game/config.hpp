@@ -39,6 +39,14 @@ struct GameConfig {
     // Proximity-trap fill bug fix (unresolved.md D1 "optional enhanced mode"): leave the cells a
     // rising block vacates unchanged instead of the reference fill tables.
     bool trap_fill_bugfix = false;
+
+    // File loads take no game time (DEVIATIONS.md "Timing"), so the key that brings up the MODE
+    // or ENTER CODE screen is still the last scan code on that screen's first frame and is taken
+    // as its first typed key. On the original machine the load of the screen outlasts the key
+    // press: the screen starts after the key's break code. Set: the screen starts as after that
+    // break code (the typed-key byte only; the held-key table is not touched). The program sets
+    // it for live play; the reference configuration does not.
+    bool load_outlasts_key = false;
 };
 
 }  // namespace pre2

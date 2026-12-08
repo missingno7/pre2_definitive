@@ -413,7 +413,9 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     if (o.level >= 0) so.direct_start = Game::DirectStart{static_cast<u8>(o.level), o.expert};
     std::unique_ptr<app::GameSession> session;
     try {
-        session = std::make_unique<app::GameSession>(data.dir, GameConfig{}, so);
+        GameConfig game_config;
+        game_config.load_outlasts_key = true;   // live keyboard (game/config.hpp)
+        session = std::make_unique<app::GameSession>(data.dir, game_config, so);
     } catch (const assets::AssetError& e) {
         const std::string msg = std::string("Prehistorik 2: the game data is missing or invalid.\n  ") + e.what() +
                                 "\n  folder searched: " + data.dir.string() +

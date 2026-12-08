@@ -233,6 +233,10 @@ void draw_sprite_objects(Sim& g) {
     if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
     else img.game.sprites.clear();
     s.per_life.sprite_pass_counter = w16(s.per_life.sprite_pass_counter + 1);
+    // Identity of the player's overlay (scene.hpp rule (e)).
+    const bool overlay = s.slots.attack.frame != kSlotFree;
+    if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];
+    s.present.overlay_seen = overlay;
     for (unsigned slot = kSlotCount; slot-- > 0;) {
         if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
     }
@@ -241,6 +245,9 @@ void draw_sprite_objects(Sim& g) {
 
 void bump_slot_generation(Sim& g, unsigned slot) {
     if (slot >= kSlotCount) unreachable_quirk("bump_slot_generation: render slot out of range");
+    // Slot 0 is freed and rewritten inside every update (UpdatePlayer's head, a hit of the
+    // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
+    if (slot == kSlotAttack) return;
     ++g.st.present.slot_generation[slot];
 }
 

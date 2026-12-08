@@ -36,8 +36,12 @@ inline void write_slot_frame(Sim& g, unsigned slot, SlotHeader& h, u16 frame) {
     if (old != frame && (old == kSlotFree || frame == kSlotFree)) bump_slot_generation(g, slot);
 }
 
-// PlayerSprite (slot 0 frame word).
-inline void set_player_sprite(Sim& g, u16 frame) { write_slot_frame(g, kSlotAttack, g.st.slots.attack, frame); }
+// PlayerSprite (slot 0 frame word): the player's overlay (the swung weapon; in alt mode the
+// upper part of the flying pose). UpdatePlayer frees it at its head and the weapon or alt-mode
+// code writes it again later in the same update, every frame, so the free state between the two
+// writes is never drawn. The identity of this slot therefore follows what the sprite pass sees,
+// not these writes (scene.hpp rule (e); draw_sprite_objects).
+inline void set_player_sprite(Sim& g, u16 frame) { g.st.slots.attack.frame = frame; }
 
 // ---- animation (player_anim.cpp) --------------------------------------------------------------
 

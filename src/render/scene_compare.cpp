@@ -50,7 +50,8 @@ bool eq_game(const GameplayScene& a, const GameplayScene& b) {
 bool eq_ring(const RingView& a, const RingView& b) {
     if (a.start != b.start || a.pel != b.pel || a.visible_width != b.visible_width || a.screen != b.screen || a.scroll_x != b.scroll_x ||
         a.scroll_y != b.scroll_y || a.wave_phase != b.wave_phase || a.expert_flag != b.expert_flag || a.code_box != b.code_box ||
-        a.code_state != b.code_state || a.marker_level != b.marker_level)
+        a.code_state != b.code_state || a.marker_level != b.marker_level || a.marker_x != b.marker_x || a.marker_y != b.marker_y ||
+        a.marker_frame != b.marker_frame || a.motif_x != b.motif_x || a.motif_y != b.motif_y)
         return false;
     if (a.pixels == b.pixels) return true;
     if (!a.pixels || !b.pixels) return false;

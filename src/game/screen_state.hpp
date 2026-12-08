@@ -146,6 +146,10 @@ struct FrontendState {
     // ---- the video state the screens program ---------------------------------------------------
     bool video_disabled = false;        // DisableVideoOutput in force (attribute PAS clear)
     u8 pel_pan = 0;                     // attribute register 13h as last written
+    // MODE / ENTER CODE: the MOTIF pixel that MapScrollX / MapScrollY put at the window's
+    // top-left (bookkeeping for RingView::motif_x / motif_y; nothing reads it back).
+    u16 motif_x = 0;
+    u16 motif_y = 0;
     // The fade in progress, for Scene::transition (0 none, else TransitionKind values).
     u8 transition_kind = 0;
     u8 transition_phase = 0;

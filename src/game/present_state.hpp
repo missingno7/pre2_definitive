@@ -62,6 +62,8 @@ struct PresentState {
     std::array<CameraCut, 2> pending_cut{{CameraCut::None, CameraCut::None}};
     // Render-slot generations (scene.hpp "Identity of sprites").
     std::array<u32, kSlotCount> slot_generation{};
+    // Slot 0 (the player's overlay) was occupied at the last sprite pass (scene.hpp rule (e)).
+    bool overlay_seen = false;
     u32 level_epoch = 0;             // LoadLevel count (Scene::level_epoch)
     u32 sim_frame = 0;               // MainFrameLoop iterations (Scene::sim_frame)
     u32 sim_step = 0;                // DrawSpriteObjects calls (Scene::sim_step)
