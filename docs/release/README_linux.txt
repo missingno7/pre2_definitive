@@ -41,6 +41,30 @@ trigger fire, Y / right shoulder look, left shoulder confirms, Start pauses,
 Back leaves.
 
 
+Settings
+--------
+F10 opens the settings while the game is paused; changes apply at once and
+are saved. The tabs:
+  Display    Mode: faithful (the original picture), enhanced, or widescreen
+             (a wider picture that shows more of the level beside the
+             original screen). Smooth movement, smooth camera, smooth
+             transitions and smooth palette fades can be switched on here.
+  Window     fullscreen, window size, vsync, scaling and filtering.
+  Gameplay   Simulation: classic (the original game, the default) or
+             widescreen. Widescreen changes the game itself: with the
+             widescreen picture, creatures wake and fight across the whole
+             wide view. It takes effect at the next level start.
+  Audio      Audio: enhanced (default; the original's music and effects,
+             note for note, mixed in stereo at your sound device's quality)
+             or original (the DOS game's own 8-bit mix, exactly). With
+             enhanced audio: music volume, effects volume, and spatial
+             effects (sounds come from where they happen on screen).
+  Controls   the keys, and the gamepad buttons, which can be changed.
+Every setting can also be given for one run on the command line, for example
+  --mode widescreen --aspect 21:9 --audio original
+(pre2_definitive.txt lists them all).
+
+
 Options
 -------
 Start ./pre2_definitive from a terminal with:
