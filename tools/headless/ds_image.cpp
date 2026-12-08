@@ -1,0 +1,526 @@
+#include "ds_image.hpp"
+
+#include <stdexcept>
+#include <variant>
+
+#include "labels.hpp"
+
+namespace pre2::headless {
+
+namespace {
+
+// ---- typed reference -> original DS pointer (STATE_MAP.md "Pointer-valued fields") -----------
+
+u16 slot_addr(unsigned slot) { return static_cast<u16>(kRenderSlots + 0x12 * slot); }
+
+u16 player_anim_ptr(tables::PlayerAnimRef r) {
+    if (r == tables::kNoPlayerAnim) return 0x0000;
+    return static_cast<u16>(0x7B9F + 2 * r.index);
+}
+// kProjectileScripts holds the two scripts of WeaponOverlayRows: words 0..4 at 7AB2h (weapon 2),
+// 5..9 at 7AFAh (weapon 3).
+u16 projectile_script_ptr(tables::ProjectileScriptRef r) {
+    if (r == kNoProjectileScript) return 0x0000;
+    return r.index < 5 ? static_cast<u16>(0x7AB2 + 2 * r.index) : static_cast<u16>(0x7AFA + 2 * (r.index - 5));
+}
+u16 child_script_ptr(tables::ChildScriptRef r) { return static_cast<u16>(0xA863 + 2 * r.index); }
+u16 game_over_path_ptr(tables::GameOverPathRef r) { return static_cast<u16>(0xB020 + 2 * r.index); }
+u16 wind_script_ptr(tables::WindScriptRef r) { return static_cast<u16>(0x2D60 + 2 * r.index); }
+u16 boss_anim_ptr(tables::BossAnimRef r) {
+    if (r == kNoBossAnim) return 0x0000;
+    return static_cast<u16>(0xA427 + r.index);
+}
+u16 level9_script_ptr(tables::Level9ScriptRef r) {
+    if (r == kLevel9NotStarted) return 0xFFFF;
+    return static_cast<u16>(0xA51B + r.index);
+}
+u16 boss_part_slot_ptr(u8 slot) { return slot == kBossPartUnset ? u16{0} : slot_addr(slot); }
+
+u16 entity_addr(const GameState& s, u16 index) {
+    u32 a = kEntityArena;
+    for (u16 i = 0; i < index && i < s.live.entities.records.size(); ++i) a += s.live.entities.records[i].stride;
+    return static_cast<u16>(a);
+}
+
+// MixedTileCount (2DF3h): ClassifyTileCache's last count, never read (STATE_MAP "not state"). Its
+// final value is the highest masked class it handed out (classes count up from 2), or the
+// initial 1 when no tile is masked.
+u8 mixed_tile_count(const GameState& s) {
+    u8 m = 1;
+    for (u8 c : s.level.tile_class_table)
+        if (c > m) m = c;
+    return m;
+}
+
+// ---- labelled scalars ---------------------------------------------------------------------
+
+struct Scalar {
+    const char* name;
+    u8 width;
+    u32 (*get)(const GameState&);
+    void (*set)(GameState&, u32);   // null: not pokeable
+};
+
+#define RW8(N, E) {N, 1, [](const GameState& s) -> u32 { return (E); }, [](GameState& s, u32 v) { (E) = static_cast<u8>(v); }}
+#define RW16(N, E) {N, 2, [](const GameState& s) -> u32 { return (E); }, [](GameState& s, u32 v) { (E) = static_cast<u16>(v); }}
+#define RO(N, W, E) {N, W, [](const GameState& s) -> u32 { return (E); }, nullptr}
+
+const Scalar kScalars[] = {
+    // core / input / progress
+    RW8("CurrentLevel", s.game.current_level),
+    RW8("ExpertMode", s.game.expert_mode),
+    RW8("DemoPlayback", s.input_log.demo_playback),
+    RW16("RandomSeed", s.rng.random_seed),
+    RW8("WindRandA", s.rng.wind_rand_a),
+    RW8("WindRandB", s.rng.wind_rand_b),
+    RW8("WindRandC", s.rng.wind_rand_c),
+    RW16("WindRandWord", s.rng.wind_rand_word),
+    RW16("SlowTickCount", s.clocks.slow_tick_count),
+    RW16("SlowTickCountHigh", s.clocks.slow_tick_count_high),
+    RW16("LastFrameTick", s.clocks.last_frame_tick),
+    RW8("InputFire", s.input.input_fire),
+    RW8("InputLook", s.input.input_look),
+    RW8("InputUp", s.input.input_up),
+    RW8("InputDown", s.input.input_down),
+    RW8("InputRight", s.input.input_right),
+    RW8("InputLeft", s.input.input_left),
+    RW8("LastScanCode", s.input.last_scan_code),
+    RW16("InputLogCursor", s.input_log.input_log_cursor),
+    RW8("DemoInputValue", s.input_log.demo_input_value),
+    RW8("DemoRepeatCount", s.input_log.demo_repeat_count),
+    RW8("Energy", s.life.energy),
+    RW8("Lives", s.game.lives),
+    RW16("ScoreHigh", s.game.score_high),
+    RW16("ScoreLow", s.game.score_low),
+    RW16("ExtraLifeBlocks", s.game.extra_life_blocks),
+    RW8("BonusLetterMask", s.game.bonus_letter_mask),
+    RW8("SpecialItemMask", s.game.special_item_mask),
+    RW8("PlayerWeaponType", s.game.player_weapon_type),
+    RW8("PlayerAttackPower", s.game.player_attack_power),
+    RW8("AltMomentumStep", s.session.alt_momentum_step),
+    RW16("CheckpointX", s.level.checkpoint_x),
+    RW16("CheckpointY", s.level.checkpoint_y),
+    RW16("ItemTotal", s.game.item_total),
+    RW16("SecretCellTotal", s.level.secret_cell_total),
+    RW16("SecretCellsRevealed", s.level.secret_cells_revealed),
+    RW16("LevelItemTotal", s.level.level_item_total),
+    RW16("LevelItemsCollected", s.level.level_items_collected),
+    // camera
+    RW16("CameraCol", s.camera.camera_col),
+    RW16("CameraRow", s.camera.camera_row),
+    RW16("PrevCameraCol", s.present.prev_camera_col),
+    RW16("PrevCameraRow", s.present.prev_camera_row),
+    RW16("ColumnRing", s.present.column_ring),
+    RW16("RowRing", s.present.row_ring),
+    RW8("VisibleTileFlags", s.present.visible_tile_flags),
+    RO("MixedTileCount", 1, mixed_tile_count(s)),
+    RW8("GridDirtyFlag", s.camera.grid_dirty_flag),
+    RW8("ScrollAnimCounter", s.present.scroll_anim_counter),
+    RW8("AnimVisibleFlag", s.camera.anim_visible_flag),
+    RO("AnimRemapPtr", 2, static_cast<u16>(0x6688 + 0x100 * s.session.anim_remap_ptr.index)),
+    RO("VScrollDirtyStepPtr", 2, static_cast<u16>(0x78C6 + s.session.vscroll_dirty_step_ptr.index)),
+    RW8("MapRows", s.level.map_rows),
+    RO("ScriptPointer", 2, wind_script_ptr(s.life.script_pointer)),
+    RW16("ScriptFrameCounter", s.life.script_frame_counter),
+    // misc
+    RW16("BridgeDipTile", s.session.bridge_dip_tile),
+    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.popup_ring_head))),
+    RW8("FollowerOverlapMode", s.scratch.follower_overlap_mode),
+    RO("LastSpawnedChild", 2,
+       s.scratch.last_spawned_child == Scratch::kLastSpawnedUnset ? u16{0} : slot_addr(kSlotChild0 + s.scratch.last_spawned_child)),
+    RW8("LandingFlag", s.scratch.landing_flag),
+    RW8("LandingDepth", s.scratch.landing_depth),
+    RW16("EffectOriginX", s.scratch.effect_origin_x),
+    RW16("EffectOriginY", s.scratch.effect_origin_y),
+    RW16("EffectFrame", s.scratch.effect_frame),
+    RW16("LastEffectTick", s.session.last_effect_tick),
+    RO("LastDebrisSlot", 2,
+       s.scratch.last_debris_slot == Scratch::kLastDebrisUnset ? u16{0} : slot_addr(kSlotPopup0 + s.scratch.last_debris_slot)),
+    RW8("ScriptFrameFlags", s.scratch.script_frame_flags),
+    RO("PlayerBoxSpawnIndex", 2, static_cast<u16>(2 * s.level.player_box_spawn_index)),
+    // the per-life block 6BC4h..6C0Bh
+    RW8("FineScroll", s.per_life.fine_scroll),
+    RW8("PlayerAltModeFlag", s.per_life.player_alt_mode_flag),
+    RW8("MomentumCounter", s.per_life.momentum_counter),
+    RW8("PlayerAirFlags", s.per_life.player_air_flags),
+    RW8("StrokeCounter", s.per_life.stroke_counter),
+    RW8("EnergyPieces", s.per_life.energy_pieces),
+    RW16("LastLandY", s.per_life.last_land_y),
+    RW8("SpawnSideToggle", s.per_life.spawn_side_toggle),
+    RW8("AttackRecoveryTimer", s.per_life.attack_recovery_timer),
+    RW8("ChargeLevel", s.per_life.charge_level),
+    RW8("FrameFlagsRaw", s.per_life.frame_flags_raw),
+    RW8("AttackAnimLock", s.per_life.attack_anim_lock),
+    RW8("JumpFrame", s.per_life.jump_frame),
+    RW8("FallCounter", s.per_life.fall_counter),
+    RW8("PlayerActionTicks", s.per_life.player_action_ticks),
+    RW8("AnimTickCounter", s.per_life.anim_tick_counter),
+    RW16("SpritePassCounter", s.per_life.sprite_pass_counter),
+    RW8("ScrollFollowGate", s.per_life.scroll_follow_gate),
+    RW8("HorizontalInputHeld", s.per_life.horizontal_input_held),
+    RW8("VerticalInputHeld", s.per_life.vertical_input_held),
+    RW8("JumpCooldown", s.per_life.jump_cooldown),
+    RW8("LandingBlockTimer", s.per_life.landing_block_timer),
+    RW16("EnemyTransformTimer", s.per_life.enemy_transform_timer),
+    RW8("RespawnState", s.per_life.respawn_state),
+    RW8("EndSignal", s.per_life.end_signal),
+    RW8("LevelEndMode", s.per_life.level_end_mode),
+    RW8("FrameKeptPace", s.per_life.frame_kept_pace),
+    RW8("UnusedCountdown", s.per_life.unused_countdown),
+    RW8("ShakeMagnitude", s.per_life.shake_magnitude),
+    RW16("StateFrameCounter", s.per_life.state_frame_counter),
+    RW8("HScrollDir", s.per_life.h_scroll_dir),
+    RW8("VScrollActive", s.per_life.v_scroll_active),
+    RW16("VScrollTargetRow", s.per_life.v_scroll_target_row),
+    RW8("AirborneFlag", s.per_life.airborne_flag),
+    RW16("SnowWind", s.per_life.snow_wind),
+    RW16("ShakeRows", s.per_life.shake_rows),
+    RW16("PlatformDeltaX", s.per_life.platform_delta_x),
+    RW16("PlatformDeltaY", s.per_life.platform_delta_y),
+    RW8("PlayerOnPlatform", s.per_life.player_on_platform),
+    RW8("BonusCompleteFlag", s.per_life.bonus_complete_flag),
+    RW8("BonusFlashTimer", s.per_life.bonus_flash_timer),
+    RW8("FadeOutActive", s.per_life.fade_out_active),
+    RW8("FadeInActive", s.per_life.fade_in_active),
+    RW8("PaletteFadeStep", s.per_life.palette_fade_step),
+    RW8("LightsOffFlag", s.per_life.lights_off_flag),
+    RW8("BossCounter", s.per_life.boss_counter),
+    RW16("BossVelX", s.per_life.boss_vel_x),
+    RW16("BossVelY", s.per_life.boss_vel_y),
+    RO("BossAnimLatch", 2, boss_anim_ptr(s.per_life.boss_anim_latch)),
+    // boss workspace A3F7h..A426h
+    RW16("BossStateTimer", s.boss.boss_state_timer),
+    RW8("BossOpByte", s.boss.boss_op_byte),
+    RW8("BossMirrored", s.boss.boss_mirrored),
+    RW16("BossDistX", s.boss.boss_dist_x),
+    RW16("BossHitTick", s.boss.boss_hit_tick),
+    RO("BossAnimCursor", 2, boss_anim_ptr(s.boss.boss_anim_cursor)),
+    RO("BossAnimPtr", 2, boss_anim_ptr(s.boss.boss_anim_ptr)),
+    RW16("BossPart0X", s.boss.boss_pose[0].x), RW16("BossPart0Y", s.boss.boss_pose[0].y), RW16("BossPart0Frame", s.boss.boss_pose[0].frame),
+    RW16("BossPart1X", s.boss.boss_pose[1].x), RW16("BossPart1Y", s.boss.boss_pose[1].y), RW16("BossPart1Frame", s.boss.boss_pose[1].frame),
+    RW16("BossPart2X", s.boss.boss_pose[2].x), RW16("BossPart2Y", s.boss.boss_pose[2].y), RW16("BossPart2Frame", s.boss.boss_pose[2].frame),
+    RW16("BossPart3X", s.boss.boss_pose[3].x), RW16("BossPart3Y", s.boss.boss_pose[3].y), RW16("BossPart3Frame", s.boss.boss_pose[3].frame),
+    RW16("BossPart4X", s.boss.boss_pose[4].x), RW16("BossPart4Y", s.boss.boss_pose[4].y), RW16("BossPart4Frame", s.boss.boss_pose[4].frame),
+    RO("BossStrikePartSlot", 2, boss_part_slot_ptr(s.boss.boss_strike_part_slot)),
+    RO("BossGuardPartSlot", 2, boss_part_slot_ptr(s.boss.boss_guard_part_slot)),
+    RO("BossWeakPartSlot", 2, boss_part_slot_ptr(s.boss.boss_weak_part_slot)),
+    // level 5 A324h..A32Dh
+    RW8("Level5HitRecoil", s.level5.level5_hit_recoil),
+    RW8("Level5HitsLeft", s.level5.level5_hits_left),
+    RW16("Level5Phase", s.level5.level5_phase),
+    RW8("Level5PartCFrame", s.level5.level5_part_c_frame),
+    RW8("Level5PartBPose", s.level5.level5_part_b_pose),
+    RW8("Level5PartAPose", s.level5.level5_part_a_pose),
+    RW8("Level5StepTimer", s.level5.level5_step_timer),
+    RW8("Level5StepsLeft", s.level5.level5_steps_left),
+    // level 9
+    RO("Level9ScheduleCursor", 2, static_cast<u16>(0xA4F9 + 4 * s.level9.level9_schedule_cursor.index)),
+    RW8("Level9RepeatsLeft", s.level9.level9_repeats_left),
+    RW8("Level9HitCycle", s.level9.level9_hit_cycle),
+    RO("Level9ScriptPtr", 2, level9_script_ptr(s.level9.level9_script_ptr)),
+    RW16("Level9BossEnergy", s.level9.level9_boss_energy),
+};
+
+#undef RW8
+#undef RW16
+#undef RO
+
+const Scalar* find_scalar(const std::string& name) {
+    for (const Scalar& sc : kScalars)
+        if (name == sc.name) return &sc;
+    return nullptr;
+}
+
+// ---- render slots -------------------------------------------------------------------------
+
+void put_header(DsImage& d, u16 r, const SlotHeader& h) {
+    d.w16(r, h.x);
+    d.w16(static_cast<u16>(r + 2), h.y);
+    d.w16(static_cast<u16>(r + 4), h.frame);
+    d.w8(static_cast<u16>(r + 0x11), h.blink);
+}
+
+void put_slots(const GameState& s, DsImage& d) {
+    const RenderSlots& rs = s.slots;
+    for (unsigned i = 0; i < kSlotCount; ++i) put_header(d, slot_addr(i), rs.header(i));
+    {
+        const PlayerSlot& p = rs.player;
+        const u16 r = slot_addr(kSlotPlayer);
+        d.w16(static_cast<u16>(r + 6), p.vel_x);
+        d.w8(static_cast<u16>(r + 8), p.motion_shift);
+        d.w16(static_cast<u16>(r + 9), p.facing);
+        d.w8(static_cast<u16>(r + 0x0B), p.current_anim_id);
+        d.w16(static_cast<u16>(r + 0x0C), player_anim_ptr(p.anim_ptr));
+        d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
+        d.w8(static_cast<u16>(r + 0x10), p.sub_anim_key);
+    }
+    for (unsigned k = 0; k < kProjectileSlots; ++k) {
+        const ProjectileSlot& p = rs.projectiles[k];
+        const u16 r = slot_addr(kSlotProjectile0 + k);
+        d.w16(static_cast<u16>(r + 6), p.vel_x);
+        d.w8(static_cast<u16>(r + 8), p.kind);
+        d.w16(static_cast<u16>(r + 0x0C), projectile_script_ptr(p.script));
+        d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
+    }
+    for (unsigned k = 0; k < kChildSlots; ++k) {
+        const ChildSlot& c = rs.children[k];
+        const u16 r = slot_addr(kSlotChild0 + k);
+        d.w16(static_cast<u16>(r + 6), entity_addr(s, c.owner.index));
+        d.w16(static_cast<u16>(r + 8), c.vel_x);
+        d.w16(static_cast<u16>(r + 0x0A), c.vel_y);
+        d.w16(static_cast<u16>(r + 0x0C), child_script_ptr(c.script));
+        d.w8(static_cast<u16>(r + 0x0E), c.state);
+        d.w8(static_cast<u16>(r + 0x0F), c.hit_points);
+        d.w8(static_cast<u16>(r + 0x10), c.hit_counter);
+    }
+    for (unsigned k = 0; k < kPoolSlots; ++k) {
+        const PoolSlot& p = rs.pool[k];
+        const u16 r = slot_addr(kSlotPool0 + k);
+        d.w16(static_cast<u16>(r + 6), p.vel_x);
+        d.w16(static_cast<u16>(r + 9), p.link == SourceRef{} ? u16{0xFFFF} : static_cast<u16>(kEffectSources + 7 * p.link.index));
+        d.w16(static_cast<u16>(r + 0x0C), p.life);
+        d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
+    }
+    for (unsigned k = 0; k < kPopupSlots; ++k) d.w16(static_cast<u16>(slot_addr(kSlotPopup0 + k) + 0x0C), rs.popups[k].life);
+    for (unsigned k = 0; k < kTerrainSlots; ++k) {
+        const TerrainSlot& t = rs.terrain[k];
+        const u16 link = t.link.index == 0xFFFF ? u16{0xFFFF} : static_cast<u16>(kTerrain + 0x0F * t.link.index);
+        d.w16(static_cast<u16>(slot_addr(kSlotTerrain0 + k) + 9), link);
+    }
+    // Screen bodies (STATE_MAP "Render slot aliasing"): the game-over screen leaves its letter
+    // and item bodies in slots 1..8 and 31..33 until the next ResetRenderSlots clears them.
+    const ScreenSlotBodies& sb = s.screens;
+    bool game_over_items = false;
+    for (const GameOverItemBody& it : sb.game_over_items) game_over_items |= it.path.index != 0 || it.dy != 0 || it.phase != 0;
+    if (game_over_items) {
+        for (unsigned k = 0; k < sb.game_over_items.size(); ++k) {
+            const GameOverItemBody& it = sb.game_over_items[k];
+            const u16 r = slot_addr(31 + k);
+            d.w16(static_cast<u16>(r + 6), it.dy);
+            d.w8(static_cast<u16>(r + 8), it.phase);
+            d.w16(static_cast<u16>(r + 0x0C), game_over_path_ptr(it.path));
+        }
+        for (unsigned k = 0; k < sb.game_over_letter_sway.size(); ++k)
+            d.w16(static_cast<u16>(slot_addr(1 + k) + 0x0E), sb.game_over_letter_sway[k]);
+        // CopySpriteRecord (screens_gameover.cpp archive_item): a live slot 11 + i is the whole
+        // record of item i, copied after the item's last update (the item slot is then hidden).
+        for (unsigned i = 0; i < 2; ++i) {
+            const u16 dst = slot_addr(kSlotChild0 + i);
+            if (d.r16(static_cast<u16>(dst + 4)) == kSlotFree) continue;
+            const u16 src = slot_addr(31 + i);
+            for (u16 b = 6; b < 0x11; ++b) d.w8(static_cast<u16>(dst + b), d.r8(static_cast<u16>(src + b)));
+        }
+    }
+}
+
+// ---- the live level block 815Eh..9202h --------------------------------------------------
+
+void put_entity_params(DsImage& d, u16 p, const assets::EntityParams& params) {
+    std::visit(
+        [&](const auto& k) {
+            using T = std::decay_t<decltype(k)>;
+            if constexpr (std::is_same_v<T, assets::KindBob>) {
+                d.w8(p, k.depth);
+                d.w8(static_cast<u16>(p + 1), k.speed);
+            } else if constexpr (std::is_same_v<T, assets::KindWalker>) {
+                d.w8(p, k.range);
+            } else if constexpr (std::is_same_v<T, assets::KindOrbit>) {
+                d.w8(p, k.radius);
+                d.w8(static_cast<u16>(p + 1), k.amplitude);
+                d.w8(static_cast<u16>(p + 2), k.angle);
+                d.w8(static_cast<u16>(p + 3), k.rate);
+            } else if constexpr (std::is_same_v<T, assets::KindPounce>) {
+                d.w8(p, k.range_x);
+                d.w8(static_cast<u16>(p + 1), k.range_y);
+                d.w8(static_cast<u16>(p + 2), k.speed);
+            } else if constexpr (std::is_same_v<T, assets::KindWanderer>) {
+                d.w8(p, k.range);
+                d.w8(static_cast<u16>(p + 1), k.vel_x);
+                d.w8(static_cast<u16>(p + 2), k.vel_y);
+                d.w8(static_cast<u16>(p + 3), k.replan);
+                d.w16(static_cast<u16>(p + 4), k.acc_x);
+                d.w16(static_cast<u16>(p + 6), k.acc_y);
+            } else if constexpr (std::is_same_v<T, assets::KindLeaper>) {
+                d.w8(p, k.range_x);
+                d.w8(static_cast<u16>(p + 1), k.speed);
+            } else if constexpr (std::is_same_v<T, assets::KindHopper>) {
+                d.w8(p, k.range_x);
+                d.w8(static_cast<u16>(p + 1), k.jump_speed);
+                d.w8(static_cast<u16>(p + 2), k.speed_x);
+                d.w8(static_cast<u16>(p + 3), k.range_y);
+            } else if constexpr (std::is_same_v<T, assets::KindPatrol>) {
+                d.w16(p, k.left_x);
+                d.w16(static_cast<u16>(p + 2), k.right_x);
+                d.w8(static_cast<u16>(p + 4), k.speed);
+                d.w8(static_cast<u16>(p + 5), k.max_speed);
+            } else if constexpr (std::is_same_v<T, assets::KindCharger>) {
+                d.w8(p, k.speed);
+            } else if constexpr (std::is_same_v<T, assets::KindAmbush>) {
+                d.w8(p, k.speed_x);
+                d.w8(static_cast<u16>(p + 1), k.jump_speed);
+                d.w8(static_cast<u16>(p + 2), k.fall_cap);
+            } else if constexpr (std::is_same_v<T, assets::KindRoller>) {
+                d.w8(p, k.speed);
+            }
+        },
+        params);
+}
+
+void put_level_block(const GameState& s, const assets::LevelAssets* level, DsImage& d) {
+    if (level) {
+        const std::vector<u8>& raw = level->file.state;
+        for (std::size_t i = 0; i < raw.size() && kStateBlock + i < 0x10000; ++i) d.w8(static_cast<u16>(kStateBlock + i), raw[i]);
+    }
+    const assets::LevelBlock& b = s.live;
+    d.w16(0x815E, b.header.camera_band_top_row);
+    d.w16(0x8160, b.header.level_start_x);
+    d.w16(0x8162, b.header.level_start_y);
+    d.w16(0x8164, b.header.camera_right_limit_col);
+    d.w8(0x8166, b.header.level_flags);
+    for (unsigned i = 0; i < b.tile_foreground_graphic.size(); ++i) d.w16(static_cast<u16>(0x8167 + 2 * i), b.tile_foreground_graphic[i]);
+    for (unsigned i = 0; i < b.cave_triggers.size(); ++i) {
+        const assets::CaveTrigger& c = b.cave_triggers[i];
+        const u16 r = static_cast<u16>(kCaveTriggers + 7 * i);
+        d.w16(r, c.source_tile);
+        d.w16(static_cast<u16>(r + 2), c.camera);
+        d.w16(static_cast<u16>(r + 4), c.dest);
+        d.w8(static_cast<u16>(r + 6), c.gate);
+    }
+    for (unsigned i = 0; i < b.proximity_triggers.size(); ++i) {
+        const assets::ProximityTrigger& p = b.proximity_triggers[i];
+        const u16 r = static_cast<u16>(kProxTriggers + 0x0A * i);
+        d.w16(r, p.map_offset);
+        d.w8(static_cast<u16>(r + 2), p.cols);
+        d.w8(static_cast<u16>(r + 3), p.rows);
+        d.w16(static_cast<u16>(r + 4), p.state);
+        d.w16(static_cast<u16>(r + 6), p.bank_cursor);
+        d.w8(static_cast<u16>(r + 8), p.steps);
+    }
+    {
+        u32 a = kEntityArena;
+        for (u16 i = 0; i < b.entities.count; ++i) {
+            const assets::Entity& e = b.entities.records[i];
+            const u16 r = static_cast<u16>(a);
+            d.w8(r, e.stride);
+            d.w8(static_cast<u16>(r + 1), e.kind);
+            d.w16(static_cast<u16>(r + 2), e.sprite);
+            d.w8(static_cast<u16>(r + 4), e.flags);
+            d.w8(static_cast<u16>(r + 5), e.hp);
+            d.w8(static_cast<u16>(r + 6), e.period);
+            d.w8(static_cast<u16>(r + 7), e.timer);
+            d.w8(static_cast<u16>(r + 8), e.score_class);
+            d.w16(static_cast<u16>(r + 9), e.x);
+            d.w16(static_cast<u16>(r + 0x0B), e.y);
+            put_entity_params(d, static_cast<u16>(r + 0x0D), e.params);
+            a += e.stride;
+        }
+    }
+    d.w16(0x8C89, b.sprite_banks.sprite_bank_a);
+    d.w16(0x8C8B, b.sprite_banks.sprite_bank_b);
+    for (unsigned i = 0; i < b.cell_changes.size(); ++i) {
+        const assets::CellChange& c = b.cell_changes[i];
+        const u16 r = static_cast<u16>(kSecretCells + 5 * i);
+        d.w8(r, c.camouflage_tile);
+        d.w8(static_cast<u16>(r + 1), c.saved_tile);
+        d.w8(static_cast<u16>(r + 2), c.timer_flags);
+        d.w16(static_cast<u16>(r + 3), c.cell);
+    }
+    for (unsigned i = 0; i < b.tile_solid_props.size(); ++i) d.w8(static_cast<u16>(0x8E1D + i), b.tile_solid_props[i]);
+    for (unsigned i = 0; i < b.effect_sources.size(); ++i) {
+        const assets::EffectSource& e = b.effect_sources[i];
+        const u16 r = static_cast<u16>(kEffectSources + 7 * i);
+        d.w16(r, e.x);
+        d.w16(static_cast<u16>(r + 2), e.y);
+        d.w16(static_cast<u16>(r + 4), e.frame);
+        d.w8(static_cast<u16>(r + 6), e.sway);
+    }
+    for (unsigned i = 0; i < b.terrain_entities.size(); ++i) {
+        const assets::TerrainEntity& t = b.terrain_entities[i];
+        const u16 r = static_cast<u16>(kTerrain + 0x0F * i);
+        d.w16(r, t.x);
+        d.w16(static_cast<u16>(r + 2), t.y);
+        d.w16(static_cast<u16>(r + 4), t.sprite);
+        d.w8(static_cast<u16>(r + 6), t.flags);
+        if (const auto* f = std::get_if<assets::TerrainFalling>(&t.motion)) {
+            d.w8(static_cast<u16>(r + 7), f->fall_speed);
+            d.w8(static_cast<u16>(r + 9), f->reload);
+            d.w8(static_cast<u16>(r + 0x0A), f->state);
+            d.w16(static_cast<u16>(r + 0x0B), f->displacement);
+            d.w8(static_cast<u16>(r + 0x0D), f->delay);
+        } else if (const auto* m = std::get_if<assets::TerrainDirectional>(&t.motion)) {
+            d.w16(static_cast<u16>(r + 7), m->target);
+            d.w16(static_cast<u16>(r + 0x0A), m->period);
+            d.w16(static_cast<u16>(r + 0x0C), m->counter);
+            d.w8(static_cast<u16>(r + 0x0E), m->cur_speed);
+        }
+    }
+    d.w16(0x91F7, b.boss.boss_min_x);
+    d.w16(0x91F9, b.boss.boss_max_x);
+    d.w8(0x91FB, b.boss.boss_level_factor);
+    d.w16(0x91FC, b.boss.boss_energy);
+    d.w8(0x91FE, b.boss.boss_state);
+    d.w16(0x91FF, b.boss.boss_x);
+    d.w16(0x9201, b.boss.boss_y);
+}
+
+}  // namespace
+
+void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImage& d) {
+    d.b.fill(0);
+    put_level_block(s, level, d);
+    for (const Scalar& sc : kScalars) {
+        const u16 off = label_off(sc.name);
+        const u32 v = sc.get(s);
+        if (sc.width == 1) d.w8(off, static_cast<u8>(v));
+        else d.w16(off, static_cast<u16>(v));
+    }
+    put_slots(s, d);
+    const u16 tally = label_off("ItemTallyCounts");
+    for (unsigned i = 0; i < kItemTallyCount; ++i) d.w8(static_cast<u16>(tally + i), s.game.item_tally_counts[i]);
+    const u16 flakes = label_off("FlakeTable");
+    for (unsigned i = 0; i < kFlakeCount; ++i) d.w16(static_cast<u16>(flakes + 2 * i), s.life.flake_table[i]);
+    for (unsigned i = 0; i < kFireflyCount; ++i) {
+        const Firefly& f = s.life.fireflies[i];
+        const u16 r = static_cast<u16>(kFireflies + 8 * i);
+        d.w16(r, f.x);
+        d.w16(static_cast<u16>(r + 2), f.y);
+        d.w8(static_cast<u16>(r + 4), f.vel_x);
+        d.w8(static_cast<u16>(r + 5), f.vel_y);
+        d.w8(static_cast<u16>(r + 6), f.timer);
+        d.w8(static_cast<u16>(r + 7), f.flee);
+    }
+    const u16 l5p = label_off("L5Projectile");
+    for (unsigned i = 0; i < kL5ProjectileCount; ++i) {
+        const L5Projectile& p = s.life.l5_projectiles[i];
+        const u16 r = static_cast<u16>(l5p + 0x0B * i);
+        d.w16(r, p.x);
+        d.w16(static_cast<u16>(r + 2), p.y);
+        d.w16(static_cast<u16>(r + 4), p.frame);
+        d.w16(static_cast<u16>(r + 6), p.vel_y);
+        d.w16(static_cast<u16>(r + 8), p.drift);
+        d.w8(static_cast<u16>(r + 0x0A), p.drift_step);
+    }
+    const u16 dots = label_off("DebrisRecord");
+    for (unsigned i = 0; i < kChainDotCount; ++i) {
+        const ChainDot& c = s.life.chain_dots[i];
+        const u16 r = static_cast<u16>(dots + 6 * i);
+        d.w16(r, c.x);
+        d.w16(static_cast<u16>(r + 2), c.y);
+        d.w8(static_cast<u16>(r + 4), c.angle);
+        d.w8(static_cast<u16>(r + 5), c.distance);
+    }
+}
+
+int poke_label(GameState& s, const std::string& label, u32 value, int width) {
+    const Scalar* sc = find_scalar(label);
+    if (!sc || !sc->set) throw std::runtime_error("poke: the tool cannot write label " + label);
+    const Label* l = find_label(label);
+    int w = width ? width : (l && l->width ? l->width : 1);
+    if (w > sc->width) throw std::runtime_error("poke: " + label + " wider than its field");
+    u32 v = sc->get(s);
+    for (int k = 0; k < w; ++k) v = (v & ~(0xFFu << (8 * k))) | (((value >> (8 * k)) & 0xFF) << (8 * k));
+    sc->set(s, v);
+    return w;
+}
+
+}  // namespace pre2::headless

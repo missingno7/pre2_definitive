@@ -179,7 +179,7 @@ bool apply_follower_hit_to_objects(Sim& g, unsigned slot) {
         if (hp >= pa) {   // no borrow: knock back by vel/4
             ch.x = static_cast<u16>(ch.x - sar16(ch.vel_x, 2));
         } else {
-            start_sound_effect(g, 2, record_source(ch));
+            start_sound_effect(g, 2, record_source(ch, child_render_slot(c)));
             destroy_object_with_debris(g, c, slot);
         }
         free_render_slot(g, slot);

@@ -6,10 +6,15 @@
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 
+#include <cstddef>
+
 #include "core/int.hpp"
 
 namespace pre2 {
 
+namespace assets {
+struct IndexedImage;
+}
 struct Sim;
 
 // ---- level load and resets ---------------------------------------------------------------------
@@ -25,6 +30,11 @@ struct Sim;
 // ScriptFrameCounter. The slot fill with the caller's AH (00FFh words) is overwritten by
 // ResetRenderSlots before any read (dead store, STATE_MAP open questions).
 void load_level(Sim& g, u8 level);
+
+// LoadSqzFile of a 320x200 planar picture (BACKn, GAMEOVER) into LevelSegment + `offset`: its
+// 32000 bytes (plane 0..3, 8000 each, 40-byte rows, bit 7 leftmost) overwrite level.map there
+// (bytes past 10000h are outside the segment).
+void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset);
 
 // ResetLevelState (cs:5237): game-state.md 2 in order: reset_life_block, restore_level_block,
 // SubAnimKey 0, PrevCameraCol 55AAh (present state), PopupRingHead = trail 0, reset_render_slots,
@@ -102,7 +112,9 @@ CaveTriggerHit try_cave_trigger_begin(Sim& g);
 // LandingBlockTimer 0, the level-5 setup (LevelFlags &= 1, Level5* values, the low byte of
 // Level5Phase = 0, level5_fill_terrain_slots), then one frame: RedrawOverlayTiles,
 // CopyRingWindowToPage, UpdateTerrainEntities, BuildEffectDrawList, UpdateObjects,
-// DrawSpriteObjects, DrawForegroundOverSprites, UpdateFireflies, UpdateWindAndFlakes.
+// DrawSpriteObjects; then try_cave_trigger_finish_tail: DrawForegroundOverSprites,
+// UpdateFireflies, UpdateWindAndFlakes (split at the sprite pass, the nested-frame point).
 void try_cave_trigger_finish(Sim& g, u8 index);
+void try_cave_trigger_finish_tail(Sim& g);
 
 }  // namespace pre2

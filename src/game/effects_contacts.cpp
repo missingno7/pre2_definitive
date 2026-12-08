@@ -31,7 +31,7 @@ void stomp_bounce(Sim& g, u16 vel_y) {
 // loc_838A: the player is hurt by child `c`.
 void hurt_by_child(Sim& g, unsigned c) {
     GameState& s = g.st;
-    start_sound_effect(g, 9, record_source(s.slots.children[c]));
+    start_sound_effect(g, 9, record_source(s.slots.children[c], child_render_slot(c)));
     assets::Entity& owner = owner_of(g, c);
     owner.flags = static_cast<u8>(owner.flags & 0xFE);
     s.slots.player.blink = 0x2C;   // PlayerHurtTimer
@@ -63,7 +63,7 @@ bool child_contact(Sim& g, unsigned c) {
     }
     if (s.per_life.player_air_flags == 0) {
         // loc_8348: the pogo bounce
-        start_sound_effect(g, 3, record_source(ch));
+        start_sound_effect(g, 3, record_source(ch, child_render_slot(c)));
         const u8 al = static_cast<u8>(ch.hit_counter >> 2);
         if (al != 0x0B) {
             ch.hit_counter = static_cast<u8>(ch.hit_counter + 4);
@@ -106,7 +106,7 @@ struct PoolContact {
     PoolSlot& p;
     unsigned slot;
 
-    void sound(u16 id) { start_sound_effect(g, id, record_source(p)); }
+    void sound(u16 id) { start_sound_effect(g, id, record_source(p, slot)); }
 
     // The source behind a draw-list record is gone for the level (+9 link, FFFFh = none).
     void retire_source() {

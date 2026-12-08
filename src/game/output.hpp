@@ -36,6 +36,8 @@ struct AudioSource {
     bool screen_space = false;   // true: x, y are screen pixels (the exit tally's flight records)
     i16 x = 0;                   // the source's position in pixels at the trigger
     i16 y = 0;
+    u8 slot = 0xFF;              // the render slot of a Record / Boss source (the reconstruction's
+                                 // src_ref); FFh none. Observation only.
 };
 
 struct AudioCommand {

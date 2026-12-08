@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "game/input.hpp"
+#include "game/level.hpp"
 #include "game/present.hpp"
 #include "game/scene.hpp"
 #include "game/sim.hpp"
@@ -138,6 +139,9 @@ void begin_run_game_over_screen(Sim& g) {
     s.per_life.fine_scroll = 0;
     // PageInResource(0Bh): GAMEOVER.SQZ. quirk: the 8000-byte clear at 3F40h leaves DI past it,
     // so the four planes land at 5E80h: the strip source is 200 black rows, then the picture.
+    // The file is decoded at NextFreeSegment, which the life-lost path set to LevelSegment
+    // (screens.c RunGameOverScreen "map = DW(DS_NextFreeSegment)"): it overwrites the map.
+    decode_picture_into_level_segment(g, g.game_assets().game_over.image, 0);
     set_dac_block_0_15(g, tables::kGameOverPalette.data());   // ds:AFE8
     for (unsigned k = 0; k < kSlotCount; ++k) set_slot_frame(g, k, 0xFFFF);
     u16 sx = 0x2C;

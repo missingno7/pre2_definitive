@@ -39,6 +39,22 @@ This program has no memory image, so the walk is not reproduced. From the second
 long as the keys are held; here the player shows the ordinary charge animation. The player's
 hitbox differs from the original's during those frames.
 
+### Level-start fill through a stale segment register
+
+LevelStart fills the render slots with FFFFh through whatever ES holds at that moment
+(unresolved.md M6). When that is the data segment, the slot bytes ResetRenderSlots does not
+rewrite afterwards stay FFh; otherwise the fill lands elsewhere. Which it is cannot be told from
+the program alone. The fill is omitted here. The bytes concerned are not read by the game before
+they are written; the reference traces of levels 0Ah, 0Ch, 0Eh and 0Fh show the difference in
+slot 0's unused bytes only (VERIFICATION.md, "Ignores").
+
+### Record bodies left by the game-over screen
+
+The game-over screen makes child and pool records live without writing their owner, script and
+link fields, which keep the zeros of ResetRenderSlots. The typed references of this program have
+no value for "address 0000h" in those fields; they keep their reset values. The screen does not
+read them.
+
 ### Sprite frames past the sprite sheet
 
 Frame numbers past the 460 frames of the sheet (1651h above, 0D2Dh of level 5's part A pose row

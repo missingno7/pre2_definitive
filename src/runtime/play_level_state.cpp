@@ -295,6 +295,16 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
 
 void begin_game_over_path(Sim& g) { g.st.flow.game_over = GameOverPhase::Start; }
 
+namespace {
+// The observation point of RunGameOverScreen's entry (FlowEventKind::SequenceBegin).
+void fire_game_over_screen(const FlowHooks& hooks) {
+    FlowEvent e;
+    e.kind = FlowEventKind::SequenceBegin;
+    e.sequence = SequenceKind::GameOver;
+    hooks.fire(e);
+}
+}  // namespace
+
 // GameOverPath (level.c): TryShowIntroKeyed (CF not tested), resource slot 11h, RunGameOverScreen,
 // then PlayerFrameWord 0Dh, CurrentLevel 0, score 0, ExtraLifeBlocks 0 and ResetItemTally with
 // ES = DATA (RunGameOverScreen leaves ES = DATA: the whole tally is cleared).
@@ -309,6 +319,7 @@ Pace step_game_over_path(Sim& g, const FlowHooks& hooks) {
             }
             activate_resource_slot(g, kGameOverMusicSlot);
             f.nested = NestedKind::GameOver;
+            fire_game_over_screen(hooks);
             begin_run_game_over_screen(g);
             f.game_over = GameOverPhase::Screen;
             break;
@@ -317,6 +328,7 @@ Pace step_game_over_path(Sim& g, const FlowHooks& hooks) {
             if (p != Pace::Done) return p;
             activate_resource_slot(g, kGameOverMusicSlot);
             f.nested = NestedKind::GameOver;
+            fire_game_over_screen(hooks);
             begin_run_game_over_screen(g);
             f.game_over = GameOverPhase::Screen;
             break;

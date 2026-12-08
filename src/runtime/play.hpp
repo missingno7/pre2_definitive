@@ -37,7 +37,8 @@ enum class FlowEventKind : u8 {
     LevelEnd,        // UpdateLevelState returned CF = 1 (ax = its AX); the tick ends there
     Respawn,         // UpdateLevelState returned CF = 0 after a sequence (checkpoint respawn)
     FrontEndEntry,   // RunFrontEnd is entered
-    FrontEndExit,    // RunFrontEnd returned
+    FrontEndExit,    // RunFrontEnd returned (also after the direct start's stand-in for it)
+    EffectParticles, // MainFrameStep: UpdateEffectParticles entry (the chain dots before it frees them)
 };
 
 // The nested-frame family (TRACE.md "N" records).

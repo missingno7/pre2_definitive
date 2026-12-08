@@ -56,6 +56,9 @@ public:
         // Verification and tooling: called at the play flow's observation points. Must not
         // change what the game does.
         std::function<void(const FlowEvent&, const Game&)> observer;
+        // Verification and tooling: every audio command, in program order, when the runtime
+        // hands it to the engine (with an observer, before each observation point).
+        std::function<void(const AudioCommand&)> audio_observer;
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -72,6 +75,9 @@ public:
     const GameState& state() const { return *st_; }
     // Verification only (pokes at FlowEventKind::TickBegin).
     GameState& debug_state() { return *st_; }
+    // Verification only: one keyboard byte at FlowEventKind::TickBegin (KeyboardIsr's effects,
+    // as an IRQ1 delivered just before the tick; the play flow is not run).
+    void debug_keyboard_byte(u8 code);
     const Scene& scene() const { return out_.scene; }
     LogicalTime now() const { return sched_.now; }
     const Scheduler& scheduler() const { return sched_; }

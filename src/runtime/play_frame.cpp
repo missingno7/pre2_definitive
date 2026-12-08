@@ -160,13 +160,15 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             const Pace p = step_wipe(g);
             if (p != Pace::Done) return p;
             try_cave_trigger_finish(g, f.cave_index);
-            // The cave pass's DrawSpriteObjects is inside try_cave_trigger_finish: its observer
-            // point follows the whole body (its last routines draw no sprites and change no
-            // slot).
-            FlowEvent e;
-            e.kind = FlowEventKind::NestedFrameEnd;
-            e.sequence = SequenceKind::Cave;
-            hooks.fire(e);
+            {
+                // The observer point follows the cave pass's DrawSpriteObjects (the end of
+                // try_cave_trigger_finish), before the wind and firefly updates of its tail.
+                FlowEvent e;
+                e.kind = FlowEventKind::NestedFrameEnd;
+                e.sequence = SequenceKind::Cave;
+                hooks.fire(e);
+            }
+            try_cave_trigger_finish_tail(g);
             begin_reveal_columns(g);
             f.frame = FramePhase::CaveReveal;
             break;
@@ -184,6 +186,11 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             animate_tiles(g);
             redraw_overlay_tiles(g);
             copy_ring_window_to_page(g);
+            {
+                FlowEvent e;
+                e.kind = FlowEventKind::EffectParticles;
+                hooks.fire(e);
+            }
             update_effect_particles(g);
             draw_sprite_objects(g);
             draw_foreground_over_sprites(g);

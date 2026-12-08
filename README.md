@@ -128,6 +128,6 @@ three seconds of the real game through the whole program and exits 0 on success.
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): layers, build, the state, timing
 * [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md): every known difference from the original
 * [`docs/PROVENANCE.md`](docs/PROVENANCE.md): where the logic and the data tables come from
-* `docs/VERIFICATION.md`: how the engine is checked against the original program (being written)
+* [`docs/VERIFICATION.md`](docs/VERIFICATION.md): how the engine is checked against the reference
 * [`docs/BUILDING.md`](docs/BUILDING.md): build notes, options, dependencies
 * [`THIRD_PARTY.md`](THIRD_PARTY.md): third-party software (SDL3, zlib licence)

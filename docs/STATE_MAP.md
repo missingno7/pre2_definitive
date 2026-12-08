@@ -577,7 +577,7 @@ tables"): not state.
 
 | Original | C++ expression | Type | Notes |
 |---|---|---|---|
-| level map (LevelSegment, row-major 256 columns) | `s.level.map[row << 8 \| col]` | `u8[65536]` | the whole 64K segment: unguarded reads past MapRows read what LoadLevel's copy-back leaves there (level data; open question 3) |
+| level map (LevelSegment, row-major 256 columns) | `s.level.map[row << 8 \| col]` | `u8[65536]` | the whole 64K segment: unguarded reads past MapRows read the backdrop LoadLevel decodes there (open question 3) |
 | the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (player) |
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
@@ -636,7 +636,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | Field | Type | Original pointer p | Index | Sentinel / notes |
 |---|---|---|---|---|
 | `slots.player.anim_ptr` (PlayerAnimPtr) | `tables::PlayerAnimRef` | into ds:7B9F..7CDE | (p - 7B9Fh) / 2 | 0000h -> `tables::kNoPlayerAnim` (FFFFh), left by ResetRenderSlots; see open question 1 |
-| `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | none |
+| `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | `kNoProjectileScript` = 0000h (ResetRenderSlots; the tally and game-over screen reuse slots 2..5 without writing it) |
 | `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::ChildScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kChildScriptSearchStart` (A871h); intro `kIntroSceneChildScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
@@ -649,7 +649,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `PoolSlot::link` (+9) | `SourceRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `SourceRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
-| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | written before SpawnChildOnPlayerBox's ground search, which may still fail |
+| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh; read only after a spawn wrote it); written before SpawnChildOnPlayerBox's ground search, which may still fail |
 | `scratch.last_debris_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastDebrisUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_part_slot`, `boss_guard_part_slot`, `boss_weak_part_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
@@ -752,7 +752,9 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
      w 3: `hi8(slots.header(7).y) | lo8(slots.header(7).frame) << 8`.
 3. **Map beyond MapRows.** LoadLevel's copy-back writes the four stash planes in sequence from
    offset 0 of the 64K segment, so the content beyond MapRows is level data, not zero; the
-   native loader reproduces that layout (`load_level`).
+   BACKn load then decodes the backdrop into the variant block (NextFreeSegment = LevelSegment +
+   MapRows*16), so rows MapRows.. hold its 32000 planar bytes. The native loader reproduces both
+   (`fill_level_segment`, `overlay_backdrop`; the VRAM word popped to +2875h is not modelled).
 4. Terrain overflow terminator (R2): trapped, not reproduced. Chain-dot overflow (R1): the
    records past the pool are kept in `life.chain_dot_overflow`; the corruption of the tile
    table and a scan past those eight records are not reproduced (the scan is trapped).

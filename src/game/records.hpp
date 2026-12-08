@@ -63,6 +63,7 @@ struct AnimPhaseRef {        // tile-animation phase table number: 0..2 (AnimPha
 // State-only sentinels the tables do not name (STATE_MAP.md "Pointer-valued fields").
 inline constexpr BossAnimRef kNoBossAnim{0xFFFF};          // BossAnimPtr/BossAnimLatch 0000h ("none")
 inline constexpr Level9ScriptRef kLevel9NotStarted{0xFFFF};  // Level9ScriptPtr FFFFh (ResetLevelState)
+inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // slot +0Ch 0000h after ResetRenderSlots
 
 
 // ---- render slots (ds:4F0A, 116 x 12h; entities.md 4, game-state.md 5) --------------------
@@ -113,7 +114,8 @@ struct PlayerSlot : SlotHeader {
 struct ProjectileSlot : SlotHeader {
     u16 vel_x = 0;              // +6: 1/16 px; +7 bit 7 = mirror source
     u8 kind = 0;                // +8: ProjectileKindHandlers index
-    ProjectileScriptRef script{};  // +0Ch
+    ProjectileScriptRef script = kNoProjectileScript;  // +0Ch: written at the launch; the tally and the
+                                                       // game-over screen reuse the slot without it
     u16 vel_y = 0;              // +0Eh
 };
 

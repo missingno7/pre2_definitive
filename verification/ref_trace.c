@@ -101,7 +101,7 @@ static void on_audio(uint64_t t, const AudioCmd *c)
     if (stopped) return;
     if (ref_naudio >= REF_MAX_AUDIO) { ref_audio_overflow++; return; }
     RefAudio *a = &ref_audio[ref_naudio++];
-    a->kind = c->kind; a->id = c->id; a->src_kind = c->src_kind; a->src_ref = c->src_ref; a->x = c->x; a->y = c->y;
+    a->kind = c->kind; a->id = c->id; a->src_kind = (uint8_t)(c->src_kind | (c->src_space ? 0x80 : 0));   /* TRACE.md: bit 7 = screen-local (/screen) */ a->src_ref = c->src_ref; a->x = c->x; a->y = c->y;
 }
 
 static uint64_t pcm_blocks;

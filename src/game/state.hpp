@@ -259,7 +259,7 @@ struct Scratch {
     u8 follower_overlap_mode = 0;     // FollowerOverlapMode
     u8 landing_flag = 0;              // LandingFlag / LandingDepth (TestHitboxOverlap results)
     u8 landing_depth = 0;
-    u8 last_spawned_child = 0;        // LastSpawnedChild: child slot 0..11 (written before the ground search)
+    u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: child slot 0..11 (written before the ground search)
     u16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame (burst parameters)
     u16 effect_origin_y = 0;
     u16 effect_frame = 0;
@@ -268,6 +268,7 @@ struct Scratch {
     std::array<u8, assets::kCellChangeCount> cell_change_marks{};  // CellChangeMarks: flood-fill marks
 
     static constexpr u8 kLastDebrisUnset = 0xFF;  // image 0000h: no popup allocated yet (STATE_MAP)
+    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0000h: no child spawned yet (read only after a spawn)
 };
 
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------

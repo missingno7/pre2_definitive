@@ -74,6 +74,7 @@ AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
     src.kind = kind;
     src.x = s16(h.x);
     src.y = s16(h.y);
+    src.slot = static_cast<u8>(slot);
     return src;
 }
 

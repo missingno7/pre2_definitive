@@ -50,8 +50,12 @@ Game::~Game() = default;
 Sim Game::sim() { return Sim{*st_, sim_assets_, cfg_, out_}; }
 
 void Game::notify(void* context, const FlowEvent& event) {
-    const Game& game = *static_cast<const Game*>(context);
-    if (game.options_.observer) game.options_.observer(event, game);
+    Game& game = *static_cast<Game*>(context);
+    if (!game.options_.observer) return;
+    // The commands issued so far reach the audio observer before the observation point (same
+    // logical instant: the engine sees no difference).
+    game.drain_audio();
+    game.options_.observer(event, game);
 }
 
 // Runs the play flow while the wait in force is over: each step runs to its next wait, its audio
@@ -69,6 +73,7 @@ void Game::run_machine() {
 
 void Game::drain_audio() {
     for (const AudioCommand& c : out_.audio) {
+        if (options_.audio_observer) options_.audio_observer(c);
         const audio::CommandResult r = engine_.apply(engine_command(c));
         if (c.kind != AudioCommandKind::OutputStart) continue;
         if (r.block) audio_out_.push_back(AudioBlock{sched_.now, *r.block});
@@ -124,6 +129,11 @@ void Game::key_event(Key key, bool down) {
     drain_audio();
     sched_.note_key_event();
     run_machine();
+}
+
+void Game::debug_keyboard_byte(u8 code) {
+    Sim g = sim();
+    if (keyboard_byte(g, code).quit) quit_requested_ = true;
 }
 
 std::vector<AudioBlock> Game::take_audio() {

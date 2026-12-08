@@ -23,9 +23,10 @@ inline assets::Entity& owner_of(Sim& g, unsigned c) {
     return g.st.live.entities.records[g.st.slots.children[c].owner.index];
 }
 
-// audio_source(AUDIO_SRC_RECORD, rec, x, y) of the reconstruction: the record's position.
-inline AudioSource record_source(const SlotHeader& h) {
-    return AudioSource{AudioSourceKind::Record, false, s16(h.x), s16(h.y)};
+// audio_source(AUDIO_SRC_RECORD, rec, x, y) of the reconstruction: the record's position; `slot`
+// is the record's render slot.
+inline AudioSource record_source(const SlotHeader& h, unsigned slot) {
+    return AudioSource{AudioSourceKind::Record, false, s16(h.x), s16(h.y), static_cast<u8>(slot)};
 }
 
 // A write of FFFFh into the frame word of render slot `slot`; the generation moves when the

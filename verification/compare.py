@@ -9,7 +9,8 @@ fields over N records of context on both sides. Exit status: 0 equal, 1 differen
 Options:
   --context N            records of context before and after the divergence (default 5)
   --max-diffs K          report up to K divergent records (default 1)
-  --ignore PATTERN       ignore a field: NAME, SECTION.NAME, or a glob (fnmatch) of either;
+  --ignore PATTERN       ignore a field: NAME, SECTION.NAME, SECTION#INDEX.NAME, or a glob
+                         (fnmatch) of any;
                          repeatable (e.g. --ignore SlowTickCount --ignore 'slot.raw')
   --ignore-section PAT   ignore whole sections (glob over the section name without #index)
   --frontend-tolerant    tolerate differing front-end/load timing: ignores SlowTickCount,
@@ -158,7 +159,8 @@ class Filter:
         base = sec.split("#")[0]
         plain = name.split("~")[0]
         for p in self.fields:
-            if fnmatch.fnmatchcase(plain, p) or fnmatch.fnmatchcase(f"{base}.{plain}", p):
+            if (fnmatch.fnmatchcase(plain, p) or fnmatch.fnmatchcase(f"{base}.{plain}", p)
+                    or fnmatch.fnmatchcase(f"{sec}.{plain}", p)):
                 return False
         return True
 

@@ -86,6 +86,11 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     build_effect_draw_list(g);
     update_objects(g);
     draw_sprite_objects(g);
+}
+
+// The rest of the cave frame after its DrawSpriteObjects (split for the observer's nested-frame
+// point, which the reference takes right after the sprite pass: level.c TryCaveTrigger).
+void try_cave_trigger_finish_tail(Sim& g) {
     draw_foreground_over_sprites(g);
     update_fireflies(g);
     update_wind_and_flakes(g);

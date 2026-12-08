@@ -86,7 +86,7 @@ u16 step_tally_flights(Sim& g) {
         s.game.score_low = static_cast<u16>(score);
         s.game.score_high = static_cast<u16>(score >> 16);
         set_slot_frame(g, kSlotDrawList0 + k, kSlotFree);
-        start_sound_effect(g, kSoundTallyItem, AudioSource{AudioSourceKind::Record, true, s16(fl.x), s16(fl.y)});
+        start_sound_effect(g, kSoundTallyItem, AudioSource{AudioSourceKind::Record, true, s16(fl.x), s16(fl.y), static_cast<u8>(kSlotDrawList0 + k)});
     }
     return active;
 }

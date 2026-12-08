@@ -89,8 +89,9 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
 // byte of the segment gets back the value it had before UNION.SQZ was decoded over it: the
 // LoadSqzFile output (level-format.md 7 step 6). That output is the decoded file: the map
 // (MapRows x 256), TileIndexTable (256 little-endian words), the file graphics (128 planar bytes
-// each: plane 0..3, 16 rows x 2 bytes, bit 7 leftmost) and the 13A5h-byte state block. Unguarded
-// map reads past MapRows read these bytes (STATE_MAP open question 3).
+// each: plane 0..3, 16 rows x 2 bytes, bit 7 leftmost) and the 13A5h-byte state block. The
+// backdrop load then overwrites it from row MapRows on (overlay_backdrop): unguarded map reads past
+// MapRows read backdrop bytes (STATE_MAP open question 3).
 // Past the end of the decoded file the segment holds what the decoder's work area and earlier
 // loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
 // the allocation; before and beyond it, memory of earlier screens): not part of the decoded
@@ -123,6 +124,16 @@ void fill_level_segment(Sim& g, const assets::LevelFile& file) {
         }
     }
     for (u8 v : file.state) put(v);
+}
+
+// LoadLevel, after the copy-back: LoadSqzFile(BACKn) decodes the backdrop into NextFreeSegment,
+// which LoadLevelTileSet left at the variant block (LevelSegment + MapRows * 16, render.c
+// LoadLevel "SET_DW(DS_NextFreeSegment, nfs)"): its 32000 planar bytes (plane 0..3, 8000 each,
+// 40-byte rows, bit 7 leftmost) overwrite the segment from offset MapRows * 256. Not modelled: the
+// word at +2875h, which LoadLevel then overwrites with a word of VRAM A000:2875h (the push/pop of
+// ds:[2875h] across the load) - 28h rows past MapRows, beyond any view or map read.
+void overlay_backdrop(Sim& g, const assets::IndexedImage& back) {
+    decode_picture_into_level_segment(g, back, std::size_t{g.st.level.map_rows} << 8);
 }
 
 // ---- tile cache classification -------------------------------------------------------------------
@@ -368,6 +379,23 @@ void save_pristine_trigger_rows(Sim& g) {
 }  // namespace
 
 // LoadLevel (MODULE2 cs:3ED6).
+void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset) {
+    std::array<u8, kMapBytes>& seg = g.st.level.map;
+    for (int plane = 0; plane < 4; ++plane) {
+        for (int y = 0; y < picture.height; ++y) {
+            for (int xb = 0; xb < picture.width / 8; ++xb) {
+                u8 v = 0;
+                for (int b = 0; b < 8; ++b) {
+                    if (((picture.at(xb * 8 + b, y) >> plane) & 1) != 0) v = b8(v | (0x80 >> b));
+                }
+                const std::size_t pos = offset + static_cast<std::size_t>(plane) * 8000 + static_cast<std::size_t>(y) * 40 +
+                                        static_cast<std::size_t>(xb);
+                if (pos < seg.size()) seg[pos] = v;
+            }
+        }
+    }
+}
+
 void load_level(Sim& g, u8 level) {
     GameState& s = g.st;
     s.game.current_level = level;
@@ -398,6 +426,7 @@ void load_level(Sim& g, u8 level) {
 
     // The VRAM stash, UNION.SQZ over the level segment, UploadSpriteTiles, the copy-back and the
     // backdrop load leave no game state but the tile cache, which ClassifyTileCache reads.
+    overlay_backdrop(g, la.backdrop);
     build_animated_tile_tables(g);
     classify_tile_cache(g, la.file);
     s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];

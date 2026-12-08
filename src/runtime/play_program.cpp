@@ -197,6 +197,9 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             activate_resource_slot(g, kTitleMusicSlot);
             if (f.direct_start) {
                 apply_direct_start(g);
+                FlowEvent e;
+                e.kind = FlowEventKind::FrontEndExit;
+                hooks.fire(e);
                 f.program = ProgramPhase::LevelCheck;
                 break;
             }
