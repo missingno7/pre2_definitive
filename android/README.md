@@ -6,9 +6,10 @@ engine is the same C++ code as the desktop build; the program tells Android apar
 `__ANDROID__`. `PRE2_BUILD_TOOLS`, `PRE2_BUILD_TESTS` and `PRE2_BUILD_VERIFICATION` are switched
 off by the top-level `CMakeLists.txt` when `ANDROID` is set.
 
-**Status: experimental, debug builds only, not part of a release. There are no touch controls
-yet** (a separate task): the game needs a keyboard or a gamepad, or an adb-driven input. The
-Android build has not been run on a device or an emulator yet.
+**Status: experimental, debug builds only, not part of a release. The Android build has not been
+built on this project's machines (the SDL3 AAR is not fetched automatically) and has not been run
+on a device or an emulator.** The touch controls, the settings overlay and the pause dialog are
+the program's own (`src/app`) and are tested on the desktop with `--touch`.
 
 ```
 android/
@@ -120,12 +121,14 @@ clearing its storage deletes these folders.
 
 ## What works and what does not
 
-* The activity forces landscape, immersive fullscreen (bars come back on a swipe), and maps the
-  Back button to a held Escape (120 ms), which the game reads as leaving.
+* The activity forces landscape and immersive fullscreen (bars come back on a swipe).
+* Back opens the program's pause dialog (Resume, Settings, Quit). With predictive back the
+  activity hands the Back press to SDL as a key; the program traps it.
+* Touch controls are on: a stick and JUMP / BASH buttons in a game, taps and swipes on the other
+  screens, a PASSWORD button on the menu and a keypad on the code screen (`README.md`,
+  "Controls").
 * Keyboards and gamepads go through the program's normal input layer
   (`src/platform/platform_input.cpp`); the default gamepad mapping is in `README.md`.
-* **Touch controls are not implemented.** The platform layer already delivers pointer events
-  (`PointerEvent`, `Phase`, `Device::Finger`) but nothing uses them.
 * No icon, no release signing, no Play Store packaging, no OBB or expansion files.
 
 ## Debugging

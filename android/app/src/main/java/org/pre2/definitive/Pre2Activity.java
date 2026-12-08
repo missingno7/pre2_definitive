@@ -35,10 +35,10 @@ import org.libsdl.app.SDLActivity;
  */
 public final class Pre2Activity extends SDLActivity {
     private static final String TAG = "Pre2";
-    private static final long BACK_ESCAPE_HOLD_MS = 120L;
+    private static final long BACK_HOLD_MS = 120L;
 
     private final Handler inputHandler = new Handler(Looper.getMainLooper());
-    private final OnBackInvokedCallback backCallback = this::mapBackToEscape;
+    private final OnBackInvokedCallback backCallback = this::forwardBack;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,7 +76,7 @@ public final class Pre2Activity extends SDLActivity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        mapBackToEscape();
+        forwardBack();
     }
 
     @Override
@@ -122,10 +122,11 @@ public final class Pre2Activity extends SDLActivity {
 
     // ---------------------------------------------------------------- input
 
-    private void mapBackToEscape() {
-        // The game samples keys as held states once per frame: keep this
-        // synthetic press alive through at least a few frames.
-        sendKeyPress(KeyEvent.KEYCODE_ESCAPE, BACK_ESCAPE_HOLD_MS);
+    private void forwardBack() {
+        // Predictive back (Android 13+) no longer sends KEYCODE_BACK to the
+        // view: hand it to SDL ourselves. The program traps Back
+        // (SDL_HINT_ANDROID_TRAP_BACK_BUTTON) and opens its pause dialog.
+        sendKeyPress(KeyEvent.KEYCODE_BACK, BACK_HOLD_MS);
     }
 
     private void sendKeyPress(int keyCode, long holdMillis) {
