@@ -26,16 +26,16 @@ only reads.
 
 ## Download
 
-**The first release, 0.1.0, is being prepared and is not published yet.**
-When it is, these will be on the
-[releases page](https://github.com/missingno7/pre2_definitive/releases):
+The current release is **0.1.0**, the first one, on the
+[releases page](https://github.com/missingno7/pre2_definitive/releases/latest):
 
 | | |
 |---|---|
 | **Windows** x64 | `Prehistorik2Definitive-0.1.0-windows-x64.zip` |
 | **Linux** x86-64 | `Prehistorik2Definitive-0.1.0-linux-x86_64.tar.gz` |
 
-Until then the game can be [built from source](#build-from-source).
+`SHA256SUMS.txt` beside them holds their checksums. The game can also be
+[built from source](#build-from-source).
 
 1. Unpack it anywhere. There is nothing to install.
 2. Copy the files of your Prehistorik 2 into the `gamedata` folder beside the
