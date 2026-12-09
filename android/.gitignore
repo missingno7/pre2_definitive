@@ -8,3 +8,7 @@ local.properties
 .idea/
 # The pinned SDL3 Android archive is fetched by hand (README.md), never committed.
 deps/
+# A release key never belongs in the repository (README.md, "Release build").
+*.jks
+*.keystore
+keystore.properties

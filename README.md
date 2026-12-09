@@ -33,6 +33,7 @@ The current release is **0.1.0**, the first one, on the
 |---|---|
 | **Windows** x64 | `Prehistorik2Definitive-0.1.0-windows-x64.zip` |
 | **Linux** x86-64 | `Prehistorik2Definitive-0.1.0-linux-x86_64.tar.gz` |
+| **Android** arm64, x86-64 | `Prehistorik2Definitive-0.1.0-android.apk` |
 
 `SHA256SUMS.txt` beside them holds their checksums. The game can also be
 [built from source](#build-from-source).
@@ -56,6 +57,13 @@ looked.
   the package. This is the first Linux build: it is built and started by the
   automated checks, but has not yet been played on a Linux desktop. Expect
   rough edges and please report them.
+- **Android:** Android 5.0 or later on a 64-bit device. The APK is installed
+  by hand; your device asks you to allow that. Start the app once: it makes
+  the folder `Android/data/org.pre2.definitive/files/gamedata` in the
+  device's storage and tells you so. Copy the game files there, over USB or
+  with a file manager, and start it again. The build is new: it has been
+  played on an emulator and tried on one phone.
+  [android/README.md](android/README.md) has more.
 
 ## Two pictures of the same game
 
@@ -148,9 +156,9 @@ Keyboard and gamepad players find the same level select in the pause dialog
 on the menu.
 
 **Windows** is the platform the game is developed and tested on. The
-**Linux** build is new and little tested. An **Android** build with the touch
-controls exists and is experimental: it is a debug build, not part of a
-release ([android/README.md](android/README.md)). There is no **macOS** build
+**Linux** build is new and little tested. The **Android** build, with the touch
+controls, is new and little tested as well
+([android/README.md](android/README.md)). There is no **macOS** build
 of the program; the engine and its tests are built there by the automated
 checks, and nobody has tried the program itself.
 

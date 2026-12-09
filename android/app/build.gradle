@@ -14,6 +14,28 @@ def repoRoot = rootProject.projectDir.parentFile
 // The version is the one of the CMake project: project(... VERSION x.y.z).
 def projectVersion = (new File(repoRoot, "CMakeLists.txt").text =~
     /project\(\s*pre2_definitive\s+VERSION\s+([0-9]+(?:\.[0-9]+)*)/)[0][1]
+// The version code grows with the version: 0.1.0 is 100, 1.2.3 is 10203.
+def versionNumbers = (projectVersion.tokenize('.') + ['0', '0']).take(3)*.toInteger()
+def projectVersionCode = versionNumbers[0] * 10000 + versionNumbers[1] * 100 + versionNumbers[2]
+
+// ---------------------------------------------------------------------------
+// Release signing. The key and its passwords are never in the repository: a
+// properties file outside it names them (storeFile, storePassword, keyAlias,
+// keyPassword; android/README.md). Lookup order: -Ppre2Keystore, then
+// $PRE2_KEYSTORE, then ~/.android/pre2_definitive-release.properties. Without
+// it assembleRelease produces an unsigned APK.
+// ---------------------------------------------------------------------------
+def releaseKeyOverride = providers.gradleProperty("pre2Keystore")
+    .orElse(providers.environmentVariable("PRE2_KEYSTORE")).orNull
+def releaseKeyFile = releaseKeyOverride ? file(releaseKeyOverride)
+    : new File(System.getProperty("user.home"), ".android/pre2_definitive-release.properties")
+def releaseKey = new Properties()
+if (releaseKeyFile.isFile()) {
+    releaseKeyFile.withInputStream { releaseKey.load(it) }
+    ["storeFile", "storePassword", "keyAlias", "keyPassword"].each {
+        if (!releaseKey.getProperty(it)) throw new GradleException("${releaseKeyFile}: ${it} is missing")
+    }
+}
 
 // ---------------------------------------------------------------------------
 // SDL3: the official SDL Android release AAR (android/README.md says where to
@@ -114,8 +136,8 @@ def sdl3CmakeDir = new File(sdl3Sdk, "lib/cmake/SDL3").absolutePath.replace('\\'
 // ---------------------------------------------------------------------------
 
 android {
-    // Application id and namespace: PLACEHOLDER, to be decided by the project
-    // owner (also the Java package of the activity and the folder names in README.md).
+    // Application id and namespace (also the Java package of the activity and the
+    // folder names in README.md). Released with 0.1.0: it stays.
     namespace "org.pre2.definitive"
     compileSdk 36
     ndkVersion "27.0.12077973"
@@ -124,7 +146,7 @@ android {
         applicationId "org.pre2.definitive"
         minSdk 21
         targetSdk 36
-        versionCode 1
+        versionCode projectVersionCode
         versionName projectVersion
 
         externalNativeBuild {
@@ -149,6 +171,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (!releaseKey.isEmpty()) {
+            release {
+                storeFile file(releaseKey.getProperty("storeFile"))
+                storePassword releaseKey.getProperty("storePassword")
+                keyAlias releaseKey.getProperty("keyAlias")
+                keyPassword releaseKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             debuggable true
@@ -162,8 +195,10 @@ android {
             }
         }
         release {
-            // No release signing is configured; see README.md.
+            // Signed when the release key is configured (above); unsigned otherwise.
+            // Not minified: SDL's Java classes are called from native code by name.
             minifyEnabled false
+            if (!releaseKey.isEmpty()) signingConfig signingConfigs.release
         }
     }
 

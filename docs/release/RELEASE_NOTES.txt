@@ -11,11 +11,18 @@ package.
 Packages
   Prehistorik2Definitive-@VERSION@-windows-x64.zip      Windows 10 or later, 64-bit
   Prehistorik2Definitive-@VERSION@-linux-x86_64.tar.gz  Linux, x86-64, glibc 2.39 or newer
+  Prehistorik2Definitive-@VERSION@-android.apk          Android 5.0 or later, arm64 or x86-64
   SHA256SUMS.txt
 
-Unpack, copy the game files into the gamedata folder, start pre2_definitive
-(pre2_definitive.exe on Windows). Keys, settings and options are in
-pre2_definitive.txt.
+Windows and Linux: unpack, copy the game files into the gamedata folder,
+start pre2_definitive (pre2_definitive.exe on Windows). Keys, settings and
+options are in pre2_definitive.txt.
+
+Android: install the APK by hand (your device asks you to allow that) and
+start the app once. It makes the folder
+Android/data/org.pre2.definitive/files/gamedata in the device's storage and
+tells you so. Copy the game files there, over USB or with a file manager, and
+start it again. The game plays with touch controls, a gamepad or a keyboard.
 
 The game
   - The original game, tick for tick: every level in Beginner and Expert, the
@@ -61,4 +68,9 @@ Known issues
     automated checks and has not yet been played on a Linux desktop: sound
     devices, fullscreen and gamepads there are untested.
   - There is no macOS build.
-  - The Android build is experimental and not part of this release.
+  - Android: this is the first Android build. It has been played on an
+    emulator and tried on one phone. Some devices hide the Android/data
+    folder from USB access and from file managers; then the game files have
+    to be copied with adb. Removing the app removes the copied game files
+    and your settings with it. The APK is signed with the project's own key
+    and is not from an app store, so the device warns when it is installed.
