@@ -1,8 +1,35 @@
 Prehistorik 2 Definitive @VERSION@ - release notes
 ===================================================
 
-0.1.0 - the first release
--------------------------
+0.1.1
+-----
+Fixed
+  - A damaged music file no longer keeps the game from starting (issue #1:
+    "the game data is missing or invalid"). The track plays as far as it can
+    be read, or is silent, as in the original.
+  - A music file damaged in a certain way could make the program hang. It
+    cannot any more.
+
+Better messages
+  - Missing and damaged game files are all named at once, not one at a time.
+  - The log names every game file that is in neither of the two releases the
+    program knows (GOG, and the floppy release as cracked by Hybrid).
+
+Checked
+  - How the game plays has not changed. It has been compared with the
+    original much more thoroughly: 11,279 short scenes, each about one thing,
+    such as one creature, item, platform, boss or way out of a level. All are
+    equal, apart from three that show one known and documented difference.
+    What was compared and what was not: docs/BEHAVIOUR_COVERAGE.md of the
+    source repository.
+
+To update, unpack this version and copy your gamedata folder into it. On
+Android install the new APK over the old one; your game files and settings
+stay.
+
+
+About the program
+-----------------
 A native reimplementation of Prehistorik 2 (Titus, 1993) that plays your own
 copy of the game. Unofficial; it contains none of the game's data files. You
 need the original game files: see gamedata/PUT_GAME_FILES_HERE.txt in the
@@ -64,11 +91,11 @@ Known issues
   - Windows 10 and computers other than the developer's are not tested yet,
     and the program is not signed: Windows SmartScreen may warn when it is
     first started.
-  - Linux: this is the first Linux build. It is built and started by the
+  - Linux: the package is built and started by the
     automated checks and has not yet been played on a Linux desktop: sound
     devices, fullscreen and gamepads there are untested.
   - There is no macOS build.
-  - Android: this is the first Android build. It has been played on an
+  - Android: the first version, 0.1.0, has been played on an
     emulator and tried on one phone. Some devices hide the Android/data
     folder from USB access and from file managers; then the game files have
     to be copied with adb. Removing the app removes the copied game files

@@ -108,9 +108,9 @@ library is in the package or part of the system. The version comes from `project
 Configuring writes `<build>/generated/pre2_build_info.hpp` (`cmake/build_info.cmake`):
 
 ```c
-#define PRE2_VERSION        "0.1.0"
+#define PRE2_VERSION        "0.1.1"
 #define PRE2_GIT_DESCRIBE   "<git describe --tags --always>[-modified]"
-#define PRE2_VERSION_FULL   "0.1.0 (<describe>)"
+#define PRE2_VERSION_FULL   "0.1.1 (<describe>)"
 ```
 
 A target that wants it links `pre2-build-info` (include directory and a dependency that refreshes

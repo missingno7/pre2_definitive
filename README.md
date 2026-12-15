@@ -26,14 +26,14 @@ only reads.
 
 ## Download
 
-The current release is **0.1.0**, the first one, on the
+The current release is **0.1.1**, on the
 [releases page](https://github.com/missingno7/pre2_definitive/releases/latest):
 
 | | |
 |---|---|
-| **Windows** x64 | `Prehistorik2Definitive-0.1.0-windows-x64.zip` |
-| **Linux** x86-64 | `Prehistorik2Definitive-0.1.0-linux-x86_64.tar.gz` |
-| **Android** arm64, x86-64 | `Prehistorik2Definitive-0.1.0-android.apk` |
+| **Windows** x64 | `Prehistorik2Definitive-0.1.1-windows-x64.zip` |
+| **Linux** x86-64 | `Prehistorik2Definitive-0.1.1-linux-x86_64.tar.gz` |
+| **Android** arm64, x86-64 | `Prehistorik2Definitive-0.1.1-android.apk` |
 
 `SHA256SUMS.txt` beside them holds their checksums. The game can also be
 [built from source](#build-from-source).
