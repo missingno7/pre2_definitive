@@ -22,6 +22,13 @@ target_link_libraries(audio_enhanced_render_test PRIVATE audio_test_util)
 pre2_warnings(audio_enhanced_render_test)
 add_test(NAME audio_enhanced_render COMMAND audio_enhanced_render_test)
 
+# Both engines on damaged modules: needs no game files. A hang is a failure.
+add_executable(audio_damaged_module_test damaged_module_test.cpp)
+target_link_libraries(audio_damaged_module_test PRIVATE pre2-audio)
+pre2_warnings(audio_damaged_module_test)
+add_test(NAME audio_damaged_module COMMAND audio_damaged_module_test)
+set_tests_properties(audio_damaged_module PROPERTIES TIMEOUT 120)
+
 if(PRE2_GAME_DATA)
     add_executable(audio_enhanced_sequencer_test enhanced_sequencer_test.cpp)
     target_link_libraries(audio_enhanced_sequencer_test PRIVATE audio_test_util)

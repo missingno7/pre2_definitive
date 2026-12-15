@@ -191,9 +191,16 @@ It uses the first of these that applies:
 5. `gamedata/` in the user data folder named above
 6. Android only: `gamedata/` in the app's external storage folder
 
-`--data` and `PRE2_GAME_DATA` are taken as given. If the files are missing or
-damaged the program says which and where it looked, and ends with exit
-code 3.
+`--data` and `PRE2_GAME_DATA` are taken as given. If files are missing or
+damaged the program names all of them and where it looked, and ends with exit
+code 3. A damaged music file does not stop it: as in the original, the music
+plays as far as it can be read, or is silent.
+
+Two releases have been compared and both work: the GOG one and the floppy one
+as cracked by Hybrid. They differ in four level files only (`LEVEL4`, `LEVEL5`,
+`LEVEL8`, `LEVELE`); with either, the program plays by the rules of the GOG
+release's `PRE2.EXE`. The log names every file that is in neither release. It
+may be from another one, or it may be damaged although its size is right.
 
 </details>
 

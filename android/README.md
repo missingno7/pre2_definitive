@@ -156,8 +156,8 @@ The program (`src/shell/main.cpp`) looks for `gamedata/` in, in this order, `--d
 | external app files | `/storage/emulated/0/Android/data/org.pre2.definitive/files/gamedata` | **where users put the files**: visible over USB (MTP) and to `adb push` |
 | internal app files | `/data/user/0/org.pre2.definitive/files/gamedata` | the preference folder; searched first |
 
-1. Install and start the app once: it shows a message naming the folder and the first missing
-   file, and exits. The folder now exists.
+1. Install and start the app once: it shows a message naming the folder and what is missing,
+   and exits. The folder now exists.
 2. Copy the files into the external `gamedata` folder:
    * USB: `Android/data/org.pre2.definitive/files/gamedata/` in the phone's storage. Some phones
      hide `Android/data` from MTP; use adb then.

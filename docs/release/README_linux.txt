@@ -21,7 +21,9 @@ has one) into the folder where your Prehistorik 2 already is, without the
 "gamedata" folder; the program then reads the game files beside it.
 
 Your copy is only read, never changed. If the game files are missing or
-damaged the program says which ones and where it looked.
+damaged the program says which ones and where it looked. A damaged music file
+does not stop the game, but its music may sound wrong or be silent; the log
+names it.
 
 
 Controls

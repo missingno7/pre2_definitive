@@ -2,6 +2,8 @@
 add_library(pre2-assets STATIC
     sqz.c
     codec.cpp
+    integrity.cpp
+    music.cpp
     source.cpp
     types.cpp
     pictures.cpp

@@ -4,6 +4,7 @@
 
 #include "assets/codec.hpp"
 #include "assets/error.hpp"
+#include "assets/music.hpp"
 
 namespace pre2::assets {
 
@@ -57,7 +58,7 @@ AssetStore::AssetStore(const AssetSource& source) : source_(source) {
     for (int slot = 0; slot < 18; ++slot) {
         const std::string name = kResourceFile[slot];
         if (name.size() > 4 && name.compare(name.size() - 4, 4, ".TRK") == 0) {
-            a.music.push_back(MusicTrack{slot, name, load(source, name.c_str())});
+            a.music.push_back(MusicTrack{slot, name, decode_music(source.read(name), name).module});
         }
     }
 }

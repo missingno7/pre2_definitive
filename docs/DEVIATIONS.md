@@ -213,5 +213,19 @@ standard tracker would play differently, which are kept). What the enhanced mixe
 - starts and stops are de-clicked, a soft limiter keeps the sum in range;
 - the tracker tick is heard one block (20 ms) earlier than in the original path, which holds
   every block back one block period;
-- effect numbers of 11 and above are ignored and a song whose file has no orders or names pattern
-  255 is rejected (none is shipped).
+- effect numbers of 11 and above are ignored.
+
+## Damaged game files
+
+The original checks nothing but the signature of an LZSS file: the size in a file's header only
+reserves memory (LoadSqzFile), and a damaged file is used as it decodes. Here:
+
+- A music file (`*.TRK`) that decodes to another size than it declares is played as it came out, as
+  in the original. If it does not decode, or describes no module (no orders or more than 128,
+  patterns past the 64 KiB the loader walks), the track is silent; the original would read memory
+  it does not own (`assets/music.cpp`).
+- An instrument whose loop starts past its own end keeps the original's mixer inside one block
+  forever, and the game hangs. Here the note ends (`mix_channel`, `audio/core/audio_mix.c`). No
+  shipped song has such a loop; the mix of all of them is unchanged.
+- Any other file that does not decode to its declared size stops the program at the start, with a
+  message that names every missing or damaged file.

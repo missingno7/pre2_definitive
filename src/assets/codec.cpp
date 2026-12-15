@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <string>
+#include <utility>
 
 #include "assets/error.hpp"
 #include "assets/sqz.h"
@@ -31,7 +32,7 @@ std::size_t declared_size(std::span<const u8> f, SqzCodec codec) {
 
 }  // namespace
 
-std::vector<u8> decode_sqz(std::span<const u8> file, std::string_view name) {
+SqzResult decode_sqz_any_size(std::span<const u8> file, std::string_view name) {
     const std::string n(name);
     if (file.size() < 17) throw AssetError(AssetError::Kind::Corrupt, n, "file too short for an SQZ header");
     const SqzCodec codec = sqz_codec_of(file);
@@ -40,15 +41,19 @@ std::vector<u8> decode_sqz(std::span<const u8> file, std::string_view name) {
     if (sqz_decode(file.data(), file.size(), &out, &out_n) != 0) {
         throw AssetError(AssetError::Kind::Corrupt, n, "SQZ stream does not decode");
     }
-    std::vector<u8> result(out, out + out_n);
+    SqzResult result{std::vector<u8>(out, out + out_n), declared_size(file, codec)};
     sqz_free(out);
-    const std::size_t want = declared_size(file, codec);
-    if (result.size() != want) {
-        throw AssetError(AssetError::Kind::Corrupt, n,
-                         "decoded size " + std::to_string(result.size()) + " differs from the declared " +
-                             std::to_string(want));
-    }
     return result;
+}
+
+std::vector<u8> decode_sqz(std::span<const u8> file, std::string_view name) {
+    SqzResult r = decode_sqz_any_size(file, name);
+    if (r.bytes.size() != r.declared_size) {
+        throw AssetError(AssetError::Kind::Corrupt, std::string(name),
+                         "decoded size " + std::to_string(r.bytes.size()) + " differs from the declared " +
+                             std::to_string(r.declared_size));
+    }
+    return std::move(r.bytes);
 }
 
 }  // namespace pre2::assets

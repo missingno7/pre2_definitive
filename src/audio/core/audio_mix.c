@@ -1,6 +1,7 @@
 /* Reused from pre2_recon commit 314aa21537ec5cef08722405405d7ef663025fdd, native/audio_mix.c.
  * Changes: renamed (ac_ prefix, no clash with the reconstruction), dependencies on the
- * reconstruction removed; the arithmetic is untouched. */
+ * reconstruction removed; a bound on the wraps of one block (mix_channel), which only a damaged
+ * module reaches. The arithmetic is untouched. */
 /* Exact integer mixer, independently owned state; oracle: c/sound.c and
  * src/MODULE1.ASM MixChannel/SbMixBlock. See audio_internal.h for aliasing. */
 #include "audio/core/audio_core_private.h"
@@ -47,6 +48,7 @@ static void mix_channel(Audio *a, uint16_t ch)
     /* MixSavedSp is CPU stack scratch; no PCM consumer (audit section 6). */
     uint16_t di = DW(DS_MixBuffer);
     uint16_t count = AC_BLOCK_BYTES;
+    unsigned wraps = 0;
 
     for (;;) {                                                 /* loc_21E6 */
         uint8_t s = rd8(sample_seg, si);
@@ -64,6 +66,14 @@ static void mix_channel(Audio *a, uint16_t ch)
             if (looplen <= 2) {                                /* MixChannelOneShotFade */
                 one_shot_fade(a, &di, &count);
                 break;
+            }
+            /* A loop that plays at least one sample per turn wraps at most once per counted byte.
+             * More wraps mean a loop that starts past its own end (a damaged module): CX never
+             * falls and the original hangs here. The channel goes silent instead; the bytes
+             * written so far end before the volume table. */
+            if (++wraps > AC_BLOCK_BYTES) {
+                SET_CHW(ChannelPos, ch, 0xFFFFu);
+                return;
             }
             si = REC_W(InstrumentLoopStart, rec);                        /* raw loop start (quirk) */
             /* stray store: ChannelEnd array indexed by the instrument's record offset */

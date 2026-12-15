@@ -31,7 +31,9 @@ void Sequencer::process_cell(u16 si, unsigned ch) {
     const u16 effect = static_cast<u16>(((b2 & 0x0Fu) << 8) | b3);
     c.effect = effect;
 
-    if (inst != 0) {   // restart with the instrument
+    // A module of 15 instruments can name a higher one in cells read past its patterns (a damaged
+    // file); there is no such instrument here and the channel plays on.
+    if (inst != 0 && inst <= module_->instrument_count()) {   // restart with the instrument
         const std::size_t index = inst - 1u;
         c.instrument = static_cast<u16>(index);
         c.volume = module_->instrument(index).volume;

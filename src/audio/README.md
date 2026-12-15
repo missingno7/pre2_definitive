@@ -16,7 +16,8 @@ The original tracker and mixer of Prehistorik 2, driven by semantic commands, pr
   `pre2_recon` (commit `314aa21`) `native/audio_tracker.c`, `audio_mix.c`, `audio_assets.c`,
   `audio.c`, renamed (`ac_`) with every reconstruction dependency removed (no `pre2_sym.h`, no
   `AudioCmd`, no `assetfs`/`sqz`, no linked program image, no timestamps/callback). The
-  arithmetic is untouched. The private DATA arena of the reference is kept on purpose: it is
+  arithmetic is untouched, apart from a bound on the loop wraps of one block that only a damaged
+  module reaches (docs/DEVIATIONS.md). The private DATA arena of the reference is kept on purpose: it is
   what reproduces the wrong-index `ChannelEnd` store, unsigned XLAT, wrapped sums, loop extra
   iterations and inter-buffer overruns.
 

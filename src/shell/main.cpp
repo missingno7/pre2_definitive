@@ -24,6 +24,8 @@
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
 #include "assets/error.hpp"
+#include "assets/integrity.hpp"
+#include "assets/source.hpp"
 #include "core/trap.hpp"
 #include "game/scene.hpp"
 #include "platform/app_log.hpp"
@@ -160,6 +162,28 @@ DataFolder find_game_data(const shell::Options& o) {
         }
     }
     return r;
+}
+
+// What check_game_files found, for the log and the error message: the missing files on one line,
+// every other file on its own.
+std::string describe_game_files(const std::vector<assets::FileReport>& reports) {
+    std::string missing, others;
+    std::size_t missing_count = 0;
+    for (const assets::FileReport& r : reports) {
+        if (r.finding == assets::FileFinding::Missing) {
+            missing += (missing_count++ ? ", " : "") + r.name;
+        } else {
+            others += "  " + r.name + ": " + r.detail + "\n";
+        }
+    }
+    if (missing_count == assets::kGameFiles.size()) return "  none of the " + std::to_string(missing_count) + " game files is there\n";
+    if (missing_count) missing = "  missing: " + missing + "\n";
+    return missing + others;
+}
+
+// The game cannot start without every file that holds more than music.
+bool stops_the_game(const assets::FileReport& r) {
+    return r.finding == assets::FileFinding::Missing || r.finding == assets::FileFinding::Unreadable || r.finding == assets::FileFinding::Damaged;
 }
 
 // ---- the scripted self-test --------------------------------------------------------------------
@@ -417,10 +441,10 @@ private:
 #if defined(__ANDROID__)
 constexpr bool kTouchDevice = true;
 // What to do about missing game data: an app has no command line and no environment to set.
-constexpr const char* kDataHint = "Copy the original game files into that folder and start the game again.";
+constexpr const char* kDataHint = "Copy the original game files into that folder (again, if they are damaged) and start the game again.";
 #else
 constexpr bool kTouchDevice = false;
-constexpr const char* kDataHint = "Copy the original game files there, or use --data DIR or the environment variable PRE2_GAME_DATA.";
+constexpr const char* kDataHint = "Copy the original game files there (again, if they are damaged), or use --data DIR or the environment variable PRE2_GAME_DATA.";
 #endif
 
 int run_program(const shell::Options& o, const platform::AppLog& log) {
@@ -474,7 +498,22 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     // The widescreen simulation's width for the first level start (the host keeps it current).
     so.wide_simulation_width = static_cast<u16>(app::simulation_width(s0, cfg.window_width, cfg.window_height));
     std::unique_ptr<app::GameSession> session;
+    std::string notes;   // the files that are not as a known release has them
+    auto data_error = [&](const std::string& what) {
+        const std::string msg = "Prehistorik 2: some of the original game files are missing or damaged.\n" + what +
+                                "  folder searched: " + data.dir.string() +
+                                "\n" + kDataHint;
+        platform::print_err("%s\n", msg.c_str());
+        if (o.selftest_seconds <= 0.0 && !log.terminal()) platform::show_fatal_error(log, msg);
+        return kExitGameData;
+    };
     try {
+        const std::vector<assets::FileReport> reports = assets::check_game_files(assets::FolderSource(data.dir));
+        notes = describe_game_files(reports);
+        if (std::any_of(reports.begin(), reports.end(), stops_the_game)) return data_error(notes);
+        if (!notes.empty())
+            platform::print_err("game data: these files are not as a known release has them. Copy a damaged one again from "
+                                "your original game.\n%s", notes.c_str());
         // The game's clock year is the calendar's (ReadClockYear): from 1996 on the program
         // opens with the late-year credits page, as the original does on such a date.
         GameConfig config = app::program_config();
@@ -482,12 +521,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         config.skippable_intro = s0.skip_intro;
         session = std::make_unique<app::GameSession>(data.dir, config, so);
     } catch (const assets::AssetError& e) {
-        const std::string msg = std::string("Prehistorik 2: the game data is missing or invalid.\n  ") + e.what() +
-                                "\n  folder searched: " + data.dir.string() +
-                                "\n" + kDataHint;
-        platform::print_err("%s\n", msg.c_str());
-        if (o.selftest_seconds <= 0.0 && !log.terminal()) platform::show_fatal_error(log, msg);
-        return kExitGameData;
+        return data_error(std::string("  ") + e.what() + "\n" + notes);
     } catch (const UnreachableQuirk& e) {
         platform::print_err("simulation trap (UnreachableQuirk) at start-up: %s\n", e.what());
         return kExitTrap;

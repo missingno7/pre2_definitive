@@ -23,7 +23,9 @@ the name of a file of the original game, and the original program, PRE2.EXE,
 stays as it is.
 
 Your copy is only read, never changed. If the game files are missing or
-damaged the program says which ones and where it looked.
+damaged the program says which ones and where it looked. A damaged music file
+does not stop the game, but its music may sound wrong or be silent; the log
+names it.
 
 
 Controls

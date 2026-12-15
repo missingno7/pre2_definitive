@@ -14,7 +14,8 @@
 
 namespace pre2::assets {
 
-// A tracker module (.TRK, LZSS-decoded) for the audio engine, as raw bytes (audio.md).
+// A tracker module (.TRK, LZSS-decoded) for the audio engine, as raw bytes (audio.md). A damaged
+// file does not stop the load (music.hpp).
 struct MusicTrack {
     int slot = 0;             // resource slot 0..17 (LevelMusicSlot values index this)
     std::string file_name;    // "MINES.TRK"
