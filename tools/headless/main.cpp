@@ -91,7 +91,7 @@ std::map<std::pair<int, int>, u16> read_pins(const std::string& path) {
     if (!f) throw std::runtime_error("cannot read " + path);
     std::string line;
     while (std::getline(f, line)) {
-        if (line.size() < 4 || line[0] != 'T') continue;
+        if (line.size() < 4 || (line[0] != 'T' && line[0] != 'P')) continue;   // P: a last tick cut off inside its sequence
         const auto k1 = line.find(' ', 2);
         if (k1 == std::string::npos || line.compare(k1 + 1, 5, "core ") != 0) continue;
         int seg = 0, tick = 0;
@@ -109,8 +109,11 @@ std::map<std::pair<int, int>, u16> read_pins(const std::string& path) {
 // set receives that byte as an IRQ1 right after the record before it ("TAG KEY" -> codes). A tap
 // that reaches the first game-over frame is delivered at RunGameOverScreen's load instead (the
 // tracer delivers it inside PageInResource(0Bh), after TryShowIntroKeyed and the music load).
+// A press whose release no record shows (the level ended and its map scrolled in between) is
+// released where the tracer does it, 100 ms after the press.
 struct AssistPin {
     std::vector<u8> codes;
+    bool release_unseen = false;
 };
 // records: the number of the reference's T/N/P records, when the reference runs the ending
 // (else 0). The ending's button waits run inside the last tick, after its P record, and the
@@ -125,6 +128,7 @@ std::map<std::string, AssistPin> read_assist_pins(const std::string& path, std::
     records = 0;
     bool ending = false;
     bool pressed = false;
+    AssistPin* last_press = nullptr;   // std::map: the address stays
     while (std::getline(f, line)) {
         if (line[0] == 'L' && line.find(" sequence kind=ending") != std::string::npos) ending = true;
         if (line.size() < 4 || (line[0] != 'T' && line[0] != 'N' && line[0] != 'P')) continue;
@@ -139,10 +143,15 @@ std::map<std::string, AssistPin> read_assist_pins(const std::string& path, std::
         const bool scheduled = keys.find("1C") != std::string::npos;
         const std::string id = tag + " " + key;
         if (!prev_id.empty() && !scheduled && code != prev_code) {
+            if (pressed && code != 0x9C) {
+                last_press->release_unseen = true;
+                pressed = false;
+            }
             AssistPin& pin = pins[id];
             if (code == 0x1C) {
                 pin.codes.push_back(0x1C);
                 pressed = true;
+                last_press = &pin;
             } else if (code == 0x9C) {
                 if (!pressed) pin.codes.push_back(0x1C);
                 pin.codes.push_back(0x9C);
@@ -263,6 +272,7 @@ void Runner::record(char tag, const std::string& key, bool nested) {
     const std::string id = std::string(1, tag) + " " + key;
     if (auto it = assist_pins_.find(id); it != assist_pins_.end()) {
         for (u8 code : it->second.codes) game_->debug_keyboard_byte(code);
+        if (it->second.release_unseen) keys_.push_back({now_ns_ + 100 * kMs, Key::Enter, false});
     }
     if (ref_records_ != 0 && ++records_ + 1 >= ref_records_) past_ref_records_ = true;
     const GameState& s = game_->state();
@@ -359,6 +369,10 @@ void Runner::on_event(const FlowEvent& e) {
         if (!stopped_) tick_begin();
         break;
     case FlowEventKind::EffectParticles:
+        // Only the main frame runs this pass: reaching it means that the cave passage's extra pass
+        // is over (it has no end event), and the frame continues as the reference's TryCaveTrigger
+        // wrapper leaves it.
+        if (last_nested_ == SequenceKind::Cave && ctx_ == 1) ctx_ = 0;
         if (in_tick_ && ctx_ == 0) {
             in_.dots = s.life.chain_dots;
             in_.dots_valid = true;

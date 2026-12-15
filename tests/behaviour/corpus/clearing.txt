@@ -1,0 +1,212 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case clear_bomb_2x_-72_40
+about level 2: bomb taken from -72 after 40 ticks
+level 2 expert
+hero 3688 96
+clock 344
+ticks 150 levels 1
+set 0 lives=9 energy=3
+keys 40 64 right
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=0,hp100 checkpoint=3688,96 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3688,96,0,16,R view=3536,0
+0:0 # cbb810df
+0:10 > hero=3688,151,0,176,R view=3536,16
+0:10 # eb5da193
+0:20 > hero=3688,270,0,192,R view=3536,138
+0:20 # b4ba9397
+0:30 > hero=3688,390,0,192,R view=3536,258
+0:30 # b31897aa
+0:39 boss=1,hp100
+0:40 action=run
+0:40 > hero=3689,510,32,192,R view=3536,378
+0:40 # 6f657bbe
+0:41 foe33=0,hp15
+0:50 > foe33@=3842,576,R hero=3737,630,80,192,R view=3536,498
+0:50 # efaa4e3c
+0:52 !music:13
+0:59 air=0
+0:60 > foe33@=3861,576,R hero=3787,733,80,0,R view=3536,607
+0:60 # 9f86acd6
+0:61 air=1
+0:64 air=0
+0:65 action=idle air=1
+0:68 air=0
+0:69 air=1
+0:70 > foe33@=3897,576,R hero=3819,734,8,32,R view=3680,608
+0:70 # 50f3d974
+0:71 air=0
+0:80 > foe33@=3937,576,R hero=3819,736,0,0,R
+0:80 # e8ae2811
+0:90 > foe33@=3977,576,R
+0:90 # 986bee6b
+0:96 foe33=1,hp15
+0:100 > foe33@=4017,576,R
+0:100 # 799d8e58
+0:110 > foe33@=4047,576,R
+0:110 # 1e4ffdb0
+0:120 > foe33@=4058,576,R
+0:120 # a46a36a5
+0:130 > foe33@=4051,576,L
+0:130 # 4bf5924d
+0:140 > foe33@=4025,576,L
+0:140 # 86d5fc76
+0:149 boss=2,hp100
+0:149 # f59749fd
+end
+
+case clear_transmute_2b_-40_15
+about level 2: transmute taken from -40 after 15 ticks
+level 2 beginner
+hero 2872 536
+clock 337
+ticks 125 levels 1
+set 0 lives=9 energy=3
+keys 15 31 right
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=0,hp100 checkpoint=2872,536 dark=0 energy=3 fly=0 foe10=0,hp15 foe13=0,hp10 foe31=0,hp10 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 foe10@=2896,608,R foe13@=2864,528,R foe31@=2856,528,R hero=2872,528,0,0,R view=2720,416
+0:0 # e49386d5
+0:1 energy=2 foe13=10,hp10 foe31=10,hp10 hurt=1 !sound:9
+0:2 air=1
+0:8 foe13=11,hp10
+0:10 > foe10@=2899,608,R foe13@=2891,501,R foe31@=2892,474,R hero=2872,492,0,16,R view=2720,412
+0:10 # ef596c7a
+0:11 foe31=11,hp10
+0:16 action=creep
+0:17 action=hurt
+0:18 action=none air=0 foe10=1,hp15
+0:19 action=idle
+0:20 > foe10@=2920,608,R foe13@=2921,566,R foe31@=2932,509,R hero=2872,528,0,0,R view=2720,413
+0:20 # bdcd7ca9
+0:24 action=run foe13=12,hp10
+0:25 foe31=12,hp10
+0:27 air=1
+0:30 > foe10@=2939,608,R foe13@=2924,608,L foe31@=2952,560,L hero=2897,534,80,64,R view=2720,416
+0:30 # a5c3bdf2
+0:31 foe10=- foe31=- item30=- !sound:0
+0:32 foe13=10,hp10
+0:39 foe13=11,hp10
+0:40 air=0
+0:40 > foe13@=2900,580,L hero=2914,608,0,192,R loot=8 view=2720,482 foe10@=- foe31@=-
+0:40 # 770f23b5
+0:42 action=idle
+0:44 hurt=0
+0:47 foe13=12,hp10
+0:50 > foe13@=2879,608,R hero=2914,608,0,0,R view=2720,496
+0:50 # 6845878c
+0:55 foe13=10,hp10
+0:60 > foe13@=2894,583,R
+0:60 # c1bd23fc
+0:62 foe13=11,hp10
+0:63 energy=1 hurt=1 !sound:9
+0:64 air=1
+0:67 score=50 !sound:8
+0:70 foe13=12,hp10
+0:70 > foe13@=2924,608,R hero=2914,573,0,-16,R loot=7
+0:70 # 075c691b
+0:71 score=100 !sound:8
+0:78 foe13=10,hp10
+0:80 air=0
+0:80 > foe13@=2918,595,L hero=2914,608,0,0,R loot=6 view=2720,490
+0:80 # a2d1630e
+0:85 foe13=11,hp10
+0:90 > foe13@=2888,590,L view=2720,496
+0:90 # e1fa1154
+0:93 foe13=12,hp10
+0:100 > foe13@=2879,608,R
+0:100 # 40c78130
+0:101 foe13=10,hp10
+0:106 hurt=0
+0:108 foe13=11,hp10
+0:109 energy=0 hurt=1 !sound:9
+0:110 air=1
+0:110 > foe13@=2906,581,R hero=2914,600,0,-112,R
+0:110 # c1bd1ff4
+0:116 foe13=12,hp10
+0:120 > foe13@=2924,608,L hero=2914,575,0,48,R view=2720,488
+0:120 # f5dfcc26
+0:124 foe13=10,hp10
+0:124 # b604937e
+end
+
+case clear_transmute_2b_-72_15
+about level 2: transmute taken from -72 after 15 ticks
+level 2 beginner
+hero 2840 536
+clock 337
+ticks 125 levels 1
+set 0 lives=9 energy=3
+keys 15 39 right
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=0,hp100 checkpoint=2840,536 dark=0 energy=3 fly=0 foe10=0,hp15 foe13=0,hp10 foe31=0,hp10 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 foe10@=2896,608,R foe13@=2864,528,R foe31@=2856,528,R hero=2840,528,0,0,R view=2688,416
+0:0 # cf6718f4
+0:1 foe13=10,hp10 foe31=10,hp10
+0:3 energy=2 hurt=1 !sound:9
+0:4 air=1
+0:8 foe13=11,hp10
+0:10 > foe10@=2899,608,R foe13@=2837,501,L foe31@=2820,474,L hero=2840,493,0,-16,R
+0:10 # cbbbf1d7
+0:11 foe31=11,hp10
+0:16 action=creep
+0:17 action=hurt
+0:18 action=none foe10=1,hp15
+0:19 foe31=12,hp10
+0:20 air=0
+0:20 > foe10@=2920,608,R foe13@=2807,566,L foe31@=2784,496,R hero=2842,528,20,0,R view=2688,410
+0:20 # 361050e2
+0:21 action=hurt
+0:22 action=idle
+0:26 action=run
+0:30 > foe10@=2939,608,R foe13@=2804,716,R hero=2857,528,80,0,R view=2688,416
+0:30 # 878e98d6
+0:35 air=1
+0:38 foe13=-
+0:39 foe10=- foe31=- item30=- !sound:0
+0:40 > hero=2906,543,68,96,R loot=8 foe10@=- foe13@=- foe31@=-
+0:40 # 8c64ae74
+0:46 hurt=0
+0:48 air=0
+0:50 action=idle
+0:50 > hero=2914,608,0,0,R view=2688,486
+0:50 # 70ef9adf
+0:60 > view=2688,496
+0:60 # c83d522b
+0:70 > 
+0:70 # b2d57549
+0:78 score=50 !sound:8
+0:80 > loot=7
+0:80 # 5b32be33
+0:90 > 
+0:90 # 6bc0da97
+0:100 > 
+0:100 # 1e1e9ef7
+0:110 > 
+0:110 # 54149c39
+0:114 score=100 !sound:8
+0:120 > loot=6
+0:120 # 3090fab7
+0:124 # c234b090
+end

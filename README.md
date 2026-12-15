@@ -402,6 +402,8 @@ pre2_definitive --selftest 3             three seconds of the real game through 
                                          program; exit code 0 on success
 python tools/headless/run_all.py         the comparison with the reconstruction: 34 scenarios
                                          (needs a checkout of pre2_recon; docs/VERIFICATION.md)
+ctest --test-dir build -L behaviour      the recorded behaviour of the original: 459 short scenes,
+                                         a few seconds, needs only the game files
 tools/capture_media.sh <game-folder>     this page's pictures and clip, from the game's own
                                          demo and the scripted self-test
 python tools/make_icon.py                the icon files, from tools/icon_grid.png
@@ -437,6 +439,7 @@ Each directory of `src` depends only on those above it.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, the state, timing |
 | [docs/DEVIATIONS.md](docs/DEVIATIONS.md) | every known difference from the original |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | how the engine is checked against the reference |
+| [docs/BEHAVIOUR_COVERAGE.md](docs/BEHAVIOUR_COVERAGE.md) | which behaviours of the game were compared, and which were not |
 | [docs/CAMERA.md](docs/CAMERA.md) | the modern camera |
 | [docs/WIDESCREEN.md](docs/WIDESCREEN.md), [docs/WIDESCREEN_SIMULATION.md](docs/WIDESCREEN_SIMULATION.md) | the widescreen picture; the optional widescreen simulation |
 | [src/audio/README.md](src/audio/README.md) | the two audio engines |

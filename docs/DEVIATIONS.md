@@ -94,17 +94,57 @@ sets the CRTC start FineScroll rows into the page and shows video memory outside
 (camera.md 4.3). The scene renderer here draws only the page, so those frames differ in the rows
 that the original takes from outside it. The game state is the same (VERIFICATION.md, "boss08").
 
-### Map reads past the backdrop
+### Cells above the map
 
-The level segment past the backdrop (offset MapRows * 256 + 32000 onwards) holds what the
-decoder's work area and earlier loads left there. This program keeps zeros there
-(`fill_level_segment`, `game/level_load.cpp`). A map-cell read at a row above the map top wraps
-the 16-bit offset to the end of the segment and reads those bytes. The player cannot get there,
-but a particle thrown far enough up can: in the level 9 random-input soak
-(`run_all.py --soak 3000 --seed 1`) a pool particle at y FFEFh makes its side probe at cell
-FD10h, gets a different tile class from the original and moves differently (VERIFICATION.md,
-"Soak"). Visible difference: the path of a particle above the top of the screen. That part of
-the original depends on what was in memory before the level loaded.
+The map has no row above row 0, and the original does not check for one: a row of -1 wraps the
+16-bit offset to the last bytes of the 64 KiB level segment. What lies there is not the level:
+
+- in most levels, the end of the compressed file that was loaded last (BACKn.SQZ or MAP.SQZ);
+- in levels with rising blocks, the saved rows of those blocks;
+- in levels 2, 3, 0Ah, 0Bh and 0Dh, the music module PRES.TRK, and only when the machine has a
+  Sound Blaster and the music is loaded.
+
+So the original reads a "solid" or "empty" cell there by accident, and the same level behaves
+differently on a machine with another sound card. Here every cell above the map is empty
+(`fill_level_segment`, `game/level_load.cpp`).
+
+Four routines look at such cells: the creatures' and the loose pieces' wall and floor tests, the
+thrown weapon's, and the hero's when a jump takes him above the top row. It is gameplay, not only
+a picture: food pieces thrown out of the map's top bounce back from accidental walls and land
+elsewhere (they can be collected), and in level 3 a walking creature (kind 0) that appears above
+the map can "stand" on nothing for a few steps before it drops. With the reference tracer's
+`--empty-above-map`, which gives the original empty cells for these four routines and leaves the
+rest of its memory alone, both programs agree in every scenario (VERIFICATION.md, "Generated
+scenarios").
+
+### The floppy release's program
+
+The reference is the GOG release: its PRE2.EXE, its levels. The floppy release (as cracked by
+Hybrid) has an earlier PRE2.EXE. Its data tables (frame sizes, hit boxes, scripts, level tables,
+palettes) are the same byte for byte, apart from moved addresses. Its code differs in the
+protection, the disk prompts and the hardware set-up, and in these places of the game:
+
+| Place | GOG, and here | Floppy |
+|---|---|---|
+| Exit item (ProcessPlayerContacts) | ignored while the hero's Y is 32 or less | no such test |
+| Loose pieces (UpdateBurstParticles) | turn back at the right edge of the map (X 4096) | fly on, out of the map |
+| Start of the tally walk (UpdateLevelState) | the club of a strike in progress is hidden | stays on the screen |
+| Sprite 9Ch | its own picture | drawn with the picture and size of 9Dh (LoadSpriteSheet) |
+
+The floppy program also tests itself inside gameplay code (UpdateObjects, ResetLevelState,
+DrawSpriteObjects): when a test fails, the creature loop starts at the hero's own record, or a byte
+of the program is overwritten. A cracked copy can therefore misbehave in ways that are no rule of
+the game, and it is not used as a reference for anything.
+
+With the floppy files this program plays by the GOG rules. Four level files differ too, and those
+differences are kept, since they are data:
+
+| File | Level | GOG | Floppy |
+|---|---|---|---|
+| LEVEL4, 5, 8, E | 3, 4, 7, 0Dh | row of the camera's rest band: 2Eh, 7Ch, 52h, 09h | 26h, 26h, 26h, 08h |
+| LEVEL5 | 4 | items 18, 19, 20, 22 | four other bonus items in their places |
+| LEVEL8 | 7 | creature sprites counted from 138h | counted from 135h: the same creatures |
+| LEVELE | 0Dh | map row 13h, columns 99h on | 28 other cells |
 
 ## Timing
 

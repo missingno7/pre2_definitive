@@ -1,0 +1,905 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case leap_2b_+78_e27
+about boss of level 2 with energy 27h, hero +78 pixels away
+level 2 beginner
+hero 3694 736
+clock 337
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp39 checkpoint=3694,736 dark=0 energy=3 fly=0 foe33=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 foe33@=3840,576,R hero=3694,736,0,0,R view=3536,608
+0:0 # 1c2262b2
+0:1 boss=2,hp39 !music:13
+0:10 > foe33@=3843,576,R
+0:10 # 9388069a
+0:20 > foe33@=3864,576,R
+0:20 # 36a6c2d3
+0:30 > foe33@=3901,576,R
+0:30 # 3b975e25
+0:40 > foe33@=3941,576,R
+0:40 # 7f5abc12
+0:44 boss=4,hp39
+0:50 > boss@=3616,667 foe33@=3981,576,R
+0:50 # d2fdd02f
+0:55 foe33=1,hp15
+0:59 air=1
+0:60 > boss@=3616,632 foe33@=4021,576,R hero=3694,731,0,32,R
+0:60 # 0fcc8d09
+0:62 air=0
+0:70 > boss@=3616,697 foe33@=4049,576,R hero=3694,736,0,0,R
+0:70 # a511c6cf
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=3616,736 foe33@=4058,576,R hero=3694,731,0,32,R
+0:80 # ada95a22
+0:82 air=0
+0:83 air=1
+0:86 air=0
+0:87 air=1
+0:90 air=0
+0:90 > foe33@=4049,576,L hero=3694,733,0,0,R
+0:90 # 72347721
+0:91 air=1
+0:94 air=0
+0:95 air=1
+0:98 air=0
+0:99 air=1
+0:100 > foe33@=4021,576,L hero=3694,731,0,32,R
+0:100 # 9e5a3afc
+0:102 air=0
+0:103 air=1
+0:106 air=0
+0:107 air=1
+0:110 air=0
+0:110 > foe33@=3975,576,L hero=3694,733,0,0,R
+0:110 # 7eb98621
+0:111 air=1 boss=3,hp39
+0:112 boss=7,hp39
+0:114 air=0
+0:120 > boss@=3595,708 foe33@=3925,576,L hero=3694,736,0,0,R
+0:120 # b82729ec
+0:130 > boss@=3565,752 foe33@=3875,576,L hero=3694,733,0,0,R
+0:130 # 619714c8
+0:131 air=1
+0:134 air=0
+0:135 air=1
+0:137 foe33=0,hp15
+0:138 air=0
+0:139 air=1
+0:140 > boss@=3535,727 foe33@=3825,576,L hero=3694,734,0,32,R
+0:140 # 0dec2a57
+0:141 air=0
+0:147 air=1
+0:150 air=0
+0:150 > boss@=3505,727 foe33@=3784,576,L hero=3694,733,0,0,R
+0:150 # 9f3d8b8d
+0:151 air=1
+0:154 air=0
+0:157 boss=1,hp39
+0:158 boss=2,hp39
+0:160 > boss@=3475,752 foe33@=3761,576,L
+0:160 # 8b9f6032
+0:161 air=1
+0:164 air=0
+0:165 air=1
+0:168 air=0
+0:169 air=1
+0:170 > foe33@=3757,576,R hero=3694,734,0,32,R
+0:170 # c666c825
+0:171 air=0
+0:180 > foe33@=3772,576,R hero=3694,736,0,0,R
+0:180 # 9daed428
+0:190 > foe33@=3806,576,R
+0:190 # aa15a225
+0:199 # 6433c6c6
+end
+
+case leap_2b_-156_e27
+about boss of level 2 with energy 27h, hero -156 pixels away
+level 2 beginner
+hero 3460 736
+clock 337
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=1,hp39 checkpoint=3460,736 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3460,736,0,16,R view=3312,608
+0:0 # 11e8d88d
+0:1 boss=2,hp39 !music:13
+0:6 air=0
+0:10 > hero=3460,752,0,0,R
+0:10 # b742a35e
+0:20 > 
+0:20 # 003fb442
+0:30 > 
+0:30 # 67f13c08
+0:40 > 
+0:40 # 49a8624c
+0:50 > boss@=3616,667
+0:50 # 878322b9
+0:60 > boss@=3616,632
+0:60 # f60fb6a4
+0:70 > boss@=3616,697
+0:70 # 76f4ce52
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=3616,736 hero=3460,747,0,32,R
+0:80 # bb02c155
+0:82 air=0
+0:90 > boss@=3604,715 hero=3460,752,0,0,R
+0:90 # d96b1c68
+0:99 boss=1,hp39
+0:100 boss=2,hp39
+0:100 > boss@=3544,670
+0:100 # 485a38d1
+0:102 boss=3,hp39
+0:110 > boss@=3484,725
+0:110 # 8808d10d
+0:113 action=none air=1 energy=2 food=5 hurt=1 !sound:1
+0:114 food=4 !sound:1
+0:116 food=3 !sound:1
+0:117 boss=4,hp39
+0:120 > boss@=3466,752 hero=3417,693,-76,-16,R loot=3
+0:120 # 426e14bf
+0:130 > hero=3367,713,-66,144,R view=3248,606
+0:130 # e06fa1bb
+0:132 energy=3 item18=- !sound:4
+0:134 air=0
+0:135 air=1
+0:138 air=0
+0:139 action=idle air=1
+0:140 > hero=3339,747,0,32,R view=3104,608
+0:140 # d7c8cb1d
+0:142 air=0
+0:143 air=1
+0:146 air=0
+0:147 air=1
+0:150 air=0 food=4 !sound:8
+0:150 > hero=3339,749,0,0,R loot=2
+0:150 # 251a45ed
+0:151 air=1 food=5 !sound:8
+0:154 air=0
+0:155 air=1
+0:158 air=0
+0:159 air=1 hurt=0
+0:160 > hero=3339,747,0,32,R loot=1
+0:160 # 9b605633
+0:162 air=0
+0:163 air=1
+0:166 air=0
+0:167 air=1
+0:170 air=0
+0:170 > hero=3339,749,0,0,R
+0:170 # 660a86e6
+0:171 air=1
+0:174 air=0
+0:175 air=1
+0:178 air=0
+0:179 air=1
+0:180 > hero=3339,747,0,32,R
+0:180 # 321a84cb
+0:182 air=0
+0:183 air=1
+0:184 boss=3,hp39
+0:186 air=0
+0:190 > boss@=3441,732 hero=3339,752,0,0,R
+0:190 # 93717cbb
+0:196 action=none air=1 food=4 hurt=1 !sound:1
+0:198 boss=7,hp39
+0:199 # 433537e0
+end
+
+case leap_2b_-156_e28
+about boss of level 2 with energy 28h, hero -156 pixels away
+level 2 beginner
+hero 3460 736
+clock 337
+ticks 200 levels 1
+set 0 lives=9 boss_energy=40
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=1,hp40 checkpoint=3460,736 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3460,736,0,16,R view=3312,608
+0:0 # 363f68e5
+0:1 boss=2,hp40 !music:13
+0:6 air=0
+0:10 > hero=3460,752,0,0,R
+0:10 # e0ee63fe
+0:20 > 
+0:20 # 443a86d2
+0:30 > 
+0:30 # 6b2a9ddc
+0:40 > 
+0:40 # 97dc4970
+0:50 > boss@=3616,667
+0:50 # 2bf2c67d
+0:60 > boss@=3616,632
+0:60 # ade101a8
+0:70 > boss@=3616,697
+0:70 # aa2bb7e2
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=3616,736 hero=3460,747,0,32,R
+0:80 # ce375ffd
+0:82 air=0
+0:90 > boss@=3604,715 hero=3460,752,0,0,R
+0:90 # a178ca74
+0:99 boss=1,hp40
+0:100 boss=2,hp40
+0:100 > boss@=3544,670
+0:100 # 53f89bc5
+0:102 boss=3,hp40
+0:110 > boss@=3484,725
+0:110 # 05db789d
+0:113 action=none air=1 energy=2 food=5 hurt=1 !sound:1
+0:114 food=4 !sound:1
+0:116 food=3 !sound:1
+0:117 boss=4,hp40
+0:120 > boss@=3466,752 hero=3417,693,-76,-16,R loot=3
+0:120 # d0c81ea7
+0:130 > hero=3367,713,-66,144,R view=3248,606
+0:130 # 1ec5aeb7
+0:132 energy=3 item18=- !sound:4
+0:134 air=0
+0:135 air=1
+0:138 air=0
+0:139 action=idle air=1
+0:140 > hero=3339,747,0,32,R view=3104,608
+0:140 # 79daf86d
+0:142 air=0
+0:143 air=1
+0:146 air=0
+0:147 air=1
+0:150 air=0 food=4 !sound:8
+0:150 > hero=3339,749,0,0,R loot=2
+0:150 # e1a86499
+0:151 air=1 food=5 !sound:8
+0:154 air=0
+0:155 air=1
+0:158 air=0
+0:159 air=1 hurt=0
+0:160 > hero=3339,747,0,32,R loot=1
+0:160 # 0679f0eb
+0:162 air=0
+0:163 air=1
+0:166 air=0
+0:167 air=1
+0:170 air=0
+0:170 > hero=3339,749,0,0,R
+0:170 # 5dc9c31a
+0:171 air=1
+0:174 air=0
+0:175 air=1
+0:178 air=0
+0:179 air=1
+0:180 > hero=3339,747,0,32,R
+0:180 # c6124a37
+0:182 air=0
+0:183 air=1
+0:184 boss=3,hp40
+0:186 air=0
+0:190 > boss@=3441,732 hero=3339,752,0,0,R
+0:190 # 1038f0ff
+0:196 action=none air=1 food=4 hurt=1 !sound:1
+0:198 boss=7,hp40
+0:199 # f5f0a880
+end
+
+case leap_2b_-78_e27
+about boss of level 2 with energy 27h, hero -78 pixels away
+level 2 beginner
+hero 3538 736
+clock 337
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=1,hp39 checkpoint=3538,736 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3538,736,0,16,R view=3392,608
+0:0 # 05ccdc95
+0:1 boss=2,hp39 !music:13
+0:6 air=0
+0:10 > hero=3538,752,0,0,R
+0:10 # 42cdce7e
+0:20 > 
+0:20 # dd1951e2
+0:30 > 
+0:30 # f486d680
+0:40 > 
+0:40 # 1a19a004
+0:44 boss=4,hp39
+0:50 > boss@=3616,667
+0:50 # 2f2f34d6
+0:59 air=1
+0:60 > boss@=3616,632 hero=3538,747,0,32,R
+0:60 # af1c3788
+0:62 air=0
+0:70 > boss@=3616,697 hero=3538,752,0,0,R
+0:70 # 1e5c35b8
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=3616,736 hero=3538,747,0,32,R
+0:80 # 7dd579df
+0:82 air=0
+0:83 air=1
+0:86 air=0
+0:87 air=1
+0:90 air=0
+0:90 > hero=3538,749,0,0,R
+0:90 # ee0f1ad1
+0:91 air=1
+0:94 air=0
+0:95 air=1
+0:98 air=0
+0:99 air=1
+0:100 > hero=3538,747,0,32,R
+0:100 # 8fddd8e6
+0:102 air=0
+0:103 air=1
+0:106 air=0
+0:107 air=1
+0:110 air=0
+0:110 > hero=3538,749,0,0,R
+0:110 # a57d7a61
+0:111 air=1 boss=3,hp39
+0:112 boss=7,hp39
+0:114 air=0
+0:120 > boss@=3637,708 hero=3538,752,0,0,R
+0:120 # 62016268
+0:129 air=1
+0:130 > boss@=3667,723 hero=3538,747,0,32,R
+0:130 # f4628e7f
+0:132 air=0
+0:133 air=1
+0:136 air=0
+0:137 air=1
+0:139 air=0
+0:140 > boss@=3697,718 hero=3538,752,0,0,R
+0:140 # 0f69e407
+0:145 air=1
+0:148 air=0
+0:149 air=1
+0:150 > boss@=3727,708 hero=3538,747,0,32,R
+0:150 # c35e4ab0
+0:152 air=0
+0:157 boss=1,hp39
+0:158 boss=2,hp39
+0:159 air=1
+0:160 > boss@=3751,736
+0:160 # 850a0ac0
+0:162 air=0
+0:163 air=1
+0:166 air=0
+0:167 air=1
+0:169 air=0
+0:170 > hero=3538,752,0,0,R
+0:170 # 3d9a9712
+0:180 > 
+0:180 # bbfbda2d
+0:190 > 
+0:190 # 27a214dd
+0:199 # d53e315a
+end
+
+case leap_8x_+240_e27
+about boss of level 8 with energy 27h, hero +240 pixels away
+level 8 expert
+hero 2400 256
+clock 347
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=1,hp39 checkpoint=2400,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=2400,256,0,16,R platform14=2392,816 platform15=2248,1568 view=2256,124
+0:0 # 3c16b785
+0:1 boss=2,hp39
+0:10 > hero=2400,311,0,176,R view=2256,187
+0:10 # 0bba49d2
+0:15 air=0
+0:16 air=1
+0:20 air=0
+0:20 > hero=2400,368,0,0,R view=2256,244
+0:20 # 9bf50af3
+0:30 > 
+0:30 # 8ca1dfc4
+0:40 > 
+0:40 # c4c1371b
+0:50 > boss@=2160,187
+0:50 # 8972f7f1
+0:60 > boss@=2160,152
+0:60 # 1fc9359f
+0:70 > boss@=2160,217
+0:70 # c5816895
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=2160,256 hero=2400,363,0,32,R
+0:80 # 18fcc8bf
+0:82 air=0
+0:90 > boss@=2176,223 hero=2400,368,0,0,R
+0:90 # f3927eef
+0:100 > boss@=2240,118
+0:100 # 678644a5
+0:110 > boss@=2240,113
+0:110 # 22d639cd
+0:120 > boss@=2240,208
+0:120 # 1ee70396
+0:124 boss=1,hp39
+0:125 air=1 boss=2,hp39
+0:128 air=0
+0:129 air=1
+0:130 > boss@=2240,256 hero=2400,363,0,32,R
+0:130 # af12bb4b
+0:132 air=0
+0:133 air=1
+0:135 air=0
+0:140 > hero=2400,368,0,0,R
+0:140 # 55fef220
+0:150 > 
+0:150 # 725459bf
+0:160 > 
+0:160 # 7ed50f56
+0:170 > boss@=2240,229
+0:170 # 371b9514
+0:180 > boss@=2240,154
+0:180 # 175d1bd7
+0:190 > boss@=2240,179
+0:190 # e5930d01
+0:199 air=1
+0:199 # 2a17ce1b
+end
+
+case leap_8x_+240_e28
+about boss of level 8 with energy 28h, hero +240 pixels away
+level 8 expert
+hero 2400 256
+clock 347
+ticks 200 levels 1
+set 0 lives=9 boss_energy=40
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=1,hp40 checkpoint=2400,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=2400,256,0,16,R platform14=2392,816 platform15=2248,1568 view=2256,124
+0:0 # 490e39d5
+0:1 boss=2,hp40
+0:10 > hero=2400,311,0,176,R view=2256,187
+0:10 # c10861ae
+0:15 air=0
+0:16 air=1
+0:20 air=0
+0:20 > hero=2400,368,0,0,R view=2256,244
+0:20 # 394a82cb
+0:30 > 
+0:30 # f7b2ccf4
+0:40 > 
+0:40 # 28e5064f
+0:50 > boss@=2160,187
+0:50 # e592fb91
+0:60 > boss@=2160,152
+0:60 # b17f0fe7
+0:70 > boss@=2160,217
+0:70 # ec4b6fa5
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=2160,256 hero=2400,363,0,32,R
+0:80 # f54de103
+0:82 air=0
+0:90 > boss@=2176,223 hero=2400,368,0,0,R
+0:90 # 26cf102f
+0:100 > boss@=2240,118
+0:100 # eefe72d5
+0:110 > boss@=2240,113
+0:110 # 3c758011
+0:120 > boss@=2240,208
+0:120 # 3d66de52
+0:124 boss=1,hp40
+0:125 air=1 boss=2,hp40
+0:128 air=0
+0:129 air=1
+0:130 > boss@=2240,256 hero=2400,363,0,32,R
+0:130 # 27fa1533
+0:132 air=0
+0:133 air=1
+0:135 air=0
+0:140 > hero=2400,368,0,0,R
+0:140 # d45f5ac8
+0:150 > 
+0:150 # 73b2ea8f
+0:160 > 
+0:160 # c9d2e3d2
+0:170 > boss@=2240,229
+0:170 # d3432478
+0:180 > boss@=2240,154
+0:180 # 24498b4f
+0:190 > boss@=2240,179
+0:190 # 0a054f79
+0:199 air=1
+0:199 # 2aacf22f
+end
+
+case leap_8x_-237_e27
+about boss of level 8 with energy 27h, hero -237 pixels away
+level 8 expert
+hero 1923 256
+clock 346
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp39 checkpoint=1923,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=1923,256,0,0,R view=1776,112
+0:0 # 577d2b6d
+0:1 boss=2,hp39
+0:10 > 
+0:10 # b8a5298a
+0:20 > 
+0:20 # 9bb1edd8
+0:30 > 
+0:30 # 1eaa4ffe
+0:40 > 
+0:40 # b9e4d5fa
+0:50 > boss@=2160,187
+0:50 # 5dde28c4
+0:60 > boss@=2160,152
+0:60 # ef80383f
+0:70 > boss@=2160,217
+0:70 # 1470e63d
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=2160,256 hero=1923,251,0,32,R
+0:80 # 18ed894f
+0:82 air=0
+0:90 > boss@=2144,225 hero=1923,256,0,0,R
+0:90 # 6f10ea24
+0:100 > boss@=2064,130
+0:100 # 89f45b8d
+0:104 boss=1,hp39
+0:105 boss=2,hp39
+0:109 boss=3,hp39
+0:110 > boss@=1984,135
+0:110 # d812cb03
+0:112 !music:13
+0:120 action=none air=1 energy=2 food=5 hurt=1 !sound:1
+0:120 > boss@=1904,239 hero=1930,248,80,-112,R loot=1
+0:120 # 0b34e999
+0:121 food=4 !sound:1
+0:122 boss=7,hp39 food=3 !sound:1
+0:130 > boss@=1867,228 hero=1976,189,72,16,R loot=3
+0:130 # d3c203dc
+0:140 > boss@=1837,243 hero=2014,238,62,176,R
+0:140 # 219038e5
+0:142 air=0
+0:143 air=1
+0:146 air=0
+0:147 action=idle air=1
+0:149 air=0
+0:150 > boss@=1807,238 hero=2026,256,0,0,R
+0:150 # 7b39b99e
+0:154 food=4 !sound:8
+0:155 air=1
+0:158 air=0
+0:159 air=1
+0:160 > boss@=1777,228 hero=2026,251,0,32,R loot=2
+0:160 # b11b1048
+0:162 air=0
+0:165 hurt=0
+0:167 boss=1,hp39
+0:168 boss=0,hp39
+0:169 air=1
+0:170 > boss@=1753,256
+0:170 # 7c36b859
+0:172 air=0
+0:173 air=1
+0:176 air=0
+0:177 air=1
+0:179 air=0
+0:180 > hero=2026,256,0,0,R
+0:180 # 03b29361
+0:190 > 
+0:190 # aaaab075
+0:199 # 1b819a17
+end
+
+case leap_8x_-75_e27
+about boss of level 8 with energy 27h, hero -75 pixels away
+level 8 expert
+hero 2085 256
+clock 346
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp39 checkpoint=2085,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=2085,256,0,0,R view=1936,112
+0:0 # aab8f363
+0:1 boss=2,hp39 !music:13
+0:10 > 
+0:10 # a0cc23a6
+0:20 > 
+0:20 # 7643ac20
+0:30 > 
+0:30 # 3d016e56
+0:40 > 
+0:40 # b7e7d36e
+0:44 boss=4,hp39
+0:50 > boss@=2160,187
+0:50 # ed7c30f5
+0:59 air=1
+0:60 > boss@=2160,152 hero=2085,251,0,32,R
+0:60 # 580c5de8
+0:62 air=0
+0:70 > boss@=2160,217 hero=2085,256,0,0,R
+0:70 # 644893ec
+0:74 action=none air=1 energy=2 food=5 hurt=1 !sound:1
+0:80 > boss@=2160,256 hero=2049,209,-74,-16,R loot=1
+0:80 # 5dc57fed
+0:90 > hero=2000,229,-64,144,R view=1888,112
+0:90 # 5dea6819
+0:93 air=0
+0:95 air=1
+0:98 air=0
+0:99 action=idle air=1
+0:100 > hero=1977,251,0,32,R view=1760,112
+0:100 # 267f1813
+0:102 air=0
+0:103 air=1
+0:106 air=0
+0:107 air=1 energy=3 food=0 !sound:8
+0:110 air=0
+0:110 > hero=1977,253,0,0,R loot=-
+0:110 # 7929b784
+0:111 air=1 boss=3,hp39
+0:114 air=0
+0:117 hurt=0
+0:120 > boss@=2120,236 hero=1977,256,0,0,R
+0:120 # 5e67e19f
+0:127 air=1
+0:130 air=0
+0:130 > boss@=2070,236 hero=1977,253,0,0,R
+0:130 # 0fd5aeb6
+0:131 air=1
+0:134 air=0
+0:136 action=none air=1 energy=2 food=5 hurt=1 !sound:1
+0:137 food=4 !sound:1
+0:138 boss=7,hp39 food=3 !sound:1
+0:140 > boss@=2033,249 hero=1949,213,-78,-80,R loot=3
+0:140 # c1a9681d
+0:150 > boss@=2063,234 hero=1899,199,-68,80,R
+0:150 # 7aa69504
+0:158 air=0
+0:159 air=1
+0:160 > boss@=2093,229 hero=1858,251,-36,32,R
+0:160 # 66a1c3fb
+0:162 air=0
+0:163 action=idle air=1
+0:165 air=0
+0:170 > boss@=2123,249 hero=1855,253,0,0,R
+0:170 # 106b0e63
+0:171 air=1
+0:172 food=4 !sound:8
+0:174 air=0
+0:175 air=1 food=5 !sound:8
+0:178 air=0
+0:180 > boss@=2153,234 hero=1855,256,0,0,R loot=1
+0:180 # 35f2bfb3
+0:181 hurt=0
+0:183 boss=1,hp39
+0:184 boss=0,hp39
+0:185 air=1
+0:188 air=0
+0:189 air=1
+0:190 > boss@=2165,256 hero=1855,251,0,32,R
+0:190 # 87659b7a
+0:192 air=0
+0:193 air=1
+0:195 air=0
+0:199 # 574823c2
+end
+
+case leap_8x_-78_e27
+about boss of level 8 with energy 27h, hero -78 pixels away
+level 8 expert
+hero 2082 256
+clock 346
+ticks 200 levels 1
+set 0 lives=9 boss_energy=39
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp39 checkpoint=2082,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=2082,256,0,0,R view=1936,112
+0:0 # d45836bf
+0:1 boss=2,hp39 !music:13
+0:10 > 
+0:10 # b3381bfe
+0:20 > 
+0:20 # 582fa028
+0:30 > 
+0:30 # 4053d02e
+0:40 > 
+0:40 # 91e61086
+0:44 boss=4,hp39
+0:50 > boss@=2160,187
+0:50 # cb5e70b5
+0:59 air=1
+0:60 > boss@=2160,152 hero=2082,251,0,32,R
+0:60 # 10a5bf60
+0:62 air=0
+0:70 > boss@=2160,217 hero=2082,256,0,0,R
+0:70 # 19b3652c
+0:75 air=1
+0:78 air=0
+0:79 air=1
+0:80 > boss@=2160,256 hero=2082,251,0,32,R
+0:80 # ec7b130d
+0:82 air=0
+0:83 air=1
+0:86 air=0
+0:87 air=1
+0:90 air=0
+0:90 > hero=2082,253,0,0,R
+0:90 # 2b435ac1
+0:91 air=1
+0:94 air=0
+0:95 air=1
+0:98 air=0
+0:99 air=1
+0:100 > hero=2082,251,0,32,R
+0:100 # c99c5ede
+0:102 air=0
+0:103 air=1
+0:106 air=0
+0:107 air=1
+0:110 air=0
+0:110 > hero=2082,253,0,0,R
+0:110 # bebad509
+0:111 air=1 boss=3,hp39
+0:112 boss=7,hp39
+0:114 air=0
+0:120 > boss@=2181,228 hero=2082,256,0,0,R
+0:120 # 4ec3e68f
+0:129 air=1
+0:130 > boss@=2211,243 hero=2082,251,0,32,R
+0:130 # f6500adc
+0:132 air=0
+0:133 air=1
+0:136 air=0
+0:137 air=1
+0:139 air=0
+0:140 > boss@=2238,238 hero=2082,256,0,0,R
+0:140 # 94475288
+0:145 air=1
+0:148 air=0
+0:149 air=1
+0:150 > boss@=2238,228 hero=2082,251,0,32,R
+0:150 # 0059180e
+0:152 air=0
+0:157 boss=1,hp39
+0:158 boss=2,hp39
+0:159 air=1
+0:160 > boss@=2238,256
+0:160 # 5012e837
+0:162 air=0
+0:163 air=1
+0:166 air=0
+0:167 air=1
+0:169 air=0
+0:170 > hero=2082,256,0,0,R
+0:170 # 8a9ec7f9
+0:180 > 
+0:180 # 22931e61
+0:190 > 
+0:190 # bb90b145
+0:199 # 6a95b31e
+end
+
+case leap_8x_-78_e28
+about boss of level 8 with energy 28h, hero -78 pixels away
+level 8 expert
+hero 2082 256
+clock 346
+ticks 200 levels 1
+set 0 lives=9 boss_energy=40
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp40 checkpoint=2082,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=2082,256,0,0,R view=1936,112
+0:0 # 0ff20c6f
+0:1 boss=2,hp40 !music:13
+0:10 > 
+0:10 # 16f923fa
+0:20 > 
+0:20 # e39de1a4
+0:30 > 
+0:30 # 38e13d1a
+0:40 > 
+0:40 # 3b8e234e
+0:45 boss=3,hp40
+0:50 > boss@=2160,187
+0:50 # e1656860
+0:60 > boss@=2160,152
+0:60 # dbcd20af
+0:70 > boss@=2160,217
+0:70 # b6f1c868
+0:75 air=1
+0:76 action=none energy=2 food=5 hurt=1 !sound:1
+0:77 food=4 !sound:1
+0:80 > boss@=2160,256 hero=2055,210,-77,-64,R loot=2
+0:80 # c9d13c1c
+0:90 > boss@=2110,241 hero=2005,215,-67,96,R view=1904,112
+0:90 # db204c85
+0:96 air=0
+0:97 air=1
+0:100 air=0
+0:100 > boss@=2060,235 hero=1969,253,-13,0,R view=1744,112
+0:100 # af8578f1
+0:101 action=idle air=1
+0:103 air=0
+0:105 action=none air=1 food=3 !sound:1
+0:106 food=2 !sound:1
+0:107 food=1 !sound:1
+0:110 > boss@=2030,256 hero=1935,205,-77,-64,R loot=5 view=1728,112
+0:110 # 0b14df9e
+0:120 > boss@=1990,236 hero=1885,204,-67,96,R
+0:120 # 190106f2
+0:127 air=0
+0:129 air=1
+0:130 > boss@=1945,238 hero=1847,251,-24,32,R
+0:130 # 79df3328
+0:132 air=0
+0:133 action=idle air=1
+0:135 air=0
+0:137 action=none air=1 food=0 !sound:1
+0:138 energy=1 food=5 !sound:1
+0:139 food=4 !sound:1
+0:140 food=3 !sound:1
+0:140 > boss@=1900,256 hero=1822,221,-80,-112,R loot=9
+0:140 # be944653
+0:150 > boss@=1880,238 hero=1772,187,-70,48,R view=1616,112
+0:150 # 045872c3
+0:160 air=0
+0:160 > boss@=1830,250 hero=1727,253,-60,0,R view=1488,112
+0:160 # e02fdc7d
+0:161 air=1
+0:164 air=0
+0:165 action=idle air=1
+0:168 air=0
+0:170 action=none air=1 food=2 !sound:1
+0:170 > boss@=1780,245 hero=1712,248,-80,-112,R loot=10
+0:170 # 6868d13a
+0:171 food=1 !sound:1
+0:172 boss=7,hp40 food=0 !sound:1
+0:179 action=idle
+0:180 > boss@=1791,228 hero=1675,189,0,16,R loot=12
+0:180 # 07447491
+0:188 food=1 !sound:8
+0:190 food=2 !sound:8
+0:190 > boss@=1821,243 hero=1675,238,0,176,R loot=10
+0:190 # 8e410b78
+0:192 air=0
+0:193 air=1
+0:196 air=0
+0:197 air=1
+0:199 air=0
+0:199 # 00cc8397
+end

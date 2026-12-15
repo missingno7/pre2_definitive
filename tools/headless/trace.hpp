@@ -13,8 +13,8 @@
 
 namespace pre2::headless {
 
-// The reference's basis (ref.h REF_FNV0 = 1469598103934665603, i.e. 14650FB0739D0383h; TRACE.md
-// names the standard CBF29CE484222325h, but the traces use this one).
+// The traces' start value (ref.h REF_FNV0): the standard offset basis, 14695981039346656037,
+// without its last digit (TRACE.md, "Hashes").
 inline constexpr u64 kFnv0 = 1469598103934665603ull;
 u64 fnv(const void* p, std::size_t n, u64 h);
 

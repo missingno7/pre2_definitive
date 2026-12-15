@@ -1,0 +1,81 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case idle_0_000
+about level 0 idle from slow tick 000h
+level 0 beginner
+clock 0
+ticks 90 levels 1
+set 0 lives=9 slow_ticks=0
+keys 60 80 look
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=42,672,0,0,R view=0,528
+0:0 # d91152e6
+0:10 > 
+0:10 # 90d19ebf
+0:20 > 
+0:20 # 90d19ebf
+0:30 > 
+0:30 # 90d19ebf
+0:40 > 
+0:40 # 90d19ebf
+0:50 > 
+0:50 # 90d19ebf
+0:60 > 
+0:60 # 90d19ebf
+0:70 > 
+0:70 # 90d19ebf
+0:80 > 
+0:80 # 90d19ebf
+0:89 # 6e87d7ee
+end
+
+case idle_3_100
+about level 3 idle from slow tick 100h
+level 3 beginner
+clock 256
+ticks 90 levels 1
+set 0 lives=9 slow_ticks=256
+keys 60 80 look
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+0:0 > foe0@=240,224,R hero=27,224,0,0,R view=0,80
+0:0 # c5a41b45
+0:10 > foe0@=240,224,L
+0:10 # 1f533f65
+0:20 > 
+0:20 # 7609133b
+0:30 > 
+0:30 # 6fb433d0
+0:40 > 
+0:40 # 5446042c
+0:50 > 
+0:50 # 2c2c6827
+0:60 > 
+0:60 # 824bb081
+0:70 > 
+0:70 # 1a46486f
+0:80 > 
+0:80 # 4f1fd194
+0:89 # 4f3c1462
+end

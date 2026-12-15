@@ -142,14 +142,16 @@ Raw byte fields are written as pairs of hex digits in address order.
 
 ### Hashes
 
-All hashes use FNV-1a 64: offset basis CBF29CE484222325, prime 100000001B3.
+All hashes are FNV-1a 64 with prime 100000001B3 and the start value 14650FB0739D0383. That is the
+standard decimal offset basis without its last digit (the standard value is CBF29CE484222325): a
+slip of the first tracer, kept because it does no harm and every recorded trace uses it.
 
 A group hash is computed over the group's lines:
 - Each line contributes the bytes of its body, from `section` through the last field. The tag
   and key are not included.
 - Each line is followed by one `\n`.
 - The lines are hashed in the order they would be printed.
-- An empty group hashes to 14650FB0739D0383, the hash of no bytes at all.
+- An empty group hashes to the start value, the hash of no bytes at all.
 
 So a brief trace (hash only) and a full trace (lines printed) agree on every hash. When two
 hashes differ, the culprit can be found by re-running both sides with `--full-from`.
@@ -251,6 +253,7 @@ recon sources (see `CMakeLists.txt`). Step numbers refer to MainFrameStep in rec
 | `RunGameOverScreen` | around the call | nested kind `gameover` |
 | `UpdateCameraShake` | after the call (the last step) | **Tick end.** The `T` record, then the `F` line, then the `D` dump |
 | `LoadLevel` | entry | marks a pending level start |
+| `UpdateObjects`, `UpdatePlayerProjectiles`, `UpdatePlayer`, `UpdateBurstParticles` | around the call, only with `--empty-above-map` | the bytes of the level segment that a map row of -1 and below reads (from MapRows * 256 + 32000, at least E000h, to the end) are 0 during the call and restored after it. The header line then ends with `above-map=empty` |
 | `RunFrontEnd` | around the call | `frontend-exit` and `frontend-poke`. A second front-end entry stops the trace with `end reason=frontend` |
 | `port_in8` | port 60h during a synthetic IRQ1 | provides the injected scan code |
 | `rt_on_service` | every service point | `L phase` markers, front-end key script, pause script, assist taps |

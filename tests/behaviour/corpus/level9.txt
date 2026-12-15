@@ -1,0 +1,1225 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case l9_last_strike_w3
+about level 9 last, strike, weapon 3
+level 9 expert
+clock 281
+ticks 420 levels 2
+set 0 lives=9 weapon=3 level9_boss_energy=1
+set 100 energy=3
+set 200 energy=3
+set 300 energy=3
+keys 5 6 fire right
+keys 14 15 fire right
+keys 23 24 fire right
+keys 32 33 fire right
+keys 41 42 fire right
+keys 50 51 fire right
+keys 59 60 fire right
+keys 68 69 fire right
+keys 77 78 fire right
+keys 86 87 fire right
+keys 95 96 fire right
+keys 104 105 fire right
+keys 113 114 fire right
+keys 122 123 fire right
+keys 131 132 fire right
+keys 140 141 fire right
+keys 149 150 fire right
+keys 158 159 fire right
+keys 167 168 fire right
+keys 176 177 fire right
+keys 185 186 fire right
+keys 194 195 fire right
+keys 203 204 fire right
+keys 212 213 fire right
+keys 221 222 fire right
+keys 230 231 fire right
+keys 239 240 fire right
+keys 248 249 fire right
+keys 257 258 fire right
+keys 266 267 fire right
+keys 275 276 fire right
+keys 284 285 fire right
+keys 293 294 fire right
+keys 302 303 fire right
+keys 311 312 fire right
+keys 320 321 fire right
+keys 329 330 fire right
+keys 338 339 fire right
+keys 347 348 fire right
+keys 356 357 fire right
+keys 365 366 fire right
+keys 374 375 fire right
+keys 383 384 fire right
+keys 392 393 fire right
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=24,176 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 idol=1,hp24 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3 !music:2 !music:13
+0:0 > hero=24,176,0,0,R view=0,16
+0:0 # 5c3b4f30
+0:5 action=strike
+0:10 > 
+0:10 # 2911d8c3
+0:11 air=1 !sound:10
+0:13 action=idle
+0:15 air=0
+0:20 > shot0=1:166,123,208,-176
+0:20 # 44ced5f5
+0:23 action=strike
+0:25 idol=1,hp23
+0:26 idol=1,hp22
+0:29 air=1 !sound:2 !sound:10
+0:30 > hero=24,173,0,0,R shot0=1:62,175,208,-48
+0:30 # 24e907c5
+0:31 action=idle
+0:33 air=0
+0:40 > hero=24,176,0,0,R shot0=1:192,100,208,-208
+0:40 # e1505e25
+0:41 action=strike
+0:43 idol=1,hp21
+0:44 idol=1,hp20
+0:47 air=1 !sound:2 !sound:10
+0:49 action=idle
+0:50 > hero=24,174,16,32,R shot0=1:88,168,208,-80
+0:50 # f4ae96f7
+0:51 air=0
+0:59 action=strike idol=2,hp20
+0:60 > hero=24,176,0,0,R shot0=1:218,73,208,-240
+0:60 # 5f1a7a8c
+0:61 idol=2,hp19
+0:62 idol=2,hp18
+0:65 air=1 !sound:2 !sound:10
+0:67 action=idle
+0:69 air=0
+0:70 > shot0=1:114,157,208,-112
+0:70 # cb7dea16
+0:74 idol=3,hp18
+0:77 action=strike
+0:79 idol=3,hp17
+0:80 idol=3,hp16
+0:80 > shot0=1:244,42,208,-272
+0:80 # d14ef650
+0:83 air=1 !sound:2 !sound:10
+0:85 action=idle
+0:87 air=0
+0:90 > shot0=1:140,142,208,-144
+0:90 # 13dfe75f
+0:95 action=strike
+0:97 idol=3,hp15
+0:98 idol=3,hp14
+0:100 > shot0=1:270,7,208,-304
+0:100 # 992bec1b
+0:101 air=1 !sound:2 !sound:10
+0:103 action=idle
+0:105 air=0
+0:110 idol=4,hp14
+0:110 > shot0=1:166,123,208,-176
+0:110 # a06c07a2
+0:113 action=strike
+0:115 idol=4,hp13
+0:116 idol=4,hp12
+0:119 air=1 !sound:2 !sound:10
+0:120 > hero=24,173,0,0,R shot0=1:62,175,208,-48
+0:120 # cf7ef46a
+0:121 action=idle
+0:123 air=0
+0:130 > hero=24,176,0,0,R shot0=1:192,100,208,-208
+0:130 # 9c520421
+0:131 action=strike idol=5,hp12
+0:133 idol=5,hp11
+0:134 idol=5,hp10
+0:137 air=1 !sound:2 !sound:10
+0:139 action=idle
+0:140 > hero=24,174,16,32,R shot0=1:88,168,208,-80
+0:140 # 923f95c9
+0:141 air=0
+0:149 action=strike idol=6,hp10
+0:150 > hero=24,176,0,0,R shot0=1:218,73,208,-240
+0:150 # 035ed282
+0:151 idol=6,hp9
+0:152 idol=6,hp8
+0:155 air=1 !sound:2 !sound:10
+0:157 action=idle
+0:159 air=0
+0:160 > shot0=1:114,157,208,-112
+0:160 # 68c31c20
+0:164 idol=1,hp8
+0:167 action=strike
+0:169 idol=1,hp7
+0:170 idol=1,hp6
+0:170 > shot0=1:244,42,208,-272
+0:170 # 406bee06
+0:173 air=1 !sound:2 !sound:10
+0:175 action=idle
+0:177 air=0
+0:180 > shot0=1:140,142,208,-144
+0:180 # 91ab0d4f
+0:185 action=strike
+0:187 idol=1,hp5
+0:188 idol=1,hp4
+0:190 > shot0=1:270,7,208,-304
+0:190 # fc9f004f
+0:191 air=1 !sound:2 !sound:10
+0:193 action=idle
+0:195 air=0
+0:200 > shot0=1:166,123,208,-176
+0:200 # 9543d815
+0:203 action=strike
+0:205 idol=1,hp3
+0:206 idol=1,hp2
+0:209 air=1 !sound:2 !sound:10
+0:210 > hero=24,173,0,0,R shot0=1:62,175,208,-48
+0:210 # 50bc2c75
+0:211 action=idle
+0:213 air=0
+0:218 idol=2,hp2
+0:220 > hero=24,176,0,0,R shot0=1:192,100,208,-208
+0:220 # e72f0334
+0:221 action=strike
+0:223 idol=2,hp1
+0:224 idol=2,hp0
+0:227 air=1 !sound:10
+0:229 action=idle
+0:230 > hero=24,174,16,32,R loot=4 shot0=1:88,168,208,-80
+0:230 # 87727ab0
+0:231 air=0
+0:239 action=strike
+0:240 > hero=24,176,0,0,R shot0=1:218,73,208,-240
+0:240 # 62ce0b79
+0:245 air=1 !sound:10
+0:247 action=idle
+0:249 air=0
+0:250 > shot0=1:114,157,208,-112
+0:250 # e7642a7b
+0:257 action=strike
+0:260 > shot0=1:244,42,208,-272
+0:260 # 3a80b8e5
+0:263 air=1 !sound:10
+0:265 action=idle
+0:267 air=0
+0:270 > shot0=1:140,142,208,-144
+0:270 # 9b6a4aad
+0:275 action=strike
+0:280 > shot0=1:270,7,208,-304
+0:280 # c3203393
+0:281 air=1 !sound:10
+0:283 action=idle
+0:285 air=0
+0:290 > shot0=1:166,123,208,-176
+0:290 # 80c053d4
+0:293 action=strike
+0:299 air=1 !sound:10
+0:300 action=idle air=0 idol=- !warp !leave:14
+0:300 > loot=- shot0=-
+0:300 # 7224fa7a
+1:- !enter:14
+1:0 action=idle air=1 bonus-lives=0 checkpoint=49,48 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=26,0 transformed=0 weapon=3 !music:14
+1:0 > hero=49,48,0,16,R platform15=112,80 view=0,0
+1:0 # f1665765
+1:5 action=strike
+1:6 air=0
+1:10 > hero=49,64,0,0,R
+1:10 # 7cea361c
+1:11 air=1 !sound:10
+1:13 action=idle
+1:15 air=0
+1:20 > shot0=1:191,11,208,-176
+1:20 # 34e10903
+1:23 action=strike
+1:29 air=1 !sound:10
+1:30 > hero=49,61,0,0,R shot0=1:87,63,208,-48
+1:30 # 0d5fbe64
+1:31 action=idle
+1:33 air=0
+1:40 > hero=49,64,0,0,R shot0=-
+1:40 # 1d2fd4ec
+1:41 action=strike
+1:47 air=1 !sound:10
+1:49 action=idle
+1:50 > hero=49,62,16,32,R shot0=1:113,56,208,-80
+1:50 # f4ce0a54
+1:51 air=0
+1:59 action=strike
+1:60 > hero=49,64,0,0,R shot0=-
+1:60 # ddb69b40
+1:65 air=1 !sound:10
+1:67 action=idle
+1:69 air=0
+1:70 > shot0=1:139,45,208,-112
+1:70 # 3f6cec76
+1:77 action=strike
+1:80 > shot0=-
+1:80 # 9e5f34f8
+1:83 air=1 !sound:10
+1:85 action=idle
+1:87 air=0
+1:90 > shot0=1:165,30,208,-144
+1:90 # 8e64b132
+1:95 action=strike
+1:100 > shot0=-
+1:100 # 0017ba2c
+1:101 air=1 !sound:10
+1:103 action=idle
+1:105 air=0
+1:110 > shot0=1:191,11,208,-176
+1:110 # c93c1a41
+1:113 action=strike
+1:118 # 71f44cbb
+end
+
+case l9_last_up_w3
+about level 9 last, up, weapon 3
+level 9 expert
+clock 281
+ticks 420 levels 2
+set 0 lives=9 weapon=3 level9_boss_energy=1
+set 100 energy=3
+set 200 energy=3
+set 300 energy=3
+keys 5 6 fire up
+keys 16 17 fire up
+keys 27 28 fire up
+keys 38 39 fire up
+keys 49 50 fire up
+keys 60 61 fire up
+keys 71 72 fire up
+keys 82 83 fire up
+keys 93 94 fire up
+keys 104 105 fire up
+keys 115 116 fire up
+keys 126 127 fire up
+keys 137 138 fire up
+keys 148 149 fire up
+keys 159 160 fire up
+keys 170 171 fire up
+keys 181 182 fire up
+keys 192 193 fire up
+keys 203 204 fire up
+keys 214 215 fire up
+keys 225 226 fire up
+keys 236 237 fire up
+keys 247 248 fire up
+keys 258 259 fire up
+keys 269 270 fire up
+keys 280 281 fire up
+keys 291 292 fire up
+keys 302 303 fire up
+keys 313 314 fire up
+keys 324 325 fire up
+keys 335 336 fire up
+keys 346 347 fire up
+keys 357 358 fire up
+keys 368 369 fire up
+keys 379 380 fire up
+keys 390 391 fire up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=24,176 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 idol=1,hp24 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3 !music:2 !music:13
+0:0 > hero=24,176,0,0,R view=0,16
+0:0 # 5c3b4f30
+0:5 action=strike-up
+0:10 > 
+0:10 # f88eabbd
+0:13 !sound:10
+0:14 action=idle
+0:20 > shot0=1:128,127,208,-144
+0:20 # 328644db
+0:26 idol=1,hp23
+0:27 action=strike-up idol=1,hp22
+0:28 idol=1,hp21
+0:30 > shot0=-
+0:30 # 6b913fd7
+0:31 !sound:2
+0:35 !sound:10
+0:36 action=idle
+0:40 > shot0=1:102,142,208,-112
+0:40 # 51aedfa1
+0:48 idol=1,hp20
+0:49 action=strike-up idol=1,hp19
+0:50 idol=1,hp18
+0:50 > shot0=1:232,27,208,-272
+0:50 # d7c87bd6
+0:53 !sound:2
+0:57 !sound:10
+0:58 action=idle
+0:60 > shot0=1:76,153,208,-80
+0:60 # 647e6a1c
+0:65 idol=2,hp18
+0:70 idol=2,hp17
+0:70 > shot0=1:206,58,208,-240
+0:70 # a2a8c395
+0:71 action=strike-up idol=2,hp16
+0:72 idol=2,hp15
+0:79 !sound:10
+0:80 action=idle
+0:80 > loot=2 shot0=1:50,160,208,-48
+0:80 # 8278c3f7
+0:90 > loot=3 shot0=1:180,85,208,-208
+0:90 # b9c247d0
+0:92 idol=2,hp14
+0:93 action=strike-up idol=2,hp13
+0:94 idol=2,hp12
+0:97 action=hurt energy=2 hurt=1 !sound:2 !sound:1
+0:98 action=idle
+0:100 energy=3
+0:100 > loot=8 shot0=-
+0:100 # e291834e
+0:106 idol=3,hp12
+0:110 > 
+0:110 # f3bc05d9
+0:111 action=hurt energy=2 !sound:1
+0:112 action=idle
+0:120 > loot=13
+0:120 # eaea3f2f
+0:130 > 
+0:130 # ed87ce0c
+0:137 action=strike-up food=1 !sound:8
+0:140 > loot=12
+0:140 # 62239427
+0:145 !sound:10
+0:146 action=idle
+0:150 > loot=11 shot0=1:102,142,208,-112
+0:150 # 4697cdd3
+0:151 food=2 !sound:8
+0:154 hurt=0
+0:158 idol=3,hp11
+0:159 action=strike-up idol=3,hp10
+0:160 idol=3,hp9
+0:160 > loot=10 shot0=1:232,27,208,-272
+0:160 # d8fd1c74
+0:163 !sound:2
+0:167 !sound:10
+0:168 action=idle
+0:170 > shot0=1:76,153,208,-80
+0:170 # 32e797eb
+0:172 idol=4,hp9
+0:180 idol=4,hp8
+0:180 > shot0=1:206,58,208,-240
+0:180 # 5238d70d
+0:181 action=strike-up idol=4,hp7
+0:182 idol=4,hp6
+0:185 !sound:2
+0:189 !sound:10
+0:190 action=idle
+0:190 > shot0=1:50,160,208,-48
+0:190 # 6407b446
+0:197 idol=5,hp6
+0:200 energy=3
+0:200 > shot0=1:180,85,208,-208
+0:200 # 26b39872
+0:202 idol=5,hp5
+0:203 action=strike-up idol=5,hp4
+0:204 idol=5,hp3
+0:210 > loot=12 shot0=-
+0:210 # fc635c04
+0:211 !sound:10
+0:212 action=idle
+0:220 > loot=13 shot0=1:154,108,208,-176
+0:220 # 20fd8634
+0:224 idol=5,hp2
+0:225 action=strike-up idol=5,hp1
+0:226 idol=5,hp0
+0:230 > loot=17 shot0=-
+0:230 # e0258767
+0:233 !sound:10
+0:234 action=idle
+0:240 > shot0=1:128,127,208,-144
+0:240 # ee8be9b4
+0:242 action=hurt energy=2 food=0 hurt=1 !sound:1
+0:243 action=idle
+0:250 > loot=24 shot0=-
+0:250 # 0f2d07c3
+0:260 > 
+0:260 # 24a94622
+0:269 action=strike-up
+0:270 > 
+0:270 # 2cf1d766
+0:277 !sound:10
+0:278 action=idle
+0:280 > loot=23 shot0=1:76,153,208,-80
+0:280 # e5eae09d
+0:283 food=1 !sound:8
+0:285 food=3 hurt=0 !sound:8 !sound:8
+0:290 > loot=20 shot0=1:206,58,208,-240
+0:290 # 1669f4bf
+0:291 action=strike-up
+0:299 !sound:10
+0:300 action=idle energy=3
+0:300 > loot=15 shot0=1:50,160,208,-48
+0:300 # 71a4647f
+0:302 food=0 idol=- !warp !leave:14
+1:- !enter:14
+1:0 action=idle air=1 bonus-lives=0 checkpoint=49,48 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=26,0 transformed=0 weapon=3 !music:14
+1:0 > hero=49,48,0,16,R platform15=112,80 view=0,0
+1:0 # 869a91ba
+1:5 action=strike-up
+1:6 air=0
+1:10 > hero=49,64,0,0,R
+1:10 # f39726af
+1:13 !sound:10
+1:14 action=idle
+1:20 > shot0=1:153,15,208,-144
+1:20 # b9a2d86d
+1:27 action=strike-up
+1:30 > shot0=-
+1:30 # 57c6c19f
+1:35 !sound:10
+1:36 action=idle
+1:40 > shot0=1:127,30,208,-112
+1:40 # f30e0413
+1:49 action=strike-up
+1:50 > shot0=-
+1:50 # e2f8b6a1
+1:57 !sound:10
+1:58 action=idle
+1:60 > shot0=1:101,41,208,-80
+1:60 # 4d9889cf
+1:70 > shot0=-
+1:70 # 78db6f25
+1:71 action=strike-up
+1:79 !sound:10
+1:80 action=idle
+1:80 > shot0=1:75,48,208,-48
+1:80 # 97fc2a26
+1:90 > shot0=-
+1:90 # 4f23f8fa
+1:93 action=strike-up
+1:100 > 
+1:100 # 259d35d5
+1:101 !sound:10
+1:102 action=idle
+1:110 > shot0=1:179,-4,208,-176
+1:110 # b273acae
+1:115 action=strike-up
+1:116 # 064116dc
+end
+
+case l9_low_jumpstrike_w3
+about level 9 low, jumpstrike, weapon 3
+level 9 expert
+clock 281
+ticks 420 levels 2
+set 0 lives=9 weapon=3 level9_boss_energy=3
+set 100 energy=3
+set 200 energy=3
+set 300 energy=3
+keys 5 9 up right
+keys 35 39 up right
+keys 65 69 up right
+keys 95 99 up right
+keys 125 129 up right
+keys 155 159 up right
+keys 185 189 up right
+keys 215 219 up right
+keys 245 249 up right
+keys 275 279 up right
+keys 305 309 up right
+keys 335 339 up right
+keys 365 369 up right
+keys 395 399 up right
+keys 12 13 fire
+keys 42 43 fire
+keys 72 73 fire
+keys 102 103 fire
+keys 132 133 fire
+keys 162 163 fire
+keys 192 193 fire
+keys 222 223 fire
+keys 252 253 fire
+keys 282 283 fire
+keys 312 313 fire
+keys 342 343 fire
+keys 372 373 fire
+keys 402 403 fire
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=24,176 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 idol=1,hp24 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3 !music:2 !music:13
+0:0 > hero=24,176,0,0,R view=0,16
+0:0 # 5c3b4f30
+0:5 action=jump air=1
+0:10 item69=- !sound:8
+0:10 > hero=41,133,64,-85,R
+0:10 # 1e5342cc
+0:12 action=strike
+0:18 !sound:10
+0:20 > hero=48,112,0,43,R shot0=1:99,108,208,-64
+0:20 # 90ee1523
+0:28 idol=1,hp23
+0:29 idol=1,hp22
+0:30 air=0 idol=1,hp21
+0:30 > hero=48,176,0,0,R shot0=1:229,23,208,-224
+0:30 # 72f82d88
+0:31 action=idle
+0:33 !sound:2
+0:36 action=jump air=1
+0:40 > hero=61,141,60,-91,R shot0=-
+0:40 # a777e8f5
+0:42 action=strike
+0:48 !sound:10
+0:50 > hero=67,120,0,37,R shot0=1:118,116,208,-64
+0:50 # 49437498
+0:57 idol=1,hp20
+0:58 idol=1,hp19
+0:59 idol=1,hp18
+0:60 air=0
+0:60 > hero=67,176,0,0,R shot0=1:248,31,208,-224
+0:60 # 14dbbeed
+0:61 action=idle
+0:62 !sound:2
+0:66 action=jump air=1
+0:70 > hero=80,141,60,-91,R shot0=-
+0:70 # da7c78f7
+0:72 action=strike
+0:74 idol=2,hp18
+0:78 !sound:10
+0:80 > hero=86,120,0,37,R shot0=1:137,116,208,-64
+0:80 # c49423dd
+0:87 idol=2,hp17
+0:88 idol=2,hp16
+0:90 air=0
+0:90 > hero=86,176,0,0,R shot0=1:267,31,208,-224
+0:90 # 9badca0f
+0:91 action=idle !sound:2
+0:96 action=jump air=1
+0:100 idol=3,hp16
+0:100 > hero=99,141,60,-91,R shot0=-
+0:100 # 1f7d663d
+0:102 action=strike
+0:108 !sound:10
+0:110 > hero=105,120,0,37,R shot0=1:156,116,208,-64
+0:110 # 21026a30
+0:117 idol=3,hp15
+0:120 air=0
+0:120 > hero=105,176,0,0,R loot=1 shot0=1:286,31,208,-224
+0:120 # 4e0bb8c5
+0:121 action=idle
+0:126 action=jump air=1
+0:129 action=hurt energy=2 hurt=1 !sound:1
+0:130 action=none
+0:130 > hero=118,141,60,-91,R loot=7 shot0=-
+0:130 # 8dc87010
+0:135 action=idle
+0:140 > hero=124,126,0,69,R loot=8
+0:140 # 5c60dff4
+0:142 action=hurt energy=1 !sound:1
+0:143 action=idle
+0:148 air=0
+0:150 > hero=124,176,0,0,R loot=15
+0:150 # 09cb69a7
+0:160 > loot=16
+0:160 # bc7aead8
+0:170 > loot=17
+0:170 # 001f72fe
+0:180 > loot=18
+0:180 # 7d88ebb6
+0:184 action=hurt energy=0 !sound:1
+0:185 action=idle
+0:190 > loot=24
+0:190 # 9e6364d4
+0:193 idol=4,hp15
+0:196 lives=8
+0:197 energy=3 hurt=0 idol=5,hp15 item69=E0 !respawn !sound:7 !frames:bounce=60
+0:198 idol=1,hp24
+0:200 > hero=24,176,0,0,R loot=-
+0:200 # 587c7884
+0:210 > 
+0:210 # 3e3a2e59
+0:215 action=jump air=1
+0:220 item69=- !sound:8
+0:220 > hero=41,133,64,-85,R
+0:220 # f838717e
+0:222 action=strike
+0:228 !sound:10
+0:230 > hero=48,112,0,43,R shot0=1:99,108,208,-64
+0:230 # 35df2a46
+0:238 idol=1,hp23
+0:239 idol=1,hp22
+0:240 air=0 idol=1,hp21
+0:240 > hero=48,176,0,0,R shot0=1:229,23,208,-224
+0:240 # d8c72c77
+0:241 action=idle
+0:243 !sound:2
+0:246 action=jump air=1
+0:250 > hero=61,141,60,-91,R shot0=-
+0:250 # cb44a283
+0:252 action=strike
+0:258 !sound:10
+0:260 > hero=67,120,0,37,R shot0=1:118,116,208,-64
+0:260 # f173f848
+0:267 idol=1,hp20
+0:268 idol=1,hp19
+0:269 idol=1,hp18
+0:270 air=0
+0:270 > hero=67,176,0,0,R shot0=1:248,31,208,-224
+0:270 # 42ceb611
+0:271 action=idle
+0:272 !sound:2
+0:276 action=jump air=1
+0:280 > hero=80,141,60,-91,R shot0=-
+0:280 # 6d247083
+0:282 action=strike
+0:284 idol=2,hp18
+0:288 !sound:10
+0:290 > hero=86,120,0,37,R shot0=1:137,116,208,-64
+0:290 # ea422429
+0:297 idol=2,hp17
+0:298 idol=2,hp16
+0:300 air=0
+0:300 > hero=86,176,0,0,R shot0=1:267,31,208,-224
+0:300 # 61b5909b
+0:301 action=idle !sound:2
+0:306 action=jump air=1
+0:310 idol=3,hp16
+0:310 > hero=99,141,60,-91,R shot0=-
+0:310 # b5119175
+0:312 action=strike
+0:318 !sound:10
+0:320 > hero=105,120,0,37,R shot0=1:156,116,208,-64
+0:320 # 52665c8e
+0:327 idol=3,hp15
+0:330 air=0
+0:330 > hero=105,176,0,0,R loot=1 shot0=1:286,31,208,-224
+0:330 # 96c7bdf1
+0:331 action=idle
+0:336 action=jump air=1
+0:339 action=hurt energy=2 hurt=1 !sound:1
+0:340 action=none
+0:340 > hero=118,141,60,-91,R loot=7 shot0=-
+0:340 # 88c21955
+0:345 action=idle
+0:350 > hero=124,126,0,69,R loot=8
+0:350 # 3253cceb
+0:358 air=0
+0:360 > hero=124,176,0,0,R loot=10
+0:360 # cc59a8f6
+0:365 action=jump air=1
+0:370 > hero=141,133,64,-85,R loot=11
+0:370 # c083559f
+0:372 action=strike
+0:376 food=1 !sound:8
+0:378 !sound:10
+0:380 > hero=148,112,0,43,R shot0=1:199,108,208,-64
+0:380 # 010c1576
+0:382 hurt=0
+0:390 action=hurt air=0 energy=1 food=0 hurt=1 !sound:1
+0:390 > hero=148,176,0,0,R loot=18 shot0=1:329,23,208,-224
+0:390 # 7de6eb1b
+0:391 action=idle
+0:400 > shot0=-
+0:400 # 2de072c3
+0:403 idol=4,hp15
+0:410 > loot=17
+0:410 # 7705dfb8
+0:419 # fd1eed15
+end
+
+case l9_low_strike_w3
+about level 9 low, strike, weapon 3
+level 9 expert
+clock 281
+ticks 420 levels 2
+set 0 lives=9 weapon=3 level9_boss_energy=3
+set 100 energy=3
+set 200 energy=3
+set 300 energy=3
+keys 5 6 fire right
+keys 14 15 fire right
+keys 23 24 fire right
+keys 32 33 fire right
+keys 41 42 fire right
+keys 50 51 fire right
+keys 59 60 fire right
+keys 68 69 fire right
+keys 77 78 fire right
+keys 86 87 fire right
+keys 95 96 fire right
+keys 104 105 fire right
+keys 113 114 fire right
+keys 122 123 fire right
+keys 131 132 fire right
+keys 140 141 fire right
+keys 149 150 fire right
+keys 158 159 fire right
+keys 167 168 fire right
+keys 176 177 fire right
+keys 185 186 fire right
+keys 194 195 fire right
+keys 203 204 fire right
+keys 212 213 fire right
+keys 221 222 fire right
+keys 230 231 fire right
+keys 239 240 fire right
+keys 248 249 fire right
+keys 257 258 fire right
+keys 266 267 fire right
+keys 275 276 fire right
+keys 284 285 fire right
+keys 293 294 fire right
+keys 302 303 fire right
+keys 311 312 fire right
+keys 320 321 fire right
+keys 329 330 fire right
+keys 338 339 fire right
+keys 347 348 fire right
+keys 356 357 fire right
+keys 365 366 fire right
+keys 374 375 fire right
+keys 383 384 fire right
+keys 392 393 fire right
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=24,176 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 idol=1,hp24 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3 !music:2 !music:13
+0:0 > hero=24,176,0,0,R view=0,16
+0:0 # 5c3b4f30
+0:5 action=strike
+0:10 > 
+0:10 # 2911d8c3
+0:11 air=1 !sound:10
+0:13 action=idle
+0:15 air=0
+0:20 > shot0=1:166,123,208,-176
+0:20 # 44ced5f5
+0:23 action=strike
+0:25 idol=1,hp23
+0:26 idol=1,hp22
+0:29 air=1 !sound:2 !sound:10
+0:30 > hero=24,173,0,0,R shot0=1:62,175,208,-48
+0:30 # 24e907c5
+0:31 action=idle
+0:33 air=0
+0:40 > hero=24,176,0,0,R shot0=1:192,100,208,-208
+0:40 # e1505e25
+0:41 action=strike
+0:43 idol=1,hp21
+0:44 idol=1,hp20
+0:47 air=1 !sound:2 !sound:10
+0:49 action=idle
+0:50 > hero=24,174,16,32,R shot0=1:88,168,208,-80
+0:50 # f4ae96f7
+0:51 air=0
+0:59 action=strike idol=2,hp20
+0:60 > hero=24,176,0,0,R shot0=1:218,73,208,-240
+0:60 # 5f1a7a8c
+0:61 idol=2,hp19
+0:62 idol=2,hp18
+0:65 air=1 !sound:2 !sound:10
+0:67 action=idle
+0:69 air=0
+0:70 > shot0=1:114,157,208,-112
+0:70 # cb7dea16
+0:74 idol=3,hp18
+0:77 action=strike
+0:79 idol=3,hp17
+0:80 idol=3,hp16
+0:80 > shot0=1:244,42,208,-272
+0:80 # d14ef650
+0:83 air=1 !sound:2 !sound:10
+0:85 action=idle
+0:87 air=0
+0:90 > shot0=1:140,142,208,-144
+0:90 # 13dfe75f
+0:95 action=strike
+0:97 idol=3,hp15
+0:98 idol=3,hp14
+0:100 > shot0=1:270,7,208,-304
+0:100 # 992bec1b
+0:101 air=1 !sound:2 !sound:10
+0:103 action=idle
+0:105 air=0
+0:110 idol=4,hp14
+0:110 > shot0=1:166,123,208,-176
+0:110 # a06c07a2
+0:113 action=strike
+0:115 idol=4,hp13
+0:116 idol=4,hp12
+0:119 air=1 !sound:2 !sound:10
+0:120 > hero=24,173,0,0,R shot0=1:62,175,208,-48
+0:120 # cf7ef46a
+0:121 action=idle
+0:123 air=0
+0:130 > hero=24,176,0,0,R shot0=1:192,100,208,-208
+0:130 # 9c520421
+0:131 action=strike idol=5,hp12
+0:133 idol=5,hp11
+0:134 idol=5,hp10
+0:137 air=1 !sound:2 !sound:10
+0:139 action=idle
+0:140 > hero=24,174,16,32,R shot0=1:88,168,208,-80
+0:140 # 923f95c9
+0:141 air=0
+0:149 action=strike idol=6,hp10
+0:150 > hero=24,176,0,0,R shot0=1:218,73,208,-240
+0:150 # 035ed282
+0:151 idol=6,hp9
+0:152 idol=6,hp8
+0:155 air=1 !sound:2 !sound:10
+0:157 action=idle
+0:159 air=0
+0:160 > shot0=1:114,157,208,-112
+0:160 # 68c31c20
+0:164 idol=1,hp8
+0:167 action=strike
+0:169 idol=1,hp7
+0:170 idol=1,hp6
+0:170 > shot0=1:244,42,208,-272
+0:170 # 406bee06
+0:173 air=1 !sound:2 !sound:10
+0:175 action=idle
+0:177 air=0
+0:180 > shot0=1:140,142,208,-144
+0:180 # 91ab0d4f
+0:185 action=strike
+0:187 idol=1,hp5
+0:188 idol=1,hp4
+0:190 > shot0=1:270,7,208,-304
+0:190 # fc9f004f
+0:191 air=1 !sound:2 !sound:10
+0:193 action=idle
+0:195 air=0
+0:200 > shot0=1:166,123,208,-176
+0:200 # 9543d815
+0:203 action=strike
+0:205 idol=1,hp3
+0:206 idol=1,hp2
+0:209 air=1 !sound:2 !sound:10
+0:210 > hero=24,173,0,0,R shot0=1:62,175,208,-48
+0:210 # 50bc2c75
+0:211 action=idle
+0:213 air=0
+0:218 idol=2,hp2
+0:220 > hero=24,176,0,0,R shot0=1:192,100,208,-208
+0:220 # e72f0334
+0:221 action=strike
+0:223 idol=2,hp1
+0:224 idol=2,hp0
+0:227 air=1 !sound:10
+0:229 action=idle
+0:230 > hero=24,174,16,32,R loot=4 shot0=1:88,168,208,-80
+0:230 # 87727ab0
+0:231 air=0
+0:239 action=strike
+0:240 > hero=24,176,0,0,R shot0=1:218,73,208,-240
+0:240 # 62ce0b79
+0:245 air=1 !sound:10
+0:247 action=idle
+0:249 air=0
+0:250 > shot0=1:114,157,208,-112
+0:250 # e7642a7b
+0:257 action=strike
+0:260 > shot0=1:244,42,208,-272
+0:260 # 3a80b8e5
+0:263 air=1 !sound:10
+0:265 action=idle
+0:267 air=0
+0:270 > shot0=1:140,142,208,-144
+0:270 # 9b6a4aad
+0:275 action=strike
+0:280 > shot0=1:270,7,208,-304
+0:280 # c3203393
+0:281 air=1 !sound:10
+0:283 action=idle
+0:285 air=0
+0:290 > shot0=1:166,123,208,-176
+0:290 # 80c053d4
+0:293 action=strike
+0:299 air=1 !sound:10
+0:300 action=idle air=0 idol=- !warp !leave:14
+0:300 > loot=- shot0=-
+0:300 # 7224fa7a
+1:- !enter:14
+1:0 action=idle air=1 bonus-lives=0 checkpoint=49,48 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=26,0 transformed=0 weapon=3 !music:14
+1:0 > hero=49,48,0,16,R platform15=112,80 view=0,0
+1:0 # f1665765
+1:5 action=strike
+1:6 air=0
+1:10 > hero=49,64,0,0,R
+1:10 # 7cea361c
+1:11 air=1 !sound:10
+1:13 action=idle
+1:15 air=0
+1:20 > shot0=1:191,11,208,-176
+1:20 # 34e10903
+1:23 action=strike
+1:29 air=1 !sound:10
+1:30 > hero=49,61,0,0,R shot0=1:87,63,208,-48
+1:30 # 0d5fbe64
+1:31 action=idle
+1:33 air=0
+1:40 > hero=49,64,0,0,R shot0=-
+1:40 # 1d2fd4ec
+1:41 action=strike
+1:47 air=1 !sound:10
+1:49 action=idle
+1:50 > hero=49,62,16,32,R shot0=1:113,56,208,-80
+1:50 # f4ce0a54
+1:51 air=0
+1:59 action=strike
+1:60 > hero=49,64,0,0,R shot0=-
+1:60 # ddb69b40
+1:65 air=1 !sound:10
+1:67 action=idle
+1:69 air=0
+1:70 > shot0=1:139,45,208,-112
+1:70 # 3f6cec76
+1:77 action=strike
+1:80 > shot0=-
+1:80 # 9e5f34f8
+1:83 air=1 !sound:10
+1:85 action=idle
+1:87 air=0
+1:90 > shot0=1:165,30,208,-144
+1:90 # 8e64b132
+1:95 action=strike
+1:100 > shot0=-
+1:100 # 0017ba2c
+1:101 air=1 !sound:10
+1:103 action=idle
+1:105 air=0
+1:110 > shot0=1:191,11,208,-176
+1:110 # c93c1a41
+1:113 action=strike
+1:118 # 71f44cbb
+end
+
+case l9_low_up_w3
+about level 9 low, up, weapon 3
+level 9 expert
+clock 281
+ticks 420 levels 2
+set 0 lives=9 weapon=3 level9_boss_energy=3
+set 100 energy=3
+set 200 energy=3
+set 300 energy=3
+keys 5 6 fire up
+keys 16 17 fire up
+keys 27 28 fire up
+keys 38 39 fire up
+keys 49 50 fire up
+keys 60 61 fire up
+keys 71 72 fire up
+keys 82 83 fire up
+keys 93 94 fire up
+keys 104 105 fire up
+keys 115 116 fire up
+keys 126 127 fire up
+keys 137 138 fire up
+keys 148 149 fire up
+keys 159 160 fire up
+keys 170 171 fire up
+keys 181 182 fire up
+keys 192 193 fire up
+keys 203 204 fire up
+keys 214 215 fire up
+keys 225 226 fire up
+keys 236 237 fire up
+keys 247 248 fire up
+keys 258 259 fire up
+keys 269 270 fire up
+keys 280 281 fire up
+keys 291 292 fire up
+keys 302 303 fire up
+keys 313 314 fire up
+keys 324 325 fire up
+keys 335 336 fire up
+keys 346 347 fire up
+keys 357 358 fire up
+keys 368 369 fire up
+keys 379 380 fire up
+keys 390 391 fire up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=24,176 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 idol=1,hp24 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3 !music:2 !music:13
+0:0 > hero=24,176,0,0,R view=0,16
+0:0 # 5c3b4f30
+0:5 action=strike-up
+0:10 > 
+0:10 # f88eabbd
+0:13 !sound:10
+0:14 action=idle
+0:20 > shot0=1:128,127,208,-144
+0:20 # 328644db
+0:26 idol=1,hp23
+0:27 action=strike-up idol=1,hp22
+0:28 idol=1,hp21
+0:30 > shot0=-
+0:30 # 6b913fd7
+0:31 !sound:2
+0:35 !sound:10
+0:36 action=idle
+0:40 > shot0=1:102,142,208,-112
+0:40 # 51aedfa1
+0:48 idol=1,hp20
+0:49 action=strike-up idol=1,hp19
+0:50 idol=1,hp18
+0:50 > shot0=1:232,27,208,-272
+0:50 # d7c87bd6
+0:53 !sound:2
+0:57 !sound:10
+0:58 action=idle
+0:60 > shot0=1:76,153,208,-80
+0:60 # 647e6a1c
+0:65 idol=2,hp18
+0:70 idol=2,hp17
+0:70 > shot0=1:206,58,208,-240
+0:70 # a2a8c395
+0:71 action=strike-up idol=2,hp16
+0:72 idol=2,hp15
+0:79 !sound:10
+0:80 action=idle
+0:80 > loot=2 shot0=1:50,160,208,-48
+0:80 # 8278c3f7
+0:90 > loot=3 shot0=1:180,85,208,-208
+0:90 # b9c247d0
+0:92 idol=2,hp14
+0:93 action=strike-up idol=2,hp13
+0:94 idol=2,hp12
+0:97 action=hurt energy=2 hurt=1 !sound:2 !sound:1
+0:98 action=idle
+0:100 energy=3
+0:100 > loot=8 shot0=-
+0:100 # e291834e
+0:106 idol=3,hp12
+0:110 > 
+0:110 # f3bc05d9
+0:111 action=hurt energy=2 !sound:1
+0:112 action=idle
+0:120 > loot=13
+0:120 # eaea3f2f
+0:130 > 
+0:130 # ed87ce0c
+0:137 action=strike-up food=1 !sound:8
+0:140 > loot=12
+0:140 # 62239427
+0:145 !sound:10
+0:146 action=idle
+0:150 > loot=11 shot0=1:102,142,208,-112
+0:150 # 4697cdd3
+0:151 food=2 !sound:8
+0:154 hurt=0
+0:158 idol=3,hp11
+0:159 action=strike-up idol=3,hp10
+0:160 idol=3,hp9
+0:160 > loot=10 shot0=1:232,27,208,-272
+0:160 # d8fd1c74
+0:163 !sound:2
+0:167 !sound:10
+0:168 action=idle
+0:170 > shot0=1:76,153,208,-80
+0:170 # 32e797eb
+0:172 idol=4,hp9
+0:180 idol=4,hp8
+0:180 > shot0=1:206,58,208,-240
+0:180 # 5238d70d
+0:181 action=strike-up idol=4,hp7
+0:182 idol=4,hp6
+0:185 !sound:2
+0:189 !sound:10
+0:190 action=idle
+0:190 > shot0=1:50,160,208,-48
+0:190 # 6407b446
+0:197 idol=5,hp6
+0:200 energy=3
+0:200 > shot0=1:180,85,208,-208
+0:200 # 26b39872
+0:202 idol=5,hp5
+0:203 action=strike-up idol=5,hp4
+0:204 idol=5,hp3
+0:210 > loot=12 shot0=-
+0:210 # fc635c04
+0:211 !sound:10
+0:212 action=idle
+0:220 > loot=13 shot0=1:154,108,208,-176
+0:220 # 20fd8634
+0:224 idol=5,hp2
+0:225 action=strike-up idol=5,hp1
+0:226 idol=5,hp0
+0:230 > loot=17 shot0=-
+0:230 # e0258767
+0:233 !sound:10
+0:234 action=idle
+0:240 > shot0=1:128,127,208,-144
+0:240 # ee8be9b4
+0:242 action=hurt energy=2 food=0 hurt=1 !sound:1
+0:243 action=idle
+0:250 > loot=24 shot0=-
+0:250 # 0f2d07c3
+0:260 > 
+0:260 # 24a94622
+0:269 action=strike-up
+0:270 > 
+0:270 # 2cf1d766
+0:277 !sound:10
+0:278 action=idle
+0:280 > loot=23 shot0=1:76,153,208,-80
+0:280 # e5eae09d
+0:283 food=1 !sound:8
+0:285 food=3 hurt=0 !sound:8 !sound:8
+0:290 > loot=20 shot0=1:206,58,208,-240
+0:290 # 1669f4bf
+0:291 action=strike-up
+0:299 !sound:10
+0:300 action=idle energy=3
+0:300 > loot=15 shot0=1:50,160,208,-48
+0:300 # 71a4647f
+0:302 food=0 idol=- !warp !leave:14
+1:- !enter:14
+1:0 action=idle air=1 bonus-lives=0 checkpoint=49,48 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=26,0 transformed=0 weapon=3 !music:14
+1:0 > hero=49,48,0,16,R platform15=112,80 view=0,0
+1:0 # 869a91ba
+1:5 action=strike-up
+1:6 air=0
+1:10 > hero=49,64,0,0,R
+1:10 # f39726af
+1:13 !sound:10
+1:14 action=idle
+1:20 > shot0=1:153,15,208,-144
+1:20 # b9a2d86d
+1:27 action=strike-up
+1:30 > shot0=-
+1:30 # 57c6c19f
+1:35 !sound:10
+1:36 action=idle
+1:40 > shot0=1:127,30,208,-112
+1:40 # f30e0413
+1:49 action=strike-up
+1:50 > shot0=-
+1:50 # e2f8b6a1
+1:57 !sound:10
+1:58 action=idle
+1:60 > shot0=1:101,41,208,-80
+1:60 # 4d9889cf
+1:70 > shot0=-
+1:70 # 78db6f25
+1:71 action=strike-up
+1:79 !sound:10
+1:80 action=idle
+1:80 > shot0=1:75,48,208,-48
+1:80 # 97fc2a26
+1:90 > shot0=-
+1:90 # 4f23f8fa
+1:93 action=strike-up
+1:100 > 
+1:100 # 259d35d5
+1:101 !sound:10
+1:102 action=idle
+1:110 > shot0=1:179,-4,208,-176
+1:110 # b273acae
+1:115 action=strike-up
+1:116 # 064116dc
+end

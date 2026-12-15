@@ -1,0 +1,948 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case ctl_ground_00_00
+about nothing then nothing on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=idle
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=334,672,L hero=214,672,0,0,R
+0:40 # 0601f23f
+0:41 foe10=2,hp20
+0:50 > 
+0:50 # 21def4bd
+0:60 > foe10@=331,672,L
+0:60 # b82db879
+0:70 > foe10@=321,672,L
+0:70 # 3bedc0a1
+0:80 > foe10@=311,672,L
+0:80 # 2debdc39
+0:90 > foe10@=301,672,L
+0:90 # d992ec21
+0:100 > foe10@=291,672,L
+0:100 # f53d0512
+0:109 # 2388a583
+end
+
+case ctl_ground_01_18
+about left then left down on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 left
+keys 60 85 left down
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=332,672,L hero=209,672,-32,0,L
+0:40 # 0f8a5528
+0:41 foe10=2,hp20
+0:50 > hero=162,672,-80,0,L
+0:50 # ead597ff
+0:60 action=idle
+0:60 > foe10@=329,672,L hero=112,672,-68,0,L
+0:60 # 1fa7238c
+0:64 action=none
+0:70 > foe10@=319,672,L hero=89,672,-32,0,L
+0:70 # 7ccad811
+0:80 > foe10@=309,672,L hero=69,672,-32,0,L
+0:80 # 3522170f
+0:86 action=idle
+0:90 > foe10@=299,672,L hero=56,672,0,0,L
+0:90 # 73386fa3
+0:100 > foe10@=289,672,L
+0:100 # b9790b67
+0:109 # d58fe1a1
+end
+
+case ctl_ground_03_17
+about up then look fire on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 up
+keys 60 85 look fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=jump air=1
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=335,672,L hero=219,623,44,-76,R
+0:40 # f7080066
+0:41 foe10=2,hp20
+0:50 > hero=230,633,0,115,R
+0:50 # 78fe9d2c
+0:55 air=0
+0:56 action=idle
+0:60 action=strike
+0:60 > foe10@=332,672,L hero=230,672,0,0,R
+0:60 # 6132f615
+0:66 air=1 !sound:5
+0:70 air=0
+0:70 > foe10@=322,672,L
+0:70 # 5b156332
+0:74 air=1 !sound:5
+0:78 air=0
+0:80 > foe10@=312,672,L
+0:80 # 440bd474
+0:82 air=1 !sound:5
+0:86 air=0
+0:90 air=1 !sound:5
+0:90 > foe10@=302,672,L hero=230,670,0,-16,R
+0:90 # 60b3e0eb
+0:92 action=idle
+0:94 air=0
+0:100 > foe10@=292,672,L hero=230,672,0,0,R
+0:100 # a1e1ab56
+0:109 # 707fe687
+end
+
+case ctl_ground_05_16
+about fire then right down fire on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 fire
+keys 60 85 right down fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=strike
+0:39 foe10=0,hp20
+0:40 air=1 foe10=1,hp20 !sound:5
+0:40 > foe10@=334,672,L hero=214,670,0,-16,R
+0:40 # 4e5de3b7
+0:41 foe10=2,hp20
+0:44 air=0
+0:48 air=1 !sound:5
+0:50 > hero=214,669,0,16,R
+0:50 # d7360c2f
+0:52 air=0
+0:56 air=1 !sound:5
+0:60 action=strike-low air=0
+0:60 > foe10@=331,672,L hero=214,672,0,0,R
+0:60 # e5b866da
+0:68 air=1 !sound:5
+0:70 > foe10@=321,672,L hero=214,666,24,0,R
+0:70 # a407560b
+0:74 air=0
+0:78 air=1 !sound:5
+0:80 > foe10@=311,672,L hero=217,666,24,0,R
+0:80 # ee8b0f36
+0:84 air=0
+0:88 air=1 !sound:5
+0:90 > foe10@=301,672,L hero=220,666,0,0,R
+0:90 # fcbe0ba2
+0:91 action=idle
+0:94 air=0
+0:100 > foe10@=291,672,L hero=220,672,0,0,R
+0:100 # 18574b8f
+0:109 # b437eea0
+end
+
+case ctl_ground_07_15
+about right up then right up fire on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right up
+keys 60 85 right up fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=jump air=1
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=342,672,L hero=230,623,80,-76,R
+0:40 # 71d8bf8e
+0:41 foe10=2,hp20
+0:50 > hero=270,633,80,115,R view=48,528
+0:50 # 6bcb7bc7
+0:55 air=0
+0:56 action=idle
+0:60 action=strike-up
+0:60 > foe10@=339,672,L hero=298,672,8,0,R view=208,528
+0:60 # 16cd8453
+0:67 foe10=dying,hp251 score=20 !sound:2
+0:68 !sound:5
+0:69 action=idle
+0:70 action=strike-up
+0:70 > foe10@=357,626,R hero=298,672,0,0,R
+0:70 # 45c2a902
+0:78 !sound:5
+0:79 action=idle foe11=0,hp20
+0:80 action=strike-up foe11=1,hp20
+0:80 > foe10@=417,576,R foe11@=398,672,L
+0:80 # 94c099ac
+0:81 foe11=2,hp20
+0:88 !sound:5
+0:89 action=idle
+0:90 > foe10@=477,621,R
+0:90 # d9bdc08f
+0:100 > foe10@=537,751,R foe11@=392,672,L
+0:100 # 6e1c212f
+0:101 foe10=-
+0:109 # 84fe8c90
+end
+
+case ctl_ground_09_14
+about right fire then up down on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right fire
+keys 60 85 up down
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=strike
+0:39 foe10=0,hp20
+0:40 air=1 foe10=1,hp20 !sound:5
+0:40 > foe10@=334,672,L hero=214,670,16,-16,R
+0:40 # a4eaa314
+0:41 foe10=2,hp20
+0:44 air=0
+0:48 air=1 !sound:5
+0:50 > hero=215,669,24,16,R
+0:50 # 706e435e
+0:52 air=0
+0:56 air=1 !sound:5
+0:60 air=0
+0:60 > foe10@=331,672,L hero=217,672,16,0,R
+0:60 # a051559c
+0:64 air=1 !sound:5
+0:66 action=idle
+0:68 air=0
+0:70 > foe10@=321,672,L hero=217,672,0,0,R
+0:70 # 1ab6b3bb
+0:80 > foe10@=311,672,L
+0:80 # 1b2a20d0
+0:90 > foe10@=301,672,L
+0:90 # 87ebceb7
+0:100 > foe10@=291,672,L
+0:100 # 7a4788e8
+0:109 # bbce10fe
+end
+
+case ctl_ground_11_13
+about up fire then left right on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 up fire
+keys 60 85 left right
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=strike-up
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=334,672,L hero=214,672,0,0,R
+0:40 # 8e4fccab
+0:41 foe10=2,hp20
+0:42 !sound:5
+0:43 action=idle
+0:44 action=strike-up
+0:50 > 
+0:50 # 2830e11c
+0:52 !sound:5
+0:53 action=idle
+0:54 action=strike-up
+0:60 > foe10@=331,672,L
+0:60 # 1d2da1b4
+0:62 !sound:5
+0:63 action=idle
+0:70 > foe10@=321,672,L view=128,528
+0:70 # cadb06de
+0:80 > foe10@=311,672,L view=176,528
+0:80 # c5c73c01
+0:90 > foe10@=301,672,L
+0:90 # d8f07ad1
+0:100 > foe10@=291,672,L
+0:100 # ccffc6b2
+0:109 # 63c121a9
+end
+
+case ctl_ground_13_12
+about left right then down fire on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 left right
+keys 60 85 down fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=idle
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=334,672,L hero=214,672,0,0,R view=16,528
+0:40 # 9a0ef2be
+0:41 foe10=2,hp20
+0:50 > view=176,528
+0:50 # c84894f2
+0:60 action=strike-low
+0:60 > foe10@=331,672,L
+0:60 # 98279366
+0:68 air=1 !sound:5
+0:70 > foe10@=321,672,L hero=214,666,0,0,R
+0:70 # bd04225a
+0:74 air=0
+0:78 air=1 !sound:5
+0:80 > foe10@=311,672,L
+0:80 # 25557470
+0:84 air=0
+0:88 air=1 !sound:5
+0:90 > foe10@=301,672,L
+0:90 # 9483a6a4
+0:91 action=idle
+0:94 air=0
+0:100 > foe10@=291,672,L hero=214,672,0,0,R
+0:100 # a672b571
+0:109 # 63c121a9
+end
+
+case ctl_ground_15_11
+about right up fire then up fire on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right up fire
+keys 60 85 up fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=strike-up
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=334,672,L hero=214,672,0,0,R
+0:40 # 8e4fccab
+0:41 foe10=2,hp20
+0:42 !sound:5
+0:43 action=idle
+0:44 action=strike-up
+0:50 > 
+0:50 # 2830e11c
+0:52 !sound:5
+0:53 action=idle
+0:54 action=strike-up
+0:60 > foe10@=331,672,L
+0:60 # 1d2da1b4
+0:62 !sound:5
+0:63 action=idle
+0:64 action=strike-up
+0:70 > foe10@=321,672,L
+0:70 # 4d909472
+0:72 !sound:5
+0:73 action=idle
+0:74 action=strike-up
+0:80 > foe10@=311,672,L
+0:80 # e7e7d8f8
+0:82 !sound:5
+0:83 action=idle
+0:84 action=strike-up
+0:90 > foe10@=301,672,L
+0:90 # 21f1c94a
+0:92 !sound:5
+0:93 action=idle
+0:100 > foe10@=291,672,L
+0:100 # ff9224cf
+0:109 # 2388a583
+end
+
+case ctl_ground_16_02
+about right down fire then right on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right down fire
+keys 60 85 right
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=strike-low
+0:39 foe10=0,hp20
+0:40 foe10=1,hp20
+0:40 > foe10@=334,672,L hero=214,672,0,0,R
+0:40 # 1f2a4cbe
+0:41 foe10=2,hp20
+0:42 air=1 !sound:5
+0:48 air=0
+0:50 > hero=217,672,0,0,R
+0:50 # 936122e2
+0:52 air=1 !sound:5
+0:58 air=0
+0:60 > foe10@=331,672,L hero=220,672,0,0,R
+0:60 # 18cc5373
+0:62 air=1 !sound:5
+0:64 action=run
+0:68 air=0
+0:70 > foe10@=321,672,L hero=251,672,80,0,R
+0:70 # 116951ea
+0:79 foe11=0,hp20
+0:80 energy=2 foe11=1,hp20 hurt=1 !sound:9
+0:80 > foe10@=311,672,L foe11@=391,672,L hero=301,672,-320,-128,R view=144,540
+0:80 # cad42904
+0:81 action=none air=1 foe11=2,hp20
+0:84 action=idle
+0:85 action=creep
+0:86 action=hurt
+0:87 action=idle
+0:90 > foe10@=301,672,L hero=289,637,0,32,R view=208,566
+0:90 # f837262c
+0:97 air=0
+0:100 > foe10@=291,672,L foe11@=385,672,L hero=289,672,0,0,R
+0:100 # 69b5aa3d
+0:109 # 93c8041f
+end
+
+case ctl_ground_17_10
+about look fire then left fire on ground
+level 0 beginner
+clock 272
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 look fire
+keys 60 85 left fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=42,672 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0 !music:2 !music:9
+0:0 > hero=43,672,16,0,R view=0,528
+0:0 # 21f5716d
+0:10 > hero=87,672,80,0,R
+0:10 # 0076e9cf
+0:20 > hero=137,672,80,0,R
+0:20 # 7cb89c16
+0:30 > hero=187,672,80,0,R
+0:30 # 1486002c
+0:34 action=strike
+0:39 foe10=0,hp20
+0:40 air=1 foe10=1,hp20 !sound:5
+0:40 > foe10@=334,672,L hero=214,670,0,-16,R
+0:40 # 4e5de3b7
+0:41 foe10=2,hp20
+0:44 air=0
+0:48 air=1 !sound:5
+0:50 > hero=214,669,0,16,R
+0:50 # d7360c2f
+0:52 air=0
+0:56 air=1 !sound:5
+0:60 air=0
+0:60 > foe10@=331,672,L hero=214,672,0,0,L
+0:60 # 8b999357
+0:64 air=1 !sound:5
+0:68 air=0
+0:70 > foe10@=321,672,L hero=209,672,0,0,L
+0:70 # 51022669
+0:72 air=1 !sound:5
+0:76 air=0
+0:80 air=1 !sound:5
+0:80 > foe10@=311,672,L hero=204,670,-16,-16,L
+0:80 # 15e68c54
+0:84 air=0
+0:88 air=1 !sound:5
+0:90 action=idle
+0:90 > foe10@=301,672,L hero=199,669,0,16,L
+0:90 # d20a16e3
+0:92 air=0
+0:100 > foe10@=291,672,L hero=199,672,0,0,L
+0:100 # 4fd31925
+0:109 # 1bbae5b7
+end
+
+case ctl_ice_01_17
+about left then look fire on ice
+level 3 beginner
+clock 278
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 left
+keys 60 85 look fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+0:0 > foe0@=240,224,R hero=28,224,16,0,R view=0,80
+0:0 # f98a05c6
+0:10 > foe0@=240,224,L hero=72,224,80,0,R
+0:10 # 96d9b141
+0:20 > hero=122,224,80,0,R
+0:20 # 3178d0a4
+0:26 foe0=10,hp13
+0:30 foe0=11,hp13
+0:30 > foe0@=228,214,L hero=172,224,80,0,R
+0:30 # d640352f
+0:35 energy=2 foe0=12,hp13 hurt=1 !sound:9
+0:36 action=none air=1
+0:40 > foe0@=213,224,L hero=168,194,-80,-48,L view=0,112
+0:40 # 489f9867
+0:47 foe0=10,hp13
+0:50 > foe0@=204,215,L hero=118,209,-80,112,L view=0,118
+0:50 # d9c8131e
+0:51 foe0=11,hp13
+0:52 air=0
+0:56 foe0=12,hp13
+0:58 action=run
+0:60 action=strike
+0:60 > foe0@=186,224,L hero=89,224,-28,0,L
+0:60 # 0b480f04
+0:66 air=1 !sound:5
+0:68 foe0=10,hp13
+0:70 air=0
+0:70 > foe0@=180,217,L hero=87,224,0,0,L
+0:70 # 7203b05d
+0:72 foe0=11,hp13
+0:74 air=1 !sound:5
+0:77 foe0=12,hp13
+0:78 air=0 hurt=0
+0:80 > foe0@=159,224,L
+0:80 # 001b9ee8
+0:82 air=1 !sound:5
+0:86 air=0
+0:89 foe0=10,hp13
+0:90 air=1 !sound:5
+0:90 > foe0@=156,220,L hero=87,222,0,-16,L
+0:90 # b7c35c78
+0:92 action=idle
+0:93 foe0=11,hp13
+0:94 air=0
+0:98 foe0=12,hp13
+0:100 > foe0@=132,224,L hero=87,224,0,0,L
+0:100 # 64ee5393
+0:109 # 0eb15ad3
+end
+
+case ctl_ice_09_13
+about right fire then left right on ice
+level 3 beginner
+clock 278
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right fire
+keys 60 85 left right
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+0:0 > foe0@=240,224,R hero=28,224,16,0,R view=0,80
+0:0 # f98a05c6
+0:10 > foe0@=240,224,L hero=72,224,80,0,R
+0:10 # 96d9b141
+0:20 > hero=122,224,80,0,R
+0:20 # 3178d0a4
+0:26 foe0=10,hp13
+0:30 foe0=11,hp13
+0:30 > foe0@=228,214,L hero=172,224,80,0,R
+0:30 # d640352f
+0:34 action=strike
+0:35 energy=2 foe0=12,hp13 hurt=1 !sound:9
+0:36 action=none air=1
+0:39 action=idle
+0:40 action=creep
+0:40 > foe0@=213,224,L hero=182,194,20,-48,R view=0,112
+0:40 # 3c83c468
+0:41 action=hurt
+0:42 action=none
+0:47 foe0=10,hp13
+0:50 > foe0@=204,215,L hero=194,209,60,112,R view=0,118
+0:50 # 57da3c5c
+0:51 foe0=11,hp13
+0:52 air=0
+0:56 action=creep foe0=12,hp13
+0:57 action=idle
+0:58 action=strike
+0:59 score=60 foe0=- !sound:2
+0:60 > hero=204,224,0,0,R loot=6 foe0@=-
+0:60 # 8f4672db
+0:64 air=1 !sound:5
+0:66 action=idle
+0:68 air=0
+0:70 > hero=205,224,0,0,R view=16,118
+0:70 # 61c33fc7
+0:72 foe1=0,hp5
+0:73 foe2=0,hp5
+0:78 hurt=0
+0:80 > foe1@=395,225,L foe2@=400,224,L view=160,118
+0:80 # 9d23b54f
+0:90 > 
+0:90 # 87161c44
+0:100 > 
+0:100 # a011120c
+0:109 # 37560cd6
+end
+
+case ctl_ice_16_04
+about right down fire then down on ice
+level 3 beginner
+clock 278
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right down fire
+keys 60 85 down
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+0:0 > foe0@=240,224,R hero=28,224,16,0,R view=0,80
+0:0 # f98a05c6
+0:10 > foe0@=240,224,L hero=72,224,80,0,R
+0:10 # 96d9b141
+0:20 > hero=122,224,80,0,R
+0:20 # 3178d0a4
+0:26 foe0=10,hp13
+0:30 foe0=11,hp13
+0:30 > foe0@=228,214,L hero=172,224,80,0,R
+0:30 # d640352f
+0:34 action=strike-low
+0:35 energy=2 foe0=12,hp13 hurt=1 !sound:9
+0:36 action=none air=1 score=60 foe0=- !sound:2
+0:39 action=idle
+0:40 action=creep
+0:40 > hero=182,209,20,0,R loot=6 view=0,111 foe0@=-
+0:40 # f67a48d9
+0:41 action=hurt
+0:42 action=none
+0:46 air=0
+0:48 action=creep
+0:49 action=idle
+0:50 > hero=187,224,0,0,R
+0:50 # b71ff7ab
+0:58 action=strike-low
+0:60 > 
+0:60 # 20ae6e51
+0:66 air=1 !sound:5
+0:68 action=crouch
+0:70 food=1 !sound:8
+0:70 > hero=187,219,0,32,R loot=5
+0:70 # bdba7413
+0:72 air=0
+0:78 hurt=0
+0:80 > hero=187,224,0,0,R
+0:80 # f4e47f6d
+0:86 action=idle
+0:90 > 
+0:90 # 68f0aac8
+0:100 > 
+0:100 # 7e9e47bf
+0:109 # 6dd6f073
+end
+
+case ctl_ice_17_09
+about look fire then right fire on ice
+level 3 beginner
+clock 278
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 look fire
+keys 60 85 right fire
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+0:0 > foe0@=240,224,R hero=28,224,16,0,R view=0,80
+0:0 # f98a05c6
+0:10 > foe0@=240,224,L hero=72,224,80,0,R
+0:10 # 96d9b141
+0:20 > hero=122,224,80,0,R
+0:20 # 3178d0a4
+0:26 foe0=10,hp13
+0:30 foe0=11,hp13
+0:30 > foe0@=228,214,L hero=172,224,80,0,R
+0:30 # d640352f
+0:34 action=strike
+0:35 energy=2 foe0=12,hp13 hurt=1 !sound:9
+0:36 action=none air=1
+0:40 > foe0@=213,224,L hero=174,194,-32,-48,R view=0,112
+0:40 # 35182ed0
+0:43 action=idle
+0:47 foe0=10,hp13
+0:50 > foe0@=204,215,L hero=171,209,0,112,R view=0,118
+0:50 # a27c4173
+0:51 foe0=11,hp13
+0:52 air=0
+0:56 foe0=12,hp13
+0:58 action=strike
+0:59 score=60 foe0=- !sound:2
+0:60 > hero=171,224,0,0,R loot=6 foe0@=-
+0:60 # 8206c608
+0:64 air=1 !sound:5
+0:68 air=0
+0:70 > hero=172,224,0,0,R
+0:70 # 4dcf3a16
+0:72 air=1 !sound:5
+0:76 air=0
+0:78 hurt=0
+0:80 air=1 !sound:5
+0:80 > hero=173,222,16,-16,R
+0:80 # 831cc45d
+0:84 air=0
+0:88 air=1 !sound:5
+0:90 action=idle
+0:90 > hero=174,221,0,16,R
+0:90 # 79005c18
+0:92 air=0
+0:100 > hero=174,224,0,0,R
+0:100 # 0e2a9c53
+0:109 # d4191832
+end
+
+case ctl_level6_02_18
+about right then left down on level6
+level 6 beginner
+clock 276
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 right
+keys 60 85 left down
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=34,668 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0 !music:2 !music:4
+0:0 > hero=35,668,32,16,R view=0,544
+0:0 # 4e907cd7
+0:6 air=0
+0:10 > hero=83,688,80,0,R view=0,557
+0:10 # 46b3de45
+0:20 > hero=133,688,80,0,R view=0,574
+0:20 # 9c2e81cb
+0:22 items=1 score=70 item57=- !sound:8
+0:28 weapon=1 item64=- !sound:8
+0:30 > hero=183,688,80,0,R view=0,576
+0:30 # 53ee49ac
+0:36 items=2 score=140 item58=- !sound:8
+0:40 > hero=233,688,80,0,R
+0:40 # ee645acc
+0:42 items=3 score=340 item66=- !sound:8
+0:50 > hero=283,688,80,0,R view=80,576
+0:50 # 13a1f6e2
+0:58 foe0=0,hp15
+0:60 action=idle
+0:60 > foe0@=544,776,R hero=332,704,77,0,L view=240,578
+0:60 # 75a58692
+0:66 foe0=1,hp15
+0:70 > foe0@=549,777,R hero=365,716,47,0,L view=256,592
+0:70 # 504c19e3
+0:76 action=none
+0:80 > foe0@=545,776,L hero=379,719,12,0,L
+0:80 # 95dc1cd2
+0:82 action=hurt
+0:83 action=creep
+0:84 action=idle
+0:85 action=creep
+0:86 action=idle
+0:90 > foe0@=522,767,L hero=375,718,0,0,L
+0:90 # 1c9c42ad
+0:100 > foe0@=492,758,L
+0:100 # e06c8de9
+0:109 # 3ded4975
+end
+
+case ctl_level6_06_02
+about look then right on level6
+level 6 beginner
+clock 276
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 look
+keys 60 85 right
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=34,668 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0 !music:2 !music:4
+0:0 > hero=35,668,32,16,R view=0,544
+0:0 # 4e907cd7
+0:6 air=0
+0:10 > hero=83,688,80,0,R view=0,557
+0:10 # 46b3de45
+0:20 > hero=133,688,80,0,R view=0,574
+0:20 # 9c2e81cb
+0:22 items=1 score=70 item57=- !sound:8
+0:28 weapon=1 item64=- !sound:8
+0:30 > hero=183,688,80,0,R view=0,576
+0:30 # 53ee49ac
+0:34 action=idle
+0:36 items=2 score=140 item58=- !sound:8
+0:40 > hero=219,688,38,0,R
+0:40 # 28f9ce94
+0:50 > hero=223,688,0,0,R view=64,576
+0:50 # f6d98954
+0:60 action=run
+0:60 > hero=223,688,8,0,R view=176,576
+0:60 # e0f22ccb
+0:68 items=3 score=340 item66=- !sound:8
+0:70 > hero=253,688,80,0,R
+0:70 # 292dedbd
+0:80 > hero=303,695,80,0,R
+0:80 # cb3f8575
+0:86 action=idle
+0:90 > hero=348,711,65,0,R view=176,586
+0:90 # 031a1649
+0:100 > hero=373,717,35,0,R view=176,592
+0:100 # 47d6bfb4
+0:109 # bbe4a2ef
+end
+
+case ctl_level6_13_17
+about left right then look fire on level6
+level 6 beginner
+clock 276
+ticks 110 levels 1
+set 0 lives=9
+keys 0 33 right
+keys 34 59 left right
+keys 60 85 look fire
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=34,668 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0 !music:2 !music:4
+0:0 > hero=35,668,32,16,R view=0,544
+0:0 # 4e907cd7
+0:6 air=0
+0:10 > hero=83,688,80,0,R view=0,557
+0:10 # 46b3de45
+0:20 > hero=133,688,80,0,R view=0,574
+0:20 # 9c2e81cb
+0:22 items=1 score=70 item57=- !sound:8
+0:28 weapon=1 item64=- !sound:8
+0:30 > hero=183,688,80,0,R view=0,576
+0:30 # 53ee49ac
+0:34 action=idle
+0:36 items=2 score=140 item58=- !sound:8
+0:40 > hero=219,688,38,0,R
+0:40 # 28f9ce94
+0:50 > hero=223,688,0,0,R view=64,576
+0:50 # f6d98954
+0:60 action=strike
+0:60 > view=176,576
+0:60 # cc76e15a
+0:66 air=1 !sound:0
+0:68 action=idle
+0:70 air=0
+0:70 > 
+0:70 # e3884bf1
+0:72 action=strike
+0:78 air=1 !sound:0
+0:80 action=idle
+0:80 > hero=223,685,0,16,R
+0:80 # b894ef51
+0:82 air=0
+0:84 action=strike
+0:90 air=1 !sound:0
+0:90 > hero=223,686,0,-16,R
+0:90 # fc146549
+0:92 action=idle
+0:94 air=0
+0:100 > hero=223,688,0,0,R
+0:100 # 0220783a
+0:109 # 63b8ef03
+end

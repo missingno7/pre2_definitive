@@ -190,7 +190,7 @@ def soak(exe, level, ticks, seed, data):
     name = os.path.basename(scn)[:-4]
     ref = os.path.join(SOAK_DIR, name + ".ref")
     nat = os.path.join(SOAK_DIR, name + ".nat")
-    r = subprocess.run([REF_EXE, "--assets", data, "--scenario", scn, "--out", ref], capture_output=True, text=True)
+    r = subprocess.run([REF_EXE, "--assets", data, "--scenario", scn, "--out", ref, "--empty-above-map"], capture_output=True, text=True)
     if r.returncode != 0:
         return False, "pre2-ref-trace exit %d" % r.returncode
     p = subprocess.run([exe, "--data", data, "--scenario", scn, "--trace", nat, "--ref", ref], capture_output=True, text=True)

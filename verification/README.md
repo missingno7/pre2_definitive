@@ -50,6 +50,7 @@ pre2-ref-trace --assets DIR --scenario FILE [--out FILE]
     [--audio sb|native]            SB reference device model (default) or the native mixer
     [--fast-load] [--fast-vga]     non-reference timing (see "Load-time model")
     [--vga-bus]                    keep the VGA bus time even under `timing fast`
+    [--empty-above-map]            cells above the map's top row read as empty (docs/DEVIATIONS.md)
     [--pictures]                   V lines: the picture sequence at every displayed CRT frame
     [--vga-check]                  model video memory and report where the compositor differs
 ```
@@ -167,7 +168,7 @@ These values are recorded in the `# reference` header line.
 The recon checkout is only read. The tracer observes the game through two mechanisms:
 - The machine's own hooks: `rt_on_service`, `rt_on_audio_command`, `rt_on_pcm`, `rt_key_at`
   and `rt_request_quit`.
-- GNU ld `--wrap` of ten cross-TU functions. They are listed in `CMakeLists.txt` and described
+- GNU ld `--wrap` of fourteen cross-TU functions (four of them only for `--empty-above-map`). They are listed in `CMakeLists.txt` and described
   in [TRACE.md](TRACE.md), "Hook points".
 
 `--wrap` only redirects calls from another translation unit. Every wrapped call site used here

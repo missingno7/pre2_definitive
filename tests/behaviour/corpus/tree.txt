@@ -1,0 +1,1328 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case tree_5x_jumpstrike_ph1_w0_2
+about level 5 fight ph1, jumpstrike, weapon 0, walk-in 2
+level 5 expert
+hero 248 2016
+clock 344
+ticks 420 levels 1
+set 0 lives=9 weapon=0
+set 24 level5_phase=1 level5_hits_left=2
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 120 up right
+keys 146 150 up right
+keys 176 180 up right
+keys 206 210 up right
+keys 236 240 up right
+keys 266 270 up right
+keys 296 300 up right
+keys 326 330 up right
+keys 356 360 up right
+keys 386 390 up right
+keys 416 420 up right
+keys 123 124 fire
+keys 153 154 fire
+keys 183 184 fire
+keys 213 214 fire
+keys 243 244 fire
+keys 273 274 fire
+keys 303 304 fire
+keys 333 334 fire
+keys 363 364 fire
+keys 393 394 fire
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=0
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # dcda8bff
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # 8482a4fb
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # ea828856
+0:24 tree=1,hp2
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # efb7250c
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # 369609d4
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 0699a5af
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # af1c1dd0
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # fbf20c85
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # db1931c4
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 5678e317
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # 12bc31ee
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 551b9018
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=jump air=1
+0:120 energy=3
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=949,1911,32,-212,R leaf0=1005,1846 leaf1=909,1829 tree@=0,5,0 view=736,1824
+0:120 # b1afe5ba
+0:123 action=strike
+0:127 foe30=- foe31=-
+0:129 !sound:5
+0:130 > hero=955,1800,0,-84,R leaf0=1012,1866 leaf1=919,1839 leaf2=890,1770 leaf3=996,1740 leaf4=1035,1679 tree@=0,1,0 view=736,1753 foe30@=- foe31@=-
+0:130 # 1a066aaf
+0:140 > hero=957,1779,0,76,R leaf0=995,1886 leaf1=909,1849 leaf2=890,1780 leaf3=1003,1780 leaf4=1045,1699 tree@=134,16,0 view=736,1696
+0:140 # 5317c08e
+0:150 > hero=958,1863,32,192,R leaf0=985,1906 leaf1=892,1859 leaf2=870,1790 leaf3=986,1820 leaf4=1037,1719 tree@=124,16,0 view=736,1731
+0:150 # 970ab784
+0:159 air=0 tree=1,hp1 !sound:5
+0:160 action=idle
+0:160 > hero=959,1972,0,0,R leaf0=995,1926 leaf1=899,1869 leaf2=868,1800 leaf3=976,1860 leaf4=1019,1739 tree@=114,16,5 view=736,1827
+0:160 # 2d98b834
+0:170 > leaf0=987,1946 leaf1=899,1879 leaf2=876,1810 leaf3=986,1900 leaf4=1024,1759 tree@=109,16,0
+0:170 # 144d413c
+0:176 action=jump air=1
+0:180 > hero=952,1936,0,-101,R leaf0=969,1966 leaf1=879,1889 leaf2=861,1820 leaf3=978,1940 leaf4=1026,1779 tree@=99,16,0
+0:180 # fa1b3971
+0:183 action=strike
+0:189 !sound:5
+0:190 > hero=952,1907,0,27,R leaf0=974,1986 leaf1=877,1899 leaf2=849,1830 leaf3=960,1980 leaf4=1007,1799 tree@=89,16,0
+0:190 # 5cfac954
+0:200 > hero=952,1962,0,187,R leaf0=976,2006 leaf1=885,1909 leaf2=858,1840 leaf4=1002,1819 tree@=79,16,0 leaf3=-
+0:200 # 278c8ad8
+0:201 air=0
+0:202 action=idle
+0:207 action=jump air=1
+0:210 > hero=950,1944,32,-107,R leaf1=870,1919 leaf2=853,1850 leaf4=1011,1839 tree@=69,16,0 leaf0=-
+0:210 # 4c5816dc
+0:213 action=strike
+0:218 tree=2,hp7
+0:219 tree=2,hp6 !sound:5
+0:220 > hero=950,1906,0,-48,R leaf1=858,1929 leaf2=834,1860 leaf4=999,1859 tree@=59,16,5
+0:220 # 111b5977
+0:226 action=idle
+0:230 > hero=950,1902,0,80,R leaf1=867,1939 leaf2=836,1870 leaf4=984,1879 tree@=54,16,0
+0:230 # b98eaae7
+0:238 air=0
+0:240 > hero=950,1972,0,0,R leaf1=862,1949 leaf2=841,1880 leaf4=992,1899 tree@=44,16,0
+0:240 # a656478f
+0:243 action=strike
+0:246 tree=2,hp5
+0:247 tree=2,hp4
+0:249 air=1 !sound:5
+0:250 > hero=950,1969,0,0,R leaf1=843,1959 leaf2=823,1890 leaf4=990,1919 tree@=34,16,3
+0:250 # c389f638
+0:251 action=idle air=0
+0:260 > hero=950,1972,0,0,R leaf1=845,1969 leaf2=815,1900 leaf4=970,1939 tree@=29,16,0
+0:260 # 827ccb6b
+0:265 action=none air=1 energy=2 food=5 hurt=1
+0:267 foe30=0,hp20
+0:268 foe30=1,hp20
+0:269 foe30=2,hp20
+0:270 > foe30@=849,1984,R hero=919,1934,-65,-112,R leaf1=850,1979 leaf2=825,1910 loot=1 tree@=19,16,0 leaf4=-
+0:270 # 75f79cce
+0:280 > hero=879,1899,-55,32,R leaf1=832,1989 leaf2=815,1920 tree@=9,16,0
+0:280 # 86c26308
+0:290 > foe30@=876,1984,R hero=845,1964,-45,192,R leaf1=824,1999 leaf2=798,1930 tree@=2,15,0
+0:290 # 4f0568c9
+0:291 foe30=3,hp20
+0:292 air=0
+0:293 air=1 food=4
+0:297 food=3
+0:300 > foe30@=879,1984,R hero=803,1920,-71,-64,R leaf0=796,1813 leaf1=893,1862 leaf2=762,1805 loot=3 tree@=2,11,0 view=704,1827
+0:300 # 14c17128
+0:303 foe30=-
+0:310 > hero=761,1913,-61,96,R leaf0=794,1823 leaf1=898,1902 leaf2=772,1815 leaf3=796,1805 leaf4=669,1776 tree@=0,7,0 view=544,1827 foe30@=-
+0:310 # 02075301
+0:319 air=0
+0:320 action=idle air=1
+0:320 > hero=728,1981,-40,16,R leaf0=774,1833 leaf1=880,1942 leaf2=762,1825 leaf3=794,1835 leaf4=676,1806 tree@=0,3,0 view=496,1827
+0:320 # 9bad0943
+0:323 air=0
+0:324 air=1
+0:327 air=0
+0:328 air=1
+0:330 air=0
+0:330 > hero=728,1984,8,0,R leaf0=774,1843 leaf1=872,1982 leaf2=745,1835 leaf3=774,1865 leaf4=659,1836 tree@=74,88,0
+0:330 # f2d0f775
+0:331 foe31=0,hp20
+0:332 foe31=1,hp20
+0:333 action=strike foe31=2,hp20
+0:339 air=1 !sound:5
+0:340 energy=3 food=4 hurt=0 !sound:8
+0:340 > foe31@=838,1984,L hero=728,1981,0,0,R leaf0=781,1853 leaf2=752,1845 leaf3=774,1895 leaf4=649,1866 loot=2 tree@=64,88,0 leaf1=-
+0:340 # 79a32d37
+0:341 action=idle
+0:343 air=0
+0:350 > foe31@=828,1984,L hero=728,1984,0,0,R leaf0=764,1863 leaf2=752,1855 leaf3=781,1925 leaf4=659,1896 tree@=54,88,0
+0:350 # 4fb42d08
+0:356 action=jump air=1
+0:360 > foe31@=808,1984,L hero=741,1948,76,-101,R leaf0=754,1873 leaf2=732,1865 leaf3=764,1955 leaf4=651,1926 tree@=44,88,0
+0:360 # 6e558f6f
+0:363 action=strike
+0:369 !sound:5
+0:370 > foe31@=788,1984,L hero=752,1919,0,27,R leaf0=764,1883 leaf2=730,1875 leaf3=754,1985 leaf4=633,1956 tree@=34,88,0 view=512,1827
+0:370 # 27b77db7
+0:379 !sound:3
+0:380 > foe31@=768,1984,L hero=752,1950,0,-48,R leaf0=756,1893 leaf2=738,1885 leaf4=638,1986 tree@=24,88,0 leaf3=-
+0:380 # f391bbec
+0:384 action=idle
+0:388 !sound:3
+0:390 > foe31@=748,1984,L hero=753,1926,32,-192,R leaf0=738,1903 leaf2=723,1895 tree@=14,88,0 leaf4=-
+0:390 # 50159b6f
+0:391 action=none food=3 hurt=1
+0:393 food=2
+0:400 > foe31@=728,1984,L hero=701,1875,-73,0,R loot=4 tree@=4,88,0 view=512,1820 leaf0=- leaf2=-
+0:400 # e81e87a3
+0:407 foe31=3,hp20
+0:410 > foe31@=714,1984,L hero=657,1911,-63,160,R leaf0=733,1746 leaf1=753,1748 tree@=1,85,0 view=512,1790
+0:410 # a1c28003
+0:417 air=0
+0:418 action=idle air=1
+0:419 foe31=-
+0:419 # 7cf4d0eb
+end
+
+case tree_5x_jumpstrike_ph1_w3_2
+about level 5 fight ph1, jumpstrike, weapon 3, walk-in 2
+level 5 expert
+hero 248 2016
+clock 344
+ticks 420 levels 1
+set 0 lives=9 weapon=3
+set 24 level5_phase=1 level5_hits_left=2
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 120 up right
+keys 146 150 up right
+keys 176 180 up right
+keys 206 210 up right
+keys 236 240 up right
+keys 266 270 up right
+keys 296 300 up right
+keys 326 330 up right
+keys 356 360 up right
+keys 386 390 up right
+keys 416 420 up right
+keys 123 124 fire
+keys 153 154 fire
+keys 183 184 fire
+keys 213 214 fire
+keys 243 244 fire
+keys 273 274 fire
+keys 303 304 fire
+keys 333 334 fire
+keys 363 364 fire
+keys 393 394 fire
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # 12dd1f98
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # 9c0e1ef9
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # 2977d448
+0:24 tree=1,hp2
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # f47c6752
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # 6f22efae
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # d541ac95
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # c23666c6
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # 5b93017d
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # ec8abb54
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 583bacf5
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # cfeff9b0
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 897b2402
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=jump air=1
+0:120 energy=3
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=949,1911,32,-212,R leaf0=1005,1846 leaf1=909,1829 tree@=0,5,0 view=736,1824
+0:120 # 9e37846c
+0:123 action=strike
+0:127 foe30=- foe31=-
+0:129 !sound:10
+0:130 > hero=955,1800,0,-84,R leaf0=1012,1866 leaf1=919,1839 leaf2=890,1770 leaf3=996,1740 leaf4=1035,1679 shot0=1:993,1817,208,-48 tree@=0,1,0 view=736,1753 foe30@=- foe31@=-
+0:130 # 3bb46e4c
+0:140 > hero=957,1779,0,76,R leaf0=995,1886 leaf1=909,1849 leaf2=890,1780 leaf3=1003,1780 leaf4=1045,1699 tree@=134,16,0 view=736,1696 shot0=-
+0:140 # 9c1d6c6d
+0:150 > hero=958,1863,32,192,R leaf0=985,1906 leaf1=892,1859 leaf2=870,1790 leaf3=986,1820 leaf4=1037,1719 tree@=124,16,0 view=736,1731
+0:150 # 60a76118
+0:159 air=0 tree=1,hp1 !sound:10
+0:160 action=idle
+0:160 > hero=959,1972,0,0,R leaf0=995,1926 leaf1=899,1869 leaf2=868,1800 leaf3=976,1860 leaf4=1019,1739 shot0=1:997,1958,208,-48 tree@=114,16,5 view=736,1827
+0:160 # 97f37be2
+0:162 tree=2,hp7
+0:170 > leaf0=987,1946 leaf1=899,1879 leaf2=876,1810 leaf3=986,1900 leaf4=1024,1759 tree@=109,16,0 shot0=-
+0:170 # eadc9897
+0:176 action=jump air=1
+0:180 > hero=952,1936,0,-101,R leaf0=969,1966 leaf1=879,1889 leaf2=861,1820 leaf3=978,1940 leaf4=1026,1779 tree@=99,16,0
+0:180 # 55865e55
+0:183 action=strike
+0:184 tree=2,hp6
+0:186 tree=2,hp5
+0:187 tree=2,hp4
+0:189 !sound:10
+0:190 > hero=952,1907,0,27,R leaf0=974,1986 leaf1=877,1899 leaf2=849,1830 leaf3=960,1980 leaf4=1007,1799 shot0=1:990,1907,208,-48 tree@=89,16,3
+0:190 # c9e38215
+0:200 > hero=952,1962,0,187,R leaf0=976,2006 leaf1=885,1909 leaf2=858,1840 leaf4=1002,1819 tree@=84,16,0 leaf3=- shot0=-
+0:200 # 3d17626e
+0:201 air=0
+0:202 action=idle
+0:207 action=jump air=1
+0:210 > hero=950,1944,32,-107,R leaf1=870,1919 leaf2=853,1850 leaf4=1011,1839 tree@=74,16,0 leaf0=-
+0:210 # 24606099
+0:213 action=strike
+0:219 !sound:10
+0:220 > hero=950,1915,0,21,R leaf1=858,1929 leaf2=834,1860 leaf4=999,1859 shot0=1:988,1915,208,-48 tree@=64,16,0
+0:220 # c9b05ad9
+0:230 air=0
+0:230 > hero=950,1972,0,0,R leaf1=867,1939 leaf2=836,1870 leaf4=984,1879 tree@=54,16,0 shot0=-
+0:230 # fad9bb79
+0:231 action=idle
+0:236 action=jump air=1
+0:240 > hero=949,1936,0,-101,R leaf1=862,1949 leaf2=841,1880 leaf4=992,1899 tree@=44,16,0
+0:240 # b247b254
+0:243 action=strike
+0:249 !sound:10
+0:250 > hero=949,1907,0,27,R leaf1=843,1959 leaf2=823,1890 leaf4=990,1919 shot0=1:987,1907,208,-48 tree@=34,16,0
+0:250 # 1047bf76
+0:260 > hero=949,1962,0,187,R leaf1=845,1969 leaf2=815,1900 leaf4=970,1939 tree@=24,16,0 shot0=-
+0:260 # 817ad5f7
+0:261 air=0
+0:262 action=idle
+0:265 action=none air=1 energy=2 food=5 hurt=1
+0:266 foe30=0,hp20
+0:267 foe30=1,hp20
+0:268 foe30=2,hp20
+0:270 > foe30@=853,1984,R hero=918,1934,-65,-112,R leaf1=850,1979 leaf2=825,1910 loot=1 tree@=14,16,0 leaf4=-
+0:270 # 1db4281b
+0:280 > hero=878,1899,-55,32,R leaf1=832,1989 leaf2=815,1920 tree@=4,16,0
+0:280 # 3b93ab17
+0:287 foe30=3,hp20
+0:290 > foe30@=874,1984,R hero=846,1955,-45,192,R leaf0=806,1768 leaf1=824,1999 leaf2=798,1930 leaf3=903,1786 tree@=0,14,0
+0:290 # 5bb281ac
+0:293 air=0
+0:294 action=idle air=1
+0:297 air=0
+0:298 air=1
+0:299 energy=3 food=0 foe30=- !sound:8
+0:300 > hero=838,1981,24,48,R leaf0=814,1778 leaf2=805,1940 leaf3=913,1826 leaf4=791,1825 tree@=1,9,0 foe30@=- leaf1=- loot=-
+0:300 # 3a7e2824
+0:301 air=0
+0:302 air=1
+0:303 action=strike
+0:305 air=0
+0:308 air=1 hurt=0
+0:309 !sound:10
+0:310 action=idle
+0:310 > hero=844,1977,0,16,R leaf0=799,1788 leaf1=826,1855 leaf2=805,1950 leaf3=905,1866 leaf4=793,1835 shot0=1:880,1980,208,-48 tree@=1,5,0
+0:310 # 94a6dc55
+0:312 tree=2,hp3
+0:314 air=0
+0:315 foe31=0,hp20
+0:316 foe31=1,hp20
+0:317 foe31=2,hp20
+0:320 > foe31@=954,1972,L hero=844,1984,0,0,R leaf0=787,1798 leaf1=828,1885 leaf2=785,1960 leaf3=887,1906 leaf4=774,1845 tree@=2,4,0 shot0=-
+0:320 # f6a245cd
+0:326 action=jump air=1
+0:330 > foe31@=952,1972,L hero=861,1939,76,-101,R leaf0=796,1808 leaf1=809,1915 leaf2=783,1970 leaf3=892,1946 leaf4=769,1855 tree@=151,112,0
+0:330 # e7aa2a78
+0:331 foe31=3,hp20
+0:333 action=strike
+0:339 !sound:10
+0:340 > foe31@=950,1972,L hero=872,1910,0,27,R leaf0=791,1818 leaf1=804,1945 leaf2=791,1980 leaf3=894,1986 leaf4=778,1865 shot0=1:910,1910,208,-48 tree@=141,112,0
+0:340 # cbe09835
+0:343 foe31=-
+0:350 > hero=872,1965,0,187,R leaf0=772,1828 leaf1=813,1975 leaf2=776,1990 leaf4=766,1875 shot0=1:1040,1835,208,-208 tree@=131,112,0 foe31@=- leaf3=-
+0:350 # 6f5da4fa
+0:352 air=0
+0:353 action=idle
+0:358 action=jump air=1
+0:360 > hero=879,1964,68,-103,R leaf0=774,1838 leaf1=801,2005 leaf2=764,2000 leaf4=751,1885 tree@=121,112,0 shot0=-
+0:360 # bb1d633a
+0:363 action=strike
+0:364 tree=2,hp2
+0:366 tree=2,hp1
+0:367 tree=3,hp7
+0:369 !sound:10
+0:370 > hero=887,1935,0,25,R loot=17 shot0=1:925,1935,208,-48 tree@=114,112,6 leaf0=- leaf1=- leaf2=- leaf4=-
+0:370 # c5172b09
+0:380 air=0
+0:380 > hero=887,1984,0,0,R shot0=1:1055,1860,208,-208
+0:380 # 589aaf5b
+0:381 action=idle
+0:386 action=jump air=1
+0:390 > hero=900,1948,76,-101,R shot0=-
+0:390 # 3278aafd
+0:393 action=strike
+0:399 score=500 !sound:10 !sound:8
+0:400 > hero=911,1919,0,27,R loot=16 shot0=1:949,1919,208,-48
+0:400 # 84806196
+0:410 > hero=911,1974,0,187,R shot0=1:1079,1844,208,-208
+0:410 # f40fe87e
+0:411 air=0
+0:412 action=idle
+0:417 action=jump air=1
+0:419 # d0b31456
+end
+
+case tree_5x_over_ph2_w2_2
+about level 5 fight ph2, over, weapon 2, walk-in 2
+level 5 expert
+hero 248 2016
+clock 344
+ticks 420 levels 1
+set 0 lives=9 weapon=2
+set 24 level5_phase=2 level5_hits_left=1
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 125 right up
+keys 127 136 right up
+keys 138 147 right up
+keys 149 158 right up
+keys 160 169 right up
+keys 171 180 right up
+keys 182 191 right up
+keys 193 202 right up
+keys 204 213 right up
+keys 215 224 right up
+keys 226 235 right up
+keys 237 246 right up
+keys 248 257 right up
+keys 259 268 right up
+keys 270 279 right up
+keys 281 290 right up
+keys 292 301 right up
+keys 303 312 right up
+keys 314 323 right up
+keys 325 334 right up
+keys 336 345 right up
+keys 347 356 right up
+keys 358 367 right up
+keys 369 378 right up
+keys 380 389 right up
+keys 391 400 right up
+keys 402 411 right up
+keys 413 422 right up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=2
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # 3cdfa04d
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # a6275493
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # 66b7e866
+0:24 tree=2,hp1
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # 18a27bf7
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # 78e8144c
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 3034ed71
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # dc775a0c
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # a4ffffbf
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # 0682abfc
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 7fc013f9
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # a3578626
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 5cab8476
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=jump air=1
+0:120 energy=3
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=949,1911,32,-212,R leaf0=1005,1846 leaf1=909,1829 tree@=0,5,0 view=736,1824
+0:120 # ea0fdeda
+0:127 foe30=- foe31=-
+0:130 > hero=979,1820,76,20,R leaf0=1012,1866 leaf1=919,1839 leaf2=890,1770 leaf3=999,1740 leaf4=1050,1683 tree@=0,1,0 view=736,1762 foe30@=- foe31@=-
+0:130 # aed6767f
+0:132 action=none energy=2 food=5 hurt=1
+0:140 > hero=941,1770,-58,0,R leaf0=995,1886 leaf1=909,1849 leaf2=890,1780 leaf3=1006,1780 leaf4=1060,1703 loot=1 tree@=134,16,0 view=736,1708
+0:140 # d5280b5f
+0:150 > hero=909,1815,-30,160,R leaf0=985,1906 leaf1=892,1859 leaf2=870,1790 leaf3=989,1820 leaf4=1052,1723 tree@=124,16,0
+0:150 # bdb472e1
+0:154 food=4
+0:157 food=3
+0:160 > hero=866,1801,-73,-64,R leaf0=995,1926 leaf3=979,1860 leaf4=1034,1743 loot=3 tree@=114,16,0 view=736,1742 leaf1=- leaf2=-
+0:160 # 88f58326
+0:170 > hero=825,1806,-45,96,R leaf0=987,1946 leaf3=989,1900 leaf4=1039,1763 tree@=104,16,0 view=736,1712
+0:170 # fc06be62
+0:180 > hero=801,1905,-15,192,R leaf0=969,1966 leaf3=981,1940 leaf4=1041,1783 tree@=94,16,0 view=640,1773
+0:180 # 603a3edb
+0:187 air=0 foe31=0,hp20
+0:188 action=idle foe31=1,hp20
+0:189 foe31=2,hp20
+0:190 > foe31@=705,1984,R hero=795,1984,0,0,R leaf0=974,1986 leaf3=963,1980 leaf4=1022,1803 tree@=84,16,0 view=544,1833
+0:190 # e113ac79
+0:193 action=jump air=1
+0:196 food=4 !sound:8
+0:200 hurt=0
+0:200 > hero=820,1930,80,-61,R leaf0=976,2006 leaf4=1017,1823 loot=2 tree@=74,16,0 view=624,1833 leaf3=-
+0:200 # a33a783a
+0:210 > foe31@=723,1984,R hero=858,1944,80,115,R leaf4=1026,1843 tree@=64,16,0 view=736,1833 leaf0=-
+0:210 # 92481b73
+0:213 foe30=0,hp20
+0:214 foe30=1,hp20
+0:215 air=0 foe30=2,hp20
+0:216 action=idle
+0:220 > foe30@=976,1952,R foe31@=743,1984,R hero=882,1984,0,0,R leaf4=1014,1863 tree@=54,16,0
+0:220 # 6cf88b9a
+0:221 action=jump air=1
+0:230 > foe30@=967,1955,L foe31@=763,1984,R hero=911,1924,80,-29,R leaf4=999,1883 tree@=44,16,0
+0:230 # eb03f3ff
+0:238 !sound:3
+0:240 energy=3
+0:240 > foe30@=937,1975,L foe31@=783,1984,R hero=949,1915,80,-192,R leaf4=1007,1903 tree@=34,16,0
+0:240 # 991f3255
+0:250 > foe30@=907,1984,L foe31@=803,1984,R hero=951,1840,32,-32,R leaf4=1005,1923 tree@=24,16,0 view=736,1784
+0:250 # 59d99fa8
+0:253 action=idle
+0:260 > foe30@=877,1984,L foe31@=823,1984,R hero=969,1865,56,128,R leaf4=985,1943 tree@=14,16,0 view=736,1747
+0:260 # a1c887f0
+0:267 action=none food=3 hurt=1
+0:268 food=2
+0:269 food=1
+0:270 action=idle
+0:270 > foe30@=847,1984,L foe31@=843,1984,R hero=984,1892,2,-112,R leaf4=985,1963 loot=5 tree@=4,16,0 view=736,1811
+0:270 # 8d896ff7
+0:271 action=run
+0:272 action=jump
+0:273 action=strike
+0:274 action=creep
+0:275 action=crouch
+0:276 action=none food=0
+0:278 food=1 !sound:8
+0:279 foe30=3,hp20 foe31=3,hp20
+0:280 food=2 !sound:8
+0:280 > foe30@=820,1984,L foe31@=861,1984,R hero=962,1826,-70,-64,R leaf0=927,1721 leaf1=1020,1694 leaf4=992,1983 loot=4 tree@=1,13,0 view=736,1778
+0:280 # 3aa2be7f
+0:290 > hero=929,1819,-40,96,R leaf0=936,1731 leaf1=1029,1734 leaf2=898,1673 leaf3=925,1669 leaf4=975,2003 tree@=2,8,0 view=736,1758
+0:290 # 0b11bd65
+0:291 foe30=- foe31=-
+0:300 > hero=913,1903,-12,192,R leaf0=924,1741 leaf1=1024,1774 leaf2=903,1683 leaf3=934,1699 leaf4=805,1700 tree@=2,4,0 view=736,1775 foe30@=- foe31@=-
+0:300 # 8120deed
+0:310 > hero=912,1866,6,-96,R leaf0=909,1751 leaf1=1005,1814 leaf2=885,1693 leaf3=922,1729 leaf4=810,1730 tree@=79,88,0 view=736,1816
+0:310 # 3867d8c5
+0:317 action=idle
+0:319 hurt=0
+0:320 > hero=912,1851,14,64,R leaf0=917,1761 leaf1=1007,1854 leaf2=877,1703 leaf3=907,1759 leaf4=792,1760 tree@=69,88,0 view=736,1785
+0:320 # 894954ed
+0:330 > hero=918,1935,22,192,R leaf0=915,1771 leaf1=1012,1894 leaf2=887,1713 leaf3=915,1789 leaf4=784,1790 tree@=59,88,0 view=736,1804
+0:330 # 2ea36cd4
+0:340 > hero=928,1891,30,16,R leaf0=895,1781 leaf1=994,1934 leaf2=877,1723 leaf3=913,1819 leaf4=794,1820 tree@=49,88,0 view=736,1826
+0:340 # adaf3d80
+0:350 > hero=945,1946,38,176,R leaf0=895,1791 leaf1=986,1974 leaf2=860,1733 leaf3=893,1849 leaf4=784,1850 tree@=39,88,0
+0:350 # d1469fc1
+0:352 air=0
+0:358 action=jump air=1
+0:360 > hero=949,1952,0,-103,R leaf0=902,1801 leaf2=867,1743 leaf3=893,1879 leaf4=767,1880 loot=2 tree@=29,88,0 leaf1=-
+0:360 # 81dce393
+0:370 > hero=950,1912,20,35,R leaf0=885,1811 leaf2=867,1753 leaf3=900,1909 leaf4=774,1910 tree@=19,88,0
+0:370 # 147f1548
+0:380 air=0
+0:380 > hero=950,1972,0,0,R leaf0=875,1821 leaf2=847,1763 leaf3=883,1939 leaf4=774,1940 tree@=9,88,0
+0:380 # 46a86f23
+0:381 action=idle
+0:386 action=jump air=1
+0:390 > hero=952,1934,0,-144,R leaf0=885,1831 leaf2=845,1773 leaf3=873,1969 leaf4=754,1970 tree@=2,87,0
+0:390 # 0438bcc3
+0:400 > hero=971,1868,80,46,R leaf0=877,1841 leaf1=1008,1824 leaf2=853,1783 leaf3=883,1999 leaf4=752,2000 tree@=2,83,0 view=736,1807
+0:400 # b90ba1ec
+0:405 action=none food=1 hurt=1
+0:410 > hero=958,1831,-65,-48,R leaf0=859,1851 leaf1=1006,1854 leaf2=838,1793 leaf3=1074,1730 leaf4=1082,1718 loot=3 tree@=0,79,0 view=736,1765
+0:410 # b21370dd
+0:419 # 0c417ea4
+end
+
+case tree_5x_over_ph2_w3_2
+about level 5 fight ph2, over, weapon 3, walk-in 2
+level 5 expert
+hero 248 2016
+clock 344
+ticks 420 levels 1
+set 0 lives=9 weapon=3
+set 24 level5_phase=2 level5_hits_left=1
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 125 right up
+keys 127 136 right up
+keys 138 147 right up
+keys 149 158 right up
+keys 160 169 right up
+keys 171 180 right up
+keys 182 191 right up
+keys 193 202 right up
+keys 204 213 right up
+keys 215 224 right up
+keys 226 235 right up
+keys 237 246 right up
+keys 248 257 right up
+keys 259 268 right up
+keys 270 279 right up
+keys 281 290 right up
+keys 292 301 right up
+keys 303 312 right up
+keys 314 323 right up
+keys 325 334 right up
+keys 336 345 right up
+keys 347 356 right up
+keys 358 367 right up
+keys 369 378 right up
+keys 380 389 right up
+keys 391 400 right up
+keys 402 411 right up
+keys 413 422 right up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=3
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # 12dd1f98
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # 9c0e1ef9
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # 2977d448
+0:24 tree=2,hp1
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # 8ffcad65
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # cf7733e0
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 12b3b5e1
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # 01c19c90
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # f4f94949
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # ea64a63e
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # dcea222d
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # fd7178b6
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 95334dee
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=jump air=1
+0:120 energy=3
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=949,1911,32,-212,R leaf0=1005,1846 leaf1=909,1829 tree@=0,5,0 view=736,1824
+0:120 # 4310a79c
+0:127 foe30=- foe31=-
+0:130 > hero=979,1820,76,20,R leaf0=1012,1866 leaf1=919,1839 leaf2=890,1770 leaf3=999,1740 leaf4=1050,1683 tree@=0,1,0 view=736,1762 foe30@=- foe31@=-
+0:130 # 6c8d8ccb
+0:132 action=none energy=2 food=5 hurt=1
+0:140 > hero=941,1770,-58,0,R leaf0=995,1886 leaf1=909,1849 leaf2=890,1780 leaf3=1006,1780 leaf4=1060,1703 loot=1 tree@=134,16,0 view=736,1708
+0:140 # 57197817
+0:150 > hero=909,1815,-30,160,R leaf0=985,1906 leaf1=892,1859 leaf2=870,1790 leaf3=989,1820 leaf4=1052,1723 tree@=124,16,0
+0:150 # ca2eec33
+0:154 food=4
+0:157 food=3
+0:160 > hero=866,1801,-73,-64,R leaf0=995,1926 leaf3=979,1860 leaf4=1034,1743 loot=3 tree@=114,16,0 view=736,1742 leaf1=- leaf2=-
+0:160 # 1ebd012c
+0:170 > hero=825,1806,-45,96,R leaf0=987,1946 leaf3=989,1900 leaf4=1039,1763 tree@=104,16,0 view=736,1712
+0:170 # bc93f6a8
+0:180 > hero=801,1905,-15,192,R leaf0=969,1966 leaf3=981,1940 leaf4=1041,1783 tree@=94,16,0 view=640,1773
+0:180 # d4679149
+0:187 air=0 foe31=0,hp20
+0:188 action=idle foe31=1,hp20
+0:189 foe31=2,hp20
+0:190 > foe31@=705,1984,R hero=795,1984,0,0,R leaf0=974,1986 leaf3=963,1980 leaf4=1022,1803 tree@=84,16,0 view=544,1833
+0:190 # e7555057
+0:193 action=jump air=1
+0:196 food=4 !sound:8
+0:200 hurt=0
+0:200 > hero=820,1930,80,-61,R leaf0=976,2006 leaf4=1017,1823 loot=2 tree@=74,16,0 view=624,1833 leaf3=-
+0:200 # 73236ff2
+0:210 > foe31@=723,1984,R hero=858,1944,80,115,R leaf4=1026,1843 tree@=64,16,0 view=736,1833 leaf0=-
+0:210 # 7cc8a3c1
+0:213 foe30=0,hp20
+0:214 foe30=1,hp20
+0:215 air=0 foe30=2,hp20
+0:216 action=idle
+0:220 > foe30@=976,1952,R foe31@=743,1984,R hero=882,1984,0,0,R leaf4=1014,1863 tree@=54,16,0
+0:220 # c37089e4
+0:221 action=jump air=1
+0:230 > foe30@=967,1955,L foe31@=763,1984,R hero=911,1924,80,-29,R leaf4=999,1883 tree@=44,16,0
+0:230 # 8a32cfab
+0:238 !sound:3
+0:240 energy=3
+0:240 > foe30@=937,1975,L foe31@=783,1984,R hero=949,1915,80,-192,R leaf4=1007,1903 tree@=34,16,0
+0:240 # ca783215
+0:250 > foe30@=907,1984,L foe31@=803,1984,R hero=951,1840,32,-32,R leaf4=1005,1923 tree@=24,16,0 view=736,1784
+0:250 # ec3c6e70
+0:253 action=idle
+0:260 > foe30@=877,1984,L foe31@=823,1984,R hero=969,1865,56,128,R leaf4=985,1943 tree@=14,16,0 view=736,1747
+0:260 # 70abd1b2
+0:267 action=none food=3 hurt=1
+0:268 food=2
+0:269 food=1
+0:270 action=idle
+0:270 > foe30@=847,1984,L foe31@=843,1984,R hero=984,1892,2,-112,R leaf4=985,1963 loot=5 tree@=4,16,0 view=736,1811
+0:270 # 08129bf7
+0:271 action=run
+0:272 action=jump
+0:273 action=strike
+0:274 action=creep
+0:275 action=crouch
+0:276 action=none food=0
+0:278 food=1 !sound:8
+0:279 foe30=3,hp20 foe31=3,hp20
+0:280 food=2 !sound:8
+0:280 > foe30@=820,1984,L foe31@=861,1984,R hero=962,1826,-70,-64,R leaf0=927,1721 leaf1=1020,1694 leaf4=992,1983 loot=4 tree@=1,13,0 view=736,1778
+0:280 # 9343c99d
+0:290 > hero=929,1819,-40,96,R leaf0=936,1731 leaf1=1029,1734 leaf2=898,1673 leaf3=925,1669 leaf4=975,2003 tree@=2,8,0 view=736,1758
+0:290 # d14f0067
+0:291 foe30=- foe31=-
+0:300 > hero=913,1903,-12,192,R leaf0=924,1741 leaf1=1024,1774 leaf2=903,1683 leaf3=934,1699 leaf4=805,1700 tree@=2,4,0 view=736,1775 foe30@=- foe31@=-
+0:300 # 1cd334e5
+0:310 > hero=912,1866,6,-96,R leaf0=909,1751 leaf1=1005,1814 leaf2=885,1693 leaf3=922,1729 leaf4=810,1730 tree@=79,88,0 view=736,1816
+0:310 # 191c31a1
+0:317 action=idle
+0:319 hurt=0
+0:320 > hero=912,1851,14,64,R leaf0=917,1761 leaf1=1007,1854 leaf2=877,1703 leaf3=907,1759 leaf4=792,1760 tree@=69,88,0 view=736,1785
+0:320 # b6bb73f1
+0:330 > hero=918,1935,22,192,R leaf0=915,1771 leaf1=1012,1894 leaf2=887,1713 leaf3=915,1789 leaf4=784,1790 tree@=59,88,0 view=736,1804
+0:330 # 89ce409a
+0:340 > hero=928,1891,30,16,R leaf0=895,1781 leaf1=994,1934 leaf2=877,1723 leaf3=913,1819 leaf4=794,1820 tree@=49,88,0 view=736,1826
+0:340 # e5a896fc
+0:350 > hero=945,1946,38,176,R leaf0=895,1791 leaf1=986,1974 leaf2=860,1733 leaf3=893,1849 leaf4=784,1850 tree@=39,88,0
+0:350 # 3c7e4e07
+0:352 air=0
+0:358 action=jump air=1
+0:360 > hero=949,1952,0,-103,R leaf0=902,1801 leaf2=867,1743 leaf3=893,1879 leaf4=767,1880 loot=2 tree@=29,88,0 leaf1=-
+0:360 # 160954b7
+0:370 > hero=950,1912,20,35,R leaf0=885,1811 leaf2=867,1753 leaf3=900,1909 leaf4=774,1910 tree@=19,88,0
+0:370 # 0abcf310
+0:380 air=0
+0:380 > hero=950,1972,0,0,R leaf0=875,1821 leaf2=847,1763 leaf3=883,1939 leaf4=774,1940 tree@=9,88,0
+0:380 # 72d16f83
+0:381 action=idle
+0:386 action=jump air=1
+0:390 > hero=952,1934,0,-144,R leaf0=885,1831 leaf2=845,1773 leaf3=873,1969 leaf4=754,1970 tree@=2,87,0
+0:390 # a5db1e87
+0:400 > hero=971,1868,80,46,R leaf0=877,1841 leaf1=1008,1824 leaf2=853,1783 leaf3=883,1999 leaf4=752,2000 tree@=2,83,0 view=736,1807
+0:400 # a7d6835e
+0:405 action=none food=1 hurt=1
+0:410 > hero=958,1831,-65,-48,R leaf0=859,1851 leaf1=1006,1854 leaf2=838,1793 leaf3=1074,1730 leaf4=1082,1718 loot=3 tree@=0,79,0 view=736,1765
+0:410 # c0a3ee13
+0:419 # 20747419
+end
+
+case tree_5x_strikeleft_ph2_w0_2
+about level 5 fight ph2, strikeleft, weapon 0, walk-in 2
+level 5 expert
+hero 248 2016
+clock 344
+ticks 420 levels 1
+set 0 lives=9 weapon=0
+set 24 level5_phase=2 level5_hits_left=1
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 117 fire left
+keys 125 126 fire left
+keys 134 135 fire left
+keys 143 144 fire left
+keys 152 153 fire left
+keys 161 162 fire left
+keys 170 171 fire left
+keys 179 180 fire left
+keys 188 189 fire left
+keys 197 198 fire left
+keys 206 207 fire left
+keys 215 216 fire left
+keys 224 225 fire left
+keys 233 234 fire left
+keys 242 243 fire left
+keys 251 252 fire left
+keys 260 261 fire left
+keys 269 270 fire left
+keys 278 279 fire left
+keys 287 288 fire left
+keys 296 297 fire left
+keys 305 306 fire left
+keys 314 315 fire left
+keys 323 324 fire left
+keys 332 333 fire left
+keys 341 342 fire left
+keys 350 351 fire left
+keys 359 360 fire left
+keys 368 369 fire left
+keys 377 378 fire left
+keys 386 387 fire left
+keys 395 396 fire left
+keys 404 405 fire left
+keys 413 414 fire left
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=0
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # dcda8bff
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # 8482a4fb
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # ea828856
+0:24 tree=2,hp1
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # 1a70eb83
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # b8556934
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 5ff743ed
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # 1075ca7c
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # f7be3727
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # eab49a28
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 6804cd39
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # 755f4fa2
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 10a43e6e
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=strike air=1
+0:117 action=none energy=1 food=3 hurt=1
+0:120 energy=3
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=922,1941,-77,-96,L leaf0=1005,1846 leaf1=907,1834 loot=3 tree@=0,5,0 view=736,1824
+0:120 # 2c00f855
+0:127 foe30=- foe31=-
+0:130 > hero=878,1853,-71,-48,L leaf0=1012,1866 leaf1=917,1844 leaf2=863,1800 leaf3=954,1782 leaf4=973,1725 tree@=0,1,0 view=736,1798 foe30@=- foe31@=-
+0:130 # d650cc42
+0:140 > hero=830,1862,-65,112,L leaf0=995,1886 leaf1=907,1854 leaf2=863,1810 leaf3=961,1822 leaf4=983,1745 tree@=134,16,0 view=736,1786
+0:140 # 9f7dcdae
+0:143 action=strike
+0:149 !sound:5
+0:150 > hero=790,1964,-59,192,L leaf0=985,1906 leaf1=890,1864 leaf2=843,1820 leaf3=944,1862 leaf4=975,1765 tree@=124,16,0 view=640,1833
+0:150 # 70c4e580
+0:152 air=0
+0:158 air=1 !sound:5
+0:160 action=idle hurt=0
+0:160 > hero=773,1981,0,16,L leaf0=995,1926 leaf1=897,1874 leaf2=841,1830 leaf3=934,1902 leaf4=957,1785 tree@=114,16,0 view=544,1833
+0:160 # 4d8b92ce
+0:161 action=strike
+0:162 air=0
+0:164 foe31=0,hp20
+0:165 foe31=1,hp20
+0:166 foe31=2,hp20
+0:167 air=1 !sound:5
+0:169 action=idle
+0:170 action=strike
+0:170 > foe31@=682,1984,R hero=772,1982,-16,32,L leaf0=987,1946 leaf1=897,1884 leaf2=849,1840 leaf3=944,1942 leaf4=962,1805 tree@=104,16,0
+0:170 # e007a04b
+0:171 air=0
+0:172 food=5 !sound:8 !sound:8
+0:176 air=1 !sound:5
+0:178 action=idle
+0:179 action=strike
+0:180 air=0
+0:180 > foe31@=686,1984,R hero=770,1984,-4,0,L leaf0=969,1966 leaf1=877,1894 leaf2=834,1850 leaf3=936,1982 leaf4=964,1825 loot=1 tree@=94,16,0
+0:180 # 8739b683
+0:185 air=1 food=6 !sound:5 !sound:8
+0:187 action=idle
+0:188 action=strike
+0:189 air=0
+0:190 > foe31@=706,1984,R hero=769,1984,0,0,L leaf0=974,1986 leaf1=875,1904 leaf2=822,1860 leaf4=945,1845 tree@=84,16,0 leaf3=- loot=-
+0:190 # 560882b0
+0:194 air=1 !sound:5
+0:196 action=idle
+0:197 action=strike
+0:198 air=0
+0:200 > foe31@=726,1984,R hero=768,1984,0,0,L leaf0=976,2006 leaf1=883,1914 leaf2=831,1870 leaf4=940,1865 tree@=74,16,0
+0:200 # a6682ae7
+0:202 foe31=dying,hp251 score=75 !sound:2
+0:203 air=1 !sound:5
+0:204 foe30=0,hp20
+0:205 action=idle foe30=1,hp20
+0:206 action=strike foe30=2,hp20
+0:207 air=0
+0:210 > foe30@=878,1984,L foe31@=665,1903,L hero=767,1984,0,0,L leaf1=868,1924 leaf2=826,1880 leaf4=949,1885 tree@=64,16,0 leaf0=-
+0:210 # 11350898
+0:212 air=1 !sound:5
+0:214 action=idle
+0:215 action=strike
+0:216 air=0
+0:220 > foe30@=872,1984,L foe31@=595,1898,L hero=766,1984,0,0,L leaf1=856,1934 leaf2=807,1890 leaf4=937,1905 tree@=54,16,0
+0:220 # 13e4e325
+0:221 air=1 !sound:5
+0:223 action=idle
+0:224 action=strike
+0:225 air=0
+0:230 air=1 !sound:5
+0:230 > foe30@=842,1984,L foe31@=525,1989,L hero=765,1982,0,-16,L leaf1=865,1944 leaf2=809,1900 leaf4=922,1925 tree@=44,16,0
+0:230 # 55b0edf4
+0:232 action=idle foe31=-
+0:233 action=strike
+0:234 air=0
+0:239 air=1 !sound:5
+0:240 > foe30@=812,1984,L hero=764,1981,0,0,L leaf1=860,1954 leaf2=814,1910 leaf4=930,1945 tree@=34,16,0 foe31@=-
+0:240 # b02d62a1
+0:241 action=idle
+0:242 action=strike
+0:243 air=0
+0:248 air=1 !sound:5
+0:250 action=idle
+0:250 > foe30@=782,1984,L hero=763,1981,0,16,L leaf1=841,1964 leaf2=796,1920 leaf4=928,1965 tree@=24,16,0
+0:250 # ca224f8d
+0:251 action=strike
+0:252 foe30=dying,hp251 score=125 !sound:2
+0:257 !sound:5
+0:259 action=idle
+0:260 action=strike
+0:260 > foe30@=716,1903,L hero=761,1965,-16,32,L leaf1=843,1974 leaf2=788,1930 leaf4=908,1985 tree@=14,16,0
+0:260 # ed3be7b0
+0:263 foe31=0,hp20
+0:264 foe31=1,hp20
+0:265 air=0 foe31=2,hp20
+0:266 air=1 !sound:5
+0:268 action=idle
+0:269 action=strike
+0:270 air=0
+0:270 > foe30@=646,1898,L foe31@=639,1984,R hero=758,1984,-4,0,L leaf1=848,1984 leaf2=798,1940 leaf4=908,2005 tree@=4,16,0
+0:270 # 443eb3a3
+0:275 air=1 !sound:5
+0:277 action=idle
+0:278 action=strike
+0:279 foe31=3,hp20
+0:280 > foe30@=576,1989,L foe31@=643,1984,R hero=760,1981,-8,64,L leaf0=701,1836 leaf1=830,1994 leaf2=788,1950 leaf3=810,1833 tree@=1,13,0 leaf4=-
+0:280 # 23ed5df4
+0:281 air=0
+0:282 air=1
+0:284 !sound:5
+0:285 foe30=-
+0:286 action=none food=5 hurt=1
+0:290 > hero=740,1944,-78,-48,L leaf0=710,1846 leaf1=822,2004 leaf2=745,1839 leaf3=819,1873 leaf4=706,1838 loot=1 tree@=2,8,0 foe30@=-
+0:290 # 5483b562
+0:291 foe31=-
+0:300 > hero=696,1944,-72,112,L leaf0=698,1856 leaf1=590,1791 leaf2=754,1869 leaf3=814,1913 leaf4=711,1848 tree@=2,4,0 foe31@=-
+0:300 # 48cb9ec4
+0:305 air=0
+0:306 air=1
+0:309 air=0
+0:310 action=idle air=1
+0:310 > hero=659,1981,-23,16,L leaf0=683,1866 leaf1=600,1821 leaf2=742,1899 leaf3=795,1953 leaf4=693,1858 tree@=79,88,0
+0:310 # db18c0d6
+0:312 air=0
+0:314 action=strike
+0:319 food=6 !sound:8
+0:320 air=1 !sound:5
+0:320 > hero=658,1982,0,-16,L leaf0=691,1876 leaf1=590,1851 leaf2=727,1929 leaf3=797,1993 leaf4=685,1868 tree@=69,88,0 loot=-
+0:320 # 3efe0ef2
+0:322 action=idle
+0:323 action=strike
+0:324 air=0
+0:329 air=1 hurt=0 !sound:5
+0:330 > hero=657,1981,0,0,L leaf0=689,1886 leaf1=573,1881 leaf2=735,1959 leaf4=695,1878 tree@=59,88,0 leaf3=-
+0:330 # 491f7b06
+0:331 action=idle
+0:332 action=strike
+0:333 air=0
+0:338 air=1 !sound:5
+0:340 action=idle
+0:340 > hero=656,1981,0,16,L leaf0=669,1896 leaf1=580,1911 leaf2=733,1989 leaf4=685,1888 tree@=49,88,0
+0:340 # a8d8a813
+0:341 action=strike
+0:342 air=0
+0:347 air=1 !sound:5
+0:349 action=idle
+0:350 action=strike
+0:350 > hero=655,1982,-16,32,L leaf0=669,1906 leaf1=580,1941 leaf4=668,1898 tree@=39,88,0 leaf2=-
+0:350 # 70560cbc
+0:351 air=0
+0:356 air=1 !sound:5
+0:358 action=idle
+0:359 action=strike
+0:360 air=0
+0:360 > hero=653,1984,-4,0,L leaf0=676,1916 leaf1=560,1971 leaf4=675,1908 tree@=29,88,0
+0:360 # b3bfc654
+0:365 air=1 !sound:5
+0:367 action=idle
+0:368 action=strike
+0:369 air=0
+0:370 > hero=652,1984,0,0,L leaf0=659,1926 leaf1=558,2001 leaf4=675,1918 tree@=19,88,0
+0:370 # cf6abeb8
+0:374 air=1 !sound:5
+0:376 action=idle
+0:377 action=strike
+0:378 air=0
+0:380 foe30=0,hp20
+0:380 > foe30@=691,1984,L hero=651,1984,0,0,L leaf0=649,1936 leaf4=655,1928 tree@=9,88,0 leaf1=-
+0:380 # 319a21b5
+0:381 foe30=1,hp20
+0:382 foe30=2,hp20
+0:383 air=1 !sound:5
+0:385 action=idle
+0:386 action=strike
+0:387 air=0
+0:390 > hero=652,1984,0,0,L leaf0=659,1946 leaf4=653,1938 tree@=2,87,0
+0:390 # d3797ee8
+0:392 air=1 !sound:5
+0:393 action=none food=5 hurt=1
+0:394 food=4
+0:395 foe30=3,hp20
+0:400 > foe30@=688,1984,L hero=616,1924,-76,-16,L leaf0=746,1836 leaf1=708,1864 leaf2=738,1803 loot=2 tree@=2,83,0 view=528,1833 leaf4=-
+0:400 # 8fac3a8f
+0:407 foe30=-
+0:409 action=idle
+0:410 > hero=585,1947,0,144,L leaf0=751,1846 leaf1=706,1894 leaf2=748,1833 leaf3=569,1786 leaf4=554,1789 tree@=0,79,0 view=416,1833 foe30@=-
+0:410 # 6f7e960e
+0:414 action=none
+0:415 air=0
+0:416 action=idle air=1
+0:418 air=0
+0:419 # d616a961
+end
+
+case tree_5x_up_ph2_w2_2
+about level 5 fight ph2, up, weapon 2, walk-in 2
+level 5 expert
+hero 248 2016
+clock 344
+ticks 420 levels 1
+set 0 lives=9 weapon=2
+set 24 level5_phase=2 level5_hits_left=1
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 117 fire up
+keys 127 128 fire up
+keys 138 139 fire up
+keys 149 150 fire up
+keys 160 161 fire up
+keys 171 172 fire up
+keys 182 183 fire up
+keys 193 194 fire up
+keys 204 205 fire up
+keys 215 216 fire up
+keys 226 227 fire up
+keys 237 238 fire up
+keys 248 249 fire up
+keys 259 260 fire up
+keys 270 271 fire up
+keys 281 282 fire up
+keys 292 293 fire up
+keys 303 304 fire up
+keys 314 315 fire up
+keys 325 326 fire up
+keys 336 337 fire up
+keys 347 348 fire up
+keys 358 359 fire up
+keys 369 370 fire up
+keys 380 381 fire up
+keys 391 392 fire up
+keys 402 403 fire up
+keys 413 414 fire up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=2
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # 3cdfa04d
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # a6275493
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # 66b7e866
+0:24 tree=2,hp1
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # 18a27bf7
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # 78e8144c
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 3034ed71
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # dc775a0c
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # a4ffffbf
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # 0682abfc
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 7fc013f9
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # a3578626
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 5cab8476
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=strike-up air=1
+0:119 air=0
+0:120 action=none air=1 food=3 hurt=1
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=937,1971,-80,-144,R leaf0=1005,1846 leaf1=907,1834 loot=3 tree@=0,5,0 view=736,1824
+0:120 # c44dad48
+0:127 foe30=- foe31=-
+0:130 > hero=893,1883,-70,-48,R leaf0=1012,1866 leaf1=917,1844 leaf2=878,1830 leaf3=969,1812 leaf4=988,1755 tree@=0,1,0 foe30@=- foe31@=-
+0:130 # 127591b4
+0:140 > hero=850,1892,-60,112,R leaf0=995,1886 leaf1=907,1854 leaf2=878,1840 leaf3=976,1852 leaf4=998,1775 tree@=134,16,0 view=736,1790
+0:140 # 5444c078
+0:149 action=strike-up air=0
+0:150 > hero=811,1984,-39,0,R leaf0=985,1906 leaf1=890,1864 leaf2=858,1850 leaf3=959,1892 leaf4=990,1795 tree@=124,16,0 view=720,1829
+0:150 # 1da08a8d
+0:157 !sound:10
+0:158 action=idle
+0:160 > hero=807,1984,0,0,R leaf0=995,1926 leaf1=897,1874 leaf2=856,1860 leaf3=949,1932 leaf4=972,1815 shot0=0:859,1942,208,32 tree@=114,16,0 view=672,1829
+0:160 # e7f53fdd
+0:162 food=5 !sound:8 !sound:8
+0:163 hurt=0
+0:164 foe31=0,hp20
+0:165 foe31=1,hp20
+0:166 foe31=2,hp20
+0:167 tree=3,hp7
+0:170 > foe31@=717,1984,R loot=18 tree@=107,16,6 leaf0=- leaf1=- leaf2=- leaf3=- leaf4=- shot0=-
+0:170 # 12df7bd3
+0:171 action=strike-up
+0:173 energy=3 food=0 !sound:8
+0:179 !sound:10
+0:180 action=idle
+0:180 > foe31@=721,1984,R loot=17 shot0=0:833,1944,208,-32
+0:180 # 36ef94ee
+0:190 > foe31@=741,1984,R shot0=0:963,2014,208,288
+0:190 # 9abc703b
+0:193 action=strike-up
+0:200 > foe31@=761,1984,R shot0=-
+0:200 # e02c431b
+0:201 !sound:10
+0:202 action=idle
+0:209 score=200 !sound:8
+0:210 > foe31@=781,1984,R loot=16 shot0=0:937,1984,208,224
+0:210 # ec4dc966
+0:215 action=strike-up
+0:216 foe31=2,hp0
+0:217 foe31=dying,hp236 score=275 !sound:2
+0:220 > foe31@=805,1947,R shot0=-
+0:220 # 25735603
+0:223 !sound:10
+0:224 action=idle
+0:230 > foe31@=855,1922,R shot0=0:911,1962,208,160
+0:230 # 09adf53f
+0:237 action=strike-up
+0:240 > foe31@=905,1990,R shot0=-
+0:240 # 7e000be3
+0:245 foe31=- !sound:10
+0:246 action=idle
+0:250 > shot0=0:885,1948,208,96 foe31@=-
+0:250 # a5a386f2
+0:259 action=strike-up
+0:260 > shot0=-
+0:260 # f49f410e
+0:267 !sound:10
+0:268 action=idle
+0:270 > shot0=0:859,1942,208,32
+0:270 # e4020c96
+0:280 > shot0=-
+0:280 # 2a007db4
+0:281 action=strike-up
+0:289 !sound:10
+0:290 action=idle
+0:290 > shot0=0:833,1944,208,-32
+0:290 # 460ad94b
+0:300 > shot0=0:963,2014,208,288
+0:300 # c0091859
+0:303 action=strike-up
+0:310 > shot0=-
+0:310 # 42c48b08
+0:311 !sound:10
+0:312 action=idle
+0:320 > shot0=0:937,1984,208,224
+0:320 # 00b7dc39
+0:325 action=strike-up
+0:330 > shot0=-
+0:330 # 72fe4985
+0:333 !sound:10
+0:334 action=idle
+0:340 > shot0=0:911,1962,208,160
+0:340 # 9a2861ee
+0:347 action=strike-up
+0:350 > shot0=-
+0:350 # daf9a69e
+0:355 !sound:10
+0:356 action=idle
+0:360 > shot0=0:885,1948,208,96
+0:360 # 6a786d69
+0:369 action=strike-up
+0:370 > loot=- shot0=-
+0:370 # 571644d4
+0:377 !sound:10
+0:378 action=idle
+0:380 > shot0=0:859,1942,208,32
+0:380 # 0e0d7d7b
+0:390 > shot0=-
+0:390 # d1edfe4d
+0:391 action=strike-up
+0:399 !sound:10
+0:400 action=idle
+0:400 > shot0=0:833,1944,208,-32
+0:400 # 3cdc7db7
+0:410 > shot0=0:963,2014,208,288
+0:410 # b6376480
+0:413 action=strike-up
+0:419 # 2700158d
+end

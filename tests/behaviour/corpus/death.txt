@@ -1,0 +1,470 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case death_Db_f2_l1
+about f2 with 1 lives
+level 13 beginner
+from 2 beginner exit
+clock 313
+ticks 90 levels 1
+set 0 lives=1
+keys 10 10 f2
+keys 40 60 right
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=27,292 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=1 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0 !music:9
+0:0 > hero=27,292,0,16,R view=0,160
+0:0 # b3b0e01d
+0:5 air=0
+0:10 !life-lost !leave:0 !sound:7 !music:17 !game-over !frames:bounce=60
+0:10 > hero=- view=-
+0:10 # 2cd8a8df
+- !menu
+end
+
+case death_Db_f2_l2
+about f2 with 2 lives
+level 13 beginner
+from 2 beginner exit
+clock 313
+ticks 90 levels 1
+set 0 lives=2
+keys 10 10 f2
+keys 40 60 right
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=27,292 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=2 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0 !music:9
+0:0 > hero=27,292,0,16,R view=0,160
+0:0 # 41858fee
+0:5 air=0
+0:10 !life-lost !leave:0 !sound:7 !music:17 !game-over !frames:bounce=60
+0:10 > hero=- view=-
+0:10 # bf0ea00f
+- !menu
+end
+
+case edge_2x_top_right
+about level 2 at the top of the map, right
+level 2 expert
+hero 92 8
+clock 342
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 right
+expect
+0:0 action=run air=1 bonus-lives=0 boss=0,hp100 checkpoint=92,8 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=93,8,32,16,R view=0,0
+0:0 # 93f035a3
+0:10 > hero=141,63,80,176,R
+0:10 # 7070a6bc
+0:20 > hero=191,182,80,192,R view=0,50
+0:20 # c92c8869
+0:30 > hero=241,302,80,192,R view=0,170
+0:30 # 7ef42844
+0:40 > hero=291,422,80,192,R view=112,290
+0:40 # 00ea6f48
+0:50 > hero=341,542,80,192,R view=256,410
+0:50 # 56e45998
+0:51 foe0=0,hp6
+0:52 foe1=0,hp6
+0:55 foe1=10,hp6
+0:59 foe1=11,hp6
+0:60 > foe0@=248,616,R foe1@=449,644,L hero=391,662,80,192,R view=256,530
+0:60 # d56be06d
+0:61 air=0
+0:63 air=1
+0:66 air=0 energy=2 hurt=1 !sound:9
+0:67 action=none air=1
+0:70 action=idle
+0:70 > foe1@=419,644,L hero=409,637,16,-64,R view=256,545
+0:70 # e5b5ce5b
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe1@=389,644,L hero=419,642,56,96,R view=256,543
+0:80 # 3e5f5697
+0:84 air=0
+0:88 action=hurt
+0:89 action=run
+0:90 > foe1@=359,644,L hero=438,672,40,0,R view=256,556
+0:90 # 98c26ad3
+0:100 > foe1@=329,644,L hero=485,672,80,0,R view=256,560
+0:100 # d5f9ddb9
+0:101 action=idle
+0:109 hurt=0
+0:110 > foe1@=299,644,L hero=497,672,0,0,R
+0:110 # 1b4b20c9
+0:119 # f4ae7cf1
+end
+
+case edge_3b_right_left
+about level 3 at the right of the map, left
+level 3 beginner
+hero 4092 224
+clock 340
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=4092,224 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > hero=4092,224,-32,16,L view=3776,92
+0:0 # 8e6aae8b
+0:9 items=1 score=10 item18=- !sound:8
+0:10 > hero=4047,279,-80,176,L view=3776,155
+0:10 # f8dfaac8
+0:11 air=0
+0:12 air=1
+0:20 > hero=3997,306,-80,112,L view=3776,177
+0:20 # e94cd8e3
+0:25 items=2 score=110 item30=- !sound:8
+0:26 items=4 score=1010 item35=- item36=- !sound:8 !sound:8
+0:28 air=0
+0:29 air=1
+0:30 > hero=3947,381,-80,0,L view=3776,260
+0:30 # baaab24d
+0:33 air=0
+0:40 > hero=3897,384,-80,0,L platform11=3765,514
+0:40 # 2f8edff9
+0:42 air=1
+0:50 > hero=3847,420,-80,144,L view=3760,291
+0:50 # 0705459b
+0:60 > hero=3797,534,-80,192,L platform12=3684,514 view=3600,402
+0:60 # 571c39c5
+0:70 > hero=3747,654,-80,192,L view=3520,522
+0:70 # 9c8183a4
+0:72 action=idle air=0 lives=8 !respawn !sound:7 !frames:bounce=60
+0:73 action=run air=1
+0:80 > hero=4062,252,-80,128,L view=3776,136 platform11=- platform12=-
+0:80 # e6b8d379
+0:84 air=0
+0:85 air=1
+0:90 > hero=4012,291,-80,64,L view=3776,168
+0:90 # ad9d4155
+0:100 > hero=3962,375,-80,192,L view=3776,243
+0:100 # ca3e43e0
+0:101 air=0
+0:102 air=1
+0:104 action=idle
+0:106 air=0
+0:110 > hero=3945,384,0,0,L view=3776,260
+0:110 # 9a85a634
+0:119 # 1b65bae1
+end
+
+case edge_3x_right_left
+about level 3 at the right of the map, left
+level 3 expert
+hero 4092 224
+clock 347
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=4092,224 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > hero=4092,224,-32,16,L view=3776,92
+0:0 # be56e63a
+0:9 items=1 score=10 item18=- !sound:8
+0:10 > hero=4047,279,-80,176,L view=3776,155
+0:10 # 2cc3624c
+0:11 air=0
+0:12 air=1
+0:20 > hero=3997,306,-80,112,L view=3776,177
+0:20 # d9b75767
+0:25 items=2 score=110 item30=- !sound:8
+0:26 items=4 score=1010 item35=- item36=- !sound:8 !sound:8
+0:28 air=0
+0:29 air=1
+0:30 > hero=3947,381,-80,0,L view=3776,260
+0:30 # 942f1831
+0:33 air=0
+0:40 > hero=3897,384,-80,0,L platform11=3765,514
+0:40 # 58710117
+0:42 air=1
+0:50 > hero=3847,420,-80,144,L view=3760,291
+0:50 # dc4642b1
+0:60 > hero=3797,534,-80,192,L platform12=3684,514 view=3600,402
+0:60 # bb399ee3
+0:70 > hero=3747,654,-80,192,L view=3520,522
+0:70 # f21e7c6e
+0:72 action=idle air=0 lives=8 !respawn !sound:7 !frames:bounce=60
+0:73 action=run air=1
+0:80 > hero=4062,252,-80,128,L view=3776,136 platform11=- platform12=-
+0:80 # 1c1896f9
+0:84 air=0
+0:85 air=1
+0:90 > hero=4012,291,-80,64,L view=3776,168
+0:90 # 8daeda0f
+0:100 > hero=3962,375,-80,192,L view=3776,243
+0:100 # bdd1da78
+0:101 air=0
+0:102 air=1
+0:104 action=idle
+0:106 air=0
+0:110 > hero=3945,384,0,0,L view=3776,260
+0:110 # cd6c024a
+0:119 # a0435db8
+end
+
+case edge_4x_right_still
+about level 4 at the right of the map, still
+level 4 expert
+hero 4092 1712
+clock 358
+ticks 120 levels 1
+set 0 lives=9
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=4092,1712 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0
+0:0 > hero=4092,1712,0,16,R view=3776,1600
+0:0 # a358c98d
+0:10 > hero=4092,1767,0,176,R view=3776,1636
+0:10 # 95619835
+0:13 foe40=0,hp20
+0:16 lives=10 item6=- !sound:4
+0:18 air=0
+0:20 > foe40@=3768,1870,R hero=4092,1856,0,0,R view=3776,1731
+0:20 # 37027d38
+0:30 > foe40@=3768,1890,R view=3776,1744
+0:30 # ce52e164
+0:34 foe40=1,hp20
+0:40 > foe40@=3785,1891,R
+0:40 # 280faf89
+0:47 foe40=2,hp20
+0:50 > foe40@=3803,1871,R
+0:50 # 8978e01a
+0:59 foe40=0,hp20
+0:60 > foe40@=3768,1856,R
+0:60 # 0252e1cf
+0:70 > 
+0:70 # bbbc0d01
+0:80 > 
+0:80 # bbbc0d01
+0:90 > foe40@=3768,1872,R
+0:90 # dff11b8c
+0:100 > foe40@=3768,1892,R
+0:100 # 6ab012d6
+0:103 foe40=1,hp20
+0:110 > foe40@=3788,1888,R
+0:110 # ae94fa8d
+0:116 foe40=2,hp20
+0:119 # 9baa97d7
+end
+
+case edge_4x_right_upright
+about level 4 at the right of the map, up right
+level 4 expert
+hero 4092 1712
+clock 358
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 up right
+expect
+0:0 action=jump air=1 bonus-lives=0 checkpoint=4092,1712 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0
+0:0 > hero=4092,1707,32,-49,R view=3776,1600
+0:0 # b0e4b35d
+0:10 > hero=4092,1652,80,19,R
+0:10 # a8db3a7d
+0:20 > hero=4092,1707,80,179,R
+0:20 # 98cfd278
+0:28 foe40=0,hp20
+0:30 > foe40@=3768,1860,R hero=4092,1826,80,192,R view=3776,1694
+0:30 # 61e6c8b1
+0:32 lives=10 item6=- !sound:4
+0:33 air=0
+0:35 action=idle air=1
+0:38 air=0
+0:39 air=1
+0:40 > foe40@=3768,1880,R hero=4092,1851,66,32,R view=3776,1731
+0:40 # a9bba20a
+0:42 air=0
+0:43 air=1
+0:45 air=0
+0:49 foe40=1,hp20
+0:50 > foe40@=3768,1896,R hero=4092,1856,30,0,R view=3776,1742
+0:50 # ddf7d2bb
+0:51 action=jump air=1
+0:60 > foe40@=3800,1876,R hero=4092,1796,72,-13,R
+0:60 # 749e2c95
+0:62 foe40=2,hp20
+0:70 > foe40@=3788,1888,R hero=4092,1841,80,163,R
+0:70 # 433ac3d3
+0:72 air=0
+0:73 action=idle
+0:74 foe40=0,hp20
+0:78 action=jump air=1
+0:80 > foe40@=3768,1856,R hero=4092,1836,60,-103,R view=3776,1744
+0:80 # 1a59c9b3
+0:90 > hero=4092,1799,80,51,R
+0:90 # f8b33b94
+0:99 air=0
+0:100 action=idle
+0:100 > foe40@=3768,1862,R hero=4092,1856,68,0,R
+0:100 # 7c6b1072
+0:110 > foe40@=3768,1882,R hero=4092,1856,8,0,R
+0:110 # 5d3f9491
+0:118 foe40=1,hp20
+0:119 # 8b99daf7
+end
+
+case edge_7x_top_right
+about level 7 at the top of the map, right
+level 7 expert
+hero 1924 8
+clock 349
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 right
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=1924,8 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,65 transformed=0 weapon=0
+0:0 > hero=1925,8,32,16,R platform15=2056,247 view=1776,0
+0:0 # 7c5d433c
+0:10 > hero=1973,63,80,176,R platform14=2096,888 platform15=2056,267
+0:10 # b5b07b27
+0:20 > hero=2023,182,80,192,R platform15=2056,287 view=1776,50
+0:20 # ccae1c91
+0:30 air=0 ride=1
+0:30 > hero=2068,287,0,1,R platform15=2056,307 view=1904,165
+0:30 # dca105b9
+0:40 > hero=2070,307,0,32,R platform15=2056,327 view=1984,210
+0:40 # 424d2247
+0:50 > hero=2070,327,0,32,R platform15=2056,347 view=1984,241
+0:50 # 3e2ea560
+0:60 > hero=2070,347,0,32,R platform15=2056,367 view=1984,271
+0:60 # 2f2290dc
+0:70 > hero=2070,367,0,32,R platform15=2056,387 view=1984,298
+0:70 # 59cf683d
+0:80 > hero=2070,387,0,32,R platform15=2056,407 view=1984,318
+0:80 # 015536c9
+0:90 > hero=2070,407,0,32,R platform15=2056,427 view=1984,338
+0:90 # 5bf651f1
+0:100 > hero=2070,427,0,32,R platform15=2056,447 view=1984,358
+0:100 # c9d5103b
+0:101 action=idle
+0:110 > hero=2070,447,0,32,R platform15=2056,467 view=1984,378
+0:110 # c3f2c021
+0:119 # 72378852
+end
+
+case edge_Dx_top_upright
+about level D at the top of the map, up right
+level 13 expert
+from 2 expert exit
+hero 91 8
+clock 380
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 up right
+expect
+0:0 action=jump air=1 bonus-lives=0 checkpoint=91,8 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0
+0:0 > hero=92,3,32,-49,R view=0,0
+0:0 # 8989fce2
+0:1 air=above
+0:10 > hero=128,-52,80,19,R
+0:10 # f64b7441
+0:20 air=1
+0:20 > hero=168,3,80,179,R
+0:20 # 4e4e5001
+0:30 > hero=208,122,80,192,R
+0:30 # 1c6bac50
+0:33 items=1 score=3000 item42=- !sound:4
+0:40 > hero=248,242,80,192,R view=0,110
+0:40 # a08564de
+0:46 air=0
+0:47 air=1
+0:49 action=idle
+0:50 items=2 score=3070 item50=- !sound:8
+0:50 > hero=286,293,80,32,R view=128,170
+0:50 # 526453bc
+0:54 air=0
+0:55 air=1
+0:58 air=0
+0:60 > hero=321,304,44,0,R view=224,170
+0:60 # 8467b218
+0:64 action=jump air=1
+0:70 > hero=345,255,80,-76,R
+0:70 # 1322c753
+0:80 > hero=385,265,80,115,R
+0:80 # d3636183
+0:85 air=0 items=3 score=3150 item49=- !sound:8
+0:86 action=idle
+0:90 > hero=413,304,8,0,R
+0:90 # 5041dc60
+0:91 action=jump air=1
+0:100 > hero=446,244,80,-13,R
+0:100 # 7c4a08f3
+0:110 > hero=458,279,0,147,R
+0:110 # 54164141
+0:113 air=0
+0:114 action=idle
+0:119 # 78142031
+end
+
+case edge_Ex_bottom_upright
+about level E at the bottom of the map, up right
+level 14 expert
+from 9 expert warp
+hero 200 2808
+clock 378
+ticks 120 levels 1
+set 0 lives=9
+keys 0 100 up right
+expect
+0:0 action=jump air=1 bonus-lives=0 checkpoint=200,2808 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=26,0 transformed=0 weapon=0 !ending !leave:14
+0:0 > hero=201,2803,32,-49,R platform15=112,80 view=0,2592
+0:0 # d95f4037
+- !menu
+end
+
+case edge_Ex_top_still
+about level E at the top of the map, still
+level 14 expert
+from 9 expert warp
+hero 113 8
+clock 376
+ticks 120 levels 1
+set 0 lives=9
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=113,8 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=26,0 transformed=0 weapon=0
+0:0 > hero=113,8,0,16,R platform15=112,80 view=0,0
+0:0 # 464560aa
+0:10 > hero=113,63,0,176,R
+0:10 # dbc7c74b
+0:11 air=0 ride=1
+0:20 > hero=113,69,0,16,R platform15=112,89
+0:20 # 63ec0b58
+0:30 > hero=113,79,0,16,R platform15=112,99
+0:30 # e94f626e
+0:40 > hero=113,89,0,16,R platform15=112,109
+0:40 # 0c711ee6
+0:50 > hero=113,99,0,16,R platform15=112,119
+0:50 # 0aa74cc0
+0:60 > hero=113,109,0,16,R platform15=112,129
+0:60 # cd46ee2c
+0:70 > hero=113,119,0,16,R platform15=112,139
+0:70 # f808a20c
+0:80 > hero=113,129,0,16,R platform15=112,149
+0:80 # f96ee938
+0:90 > hero=113,139,0,16,R platform15=112,159
+0:90 # 257ab798
+0:100 > hero=113,149,0,16,R platform15=112,169 view=0,41
+0:100 # 779fa6d2
+0:110 > hero=113,159,0,16,R platform15=112,179 view=0,75
+0:110 # b2000341
+0:119 # be6dedb6
+end

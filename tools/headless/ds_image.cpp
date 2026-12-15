@@ -143,6 +143,7 @@ const Scalar kScalars[] = {
     // the per-life block 6BC4h..6C0Bh
     RW8("FineScroll", s.per_life.fine_scroll),
     RW8("PlayerAltModeFlag", s.per_life.player_alt_mode_flag),
+    RW8("CurrentAnimId", s.slots.player.current_anim_id),
     RW8("MomentumCounter", s.per_life.momentum_counter),
     RW8("PlayerAirFlags", s.per_life.player_air_flags),
     RW8("StrokeCounter", s.per_life.stroke_counter),
@@ -286,7 +287,9 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
     }
     for (unsigned k = 0; k < kPopupSlots; ++k) d.w16(static_cast<u16>(slot_addr(kSlotPopup0 + k) + 0x0C), rs.popups[k].life);
-    for (unsigned k = 0; k < kTerrainSlots; ++k) {
+    // Slots 98..102 share the type but are the falling leaves of level 5: only X, Y and the frame
+    // are copied there (UpdateLevel5Sequence), no link.
+    for (unsigned k = 0; k < kTerrainDrawSlots; ++k) {
         const TerrainSlot& t = rs.terrain[k];
         const u16 link = t.link.index == 0xFFFF ? u16{0xFFFF} : static_cast<u16>(kTerrain + 0x0F * t.link.index);
         d.w16(static_cast<u16>(slot_addr(kSlotTerrain0 + k) + 9), link);

@@ -308,4 +308,6 @@ that, `verification/` builds the recon C reference headlessly and dumps a semant
 gameplay tick (player, sprites, pools, generators, camera, score, progression, audio commands)
 for a scripted input schedule; `pre2-headless --trace` dumps the same from `GameState`; a
 difference is investigated by reading the source routine, never tuned away.
-`docs/VERIFICATION.md` records what was compared and what was not.
+`docs/VERIFICATION.md` records what was compared and what was not; `docs/BEHAVIOUR_COVERAGE.md`
+says it by behaviour. `tests/behaviour` replays recorded facts of the original without the oracle:
+it names creatures, items and states, not records, so the engine's structure may change under it.

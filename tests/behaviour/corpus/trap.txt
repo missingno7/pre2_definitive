@@ -1,0 +1,545 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case trap_8x_12_+8
+about level 8 block 12, 8 columns from its trigger
+level 8 expert
+hero 1208 128
+clock 346
+ticks 160 levels 1
+set 0 lives=9
+keys 60 110 left
+keys 111 150 right up
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=0,hp50 checkpoint=1208,128 dark=0 energy=3 fly=0 foe57=0,hp6 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 foe57@=1080,96,R hero=1208,125,0,16,R view=1056,0
+0:0 # 31205a2f
+0:1 foe57=1,hp6
+0:4 block12=rising6
+0:8 block12=rising5
+0:10 > hero=1208,165,0,176,R view=1056,39
+0:10 # 8942865d
+0:12 block12=rising4
+0:16 block12=rising3
+0:17 air=0
+0:18 air=1
+0:20 block12=rising2
+0:20 > hero=1208,215,0,16,R view=1056,83
+0:20 # 21fb8ba3
+0:21 air=0
+0:23 air=1
+0:24 block12=rising1
+0:25 air=0
+0:27 air=1
+0:28 block12=done
+0:29 air=0
+0:30 > foe57@=1096,116,R hero=1208,173,0,0,R
+0:30 # acaf478f
+0:31 air=1
+0:34 air=0
+0:35 air=1
+0:38 air=0
+0:39 air=1
+0:40 > foe57@=1128,156,R hero=1208,174,0,32,R
+0:40 # 855da658
+0:41 air=0
+0:50 > foe57@=1145,155,R hero=1208,176,0,0,R
+0:50 # fd09d82b
+0:60 action=run
+0:60 > foe57@=1148,134,R hero=1207,176,-4,0,L
+0:60 # 422bd90b
+0:70 > foe57@=1152,117,R hero=1187,176,-44,0,L
+0:70 # dff38990
+0:72 air=1
+0:80 > foe57@=1170,128,L hero=1141,212,-80,144,L
+0:80 # 552f6e0c
+0:83 action=idle air=0 block12=armed lives=8 foe57=- !respawn !sound:7 !frames:bounce=60
+0:84 action=run air=1 block12=rising7 foe57=0,hp6
+0:85 foe57=1,hp6
+0:88 block12=rising6
+0:90 > foe57@=1080,96,R hero=1179,137,-80,112,L view=1056,0
+0:90 # d4e1f42c
+0:92 block12=rising5
+0:96 block12=rising4
+0:100 block12=rising3
+0:100 > hero=1129,227,-80,192,L view=1040,83
+0:100 # 45be6451
+0:102 action=idle air=0 block12=armed lives=7 foe57=- !respawn !sound:7 !frames:bounce=60
+0:103 action=run air=1 block12=rising7 foe57=0,hp6
+0:104 foe57=1,hp6
+0:107 block12=rising6
+0:110 > hero=1174,144,-80,128,L view=1056,12
+0:110 # 02d28a46
+0:111 block12=rising5
+0:115 block12=rising4
+0:119 block12=rising3
+0:120 > hero=1168,239,40,192,R view=1056,99
+0:120 # 04279de9
+0:121 action=idle air=0 block12=armed lives=6 foe57=- !respawn !sound:7 !frames:bounce=60
+0:122 action=jump air=1 foe57=0,hp6
+0:123 foe57=1,hp6
+0:130 > hero=1237,133,80,112,R view=1056,0
+0:130 # e1be9d61
+0:140 > hero=1277,238,80,192,R view=1056,102
+0:140 # 4faf87a0
+0:141 action=idle air=0 lives=5 foe57=- !respawn !sound:7 !frames:bounce=60
+0:142 action=jump air=1 foe57=0,hp6
+0:143 foe57=1,hp6
+0:150 > hero=1237,133,80,112,R view=1056,0
+0:150 # 46d90fe5
+0:159 # bb6d1272
+end
+
+case trap_8x_14_+8
+about level 8 block 14, 8 columns from its trigger
+level 8 expert
+hero 792 144
+clock 346
+ticks 160 levels 1
+set 0 lives=9
+keys 60 110 left
+keys 111 150 right up
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=0,hp50 checkpoint=792,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 hero=792,141,0,16,R view=640,12
+0:0 # c817056b
+0:4 block13=rising8 block14=rising8
+0:7 air=0
+0:8 block13=rising7 block14=rising7
+0:9 air=1
+0:10 > hero=792,155,0,32,R view=640,45
+0:10 # 24e719c0
+0:12 air=0 block13=rising6 block14=rising6
+0:13 air=1
+0:16 air=0 block13=rising5 block14=rising5
+0:17 air=1
+0:20 air=0 block13=rising4 block14=rising4
+0:20 > hero=792,157,0,0,R
+0:20 # 7ca5e445
+0:21 air=1
+0:24 air=0 block13=rising3 block14=rising3
+0:25 air=1
+0:28 air=0 block13=rising2 block14=rising2
+0:29 air=1
+0:30 > hero=792,155,0,32,R
+0:30 # 4c1f0414
+0:32 air=0 block13=rising1 block14=rising1
+0:33 air=1
+0:36 air=0 block13=done block14=done
+0:37 air=1
+0:40 air=0
+0:40 > hero=792,157,0,0,R
+0:40 # 9ad3064f
+0:41 air=1
+0:44 air=0
+0:45 air=1
+0:48 air=0
+0:50 > hero=792,160,0,0,R
+0:50 # 8b5758e2
+0:60 action=run
+0:60 > hero=791,160,-4,0,L
+0:60 # f63d0a5d
+0:70 > hero=771,160,-44,0,L
+0:70 # 55c35d96
+0:72 air=1
+0:80 action=idle air=0 block13=armed block14=armed lives=8 !respawn !sound:7 !frames:bounce=60
+0:80 > hero=792,144,0,0,R view=640,0
+0:80 # 2792b027
+0:81 action=run air=1 block13=rising9 block14=rising9
+0:85 block13=rising8 block14=rising8
+0:89 block13=rising7 block14=rising7
+0:90 > hero=748,174,-80,160,L view=640,60
+0:90 # af9e4801
+0:93 block13=rising6 block14=rising6
+0:97 action=idle air=0 block13=armed block14=armed lives=7 !respawn !sound:7 !frames:bounce=60
+0:98 action=run air=1 block13=rising9 block14=rising9
+0:100 > hero=783,141,-80,48,L view=640,25
+0:100 # c08cb8da
+0:102 block13=rising8 block14=rising8
+0:106 block13=rising7 block14=rising7
+0:110 block13=rising6 block14=rising6
+0:110 > hero=733,201,-80,192,L view=640,66
+0:110 # 866edb93
+0:114 block13=rising5 block14=rising5
+0:117 action=idle air=0 block13=armed block14=armed lives=6 !respawn !sound:7 !frames:bounce=60
+0:118 action=jump air=1
+0:120 > hero=799,124,68,-103,R view=640,0
+0:120 # 6c4f45fd
+0:130 > hero=837,87,80,51,R
+0:130 # cfc63c39
+0:140 > hero=877,162,80,192,R view=640,30
+0:140 # f8b3b53b
+0:141 air=0
+0:142 air=1
+0:144 action=idle
+0:146 air=0
+0:150 > hero=914,160,57,0,R view=720,43
+0:150 # afd4a545
+0:151 foe57=0,hp6
+0:152 foe57=1,hp6
+0:159 # 89faa752
+end
+
+case trap_Db_14_die110
+about level D block 14, a life lost 110 ticks after it starts
+level 13 beginner
+from 2 beginner exit
+hero 2968 240
+clock 376
+ticks 220 levels 1
+set 0 lives=9
+keys 110 110 f1
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=2968,240 dark=0 energy=3 fly=0 foe6=0,hp10 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0
+0:0 > foe6@=2992,240,R hero=2968,237,0,0,R view=2816,96
+0:0 # 6b8469af
+0:1 air=1 foe6=10,hp10
+0:3 energy=2 hurt=1 !sound:9
+0:4 block14=rising5
+0:7 foe6=11,hp10
+0:8 block14=rising4
+0:10 > foe6@=2956,222,L hero=2968,190,0,-16,R
+0:10 # 0b755a74
+0:12 block14=rising3
+0:16 block14=rising2
+0:20 block14=rising1 foe6=12,hp10
+0:20 > foe6@=2916,302,R hero=2968,210,0,144,R
+0:20 # 1b623a86
+0:24 air=0 block14=done
+0:25 air=1
+0:28 air=0
+0:29 air=1
+0:30 > hero=2968,235,0,32,R
+0:30 # 9da63f72
+0:32 air=0 foe6=10,hp10
+0:33 air=1 foe6=11,hp10
+0:34 foe6=12,hp10
+0:36 air=0
+0:40 > foe6@=2924,302,R hero=2968,240,0,0,R
+0:40 # e6264d71
+0:46 foe6=10,hp10 hurt=0
+0:47 foe6=11,hp10
+0:48 foe6=12,hp10
+0:50 > foe6@=2932,292,R
+0:50 # f410a32d
+0:60 foe6=10,hp10
+0:60 > 
+0:60 # 66240aed
+0:66 foe6=11,hp10
+0:70 > foe6@=2912,277,L
+0:70 # f85d4a00
+0:73 foe6=12,hp10
+0:80 > foe6@=2900,294,R
+0:80 # e9b90764
+0:85 foe6=10,hp10
+0:86 foe6=11,hp10
+0:87 foe6=12,hp10
+0:90 > foe6@=2908,294,R
+0:90 # 56087f86
+0:99 foe6=10,hp10
+0:100 foe6=11,hp10
+0:100 > foe6@=2912,302,R
+0:100 # 8b9e0aa7
+0:101 foe6=12,hp10
+0:110 block14=armed energy=3 lives=8 foe6=- !respawn !sound:7 !frames:bounce=60
+0:110 > foe6@=-
+0:110 # a08dd5f2
+0:111 block14=rising6 foe6=0,hp10
+0:112 air=1 foe6=10,hp10
+0:114 energy=2 hurt=1 !sound:9
+0:115 block14=rising5
+0:118 foe6=11,hp10
+0:119 block14=rising4
+0:120 > foe6@=2960,220,L hero=2968,195,0,-32,R
+0:120 # 5c8c3493
+0:123 block14=rising3
+0:127 block14=rising2
+0:130 > foe6@=2920,285,L hero=2968,205,0,128,R
+0:130 # 94518b35
+0:131 block14=rising1 foe6=12,hp10
+0:135 air=0 block14=done
+0:136 air=1
+0:139 air=0
+0:140 air=1
+0:140 > foe6@=2916,302,R hero=2968,237,0,16,R
+0:140 # d8482fbd
+0:143 air=0 foe6=10,hp10
+0:144 air=1 foe6=11,hp10
+0:145 foe6=12,hp10
+0:147 air=0
+0:150 > foe6@=2924,302,R hero=2968,240,0,0,R
+0:150 # 82c1b770
+0:157 foe6=10,hp10 hurt=0
+0:158 foe6=11,hp10
+0:159 foe6=12,hp10
+0:160 > foe6@=2932,292,R
+0:160 # e8b256de
+0:170 > 
+0:170 # 5e8ca53d
+0:171 foe6=10,hp10
+0:177 foe6=11,hp10
+0:180 > foe6@=2916,274,L
+0:180 # b744bf00
+0:184 foe6=12,hp10
+0:190 > foe6@=2900,294,R
+0:190 # 095d03a5
+0:196 foe6=10,hp10
+0:197 foe6=11,hp10
+0:198 foe6=12,hp10
+0:200 > foe6@=2908,294,R
+0:200 # a1b5b1fa
+0:210 foe6=10,hp10
+0:210 > 
+0:210 # 11fbb0bd
+0:211 foe6=11,hp10
+0:212 foe6=12,hp10
+0:219 # 3593a828
+end
+
+case trap_Db_14_die20
+about level D block 14, a life lost 20 ticks after it starts
+level 13 beginner
+from 2 beginner exit
+hero 2968 240
+clock 376
+ticks 220 levels 1
+set 0 lives=9
+keys 20 20 f1
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=2968,240 dark=0 energy=3 fly=0 foe6=0,hp10 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0
+0:0 > foe6@=2992,240,R hero=2968,237,0,0,R view=2816,96
+0:0 # 6b8469af
+0:1 air=1 foe6=10,hp10
+0:3 energy=2 hurt=1 !sound:9
+0:4 block14=rising5
+0:7 foe6=11,hp10
+0:8 block14=rising4
+0:10 > foe6@=2956,222,L hero=2968,190,0,-16,R
+0:10 # 0b755a74
+0:12 block14=rising3
+0:16 block14=rising2
+0:20 air=0 block14=armed energy=3 hurt=0 lives=8 foe6=- !respawn !sound:7 !frames:bounce=60
+0:20 > hero=2968,240,0,0,R foe6@=-
+0:20 # d6dc7f76
+0:21 block14=rising6 foe6=0,hp10
+0:22 air=1 foe6=10,hp10
+0:24 energy=2 hurt=1 !sound:9
+0:25 block14=rising5
+0:28 foe6=11,hp10
+0:29 block14=rising4
+0:30 > foe6@=2960,220,L hero=2968,195,0,-32,R
+0:30 # 5c8c3493
+0:33 block14=rising3
+0:37 block14=rising2
+0:40 > foe6@=2920,285,L hero=2968,205,0,128,R
+0:40 # 94518b35
+0:41 block14=rising1 foe6=12,hp10
+0:45 air=0 block14=done
+0:46 air=1
+0:49 air=0
+0:50 air=1
+0:50 > foe6@=2916,302,R hero=2968,237,0,16,R
+0:50 # d8482fbd
+0:53 air=0 foe6=10,hp10
+0:54 air=1 foe6=11,hp10
+0:55 foe6=12,hp10
+0:57 air=0
+0:60 > foe6@=2924,302,R hero=2968,240,0,0,R
+0:60 # 82c1b770
+0:67 foe6=10,hp10 hurt=0
+0:68 foe6=11,hp10
+0:69 foe6=12,hp10
+0:70 > foe6@=2932,292,R
+0:70 # e8b256de
+0:80 > 
+0:80 # 5e8ca53d
+0:81 foe6=10,hp10
+0:87 foe6=11,hp10
+0:90 > foe6@=2916,274,L
+0:90 # b744bf00
+0:94 foe6=12,hp10
+0:100 > foe6@=2900,294,R
+0:100 # 095d03a5
+0:106 foe6=10,hp10
+0:107 foe6=11,hp10
+0:108 foe6=12,hp10
+0:110 > foe6@=2908,294,R
+0:110 # a1b5b1fa
+0:120 foe6=10,hp10
+0:120 > 
+0:120 # 11fbb0bd
+0:121 foe6=11,hp10
+0:122 foe6=12,hp10
+0:130 > foe6@=2916,302,R
+0:130 # f6506126
+0:134 foe6=10,hp10
+0:135 foe6=11,hp10
+0:136 foe6=12,hp10
+0:140 > foe6@=2924,302,R
+0:140 # 3f95a1ce
+0:148 foe6=10,hp10
+0:149 foe6=11,hp10
+0:150 foe6=12,hp10
+0:150 > foe6@=2932,292,R
+0:150 # c1562463
+0:160 > 
+0:160 # 5e8ca53d
+0:162 foe6=10,hp10
+0:168 foe6=11,hp10
+0:170 > foe6@=2920,272,L
+0:170 # c529da81
+0:175 foe6=12,hp10
+0:180 > foe6@=2900,294,R
+0:180 # edc278d5
+0:187 foe6=10,hp10
+0:188 foe6=11,hp10
+0:189 foe6=12,hp10
+0:190 > foe6@=2908,294,R
+0:190 # d178e100
+0:200 > 
+0:200 # fc99401b
+0:201 foe6=10,hp10
+0:202 foe6=11,hp10
+0:203 foe6=12,hp10
+0:210 > foe6@=2916,302,R
+0:210 # 483672d9
+0:215 foe6=10,hp10
+0:216 foe6=11,hp10
+0:217 foe6=12,hp10
+0:219 # aea968c4
+end
+
+case trap_Db_14_die60
+about level D block 14, a life lost 60 ticks after it starts
+level 13 beginner
+from 2 beginner exit
+hero 2968 240
+clock 376
+ticks 220 levels 1
+set 0 lives=9
+keys 60 60 f1
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=2968,240 dark=0 energy=3 fly=0 foe6=0,hp10 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0
+0:0 > foe6@=2992,240,R hero=2968,237,0,0,R view=2816,96
+0:0 # 6b8469af
+0:1 air=1 foe6=10,hp10
+0:3 energy=2 hurt=1 !sound:9
+0:4 block14=rising5
+0:7 foe6=11,hp10
+0:8 block14=rising4
+0:10 > foe6@=2956,222,L hero=2968,190,0,-16,R
+0:10 # 0b755a74
+0:12 block14=rising3
+0:16 block14=rising2
+0:20 block14=rising1 foe6=12,hp10
+0:20 > foe6@=2916,302,R hero=2968,210,0,144,R
+0:20 # 1b623a86
+0:24 air=0 block14=done
+0:25 air=1
+0:28 air=0
+0:29 air=1
+0:30 > hero=2968,235,0,32,R
+0:30 # 9da63f72
+0:32 air=0 foe6=10,hp10
+0:33 air=1 foe6=11,hp10
+0:34 foe6=12,hp10
+0:36 air=0
+0:40 > foe6@=2924,302,R hero=2968,240,0,0,R
+0:40 # e6264d71
+0:46 foe6=10,hp10 hurt=0
+0:47 foe6=11,hp10
+0:48 foe6=12,hp10
+0:50 > foe6@=2932,292,R
+0:50 # f410a32d
+0:60 block14=armed energy=3 lives=8 foe6=- !respawn !sound:7 !frames:bounce=60
+0:60 > foe6@=-
+0:60 # b1d24ce6
+0:61 block14=rising6 foe6=0,hp10
+0:62 air=1 foe6=10,hp10
+0:64 energy=2 hurt=1 !sound:9
+0:65 block14=rising5
+0:68 foe6=11,hp10
+0:69 block14=rising4
+0:70 > foe6@=2960,220,L hero=2968,195,0,-32,R
+0:70 # 5c8c3493
+0:73 block14=rising3
+0:77 block14=rising2
+0:80 > foe6@=2920,285,L hero=2968,205,0,128,R
+0:80 # 94518b35
+0:81 block14=rising1 foe6=12,hp10
+0:85 air=0 block14=done
+0:86 air=1
+0:89 air=0
+0:90 air=1
+0:90 > foe6@=2916,302,R hero=2968,237,0,16,R
+0:90 # d8482fbd
+0:93 air=0 foe6=10,hp10
+0:94 air=1 foe6=11,hp10
+0:95 foe6=12,hp10
+0:97 air=0
+0:100 > foe6@=2924,302,R hero=2968,240,0,0,R
+0:100 # 82c1b770
+0:107 foe6=10,hp10 hurt=0
+0:108 foe6=11,hp10
+0:109 foe6=12,hp10
+0:110 > foe6@=2932,292,R
+0:110 # e8b256de
+0:120 > 
+0:120 # 5e8ca53d
+0:121 foe6=10,hp10
+0:127 foe6=11,hp10
+0:130 > foe6@=2916,274,L
+0:130 # b744bf00
+0:134 foe6=12,hp10
+0:140 > foe6@=2900,294,R
+0:140 # 095d03a5
+0:146 foe6=10,hp10
+0:147 foe6=11,hp10
+0:148 foe6=12,hp10
+0:150 > foe6@=2908,294,R
+0:150 # a1b5b1fa
+0:160 foe6=10,hp10
+0:160 > 
+0:160 # 11fbb0bd
+0:161 foe6=11,hp10
+0:162 foe6=12,hp10
+0:170 > foe6@=2916,302,R
+0:170 # f6506126
+0:174 foe6=10,hp10
+0:175 foe6=11,hp10
+0:176 foe6=12,hp10
+0:180 > foe6@=2924,302,R
+0:180 # 3f95a1ce
+0:188 foe6=10,hp10
+0:189 foe6=11,hp10
+0:190 foe6=12,hp10
+0:190 > foe6@=2932,292,R
+0:190 # c1562463
+0:200 > 
+0:200 # 5e8ca53d
+0:202 foe6=10,hp10
+0:208 foe6=11,hp10
+0:210 > foe6@=2920,272,L
+0:210 # c529da81
+0:215 foe6=12,hp10
+0:219 # 48346dde
+end

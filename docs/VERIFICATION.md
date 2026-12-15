@@ -75,9 +75,8 @@ scenario.
 | | | boss08 | 1030 |
 | | | checkpoint | 965 |
 
-Soak (`--soak 3000 --seed 1`): 15 of 16 levels compare equal (2122 to 4270 records each;
-level0B ends early with a game over, level0E finishes the level and runs the ending). level09
-differs from 0:731 on: see "Soak".
+Soak (`--soak 3000`, seeds 1 and 2): all 16 levels compare equal with both (281 to 4270 records
+each; level0B ends early with a game over, level0E finishes the level and runs the ending).
 
 ## Coverage
 
@@ -105,7 +104,8 @@ differs from 0:731 on: see "Soak".
 
 - Boss fights: **boss02** (level 2 boss, beginner), **boss02_defeat** (BossEnergy poked to 1:
   the boss dies, state 6 to FFh at 0:69, and the level ends), **boss08** (level 8 boss, expert).
-  The level 5 and level 9 fights are in level05 and level09.
+  The level 9 fight is in level09. The level 5 fight is in the generated scenarios only (family
+  `tree`): it starts behind the cave passage, which level05 does not take.
 - **checkpoint**: the level 0 checkpoint at X 0747h is touched at 0:632, the player is then
   killed (F1) and respawns there.
 - Cave transitions: attract and fe_attract (24 cave N records each, with F lines and pictures).
@@ -205,12 +205,35 @@ differs from 0:731 on: see "Soak".
 
 ## Soak
 
-`--soak 3000 --seed 1`: level09 differs from T 0:731 on (`hash.slots`). A pool particle thrown
-above the map top (y FFEFh) makes a side probe at map cell FD10h. The 16-bit offset wraps there
-to the end of the level segment, past the backdrop. In the original that memory holds what the
-decoder and earlier loads left. Here it is zero (DEVIATIONS.md, "Map reads past the backdrop").
-This is a found difference of the original's memory image, not a native defect. It is left
-visible as a FAIL; no ignore hides it.
+`--soak 3000 --seed 1` used to differ in level09 from T 0:731 on (`hash.slots`). A pool particle
+thrown above the map top (y FFEFh) makes a side probe at map cell FD10h. The 16-bit offset wraps
+there to the end of the level segment, past the backdrop. In the original that memory holds what
+the decoder, earlier loads and the sound card left; here it is empty (DEVIATIONS.md, "Cells above
+the map"). The soak now runs the reference with `--empty-above-map`, which keeps that memory empty
+too: it removes the cause instead of hiding the effect, and the level compares equal.
+
+## Generated scenarios
+
+The scenarios above are long and few. `verification/behaviour` makes 11,279 short ones from
+what the levels contain: every item, creature, platform, secret, passage and rising block, met in
+the ways the rules tell apart, plus the hero's input transitions, flight, the fights, every way to
+lose a life or leave a level, and random places with random keys. Its README describes the tools.
+
+- **The sweep** (`discover.py`) compares everything on both engines: state, pictures, sound commands.
+  All equal, in about 40 minutes; three of them are the documented case below.
+- **The corpus** (`tests/behaviour/corpus`) is 459 of them, chosen so that each behaviour seen
+  in the sweep is shown twice. It holds gameplay facts recorded from the reference only.
+  `ctest -L behaviour` replays them without the reference, in a few seconds.
+- **The floppy release's level files** (levels 3, 4, 7 and 0Dh, the four that differ): 462 scenarios
+  compare equal between the two engines, apart from one documented case.
+
+What is covered, what is not, and what was found: docs/BEHAVIOUR_COVERAGE.md.
+
+Differences the sweep leaves out, each with its cause in `engines.py`: the records the original
+leaves dirty on the game-over screen, pictures while the colours of a dark zone fade (the reference
+hashes them between the colour step and the page flip that follows at once, a moment no player
+sees), and pictures with a FineScroll outside 0..15. One documented deviation is
+counted as `known`: the walk through the null animation pointer (DEVIATIONS.md).
 
 ## Widescreen margins
 
@@ -241,6 +264,12 @@ The reconstruction's allowlist (sleeping directional terrain only) is kept as th
   FrameHotX/FrameHotY), and these are now modelled. boss08 then compares equal for all 900 ticks.
 - Tool: `tools/headless/ds_image.cpp` mapped the player's past-the-null animation pointer
   wrongly (found by the level05 soak).
+- Tools, found by the generated scenarios: after a cave passage the native trace no longer recorded
+  the rope dots (`main.cpp`); the slots of the level 5 fight's falling
+  leaves were given a platform link they do not have (`ds_image.cpp`); the slow clock was not pinned
+  in a last tick cut off inside its sequence (`main.cpp`); and a RETURN pressed by the tracer in the
+  last moment of a tally was held until the next level's first tick, where the tracer releases it
+  during the map (`main.cpp`). None was a fault of the game.
 
 ## The true widescreen simulation
 

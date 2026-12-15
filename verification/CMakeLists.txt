@@ -76,6 +76,10 @@ set(REF_WRAPS
     RunGameOverScreen       # c/level.c GameOverPath (nested-frame kind)
     RunFrontEnd             # c/game.c restart_to_level (front-end exit: level poke)
     LoadLevel               # c/game.c LevelStart (level start marker)
+    UpdateObjects           # c/game.c step 3, c/level.c cave pass  (these four: --empty-above-map)
+    UpdatePlayerProjectiles # c/game.c step 4
+    UpdateBurstParticles    # c/game.c step 5
+    UpdatePlayer            # c/game.c step 8
     port_in8                # c/system.c KeyboardIsr (synthetic IRQ1 data byte at tick begin)
 )
 foreach(sym IN LISTS REF_WRAPS)

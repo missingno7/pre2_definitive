@@ -163,6 +163,9 @@ void burst_physics(Sim& g, PoolSlot& p) {
         p.x = 0;
         p.vel_x = neg16(p.vel_x);
     }
+    // 1000h = the map's right edge (256 columns of 16 pixels). The particle turns back there like
+    // at the left edge, but its position is not set to the edge. The floppy release's program lacks
+    // this line: its pieces leave the map (DEVIATIONS.md "The floppy release's program").
     if (p.x >= 0x1000) p.vel_x = neg16(p.vel_x);
     const u16 vy = p.vel_y;
     const u16 vy4 = sar16(vy, 4);

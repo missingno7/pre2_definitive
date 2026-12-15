@@ -1,0 +1,1568 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-15
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case leave_2b_boss
+about level 2: the beaten boss opens the exit
+level 2 beginner
+hero 3616 736
+clock 337
+ticks 450 levels 2
+set 0 lives=9 weapon=3 boss_energy=2
+set 400 checkpoint_x=4039 checkpoint_y=538 respawn=2
+keys 5 9 up left
+keys 35 39 up left
+keys 65 69 up left
+keys 95 99 up left
+keys 125 129 up left
+keys 155 159 up left
+keys 185 189 up left
+keys 215 219 up left
+keys 245 249 up left
+keys 275 279 up left
+keys 305 309 up left
+keys 335 339 up left
+keys 365 369 up left
+keys 395 399 up left
+keys 12 13 fire left
+keys 42 43 fire left
+keys 72 73 fire left
+keys 102 103 fire left
+keys 132 133 fire left
+keys 162 163 fire left
+keys 192 193 fire left
+keys 222 223 fire left
+keys 252 253 fire left
+keys 282 283 fire left
+keys 312 313 fire left
+keys 342 343 fire left
+keys 372 373 fire left
+keys 402 403 fire left
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp2 checkpoint=3616,736 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=3
+0:0 > boss@=3616,736 hero=3616,736,0,0,R view=3472,608
+0:0 # ca16e393
+0:1 boss=2,hp2
+0:2 action=none air=1 boss=3,hp2 energy=2 food=5 hurt=1 !sound:1
+0:3 food=4 !sound:1
+0:4 food=3 !sound:1
+0:6 food=2 !sound:1
+0:7 boss=4,hp2 food=1 !sound:1
+0:8 !sound:3
+0:9 !sound:3
+0:10 > hero=3667,660,73,-96,L loot=5
+0:10 # b1c52c6d
+0:12 food=2 !sound:8
+0:20 > hero=3702,630,59,64,L loot=4 view=3472,560
+0:20 # 2adb6dbe
+0:30 > hero=3732,699,49,192,L view=3488,573
+0:30 # d4ac3f13
+0:31 foe33=0,hp15
+0:34 air=0
+0:35 action=idle air=1
+0:38 air=0
+0:39 air=1
+0:40 > foe33@=3842,576,R hero=3741,731,-4,32,L view=3648,608
+0:40 # e13cb7af
+0:42 action=strike air=0
+0:43 air=1
+0:46 air=0
+0:47 air=1
+0:48 !sound:10
+0:49 action=idle
+0:50 hurt=0
+0:50 > foe33@=3861,576,R hero=3740,727,0,32,L shot0=1:3689,729,-208,-64
+0:50 # 9f1b379d
+0:54 air=0
+0:55 air=1
+0:58 air=0
+0:59 air=1
+0:60 > foe33@=3897,576,R hero=3740,731,0,32,L shot0=-
+0:60 # 304e6770
+0:62 air=0
+0:63 air=1
+0:66 air=0
+0:67 air=1
+0:70 air=0
+0:70 > foe33@=3937,576,R hero=3736,733,-12,0,L
+0:70 # fc8d407d
+0:71 air=1
+0:72 action=strike
+0:74 air=0 boss=3,hp2
+0:75 air=1
+0:77 air=0
+0:78 air=1 !sound:10
+0:80 action=idle
+0:80 > boss@=3641,716 foe33@=3977,576,R hero=3734,733,0,16,L shot0=1:3683,732,-208,-64
+0:80 # 11e8d063
+0:82 air=0 boss=6,hp-28 !sound:8
+0:86 foe33=1,hp15
+0:90 boss=-
+0:90 > foe33@=4017,576,R hero=3734,736,0,0,L loot=21 boss@=- shot0=-
+0:90 # f4c38db4
+0:95 action=jump air=1
+0:100 > foe33@=4047,576,R hero=3722,693,-36,-85,L view=3616,608
+0:100 # abc0d4c8
+0:102 action=strike
+0:108 !sound:10
+0:110 > foe33@=4058,576,R hero=3715,672,0,43,L shot0=1:3664,668,-208,-64 view=3536,608
+0:110 # a4f73a58
+0:120 air=0
+0:120 > foe33@=4051,576,L hero=3715,736,0,0,L shot0=-
+0:120 # cc555825
+0:121 action=idle
+0:126 action=jump air=1
+0:128 score=80 !sound:8
+0:130 > foe33@=4025,576,L hero=3706,701,-32,-91,L loot=20
+0:130 # 3c6c4f0e
+0:132 action=strike score=130 !sound:8
+0:138 !sound:10
+0:140 > foe33@=3980,576,L hero=3700,680,0,37,L loot=19 shot0=1:3649,676,-208,-64
+0:140 # 603e7966
+0:143 score=180 !sound:8
+0:150 air=0
+0:150 > foe33@=3930,576,L hero=3700,736,0,0,L loot=18 shot0=-
+0:150 # 192f5675
+0:151 action=idle
+0:156 action=jump air=1
+0:160 > foe33@=3880,576,L hero=3691,701,-32,-91,L
+0:160 # 2c412764
+0:162 action=strike
+0:168 foe33=0,hp15 !sound:10
+0:170 > foe33@=3830,576,L hero=3685,680,0,37,L shot0=1:3634,676,-208,-64
+0:170 # f7040171
+0:180 air=0
+0:180 > foe33@=3787,576,L hero=3685,736,0,0,L shot0=-
+0:180 # 0a1c84b6
+0:181 action=idle
+0:186 action=jump air=1
+0:190 > foe33@=3762,576,L hero=3676,701,-32,-91,L
+0:190 # cedf6d53
+0:192 action=strike
+0:198 !sound:10
+0:200 > foe33@=3757,576,R hero=3670,680,0,37,L loot=17 shot0=1:3619,676,-208,-64
+0:200 # e304b24e
+0:207 score=260 !sound:8
+0:210 air=0
+0:210 > foe33@=3770,576,R hero=3670,736,0,0,L loot=13 shot0=-
+0:210 # 27bc5651
+0:211 action=idle
+0:216 action=jump air=1
+0:220 > foe33@=3802,576,R hero=3661,701,-32,-91,L
+0:220 # f7e7f7fa
+0:222 action=strike
+0:228 !sound:10
+0:230 > foe33@=3842,576,R hero=3655,680,0,37,L shot0=1:3604,676,-208,-64
+0:230 # 01a9f205
+0:240 air=0
+0:240 > foe33@=3882,576,R hero=3655,736,0,0,L shot0=-
+0:240 # e04b31de
+0:241 action=idle
+0:246 action=jump air=1
+0:250 > foe33@=3922,576,R hero=3646,701,-32,-91,L
+0:250 # 5b4669e8
+0:252 action=strike
+0:258 !sound:10
+0:260 > foe33@=3962,576,R hero=3640,680,0,37,L shot0=1:3589,676,-208,-64
+0:260 # fa155613
+0:267 score=310 !sound:8
+0:270 air=0 foe33=1,hp15
+0:270 > foe33@=4002,576,R hero=3640,736,0,0,L loot=12 shot0=-
+0:270 # c45d5a08
+0:271 action=idle
+0:276 action=jump air=1
+0:280 > foe33@=4038,576,R hero=3631,701,-32,-91,L
+0:280 # 66145792
+0:282 action=strike
+0:288 !sound:10
+0:290 > foe33@=4057,576,R hero=3625,680,0,37,L shot0=1:3574,676,-208,-64 loot=-
+0:290 # 6ea7b2f5
+0:298 item15=E2 keys=2 !sound:8
+0:300 air=0
+0:300 > foe33@=4057,576,L hero=3625,736,0,0,L shot0=-
+0:300 # 92c8a0e1
+0:301 action=idle
+0:306 action=jump air=1
+0:310 > foe33@=4038,576,L hero=3616,701,-32,-91,L
+0:310 # 41479db6
+0:312 action=strike
+0:318 !sound:10
+0:320 > foe33@=4001,576,L hero=3610,680,0,37,L shot0=1:3559,676,-208,-64 view=3472,608
+0:320 # 99a00af2
+0:330 air=0
+0:330 > foe33@=3951,576,L hero=3610,736,0,0,L shot0=-
+0:330 # 22fcedf0
+0:331 action=idle
+0:336 action=jump air=1
+0:340 > foe33@=3901,576,L hero=3601,701,-32,-91,L
+0:340 # 5746fb12
+0:342 action=strike
+0:348 !sound:10
+0:350 > foe33@=3851,576,L hero=3595,680,0,37,L shot0=1:3544,676,-208,-64
+0:350 # a40c3edc
+0:353 foe33=0,hp15
+0:360 air=0
+0:360 > foe33@=3802,576,L hero=3595,738,0,0,L shot0=-
+0:360 # e8aff6b9
+0:361 action=idle
+0:366 action=jump air=1
+0:370 > foe33@=3768,576,L hero=3590,703,-16,-91,L
+0:370 # 0079ad02
+0:372 action=strike
+0:378 !sound:10
+0:380 > foe33@=3753,576,R hero=3585,682,0,37,L shot0=1:3534,678,-208,-64
+0:380 # 1ff268c8
+0:389 air=0
+0:390 action=idle
+0:390 > foe33@=3757,576,R hero=3585,738,0,0,L shot0=-
+0:390 # eaafc60d
+0:395 action=jump air=1
+0:400 action=idle air=0 boss=0,hp100 checkpoint=4039,538 energy=3 food=0 foe33=- !respawn !sound:7 !frames:bounce=60
+0:400 > boss@=3616,736 hero=4039,538,0,0,R view=3776,416 foe33@=-
+0:400 # c728b599
+0:401 air=1 foe33=0,hp15 foe34=0,hp15 foe35=0,hp15
+0:402 air=0 item15=E1 foe33=- foe34=- foe35=- !exit !leave:13
+1:- !enter:13
+1:0 action=idle air=1 bonus-lives=0 checkpoint=27,292 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=2 letters=0 lives=9 locked=0 ride=0 score=310 secrets=0 totals=81,47 transformed=0 weapon=3 !music:9
+1:0 > hero=27,292,0,16,R view=0,160
+1:0 # da44b7c4
+1:5 air=0
+1:10 > hero=27,304,0,0,L
+1:10 # fc8ac541
+1:13 action=strike
+1:19 air=1 !sound:10
+1:20 > hero=27,301,0,0,L shot0=1:-11,303,-208,-48
+1:20 # 1c3a46b7
+1:21 action=idle
+1:23 air=0
+1:30 > hero=27,304,0,0,L shot0=-
+1:30 # f8557f7e
+1:36 action=jump air=1
+1:40 > hero=18,268,-48,-101,L
+1:40 # 304cf754
+1:43 action=strike
+1:46 # de802517
+end
+
+case leave_2b_warp0
+about level 2: warp 0 touched
+level 2 beginner
+hero 3296 96
+clock 337
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 boss=0,hp100 checkpoint=3296,96 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3297,96,32,16,R view=3152,0
+0:0 # 12f77703
+0:1 action=idle air=0 !warp !leave:11
+1:- !enter:11
+1:0 action=idle air=1 bonus-lives=0 checkpoint=533,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=80,45 transformed=0 weapon=0 !music:16
+1:0 > hero=533,144,0,16,R view=384,32
+1:0 # acaf9441
+1:1 action=run
+1:8 air=0
+1:10 air=1
+1:10 > hero=577,185,80,16,R view=384,54
+1:10 # c91b0c5a
+1:20 > hero=627,240,80,176,R view=384,116
+1:20 # 8b79ff70
+1:22 air=0
+1:30 > hero=670,292,52,0,L view=496,156
+1:30 # 71da88a7
+1:40 > hero=679,306,0,0,L view=592,181
+1:40 # c43d3fc4
+1:50 > hero=661,305,-40,0,L view=528,192
+1:50 # e249e247
+1:52 action=idle
+1:57 # 852f22e4
+end
+
+case leave_2x_boss
+about level 2: the beaten boss opens the exit
+level 2 expert
+hero 3616 736
+clock 345
+ticks 450 levels 2
+set 0 lives=9 weapon=3 boss_energy=2
+set 400 checkpoint_x=4039 checkpoint_y=538 respawn=2
+keys 5 9 up left
+keys 35 39 up left
+keys 65 69 up left
+keys 95 99 up left
+keys 125 129 up left
+keys 155 159 up left
+keys 185 189 up left
+keys 215 219 up left
+keys 245 249 up left
+keys 275 279 up left
+keys 305 309 up left
+keys 335 339 up left
+keys 365 369 up left
+keys 395 399 up left
+keys 12 13 fire left
+keys 42 43 fire left
+keys 72 73 fire left
+keys 102 103 fire left
+keys 132 133 fire left
+keys 162 163 fire left
+keys 192 193 fire left
+keys 222 223 fire left
+keys 252 253 fire left
+keys 282 283 fire left
+keys 312 313 fire left
+keys 342 343 fire left
+keys 372 373 fire left
+keys 402 403 fire left
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp2 checkpoint=3616,736 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=3
+0:0 > boss@=3616,736 hero=3616,736,0,0,R view=3472,608
+0:0 # 7b7bb95c
+0:1 boss=2,hp2
+0:2 action=none air=1 boss=3,hp2 energy=2 food=5 hurt=1 !sound:1
+0:3 food=4 !sound:1
+0:4 food=3 !sound:1
+0:6 food=2 !sound:1
+0:7 boss=4,hp2 food=1 !sound:1
+0:8 !sound:3
+0:9 !sound:3
+0:10 > hero=3667,660,73,-96,L loot=5
+0:10 # 754c8cad
+0:12 food=2 !sound:8
+0:20 > hero=3702,630,59,64,L loot=4 view=3472,560
+0:20 # 5c6ae2c0
+0:30 > hero=3732,699,49,192,L view=3488,573
+0:30 # 10632e83
+0:31 foe33=0,hp15
+0:34 air=0
+0:35 action=idle air=1
+0:38 air=0
+0:39 air=1
+0:40 > foe33@=3842,576,R hero=3741,731,-4,32,L view=3648,608
+0:40 # 3c338d6b
+0:42 action=strike air=0
+0:43 air=1
+0:46 air=0
+0:47 air=1
+0:48 !sound:10
+0:49 action=idle
+0:50 hurt=0
+0:50 > foe33@=3861,576,R hero=3740,727,0,32,L shot0=1:3689,729,-208,-64
+0:50 # 8f4a9729
+0:54 air=0
+0:55 air=1
+0:58 air=0
+0:59 air=1
+0:60 > foe33@=3897,576,R hero=3740,731,0,32,L shot0=-
+0:60 # 9fc4da42
+0:62 air=0
+0:63 air=1
+0:66 air=0
+0:67 air=1
+0:70 air=0
+0:70 > foe33@=3937,576,R hero=3736,733,-12,0,L
+0:70 # 6bda00b5
+0:71 air=1
+0:72 action=strike
+0:74 air=0 boss=3,hp2
+0:75 air=1
+0:77 air=0
+0:78 air=1 !sound:10
+0:80 action=idle
+0:80 > boss@=3641,716 foe33@=3977,576,R hero=3734,733,0,16,L shot0=1:3683,732,-208,-64
+0:80 # dce50e99
+0:82 air=0 boss=6,hp-28 !sound:8
+0:86 foe33=1,hp15
+0:90 boss=-
+0:90 > foe33@=4017,576,R hero=3734,736,0,0,L loot=21 boss@=- shot0=-
+0:90 # 7ae801ae
+0:95 action=jump air=1
+0:100 > foe33@=4047,576,R hero=3722,693,-36,-85,L view=3616,608
+0:100 # 23e2bf38
+0:102 action=strike
+0:108 !sound:10
+0:110 > foe33@=4058,576,R hero=3715,672,0,43,L shot0=1:3664,668,-208,-64 view=3536,608
+0:110 # 6a68bd60
+0:120 air=0
+0:120 > foe33@=4051,576,L hero=3715,736,0,0,L shot0=-
+0:120 # d258e927
+0:121 action=idle
+0:126 action=jump air=1
+0:128 score=80 !sound:8
+0:130 > foe33@=4025,576,L hero=3706,701,-32,-91,L loot=20
+0:130 # eb304940
+0:132 action=strike score=130 !sound:8
+0:138 !sound:10
+0:140 > foe33@=3980,576,L hero=3700,680,0,37,L loot=19 shot0=1:3649,676,-208,-64
+0:140 # 1b474efc
+0:143 score=180 !sound:8
+0:150 air=0
+0:150 > foe33@=3930,576,L hero=3700,736,0,0,L loot=18 shot0=-
+0:150 # 8e3999cb
+0:151 action=idle
+0:156 action=jump air=1
+0:160 > foe33@=3880,576,L hero=3691,701,-32,-91,L
+0:160 # 874518ac
+0:162 action=strike
+0:168 foe33=0,hp15 !sound:10
+0:170 > foe33@=3830,576,L hero=3685,680,0,37,L shot0=1:3634,676,-208,-64
+0:170 # 00e7bc95
+0:180 air=0
+0:180 > foe33@=3787,576,L hero=3685,736,0,0,L shot0=-
+0:180 # 5bf89a68
+0:181 action=idle
+0:186 action=jump air=1
+0:190 > foe33@=3762,576,L hero=3676,701,-32,-91,L
+0:190 # 0f9c0ec3
+0:192 action=strike
+0:198 !sound:10
+0:200 > foe33@=3757,576,R hero=3670,680,0,37,L loot=17 shot0=1:3619,676,-208,-64
+0:200 # 5b65976a
+0:207 score=260 !sound:8
+0:210 air=0
+0:210 > foe33@=3770,576,R hero=3670,736,0,0,L loot=13 shot0=-
+0:210 # 9d9df323
+0:211 action=idle
+0:216 action=jump air=1
+0:220 > foe33@=3802,576,R hero=3661,701,-32,-91,L
+0:220 # 54677832
+0:222 action=strike
+0:228 !sound:10
+0:230 > foe33@=3842,576,R hero=3655,680,0,37,L shot0=1:3604,676,-208,-64
+0:230 # 8a9accd9
+0:240 air=0
+0:240 > foe33@=3882,576,R hero=3655,736,0,0,L shot0=-
+0:240 # 17ba45ec
+0:241 action=idle
+0:246 action=jump air=1
+0:250 > foe33@=3922,576,R hero=3646,701,-32,-91,L
+0:250 # 42f012f0
+0:252 action=strike
+0:258 !sound:10
+0:260 > foe33@=3962,576,R hero=3640,680,0,37,L shot0=1:3589,676,-208,-64
+0:260 # 76effde3
+0:267 score=310 !sound:8
+0:270 air=0 foe33=1,hp15
+0:270 > foe33@=4002,576,R hero=3640,736,0,0,L loot=12 shot0=-
+0:270 # 91bbdbf6
+0:271 action=idle
+0:276 action=jump air=1
+0:280 > foe33@=4038,576,R hero=3631,701,-32,-91,L
+0:280 # 41c8ba3e
+0:282 action=strike
+0:288 !sound:10
+0:290 > foe33@=4057,576,R hero=3625,680,0,37,L shot0=1:3574,676,-208,-64 loot=-
+0:290 # f1d44285
+0:298 item15=E2 keys=2 !sound:8
+0:300 air=0
+0:300 > foe33@=4057,576,L hero=3625,736,0,0,L shot0=-
+0:300 # d4943635
+0:301 action=idle
+0:306 action=jump air=1
+0:310 > foe33@=4038,576,L hero=3616,701,-32,-91,L
+0:310 # f1f989d8
+0:312 action=strike
+0:318 !sound:10
+0:320 > foe33@=4001,576,L hero=3610,680,0,37,L shot0=1:3559,676,-208,-64 view=3472,608
+0:320 # eab8f28c
+0:330 air=0
+0:330 > foe33@=3951,576,L hero=3610,736,0,0,L shot0=-
+0:330 # 2c085bcc
+0:331 action=idle
+0:336 action=jump air=1
+0:340 > foe33@=3901,576,L hero=3601,701,-32,-91,L
+0:340 # 3acf0614
+0:342 action=strike
+0:348 !sound:10
+0:350 > foe33@=3851,576,L hero=3595,680,0,37,L shot0=1:3544,676,-208,-64
+0:350 # a3d085da
+0:353 foe33=0,hp15
+0:360 air=0
+0:360 > foe33@=3802,576,L hero=3595,738,0,0,L shot0=-
+0:360 # 5730e0a1
+0:361 action=idle
+0:366 action=jump air=1
+0:370 > foe33@=3768,576,L hero=3590,703,-16,-91,L
+0:370 # ac7de0e0
+0:372 action=strike
+0:378 !sound:10
+0:380 > foe33@=3753,576,R hero=3585,682,0,37,L shot0=1:3534,678,-208,-64
+0:380 # 8c1720e0
+0:389 air=0
+0:390 action=idle
+0:390 > foe33@=3757,576,R hero=3585,738,0,0,L shot0=-
+0:390 # 48316635
+0:395 action=jump air=1
+0:400 action=idle air=0 boss=0,hp100 checkpoint=4039,538 energy=3 food=0 foe33=- !respawn !sound:7 !frames:bounce=60
+0:400 > boss@=3616,736 hero=4039,538,0,0,R view=3776,416 foe33@=-
+0:400 # 8ad16615
+0:401 air=1 foe33=0,hp15 foe34=0,hp15 foe35=0,hp15
+0:402 air=0 item15=E1 foe33=- foe34=- foe35=- !exit !leave:13
+1:- !enter:13
+1:0 action=idle air=1 bonus-lives=0 checkpoint=27,292 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=2 letters=0 lives=9 locked=0 ride=0 score=310 secrets=0 totals=81,47 transformed=0 weapon=3 !music:9
+1:0 > hero=27,292,0,16,R view=0,160
+1:0 # 8c8a299e
+1:5 air=0
+1:10 > hero=27,304,0,0,L
+1:10 # fc8ac541
+1:13 action=strike
+1:19 air=1 !sound:10
+1:20 > hero=27,301,0,0,L shot0=1:-11,303,-208,-48
+1:20 # 1c3a46b7
+1:21 action=idle
+1:23 air=0
+1:30 > hero=27,304,0,0,L shot0=-
+1:30 # f8557f7e
+1:36 action=jump air=1
+1:40 > hero=18,268,-48,-101,L
+1:40 # 304cf754
+1:43 action=strike
+1:46 # de802517
+end
+
+case leave_2x_warp0
+about level 2: warp 0 touched
+level 2 expert
+hero 3296 96
+clock 344
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 boss=0,hp100 checkpoint=3296,96 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3297,96,32,16,R view=3152,0
+0:0 # 84b8154c
+0:1 action=idle air=0 !warp !leave:11
+1:- !enter:11
+1:0 action=idle air=1 bonus-lives=0 checkpoint=533,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=80,45 transformed=0 weapon=0 !music:16
+1:0 > hero=533,144,0,16,R view=384,32
+1:0 # c0bf5b1c
+1:1 action=run
+1:8 air=0
+1:10 air=1
+1:10 > hero=577,185,80,16,R view=384,54
+1:10 # c91b0c5a
+1:20 > hero=627,240,80,176,R view=384,116
+1:20 # 8b79ff70
+1:22 air=0
+1:30 > hero=670,292,52,0,L view=496,156
+1:30 # 71da88a7
+1:40 > hero=679,306,0,0,L view=592,181
+1:40 # c43d3fc4
+1:50 > hero=661,305,-40,0,L view=528,192
+1:50 # e249e247
+1:52 action=idle
+1:57 # 852f22e4
+end
+
+case leave_3b_warp0
+about level 3: warp 0 touched
+level 3 beginner
+hero 17 379
+clock 338
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=17,379 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > foe0@=240,224,R hero=18,379,32,16,R view=0,240
+0:0 # 68efabd8
+0:1 action=idle air=0 foe0=- !warp !leave:10
+1:- !enter:10
+1:0 action=idle air=0 bonus-lives=0 checkpoint=53,192 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=52,0 transformed=0 weapon=0 !music:16
+1:0 > hero=53,192,0,0,R view=0,80
+1:0 # 5aefe0ed
+1:1 action=run
+1:10 > hero=93,201,80,0,R
+1:10 # 82d3dd45
+1:11 air=1
+1:20 > hero=143,246,80,160,R view=0,116
+1:20 # 308a26bc
+1:21 air=0
+1:24 air=1
+1:30 > hero=177,286,-48,112,L view=0,171
+1:30 # 92aa9884
+1:33 air=0
+1:40 > hero=128,304,-80,0,L view=0,192
+1:40 # 172f46a9
+1:50 > hero=78,304,-80,0,L
+1:50 # 5f473dd2
+1:52 action=idle
+1:57 # 764443a1
+end
+
+case leave_3x_warp0
+about level 3: warp 0 touched
+level 3 expert
+hero 17 379
+clock 345
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=17,379 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > foe0@=240,224,R hero=18,379,32,16,R view=0,240
+0:0 # 8e064a05
+0:1 action=idle air=0 foe0=- !warp !leave:10
+1:- !enter:10
+1:0 action=idle air=0 bonus-lives=0 checkpoint=53,192 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=52,0 transformed=0 weapon=0 !music:16
+1:0 > hero=53,192,0,0,R view=0,80
+1:0 # 233f0da2
+1:1 action=run
+1:10 > hero=93,201,80,0,R
+1:10 # 82d3dd45
+1:11 air=1
+1:20 > hero=143,246,80,160,R view=0,116
+1:20 # 308a26bc
+1:21 air=0
+1:24 air=1
+1:30 > hero=177,286,-48,112,L view=0,171
+1:30 # 92aa9884
+1:33 air=0
+1:40 > hero=128,304,-80,0,L view=0,192
+1:40 # 172f46a9
+1:50 > hero=78,304,-80,0,L
+1:50 # 5f473dd2
+1:52 action=idle
+1:57 # 764443a1
+end
+
+case leave_5b_boss
+about level 5: the beaten tree opens the exit
+level 5 beginner
+hero 248 2016
+clock 337
+ticks 450 levels 2
+set 0 lives=9 weapon=2
+set 24 level5_phase=2 level5_hits_left=1
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 117 fire up
+keys 127 128 fire up
+keys 138 139 fire up
+keys 149 150 fire up
+keys 160 161 fire up
+keys 171 172 fire up
+keys 182 183 fire up
+keys 200 290 left
+keys 291 380 right
+keys 381 450 left
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=2
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # 138e1885
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # 0949c47b
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # 8dc11ec2
+0:24 tree=2,hp1
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # 3e02b34f
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # ff8ac71c
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 24782f05
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # 4bbd9bd0
+0:66 energy=2 hurt=1 !sound:9
+0:67 action=none air=1
+0:70 action=idle
+0:70 > foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # d59b83a4
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # e41036af
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 29fe1047
+0:100 > foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # 5ebdc3ba
+0:109 hurt=0
+0:110 > foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # c097096a
+0:111 action=idle
+0:115 foe31=3,hp20
+0:116 action=strike-up air=1
+0:119 air=0
+0:120 action=none air=1 food=3 hurt=1
+0:120 > foe31@=736,1984,L hero=937,1971,-80,-144,R leaf0=1005,1846 leaf1=907,1834 loot=3 tree@=0,5,0 view=736,1824
+0:120 # 4957fcd8
+0:127 foe31=-
+0:130 > hero=893,1883,-70,-48,R leaf0=1012,1866 leaf1=917,1844 leaf2=878,1830 leaf3=969,1812 leaf4=988,1755 tree@=0,1,0 foe31@=-
+0:130 # ec6edc60
+0:140 > hero=850,1892,-60,112,R leaf0=995,1886 leaf1=907,1854 leaf2=878,1840 leaf3=976,1852 leaf4=998,1775 tree@=134,16,0 view=736,1790
+0:140 # 2b588350
+0:149 action=strike-up air=0
+0:150 > hero=811,1984,-39,0,R leaf0=985,1906 leaf1=890,1864 leaf2=858,1850 leaf3=959,1892 leaf4=990,1795 tree@=124,16,0 view=720,1829
+0:150 # 1fea2c49
+0:157 !sound:10
+0:158 action=idle
+0:160 > hero=807,1984,0,0,R leaf0=995,1926 leaf1=897,1874 leaf2=856,1860 leaf3=949,1932 leaf4=972,1815 shot0=0:859,1942,208,32 tree@=114,16,0 view=672,1829
+0:160 # 7c2f14c9
+0:162 food=5 !sound:8 !sound:8
+0:163 hurt=0
+0:164 foe31=0,hp20
+0:165 foe31=1,hp20
+0:166 foe31=2,hp20
+0:167 tree=3,hp7
+0:170 > foe31@=907,1984,L loot=18 tree@=107,16,6 leaf0=- leaf1=- leaf2=- leaf3=- leaf4=- shot0=-
+0:170 # e557cb58
+0:171 action=strike-up
+0:173 energy=3 food=0 !sound:8
+0:179 !sound:10
+0:180 action=idle
+0:180 > foe31@=903,1984,L loot=17 shot0=0:833,1944,208,-32
+0:180 # c36b97cd
+0:186 foe31=2,hp0
+0:190 > foe31@=891,1984,L shot0=-
+0:190 # 316ae1ff
+0:200 action=run
+0:200 > foe31@=871,1984,L hero=806,1984,-16,0,L
+0:200 # ecf6d03e
+0:210 > foe31@=851,1984,L hero=762,1984,-80,0,L
+0:210 # d94a4c3b
+0:211 score=50 !sound:8
+0:212 item62=E2 keys=2 score=125 !sound:8 !sound:8
+0:218 score=175 !sound:8
+0:220 > foe31@=831,1984,L hero=712,1984,-80,0,L loot=13 view=560,1829
+0:220 # 901c6f63
+0:230 > foe31@=811,1984,L hero=662,1984,-80,0,L view=416,1829
+0:230 # 8ce4af9c
+0:234 score=675 !sound:8
+0:236 action=idle item62=E1 score=1350 foe31=- tree=- !exit !leave:6 !music:15 !sound:8 !sound:8 !sound:8 !sound:8 !frames:exit=377
+1:- !enter:6
+1:0 action=idle air=1 bonus-lives=0 checkpoint=34,668 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=2 letters=0 lives=9 locked=0 ride=0 score=1350 secrets=0 totals=60,90 transformed=0 weapon=2 !music:2 !music:4
+1:0 > hero=34,668,0,16,R view=0,544
+1:0 # 3eb94357
+1:5 action=crouch
+1:6 air=0
+1:10 > hero=34,688,0,0,R view=0,557
+1:10 # 5ccf9ce8
+1:14 action=idle
+1:20 > view=0,574
+1:20 # f8baaaad
+1:21 action=run
+1:30 > hero=59,688,80,0,R view=0,576
+1:30 # 92804671
+1:40 > hero=109,688,80,0,R
+1:40 # f7938e8c
+1:47 items=1 score=1420 item57=- !sound:8
+1:50 > hero=159,688,80,0,R
+1:50 # d6fbc6be
+1:53 weapon=1 item64=- !sound:8
+1:60 items=2 score=1490 item58=- !sound:8
+1:60 > hero=209,688,80,0,R
+1:60 # 8ec0e272
+1:67 items=3 score=1690 item66=- !sound:8
+1:70 > hero=259,688,80,0,R
+1:70 # 6192e2de
+1:80 > hero=309,697,80,0,R view=160,576
+1:80 # 6c34522b
+1:83 foe0=0,hp15
+1:90 > foe0@=544,776,R hero=359,714,80,0,R view=256,588
+1:90 # 108a87dd
+1:91 foe0=1,hp15
+1:100 > foe0@=549,777,R hero=409,731,80,0,R view=256,604
+1:100 # d2c50a36
+1:110 > foe0@=536,773,L hero=459,747,80,0,R platform12=613,1528 view=256,622
+1:110 # eccda45a
+1:112 action=idle
+1:117 action=strike-up
+1:120 energy=2 hurt=1 !sound:9
+1:120 > foe0@=507,763,L hero=496,760,-212,-128,R platform11=651,1528 view=256,638
+1:120 # 56d9b621
+1:121 action=none air=1 score=1765 foe0=- !sound:2
+1:126 air=0
+1:130 > hero=449,744,-53,0,R loot=6 view=256,639 foe0@=- platform11=- platform12=-
+1:130 # ce4cf8d4
+1:139 action=idle
+1:140 > hero=427,735,0,0,R
+1:140 # ad4323a9
+1:145 food=1 !sound:8
+1:150 action=strike-up
+1:150 > loot=5
+1:150 # 87a3418c
+1:157 food=2 !sound:8
+1:158 !sound:0
+1:159 action=idle
+1:160 > loot=4
+1:160 # a3ee683e
+1:163 hurt=0
+1:170 > 
+1:170 # 0e7126d8
+1:172 action=strike-up
+1:180 !sound:0
+1:180 > 
+1:180 # 30eb9d7a
+1:181 action=idle
+1:190 > 
+1:190 # 02ee2849
+1:200 > 
+1:200 # 627d933d
+1:201 action=run
+1:210 > hero=409,731,-40,0,L
+1:210 # 6458bbdd
+1:212 # 3032ab99
+end
+
+case leave_5x_boss
+about level 5: the beaten tree opens the exit
+level 5 expert
+hero 248 2016
+clock 344
+ticks 450 levels 2
+set 0 lives=9 weapon=2
+set 24 level5_phase=2 level5_hits_left=1
+set 120 energy=3
+set 240 energy=3
+set 340 energy=3
+keys 4 12 down
+keys 20 110 right
+keys 116 117 fire up
+keys 127 128 fire up
+keys 138 139 fire up
+keys 149 150 fire up
+keys 160 161 fire up
+keys 171 172 fire up
+keys 182 183 fire up
+keys 200 290 left
+keys 291 380 right
+keys 381 450 left
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=248,2016 dark=0 energy=3 fly=0 foe24=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=2
+0:0 > foe24@=80,1912,R hero=248,2016,0,0,R platform14=128,1023 platform15=208,1023 view=0,1872
+0:0 # 3cdfa04d
+0:4 action=crouch tree=0,hp5 !frames:cave=1
+0:5 air=1
+0:10 > foe24@=84,1912,R hero=592,1951,0,96,R tree@=103,8,0 view=560,1824 platform14=- platform15=-
+0:10 # a6275493
+0:15 air=0
+0:16 action=idle
+0:20 action=run
+0:20 > foe24@=107,1912,R hero=593,1984,16,0,R tree@=93,8,0
+0:20 # 66b7e866
+0:24 tree=2,hp1
+0:30 > foe24@=137,1912,R hero=637,1984,80,0,R tree@=83,8,0
+0:30 # 18a27bf7
+0:40 > foe24@=167,1912,R hero=687,1984,80,0,R tree@=73,8,0
+0:40 # 78e8144c
+0:45 foe24=-
+0:48 foe31=0,hp20
+0:49 foe31=1,hp20
+0:50 foe31=2,hp20
+0:50 > foe31@=842,1984,L hero=737,1984,80,0,R tree@=63,8,0 foe24@=-
+0:50 # 3034ed71
+0:60 > hero=787,1984,80,0,R tree@=53,8,0
+0:60 # dc775a0c
+0:66 energy=2 foe30=0,hp20 hurt=1 !sound:9
+0:67 action=none air=1 foe30=1,hp20
+0:68 foe30=2,hp20
+0:70 action=idle
+0:70 > foe30@=912,1984,L foe31@=826,1984,L hero=805,1958,16,-64,R tree@=43,8,0
+0:70 # a4ffffbf
+0:71 action=creep
+0:72 action=hurt
+0:73 action=none
+0:80 > foe31@=806,1984,L hero=815,1963,56,96,R tree@=33,8,0
+0:80 # 0682abfc
+0:83 air=0
+0:87 action=creep
+0:88 action=idle
+0:89 action=run
+0:90 > foe30@=882,1984,L foe31@=786,1984,L hero=830,1984,32,0,R tree@=23,8,0 view=656,1824
+0:90 # 7fc013f9
+0:100 > foe30@=852,1984,L foe31@=766,1984,L hero=877,1984,80,0,R tree@=13,8,0
+0:100 # a3578626
+0:109 hurt=0
+0:110 > foe30@=822,1984,L foe31@=746,1984,L hero=927,1984,80,0,R tree@=3,8,0 view=704,1824
+0:110 # 5cab8476
+0:111 action=idle
+0:115 foe30=3,hp20 foe31=3,hp20
+0:116 action=strike-up air=1
+0:119 air=0
+0:120 action=none air=1 food=3 hurt=1
+0:120 > foe30@=807,1984,L foe31@=736,1984,L hero=937,1971,-80,-144,R leaf0=1005,1846 leaf1=907,1834 loot=3 tree@=0,5,0 view=736,1824
+0:120 # c44dad48
+0:127 foe30=- foe31=-
+0:130 > hero=893,1883,-70,-48,R leaf0=1012,1866 leaf1=917,1844 leaf2=878,1830 leaf3=969,1812 leaf4=988,1755 tree@=0,1,0 foe30@=- foe31@=-
+0:130 # 127591b4
+0:140 > hero=850,1892,-60,112,R leaf0=995,1886 leaf1=907,1854 leaf2=878,1840 leaf3=976,1852 leaf4=998,1775 tree@=134,16,0 view=736,1790
+0:140 # 5444c078
+0:149 action=strike-up air=0
+0:150 > hero=811,1984,-39,0,R leaf0=985,1906 leaf1=890,1864 leaf2=858,1850 leaf3=959,1892 leaf4=990,1795 tree@=124,16,0 view=720,1829
+0:150 # 1da08a8d
+0:157 !sound:10
+0:158 action=idle
+0:160 > hero=807,1984,0,0,R leaf0=995,1926 leaf1=897,1874 leaf2=856,1860 leaf3=949,1932 leaf4=972,1815 shot0=0:859,1942,208,32 tree@=114,16,0 view=672,1829
+0:160 # e7f53fdd
+0:162 food=5 !sound:8 !sound:8
+0:163 hurt=0
+0:164 foe31=0,hp20
+0:165 foe31=1,hp20
+0:166 foe31=2,hp20
+0:167 tree=3,hp7
+0:170 > foe31@=717,1984,R loot=18 tree@=107,16,6 leaf0=- leaf1=- leaf2=- leaf3=- leaf4=- shot0=-
+0:170 # 12df7bd3
+0:171 action=strike-up
+0:173 energy=3 food=0 !sound:8
+0:179 !sound:10
+0:180 action=idle
+0:180 > foe31@=721,1984,R loot=17 shot0=0:833,1944,208,-32
+0:180 # 36ef94ee
+0:190 > foe31@=741,1984,R shot0=0:963,2014,208,288
+0:190 # 9abc703b
+0:200 action=run
+0:200 > foe31@=761,1984,R hero=806,1984,-16,0,L shot0=-
+0:200 # 3d119621
+0:206 energy=2 hurt=1 !sound:9
+0:207 action=none air=1
+0:208 score=700 !sound:8 !sound:8
+0:210 > foe31@=781,1984,R hero=807,1958,-4,-64,L loot=15
+0:210 # 6fde3995
+0:211 action=idle
+0:212 action=none
+0:218 score=775 !sound:8
+0:220 > foe31@=801,1984,R hero=792,1963,-52,96,L loot=14
+0:220 # 24a820a7
+0:223 air=0
+0:227 action=idle
+0:229 action=run
+0:230 > foe31@=821,1984,R hero=774,1984,-32,0,L
+0:230 # 5b7c2706
+0:236 item62=E2 keys=2 !sound:8
+0:238 score=825 !sound:8
+0:240 energy=3
+0:240 > foe31@=841,1984,R hero=727,1984,-80,0,L loot=12 view=608,1829
+0:240 # 7c7f178a
+0:246 score=875 !sound:8
+0:247 score=950 !sound:8
+0:249 hurt=0
+0:250 > foe31@=861,1984,R hero=677,1984,-80,0,L loot=10 view=448,1829
+0:250 # 31e13108
+0:252 score=980 !sound:8
+0:256 score=1030 !sound:8
+0:260 action=idle item62=E1 score=2060 foe31=- tree=- !exit !leave:6 !music:15 !sound:8 !sound:8 !sound:8 !sound:8 !sound:8 !sound:8 !sound:8 !sound:8 !frames:exit=409
+0:260 > hero=158,83,0,0,R platform14=128,1023 platform15=208,1023 view=0,0 foe31@=- loot=- tree@=-
+0:260 # 6e58c338
+1:- !enter:6
+1:0 action=idle air=1 bonus-lives=0 checkpoint=34,668 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=2 letters=0 lives=9 locked=0 ride=0 score=2060 secrets=0 totals=60,90 transformed=0 weapon=2 !music:2 !music:4
+1:0 > hero=34,668,0,16,R view=0,544
+1:0 # 198ca8b6
+1:5 action=crouch
+1:6 air=0
+1:10 > hero=34,688,0,0,R view=0,557
+1:10 # 2191f278
+1:14 action=idle
+1:20 > view=0,574
+1:20 # cc345041
+1:21 action=run
+1:30 > hero=59,688,80,0,R view=0,576
+1:30 # de9c45e5
+1:40 > hero=109,688,80,0,R
+1:40 # acd2b9ee
+1:47 items=1 score=2130 item57=- !sound:8
+1:50 > hero=159,688,80,0,R
+1:50 # fbb2ff24
+1:53 weapon=1 item64=- !sound:8
+1:60 items=2 score=2200 item58=- !sound:8
+1:60 > hero=209,688,80,0,R
+1:60 # 25fc512b
+1:67 items=3 score=2400 item66=- !sound:8
+1:70 > hero=259,688,80,0,R
+1:70 # 7b723e6a
+1:80 > hero=309,697,80,0,R view=160,576
+1:80 # 540159bb
+1:83 foe0=0,hp15
+1:90 > foe0@=544,776,R hero=359,714,80,0,R view=256,588
+1:90 # 11d4d995
+1:91 foe0=1,hp15
+1:100 > foe0@=549,777,R hero=409,731,80,0,R view=256,604
+1:100 # 210839aa
+1:110 > foe0@=536,773,L hero=459,747,80,0,R platform12=613,1528 view=256,622
+1:110 # eae584ae
+1:112 action=idle
+1:117 action=strike-up
+1:120 energy=2 hurt=1 !sound:9
+1:120 > foe0@=507,763,L hero=496,760,-212,-128,R platform11=651,1528 view=256,638
+1:120 # 57269139
+1:121 action=none air=1 score=2475 foe0=- !sound:2
+1:126 air=0
+1:130 > hero=449,744,-53,0,R loot=6 view=256,639 foe0@=- platform11=- platform12=-
+1:130 # 7f79a1c4
+1:139 action=idle
+1:140 > hero=427,735,0,0,R
+1:140 # f5102401
+1:145 food=1 !sound:8
+1:150 action=strike-up
+1:150 > loot=5
+1:150 # 2ec333e0
+1:157 food=2 !sound:8
+1:158 !sound:0
+1:159 action=idle
+1:160 > loot=4
+1:160 # a217c24a
+1:163 hurt=0
+1:170 > 
+1:170 # 177a890a
+1:172 action=strike-up
+1:180 !sound:0
+1:180 > 
+1:180 # 010cd562
+1:181 action=idle
+1:188 # d9c512e7
+end
+
+case leave_6b_open1
+about level 6: open 1 touched
+level 6 beginner
+hero 1513 666
+clock 337
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=1513,666 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0
+0:0 > hero=1514,666,32,16,R platform14=1544,1432 platform3=1632,1431 view=1360,544
+0:0 # 6827a684
+0:1 action=idle air=0 !exit !leave:15
+1:- !enter:15
+1:0 action=idle air=0 bonus-lives=0 checkpoint=26,656 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=61,45 transformed=0 weapon=0
+1:0 > hero=26,656,0,0,R view=0,544
+1:0 # e9322017
+1:1 action=run
+1:10 > hero=54,664,80,0,R
+1:10 # bae9c8a1
+1:20 > hero=104,683,80,0,R view=0,556
+1:20 # 1f43745f
+1:30 > hero=150,696,64,0,L view=0,576
+1:30 # 5e33d152
+1:40 > hero=168,704,-12,0,L view=0,586
+1:40 # b32754a6
+1:50 > hero=125,688,-80,0,L view=0,588
+1:50 # a88016c6
+1:52 action=idle
+1:57 # 5b9cee46
+end
+
+case leave_6x_open1
+about level 6: open 1 touched
+level 6 expert
+hero 1513 666
+clock 344
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=1513,666 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0
+0:0 > hero=1514,666,32,16,R platform14=1544,1432 platform3=1632,1431 view=1360,544
+0:0 # bca8e8be
+0:1 action=idle air=0 !exit !leave:15
+1:- !enter:15
+1:0 action=idle air=0 bonus-lives=0 checkpoint=26,656 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=61,45 transformed=0 weapon=0
+1:0 > hero=26,656,0,0,R view=0,544
+1:0 # 59a81881
+1:1 action=run
+1:10 > hero=54,664,80,0,R
+1:10 # bae9c8a1
+1:20 > hero=104,683,80,0,R view=0,556
+1:20 # 1f43745f
+1:30 > hero=150,696,64,0,L view=0,576
+1:30 # 5e33d152
+1:40 > hero=168,704,-12,0,L view=0,586
+1:40 # b32754a6
+1:50 > hero=125,688,-80,0,L view=0,588
+1:50 # a88016c6
+1:52 action=idle
+1:57 # 5b9cee46
+end
+
+case leave_8x_boss
+about level 8: the beaten boss opens the exit
+level 8 expert
+hero 2010 256
+clock 346
+ticks 450 levels 2
+set 0 lives=9 weapon=3 boss_energy=2
+set 400 checkpoint_x=2192 checkpoint_y=250 respawn=2
+keys 5 9 up right
+keys 35 39 up right
+keys 65 69 up right
+keys 95 99 up right
+keys 125 129 up right
+keys 155 159 up right
+keys 185 189 up right
+keys 215 219 up right
+keys 245 249 up right
+keys 275 279 up right
+keys 305 309 up right
+keys 335 339 up right
+keys 365 369 up right
+keys 395 399 up right
+keys 12 13 fire
+keys 42 43 fire
+keys 72 73 fire
+keys 102 103 fire
+keys 132 133 fire
+keys 162 163 fire
+keys 192 193 fire
+keys 222 223 fire
+keys 252 253 fire
+keys 282 283 fire
+keys 312 313 fire
+keys 342 343 fire
+keys 372 373 fire
+keys 402 403 fire
+expect
+0:0 action=idle air=0 bonus-lives=0 boss=1,hp2 checkpoint=2010,256 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=3
+0:0 > boss@=2160,256 hero=2010,256,0,0,R view=1856,112
+0:0 # 47091647
+0:1 boss=2,hp2
+0:5 action=jump air=1
+0:10 > hero=2027,213,64,-85,R
+0:10 # d2c9d79d
+0:12 action=strike
+0:18 !sound:10
+0:20 > hero=2034,192,0,43,R shot0=1:2085,188,208,-64
+0:20 # 7767ea9c
+0:30 air=0
+0:30 > hero=2034,256,0,0,R shot0=-
+0:30 # b7957b22
+0:31 action=idle
+0:36 action=jump air=1
+0:40 > hero=2047,221,60,-91,R
+0:40 # 7f794652
+0:42 action=strike
+0:48 !sound:10
+0:50 > boss@=2160,187 hero=2053,200,0,37,R shot0=1:2104,196,208,-64
+0:50 # 3914b4ee
+0:60 air=0
+0:60 > boss@=2160,152 hero=2053,256,0,0,R shot0=-
+0:60 # 388168e4
+0:61 action=idle
+0:66 action=jump air=1
+0:70 > boss@=2160,217 hero=2066,221,60,-91,R
+0:70 # ccb4ec37
+0:72 action=strike
+0:78 !sound:10
+0:80 > boss@=2160,256 hero=2072,188,0,37,R shot0=1:2123,190,208,-64
+0:80 # 36c5edda
+0:82 boss=6,hp-28 !sound:8
+0:90 boss=-
+0:90 > hero=2072,253,0,192,R loot=17 boss@=- shot0=-
+0:90 # 1621d244
+0:91 air=0
+0:92 action=idle
+0:97 action=jump air=1
+0:100 > hero=2082,229,56,-87,R
+0:100 # 3305d7e2
+0:102 action=strike
+0:108 !sound:10
+0:110 > hero=2087,208,0,41,R shot0=1:2138,204,208,-64
+0:110 # 45c7d618
+0:119 air=0
+0:120 action=idle
+0:120 > hero=2087,256,0,0,R shot0=-
+0:120 # ea89667a
+0:125 action=jump air=1
+0:130 > hero=2104,213,64,-85,R platform15=2248,1568
+0:130 # d561faa4
+0:132 action=strike
+0:138 !sound:10
+0:140 > hero=2111,192,0,43,R shot0=1:2162,188,208,-64
+0:140 # 69d6cc51
+0:146 item28=E2 keys=2 !sound:8
+0:150 air=0
+0:150 > hero=2111,256,0,0,R loot=16 shot0=-
+0:150 # 0d3b80a6
+0:151 action=idle
+0:153 score=75 !sound:8
+0:156 action=jump air=1
+0:160 > hero=2124,221,60,-91,R loot=15 view=1920,112
+0:160 # b6c5c7e1
+0:162 action=strike
+0:168 !sound:10
+0:170 > hero=2130,200,0,37,R shot0=1:2181,196,208,-64 view=1984,112
+0:170 # e78d7db5
+0:180 air=0
+0:180 > hero=2130,256,0,0,R shot0=1:2311,111,208,-224
+0:180 # 262a1fff
+0:181 action=idle
+0:186 action=jump air=1
+0:190 > hero=2143,221,60,-91,R shot0=-
+0:190 # 8a64d6ee
+0:192 action=strike
+0:198 !sound:10
+0:200 > hero=2149,200,0,37,R shot0=1:2200,196,208,-64
+0:200 # ffb9a126
+0:208 score=150 !sound:8
+0:210 air=0
+0:210 > hero=2149,256,0,0,R loot=14 shot0=1:2330,111,208,-224
+0:210 # da256f83
+0:211 action=idle
+0:216 action=jump air=1
+0:220 > hero=2162,221,60,-91,R shot0=-
+0:220 # 087400b6
+0:222 action=strike
+0:228 !sound:10
+0:230 > hero=2168,200,0,37,R shot0=1:2219,196,208,-64
+0:230 # ae699b6d
+0:240 air=0
+0:240 > hero=2168,256,0,0,R shot0=-
+0:240 # b2898031
+0:241 action=idle
+0:246 action=jump air=1
+0:248 action=idle air=0 boss=0,hp50 idol=0,hp0 item28=E1 score=300 !exit !leave:9 !music:15 !sound:8 !sound:8 !frames:exit=350
+1:- !enter:9
+1:0 action=idle air=0 bonus-lives=0 checkpoint=24,176 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 idol=1,hp24 items=0 keys=2 letters=0 lives=9 locked=0 ride=0 score=300 secrets=0 totals=0,0 transformed=0 weapon=3 !music:2 !music:13
+1:0 > hero=24,176,0,0,R view=0,16
+1:0 # e244a047
+1:6 action=jump air=1
+1:10 > hero=37,140,76,-101,R
+1:10 # 98e59901
+1:11 item69=- !sound:8
+1:13 action=strike
+1:19 !sound:10
+1:20 > hero=48,111,0,27,R shot0=1:86,111,208,-48
+1:20 # d25fdf09
+1:29 idol=1,hp23
+1:30 idol=1,hp22
+1:30 > hero=48,166,0,187,R shot0=1:216,36,208,-208
+1:30 # 2544218d
+1:31 air=0 idol=1,hp21
+1:32 action=idle
+1:34 !sound:2
+1:37 action=jump air=1
+1:40 > hero=58,148,72,-107,R shot0=-
+1:40 # d95602dc
+1:43 action=strike
+1:49 !sound:10
+1:50 > hero=67,119,0,21,R shot0=1:105,119,208,-48
+1:50 # 22d4910c
+1:58 idol=1,hp20
+1:59 idol=1,hp19
+1:60 idol=1,hp18
+1:60 > hero=67,174,0,181,R shot0=1:235,44,208,-208
+1:60 # fffc8bcc
+1:61 air=0
+1:62 action=idle
+1:63 !sound:2
+1:67 action=jump air=1
+1:70 > hero=77,148,72,-107,R shot0=-
+1:70 # bcd91fed
+1:73 action=strike
+1:75 idol=2,hp18
+1:79 !sound:10
+1:80 > hero=86,119,0,21,R shot0=1:124,119,208,-48
+1:80 # 503c0c53
+1:88 idol=2,hp17
+1:89 idol=2,hp16
+1:90 > hero=86,174,0,181,R shot0=1:254,44,208,-208
+1:90 # a9bfd04d
+1:91 air=0
+1:92 action=idle !sound:2
+1:97 action=jump air=1
+1:100 > hero=96,148,72,-107,R shot0=-
+1:100 # 5b5841f3
+1:101 idol=3,hp16
+1:103 action=strike
+1:109 !sound:10
+1:110 > hero=105,119,0,21,R shot0=1:143,119,208,-48
+1:110 # fd44abce
+1:118 idol=3,hp15
+1:120 > hero=105,174,0,181,R loot=1 shot0=1:273,44,208,-208
+1:120 # e33043bc
+1:121 air=0
+1:122 action=idle
+1:127 action=jump air=1
+1:130 action=hurt energy=2 hurt=1 !sound:1
+1:130 > hero=115,148,72,-107,R loot=7 shot0=-
+1:130 # 867228b8
+1:131 action=none
+1:136 action=idle
+1:140 > hero=124,123,0,53,R loot=8
+1:140 # bfa58c13
+1:143 action=hurt energy=1 !sound:1
+1:144 action=idle
+1:149 air=0
+1:150 > hero=124,176,0,0,R loot=15
+1:150 # fdd27835
+1:160 > loot=16
+1:160 # a9b3dd71
+1:170 > loot=17
+1:170 # a23d34ed
+1:180 > loot=18
+1:180 # 21cdb1f6
+1:185 action=hurt energy=0 !sound:1
+1:186 action=idle
+1:190 > loot=24
+1:190 # 400d3830
+1:194 idol=4,hp15
+1:197 lives=8
+1:198 energy=3 hurt=0 idol=5,hp15 item69=E0 !respawn !sound:7 !frames:bounce=60
+1:199 idol=1,hp24
+1:200 > hero=24,176,0,0,R loot=-
+1:200 # 6fca42e8
+end
+
+case leave_Ax_warp2
+about level A: warp 2 touched
+level 10 expert
+from 3 expert warp
+hero 2480 312
+clock 384
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=2480,312 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=52,0 transformed=0 weapon=0
+0:0 > hero=2481,312,32,16,R view=2240,192
+0:0 # 24ba886b
+0:1 action=idle air=0 !warp-back !leave:4 !music:15 !frames:exit=313
+1:- !enter:4
+1:0 action=idle air=0 bonus-lives=0 checkpoint=42,1712 dark=0 energy=3 fly=0 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0 !music:2 !music:0
+1:0 > foe5@=287,1712,R hero=42,1712,0,0,R platform15=24,144 view=0,1600
+1:0 # 0815fbaf
+1:1 action=run
+1:10 > foe5@=290,1712,R hero=82,1718,80,0,R
+1:10 # b7d0d177
+1:13 air=1
+1:20 > foe5@=300,1712,R hero=132,1746,80,128,R view=0,1614
+1:20 # 9ae4fa4c
+1:30 > foe5@=310,1712,R hero=172,1856,16,192,L view=0,1724
+1:30 # 78c5e07f
+1:35 foe5=-
+1:40 > hero=137,1976,-80,192,L view=0,1844 foe5@=-
+1:40 # ac909909
+1:48 action=idle air=0 lives=8 !respawn !sound:7 !frames:bounce=60
+1:49 action=run foe5=0,hp15
+1:50 > foe5@=287,1712,R hero=41,1712,0,0,L view=0,1600
+1:50 # 37cd6c06
+1:52 action=idle
+1:57 # d69b5e48
+end
+
+case leave_Bx_warp0
+about level B: warp 0 touched
+level 11 expert
+from 2 expert warp
+hero 752 776
+clock 378
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=752,776 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=80,45 transformed=0 weapon=0
+0:0 > hero=753,776,32,16,R view=608,640
+0:0 # 3cc7c959
+0:1 action=idle air=0 !warp-back !leave:3 !music:15 !frames:exit=265
+1:- !enter:3
+1:0 action=idle air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+1:0 > foe0@=240,224,R hero=27,224,0,0,R view=0,80
+1:0 # 0e24081b
+1:1 action=run
+1:10 > foe0@=240,224,L hero=67,224,80,0,R
+1:10 # c2bc9cc3
+1:20 > hero=117,224,80,0,R
+1:20 # 222ca9f4
+1:27 foe0=10,hp13
+1:30 > foe0@=231,215,L hero=157,224,16,0,L
+1:30 # c4c6e296
+1:31 foe0=11,hp13
+1:36 foe0=12,hp13
+1:40 > foe0@=213,224,L hero=122,224,-80,0,L
+1:40 # c22ccf25
+1:48 foe0=10,hp13
+1:50 > foe0@=207,217,L hero=72,224,-80,0,L
+1:50 # 76dfe534
+1:52 action=idle foe0=11,hp13
+1:57 foe0=12,hp13
+1:57 # 49b0311a
+end
+
+case leave_Cx_warp0
+about level C: warp 0 touched
+level 12 expert
+from 1 expert warp
+hero 3824 696
+clock 381
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=3824,696 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=53,9 transformed=0 weapon=0
+0:0 > hero=3825,696,32,16,R view=3680,576
+0:0 # f939e528
+0:1 action=idle air=0 !warp-back !leave:2 !music:15 !frames:exit=265
+1:- !enter:2
+1:0 action=idle air=0 bonus-lives=0 boss=0,hp100 checkpoint=28,672 dark=0 energy=3 fly=0 foe0=0,hp6 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0 !music:2 !music:0
+1:0 > boss@=3616,736 foe0@=248,616,R hero=28,672,0,0,R view=0,560
+1:0 # 79451d73
+1:1 action=run
+1:10 > foe0@=248,616,L hero=68,672,80,0,R
+1:10 # 5c2845d1
+1:20 > hero=118,672,80,0,R
+1:20 # b2655b24
+1:30 > hero=158,672,16,0,L
+1:30 # 82236446
+1:40 > hero=123,672,-80,0,L
+1:40 # 2e95aad7
+1:50 > hero=73,672,-80,0,L
+1:50 # 78b22b98
+1:52 action=idle
+1:57 # c5fdae2d
+end
+
+case leave_Cx_warp1
+about level C: warp 1 touched
+level 12 expert
+from 1 expert warp
+hero 4080 128
+clock 380
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=4080,128 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=53,9 transformed=0 weapon=0
+0:0 > hero=4081,128,32,16,R view=3776,16
+0:0 # b82953e5
+0:1 action=idle air=0 !warp-back !leave:2 !music:15 !frames:exit=345
+1:- !enter:2
+1:0 action=idle air=0 bonus-lives=0 boss=0,hp100 checkpoint=28,672 dark=0 energy=3 fly=0 foe0=0,hp6 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0 !music:2 !music:0
+1:0 > boss@=3616,736 foe0@=248,616,R hero=28,672,0,0,R view=0,560
+1:0 # 683b6b72
+1:1 action=run
+1:10 > foe0@=248,616,L hero=68,672,80,0,R
+1:10 # 5c2845d1
+1:20 > hero=118,672,80,0,R
+1:20 # b2655b24
+1:30 > hero=158,672,16,0,L
+1:30 # 82236446
+1:40 > hero=123,672,-80,0,L
+1:40 # 2e95aad7
+1:50 > hero=73,672,-80,0,L
+1:50 # 78b22b98
+1:52 action=idle
+1:57 # c5fdae2d
+end
+
+case leave_Dx_open0
+about level D: open 0 touched
+level 13 expert
+from 2 expert exit
+hero 56 80
+clock 380
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=1 bonus-lives=0 checkpoint=56,80 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=81,47 transformed=0 weapon=0
+0:0 > hero=57,80,32,16,R view=0,0
+0:0 # bcfcaf63
+0:1 action=idle air=0 !exit !leave:3 !music:15 !frames:exit=268
+1:- !enter:3
+1:0 action=idle air=0 bonus-lives=0 checkpoint=27,224 dark=0 energy=3 fly=0 foe0=0,hp13 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0 !music:2 !music:0
+1:0 > foe0@=240,224,R hero=27,224,0,0,R view=0,80
+1:0 # 0bc9f568
+1:1 action=run
+1:10 > foe0@=240,224,L hero=67,224,80,0,R
+1:10 # c2bc9cc3
+1:20 > hero=117,224,80,0,R
+1:20 # 222ca9f4
+1:27 foe0=10,hp13
+1:30 > foe0@=231,215,L hero=157,224,16,0,L
+1:30 # c4c6e296
+1:31 foe0=11,hp13
+1:36 foe0=12,hp13
+1:40 > foe0@=213,224,L hero=122,224,-80,0,L
+1:40 # c22ccf25
+1:48 foe0=10,hp13
+1:50 > foe0@=207,217,L hero=72,224,-80,0,L
+1:50 # 76dfe534
+1:52 action=idle foe0=11,hp13
+1:57 foe0=12,hp13
+1:57 # 49b0311a
+end
+
+case leave_Fx_open1
+about level F: open 1 touched
+level 15 expert
+from 6 expert exit
+hero 2176 1290
+clock 376
+ticks 60 levels 2
+set 0 lives=9
+keys 0 25 right
+keys 26 50 left
+expect
+0:0 action=run air=0 bonus-lives=0 checkpoint=2176,1290 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=61,45 transformed=0 weapon=0
+0:0 > hero=2177,1298,16,0,R view=2032,1168
+0:0 # 743e39ba
+0:1 action=idle !exit !leave:7 !music:15 !frames:exit=264
+1:- !enter:7
+1:0 action=idle air=1 bonus-lives=0 checkpoint=1860,134 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,65 transformed=0 weapon=0 !music:2 !music:4
+1:0 > hero=1860,134,0,16,R view=1712,0
+1:0 # 4f5031db
+1:1 action=run
+1:10 > hero=1904,189,80,176,R platform15=2056,267 view=1712,61
+1:10 # 86ac944f
+1:15 air=0
+1:16 air=1
+1:20 air=0
+1:20 > hero=1954,240,80,0,R platform14=2096,888 platform15=2056,287 view=1712,118
+1:20 # d37467c8
+1:30 > hero=1994,240,16,0,L platform15=2056,307 view=1824,118
+1:30 # 7f908651
+1:40 > hero=1959,240,-80,0,L platform15=2056,327
+1:40 # 9d68c519
+1:50 > hero=1909,240,-80,0,L platform15=2056,347 platform14=-
+1:50 # 34920ef7
+1:52 action=idle
+1:57 # f1ada92a
+end

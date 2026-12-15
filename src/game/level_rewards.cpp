@@ -33,9 +33,11 @@ void update_popup_ring(Sim& g) {
 void increment_player_lives(Sim& g) {
     const u8 v = g.st.game.lives;
     if (v == 0x63) return;
-    // quirk: above 63h the original writes IRET over DrawSpriteObjects' first byte; nothing
-    // raises Lives that far.
-    if (v > 0x63) unreachable_quirk("IncrementPlayerLives: Lives above 63h (DrawSpriteObjects patched to IRET)");
+    // 99 lives is the limit, and this is the only place that adds one. More than 99 can only come
+    // from a trainer poking the counter, and the original punishes it: the next life makes it write
+    // IRET over the first byte of its own DrawSpriteObjects, so the game crashes at the next
+    // picture. Here it means that the state was broken.
+    if (v > 0x63) unreachable_quirk("IncrementPlayerLives: more than 99 lives (the original's anti-trainer trap)");
     g.st.game.lives = b8(v + 1);
 }
 

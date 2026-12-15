@@ -183,6 +183,9 @@ struct PoolContact {
             sound(8);
             return tally_item(ax);
         }
+        // Not in the top two tile rows of the map or above it. The floppy release's program lacks
+        // this test (DEVIATIONS.md "The floppy release's program"); no exit of either release lies
+        // that high.
         if (s16(s.slots.player.y) > 0x20 && ax == 0xE2) {
             // loc_882A: the open exit (level-progression.md)
             const u8 al = s.game.current_level;

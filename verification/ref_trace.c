@@ -137,6 +137,7 @@ static int ppm_wanted(const char *key)
  * the visible picture as RGB (6-bit DAC entries through the PEL mask, expanded to 8 bits), hashed;
  * a blanked output is the token 0. A V line is written when the hash differs from the last one. */
 static int opt_pictures;
+static int opt_empty_above_map;
 static Pre2Frame vframe;
 static uint64_t last_vhash = 1;
 static uint32_t vcount;
@@ -268,6 +269,41 @@ static void apply_pokes(void)
         marker("poke %s=%0*X", p->label, 2 * w, (unsigned)p->value);
     }
 }
+
+/* --empty-above-map: the map cells of the 32 rows above row 0 read 0 while creatures, particles,
+ * projectiles and the player probe the map. Their 16-bit offsets wrap to the end of the level
+ * segment, past the decoded files. There lie the saved rows of the rising blocks, the tail of the
+ * compressed backdrop, and behind it whatever was loaded around it (the music module of the level
+ * when a Sound Blaster is present, MAP.SQZ, ...): they are put back after the routine. The native
+ * engine keeps those cells empty (docs/DEVIATIONS.md, "Cells above the map"); with this option the
+ * rest of the game can still be compared after such a probe. */
+static uint8_t above_saved[0x2000];
+static uint32_t above_from, above_at;
+
+static void above_map_clear(void)
+{
+    if (!opt_empty_above_map) return;
+    above_from = DB(DS_MapRows) * 256u + 32000u;
+    if (above_from < 0xE000u) above_from = 0xE000u;
+    if (above_from >= 0x10000u) return;
+    above_at = lin(DW(DS_LevelSegment), 0) + above_from;
+    memcpy(above_saved, pre2_mem + above_at, 0x10000u - above_from);
+    memset(pre2_mem + above_at, 0, 0x10000u - above_from);
+}
+static void above_map_restore(void)
+{
+    if (opt_empty_above_map && above_from < 0x10000u) memcpy(pre2_mem + above_at, above_saved, 0x10000u - above_from);
+}
+#define ABOVE_MAP_WRAP(ret, name, params, args) \
+    ret __real_##name params; \
+    ret __wrap_##name params { above_map_clear(); ret r = __real_##name args; above_map_restore(); return r; }
+#define ABOVE_MAP_WRAP_VOID(name) \
+    void __real_##name(void); \
+    void __wrap_##name(void) { above_map_clear(); __real_##name(); above_map_restore(); }
+ABOVE_MAP_WRAP(int, UpdateObjects, (void), ())
+ABOVE_MAP_WRAP(int, UpdatePlayerProjectiles, (void), ())
+ABOVE_MAP_WRAP(int, UpdatePlayer, (uint16_t cx), (cx))
+ABOVE_MAP_WRAP_VOID(UpdateBurstParticles)
 
 static void tick_begin(void)
 {
@@ -540,7 +576,7 @@ static void usage(void)
         "usage: pre2-ref-trace --assets DIR --scenario FILE [--out FILE]\n"
         "         [--trace-level brief|full] [--nested-full] [--full-from SEG:TICK] [--dump-tick SEG:TICK]\n"
         "         [--frames] [--ppm-dir DIR --ppm-ticks SEG:TICK,...|all] [--pcm FILE] [--pcm-hash]\n"
-        "         [--audio sb|native] [--fast-load] [--fast-vga] [--vga-bus] [--vga-check] [--pictures]\n");
+        "         [--audio sb|native] [--fast-load] [--fast-vga] [--vga-bus] [--vga-check] [--pictures] [--empty-above-map]\n");
     exit(2);
 }
 
@@ -568,6 +604,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--fast-vga")) opt_fast_vga = 1;
         else if (!strcmp(a, "--vga-bus")) opt_vga_bus = 1;
         else if (!strcmp(a, "--vga-check")) { opt_vga_check = 1; opt_frames = 1; }
+        else if (!strcmp(a, "--empty-above-map")) opt_empty_above_map = 1;
         else if (!strcmp(a, "--pictures")) { opt_pictures = 1; opt_frames = 1; }
         else usage();
     }
@@ -584,9 +621,9 @@ int main(int argc, char **argv)
     if (pcm && !(pcm_file = fopen(pcm, "wb"))) { fprintf(stderr, "cannot write %s\n", pcm); return 2; }
 
     fprintf(ro.f, "# pre2-ref-trace 1\n# scenario %s\n", sc.name);
-    fprintf(ro.f, "# reference date=%04d-%02d-%02d cpu=386(class3) bios-fold=0 sound=sb:220h/irq7 audio=%s load=%s vga-bus=%s\n",
+    fprintf(ro.f, "# reference date=%04d-%02d-%02d cpu=386(class3) bios-fold=0 sound=sb:220h/irq7 audio=%s load=%s vga-bus=%s%s\n",
             sc.year, sc.month, sc.day, opt_audio_native ? "native" : "sb", opt_fast_load ? "instant" : "period",
-            opt_fast_vga ? "free" : "period");
+            opt_fast_vga ? "free" : "period", opt_empty_above_map ? " above-map=empty" : "");
     fprintf(ro.f, "# level=%s nested=%s full-from=", ro.level == LEVEL_FULL ? "full" : "brief", ro.nested_full ? "full" : "brief");
     if (full_from_seg >= 0) fprintf(ro.f, "%d:%d\n", full_from_seg, (int)full_from_tick);
     else fprintf(ro.f, "-\n");

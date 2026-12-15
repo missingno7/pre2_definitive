@@ -121,6 +121,14 @@ std::vector<u8> read_file(const std::filesystem::path& p) {
     return std::vector<u8>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
+// The expected values are the GOG release's. The floppy release's program is packed (LZEXE, then
+// DIET; docs/DEVIATIONS.md, "The floppy release's program") and four of its level files differ.
+bool is_reference_release(const std::filesystem::path& dir) {
+    std::error_code e;
+    const auto size = std::filesystem::file_size(dir / "PRE2.EXE", e);
+    return !e && size > 0x9FF0u + 0xB200u;   // the data segment's tables are there, unpacked
+}
+
 void test_exe_tables(const std::filesystem::path& dir) {
     const std::vector<u8> exe = read_file(dir / "PRE2.EXE");
     CHECK(exe.size() > 28);
@@ -841,6 +849,10 @@ int main(int argc, char** argv) {
     }
     if (dir.empty() || !std::filesystem::exists(std::filesystem::path(dir) / "SPRITES.SQZ")) {
         std::printf("SKIPPED: set PRE2_GAME_DATA to the folder with the original game files\n");
+        return 77;
+    }
+    if (!is_reference_release(dir)) {
+        std::printf("SKIPPED: the PRE2.EXE in this folder is not the GOG release's, whose values this test expects\n");
         return 77;
     }
     try {
