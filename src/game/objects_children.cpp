@@ -2,7 +2,7 @@
 // recon c/objects.c, entities.md 6..7, enemies.md). `c` is the creature's index.
 //
 // Every behaviour is a small state machine on creature.state: 0 waits for its trigger,
-// kChildCommitted (0x0A) and above attack, kChildDying is the shared death fall
+// kCreatureCommitted (0x0A) and above attack, kCreatureDying is the shared death fall
 // (update_dying_creature). Most kinds first cull a creature that is far off screen; the culled
 // creature's handler still runs to its end that frame, as the original's does.
 #include <cstdlib>
@@ -20,7 +20,7 @@ namespace {
 bool is_ground(Sim& g, u8 tile) { return g.st.level.tables.ground_type_table[tile] != 0; }
 
 // Whether the creature has wandered past the left edge of the map.
-bool left_of_map(const ChildSlot& creature) { return creature.x < 0; }
+bool left_of_map(const CreatureSlot& creature) { return creature.x < 0; }
 
 }  // namespace
 
@@ -32,8 +32,8 @@ void update_object_terrain(Sim& g, unsigned c) {
     constexpr i16 kMaxFallSpeed = 0x100;  // falling speeds up while below 16 px per frame
     constexpr i16 kSettleSpeed = 0x20;    // a rebound of 2 px per frame or less settles
 
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     const u16 foot_cell = cell_at(creature.x, creature.y);
     const u8 foot_tile = g.st.level.tile_at(foot_cell);
     const u8 tile_above_foot = g.st.level.tile_at(cell_above(foot_cell));
@@ -45,12 +45,12 @@ void update_object_terrain(Sim& g, unsigned c) {
     const u16 wall_cell = cell_above(static_cast<u16>(foot_cell + ahead));
     const bool wall_ahead = g.st.level.tables.side_tile_class_table[g.st.level.tile_at(wall_cell)] != 0;
 
-    if ((spawner.flags & assets::kEntClimber) && (spawner.flags & assets::kEntClimbing)) {
+    if ((spawner.flags & assets::kSpawnerClimber) && (spawner.flags & assets::kSpawnerClimbing)) {
         if (!wall_ahead) {
             // The wall ends: step up onto it and walk on.
             script_step_back(g, c);
             creature.vel_y = 0;
-            clear_flags(spawner.flags, assets::kEntClimbing);
+            clear_flags(spawner.flags, assets::kSpawnerClimbing);
             creature.y -= kTilePx;
         } else {
             // Still climbing: the horizontal step is undone, only the climb speed moves it.
@@ -59,10 +59,10 @@ void update_object_terrain(Sim& g, unsigned c) {
         return;
     }
     if (wall_ahead) {
-        if (spawner.flags & assets::kEntClimber) {
+        if (spawner.flags & assets::kSpawnerClimber) {
             // Starts climbing, pressed vel_x / 4 pixels into the wall (12 px at the rope walker's 0x30).
             script_step_forward(g, c);
-            set_flags(spawner.flags, assets::kEntClimbing);
+            set_flags(spawner.flags, assets::kSpawnerClimbing);
             creature.vel_y = kClimbSpeed;
             creature.x += speed_x >> 2;
             return;
@@ -84,10 +84,10 @@ void update_object_terrain(Sim& g, unsigned c) {
     }
     // Stands on the ground cell's surface, then bounces back up at half its landing speed
     // unless its spawner forbids it.
-    const int surface = child_slope_offset(g, c, ground_tile);
+    const int surface = creature_slope_offset(g, c, ground_tile);
     creature.y = wrap16((creature.y & ~0x0F) + surface);
     i16 rebound = 0;
-    if (!(spawner.flags & assets::kEntNoBounce)) {
+    if (!(spawner.flags & assets::kSpawnerNoBounce)) {
         // The reversal is 16-bit: a landing speed of -0x8000 stays -0x8000.
         const i16 bounce = wrap16(-creature.vel_y) >> 1;
         if (bounce > kSettleSpeed || bounce < -kSettleSpeed) rebound = bounce;
@@ -105,18 +105,18 @@ void update_dropper(Sim& g, unsigned c) {
     constexpr i16 kWalkSpeed = 0x20;
     enum : u8 { kWaiting = 0, kDropping = 1, kWalking = 2 };
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     switch (creature.state) {
     case kWaiting:
-        if (!tick_entity_period(spawner)) return;
+        if (!tick_spawner_period(spawner)) return;
         // c/objects.c UpdateGroundChild: the same distance in the widescreen simulation (the
         // view height does not change).
         if (signed_delta(creature.y, g.st.slots.player.y) >= kTooFarBelow) {
             retire_creature(g, c);
             return;
         }
-        set_flags(spawner.flags, assets::kEntTerrain);
+        set_flags(spawner.flags, assets::kSpawnerTerrain);
         creature.state = kDropping;
         return;
     case kDropping:
@@ -143,11 +143,11 @@ void update_passive_creature(Sim& g, unsigned c) { cull_far_creature(g, c); }
 void update_rope_bob(Sim& g, unsigned c) {
     enum : u8 { kLowering = 0, kRising = 1 };
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    const assets::Entity& spawner = spawner_of(g.st, c);
-    const auto& p = std::get<assets::KindBob>(spawner.params);
+    CreatureSlot& creature = creature_slot(g, c);
+    const assets::Spawner& spawner = spawner_of(g.st, c);
+    const auto& p = std::get<assets::KindRopeBob>(spawner.params);
     if (creature.state > kRising) {
-        if (creature.state == kChildDying) update_dying_creature(g, c);
+        if (creature.state == kCreatureDying) update_dying_creature(g, c);
         return;
     }
     const i16 drop = wrap16(creature.y - spawner.y);
@@ -174,13 +174,13 @@ void update_rope_walker(Sim& g, unsigned c) {
     constexpr i16 kWalkSpeed = 0x30;
     enum : u8 { kHanging = 0, kLowering = 1, kWalking = 2 };
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     switch (creature.state) {
     case kHanging:
-        if (!tick_entity_period(spawner)) return;
-        if (std::get<assets::KindWalker>(spawner.params).range < tile_distance(spawner.x, g.st.slots.player.x)) return;
-        clear_flags(spawner.flags, assets::kEntNoHit);
+        if (!tick_spawner_period(spawner)) return;
+        if (std::get<assets::KindRopeWalker>(spawner.params).range < tile_distance(spawner.x, g.st.slots.player.x)) return;
+        clear_flags(spawner.flags, assets::kSpawnerNoHit);
         creature.state = kLowering;
         creature.vel_y = kLowerSpeed;
         script_step_forward(g, c);
@@ -191,7 +191,7 @@ void update_rope_walker(Sim& g, unsigned c) {
         creature.y &= ~0x0F;   // stands on the cell top
         creature.vel_y = 0;
         creature.state = kWalking;
-        set_flags(spawner.flags, assets::kEntTerrain | assets::kEntClimber);
+        set_flags(spawner.flags, assets::kSpawnerTerrain | assets::kSpawnerClimber);
         creature.vel_x = directed(kWalkSpeed, player_x(g) < creature.x);
         script_step_forward(g, c);
         return;
@@ -210,13 +210,13 @@ void update_pendulum(Sim& g, unsigned c) {
     constexpr i16 kLowerStep = 2;
     constexpr u8 kSwingOutStep = 4;
     enum : u8 { kLowering = 0, kSwingingOut = 1, kSwinging = 2 };
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
-    auto& p = std::get<assets::KindOrbit>(spawner.params);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
+    auto& p = std::get<assets::KindPendulum>(spawner.params);
     cull_far_creature(g, c, spawner.x, spawner.y);
     switch (creature.state) {
     case kLowering: {
-        if (!tick_entity_period(spawner)) return;
+        if (!tick_spawner_period(spawner)) return;
         const u8 drop = static_cast<u8>(creature.y - spawner.y);
         spawn_rope_dots(g, spawner, 0, drop);
         if (p.radius <= drop) {
@@ -239,7 +239,7 @@ void update_pendulum(Sim& g, unsigned c) {
         p.rate = static_cast<u8>(p.rate + ((p.angle & 0x80) ? 1 : -1));
         p.angle = static_cast<u8>(p.angle + p.rate);
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -252,11 +252,11 @@ void update_pendulum(Sim& g, unsigned c) {
 // UpdatePounceChild.
 void update_pouncer(Sim& g, unsigned c) {
     constexpr u16 kLevelOff = 8;   // the dive ends within 8 px of the player's height
-    constexpr u8 kDiving = kChildCommitted;
-    constexpr u8 kRunning = kChildCommitted + 1;
+    constexpr u8 kDiving = kCreatureCommitted;
+    constexpr u8 kRunning = kCreatureCommitted + 1;
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    const auto& p = std::get<assets::KindPounce>(spawner_of(g.st, c).params);
+    CreatureSlot& creature = creature_slot(g, c);
+    const auto& p = std::get<assets::KindPouncer>(spawner_of(g.st, c).params);
     switch (creature.state) {
     case 0: {
         face_player(g, c);
@@ -275,7 +275,7 @@ void update_pouncer(Sim& g, unsigned c) {
             creature.vel_y = 0;
         }
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -299,7 +299,7 @@ void update_wanderer(Sim& g, unsigned c) {
     constexpr int kMaxPlannedSpeedY = 0x20;
     enum : u8 { kWaiting = 0, kWandering = 1 };
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
+    CreatureSlot& creature = creature_slot(g, c);
     auto& p = std::get<assets::KindWanderer>(spawner_of(g.st, c).params);
     if (creature.state == kWaiting) {
         face_player(g, c);
@@ -313,7 +313,7 @@ void update_wanderer(Sim& g, unsigned c) {
         return;
     }
     if (creature.state != kWandering) {
-        if (creature.state == kChildDying) update_dying_creature(g, c);
+        if (creature.state == kCreatureDying) update_dying_creature(g, c);
         return;
     }
 
@@ -364,13 +364,13 @@ void update_wanderer(Sim& g, unsigned c) {
 // floors. Original: UpdateLeaperChild.
 void update_diver(Sim& g, unsigned c) {
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    const auto& p = std::get<assets::KindLeaper>(spawner_of(g.st, c).params);
+    CreatureSlot& creature = creature_slot(g, c);
+    const auto& p = std::get<assets::KindDiver>(spawner_of(g.st, c).params);
     switch (creature.state) {
     case 0: {
         face_player(g, c);
         if (p.range_x < tile_distance(g.st.slots.player.x, creature.x)) return;
-        creature.state = kChildCommitted;
+        creature.state = kCreatureCommitted;
         const i16 speed = speed_from_px(p.speed);
         creature.vel_y = speed;
         // The original tests bits 0x50 of the facing byte, which is 0x00 or 0xFF here.
@@ -378,7 +378,7 @@ void update_diver(Sim& g, unsigned c) {
         script_step_forward(g, c);
         return;
     }
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -389,13 +389,13 @@ void update_diver(Sim& g, unsigned c) {
 // The hopper's jump toward the player, with terrain and no bounce. Original: HopStart (in
 // UpdateHopChild).
 void start_hop(Sim& g, unsigned c) {
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindHopper>(spawner.params);
     creature.vel_y = -speed_from_px(p.jump_speed);
     creature.vel_x = directed(speed_from_px(p.speed_x), !(player_x(g) > creature.x));
-    creature.state = kChildCommitted;
-    set_flags(spawner.flags, assets::kEntBusy | assets::kEntTerrain | assets::kEntNoBounce);
+    creature.state = kCreatureCommitted;
+    set_flags(spawner.flags, assets::kSpawnerBusy | assets::kSpawnerTerrain | assets::kSpawnerNoBounce);
     script_step_forward(g, c);
 }
 
@@ -404,17 +404,17 @@ void start_hop(Sim& g, unsigned c) {
 // player within its X and Y ranges, it hops toward the player, and from then on hops again after
 // every landing and period, whatever the distance. Original: UpdateHopChild.
 void update_hopper(Sim& g, unsigned c) {
-    constexpr u8 kRising = kChildCommitted;
-    constexpr u8 kFalling = kChildCommitted + 1;
-    constexpr u8 kLanded = kChildCommitted + 2;
+    constexpr u8 kRising = kCreatureCommitted;
+    constexpr u8 kFalling = kCreatureCommitted + 1;
+    constexpr u8 kLanded = kCreatureCommitted + 2;
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindHopper>(spawner.params);
     if (creature.vel_x == 0) face_player(g, c);
     switch (creature.state) {
     case 0:
-        if (!tick_entity_period(spawner)) return;
+        if (!tick_spawner_period(spawner)) return;
         if (p.range_x < tile_distance(g.st.slots.player.x, creature.x)) return;
         if (p.range_y >= tile_distance(g.st.slots.player.y, creature.y)) start_hop(g, c);
         return;
@@ -432,9 +432,9 @@ void update_hopper(Sim& g, unsigned c) {
         spawner.timer = 0;
         return;
     case kLanded:
-        if (tick_entity_period(spawner)) start_hop(g, c);
+        if (tick_spawner_period(spawner)) start_hop(g, c);
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -451,12 +451,12 @@ void update_patroller(Sim& g, unsigned c) {
     constexpr u16 kFarY = 0xBE;
     constexpr int kAcceleration = 3;
     enum : u8 { kGoingRight = 0, kGoingLeft = 1 };
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
-    auto& p = std::get<assets::KindPatrol>(spawner.params);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
+    auto& p = std::get<assets::KindPatroller>(spawner.params);
     const i16 left = p.left_x;
     const i16 right = p.right_x;
-    if (!creature.drawn() && creature.state != kChildDying) {
+    if (!creature.drawn() && creature.state != kCreatureDying) {
         // c/objects.c UpdatePatrolChild: the widescreen simulation widens the reach by the view's
         // extra width; the vertical distance stays.
         const u16 reach = static_cast<u16>(480 + g.st.view.extra_width_px());
@@ -469,7 +469,7 @@ void update_patroller(Sim& g, unsigned c) {
             far = wrap16(right + reach) <= player_x(g);
         if (far) {
             free_creature_slot(g, c);
-            clear_flags(spawner.flags, assets::kEntBusy);
+            clear_flags(spawner.flags, assets::kSpawnerBusy);
             return;
         }
     }
@@ -485,7 +485,7 @@ void update_patroller(Sim& g, unsigned c) {
         if (speed - kAcceleration >= -p.max_speed) p.speed = static_cast<i8>(speed - kAcceleration);
         if (creature.x <= left) creature.state = kGoingRight;
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -503,14 +503,14 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
     constexpr u16 kMovingSpeed = 0x10;   // slower than 1 px per frame: not charging yet
     enum : u8 { kSettling = 0, kLanded = 1, kWindingUp = 2, kStopped = 3 };
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     const u8 state = creature.state;
-    if (g.st.game.current_level == kLevelTower && g.st.per_life.shake.magnitude != 0 && state != kStopped && state != kChildDying)
+    if (g.st.game.current_level == kLevelTower && g.st.per_life.shake.magnitude != 0 && state != kStopped && state != kCreatureDying)
         spawner.timer = 1;
     switch (state) {
     case kSettling:
-        set_flags(spawner.flags, assets::kEntTerrain | assets::kEntNoHit);
+        set_flags(spawner.flags, assets::kSpawnerTerrain | assets::kSpawnerNoHit);
         if (creature.vel_y == 0) creature.state = kLanded;
         return;
     case kLanded:
@@ -525,7 +525,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
     case kWindingUp:
         if (pixel_distance(creature.vel_x, 0) < kMovingSpeed) {
             if (script_events == 0) return;   // waits for the charge event
-            spawner.flags = assets::kEntFall | assets::kEntKeep | assets::kEntBusy | assets::kEntTerrain;
+            spawner.flags = assets::kSpawnerFall | assets::kSpawnerKeep | assets::kSpawnerBusy | assets::kSpawnerTerrain;
             // The charge speed is an unsigned byte in 1/16 px per frame.
             const i16 speed = std::get<assets::KindCharger>(spawner.params).speed;
             creature.vel_x = directed(speed, !(creature.x < player_x(g)));
@@ -536,13 +536,13 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
         creature.vel_y = 0;
         // Stops, still facing the way it charged.
         creature.vel_x = creature.vel_x < 0 ? kFaceLeft : i16{0};
-        spawner.flags = assets::kEntKeep | assets::kEntBusy | assets::kEntNoHit | assets::kEntNoBounce;
+        spawner.flags = assets::kSpawnerKeep | assets::kSpawnerBusy | assets::kSpawnerNoHit | assets::kSpawnerNoBounce;
         script_step_forward(g, c);
         return;
     case kStopped:
         if (script_events != 0) retire_creature(g, c);
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -557,14 +557,14 @@ void update_ambusher(Sim& g, unsigned c, u8 script_events) {
     constexpr i16 kGravity = 8;   // half a pixel per frame more each frame
     enum : u8 { kHidden = 0, kLeaping = 1 };
     cull_far_creature(g, c);
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
-    const auto& p = std::get<assets::KindAmbush>(spawner.params);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
+    const auto& p = std::get<assets::KindAmbusher>(spawner.params);
     switch (creature.state) {
     case kHidden:
         if (script_events == 0) return;
         creature.state = kLeaping;
-        clear_flags(spawner.flags, assets::kEntNoHit);
+        clear_flags(spawner.flags, assets::kSpawnerNoHit);
         creature.vel_x = directed(speed_from_px(p.speed_x), !(player_x(g) > creature.x));
         creature.vel_y = -speed_from_px(p.jump_speed);
         return;
@@ -572,7 +572,7 @@ void update_ambusher(Sim& g, unsigned c, u8 script_events) {
         if (creature.vel_y >= speed_from_px(p.fall_cap)) return;
         creature.vel_y += kGravity;
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -586,8 +586,8 @@ void update_ambusher(Sim& g, unsigned c, u8 script_events) {
 void update_roller(Sim& g, unsigned c) {
     constexpr u8 kOffScreenLimit = 154;
     enum : u8 { kLaunch = 0, kRolling = 1 };
-    ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     switch (creature.state) {
     case kLaunch: {
         const i8 speed_px = std::get<assets::KindRoller>(spawner.params).speed;
@@ -603,9 +603,9 @@ void update_roller(Sim& g, unsigned c) {
         }
         ++spawner.timer;
         if (spawner.timer < kOffScreenLimit) return;
-        creature.state = kChildDying;
+        creature.state = kCreatureDying;
         return;
-    case kChildDying:
+    case kCreatureDying:
         update_dying_creature(g, c);
         return;
     default:
@@ -616,24 +616,24 @@ void update_roller(Sim& g, unsigned c) {
 }  // namespace
 
 // The behaviour of a creature's kind (ChildHandlerTable).
-void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c, u8 script_events) {
-    using tables::ChildHandler;
+void run_creature_handler(Sim& g, tables::CreatureHandler handler, unsigned c, u8 script_events) {
+    using tables::CreatureHandler;
     switch (handler) {
-    case ChildHandler::UpdateGroundChild: update_dropper(g, c); return;
-    case ChildHandler::CullChildOnly: update_passive_creature(g, c); return;
-    case ChildHandler::UpdateBobChild: update_rope_bob(g, c); return;
-    case ChildHandler::UpdateWalkerChild: update_rope_walker(g, c); return;
-    case ChildHandler::UpdateOrbitChild: update_pendulum(g, c); return;
-    case ChildHandler::UpdatePounceChild: update_pouncer(g, c); return;
-    case ChildHandler::UpdateWanderingChild: update_wanderer(g, c); return;
-    case ChildHandler::UpdateLeaperChild: update_diver(g, c); return;
-    case ChildHandler::UpdateHopChild: update_hopper(g, c); return;
-    case ChildHandler::UpdatePatrolChild: update_patroller(g, c); return;
-    case ChildHandler::UpdateChargerChild: update_charger(g, c, script_events); return;
-    case ChildHandler::UpdateLeapChild: update_ambusher(g, c, script_events); return;
-    case ChildHandler::UpdateLaunchedChild: update_roller(g, c); return;
+    case CreatureHandler::Dropper: update_dropper(g, c); return;
+    case CreatureHandler::Passive: update_passive_creature(g, c); return;
+    case CreatureHandler::RopeBob: update_rope_bob(g, c); return;
+    case CreatureHandler::RopeWalker: update_rope_walker(g, c); return;
+    case CreatureHandler::Pendulum: update_pendulum(g, c); return;
+    case CreatureHandler::Pouncer: update_pouncer(g, c); return;
+    case CreatureHandler::Wanderer: update_wanderer(g, c); return;
+    case CreatureHandler::Diver: update_diver(g, c); return;
+    case CreatureHandler::Hopper: update_hopper(g, c); return;
+    case CreatureHandler::Patroller: update_patroller(g, c); return;
+    case CreatureHandler::Charger: update_charger(g, c, script_events); return;
+    case CreatureHandler::Ambusher: update_ambusher(g, c, script_events); return;
+    case CreatureHandler::Roller: update_roller(g, c); return;
     }
-    unreachable_quirk("objects: unknown child handler");
+    unreachable_quirk("objects: unknown creature handler");
 }
 
 }  // namespace objects_detail

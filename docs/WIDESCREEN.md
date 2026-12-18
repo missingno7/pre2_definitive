@@ -75,14 +75,14 @@ snow flakes (a screen-space field).
 | Collected effect source (frame FFFFh) | gone | no | - |
 | Terrain entity, directional or falling (16 records), not projected | moves every tick regardless of the camera | yes | current X, Y-2 (the unridden projection), its frame |
 | Terrain entity in a terrain slot (91..97), culled by the window | live | yes | live slot |
-| Entity kinds 1..9 (spawn a child when in the camera window), no child | waiting for the camera | yes | its frame word at its point: the pose and place of the child's first frame |
-| Entity with a child (busy) | the child is live | child only | live slot 11..22 |
-| Entity retired (sprite FFFFh) | gone | no | - |
-| Entity expert-only (kind bit 7) outside expert mode | never spawns | no | - |
-| Entity kinds 0 and 10 (player-relative tile boxes) | spawn at the player | no | they have no position of their own |
-| Entity kind 11 (random Y) | spawn point is random | no | it would need the gameplay RNG (NextWindRandom), and its first state is hidden |
-| Entity kind 12 (launched on approach) | spawned by the player's distance, not by the camera | no | the original shows nothing before the spawn, inside its window too |
-| Children, projectiles, trail, particles, pop-ups (render slots 0..90), culled by any window test (X or Y) | live | yes | live slot. Blink shown, pending flash (4000h) shown as a normal draw (the original flashes it at the first draw inside the window) |
+| Spawner kinds 1..9 (spawn a creature when in the camera window), no creature | waiting for the camera | yes | its frame word at its point: the pose and place of the creature's first frame |
+| Spawner with a creature (busy) | the creature is live | creature only | live slot 11..22 |
+| Spawner retired (sprite FFFFh) | gone | no | - |
+| Spawner expert-only (kind bit 7) outside expert mode | never spawns | no | - |
+| Spawner kinds 0 and 10 (player-relative tile boxes) | spawn at the player | no | they have no position of their own |
+| Spawner kind 11 (random Y) | spawn point is random | no | it would need the gameplay RNG (NextWindRandom), and its first state is hidden |
+| Spawner kind 12 (launched on approach) | spawned by the player's distance, not by the camera | no | the original shows nothing before the spawn, inside its window too |
+| Creatures, projectiles, trail, particles, pop-ups (render slots 0..90), culled by any window test (X or Y) | live | yes | live slot. Blink shown, pending flash (4000h) shown as a normal draw (the original flashes it at the first draw inside the window) |
 | Boss parts, level 5 mirrors (98..107) | live | only inside regions | live slot. Level 5 and level 9 are 320-wide regions, so their margins are black |
 | Gauge frames (108..) and frames outside the frame tables | - | no | not world sprites |
 | Inactive boss (before its fight) | not drawn by the original | no | it has no record to draw |

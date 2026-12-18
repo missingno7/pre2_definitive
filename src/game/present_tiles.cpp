@@ -48,9 +48,9 @@ TilePaint& ring_cell(Sim& g, unsigned ring_row, unsigned ring_col) {
 u16 ring_previous(u16 index, std::size_t size) { return index == 0 ? static_cast<u16>(size - 1) : static_cast<u16>(index - 1); }
 u16 ring_next(u16 index, std::size_t size) { return index + 1u >= size ? u16{0} : static_cast<u16>(index + 1); }
 
-// RestoreTileBackdrop: the cell shows the 16x16 backdrop patch at BackdropCursor - 40 * FineScroll
-// bytes into the backdrop picture (signed, not wrapped). Recorded as the backdrop pixel at the
-// cell's top-left: line floor(offset / 40), x (offset mod 40) * 8.
+// Original: RestoreTileBackdrop. The cell shows the 16x16 backdrop patch at BackdropCursor - 40 *
+// FineScroll bytes into the backdrop picture (signed, not wrapped). Recorded as the backdrop pixel
+// at the cell's top-left: line floor(offset / 40), x (offset mod 40) * 8.
 void restore_tile_backdrop(Sim& g, TilePaint& p) {
     const int offset = static_cast<i16>(g.st.present.backdrop_cursor - kPageBytesPerLine * g.st.per_life.follow.fine_scroll);
     int line = offset / kPageBytesPerLine;
@@ -103,8 +103,8 @@ u16 camera_cell(const GameState& s) {
     return make_cell(static_cast<u8>(s.camera.camera_row), static_cast<u8>(s.camera.camera_col));
 }
 
-// DrawTileRow: the 20 map tiles from `first_cell` on into view row `view_row` (0, or the bottom
-// row 11) of the ring.
+// Original: DrawTileRow. The 20 map tiles from `first_cell` on into view row `view_row` (0, or the
+// bottom row 11) of the ring.
 void draw_tile_row(Sim& g, u16 first_cell, unsigned view_row) {
     PresentState& ps = g.st.present;
     ps.backdrop_cursor = static_cast<u16>(view_row * kRingRowBytes);
@@ -124,8 +124,8 @@ void draw_tile_row(Sim& g, u16 first_cell, unsigned view_row) {
     }
 }
 
-// DrawTileColumn: the 12 map tiles from `first_cell` down into view column `view_col` (0, or the
-// right column 19) of the ring.
+// Original: DrawTileColumn. The 12 map tiles from `first_cell` down into view column `view_col` (0,
+// or the right column 19) of the ring.
 void draw_tile_column(Sim& g, u16 first_cell, u16 view_col) {
     PresentState& ps = g.st.present;
     // quirk: the cursor starts at the column number, not doubled into a byte offset as
@@ -140,8 +140,8 @@ void draw_tile_column(Sim& g, u16 first_cell, u16 view_col) {
     }
 }
 
-// DrawForegroundTile: one foreground tile of map cell `cell` (tile `tile`), drawn when its place
-// in the page (16-bit, the fine scroll included) lies in the first 160 lines.
+// Original: DrawForegroundTile. One foreground tile of map cell `cell` (tile `tile`), drawn when
+// its place in the page (16-bit, the fine scroll included) lies in the first 160 lines.
 void draw_foreground_tile(Sim& g, u16 cell, u8 tile) {
     const GameState& s = g.st;
     const u8 view_row = static_cast<u8>(cell_row(cell) - s.camera.camera_row);
@@ -221,12 +221,12 @@ std::shared_ptr<const MapSnapshot> refresh_map_snapshot(Sim& g) {
 
 }  // namespace present_detail
 
-// ScrollViewUp: the view moves up `fine_step` lines; crossing a tile row moves the camera up a row
-// and paints the new top row. True (nothing moved) at the top of the map.
+// Original: ScrollViewUp. The view moves up `fine_step` lines; crossing a tile row moves the camera
+// up a row and paints the new top row. False (nothing moved) at the top of the map.
 bool scroll_view_up(Sim& g, u8 fine_step) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    if (s.camera.camera_row == 0) return true;
+    if (s.camera.camera_row == 0) return false;
     ps.scroll_anim_counter = static_cast<u8>(ps.scroll_anim_counter + 1);
     s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll - fine_step);
     if (static_cast<i8>(s.per_life.follow.fine_scroll) < 0) {
@@ -235,7 +235,7 @@ bool scroll_view_up(Sim& g, u8 fine_step) {
         ps.row_ring = ring_previous(ps.row_ring, kRingRows);
         draw_tile_row(g, camera_cell(s), 0);
     }
-    return false;
+    return true;
 }
 
 // ScrollViewDown's limit row.
@@ -259,45 +259,45 @@ u16 scroll_right_limit_col(const Sim& g) {
     return static_cast<i16>(limit) >= player_col - 20 ? limit : kFarRightLimitCol;
 }
 
-// ScrollViewDown: the view moves down `fine_step` lines; crossing a tile row moves the camera down
-// a row and paints the new bottom row (at the limit row the fine scroll is dropped). True (nothing
-// moved) at the limit.
+// Original: ScrollViewDown. The view moves down `fine_step` lines; crossing a tile row moves the
+// camera down a row and paints the new bottom row (at the limit row the fine scroll is dropped).
+// False (nothing moved) at the limit.
 bool scroll_view_down(Sim& g, u8 fine_step) {
     GameState& s = g.st;
     PresentState& ps = s.present;
     const u16 limit = scroll_down_limit_row(g);
-    if (s.camera.camera_row >= limit) return true;
+    if (s.camera.camera_row >= limit) return false;
     ps.scroll_anim_counter = static_cast<u8>(ps.scroll_anim_counter + 1);
     s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll + fine_step);
-    if (s.per_life.follow.fine_scroll < 16) return false;
+    if (s.per_life.follow.fine_scroll < 16) return true;
     s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll - 16);
     s.camera.camera_row = static_cast<u16>(s.camera.camera_row + 1);
     if (s.camera.camera_row >= limit) s.per_life.follow.fine_scroll = 0;
     ps.row_ring = ring_next(ps.row_ring, kRingRows);
     draw_tile_row(g, static_cast<u16>(camera_cell(s) + kRingBottomRow * kMapColumns), kRingBottomRow);
-    return false;
+    return true;
 }
 
-// ScrollViewLeft: the camera moves one column left and the new left column is painted. True
-// (nothing moved) at the limit.
+// Original: ScrollViewLeft. The camera moves one column left and the new left column is painted.
+// False (nothing moved) at the limit.
 bool scroll_view_left(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
     // c/render.c ScrollViewLeft (variant): the region's camera minimum (camera_left_limit_col:
     // 0 for the original camera).
-    if (s.camera.camera_col <= camera_left_limit_col(g)) return true;
+    if (s.camera.camera_col <= camera_left_limit_col(g)) return false;
     s.camera.camera_col = static_cast<u16>(s.camera.camera_col - 1);
     ps.column_ring = ring_previous(ps.column_ring, kRingColumns);
     draw_tile_column(g, camera_cell(s), 0);
-    return false;
+    return true;
 }
 
-// ScrollViewRight: the camera moves one column right and the new right column is painted. True
-// (nothing moved) at the limit.
+// Original: ScrollViewRight. The camera moves one column right and the new right column is painted.
+// False (nothing moved) at the limit.
 bool scroll_view_right(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    if (s.camera.camera_col >= scroll_right_limit_col(g)) return true;
+    if (s.camera.camera_col >= scroll_right_limit_col(g)) return false;
     s.camera.camera_col = static_cast<u16>(s.camera.camera_col + 1);
     ps.column_ring = ring_next(ps.column_ring, kRingColumns);
     draw_tile_column(g, static_cast<u16>(camera_cell(s) + kRingRightColumn), kRingRightColumn);
@@ -309,12 +309,12 @@ bool scroll_view_right(Sim& g) {
             if (wide_summary_cell(g, x, y)) or_tile_flags(g, s.level.map[y * kMapColumns + x]);
         }
     }
-    return false;
+    return true;
 }
 
-// RedrawOverlayTiles: repaint the tiles of class 1 or more (backdrop and masked tiles) of the
-// 20x12 window, after a vertical scroll, or when the camera's tile moved while the grid is dirty.
-// Rebuilds the tile-flag summary and the dirty flag of the window.
+// Original: RedrawOverlayTiles. Repaint the tiles of class 1 or more (backdrop and masked tiles) of
+// the 20x12 window, after a vertical scroll, or when the camera's tile moved while the grid is
+// dirty. Rebuilds the tile-flag summary and the dirty flag of the window.
 void redraw_overlay_tiles(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
@@ -357,9 +357,9 @@ void redraw_overlay_tiles(Sim& g) {
     }
 }
 
-// AnimateTiles: while an animated tile is in view, every 4th frame (every 2nd from a wind of 20
-// on) the animation moves to its next phase (three phases) and the animated tiles of the view are
-// repainted. Rebuilds the tile-flag summary and the animated-tile flag.
+// Original: AnimateTiles. While an animated tile is in view, every 4th frame (every 2nd from a wind
+// of 20 on) the animation moves to its next phase (three phases) and the animated tiles of the view
+// are repainted. Rebuilds the tile-flag summary and the animated-tile flag.
 void animate_tiles(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
@@ -404,7 +404,7 @@ void animate_tiles(Sim& g) {
     }
 }
 
-// CopyRingWindowToPage: the composing image becomes a World image of the ring window.
+// Original: CopyRingWindowToPage. The composing image becomes a World image of the ring window.
 void copy_ring_window_to_page(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
@@ -442,21 +442,22 @@ void copy_ring_window_to_page(Sim& g) {
                 ring_window ? ring_cell(g, (ps.row_ring + r) % kRingRows, (ps.column_ring + c) % kRingColumns) : TilePaint{};
 }
 
-// RedrawTileIfVisible (player.c): a changed map cell is repainted when it lies in the view.
+// Original: RedrawTileIfVisible (player.c). A changed map cell is repainted when it lies in the
+// view. True when it did.
 bool redraw_tile_if_visible(Sim& g, u8 tile, u16 cell) {
     GameState& s = g.st;
     const u8 view_col = static_cast<u8>(cell_column(cell) - s.camera.camera_col);
     const u8 view_row = static_cast<u8>(cell_row(cell) - s.camera.camera_row);
     // c/player.c RedrawTileIfVisible (variant): the view's columns and summary rows.
-    if (view_col >= s.view.geo.cols || view_row >= s.view.geo.summary_rows) return true;
+    if (view_col >= s.view.geo.cols || view_row >= s.view.geo.summary_rows) return false;
     // With the summaries read from the map the ring paints only its own window (presentation
     // bookkeeping).
     if (!s.view.summaries_from_map() || in_ring_window(s, cell)) blit_tile_to_ring(g, tile, cell);
     s.camera.anim_visible_flag = 1;
-    return false;
+    return true;
 }
 
-// BlitTileToRing: the ring cell of a map cell is (row mod 12, column mod 20).
+// Original: BlitTileToRing. The ring cell of a map cell is (row mod 12, column mod 20).
 void blit_tile_to_ring(Sim& g, u8 tile, u16 cell) {
     blit_tile_cell(g, cell_row(cell) % kRingRows, cell_column(cell) % kRingColumns, tile);
 }
@@ -515,8 +516,8 @@ void enter_level_view(Sim& g) {
     copy_ring_window_to_page(g);
 }
 
-// DrawForegroundOverSprites: the foreground tiles (tile flag 40h) drawn over the sprites, when
-// enabled and the view holds any.
+// Original: DrawForegroundOverSprites. The foreground tiles (tile flag 40h) drawn over the sprites,
+// when enabled and the view holds any.
 void draw_foreground_over_sprites(Sim& g) {
     GameState& s = g.st;
     if (!g.cfg.foreground_tiles) return;               // the original's FRONT.SQZ option

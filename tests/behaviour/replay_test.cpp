@@ -127,9 +127,9 @@ Tick facts(const GameState& s, bool over, bool ending) {
     hi["timers"] = num(p.blink) + "," + num(f.player.attack_recovery_timer) + "," + num(f.player.charge_level) + "," + num(f.world.enemy_transform_timer) + "," +
                    num(f.player.landing_block_timer) + "," + num(f.player.jump_cooldown);
     hi["flight"] = num(s.session.glider_pitch) + "," + num(f.player.glider_lift) + "," + num(f.player.glider_run_up);
-    for (std::size_t i = 0; i < s.live.effect_sources.size(); ++i) {
-        const auto& e = s.live.effect_sources[i];
-        if (e.frame != assets::kEffectSourceUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
+    for (std::size_t i = 0; i < s.live.pickups.size(); ++i) {
+        const auto& e = s.live.pickups[i];
+        if (e.frame != assets::kPickupUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
     }
     for (std::size_t i = 0; i < s.live.cell_changes.size(); ++i) {
         const auto& c = s.live.cell_changes[i];
@@ -143,15 +143,15 @@ Tick facts(const GameState& s, bool over, bool ending) {
             r.state == assets::kProximityIdle ? "done" : r.state == assets::kProximityFired ? "rising" + num(r.steps) : "armed";
     }
     if (!over && !ending) hi["map"] = map_hash(s);   // every tile of the level: secret cells, risen blocks
-    for (std::size_t i = 0; i < s.live.entities.count; ++i) {
-        const auto& e = s.live.entities.records[i];
+    for (std::size_t i = 0; i < s.live.spawners.count; ++i) {
+        const auto& e = s.live.spawners.records[i];
         char b[8];
         std::snprintf(b, sizeof b, "%02X:%02X", e.flags, e.hp);
         hi["creature" + num(static_cast<long>(i))] = b;
     }
     if (over) mo.clear();
-    std::vector<std::tuple<int, int, int, const ChildSlot*>> foes;
-    for (const ChildSlot& c : s.slots.children)
+    std::vector<std::tuple<int, int, int, const CreatureSlot*>> foes;
+    for (const CreatureSlot& c : s.slots.creatures)
         if (!over && !c.is_free()) foes.emplace_back(c.owner.index, sx(c.x), sx(c.y), &c);
     std::stable_sort(foes.begin(), foes.end(), [](const auto& a, const auto& b) {
         return std::tie(std::get<0>(a), std::get<1>(a), std::get<2>(a)) < std::tie(std::get<0>(b), std::get<1>(b), std::get<2>(b));
@@ -160,7 +160,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     for (const auto& [owner, x, y, c] : foes) {
         const int n = ++seen[owner];
         const std::string name = "foe" + num(owner) + (n == 1 ? "" : "." + num(n));
-        ev[name] = (c->state == kChildDying ? "dying" : num(c->state)) + ",hp" + num(c->hit_points);
+        ev[name] = (c->state == kCreatureDying ? "dying" : num(c->state)) + ",hp" + num(c->hit_points);
         mo[name + "@"] = xy(x, y) + ((c->vel_x & 0x8000) ? ",L" : ",R");
     }
     std::vector<std::tuple<int, int, int, int, int>> shots;
@@ -192,9 +192,9 @@ Tick facts(const GameState& s, bool over, bool ending) {
         const BossPartSlot& q = s.slots.boss_parts[i];
         if (!over && !q.is_free()) hi["part" + num(i)] = xy(sx(q.x), sx(q.y));
     }
-    for (std::size_t i = 0; i < s.live.terrain_entities.size(); ++i) {
-        const auto& e = s.live.terrain_entities[i];
-        if (e.sprite == assets::kTerrainFree) continue;
+    for (std::size_t i = 0; i < s.live.platforms.size(); ++i) {
+        const auto& e = s.live.platforms[i];
+        if (e.sprite == assets::kPlatformFree) continue;
         const std::string name = "platform" + num(static_cast<long>(i));
         hi[name] = xy(sx(e.x), sx(e.y));
         if (!over && std::abs(sx(e.x) - px) <= kPlatformWatch) mo[name] = hi[name];
@@ -204,9 +204,9 @@ Tick facts(const GameState& s, bool over, bool ending) {
         ev["boss"] = num(b.boss_state) + ",hp" + num(sx(b.boss_energy));
         mo["boss@"] = xy(sx(b.boss_x), sx(b.boss_y));
     }
-    if (g.current_level == 5 && s.level5.level5_hits_left) {   // set when the fight starts
-        ev["tree"] = num(s.level5.level5_phase) + ",hp" + num(s.level5.level5_hits_left);
-        mo["tree@"] = xy(s.level5.level5_step_timer, s.level5.level5_steps_left) + "," + num(s.level5.level5_hit_recoil);
+    if (g.current_level == 5 && s.level5.tree_hits_left) {   // set when the fight starts
+        ev["tree"] = num(s.level5.tree_phase) + ",hp" + num(s.level5.tree_hits_left);
+        mo["tree@"] = xy(s.level5.tree_step_timer, s.level5.tree_steps_left) + "," + num(s.level5.tree_hit_recoil);
     }
     if (g.current_level == 9) {
         ev["idol"] = num(s.level9.level9_schedule_cursor.index) + ",hp" + num(s.level9.level9_boss_energy);
@@ -237,8 +237,8 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "respawn") s.per_life.outcome.respawn.frames = b;
     else if (n == "boss_energy") s.live.boss.boss_energy = w;
     else if (n == "level9_boss_energy") s.level9.level9_boss_energy = w;
-    else if (n == "level5_hits_left") s.level5.level5_hits_left = b;
-    else if (n == "level5_phase") s.level5.level5_phase = w;
+    else if (n == "level5_hits_left") s.level5.tree_hits_left = b;
+    else if (n == "level5_phase") s.level5.tree_phase = w;
     else if (n == "slow_ticks") s.clocks.slow_tick_count = w;
     else if (n == "random_seed") s.rng.random_seed = w;
     else if (n == "exit_level") s.game.current_level = b;

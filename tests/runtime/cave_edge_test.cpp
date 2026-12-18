@@ -97,9 +97,9 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
             if (s.per_life.follow.scroll_follow_gate == cave.gate) {
                 o.entered = true;
                 // The first platform that moves sideways on this screen.
-                for (std::size_t k = 0; k < s.live.terrain_entities.size() && platform < 0; ++k) {
-                    const assets::TerrainEntity& t = s.live.terrain_entities[k];
-                    if (t.sprite == assets::kTerrainFree || t.falling()) continue;
+                for (std::size_t k = 0; k < s.live.platforms.size() && platform < 0; ++k) {
+                    const assets::Platform& t = s.live.platforms[k];
+                    if (t.sprite == assets::kPlatformFree || t.falling()) continue;
                     const int rx = static_cast<int>(t.x) - s.camera.camera_col * 16, ry = static_cast<int>(t.y) - s.camera.camera_row * 16;
                     if (rx >= 0 && rx < 320 && ry >= 0 && ry < 176) platform = static_cast<int>(k);
                 }
@@ -139,7 +139,7 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
                 break;
             }
             // Dropped onto the platform from just above it.
-            const assets::TerrainEntity& t = s.live.terrain_entities[static_cast<std::size_t>(platform)];
+            const assets::Platform& t = s.live.platforms[static_cast<std::size_t>(platform)];
             s.slots.player.x = t.x;
             s.slots.player.y = static_cast<u16>(t.y - 12);
             s.slots.player.vel_x = 0;
@@ -155,7 +155,7 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
             } else if (phase_tick > 3000) {
                 next(Phase::Done);
             } else if (verbose && phase_tick % 4 == 1) {
-                const assets::TerrainEntity& t = s.live.terrain_entities[static_cast<std::size_t>(platform)];
+                const assets::Platform& t = s.live.platforms[static_cast<std::size_t>(platform)];
                 std::printf("    ride %d: player %u,%u platform %u,%u on %u camera %u\n", phase_tick, static_cast<unsigned>(as_unsigned(s.slots.player.x)),
                             static_cast<unsigned>(as_unsigned(s.slots.player.y)), static_cast<unsigned>(as_unsigned(t.x)), static_cast<unsigned>(as_unsigned(t.y)),
                             static_cast<unsigned>(s.per_life.player.on_platform), static_cast<unsigned>(s.camera.camera_col));

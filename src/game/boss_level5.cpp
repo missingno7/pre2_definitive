@@ -79,21 +79,21 @@ void update_leaves(Sim& g) {
     }
 }
 
-void place_part(Sim& g, unsigned slot, const tables::Level5Pose& pose) {
+void place_part(Sim& g, unsigned slot, const tables::TreePose& pose) {
     SlotHeader& h = g.st.slots.header(slot);
     h.x = pose.x;
     h.y = pose.y;
 }
 
 // Branch A's pose row (8-bit row offset in the original).
-const std::array<tables::Level5Pose, 2>& branch_a_row(u8 pose) {
+const std::array<tables::TreePose, 2>& branch_a_row(u8 pose) {
     // quirk: row FFh after a phase-2 hit at pose 0 reads the scan-code text (bosses.md 3.3); a
     // second hit on the frame the pose becomes FFh takes it to FEh. Both rows place the parts off
     // the map, out of reach of any weapon, so the pose cannot go lower.
-    if (pose == 0xFF) return tables::kLevel5BranchAPoseRowFF;
-    if (pose == 0xFE) return tables::kLevel5BranchAPoseRowFE;
-    if (pose >= tables::kLevel5PartAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
-    return tables::kLevel5PartAPoses[pose];
+    if (pose == 0xFF) return tables::kTreeBranchAPoseRowFF;
+    if (pose == 0xFE) return tables::kTreeBranchAPoseRowFE;
+    if (pose >= tables::kTreeBranchAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
+    return tables::kTreeBranchAPoses[pose];
 }
 
 // The parts in this frame's poses: branch B until phase 2, branch A always, the foliage in phase 0.
@@ -101,10 +101,10 @@ void place_parts(Sim& g) {
     const Level5State& l5 = g.st.level5;
     u16 b1_frame = kSlotFree;
     u16 b2_frame = kSlotFree;
-    if (l5.level5_phase < kLastPhase) {
-        if (l5.level5_branch_b_pose >= tables::kLevel5PartBPoses.size())
+    if (l5.tree_phase < kLastPhase) {
+        if (l5.tree_branch_b_pose >= tables::kTreeBranchBPoses.size())
             unreachable_quirk("Level5PartBPose outside 0..3");
-        const auto& row = tables::kLevel5PartBPoses[l5.level5_branch_b_pose];
+        const auto& row = tables::kTreeBranchBPoses[l5.tree_branch_b_pose];
         place_part(g, kSlotBranchB1, row[0]);
         b1_frame = row[0].frame;
         place_part(g, kSlotBranchB2, row[1]);
@@ -113,16 +113,16 @@ void place_parts(Sim& g) {
     set_slot_frame(g, kSlotBranchB1, b1_frame);
     set_slot_frame(g, kSlotBranchB2, b2_frame);
 
-    const auto& a_row = branch_a_row(l5.level5_branch_a_pose);
+    const auto& a_row = branch_a_row(l5.tree_branch_a_pose);
     place_part(g, kSlotBranchA1, a_row[0]);
     set_slot_frame(g, kSlotBranchA1, a_row[0].frame);
     place_part(g, kSlotBranchA2, a_row[1]);
     set_slot_frame(g, kSlotBranchA2, a_row[1].frame);
 
-    if (l5.level5_foliage_frame >= tables::kLevel5PartCFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
-    const tables::Level5Pose& c = tables::kLevel5PartCFrames[l5.level5_foliage_frame];
+    if (l5.tree_foliage_frame >= tables::kTreeFoliageFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
+    const tables::TreePose& c = tables::kTreeFoliageFrames[l5.tree_foliage_frame];
     place_part(g, kSlotFoliage, c);
-    set_slot_frame(g, kSlotFoliage, l5.level5_phase == 0 ? c.frame : kSlotFree);
+    set_slot_frame(g, kSlotFoliage, l5.tree_phase == 0 ? c.frame : kSlotFree);
 }
 
 // The pose cycle 0, 1, 2, 0, ...; any other value (the hit pose, a wrapped pose) goes back to 0.
@@ -151,37 +151,37 @@ void drop_leaf(Sim& g) {
 // step.
 bool step_poses(Sim& g) {
     Level5State& l5 = g.st.level5;
-    if (l5.level5_hit_recoil == 1) {
+    if (l5.tree_hit_recoil == 1) {
         // The recoil's last frame: branch A goes back a pose (quirk: from pose 0 to 255 in phase 2,
         // which has no hit pose; bosses.md 3.3) and the next step waits 5 frames more.
-        l5.level5_branch_b_pose = 2;
-        --l5.level5_branch_a_pose;
-        l5.level5_step_timer = static_cast<u8>(l5.level5_step_timer + 5);
+        l5.tree_branch_b_pose = 2;
+        --l5.tree_branch_a_pose;
+        l5.tree_step_timer = static_cast<u8>(l5.tree_step_timer + 5);
     }
-    if (l5.level5_hit_recoil != 0) {
-        --l5.level5_hit_recoil;
+    if (l5.tree_hit_recoil != 0) {
+        --l5.tree_hit_recoil;
         return false;
     }
-    if (l5.level5_step_timer != 0) return false;
+    if (l5.tree_step_timer != 0) return false;
 
-    l5.level5_branch_b_pose = next_in_cycle(l5.level5_branch_b_pose);
-    l5.level5_branch_a_pose = next_in_cycle(l5.level5_branch_a_pose);
-    if (l5.level5_branch_a_pose == 1) {
-        l5.level5_step_timer = 1;
+    l5.tree_branch_b_pose = next_in_cycle(l5.tree_branch_b_pose);
+    l5.tree_branch_a_pose = next_in_cycle(l5.tree_branch_a_pose);
+    if (l5.tree_branch_a_pose == 1) {
+        l5.tree_step_timer = 1;
     } else {
         // A heavy step: the screen shakes, the player is pushed 2 px right and a leaf drops.
         g.st.per_life.shake.magnitude = boss_detail::kStompShake;
         g.st.slots.player.x += 2;
         drop_leaf(g);
-        l5.level5_step_timer = 3;
+        l5.tree_step_timer = 3;
     }
     // quirk: a draw of 0 for the steps left wraps to 255 steps before the next rest (bosses.md 3.3).
-    --l5.level5_steps_left;
-    if (l5.level5_steps_left == 0) {
+    --l5.tree_steps_left;
+    if (l5.tree_steps_left == 0) {
         // A rest: 64..184 frames, then up to 120 steps.
-        l5.level5_steps_left = static_cast<u8>((next_wind_random(g) & 0x0F) * 8);
-        l5.level5_step_timer = static_cast<u8>((next_wind_random(g) & 0x0F) * 8 + 64);
-        l5.level5_branch_b_pose = 0;
+        l5.tree_steps_left = static_cast<u8>((next_wind_random(g) & 0x0F) * 8);
+        l5.tree_step_timer = static_cast<u8>((next_wind_random(g) & 0x0F) * 8 + 64);
+        l5.tree_branch_b_pose = 0;
     }
     return true;
 }
@@ -211,7 +211,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
 // full-width boxes. Every overlap is one hit: no damage amount, no cooldown.
 void check_weapon_hits(Sim& g) {
     Level5State& l5 = g.st.level5;
-    const unsigned target = kSlotBossPart0 + 2u * l5.level5_phase;
+    const unsigned target = kSlotBossPart0 + 2u * l5.tree_phase;
     auto hits_target = [&](unsigned slot) {
         if (g.st.slots.header(slot).is_free()) return false;
         return static_cast<bool>(test_hitbox_overlap(g, target, slot, Reach::Weapon));
@@ -226,19 +226,19 @@ void check_weapon_hits(Sim& g) {
 
     // The target flashes (in phases 1 and 2 with the slot before it, the other half of its part).
     set_slot_frame(g, target, flash_flipped(g.st.slots.header(target).frame));
-    if (l5.level5_phase != 0)
+    if (l5.tree_phase != 0)
         set_slot_frame(g, target - 1, flash_flipped(g.st.slots.header(target - 1).frame));
     set_slot_frame(g, weapon, kSlotFree);
-    l5.level5_hit_recoil = kHitRecoilFrames;
-    if (l5.level5_phase < kLastPhase) {
-        l5.level5_branch_b_pose = kHitPose;
-        l5.level5_branch_a_pose = kHitPose;
+    l5.tree_hit_recoil = kHitRecoilFrames;
+    if (l5.tree_phase < kLastPhase) {
+        l5.tree_branch_b_pose = kHitPose;
+        l5.tree_branch_a_pose = kHitPose;
     }
-    --l5.level5_hits_left;
-    if (l5.level5_hits_left != 0) return;
-    l5.level5_hits_left = kHitsPerLaterPhase;
-    ++l5.level5_phase;
-    if (l5.level5_phase != kDefeatedPhase) return;
+    --l5.tree_hits_left;
+    if (l5.tree_hits_left != 0) return;
+    l5.tree_hits_left = kHitsPerLaterPhase;
+    ++l5.tree_phase;
+    if (l5.tree_phase != kDefeatedPhase) return;
 
     // Defeated: the pickups and the lighter, left of the foliage.
     boss_detail::spawn_defeat_pickups(g, wrap16(g.st.slots.header(kSlotFoliage).x - 200), g.st.slots.header(kSlotFoliage).y);
@@ -251,12 +251,12 @@ void check_weapon_hits(Sim& g) {
 // Original: UpdateLevel5Sequence.
 void update_level5_sequence(Sim& g) {
     Level5State& l5 = g.st.level5;
-    if (l5.level5_phase > kLastPhase) unreachable_quirk("UpdateLevel5Sequence with Level5Phase > 2");
+    if (l5.tree_phase > kLastPhase) unreachable_quirk("UpdateLevel5Sequence with Level5Phase > 2");
 
-    boss_detail::set_gauge_sprites(g, 2u * (kLastPhase - l5.level5_phase));   // 4, 2, 0
+    boss_detail::set_gauge_sprites(g, 2u * (kLastPhase - l5.tree_phase));   // 4, 2, 0
     update_leaves(g);
     place_parts(g);
-    if ((g.st.per_life.clock.sprite_pass_counter & 3) == 0) l5.level5_foliage_frame = next_in_cycle(l5.level5_foliage_frame);
+    if ((g.st.per_life.clock.sprite_pass_counter & 3) == 0) l5.tree_foliage_frame = next_in_cycle(l5.tree_foliage_frame);
     const bool step_frame = step_poses(g);
 
     if (!g.st.per_life.outcome.respawn.running()) {
@@ -268,7 +268,7 @@ void update_level5_sequence(Sim& g) {
         }
     }
 
-    if (l5.level5_step_timer != 0) --l5.level5_step_timer;
+    if (l5.tree_step_timer != 0) --l5.tree_step_timer;
 }
 
 }  // namespace pre2

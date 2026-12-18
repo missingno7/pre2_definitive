@@ -77,13 +77,13 @@ void open_secret(Sim& g, CellChange& secret) {
     s.present.request_full_redraw();
 }
 
-// The rubble of a breakable wall: 132h in the night forest, 12Ch in the snow level and the ice
-// cave, else 134h.
+// The rubble of a breakable wall: brown chips in the night forest, grey chips in the snow level
+// and the ice cave, else yellow stars.
 u16 rubble_frame(const Sim& g) {
     const u8 level = g.st.game.current_level;
-    if (level == kLevelNightForest) return 0x132;
-    if (level == kLevelSnow || level == kLevelIceCave) return 0x12C;
-    return 0x134;
+    if (level == kLevelNightForest) return kBrownChipFrame;
+    if (level == kLevelSnow || level == kLevelIceCave) return kGreyChipFrame;
+    return kYellowStarFrame;
 }
 
 // One hit off the counter; the secret opens when the counter was already 0 (the byte wraps to
@@ -105,7 +105,7 @@ bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 fra
     GameState& s = g.st;
     bool facing_left;
     if (weapon_slot >= kSlotPlayer) {
-        if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotTrail0)
+        if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotDust0)
             unreachable_quirk("effects: secret cell hit from a slot that is not a weapon");
         facing_left = s.slots.projectiles[weapon_slot - kSlotProjectile0].vel_x < 0;
     } else {
@@ -121,7 +121,7 @@ bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 fra
 bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     GameState& s = g.st;
     const u16 cell = secret.cell;
-    emit_player_trail_at(g, cell_column(cell) * 16 + 8, cell_row(cell) * 16 + 12);   // the hit spark
+    emit_dust_at(g, cell_column(cell) * 16 + 8, cell_row(cell) * 16 + 12);   // the hit spark
 
     if (secret.timer_flags & kTreasure) {
         const u8 counter = secret.timer_flags - 1;
@@ -151,8 +151,8 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
         secret.timer_flags = 0;
         spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 32, -48, 2);
         // quirk: the castle gorilla's level keeps the rubble burst's count of 2 (triggers.md 4).
-        if (s.game.current_level == kLevelCastleGorilla) return throw_at_attacker(g, secret, weapon_slot, 0x136, 2);
-        return throw_at_attacker(g, secret, weapon_slot, kWallPieceFrame, 4);
+        if (s.game.current_level == kLevelCastleGorilla) return throw_at_attacker(g, secret, weapon_slot, kRedStarFrame, 2);
+        return throw_at_attacker(g, secret, weapon_slot, kExtraSignFrame, 4);
     }
     spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 48, -96, 4);
     return count_hit(g, secret);

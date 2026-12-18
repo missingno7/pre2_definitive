@@ -13,7 +13,7 @@ namespace pre2 {
 // The semantic audio commands (the numbers are those of the reconstruction's AudioCmdKind and
 // of audio::CommandKind).
 enum class AudioCommandKind : u8 {
-    SoundEffect = 1,    // StartSoundEffect: id = effect number (the whole DX, as the original indexes)
+    SoundEffect = 1,    // StartSoundEffect: id = effect number (the whole 16-bit word, as the original indexes)
     SongBegin = 2,      // ActivateResourceSlot, real activation: id = slot; output readiness cleared
     SongEnd = 3,        // the module of slot `id` is rebuilt and the tracker reset
     OutputStart = 4,    // StartSbBlock: the block chain (re)starts from the current play buffer

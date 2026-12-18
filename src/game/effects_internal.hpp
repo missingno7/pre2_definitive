@@ -30,12 +30,22 @@ inline constexpr u16 kFirstScoreFrame = 0x4A;     // score popups 4Ah..5Ah: Bonu
 inline constexpr u16 kLastScoreFrame = 0x5A;
 inline constexpr u16 kExtraLifePopupFrame = 0xE3;
 
-// Rubble of a broken secret wall: these pieces fall through the scenery and live at most 50
-// frames. The last hit of a wall also throws pieces of frame E5h, which fall through as well.
-inline constexpr u16 kWallPieceFrame = 0xE5;
+// Rubble of a breakable secret wall, by its sprite: a grey stone chip (levels 6 and 7), a brown
+// one (level 3), a yellow star (the other levels), a red star (level 8's last hit throws them at
+// the attacker). The pieces fall through the scenery, live at most 50 frames and cannot be taken.
+inline constexpr u16 kGreyChipFrame = 0x12C;
+inline constexpr u16 kBrownChipFrame = 0x132;
+inline constexpr u16 kYellowStarFrame = 0x134;
+inline constexpr u16 kRedStarFrame = 0x136;
 inline constexpr bool is_rubble_frame(u16 frame_number) {
-    return frame_number == 0x12C || frame_number == 0x132 || frame_number == 0x134 || frame_number == 0x136;
+    return frame_number == kGreyChipFrame || frame_number == kBrownChipFrame || frame_number == kYellowStarFrame ||
+           frame_number == kRedStarFrame;
 }
+
+// The word EXTRA! (the score popups' word sprite, between YUCK!! E4h and SUPER! E6h). A wall's
+// last hit (but on level 8) throws four of them at the attacker with the stars; like the rubble
+// they fall through the scenery and cannot be taken.
+inline constexpr u16 kExtraSignFrame = 0xE5;
 
 // A particle accepts the player's touch only once its life is at most BCh: ten frames after its
 // spawn (the burst starts at C6h).
@@ -54,8 +64,8 @@ inline AudioSource slot_sound_source(const SlotHeader& h, unsigned slot) {
 
 // The level's pickup behind a draw-list record is collected for the rest of the level (a
 // particle's link is kNone: nothing).
-inline void retire_pickup(GameState& s, SourceRef link) {
-    if (link.index != SourceRef::kNone) s.live.effect_sources[link.index].frame = assets::kEffectSourceUnused;
+inline void retire_pickup(GameState& s, PickupRef link) {
+    if (link.index != PickupRef::kNone) s.live.pickups[link.index].frame = assets::kPickupUnused;
 }
 
 // Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).

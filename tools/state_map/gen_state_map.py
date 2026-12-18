@@ -139,7 +139,7 @@ st('RenderSlot2Y', S + 'slots.projectiles[0].y', 'i16', '')
 st('RenderSlot2Frame', S + 'slots.projectiles[0].frame', 'u16', '')
 st('RenderSlot2Owner', S + 'screens.intro[0].owner', 'u16', 'X: intro scene body (Render slot aliasing)')
 st('RenderSlot2Facing', S + 'screens.intro[0].faces_left', 'bool', 'X; the word 0 or -1 (true)')
-st('RenderSlot2Script', S + 'screens.intro[0].script', 'ChildScriptRef', 'X; kIntroSceneChildScript')
+st('RenderSlot2Script', S + 'screens.intro[0].script', 'CreatureScriptRef', 'X; kIntroSceneCreatureScript')
 st('RenderSlot2State', S + 'screens.intro[0].hop_vel', 'u16', 'X; +0Eh hop velocity')
 st('RenderSlot3X', S + 'slots.projectiles[1].x', 'i16', 'slot 3')
 st('RenderSlot3Y', S + 'slots.projectiles[1].y', 'i16', '')
@@ -147,7 +147,7 @@ st('RenderSlot3Frame', S + 'slots.projectiles[1].frame', 'u16', '')
 st('RenderSlot4X', S + 'slots.projectiles[2].x', 'i16', 'slot 4')
 st('RenderSlot4Y', S + 'slots.projectiles[2].y', 'i16', '')
 st('RenderSlot4Frame', S + 'slots.projectiles[2].frame', 'u16', '')
-st('GameOverAnimFrame', S + 'slots.children[10].frame', 'u16', 'X use of slot 21 +4 (game-over decor)')
+st('GameOverAnimFrame', S + 'slots.creatures[10].frame', 'u16', 'X use of slot 21 +4 (game-over decor)')
 for k in range(5):
     sl = 103 + k
     st('BossSlot%dX' % sl, S + 'slots.boss_parts[%d].x' % k, 'i16', '')
@@ -168,7 +168,7 @@ st('CheckpointY', S + 'level.checkpoint_y', 'i16', '')
 ns('CeilingPushPtr', 'never written (0); the head-bump push branch reads a record at ds:0000 '
    '(constant bytes of the image, no-op with shipped data): the translator uses those constants')
 st('AnimVisibleFlag', S + 'camera.anim_visible_flag', 'u8', '')
-st('PopupRingHead', S + 'life.dust_trail_head', 'u8', 'trail index 0..4; see Pointer-valued fields')
+st('PopupRingHead', S + 'life.dust_head', 'u8', 'dust slot index 0..4; see Pointer-valued fields')
 ns('WanderStepX', 'scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6)')
 ns('WanderStepY', 'as WanderStepX')
 st('AnimRemapPtr', S + 'session.anim_remap_ptr', 'AnimPhaseRef', 'see Pointer-valued fields')
@@ -251,10 +251,10 @@ st('CellChangeMarks', S + 'respawn.cell_live', 'u8[80]',
 ns('WanderDistSqLow', 'UpdateWanderingChild local (written before read)')
 ns('WanderDistSqHigh', 'UpdateWanderingChild local')
 ns('FollowerOverlapMode', 'the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0)')
-for lab, f, t in [('Level5HitRecoil', 'level5_hit_recoil', 'u8'), ('Level5HitsLeft', 'level5_hits_left', 'u8'),
-                  ('Level5Phase', 'level5_phase', 'u16'), ('Level5PartCFrame', 'level5_foliage_frame', 'u8'),
-                  ('Level5PartBPose', 'level5_branch_b_pose', 'u8'), ('Level5PartAPose', 'level5_branch_a_pose', 'u8'),
-                  ('Level5StepTimer', 'level5_step_timer', 'u8'), ('Level5StepsLeft', 'level5_steps_left', 'u8')]:
+for lab, f, t in [('Level5HitRecoil', 'tree_hit_recoil', 'u8'), ('Level5HitsLeft', 'tree_hits_left', 'u8'),
+                  ('Level5Phase', 'tree_phase', 'u16'), ('Level5PartCFrame', 'tree_foliage_frame', 'u8'),
+                  ('Level5PartBPose', 'tree_branch_b_pose', 'u8'), ('Level5PartAPose', 'tree_branch_a_pose', 'u8'),
+                  ('Level5StepTimer', 'tree_step_timer', 'u8'), ('Level5StepsLeft', 'tree_steps_left', 'u8')]:
     st(lab, S + 'level5.' + f, t, 'L5')
 st('LastSpawnedChild', S + 'scratch.last_spawned_child', 'u8', 'child index; see Pointer-valued fields; trace only (the spawners return the creature)')
 st('LandingFlag', S + 'scratch.landing_flag', 'u8', 'trace only (test_hitbox_overlap returns Overlap)')
@@ -266,7 +266,7 @@ st('EffectOriginY', S + 'scratch.effect_origin_y', 'i16', 'trace only (spawn_eff
 st('EffectFrame', S + 'scratch.effect_frame', 'u16', 'trace only (Burst; the taken pickup\'s word)')
 st('LastEffectTick', S + 'session.last_effect_tick', 'u16', 'never reset')
 st('LastDebrisSlot', S + 'scratch.last_popup_slot', 'u8', 'popup index; see Pointer-valued fields')
-st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*; trace only (run_child_handler takes the events)')
+st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*; trace only (run_creature_handler takes the events)')
 st('PlayerBoxSpawnIndex', S + 'level.player_box_spawn_index', 'u8', 'entry 0..7 (= byte offset / 2)')
 st('BossStateTimer', S + 'boss.boss_state_timer', 'u16', 'L*')
 st('BossOpByte', S + 'boss.boss_op_byte', 'u8', 'L*')

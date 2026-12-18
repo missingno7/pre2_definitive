@@ -169,7 +169,7 @@ inline constexpr std::size_t kAnimPhaseCount = AnimPhaseRef::kPhaseCount;
 struct LevelState {
     u8 loaded_level = 0xFF;                           // level id whose files LoadLevel used (FFh: none);
                                                       // CurrentLevel moves ahead of it at an exit
-    assets::LevelTileTables tables{};                 // 7E5E..815D
+    assets::LevelTileTables tables{};                 // the level's tile tables
     assets::LevelBlock block_template{};              // LevelTemplate: restore source
     std::array<u8, kMapBytes> map{};                  // the level map (LevelSegment); rows >= map_rows read stale/0
     u8 map_rows = 0;                                  // MapRows
@@ -341,7 +341,7 @@ struct PerLifeBlock {
 
 struct LifeState {
     u8 energy = 0;                    // Energy (3 after ResetLevelState)
-    u8 dust_trail_head = 0;           // PopupRingHead: the dust trail's next record 0..4 (render slot 6 = 0)
+    u8 dust_head = 0;                 // PopupRingHead: the dust's next slot 0..4 (render slot 6 = dust slot 0)
     WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
     u16 script_frame_counter = 0;     // ScriptFrameCounter
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
@@ -392,14 +392,14 @@ struct BossWorkspace {
 // ---- L5: level-5 sequence (TryCaveTrigger level 5; bosses.md 3) -------------------------------
 
 struct Level5State {
-    u8 level5_hit_recoil = 0;
-    u8 level5_hits_left = 0;
-    u16 level5_phase = 0;
-    u8 level5_foliage_frame = 0;
-    u8 level5_branch_b_pose = 0;
-    u8 level5_branch_a_pose = 0;
-    u8 level5_step_timer = 0;
-    u8 level5_steps_left = 0;
+    u8 tree_hit_recoil = 0;
+    u8 tree_hits_left = 0;
+    u16 tree_phase = 0;
+    u8 tree_foliage_frame = 0;
+    u8 tree_branch_b_pose = 0;
+    u8 tree_branch_a_pose = 0;
+    u8 tree_step_timer = 0;
+    u8 tree_steps_left = 0;
 };
 
 // ---- F*: level-9 script workspace (bosses.md 4) ---------------------------------------------
@@ -432,7 +432,7 @@ struct Scratch {
     u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): the events of the last creature script step
 
     static constexpr u8 kLastPopupUnset = 0xFF;  // image 0x0000: no popup allocated yet (STATE_MAP)
-    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet
+    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no creature spawned yet
 };
 
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------
@@ -440,7 +440,7 @@ struct Scratch {
 // of its own (STATE_MAP.md "Aliasing").
 
 struct RespawnSnapshot {
-    std::array<u16, assets::kEffectSourceCount> source_frames{};   // effect source +4 words
+    std::array<u16, assets::kPickupCount> source_frames{};   // effect source +4 words
     std::array<u8, assets::kCellChangeCount> cell_live{};          // 1 = cell word != 0xFFFF
 };
 
@@ -552,11 +552,11 @@ inline void reset_flies(GameState& s) {
 }
 
 // The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,
-// PopupRingHead = trail 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
+// PopupRingHead = dust slot 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
 // LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
 inline void reset_level_scalars(GameState& s) {
     s.slots.player.sub_anim_key = 0;
-    s.life.dust_trail_head = 0;
+    s.life.dust_head = 0;
     s.life.energy = 3;
     s.level9.level9_script_ptr = kLevel9NotStarted;
     s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
@@ -575,7 +575,7 @@ inline void level_start_tail_reset(GameState& s) {
     s.input.last_scan_code = 0;
 }
 
-// LevelRestart with AX != 0 (new game).
+// LevelRestart with a nonzero restart value (a new game).
 inline void new_game_reset(GameState& s) {
     s.game.lives = 2;
     s.game.bonus_letter_mask = 0;

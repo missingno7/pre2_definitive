@@ -120,19 +120,20 @@ void publish_gameplay_scene(Sim& g) {
     sc.game = img.game;
 }
 
-// FlipDisplayPage: the composing and the shown image swap; the newly shown one is published.
+// Original: FlipDisplayPage. The composing and the shown image swap; the newly shown one is
+// published.
 void flip_display_page(Sim& g) {
     g.st.present.composing = static_cast<u8>(g.st.present.composing ^ 1u);
     publish_gameplay_scene(g);
 }
 
-// ClearDrawPage.
+// Original: ClearDrawPage.
 void clear_draw_page(Sim& g) { start_cleared_image(composing(g)); }
 
-// ClearDisplayPage.
+// Original: ClearDisplayPage.
 void clear_display_page(Sim& g) { start_cleared_image(shown(g)); }
 
-// SetLevelPalette: colours 0..15 from the level's palette.
+// Original: SetLevelPalette. Colours 0..15 from the level's palette.
 void set_level_palette(Sim& g) { set_dac_block_0_15(g, level_palette(g.st)); }
 
 void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block) {
@@ -140,8 +141,8 @@ void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block) {
     g.out.palette_cut = true;
 }
 
-// SetLevelVideoMode: the 16-colour mode with the BIOS default palette, both images cleared and
-// unpanned, video on, image 1 composing; then the level palette.
+// Original: SetLevelVideoMode. The 16-colour mode with the BIOS default palette, both images
+// cleared and unpanned, video on, image 1 composing; then the level palette.
 void set_level_video_mode(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
@@ -154,10 +155,10 @@ void set_level_video_mode(Sim& g) {
     set_level_palette(g);
 }
 
-// StepPaletteFade (player.c): one step of the fade of colours 0..15 between the level palette and
-// the dark palette (out: level to dark; in: dark to level). After n steps every colour component
-// has moved n units from the source towards the target, and stays at the target once it reaches
-// it. The fade ends (both flags cleared) at the first step where no component moved.
+// Original: StepPaletteFade (player.c). One step of the fade of colours 0..15 between the level
+// palette and the dark palette (out: level to dark; in: dark to level). After n steps every colour
+// component has moved n units from the source towards the target, and stays at the target once it
+// reaches it. The fade ends (both flags cleared) at the first step where no component moved.
 void step_palette_fade(Sim& g) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;

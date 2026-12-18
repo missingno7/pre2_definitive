@@ -15,24 +15,24 @@ namespace pre2 {
 struct Sim;
 
 // The bones a hit throws out (a creature killed by a weapon, the player's lost energy): frame 46h,
-// the first of the four spinning bone frames, with the drawn bit set.
+// the first of the four spinning bone frames. The bursts start them with the drawn bit set.
 inline constexpr u16 kBonesFrame = 0x46;
-inline constexpr u16 kBonesBurstFrame = kFrameDrawn | kBonesFrame;
 
-// UpdateFollowerSlots: each thrown weapon (slots 2..5), then the club (slot 0) unless the player
-// has the glider, against the creatures and, when it hits none, the secret cells (weapon
-// hitboxes); a club hit throws a player who is moving vertically back up (PlayerVelY = -80).
-void update_follower_slots(Sim& g);
+// The weapons' hits of this frame: each thrown weapon (slots 2..5), then the swung club or hammer
+// (slot 0) unless the player has the glider, against the creatures and, when it hits none, the
+// secret cells; a swing that hits while the player moves vertically throws him back up (vertical
+// speed -80). Original: UpdateFollowerSlots.
+void hit_with_weapons(Sim& g);
 
 // ProcessPlayerContacts: once per frame; unless the player is blinking after a hurt, the player's
 // body against the creatures (bounce, stomp or hurt); then against the 32 particles and the 20
 // pickups on screen (slots 23..74), which act by their type.
 void process_player_contacts(Sim& g);
 
-// BuildEffectDrawList: the pickups on screen (slots 55..74) from the level's placed pickups inside
-// the camera window, in table order, each bobbing (its sway steps on even SpritePassCounter); the
-// rest of the slots freed unless all 20 are used.
-void build_effect_draw_list(Sim& g);
+// Shows the level's pickups that lie in the camera window in render slots 55..74, in table order,
+// each bobbing (its sway steps on even sprite passes); the rest of the slots are freed unless all 20
+// are used. Original: BuildEffectDrawList.
+void show_pickups_in_view(Sim& g);
 
 // UpdateBurstParticles: particles (slots 23..54): life, motion, ground bounce, frames.
 void update_burst_particles(Sim& g);

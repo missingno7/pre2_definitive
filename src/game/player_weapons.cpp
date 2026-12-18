@@ -103,8 +103,8 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
         unreachable_quirk("projectile kind past ProjectileKindHandlers");
     }
     switch (tables::kProjectileKindHandlers[ps.kind]) {
-    case ProjectileKindHandler::ApplyProjectileHeavy: apply_projectile_heavy(ps); return;
-    case ProjectileKindHandler::ApplyProjectileLight: apply_projectile_light(ps); return;
+    case ProjectileKindHandler::Falls: apply_projectile_heavy(ps); return;
+    case ProjectileKindHandler::Rises: apply_projectile_light(ps); return;
     case ProjectileKindHandler::Invalid_0022:
         // quirk: kind 2 calls the data word 0x0022 (inside WeaponOverlayRows); no shipped weapon
         // has kind 2 (WeaponFlags 01h / 03h give kinds 0 / 1)
@@ -173,7 +173,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
             hop = kStandingAttackHop;
         } else {
             hop = kCrouchAttackHop;
-            maybe_emit_player_trail(g);
+            maybe_emit_dust(g);
         }
     }
     if (!s.per_life.player.on_platform) p.vel_y += hop;

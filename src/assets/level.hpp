@@ -59,11 +59,11 @@ enum class StateSection {
     TileForegroundGraphic,// 256 x u16
     CaveTriggers,         // 20 x 7
     ProximityTriggers,    // 15 x 10
-    Entities,             // up to 2048 bytes, variable stride records ending with a stride byte > 32h (FFh in files)
+    Spawners,             // up to 2048 bytes, variable stride records ending with a stride byte > 32h (FFh in files)
     SpriteBanks,          // 2 x u16 (SpriteBankA, SpriteBankB)
     CellChanges,          // 80 x 5
     TileSolidProps,       // 256 x i8
-    EffectSources,        // 70 x 7
+    Pickups,              // 70 x 7
     TerrainEntities,      // 16 x 15
     Boss,                 // 12 bytes
 };

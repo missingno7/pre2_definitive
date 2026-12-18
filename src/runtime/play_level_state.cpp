@@ -55,7 +55,7 @@ bool returns_after_death(u16 frame) {
 // "Aliasing"); the tally is cleared by the ResetItemTally that ends the routine either way.
 void begin_checkpoint_restart(Sim& g) {
     GameState& s = g.st;
-    for (std::size_t k = 0; k < assets::kEffectSourceCount; ++k) s.respawn.source_frames[k] = s.live.effect_sources[k].frame;
+    for (std::size_t k = 0; k < assets::kPickupCount; ++k) s.respawn.source_frames[k] = s.live.pickups[k].frame;
     for (std::size_t k = 0; k < assets::kCellChangeCount; ++k) {
         s.respawn.cell_live[k] = s.live.cell_changes[k].cell != assets::kCellConsumed ? u8{1} : u8{0};
     }
@@ -70,8 +70,8 @@ void begin_checkpoint_restart(Sim& g) {
 // that return), the revealed secret cells stay revealed, and the tally of the level is lost.
 void finish_checkpoint_restart(Sim& g) {
     GameState& s = g.st;
-    for (std::size_t k = 0; k < assets::kEffectSourceCount; ++k) {
-        assets::EffectSource& pickup = s.live.effect_sources[k];
+    for (std::size_t k = 0; k < assets::kPickupCount; ++k) {
+        assets::Pickup& pickup = s.live.pickups[k];
         if (returns_after_death(pickup.frame)) continue;
         pickup.frame = s.respawn.source_frames[k];
     }
@@ -266,7 +266,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             break;
         case BouncePhase::Frame:
             set_slot_frame(g, kSlotAttack, kSlotFree);
-            update_popup_ring(g);
+            update_dust(g);
             update_objects(g);
             update_player_projectiles(g);
             update_burst_particles(g);
@@ -274,7 +274,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             animate_tiles(g);
             redraw_overlay_tiles(g);
             copy_ring_window_to_page(g);
-            update_effect_particles(g);
+            plot_rope_dots(g);
             nested_sprite_pass(g, hooks);
             draw_foreground_over_sprites(g);
             update_flies(g);

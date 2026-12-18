@@ -122,9 +122,9 @@ public:
         o.collect_scenes = true;
         o.observer = [this](const FlowEvent& e, const Game& g) { observe(e, g); };
         game_ = std::make_unique<Game>(store, cfg_, std::move(o));
-        expert_entity_.assign(assets::kEntityCapacity, false);
-        const assets::EntityList& list = store.load_level(level).state.block.entities;
-        for (u16 i = 0; i < list.count; ++i) expert_entity_[i] = (list.records[i].kind & assets::kEntityExpertOnly) != 0;
+        expert_entity_.assign(assets::kSpawnerCapacity, false);
+        const assets::SpawnerList& list = store.load_level(level).state.block.spawners;
+        for (u16 i = 0; i < list.count; ++i) expert_entity_[i] = (list.records[i].kind & assets::kSpawnerExpertOnly) != 0;
     }
 
     std::array<Stats, kWidths.size()> stats{};
@@ -209,7 +209,7 @@ private:
     static bool same(const SceneSprite& a, const SceneSprite& b) {
         if (a.id == b.id && a.gen == b.gen) return true;
         if (!a.object || a.object != b.object) return false;
-        if (world_object_kind(a.object) != WorldObjectKind::Entity) return true;
+        if (world_object_kind(a.object) != WorldObjectKind::Spawner) return true;
         return a.slot >= kMarginSlotBase || b.slot >= kMarginSlotBase;
     }
 
@@ -219,8 +219,8 @@ private:
     bool existed(const SceneSprite& sp, const Scene& pv) const {
         if (sp.object) {
             const WorldObjectKind k = world_object_kind(sp.object);
-            if (k != WorldObjectKind::Entity) return true;
-            const unsigned kind = game_->state().live.entities.records[world_object_index(sp.object)].kind & assets::kEntityKindMask;
+            if (k != WorldObjectKind::Spawner) return true;
+            const unsigned kind = game_->state().live.spawners.records[world_object_index(sp.object)].kind & assets::kSpawnerKindMask;
             if (kind >= 1 && kind <= 9) return true;
         }
         const auto it = generations_.find(pv.sim_frame);
@@ -243,10 +243,10 @@ private:
             if (gone_.mark(object, gone, frame) && present_.count(object)) ++count;
             if (!gone && started) present_.insert(object);
         };
-        for (u32 k = 0; k < assets::kEffectSourceCount; ++k)
-            track(world_object(WorldObjectKind::EffectSource, k), s.live.effect_sources[k].frame == assets::kEffectSourceUnused, collected);
-        for (u32 i = 0; i < s.live.entities.count; ++i)
-            track(world_object(WorldObjectKind::Entity, i), s.live.entities.records[i].sprite == assets::kEntityRetired, retired);
+        for (u32 k = 0; k < assets::kPickupCount; ++k)
+            track(world_object(WorldObjectKind::Pickup, k), s.live.pickups[k].frame == assets::kPickupUnused, collected);
+        for (u32 i = 0; i < s.live.spawners.count; ++i)
+            track(world_object(WorldObjectKind::Spawner, i), s.live.spawners.records[i].sprite == assets::kSpawnerRetired, retired);
     }
 
     void shoot(LogicalTime at, int width, double t) {
@@ -289,8 +289,8 @@ private:
         if (log.size() >= 400) return;
         char line[300];
         int kind = -1;
-        if (sp.object && world_object_kind(sp.object) == WorldObjectKind::Entity)
-            kind = game_->state().live.entities.records[world_object_index(sp.object)].kind;
+        if (sp.object && world_object_kind(sp.object) == WorldObjectKind::Spawner)
+            kind = game_->state().live.spawners.records[world_object_index(sp.object)].kind;
         std::snprintf(line, sizeof line, "  %-12s w=%d frame=%u slot=%u object=%08X kind=%02X sprite=%u at (%d,%d) cam (%d,%d)%s", what, w,
                       s.sim_frame, sp.slot, sp.object, kind & 0xFF, sp.frame, sp.world_x, sp.world_y, s.game.camera_x, s.game.camera_y, extra);
         log.push_back(line);
@@ -332,7 +332,7 @@ private:
         for (const SceneSprite& sp : g.sprites) {
             if (sp.screen_space) continue;
             ++seen[key_of(sp)];
-            if (sp.object && world_object_kind(sp.object) == WorldObjectKind::Entity && !expert_ &&
+            if (sp.object && world_object_kind(sp.object) == WorldObjectKind::Spawner && !expert_ &&
                 expert_entity_[world_object_index(sp.object)]) {
                 for (Stats& st : stats) ++st.excluded;
                 note("excluded", 0, cur, sp);
@@ -421,16 +421,16 @@ private:
 void inventory(const assets::AssetStore& store) {
     for (int level = 0; level < 16; ++level) {
         const assets::LevelBlock& b = store.load_level(level).state.block;
-        std::array<int, assets::kEntityKindCount> kinds{}, expert{};
-        for (u16 i = 0; i < b.entities.count; ++i) {
-            const assets::Entity& e = b.entities.records[i];
-            ++kinds[e.kind & assets::kEntityKindMask];
-            if (e.kind & assets::kEntityExpertOnly) ++expert[e.kind & assets::kEntityKindMask];
+        std::array<int, assets::kSpawnerKindCount> kinds{}, expert{};
+        for (u16 i = 0; i < b.spawners.count; ++i) {
+            const assets::Spawner& e = b.spawners.records[i];
+            ++kinds[e.kind & assets::kSpawnerKindMask];
+            if (e.kind & assets::kSpawnerExpertOnly) ++expert[e.kind & assets::kSpawnerKindMask];
         }
         int sources = 0, falling = 0, directional = 0, caves = 0, prox = 0, cells = 0;
-        for (const assets::EffectSource& s : b.effect_sources) sources += s.frame != assets::kEffectSourceUnused;
-        for (const assets::TerrainEntity& t : b.terrain_entities)
-            if (t.sprite != assets::kTerrainFree) (t.falling() ? falling : directional) += 1;
+        for (const assets::Pickup& s : b.pickups) sources += s.frame != assets::kPickupUnused;
+        for (const assets::Platform& t : b.platforms)
+            if (t.sprite != assets::kPlatformFree) (t.falling() ? falling : directional) += 1;
         for (const assets::CaveTrigger& c : b.cave_triggers) caves += c.source_tile != assets::kCaveTriggerUnused;
         for (const assets::ProximityTrigger& p : b.proximity_triggers) prox += p.map_offset != assets::kProximityUnused;
         for (const assets::CellChange& c : b.cell_changes) cells += c.cell != assets::kCellConsumed;
@@ -443,9 +443,9 @@ void inventory(const assets::AssetStore& store) {
 }
 
 bool has_expert_entities(const assets::AssetStore& store, int level) {
-    const assets::EntityList& list = store.load_level(level).state.block.entities;
+    const assets::SpawnerList& list = store.load_level(level).state.block.spawners;
     for (u16 i = 0; i < list.count; ++i)
-        if (list.records[i].kind & assets::kEntityExpertOnly) return true;
+        if (list.records[i].kind & assets::kSpawnerExpertOnly) return true;
     return false;
 }
 

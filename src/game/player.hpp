@@ -53,17 +53,18 @@ void advance_player_anim(Sim& g);
 // sign.
 void apply_player_friction(Sim& g);
 
-// Original: EmitPlayerTrailAt. A dust record (frame 35h) at (x, y) at the head of the 5-record
-// trail ring; the head steps back one record, from the first to the last.
-void emit_player_trail_at(Sim& g, i16 x, i16 y);
+// A puff of dust (frame 35h) at (x, y), in the next of the five dust slots (the ring's head steps
+// back one record, from the first to the last). Also the spark of a weapon hitting a secret.
+// Original: EmitPlayerTrailAt.
+void emit_dust_at(Sim& g, i16 x, i16 y);
 
 // Original: FinishPlayerLanding. The jump cooldown counts down (stopping at 0), the jump starts
 // over, the player is marked landed, and the landing height is remembered.
 void finish_player_landing(Sim& g);
 
-// Original: TriggerPlayerRespawnCore. A life is lost: nothing while a respawn is already under
-// way; with no lives left the game ends (EndSignal = 1); else lives -1, energy 0, and the respawn
-// starts (RespawnState 2).
-void trigger_player_respawn_core(Sim& g);
+// The player dies (a deadly tile, the last energy gone, F1): nothing while a respawn is already
+// under way; with no lives left the game ends (EndSignal = 1); else a life is lost, energy 0, and
+// the respawn starts (RespawnState 2). Original: TriggerPlayerRespawn / TriggerPlayerRespawnCore.
+void kill_player(Sim& g);
 
 }  // namespace pre2

@@ -56,11 +56,11 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index) {
 // them:
 //   0x1651, the player with no animation (the unset cursor reads the null record word 0x5651; the
 //     sprite pass and the hitbox check strip the flag bits): the level template's
-//     cell_changes[51] bytes 1 and 2 (width, height) and terrain_entities[2].y (hot x, hot y;
+//     cell_changes[51] bytes 1 and 2 (width, height) and platforms[2].y (hot x, hot y;
 //     raw: LoadSpriteSheet's transform covers only the table frames). Reached on the first frame
 //     of a life when the charge state is held at speed 0 (DEVIATIONS.md "Null animation walk").
 //   0x0D2D, the level 5 tree's pose row FFh (frame word 0x2D2D, bosses.md 3.3, its drawn bit
-//     cleared by the pass): hot x = the high byte of live effect_sources[14].frame. Its width and
+//     cleared by the pass): hot x = the high byte of live pickups[14].frame. Its width and
 //     height lie inside the spawner list; the pose row places the slot at X 0x2D2D or 0x452D,
 //     always culled, so a draw that would need them traps instead of guessing.
 //   0x1938, the tree's pose row FEh (frame word 0x3938 at X 0x3534): hot x is a constant of
@@ -84,12 +84,12 @@ FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index) {
         const assets::LevelBlock& tpl = s.level.block_template;
         m.width = tpl.cell_changes[51].saved_tile;
         m.height = tpl.cell_changes[51].timer_flags;
-        m.hot_x = lo8(as_unsigned(tpl.terrain_entities[2].y));
-        m.hot_y = hi8(as_unsigned(tpl.terrain_entities[2].y));
+        m.hot_x = lo8(as_unsigned(tpl.platforms[2].y));
+        m.hot_y = hi8(as_unsigned(tpl.platforms[2].y));
         return m;
     }
     if (index == kFramePoseRowFF) {
-        m.hot_x = hi8(s.live.effect_sources[14].frame);
+        m.hot_x = hi8(s.live.pickups[14].frame);
         m.size_known = false;
         return m;
     }
@@ -150,13 +150,13 @@ u8 player_anim_cursor_low_byte(const Sim& g) {
     return lo8(static_cast<u16>(kScriptsAddress + 2 * cursor.index));
 }
 
-// The original reads the word in the player record (a melee weapon) or in trail record 0 (a
+// The original reads the word in the player record (a melee weapon) or in dust record 0 (a
 // throwing weapon whose throw found no free slot), at an offset set by the weapon number. Each
 // combination reads these bytes (low, high):
 //   the club, player: its X speed;
 //   the hammer, player: the animation key and the animation cursor's low byte;
-//   the axe, trail 0: a byte never written (0) and its blink countdown;
-//   the double axe, trail 0 (into trail 1): trail 1's Y high byte and frame low byte.
+//   the axe, dust record 0: a byte never written (0) and its blink countdown;
+//   the double axe, dust record 0 (into record 1): record 1's Y high byte and frame low byte.
 // The other combinations would need a throwing weapon that throws from the player record or a
 // melee weapon that throws: none of the four does.
 i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
@@ -164,8 +164,8 @@ i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
     u16 word = 0;
     if (!throw_failed && weapon == kWeaponClub) word = as_unsigned(sl.player.vel_x);
     else if (!throw_failed && weapon == kWeaponHammer) word = make16(sl.player.current_anim_id, player_anim_cursor_low_byte(g));
-    else if (throw_failed && weapon == kWeaponAxe) word = make16(0, sl.trail[0].blink);
-    else if (throw_failed && weapon == kWeaponDoubleAxe) word = make16(hi8(as_unsigned(sl.trail[1].y)), lo8(sl.trail[1].frame));
+    else if (throw_failed && weapon == kWeaponAxe) word = make16(0, sl.dust[0].blink);
+    else if (throw_failed && weapon == kWeaponDoubleAxe) word = make16(hi8(as_unsigned(sl.dust[1].y)), lo8(sl.dust[1].frame));
     else unreachable_quirk("attack tail: weapon / record combination without a throw flag match");
     return static_cast<i16>(word);
 }

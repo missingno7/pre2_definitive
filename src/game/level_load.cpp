@@ -222,15 +222,15 @@ void build_animated_tile_tables(Sim& g) {
 inline constexpr u16 kBankAFirstFrame = 0x35;
 inline constexpr u16 kBankBFirstFrame = 0x138;
 
-// ScrollEffectSources: every placed pickup and platform frame moves from bank A's file numbering
+// Original: ScrollEffectSources. Every placed pickup and platform frame moves from bank A's file numbering
 // to frame 35h (the plain difference: frames of bank B move by the same amount; RebaseEntity-
 // SpriteRefs resets SpriteBankA afterwards).
-void scroll_effect_sources(Sim& g) {
+void rebase_pickup_and_platform_frames(Sim& g) {
     const u16 bank_a = g.st.live.sprite_banks.sprite_bank_a;
-    for (assets::EffectSource& pickup : g.st.live.effect_sources) {
+    for (assets::Pickup& pickup : g.st.live.pickups) {
         if (!pickup.is_unused()) pickup.frame = pickup.frame - bank_a + kBankAFirstFrame;
     }
-    for (assets::TerrainEntity& platform : g.st.live.terrain_entities) {
+    for (assets::Platform& platform : g.st.live.platforms) {
         if (!platform.is_free()) platform.sprite = platform.sprite - bank_a + kBankAFirstFrame;
     }
 }
@@ -239,13 +239,13 @@ void scroll_effect_sources(Sim& g) {
 // it belongs to (unsigned compares: B first, then A; a sprite below A stays); then the banks
 // read 35h and 138h. The original walks the arena while the stride byte is <= 32h; the parsed
 // list ends at the first stride >= 32h (FFh in every shipped file).
-void rebase_entity_sprite_refs(Sim& g) {
+void rebase_spawner_sprite_refs(Sim& g) {
     assets::LevelBlock& live = g.st.live;
     const u16 bank_a = live.sprite_banks.sprite_bank_a;
     const u16 bank_b = live.sprite_banks.sprite_bank_b;
     if (bank_a != assets::kNoSpriteBank) {
-        for (u16 i = 0; i < live.entities.count; ++i) {
-            assets::Entity& spawner = live.entities.records[i];
+        for (u16 i = 0; i < live.spawners.count; ++i) {
+            assets::Spawner& spawner = live.spawners.records[i];
             const u16 sprite = spawner.sprite;
             if (spawner.is_retired()) continue;
             if (sprite >= bank_b) spawner.sprite = sprite - bank_b + kBankBFirstFrame;
@@ -279,10 +279,10 @@ void apply_secret_tile_patches(Sim& g) {
 // (effects.md 7), so the list is a local here.
 void show_level_code_digits(Sim& g) {
     constexpr u16 kFirstDigitFrame = 0x11B;
-    auto& pickups = g.st.live.effect_sources;
-    std::array<u16, assets::kEffectSourceCount> digits{};   // indices into the placed objects
+    auto& pickups = g.st.live.pickups;
+    std::array<u16, assets::kPickupCount> digits{};   // indices into the placed objects
     std::size_t count = 0;
-    for (u16 i = 0; i < assets::kEffectSourceCount; ++i) {
+    for (u16 i = 0; i < assets::kPickupCount; ++i) {
         const u16 digit = frame_number(pickups[i].frame) - kFirstDigitFrame;   // wraps below 11Bh
         if (digit < 16) digits[count++] = i;
     }
@@ -378,7 +378,7 @@ void load_level(Sim& g, u8 level) {
     }
     // LevelFileChar / BackFileChar select the files: g.level_assets(level). The FFh fill of the
     // state block is overwritten by the state block copy below; the render-slot words filled with
-    // the caller's AH are overwritten by ResetRenderSlots before any read (STATE_MAP open
+    // a leftover byte of the caller's are overwritten by ResetRenderSlots before any read (STATE_MAP open
     // questions): both dead stores.
     const assets::LevelAssets& la = g.level_assets(level);
     s.level.loaded_level = level;
@@ -401,15 +401,15 @@ void load_level(Sim& g, u8 level) {
     s.life.script_frame_counter = 0;
     s.level.checkpoint_x = s.live.header.level_start_x;
     s.level.checkpoint_y = s.live.header.level_start_y;
-    scroll_effect_sources(g);
-    rebase_entity_sprite_refs(g);
+    rebase_pickup_and_platform_frames(g);
+    rebase_spawner_sprite_refs(g);
     apply_secret_tile_patches(g);
     show_level_code_digits(g);
     s.level.block_template = s.live;   // what ResetLevelState restores
     save_rising_block_areas(g);
 
     u16 collectibles = 0;
-    for (const assets::EffectSource& pickup : s.live.effect_sources)
+    for (const assets::Pickup& pickup : s.live.pickups)
         if (is_collectible(pickup.frame)) ++collectibles;
     s.level.level_item_total += collectibles;
     // Levels 1, 2, 3, 6 and 9 (WarpLevelTable entry not FFh: a second part or a bonus room)

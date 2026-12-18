@@ -30,9 +30,9 @@ using PlayerAnimRef = HeapRef<PlayerAnimHeap>;
 // ProjectileScriptRef: into kProjectileScripts (extracted from ds:79F0..7B03, word index).
 struct ProjectileScriptHeap;
 using ProjectileScriptRef = HeapRef<ProjectileScriptHeap>;
-// ChildScriptRef: into kChildScripts (ds:A863..ACB6, word index).
-struct ChildScriptHeap;
-using ChildScriptRef = HeapRef<ChildScriptHeap>;
+// CreatureScriptRef: into kCreatureScripts (ds:A863..ACB6, word index).
+struct CreatureScriptHeap;
+using CreatureScriptRef = HeapRef<CreatureScriptHeap>;
 // GameOverPathRef: into kGameOverOrbitPaths (ds:B020..B067, word index).
 struct GameOverPathHeap;
 using GameOverPathRef = HeapRef<GameOverPathHeap>;

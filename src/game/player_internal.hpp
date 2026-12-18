@@ -69,9 +69,8 @@ void apply_air_motion_anim(Sim& g);
 void set_player_airborne(Sim& g);
 void block_player_horizontal(Sim& g);
 void increment_charge_level(Sim& g);
-void maybe_emit_player_trail(Sim& g);
-void emit_player_trail(Sim& g);
-void trigger_player_respawn(Sim& g);
+void maybe_emit_dust(Sim& g);
+void emit_dust(Sim& g);
 
 // ---- state handlers (player_states.cpp, player_weapons.cpp) ----------------------------------
 
@@ -83,8 +82,8 @@ void update_player_state_attack(Sim& g, u8 key, u8 script);
 // ---- collision (player_collision.cpp) --------------------------------------------------------
 
 void update_player_collision(Sim& g);
-// ---- render slot (player.cpp) ----------------------------------------------------------------
+// ---- the glider's pose (player.cpp) ----------------------------------------------------------
 
-void update_player_render_slot(Sim& g);
+void update_glider_pose(Sim& g);   // UpdatePlayerRenderSlot
 
 }  // namespace pre2

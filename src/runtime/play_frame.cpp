@@ -92,8 +92,8 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             hooks.fire(e);
             latch_modern_camera(g, true);   // the modern camera's request (project's own rule)
             refresh_view(g);   // c/game.c MainFrameStep: the region at the current camera
-            update_popup_ring(g);
-            update_follower_slots(g);
+            update_dust(g);
+            hit_with_weapons(g);
             update_objects(g);
             update_player_projectiles(g);
             update_burst_particles(g);
@@ -138,7 +138,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             break;
         case FramePhase::Contacts: {
             process_player_contacts(g);
-            build_effect_draw_list(g);
+            show_pickups_in_view(g);
             const CaveTriggerHit hit = try_cave_trigger_begin(g);
             if (!hit.found) {
                 f.frame = FramePhase::Draw;
@@ -189,7 +189,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
                 e.kind = FlowEventKind::EffectParticles;
                 hooks.fire(e);
             }
-            update_effect_particles(g);
+            plot_rope_dots(g);
             draw_sprite_objects(g);
             draw_foreground_over_sprites(g);
             update_flies(g);

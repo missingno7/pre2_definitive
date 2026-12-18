@@ -32,8 +32,8 @@ enum GameOverPhase : u8 { kGameOverIdle = 0, kGameOverFrame, kGameOverFrameWait,
 
 constexpr unsigned kLetterSlot0 = 1;
 constexpr unsigned kLetterCount = 8;
-constexpr unsigned kDecorChild0 = 8;       // child slots 8..11 = render slots 19..22
-constexpr unsigned kAnimatedDecorChild = 10;
+constexpr unsigned kDecorCreature0 = 8;     // creature slots 8..11 = render slots 19..22
+constexpr unsigned kAnimatedDecorCreature = 10;
 constexpr unsigned kOrbiterPool0 = 8;      // pool slots 8..10 = render slots 31..33
 constexpr unsigned kOrbiterCount = 3;
 constexpr unsigned kFrontCopies = 2;       // at most two orbiters are in the front half
@@ -63,12 +63,12 @@ void swap_orbiters(Sim& g, unsigned i) {
 
 // Original: CopySpriteRecord. Orbiter i copied to child slot i (render slot 11 + i), drawn after
 // the decor. The header (position, frame, blink) is what the sprite pass reads; the orbiter's own
-// bytes land in the child record's body, which nothing reads before the next level start
+// bytes land in the creature record's body, which nothing reads before the next level start
 // rewrites it (STATE_MAP "Render slot aliasing"), so they are not kept.
 void copy_orbiter_to_front(Sim& g, unsigned i) {
     GameState& s = g.st;
-    bump_slot_generation(g, kSlotChild0 + i);   // the child slot takes the orbiter over
-    static_cast<SlotHeader&>(s.slots.children[i]) = static_cast<const SlotHeader&>(s.slots.pool[kOrbiterPool0 + i]);
+    bump_slot_generation(g, kSlotCreature0 + i);   // the creature slot takes the orbiter over
+    static_cast<SlotHeader&>(s.slots.creatures[i]) = static_cast<const SlotHeader&>(s.slots.pool[kOrbiterPool0 + i]);
 }
 
 // The next frame offset of an orbiter's path script.
@@ -84,7 +84,7 @@ void update_game_over_sprites(Sim& g) {
     GameState& s = g.st;
     if (s.per_life.follow.fine_scroll < kPictureScrollRows) ++s.per_life.follow.fine_scroll;
     if (s.per_life.clock.sprite_pass_counter % 4 == 0) {
-        u16& frame = s.slots.children[kAnimatedDecorChild].frame;
+        u16& frame = s.slots.creatures[kAnimatedDecorCreature].frame;
         u16 next = static_cast<u16>(frame_number(frame) + 1);
         if (next >= kFlameEndFrame) next = kFlameFirstFrame;
         frame = next;
@@ -101,7 +101,7 @@ void update_game_over_sprites(Sim& g) {
     // The orbiters move one step round the ellipse; the frame comes from their path script,
     // mirrored in the back half (moving the other way).
     for (unsigned k = 0; k < kOrbiterCount; ++k) {
-        set_slot_frame(g, kSlotChild0 + k, kSlotFree);   // the front copies of the last frame
+        set_slot_frame(g, kSlotCreature0 + k, kSlotFree);   // the front copies of the last frame
         PoolSlot& orbiter = s.slots.pool[kOrbiterPool0 + k];
         GameOverItemBody& body = s.screens.game_over_items[k];
         const int offset_x = (tables::kSineTable[body.phase] * kOrbitRadiusX) >> 6;
@@ -189,10 +189,10 @@ void begin_run_game_over_screen(Sim& g) {
     struct Decor { i16 x, y; u16 frame; };
     constexpr Decor kDecor[4] = {{150, 309, 0x64}, {151, 264, 0x1C4}, {150, 289, kFlameFirstFrame}, {150, 281, 0x62}};
     for (unsigned k = 0; k < 4; ++k) {
-        ChildSlot& c = s.slots.children[kDecorChild0 + k];
+        CreatureSlot& c = s.slots.creatures[kDecorCreature0 + k];
         c.x = kDecor[k].x;
         c.y = kDecor[k].y;
-        set_slot_frame(g, kSlotChild0 + kDecorChild0 + k, kDecor[k].frame);
+        set_slot_frame(g, kSlotCreature0 + kDecorCreature0 + k, kDecor[k].frame);
     }
     constexpr u8 kPhase[kOrbiterCount] = {0x00, 0x55, 0xAA};   // a third of a turn apart
     constexpr tables::GameOverPathRef kPath[kOrbiterCount] = {tables::kGameOverOrbitPath0, tables::kGameOverOrbitPath1,

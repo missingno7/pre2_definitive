@@ -36,16 +36,16 @@ void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
     GameState& s = g.st;
     while ((s.camera.camera_row & 0xFF) != target_row) {
         const bool down = (s.camera.camera_row & 0xFF) < target_row;
-        const bool at_limit = down ? scroll_view_down(g, kCavePanRowStep) : scroll_view_up(g, kCavePanRowStep);
-        if (at_limit) {
+        const bool scrolled = down ? scroll_view_down(g, kCavePanRowStep) : scroll_view_up(g, kCavePanRowStep);
+        if (!scrolled) {
             unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera row target out of scroll range"
                                          : "TryCaveTrigger: camera row target out of scroll range (endless pan)");
         }
     }
     while ((s.camera.camera_col & 0xFF) != target_col) {
         const bool right = (s.camera.camera_col & 0xFF) < target_col;
-        const bool at_limit = right ? scroll_view_right(g) : scroll_view_left(g);
-        if (at_limit) {
+        const bool scrolled = right ? scroll_view_right(g) : scroll_view_left(g);
+        if (!scrolled) {
             unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera column target out of the region's interval"
                                          : "TryCaveTrigger: camera column target out of scroll range (endless pan)");
         }
@@ -56,14 +56,14 @@ void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
 void enter_level5_tree_cave(Sim& g) {
     GameState& s = g.st;
     s.live.header.level_flags.end_descent();
-    s.level5.level5_hit_recoil = 0;
-    s.level5.level5_hits_left = 5;
-    s.level5.level5_phase &= 0xFF00;   // only the low byte is written
-    s.level5.level5_foliage_frame = 0;
-    s.level5.level5_branch_a_pose = 1;
-    s.level5.level5_branch_b_pose = 0;
-    s.level5.level5_step_timer = 110;
-    s.level5.level5_steps_left = 8;
+    s.level5.tree_hit_recoil = 0;
+    s.level5.tree_hits_left = 5;
+    s.level5.tree_phase &= 0xFF00;   // only the low byte is written
+    s.level5.tree_foliage_frame = 0;
+    s.level5.tree_branch_a_pose = 1;
+    s.level5.tree_branch_b_pose = 0;
+    s.level5.tree_step_timer = 110;
+    s.level5.tree_steps_left = 8;
     // The original fills 69h bytes with FFh from slot 91 on: slots 91..96 lose their frames
     // (identity rule (b)).
     for (unsigned i = 0; i < 6; ++i) {
@@ -137,7 +137,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     redraw_overlay_tiles(g);
     copy_ring_window_to_page(g);
     update_terrain_entities(g);
-    build_effect_draw_list(g);
+    show_pickups_in_view(g);
     update_objects(g);
     draw_sprite_objects(g);
 }

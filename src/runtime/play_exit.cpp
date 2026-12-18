@@ -345,9 +345,9 @@ Step exit_walk_off(Sim& g, const FlowHooks& hooks) {
         return std::nullopt;
     }
     ++s.game.current_level;
-    // quirk (level.c LevelTransitionStart, ES audit): the original's clear of the tally counts
-    // writes to video memory instead; only ItemTotal is cleared and the counts survive into the
-    // next level.
+    // quirk (level.c LevelTransitionStart): the original's clear of the tally counts writes to
+    // video memory instead (the wrong segment); only ItemTotal is cleared and the counts survive
+    // into the next level.
     reset_item_tally(s, false);
     level_finish(g);
     f.frame_restart = true;

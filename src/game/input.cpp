@@ -14,7 +14,7 @@
 #include <initializer_list>
 
 #include "core/keys.hpp"
-#include "game/player_internal.hpp"
+#include "game/player.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
@@ -185,7 +185,7 @@ bool life_keys_end_frame(Sim& g) {
     if (!s.per_life.outcome.respawn.running() && s.input.key_down_table[key_index(Key::F1)] != 0) {
         // F1: give up this life, respawning at this frame's end. With no life left the request
         // only ends the game, and the countdown wraps from 0 to FFh.
-        trigger_player_respawn(g);
+        kill_player(g);
         s.per_life.outcome.respawn.skip_frame();
         return true;
     }

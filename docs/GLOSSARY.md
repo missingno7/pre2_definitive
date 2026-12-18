@@ -48,15 +48,15 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | looking around (keypad 5, or Left and Right together; anim 13h, 1Dh, 1Fh: hand over the eyes) | `look_around` | anim 13h | |
 | the glider's take-off run, the climb left after take-off | `run_up` (StrokeCounter), `lift` (MomentumCounter) | | |
 | look around (keypad 5) | `look` | InputLook | |
-| the puffs of dust the hero kicks up (a long fall's landing, a skid, a crouching strike, the glider's take-off run; the same sprite is the spark of a hit on a cell) | `trail` (`dust_trail_head`, `emit_player_trail`) | trail ring, slots 6..10 (PopupRingHead, EmitPlayerTrail) | |
+| dust puffs (35h..39h) the hero kicks up: a landing after a fall, a skid, a crouched attack, the glider's run-up; also the puff where a weapon hits a secret wall | `dust` (`DustSlot`, `slots.dust`, `life.dust_head`, `update_dust`, `emit_dust`) | trail ring, popup ring, slots 6..10 (PopupRingHead) | |
 
 ## Creatures
 
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
-| a creature's spawn point, placed in the level | `spawner` (type `assets::Entity` for now) | entity | |
-| a live creature | `creature` (type `ChildSlot` for now) | child, slots 11..22 | monster, `monster_t` |
-| what kind of creature: a behaviour, shared by creatures that look different | `kind` 0..12: dropper, passive, rope bob, rope walker, pendulum, pouncer, wanderer, diver, hopper, patroller, charger, ambusher, roller | kind (enemies.md) | |
+| a creature's spawn point, placed in the level | `spawner` (`assets::Spawner`, `live.spawners`, `SpawnerHandler`) | entity | |
+| a live creature | `creature` (`CreatureSlot`, `slots.creatures`, `CreatureHandler`) | child, slots 11..22 | monster, `monster_t` |
+| what kind of creature: a behaviour, shared by creatures that look different | `kind` 0..12 (the parameters `assets::KindDropper` .. `KindRoller`): dropper, passive, rope bob, rope walker, pendulum, pouncer, wanderer, diver, hopper, patroller, charger, ambusher, roller | kind (enemies.md) | |
 | what a creature looks like: its spawner's sprite, rebased by the level's sprite bank, which is also the key of its animation script. Look and behaviour are independent: | named by sprite in comments | | |
 | . kind 0 dropper: green dinosaur (160h) | | | |
 | . kind 1 passive: spider web (13Dh) | | | |
@@ -76,7 +76,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
-| food, toys, tools, cards, a telephone...: the pickups; most are tally items (types 4Bh..A6h), alike except for their points | `pickup` | effect source (ds:8F1D), collectible | items |
+| food, toys, tools, cards, a telephone...: the pickups; most are tally items (types 4Bh..A6h), alike except for their points | `pickup` (a placed one: `assets::Pickup`, `live.pickups`; `show_pickups_in_view`) | effect source (ds:8F1D), collectible | items |
 | BONUS letters | `bonus_letters` (mask) | BonusLetterMask | `player_bonus_letters_mask` |
 | fridge (all five letters, 100,000 points) | `fridge` | | |
 | special items, types 2Dh..32h = frames 62h..67h: pot, lighter, stove, fork, knife, spoon (the lighter opens the exit) | `special_items` mask | special items bits 0..5, KeyItemMask | |
@@ -89,7 +89,8 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | water tap (C6h; type 91h): an ordinary tally item like the food, the telephone and the rest (60 points, counted in the percentage); its one extra is that the flies flee for a while (items-and-scoring.md 3, recon c/effects.c loc_885F) | `kWaterTap` | type 91h, firefly flee | |
 | hidden pickups popping out of a hit wall | `secret` / `burst` | secret cell, burst particles slots 23..54 | secret bonuses, `thing_t` |
 | rising score numbers (4Ah is "100") and words (E4h YUCK!!, E5h EXTRA!, E6h SUPER!) | `score_popup` | score popup, slots 75..90 | scores |
-| moving and falling platforms | `platform` | terrain entity, slots 91..97 | decor |
+| a breakable wall's rubble: grey stone chips (12Ch, levels 6, 7), brown ones (132h, level 3), yellow stars (134h), red stars (136h, thrown on level 8); its last hit also throws four EXTRA! signs (E5h) | `kGreyChipFrame`, `kBrownChipFrame`, `kYellowStarFrame`, `kRedStarFrame`, `kExtraSignFrame` | rock debris | |
+| moving and falling platforms | `platform` (`assets::Platform`, `live.platforms`, `FallingPlatform`, `MovingPlatform`) | terrain entity, slots 91..97 | decor |
 | rising block that slides up when the hero nears | `rising_block` | proximity trigger | |
 | hidden passage entered by crouching | `cave` | cave trigger | |
 | checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
@@ -99,7 +100,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | how a life or the level ends: the game over, the ending, the respawn after a lost life | `GameEnd`, `LevelEnd`, `RespawnCountdown` (`LifeOutcome`) | EndSignal, LevelEndMode, RespawnState | |
 | what the hero's feet found: in the air, landed, above the map | `GroundContact` | AirborneFlag | |
 | lighter: the item that opens the level exit (frame 63h; the player needs it to leave a level) | `lighter` | key | lighter |
-| rope dots: the thread a spider hangs from | `rope_dots` | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
+| rope dots: the thread a spider hangs from | `rope_dots` (`plot_rope_dots`) | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
 | flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
 | spider web (13Dh): the sprite of a kind-1 creature, which never moves; also in the attract scene | `web` | passive creature | |
 | snow, wind | `snow`, `wind` | flakes, wind | |
@@ -113,7 +114,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
 | how provoked the gorilla is (the hero's swings nearby raise it, time calms it; high, it attacks) | `aggression` (`BossWorkspace::fight`) | BossCounter | |
 | its parts (the body is the gorilla's chest and shoulders) | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
-| the tree (level 5) | `tree` | level 5 tree, Level5Phase | `boss_level5` |
+| the tree (level 5) | `tree` (`boss.level5.tree_*`, `TreePose`) | level 5 tree, Level5Phase | `boss_level5` |
 | its parts: two branches ending in a knot (A 1A4h..1A9h, the one the hero bounces on; B 1AAh..1AFh) and its foliage (C 1B0h..1B2h) | `branch_a`, `branch_b`, `foliage` | parts A, B, C | |
 | falling leaves | `leaves` | leaf, L5Projectile | `leaf_tbl` |
 | the minotaur (level 9, the last opponent) | `minotaur` | level 9 boss | `boss_level9` |

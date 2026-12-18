@@ -24,11 +24,11 @@ constexpr StateSectionInfo kSections[] = {
     {StateSection::TileForegroundGraphic, "TileForegroundGraphic", 0x0309, 2, 256},
     {StateSection::CaveTriggers, "cave triggers", 0x0509, 7, 20},
     {StateSection::ProximityTriggers, "proximity triggers", 0x0595, 10, 15},
-    {StateSection::Entities, "entity list", 0x062B, 1, 2048},
+    {StateSection::Spawners, "entity list", 0x062B, 1, 2048},
     {StateSection::SpriteBanks, "SpriteBankA/B", 0x0E2B, 2, 2},
     {StateSection::CellChanges, "cell-change records", 0x0E2F, 5, 80},
     {StateSection::TileSolidProps, "TileSolidProps", 0x0FBF, 1, 256},
-    {StateSection::EffectSources, "effect sources", 0x10BF, 7, 70},
+    {StateSection::Pickups, "effect sources", 0x10BF, 7, 70},
     {StateSection::TerrainEntities, "terrain entities", 0x12A9, 15, 16},
     {StateSection::Boss, "boss block", 0x1399, 1, 12},
 };
