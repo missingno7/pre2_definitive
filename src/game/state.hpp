@@ -42,8 +42,11 @@ struct Rng {                          // random.md
     u16 wind_rand_word = 0xE58D;
 };
 
+// BridgeDipTile when no bridge cell is dipped (the image value).
+inline constexpr u16 kNoBridgeDip = 0x55AA;
+
 struct SessionState {                 // S, never reset (game-state.md 4.3)
-    u16 bridge_dip_tile = 0x55AA;     // BridgeDipTile: tile saved under the dipping bridge
+    u16 bridge_dip_cell = kNoBridgeDip;  // BridgeDipTile: the map cell of the dipped bridge tile
     AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image: phase table 0)
     u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
@@ -111,11 +114,56 @@ struct GameProgress {
     u8 player_attack_power = 0;       // PlayerAttackPower (new game 14h)
     u8 current_level = 0;             // CurrentLevel
     u8 expert_mode = 0;               // ExpertMode
+
+    // The score is a 32-bit count kept in two words; it wraps at 2^32 like the original's add/adc.
+    constexpr u32 score() const { return u32{score_high} << 16 | score_low; }
+    constexpr void add_score(u16 points) {
+        const u32 sum = score() + points;
+        score_low = static_cast<u16>(sum);
+        score_high = static_cast<u16>(sum >> 16);
+    }
 };
 
 // ---- L: level (LoadLevel / LevelStart; never restored by a respawn) ----------------------------
 
-inline constexpr std::size_t kMapBytes = 0x10000;   // map cell index = row << 8 | col
+// The map is 256 columns wide: a cell index is row << 8 | column, one row down is +kMapRow, and
+// the index wraps at the map's ends (64K cells).
+inline constexpr std::size_t kMapBytes = 0x10000;
+inline constexpr u16 kMapRow = 0x100;
+
+// Speeds are in 1/16 pixel per frame. The whole pixels a speed moves in one frame round toward
+// minus infinity: +1..+15 move 0 px, -1..-15 move one pixel left (physics-and-collision.md 1).
+constexpr i16 pixel_step(i16 speed) { return static_cast<i16>(speed >> 4); }
+
+// The tile (16 pixels) a position in pixels lies in; the position is read as signed, so a point
+// left of or above the map has a negative tile.
+constexpr i16 tile_of(i16 pixel) { return static_cast<i16>(pixel >> 4); }
+
+// The map cell of a pixel position. Row and column are taken modulo 256, as the original
+// assembles the cell from two bytes: a point left of or above the map wraps into its other edge.
+constexpr u16 cell_at(i16 x, i16 y) { return static_cast<u16>((tile_of(y) & 0xFF) << 8 | (tile_of(x) & 0xFF)); }
+
+// The cells above and below `cell`; from row 0 up wraps to row 255 and back.
+constexpr u16 cell_above(u16 cell) { return static_cast<u16>(cell - kMapRow); }
+constexpr u16 cell_below(u16 cell) { return static_cast<u16>(cell + kMapRow); }
+
+// A tile's surface property (TileSolidProps; physics-and-collision.md 7): bits 0..3 the surface's
+// depth below the cell top in pixels; bit 4: it descends to the right by (X within the tile) / 3,
+// else bit 5: it ascends. With neither bit the whole property is a fixed depth.
+inline constexpr u8 kSlopeDescends = 0x10;
+inline constexpr u8 kSlopeAscends = 0x20;
+inline constexpr u8 kSlopeDepthMask = 0x0F;
+
+// The surface's depth under a point at pixel X `x` (Original: SlopeHeightOffset for the player,
+// ComputeBobOffset for a creature). The caller widens the property byte to 16 bits, signed or
+// not as the original reads it: a fixed depth is that value; a slope (0..15 plus or minus 0..5)
+// may lie above the cell top.
+constexpr i16 surface_depth(i16 property, i16 x) {
+    if ((property & (kSlopeDescends | kSlopeAscends)) == 0) return property;
+    const int along = (x & 0x0F) / 3;   // 0..5 across the tile
+    const int depth = property & kSlopeDepthMask;
+    return static_cast<i16>((property & kSlopeDescends) != 0 ? depth + along : depth - along);
+}
 inline constexpr std::size_t kAnimPhaseCount = AnimPhaseRef::kPhaseCount;
 
 struct LevelState {
@@ -255,22 +303,27 @@ struct Level9State {
     u16 level9_boss_energy = 0;       // byte decrement on the low byte
 };
 
-// ---- T: simulation scratch (written before read within a tick, except where noted) ----------
+// ---- T: the original's parameter and result words -------------------------------------------
+//
+// The original passes these between routines in its data segment. The game passes them as
+// parameters and return values; the words are kept here, written where the original writes them,
+// only because the trace observes them. Nothing in the game reads them, except LastDebrisSlot:
+// with a full popup pool the original reads a stale one (kill_creature's quirk).
+// (FollowerOverlapMode is not kept: it is the Reach argument of test_hitbox_overlap, and the
+// original sets it back to 0 before every observation.)
 
 struct Scratch {
-    u8 follower_overlap_mode = 0;     // FollowerOverlapMode
-    u8 landing_flag = 0;              // LandingFlag / LandingDepth (TestHitboxOverlap results)
+    u8 landing_flag = 0;              // LandingFlag / LandingDepth: the last hitbox test's Overlap
     u8 landing_depth = 0;
-    u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: child slot 0..11 (written before the ground search)
-    i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame (burst parameters)
+    u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: the last creature placed (written before the charger's ground search)
+    i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame: the last Burst
     i16 effect_origin_y = 0;
     u16 effect_frame = 0;
     u8 last_popup_slot = kLastPopupUnset;  // LastDebrisSlot: popup 0..15; stale when the pool is full
-    u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): bits 13..15 of the last script frame
-    std::array<u8, assets::kCellChangeCount> cell_change_marks{};  // CellChangeMarks: flood-fill marks
+    u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): the events of the last creature script step
 
     static constexpr u8 kLastPopupUnset = 0xFF;  // image 0x0000: no popup allocated yet (STATE_MAP)
-    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet (read only after a spawn)
+    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet
 };
 
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------
@@ -373,7 +426,7 @@ inline void free_chain_dots(GameState& s) {
 
 // ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame 0xFFFF = free).
 inline void free_l5_projectiles(GameState& s) {
-    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, 0xFFFF, -1, -1, -1};
+    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, kSlotFree, -1, -1, -1};
 }
 
 // ResetLevelState: flies 50h words 0x55AA, so each byte field holds AAh (-56h) or 55h.
@@ -447,13 +500,13 @@ inline void level5_fill_terrain_slots(GameState& s) {
         TerrainSlot& t = s.slots.terrain[i];
         t.x = t.y = -1;
         t.frame = kSlotFree;
-        t.link = TerrainRef{0xFFFF};
+        t.link = TerrainRef{TerrainRef::kNone};
         t.blink = 0xFF;
     }
     TerrainSlot& t = s.slots.terrain[5];
     t.x = t.y = -1;
     t.frame = kSlotFree;
-    t.link = TerrainRef{0xFFFF};
+    t.link = TerrainRef{TerrainRef::kNone};
 }
 
 }  // namespace pre2

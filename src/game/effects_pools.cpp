@@ -34,20 +34,13 @@ inline constexpr int kPickupWindowCols = 22;
 inline constexpr int kPickupWindowRows = 43;
 inline constexpr int kWidePickupMarginCols = 2;   // widescreen simulation: two tiles on each side
 
-// The score is a 32-bit count kept in two words; it wraps at 2^32 like the original's add/adc.
-void add_score(GameState& s, u16 points) {
-    const u32 score = (u32{s.game.score_high} << 16 | s.game.score_low) + points;
-    s.game.score_low = static_cast<u16>(score);
-    s.game.score_high = static_cast<u16>(score >> 16);
-}
-
 // The first free score-popup record. The widescreen simulation (c/effects.c SpawnDebrisElement,
 // PRE2_POOL_DEBRIS) doubles a full pool once (up to 128) and goes on searching in the new
 // records. Nothing when the pool is full.
 std::optional<unsigned> find_free_popup(GameState& s) {
     unsigned n = 0;
     const auto search = [&] {
-        while (n < pool_count(s, PoolKind::Popup) && popup_at(s, n).frame != kSlotFree) ++n;
+        while (n < pool_count(s, PoolKind::Popup) && !popup_at(s, n).is_free()) ++n;
     };
     search();
     if (n == pool_count(s, PoolKind::Popup) && pool_grow(s, PoolKind::Popup)) search();
@@ -58,17 +51,17 @@ std::optional<unsigned> find_free_popup(GameState& s) {
 }  // namespace
 
 // SpawnDebrisElement.
-void spawn_score_popup(Sim& g, u16 frame, unsigned source_slot) {
+std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slot) {
     GameState& s = g.st;
     // A score popup adds its value before the pool search: also when no popup can be shown.
-    if (frame >= kFirstScoreFrame && frame <= kLastScoreFrame) add_score(s, tables::kBonusPointTable[frame - kFirstScoreFrame]);
+    if (frame >= kFirstScoreFrame && frame <= kLastScoreFrame) s.game.add_score(tables::kBonusPointTable[frame - kFirstScoreFrame]);
     const std::optional<unsigned> found = find_free_popup(s);
     if (!found) {
-        // quirk: pool full: no popup and LastDebrisSlot keeps the previous one (entities.md 10).
-        // The widescreen simulation reports the failure instead (LastDebrisSlot FFh), so
-        // kill_creature does not shorten a stale popup.
+        // quirk: pool full: no popup, and LastDebrisSlot keeps the previous one (entities.md 10),
+        // which kill_creature then shortens. The widescreen simulation reports the failure there
+        // too (LastDebrisSlot FFh), so it shortens no stale popup.
         if (s.view.variant) s.scratch.last_popup_slot = Scratch::kLastPopupUnset;
-        return;
+        return std::nullopt;
     }
     const unsigned n = *found;
     if (s.view.variant) pool_note_use(s, PoolKind::Popup, n);
@@ -80,7 +73,7 @@ void spawn_score_popup(Sim& g, u16 frame, unsigned source_slot) {
     popup.x = source.x;
     popup.y = source.y;
     popup.life = kScorePopupLife;   // the blink is not reset: stale from the previous occupant
-    s.scratch.last_popup_slot = static_cast<u8>(n);
+    s.scratch.last_popup_slot = static_cast<u8>(n);   // LastDebrisSlot (see effects.hpp)
 
     // A popup over a pickup on screen (a draw-list record) collects that pickup.
     if (s.view.variant) {
@@ -94,11 +87,16 @@ void spawn_score_popup(Sim& g, u16 frame, unsigned source_slot) {
             unreachable_quirk("effects: SpawnDebrisElement source past the pool records (no caller)");
         retire_pickup(s, s.slots.pool[source_slot - kSlotPool0].link);
     }
+    return n;
 }
 
 // SpawnEffectBurst.
-i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count) {
+unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u16 count) {
     GameState& s = g.st;
+    // The original's parameter words, observed by the trace.
+    s.scratch.effect_origin_x = burst.x;
+    s.scratch.effect_origin_y = burst.y;
+    s.scratch.effect_frame = burst.frame;
     // Speeds in 1/16 pixel per frame; the fan is computed in 16 bits like the original's.
     i16 speed_x = vel_x;
     i16 speed_y = vel_y;
@@ -114,14 +112,14 @@ i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count) {
             capacity = pool_count(s, PoolKind::Particle);
         }
         PoolSlot& p = particle_at(s, n);
-        if (p.frame != kSlotFree) continue;
+        if (!p.is_free()) continue;
         if (s.view.variant) pool_note_use(s, PoolKind::Particle, n);
-        p.frame = s.scratch.effect_frame;
+        p.frame = burst.frame;
         bump_slot_generation(g, particle_slot_number(n));
         p.blink = 0;
         p.life = kParticleLife;
-        p.x = s.scratch.effect_origin_x;
-        p.y = s.scratch.effect_origin_y;
+        p.x = burst.x;
+        p.y = burst.y;
         p.vel_x = speed_x;
         p.vel_y = speed_y;
         p.link = SourceRef{SourceRef::kNone};
@@ -136,7 +134,7 @@ i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count) {
         }
         if (--remaining == 0) break;
     }
-    return speed_y;
+    return spawned;
 }
 
 namespace effects_detail {
@@ -152,8 +150,11 @@ u16 random_pickup_frame(Sim& g) {
 // SpawnPlayerBurst.
 void scatter_player_energy(Sim& g) {
     GameState& s = g.st;
-    s.scratch.effect_origin_x = s.slots.player.x;
-    s.scratch.effect_origin_y = wrap16(s.slots.player.y - kBonesHeight);
+    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesHeight), kBonesBurstFrame};
+    // The origin is set before the energy is looked at (observed by the trace also when there is
+    // none to scatter).
+    s.scratch.effect_origin_x = bones.x;
+    s.scratch.effect_origin_y = bones.y;
     // Six bones per heart plus one per loose piece. The pieces are added to the low byte only (no
     // carry); with at most three hearts and five pieces that is simply the sum.
     const u16 heart_bones = 6 * s.life.energy;
@@ -161,20 +162,22 @@ void scatter_player_energy(Sim& g) {
     if (count_low == 0) return;
     s.life.energy = 0;
     s.per_life.energy_pieces = 0;
-    s.scratch.effect_frame = kFrameDrawn | kBonesFrame;
-    spawn_effect_burst(g, 48, -128, (heart_bones & 0xFF00) | count_low);
+    spawn_effect_burst(g, bones, 48, -128, (heart_bones & 0xFF00) | count_low);
 }
 
 }  // namespace effects_detail
 
-// SpawnFourDebrisParticles.
-void spawn_four_pickups(Sim& g) {
+namespace {
+
+// The fan of four: the horizontal speed flips after each particle, and after each pair both
+// speeds lose one pixel per frame (SpawnFourDebrisParticles' loop; the minotaur's table).
+// `frame_of` gives each particle's frame word, asked just before the particle is placed.
+template <class FrameOf>
+void spawn_fan_of_four(Sim& g, i16 x, i16 y, FrameOf frame_of) {
     i16 speed_x = 32;
     i16 speed_y = -160;
     for (int n = 0; n < 4; ++n) {
-        g.st.scratch.effect_frame = random_pickup_frame(g);
-        // A burst of one particle hands the vertical speed back unchanged.
-        speed_y = spawn_effect_burst(g, speed_x, speed_y, 1);
+        spawn_effect_burst(g, Burst{x, y, frame_of()}, speed_x, speed_y, 1);
         speed_x = -speed_x;
         if (speed_x >= 0) {
             speed_x -= 16;
@@ -183,10 +186,19 @@ void spawn_four_pickups(Sim& g) {
     }
 }
 
-namespace {
+}  // namespace
 
-// The cell above `cell`; from row 0 it wraps to row 255.
-u16 cell_above(u16 cell) { return static_cast<u16>(cell - 256); }
+// SpawnFourDebrisParticles.
+void spawn_four_pickups(Sim& g, i16 x, i16 y) {
+    spawn_fan_of_four(g, x, y, [&g] { return random_pickup_frame(g); });
+}
+
+// EmitLevel9Sparkles' fan.
+void spawn_four_particles(Sim& g, i16 x, i16 y, u16 frame) {
+    spawn_fan_of_four(g, x, y, [frame] { return frame; });
+}
+
+namespace {
 
 // BurstPhysics (part of UpdateBurstParticles): a live particle moves, falls, bounces on the ground
 // and turns at walls. Rubble and wall pieces fall through the scenery.
@@ -208,7 +220,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
     const i16 faster = speed_y + kGravity;
     if (faster < kMaxFallSpeed) p.vel_y = faster;
 
-    const u16 frame_number = p.frame & kFrameNumberMask;
+    const u16 frame_number = p.frame_number();
     if (is_rubble_frame(frame_number)) {
         // The original compares the life unsigned (it is positive here).
         if (as_unsigned(p.life) > kRubbleMaxLife) p.life = kRubbleMaxLife;
@@ -239,7 +251,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
     if (s.per_life.sprite_pass_counter & 1) return;
     if (p.vel_x == 0) return;
     const u16 frame = p.frame;
-    const u16 number = frame & kFrameNumberMask;
+    const u16 number = p.frame_number();
     if (number < kBonesLastFrame) p.frame = frame + 1;
     else if (number == kBonesLastFrame) p.frame = kBonesFrame;
 }
@@ -256,7 +268,7 @@ i16 step_sway(assets::EffectSource& pickup) {
 // Copies `pickup` (number k) into draw-list record `record` (render slot `slot`) with its sway.
 void show_pickup(Sim& g, assets::EffectSource& pickup, u16 k, PoolSlot& record, unsigned slot) {
     // Identity (scene.hpp (a), (c)): a new record when the slot was empty or the pickup changed.
-    const bool new_record = record.frame == kSlotFree || record.link.index != k;
+    const bool new_record = record.is_free() || record.link.index != k;
     record.x = pickup.x;
     const i16 sway = (g.st.per_life.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
     pickup.y += sway;
@@ -274,7 +286,7 @@ void update_burst_particles(Sim& g) {
     // c/player.c UpdateBurstParticles: the pool's current capacity (32 in the classic game).
     for (unsigned n = 0; n < pool_count(g.st, PoolKind::Particle); ++n) {
         PoolSlot& p = particle_at(g.st, n);
-        if (p.frame == kSlotFree) continue;
+        if (p.is_free()) continue;
         --p.life;
         const i16 life = p.life;
         if (life > 0) {
@@ -293,7 +305,7 @@ void update_burst_particles(Sim& g) {
 void tick_score_popups(Sim& g) {
     for (unsigned n = 0; n < pool_count(g.st, PoolKind::Popup); ++n) {
         PopupSlot& p = popup_at(g.st, n);
-        if (p.frame == kSlotFree) continue;
+        if (p.is_free()) continue;
         --p.y;
         --p.life;
         if (p.life == 0) free_render_slot(g, popup_slot_number(n));
@@ -313,7 +325,7 @@ void build_effect_draw_list(Sim& g) {
         unsigned out = 0;
         for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
             assets::EffectSource& pickup = s.live.effect_sources[k];
-            if (pickup.frame == assets::kEffectSourceUnused) continue;
+            if (pickup.is_unused()) continue;
             const u16 col = tile_of(pickup.x);
             const u16 row = tile_of(pickup.y);
             const i16 cols_right = col - s.camera.camera_col;   // 16-bit differences, read as signed
@@ -336,7 +348,7 @@ void build_effect_draw_list(Sim& g) {
     unsigned out = 0;
     for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
         assets::EffectSource& pickup = s.live.effect_sources[k];
-        if (pickup.frame == assets::kEffectSourceUnused) continue;
+        if (pickup.is_unused()) continue;
         const u16 col = tile_of(pickup.x);
         if (col < s.camera.camera_col) continue;
         const i16 cols_right = col - s.camera.camera_col;

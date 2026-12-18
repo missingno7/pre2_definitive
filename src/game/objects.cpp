@@ -12,6 +12,7 @@
 #include "game/objects_internal.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
+#include "game/script.hpp"
 #include "game/tables/entities.hpp"
 #include "game/tables/math.hpp"
 
@@ -27,20 +28,10 @@ namespace {
 // Each kind's scripts form a section headed by `0x7D01, kind`. An entry starts with its key (the
 // spawner's sprite minus kScriptFrameBase, so also its first frame) and its live animation is
 // separated from its death animation by 0x7D00.
-constexpr u16 kScriptJumpMin = 0x8000;
 constexpr u16 kScriptDeathMarker = 0x7D00;
 constexpr u16 kScriptSectionMarker = 0x7D01;
 constexpr u16 kScriptFrameBase = 0x138;     // the first creature frame
 constexpr u16 kRemapFrameBase = 0x35;       // the transformed frames are numbered from here
-
-bool is_script_jump(u16 word) { return word >= kScriptJumpMin; }
-
-// Bits 0..3 of a slope property: the surface depth below the cell top in pixels. Bit 4: it
-// descends to the right by (X within the tile) / 3; bit 5: it ascends. With neither bit the whole
-// byte is a fixed signed depth (physics-and-collision.md 7, SlopeHeight).
-constexpr u8 kSlopeDescends = 0x10;
-constexpr u8 kSlopeAscends = 0x20;
-constexpr u8 kSlopeDepthMask = 0x0F;
 
 }  // namespace
 
@@ -54,11 +45,8 @@ u16 child_script_word(int index) {
 // (negative: above it). Original: ComputeBobOffset, the creature twin of the player's
 // SlopeHeightOffset.
 int child_slope_offset(Sim& g, unsigned c, u8 tile) {
-    const u8 slope = g.st.live.tile_solid_props[tile];
-    if (!(slope & (kSlopeDescends | kSlopeAscends))) return static_cast<i8>(slope);
-    const int along = (child_slot(g, c).x & 0x0F) / 3;   // 0..5 across the tile
-    const int depth = slope & kSlopeDepthMask;
-    return (slope & kSlopeDescends) ? depth + along : depth - along;
+    // the creature reads the property as a signed byte
+    return surface_depth(static_cast<i8>(g.st.live.tile_solid_props[tile]), child_slot(g, c).x);
 }
 
 // The creature's script moves back to the nearest jump word before its position (the previous
@@ -81,32 +69,31 @@ void script_step_forward(Sim& g, unsigned c) {
     creature.script.index = static_cast<u16>(index + 1);
 }
 
-// The lowest free creature record. Returns true when all are in use (`child` = kNoChild, which
-// every caller discards). The record's other fields, blink included, keep their stale values
-// (STATE_MAP "Stale fields on allocation"). Original: AllocChildRecord.
+// The lowest free creature record, or nothing when all are in use (the original answers with the
+// address of the record after the last, which every caller discards). The record's other fields,
+// blink included, keep their stale values (STATE_MAP "Stale fields on allocation").
+// Original: AllocChildRecord.
 // Widescreen simulation (c/objects.c AllocChildRecord, PRE2_POOL_CHILD): the same lowest-free
 // search over the current capacity; a full pool doubles once (up to 128) and the search goes on
 // in the new records; at the maximum the allocation fails like the original's full pool.
-bool alloc_child_record(Sim& g, unsigned& child) {
+std::optional<unsigned> alloc_child_record(Sim& g) {
     GameState& s = g.st;
     const unsigned count = pool_count(s, PoolKind::Child);
     unsigned from = 0;
     unsigned to = count;
     for (int pass = 0; pass < 2; ++pass) {
         for (unsigned c = from; c < to; ++c) {
-            if (child_slot(g, c).frame == kSlotFree) {
+            if (child_slot(g, c).is_free()) {
                 if (s.view.variant) pool_note_use(s, PoolKind::Child, c);
-                bump_slot_generation(g, child_render_slot(c));
-                child = c;
-                return false;
+                bump_slot_generation(g, child_slot_number(c));
+                return c;
             }
         }
         if (pass != 0 || !pool_grow(s, PoolKind::Child)) break;
         from = count;
         to = pool_count(s, PoolKind::Child);
     }
-    child = kNoChild;
-    return true;
+    return std::nullopt;
 }
 
 // The first free rope dot, or nullptr when all 20 are taken. Original: AllocDebrisRecord.
@@ -124,14 +111,14 @@ RopeDot* alloc_rope_dot(Sim& g) {
     if (s.view.variant) {
         const unsigned count = pool_count(s, PoolKind::Point);
         for (unsigned i = 0; i < count; ++i) {
-            if (point_at(s, i).x == kRopeDotFree) {
+            if (point_at(s, i).is_free()) {
                 pool_note_use(s, PoolKind::Point, i);
                 return &point_at(s, i);
             }
         }
         if (pool_grow(s, PoolKind::Point)) {
             for (unsigned i = count; i < pool_count(s, PoolKind::Point); ++i) {
-                if (point_at(s, i).x == kRopeDotFree) {
+                if (point_at(s, i).is_free()) {
                     pool_note_use(s, PoolKind::Point, i);
                     return &point_at(s, i);
                 }
@@ -140,7 +127,7 @@ RopeDot* alloc_rope_dot(Sim& g) {
         return nullptr;
     }
     for (RopeDot& d : s.life.rope_dots)
-        if (d.x == kRopeDotFree) return &d;
+        if (d.is_free()) return &d;
     return nullptr;
 }
 
@@ -173,13 +160,13 @@ bool tick_entity_period(assets::Entity& spawner) {
 
 void free_creature_slot(Sim& g, unsigned c) {
     child_slot(g, c).frame = kSlotFree;
-    bump_slot_generation(g, child_render_slot(c));
+    bump_slot_generation(g, child_slot_number(c));
 }
 
 // The creature is gone for good: its spawner's timer restarts, and the spawner is retired for the
 // rest of the attempt unless it keeps spawning (kEntKeep). Original: ChildDeath.
 void retire_creature(Sim& g, unsigned c) {
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     spawner.timer = 0;
     free_creature_slot(g, c);
     clear_flags(spawner.flags, assets::kEntBusy);
@@ -195,11 +182,11 @@ void update_dying_creature(Sim& g, unsigned c) {
     constexpr int kFallSpeedLimit = 0xF0;
     ChildSlot& creature = child_slot(g, c);
     if (creature.state != kChildDying) return;
-    if (!(owner_of(g, c).flags & assets::kEntFall)) {
+    if (!(spawner_of(g.st, c).flags & assets::kEntFall)) {
         retire_creature(g, c);
         return;
     }
-    const bool on_screen = (creature.flags() & kFlagsDrawn) != 0;
+    const bool on_screen = creature.drawn();
     if (!on_screen && player_y(g) < creature.y) {
         retire_creature(g, c);
         return;
@@ -216,7 +203,7 @@ void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
     constexpr u16 kFarY = 300;
     ChildSlot& creature = child_slot(g, c);
     if (creature.state == kChildDying) return;
-    if (creature.flags() & kFlagsDrawn) return;
+    if (creature.drawn()) return;
     // c/objects.c CullChildAt: the widescreen simulation's horizontal distance is its view width.
     const u16 far_x = g.st.view.variant ? g.st.view.geo.width_px : kClassicViewWidth;
     if (pixel_distance(x, g.st.slots.player.x) <= far_x && pixel_distance(y, g.st.slots.player.y) <= kFarY) return;
@@ -224,7 +211,7 @@ void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
         retire_creature(g, c);
         return;
     }
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     free_creature_slot(g, c);
     clear_flags(spawner.flags, assets::kEntBusy);
     spawner.timer = 0;
@@ -267,7 +254,7 @@ void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length)
 // side); the shipped radii are 0x14..0x68.
 void swing_pendulum_to_angle(Sim& g, unsigned c) {
     ChildSlot& creature = child_slot(g, c);
-    const assets::Entity& spawner = owner_of(g, c);
+    const assets::Entity& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindOrbit>(spawner.params);
     const int radius = static_cast<i8>(p.radius);
     // The tables hold 64 * sin and 64 * cos; a quarter of that times the radius, / 16, is the
@@ -307,7 +294,6 @@ void skip_script_to_marker(Sim& g, unsigned child) {
 void drain_player_energy(Sim& g) {
     constexpr u8 kFullHeartPieces = 5;
     constexpr u16 kBurstAbovePlayer = 48;
-    constexpr u16 kBoneFrame = 0x2046;              // frame 0x46 (a bone), drawn bit set
     constexpr i16 kBurstSpeedX = 0x30;
     constexpr i16 kBurstSpeedY = -0x80;
     GameState& s = g.st;
@@ -318,25 +304,24 @@ void drain_player_energy(Sim& g) {
         --s.life.energy;
         if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
     }
-    s.scratch.effect_origin_x = s.slots.player.x;
-    s.scratch.effect_origin_y = wrap16(s.slots.player.y - kBurstAbovePlayer);
-    s.scratch.effect_frame = kBoneFrame;
-    spawn_effect_burst(g, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
+    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kBonesBurstFrame};
+    spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
 
 namespace {
 
-// The first free burst-particle record, or pool_count when the pool is full.
+// The first free burst-particle record, or nothing when the pool is full.
 // Widescreen simulation (c/objects.c SpawnDriftParticle / SpawnFallingParticle): a full pool
 // doubles once and hands out its first new record.
-unsigned first_free_particle(Sim& g) {
+std::optional<unsigned> alloc_particle(Sim& g) {
     GameState& s = g.st;
     const unsigned count = pool_count(s, PoolKind::Particle);
     unsigned n = 0;
     for (; n < count; ++n)
-        if (particle_at(s, n).frame == kSlotFree) break;
+        if (particle_at(s, n).is_free()) break;
     if (n == count && pool_grow(s, PoolKind::Particle)) n = count;
-    if (n < pool_count(s, PoolKind::Particle) && s.view.variant) pool_note_use(s, PoolKind::Particle, n);
+    if (n >= pool_count(s, PoolKind::Particle)) return std::nullopt;
+    if (s.view.variant) pool_note_use(s, PoolKind::Particle, n);
     return n;
 }
 
@@ -346,11 +331,11 @@ unsigned first_free_particle(Sim& g) {
 // a random 0..15 half pixels per frame, for 132 frames. Pool full: nothing. Original:
 // SpawnDriftParticle.
 void spawn_drifting_rock(Sim& g) {
-    const unsigned n = first_free_particle(g);
-    if (n >= pool_count(g.st, PoolKind::Particle)) return;
-    PoolSlot& p = particle_at(g.st, n);
+    const std::optional<unsigned> n = alloc_particle(g);
+    if (!n) return;
+    PoolSlot& p = particle_at(g.st, *n);
     p.frame = 0x1CA;
-    bump_slot_generation(g, particle_slot_number(n));
+    bump_slot_generation(g, particle_slot_number(*n));
     p.x = 200;
     p.y = 88;
     p.blink = 0;
@@ -364,11 +349,11 @@ void spawn_drifting_rock(Sim& g) {
 // Level 9: a chandelier (a particle of frame 0x1CB) appears at the top at a random X from -16 to
 // 111, at rest, for 66 frames. Pool full: nothing. Original: SpawnFallingParticle.
 void spawn_falling_chandelier(Sim& g) {
-    const unsigned n = first_free_particle(g);
-    if (n >= pool_count(g.st, PoolKind::Particle)) return;
-    PoolSlot& p = particle_at(g.st, n);
+    const std::optional<unsigned> n = alloc_particle(g);
+    if (!n) return;
+    PoolSlot& p = particle_at(g.st, *n);
     p.frame = 0x1CB;
-    bump_slot_generation(g, particle_slot_number(n));
+    bump_slot_generation(g, particle_slot_number(*n));
     p.x = wrap16((next_wind_random(g) & 0x7F) - 16);
     p.y = 0;
     p.blink = 0;
@@ -391,30 +376,34 @@ std::optional<u16> transformed_frame(u16 frame) {
     return std::nullopt;
 }
 
-// Plays one step of the creature's script and returns the frame number to show. Jumps are
-// followed to the next frame command, whose event flags become this frame's ScriptFrameFlags.
-// The script moves on to the next word, except while a transformed creature shows a remapped
-// frame: then it holds (the jumps just followed are not kept either).
-u16 step_creature_script(Sim& g, ChildSlot& creature) {
+// One step of a creature's script: the frame number to show and this frame's events (the
+// original's ScriptFrameFlags: nonzero on a frame command with event bits).
+struct ScriptStep {
+    u16 frame;
+    u8 events;
+};
+
+// Plays one step of the creature's script. Jumps are followed to the next frame command, whose
+// event flags become this frame's events. The script moves on to the next word, except while a
+// transformed creature shows a remapped frame: then it holds (the jumps just followed are not
+// kept either).
+ScriptStep step_creature_script(Sim& g, ChildSlot& creature) {
     constexpr u16 kTransformShakeAt = 7;   // the transformation is about to end
     constexpr u8 kTransformShake = 9;
-    int index = creature.script.index;
-    u16 command = child_script_word(index);
-    while (is_script_jump(command)) {
-        index += static_cast<i16>(command) / 2;
-        command = child_script_word(index);
-    }
+    const ScriptWord step = read_script_step(creature.script.index, FollowJumps::All, child_script_word);
+    const u16 command = step.word;
     const u16 transform = g.st.per_life.enemy_transform_timer;
     // quirk: the transform timer's low byte joins the event flags, so while creatures are
     // transformed nearly every frame carries an event for kinds 10 and 11 (entities.md 5 step 4).
-    g.st.scratch.script_frame_flags = static_cast<u8>(((command >> 8) & 0xE0) | (transform & 0xFF));
-    const u16 frame = static_cast<u16>((command + kScriptFrameBase) & kFrameNumberMask);
+    const u8 events = static_cast<u8>(((command >> 8) & 0xE0) | (transform & 0xFF));
+    g.st.scratch.script_frame_flags = events;   // observed by the trace (ScriptFrameFlags)
+    const u16 frame = frame_number(static_cast<u16>(command + kScriptFrameBase));
     if (transform != 0) {
         if (transform == kTransformShakeAt) g.st.per_life.shake_magnitude = kTransformShake;
-        if (const std::optional<u16> remapped = transformed_frame(frame)) return static_cast<u16>(*remapped & kFrameNumberMask);
+        if (const std::optional<u16> remapped = transformed_frame(frame)) return {frame_number(*remapped), events};
     }
-    creature.script.index = static_cast<u16>(index + 1);
-    return frame;
+    creature.script.index = static_cast<u16>(step.index + 1);
+    return {frame, events};
 }
 
 // One frame of a live creature: motion, terrain, the animation script and the shown frame, then
@@ -424,34 +413,34 @@ void update_creature(Sim& g, unsigned c) {
     creature.y += pixel_step(creature.vel_y);
     if (creature.vel_x != kFaceLeft) creature.x += pixel_step(creature.vel_x);
 
-    if (owner_of(g, c).flags & assets::kEntTerrain) update_object_terrain(g, c);
+    if (spawner_of(g.st, c).flags & assets::kEntTerrain) update_object_terrain(g, c);
 
-    const u16 frame = step_creature_script(g, creature);
-    const u16 mirror = as_unsigned(creature.vel_x) & kFrameMirror;   // the speed's sign bit: the sprite faces the way it moves
-    creature.frame = static_cast<u16>((creature.frame & (kFrameDrawn | kFrameFlash)) | mirror | frame);
+    const ScriptStep step = step_creature_script(g, creature);
+    // The speed's sign bit is the mirror bit: the sprite faces the way it moves.
+    creature.frame = with_pose(creature.frame, step.frame, creature.vel_x < 0);
 
     // The original indexes its handler table with the kind byte doubled in 8 bits, so kinds
     // 0x80..0xFF behave as kind & 0x7F.
-    const unsigned kind = owner_of(g, c).kind & assets::kEntityKindMask;
+    const unsigned kind = spawner_of(g.st, c).kind & assets::kEntityKindMask;
     if (kind >= tables::kChildHandlerTable.size())
         unreachable_quirk("objects: child of an entity kind above 12 (ChildHandlerTable overrun, entities.md 5)");
-    run_child_handler(g, tables::kChildHandlerTable[kind], c);
+    run_child_handler(g, tables::kChildHandlerTable[kind], c, step.events);
 }
 
-// The script of the creature that spawner `e` just placed: the `0x7D01, kind` section is searched
+// The script of creature c, which spawner `e` just placed: the `0x7D01, kind` section is searched
 // from kChildScriptSearchStart, then the first word equal to the spawner's sprite minus
 // kScriptFrameBase (the entry's key and first frame).
 // quirk: both searches are unbounded and the first match wins, even inside another entry
 // (entities.md 5). Leaving the scripts is the original's scan through foreign data (the recon's
 // runaway status): trapped by child_script_word.
-void set_spawned_child_script(Sim& g, const assets::Entity& e) {
+void set_spawned_child_script(Sim& g, unsigned c, const assets::Entity& e) {
     const u16 key = static_cast<u16>(e.sprite - kScriptFrameBase);
     const u16 kind = e.kind & assets::kEntityKindMask;
     int index = tables::kChildScriptSearchStart.index;
     while (!(child_script_word(index) == kScriptSectionMarker && child_script_word(index + 1) == kind)) ++index;
     index += 2;
     while (child_script_word(index) != key) ++index;
-    child_slot(g, g.st.scratch.last_spawned_child).script.index = static_cast<u16>(index);
+    child_slot(g, c).script.index = static_cast<u16>(index);
 }
 
 }  // namespace
@@ -470,7 +459,7 @@ void update_objects(Sim& g) {
     // c/objects.c UpdateObjects: the creature pool's current capacity (12 in the classic game);
     // a record grown during the walk is visited in the same pass, as the recon's loop does.
     for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
-        if (child_slot(g, c).frame == kSlotFree) continue;
+        if (child_slot(g, c).is_free()) continue;
         update_creature(g, c);
     }
 
@@ -479,13 +468,14 @@ void update_objects(Sim& g) {
         assets::Entity& spawner = list.records[i];
         const u8 stride = spawner.stride;
         if (stride >= assets::kEntityEndStride) break;   // the loader ends the list here already
-        const bool active = spawner.sprite != assets::kEntityRetired && !(spawner.flags & assets::kEntBusy) &&
+        const bool active = !spawner.is_retired() && !(spawner.flags & assets::kEntBusy) &&
                             (s.game.expert_mode == 1 || !(spawner.kind & assets::kEntityExpertOnly));
         if (active) {
             const unsigned kind = spawner.kind & assets::kEntityKindMask;
             if (kind >= tables::kEntityHandlerTable.size())
                 unreachable_quirk("objects: entity kind above 12 (EntityHandlerTable overrun, entities.md 5)");
-            if (run_entity_handler(g, tables::kEntityHandlerTable[kind], EntityRef{i})) set_spawned_child_script(g, spawner);
+            if (const std::optional<unsigned> placed = run_entity_handler(g, tables::kEntityHandlerTable[kind], EntityRef{i}))
+                set_spawned_child_script(g, *placed, spawner);
         }
         // quirk: a stride of 0 makes the original process this record forever (entities.md 3).
         if (stride == 0) unreachable_quirk("objects: entity stride 0 (endless entity walk, entities.md 3)");

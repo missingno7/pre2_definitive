@@ -1,9 +1,12 @@
 // Player attacks: the attack state, the club sprite, the projectile throw and the projectiles'
 // flight (recon c/player.c UpdatePlayerStateAttack, FindFreeProjectileSlot,
 // UpdatePlayerProjectiles and the kind handlers; player.md 4).
+#include <optional>
+
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
+#include "game/script.hpp"
 #include "game/sound.hpp"
 
 namespace pre2 {
@@ -31,10 +34,10 @@ constexpr i16 kStandingAttackHop = -32;
 constexpr i16 kCrouchAttackHop = -48;
 
 // The attack sound of each weapon: the club 5, the hammer 0, the thrown axes 10.
-u16 attack_sound(u8 weapon) {
-    if (weapon == kWeaponClub) return 5;
-    if (weapon == kWeaponHammer) return 0;
-    return 10;
+Sfx attack_sound(u8 weapon) {
+    if (weapon == kWeaponClub) return Sfx::ClubSwing;
+    if (weapon == kWeaponHammer) return Sfx::Bomb;
+    return Sfx::Throw;
 }
 
 u16 projectile_script_word(int index) {
@@ -65,7 +68,7 @@ void place_player_sprite(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
 // hidden (Original: the overlay search of UpdatePlayerStateAttack, ending at the 0x55AA word).
 void show_club(Sim& g, const WeaponRecord& weapon) {
     const PlayerSlot& p = g.st.slots.player;
-    const u16 body_key = p.frame & kFrameNumberMask;
+    const u16 body_key = p.frame_number();
     for (unsigned r = weapon.first_row; r < static_cast<unsigned>(weapon.first_row + weapon.row_count); ++r) {
         const tables::WeaponOverlayRow& row = kWeaponOverlayRows[r];
         if (row.body_key != body_key) continue;
@@ -80,13 +83,13 @@ void show_club(Sim& g, const WeaponRecord& weapon) {
     }
 }
 
-// Original: FindFreeProjectileSlot. The lowest free projectile slot, or kProjectileSlots when
-// all four are in flight.
-unsigned find_free_projectile_slot(const Sim& g) {
+// Original: FindFreeProjectileSlot. The lowest free projectile slot, or nothing when all four
+// are in flight.
+std::optional<unsigned> find_free_projectile_slot(const Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
-        if (g.st.slots.projectiles[n].frame == kSlotFree) return n;
+        if (g.st.slots.projectiles[n].is_free()) return n;
     }
-    return kProjectileSlots;
+    return std::nullopt;
 }
 
 // Original: ApplyProjectileHeavy / ApplyProjectileLight. Kind 0 falls ever faster (+32 per
@@ -146,7 +149,7 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
         frame |= kFrameMirror;
         vel_x = -vel_x;
     }
-    write_slot_frame(g, kSlotProjectile0 + n, ps, frame);
+    set_slot_frame(g, kSlotProjectile0 + n, frame);
     ps.vel_x = vel_x;
     // quirk: the throw starts from the player sprite's position of the previous frame
     // (player.md 4.4)
@@ -202,9 +205,8 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
     const bool throws = (weapon.flags & 1) != 0;
     bool throw_failed = false;
     if (throws) {
-        const unsigned n = find_free_projectile_slot(g);
-        if (n < kProjectileSlots) {
-            throw_projectile(g, weapon, n);
+        if (const std::optional<unsigned> n = find_free_projectile_slot(g)) {
+            throw_projectile(g, weapon, *n);
             return;
         }
         throw_failed = true;
@@ -222,23 +224,16 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
 void update_player_projectiles(Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         ProjectileSlot& ps = g.st.slots.projectiles[n];
-        if (ps.frame == kSlotFree) continue;
-        if ((ps.flags() & kFlagsDrawn) == 0) {
-            write_slot_frame(g, kSlotProjectile0 + n, ps, kSlotFree);
+        if (ps.is_free()) continue;
+        if (!ps.drawn()) {
+            set_slot_frame(g, kSlotProjectile0 + n, kSlotFree);
             continue;
         }
         ps.x += pixel_step(ps.vel_x);
         ps.y += pixel_step(ps.vel_y);
-        int index = ps.script.index;
-        u16 word = projectile_script_word(index);
-        const i16 jump_bytes = static_cast<i16>(word);
-        if (jump_bytes < 0) {
-            // one jump back, by bytes (two per word); the word it lands on is the frame
-            index += jump_bytes / 2;
-            word = projectile_script_word(index);
-        }
-        ps.script = ProjectileScriptRef{static_cast<u16>(index + 1)};
-        ps.frame = word | (as_unsigned(ps.vel_x) & kFrameMirror);   // the speed's sign bit
+        const ScriptWord step = read_script_step(ps.script.index, FollowJumps::One, projectile_script_word);
+        ps.script = ProjectileScriptRef{static_cast<u16>(step.index + 1)};
+        ps.frame = step.word | mirror_bit(ps.vel_x < 0);   // the speed's sign bit
         run_projectile_kind_handler(ps);
     }
 }

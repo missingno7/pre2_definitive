@@ -149,7 +149,7 @@ const Tile16& cache_graphic(const Sim& g, const assets::LevelFile& file, const T
         if (w >= file.graphics.size()) unreachable_quirk("LoadLevelTileSet: tile word past the file graphics");
         return file.graphics[w];
     }
-    if (w == 0xFFFF) return stray;   // quirk: proximity-trap-residue.md 7.4
+    if (w == assets::kUnusedTileIndex) return stray;   // quirk: proximity-trap-residue.md 7.4
     const std::vector<Tile16>& shared = g.game_assets().shared_tiles.tiles;
     if (static_cast<std::size_t>(w - 0x100) >= shared.size()) {
         unreachable_quirk("UploadSpriteTiles: tile word past UNION.SQZ (cache graphic from unmodelled memory)");
@@ -177,7 +177,7 @@ void classify_tile_cache(Sim& g, const assets::LevelFile& file) {
             g.st.camera.grid_dirty_flag = 1;
         }
     }
-    g.st.present.prev_camera_col = 0xAA55;   // not a column: the next frame redraws everything
+    g.st.present.prev_camera_col = kRedrawRequestAtLoad;   // the next frame redraws everything
 }
 
 // BuildAnimatedTileTables: every tile is its own frame in the three phase tables, except an
@@ -218,14 +218,14 @@ inline constexpr u16 kBankBFirstFrame = 0x138;
 void scroll_effect_sources(Sim& g) {
     const u16 bank_a = g.st.live.sprite_banks.sprite_bank_a;
     for (assets::EffectSource& pickup : g.st.live.effect_sources) {
-        if (pickup.frame != 0xFFFF) pickup.frame = pickup.frame - bank_a + kBankAFirstFrame;
+        if (!pickup.is_unused()) pickup.frame = pickup.frame - bank_a + kBankAFirstFrame;
     }
     for (assets::TerrainEntity& platform : g.st.live.terrain_entities) {
-        if (platform.sprite != 0xFFFF) platform.sprite = platform.sprite - bank_a + kBankAFirstFrame;
+        if (!platform.is_free()) platform.sprite = platform.sprite - bank_a + kBankAFirstFrame;
     }
 }
 
-// RebaseEntitySpriteRefs: unless SpriteBankA is 0xFFFF, each spawner's sprite moves into the bank
+// RebaseEntitySpriteRefs: unless SpriteBankA is kNoSpriteBank, each spawner's sprite moves into the bank
 // it belongs to (unsigned compares: B first, then A; a sprite below A stays); then the banks
 // read 35h and 138h. The original walks the arena while the stride byte is <= 32h; the parsed
 // list ends at the first stride >= 32h (FFh in every shipped file).
@@ -233,11 +233,11 @@ void rebase_entity_sprite_refs(Sim& g) {
     assets::LevelBlock& live = g.st.live;
     const u16 bank_a = live.sprite_banks.sprite_bank_a;
     const u16 bank_b = live.sprite_banks.sprite_bank_b;
-    if (bank_a != 0xFFFF) {
+    if (bank_a != assets::kNoSpriteBank) {
         for (u16 i = 0; i < live.entities.count; ++i) {
             assets::Entity& spawner = live.entities.records[i];
             const u16 sprite = spawner.sprite;
-            if (sprite == 0xFFFF) continue;
+            if (spawner.is_retired()) continue;
             if (sprite >= bank_b) spawner.sprite = sprite - bank_b + kBankBFirstFrame;
             else if (sprite >= bank_a) spawner.sprite = sprite - bank_a + kBankAFirstFrame;
         }
@@ -252,7 +252,7 @@ void apply_secret_tile_patches(Sim& g) {
     u16 placed = 0;
     for (assets::CellChange& secret : g.st.live.cell_changes) {
         const u16 cell = secret.cell;
-        if (cell == 0xFFFF) continue;
+        if (secret.is_consumed()) continue;
         ++placed;
         secret.saved_tile = g.st.level.map[cell];
         g.st.level.map[cell] = secret.camouflage_tile;
@@ -273,7 +273,7 @@ void show_level_code_digits(Sim& g) {
     std::array<u16, assets::kEffectSourceCount> digits{};   // indices into the placed objects
     std::size_t count = 0;
     for (u16 i = 0; i < assets::kEffectSourceCount; ++i) {
-        const u16 digit = (pickups[i].frame & kFrameNumberMask) - kFirstDigitFrame;   // wraps below 11Bh
+        const u16 digit = frame_number(pickups[i].frame) - kFirstDigitFrame;   // wraps below 11Bh
         if (digit < 16) digits[count++] = i;
     }
     if (count == 0 || count % 4 != 0) return;
@@ -300,7 +300,7 @@ void save_rising_block_areas(Sim& g) {
     lv.pristine_block_count = 0;
     u16 bank_offset = 0;   // the original bank's byte offset (NextFreeSegment:0)
     for (assets::ProximityTrigger& block : g.st.live.proximity_triggers) {
-        if (block.map_offset == 0xFFFF) continue;
+        if (block.map_offset == assets::kProximityUnused) continue;
         const u8 rows = block.rows + block.steps;
         const u8 cols = block.cols;
         // A zero count runs its loop 256 times in the original and RestoreSceneryMap then copies

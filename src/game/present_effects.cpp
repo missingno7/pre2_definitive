@@ -109,7 +109,7 @@ void update_effect_particles(Sim& g) {
     // The widescreen simulation's point pool at its current capacity (20 dots in the original).
     for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n) {
         RopeDot& d = point_at(s, n);
-        if (d.x == kRopeDotFree) continue;
+        if (d.is_free()) continue;
         // The table entries are 64 * sin / cos; the step is (entry / 4) * distance / 16 pixels.
         d.x = wrap16(d.x + (((tables::kSineTable[d.angle] >> 2) * d.distance) >> 4));
         d.y = wrap16(d.y + (((tables::kCosineTable[d.angle] >> 2) * d.distance) >> 4));
@@ -130,7 +130,7 @@ void update_effect_particles(Sim& g) {
 void update_flies(Sim& g) {
     GameState& s = g.st;
     for (Fly& f : s.life.flies) {
-        if (f.x == kFlyFree) continue;
+        if (f.is_free()) continue;
         --f.timer;
         if (f.timer < 0) {
             f.timer = static_cast<i8>((step_random_seed(g) & 7) + 3);
@@ -166,9 +166,12 @@ void update_flies(Sim& g) {
     }
 }
 
+constexpr u16 kWindScriptEnd = 0xFFFF;   // the start-frame word after a wind script's last entry
+
 // UpdateWindAndFlakes: the wind script, every 4th frame, then the snow while there is wind.
 //
-// A level's wind script is a list of entries {start frame, wind step, wind limit} ended by 0xFFFF.
+// A level's wind script is a list of entries {start frame, wind step, wind limit} ended by
+// kWindScriptEnd.
 // After the entry's start frame the wind grows by its step; the script moves to the next entry
 // once that one's start frame has passed; the wind is kept within 0..limit (signed) while the
 // script has an entry. The wind is also the number of flakes.
@@ -179,7 +182,7 @@ void update_wind_and_flakes(Sim& g) {
         const u16 frame = s.life.script_frame_counter;
         const auto& script = tables::kWindScripts;
         const std::size_t entry = s.life.script_pointer.index;
-        if (script[entry] != 0xFFFF) {
+        if (script[entry] != kWindScriptEnd) {
             if (script[entry] < frame) {
                 s.per_life.snow_wind = static_cast<u16>(s.per_life.snow_wind + script[entry + 1]);
                 if (script[entry + 3] < frame) s.life.script_pointer.index = static_cast<u16>(entry + 3);

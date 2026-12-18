@@ -7,6 +7,7 @@
 #include "game/effects.hpp"
 #include "game/level.hpp"
 #include "game/objects.hpp"
+#include "game/pickups.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
@@ -20,7 +21,6 @@ namespace pre2::play {
 namespace {
 
 constexpr u8 kBounceFrames = 60;
-constexpr u16 kSoundDeathBounce = 7;
 constexpr u8 kMusicGameOver = 17;           // resource slot of BOULA.TRK
 constexpr u8 kFirstBonusLevel = 10;         // levels 10..15: bonus rooms, second parts, the final run
 constexpr u16 kDeathFrame = 0x21;
@@ -47,12 +47,11 @@ void finish(Sim& g, bool restart, u16 restart_value) {
     f.nested = NestedKind::None;
 }
 
-// Pickup kinds (frame - 0x35, a byte; items-and-scoring.md 3) that come back after a death even
-// when collected: the four weapons (0x0D, 0xB6, 0x2C, 0xE0), the first hang glider type (0x41), the
-// grenade (0xA9) and the bomb (0xAA).
+// Pickups that come back after a death even when collected: the four weapons, the first hang
+// glider type, the grenade and the bomb. The original compares the type's low byte.
 bool returns_after_death(u16 frame) {
-    const u8 kind = static_cast<u8>(frame - 0x35u);
-    return kind == 0x0D || kind == 0x2C || kind == 0x41 || kind == 0xA9 || kind == 0xAA || kind == 0xB6 || kind == 0xE0;
+    const u8 type = static_cast<u8>(frame - pickup::kTypeBase);
+    return pickup::weapon_of(type) || type == pickup::kFirstGlider || type == pickup::kGrenade || type == pickup::kBomb;
 }
 
 // Original: RestartFromCheckpoint, up to its EnterLevelView. What was collected and which secret
@@ -249,7 +248,7 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
 void begin_death_bounce(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& hero = s.slots.player;
-    start_sound_effect(g, kSoundDeathBounce, AudioSource{AudioSourceKind::Player, false, hero.x, hero.y});
+    start_sound_effect(g, Sfx::DeathBounce, AudioSource{AudioSourceKind::Player, false, hero.x, hero.y});
     hero.blink = 0;
     set_slot_frame(g, kSlotPlayer, kDeathFrame);
     hero.vel_y = kBounceJumpSpeed;

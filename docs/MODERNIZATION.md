@@ -127,6 +127,25 @@ batch 2 retypes them. render, assets and app are untouched so far.
 The signed fields took the narrowing casts of src/game from 595 to 371 and of src/runtime from
 167 to 130 (before the merge: src 1,032 -> 776). tools/headless 213 -> 215, tests 157 -> 152.
 
+### After batch 3 (pools, sentinels, frame word, duplicates; 01a9c76)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 0 | 0 | 1 |
+| assets | 2631 | 0 | 6 | 28 | 140 | 0 | 1 | 0 |
+| game | 13247 | 7 | 21 | 367 | 363 | 1 | 12 | 78 |
+| audio | 2667 | 0 | 3 | 121 | 563 | 2 | 2 | 0 |
+| runtime | 4545 | 0 | 1 | 123 | 70 | 0 | 3 | 9 |
+| render | 2616 | 0 | 0 | 55 | 317 | 0 | 4 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 2 | 0 |
+| **src** | 34324 | 16 | 49 | 739 | 2654 | 3 | 24 | 88 |
+
+Against the start of the batch (10e5995): src hex literals 2,687 -> 2,654 (game 388 -> 363, runtime
+79 -> 70), narrowing casts 748 -> 739, width helpers 51 -> 49. The lines grew by 75: the named
+accessors, predicates and comments outweigh the copies removed.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
@@ -135,14 +154,14 @@ Ordered by what a reader gains, then by risk. Status is kept current.
 |---|---|---|---|---|---|
 | 1 | Register-named locals, instruction comments, original addresses in code | all of `game`, `runtime`; some `render`, `assets`, `app` | low (local; the gate covers it) | batch 1: six file groups in parallel (objects; player and input; presentation; effects and level; bosses, camera, sound, pools; runtime); render, assets, app after | in progress |
 | 2 | Positions and speeds stored as `u16`, so every use is cast back to signed (`s16`, `sar16`) | `records.hpp`, `state.hpp`, all users | medium: unsigned compares and logical shifts must stay where the original made them | batch 2: one record type at a time | done (19cc597) |
-| 3 | Pool allocation answers in mixed conventions (bool inverted, sentinel index, output parameter) | `pools.cpp`, `effects_pools.cpp`, `objects_spawn.cpp` | medium: first-free order and exhaustion are behaviour | batch 3 | open |
-| 4 | Sentinels `0xFFFF`, `0x55AA`, `0xAA` as "nothing" | state defaults, pools | medium: some are read as data by quirks | batch 3, case by case | open |
+| 3 | Pool allocation answers in mixed conventions (bool inverted, sentinel index, output parameter) | `pools.cpp`, `effects_pools.cpp`, `objects_spawn.cpp` | medium: first-free order and exhaustion are behaviour | batch 3 | done (1175a6f) |
+| 4 | Sentinels `0xFFFF`, `0x55AA`, `0xAA` as "nothing" | state defaults, pools | medium: some are read as data by quirks | batch 3, case by case | done (dcd7921) |
 | 5 | Reads past the end of a table into the original's neighbouring data (vertical camera step table, `0x78C6`; the null record word `0x5651`) | `camera.cpp`, `state.hpp` `null_record_x` | high: reachable in play | batch 4: a bounded, named compatibility function each | open |
 | 6 | Scan-code key identities, joystick calibration state, VGA-related fields | `core/keys.hpp`, `input.cpp`, `state.hpp` | low to medium | batch 4 | open |
 | 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | open |
 | 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | done (6bcd36e) |
 | 9 | The faithful sound core keeps the original's data segment: a 64 KiB arena addressed by `DS_*` offsets, register-named locals | `src/audio/core` | medium: the PCM must stay bit-identical, aliasing may be relied on | batch 1, own agent; PCM compared with the reference and with 0.1.1 | done (9018d01) |
-| 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 3, with the sentinels (left by batch 2) | open |
+| 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 3, with the sentinels (left by batch 2) | done (1e5092b) |
 
 ## Batches
 
@@ -233,6 +252,64 @@ for the removed field. Gate after every step and on main after the merge; pictur
 34 of 34. Register names in src: 72 -> 16 (all `dx` as a delta field, `ch` as a character, or
 shell text).
 
+### Batch 3: pools, sentinels, the frame word, duplicates
+
+One agent, four steps, the gate after each.
+
+**The frame word** (1e5092b). `records.hpp` names its parts once: `frame_number()`, `drawn()`,
+`flashing()`, `mirrored()`, `is_free()` (`kSlotFree`), `with_frame_number`, `with_pose` (number and
+mirror, drawn and flash kept), `mirror_bit`, `flash_flipped`, `mirror_flipped`; `SlotHeader` has
+`request_flash`, `clear_drawn`, `mark_drawn`. Storage is the same `u16`; a free slot still reads as
+drawn, flashing and mirrored where the original relies on it (the level-5 mirror slot, the
+0x1FFF frame of a flipped free word in the sprite pass).
+
+**Pools** (1175a6f). Every allocator returns what it allocates: `alloc_child_record`,
+`alloc_particle`, `find_free_projectile_slot`, the spawners (`Placed`) and `spawn_score_popup`
+return `std::optional<unsigned>`; `spawn_effect_burst` returns how many particles it placed (the
+original's DX was the Y speed of a one-particle burst, read only by the bomb's fan, which now
+computes it). The original's parameter words became parameters: the burst origin and frame
+(`Burst`), the overlap mode (`Reach::Body` / `Reach::Weapon`), the landing flag and depth
+(`Overlap`, returned), the script's frame flags (`ScriptStep`), the pickup's taken frame, the
+flood fill's marks (a local). The trace still prints `EffectOriginX/Y`, `EffectFrame`,
+`LandingFlag`, `LandingDepth`, `ScriptFrameFlags` and `LastSpawnedChild`, so those writes stay,
+each marked "observed by the trace"; `FollowerOverlapMode` is always 0 when the trace reads it and
+is printed as 0. The stale popup slot is kept as a named quirk (`stale_popup`: the classic pool
+keeps the previous slot, the widescreen simulation reports FFh). One fan of four
+(`spawn_four_pickups`, `spawn_four_particles`) serves the bomb, the bosses' defeat and the
+minotaur's sparkles; one bones frame `kBonesBurstFrame`.
+
+**Sentinels** (dcd7921). One name each: `kRedrawRequest` / `kRedrawRequestAtLoad` with
+`PresentState::request_full_redraw()` (55AAh, and AA55h from LoadLevel; the trace prints the word),
+`kNoBridgeDip` beside `bridge_dip_cell` (renamed: it holds the dipped cell), `kUnusedTileIndex`,
+`kNoSpriteBank`, `kWindScriptEnd`, `TerrainRef::kNone`. The records answer for their own:
+`Entity::is_retired`, `EffectSource::is_unused`, `CellChange::is_consumed`,
+`TerrainEntity::is_free`, `RopeDot::is_free`, `Fly::is_free`, `L5Projectile::is_free`.
+
+**Duplicates** (6927fde). Merged only where the copies compute the same thing:
+one `Sfx` enum in sound.hpp; `knock_back_player` for a creature's touch and the bosses (the bosses'
+extra traction stays a separate `knock_back_sliding`; the hazard's and the skull's hurt pose is
+one helper, without the throw); `tile_of`, `cell_at`, `cell_above/below`, `pixel_step`, `kMapRow`
+and the slope rule `surface_depth` once in state.hpp (the property is widened by the caller,
+signed for the creatures and the player's signed reads); `GameProgress::score()/add_score`;
+`set_slot_frame` once in present.hpp (bosses, play flow, screens, projectiles,
+`free_render_slot`); `spawner_of`, `child_slot_number` once in pools.hpp; the script step
+`read_script_step` in script.hpp with `FollowJumps::One` (player, projectiles, intro scene) or
+`All` (creatures, game-over orbits) as the visible difference; `set_dac_block_0_15` (the unused
+`set_dac_block_0_to_15_if_flag`, the screens' copy and SetLevelPalette's loop); `camera_px_x/y`
+for the modern camera and the margin capture; the pickup types in `pickups.hpp` with `weapon_of`
+for the contact pass and `returns_after_death`.
+
+Learned: the player's own `cell_at(int row, int column)` became an overload of the shared
+`cell_at(i16 x, i16 y)` once `tile_of` returned `i16` everywhere, and its one call would have
+silently resolved to the other (it compiled and was wrong). It is gone; its caller passes the
+pixel position. A shared helper must not share its name with a different local one.
+
+Gate after every step (build, ctest 57 of 57, 34 of 34 reference scenarios, sample 20: 564
+scenarios, 0 not equal, anywhere 33 equal and 1 known). At the end (01a9c76): every
+family in full, 11,279 scenarios, 0 not equal, 3 known (the null animation walk: anywhere 2,
+cave 1); pictures 34 PASS, frames 34 PASS; MSVC 2022 /W4 /WX
+clean (every target but the SDL app).
+
 ## Findings for later batches
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
@@ -248,8 +325,6 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Written, never read** (remove once the trace writer stops printing them):
   `vertical_input_held`, `unused_countdown`, `state_frame_counter`. Recomputed before every use, so
   a local: `horizontal_input_held`.
-- **Misnamed:** `session.bridge_dip_tile` holds the dipped cell, not a tile; its "none" is 0x55AA.
-- **Sentinels:** `prev_camera_col = 0x55AA` asks for a full redraw.
 - **Reads into neighbouring original data, now each in one named function** (batch 4):
   `null_record_x`, `frame_height_as_read` (past the frame-height table), `player_anim_cursor_low_byte`
   (the script heap's address), `leftover_y_offset` and the throw's tail, `tile_flags_wide` (below
@@ -258,9 +333,7 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   (`audio/core/quirks.hpp`, tested by `audio_faithful_quirks`).
 - **Quirk missing from the specification:** the foot row reaches the map through a byte swap, so
   with Y in 0..15 the foot cell is column - 1 of row 0 (player_collision.cpp; recon c/player.c:313).
-- **Duplicated:** the animation-script step (a negative word jumps back) in player_anim.cpp,
-  update_player_projectiles, runtime/screens_frontend.cpp and runtime/screens_gameover.cpp. The tile
-  flag constants in assets/level.hpp and assets/level_records.hpp.
+- **Duplicated:** the tile flag constants in assets/level.hpp and assets/level_records.hpp.
 - **Build:** `PRE2_RECON_DIR` defaults to `../pre2_recon` relative to the source folder, so a
   worktree silently skips `audio_parity` unless it is given.
 - `fine_scroll` is read signed by the rope dots and unsigned elsewhere (differs only at >= 128,
@@ -271,16 +344,18 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   `PlayFlowState::restart_ax`, `cell.ch`.
 - **present.hpp** still carries 35 `cs:` addresses in its comments; its routines have callers in
   every module, so no area agent owned it.
-- **Scratch that is really arguments:** `effect_origin_x/y`, `effect_frame` (of
-  `spawn_effect_burst`), `follower_overlap_mode` (of `test_hitbox_overlap`). `spawn_effect_burst`
-  returns the original's DX (the Y seed). `shake_offset_bytes` is written and never read;
-  `hud_dirty_count` could be a local of `update_hud`.
-- **Duplicated:** the player hurt/knock-back block (effects_contacts.cpp:37, :169, :294, and the
-  bosses' `knock_back_player`); bare sound ids in effects, weapons and runtime (one enum in
-  `sound.hpp`); the four-velocity fan in effects_pools.cpp:141 and the minotaur's sparkles; the
-  camera pixel position computed three ways; the widescreen "each view cell" loop three times in
-  present_tiles.cpp; `boss_detail::set_slot_frame` duplicates `play::set_slot_frame`;
-  `set_dac_block_0_to_15_if_flag` has no callers (screens use their own).
+- **Kept only for the trace** (batch 3): the scratch words `effect_origin_x/y`, `effect_frame`,
+  `landing_flag`, `landing_depth`, `script_frame_flags`, `last_spawned_child` are written where the
+  original writes them and read by nothing but the trace writer (game/state.hpp `Scratch`);
+  `FollowerOverlapMode` is printed as 0 (tools/headless/ds_image.cpp). They go when the trace stops
+  printing them. `shake_offset_bytes` is written and never read; `hud_dirty_count` could be a local
+  of `update_hud`.
+- **Duplicated:** the widescreen "each view cell" loop three times in present_tiles.cpp. `map_at` is
+  defined twice (player_collision.cpp:40, objects_children.cpp:20).
+- **Pickup 2Ch** is the axe and also `kLastBonusLetterRange` (pickups.hpp): the weapon test comes
+  first, so the bonus-letter range really ends at 2Bh.
+- **u16 holding -1:** `screens.intro[0].facing = 0xFFFF` (runtime/screens_frontend.cpp:126; the
+  field is u16, left by batch 2).
 - **Names the sprites settled** (docs/GLOSSARY.md): the exit item is a lighter (code: `key`); the
   end-of-level props are a pot (62h, code `kPropLid`) on a stove (64h, code `kPropPot`) with its
   flame; the gorilla's parts are its body, head, guarding arm and striking arm (code `kMiddlePart`,

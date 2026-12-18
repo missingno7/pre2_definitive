@@ -79,7 +79,7 @@ Metrics frame_metrics(const Sim& g, u16 f) {
         m.size_known = false;
         return m;
     }
-    if (f == kFrameNumberMask) {
+    if (f == frame_number(flash_flipped(kSlotFree))) {
         const auto& raw = g.game_assets().font.raw;
         if (raw.size() <= tables::kFrameHotYAtIndex1FFFFontSheetOffset)
             unreachable_quirk("DrawSpriteObjects: ALLFONTS.SQZ shorter than the frame-0x1FFF hot spot read");
@@ -117,15 +117,15 @@ u32 slot_object(const GameState& s, unsigned slot) {
 void draw_object(Sim& g, unsigned slot) {
     GameState& s = g.st;
     SlotHeader& h = s.slots.header(slot);
-    h.frame = static_cast<u16>(h.frame & ~kFrameDrawn);
+    h.clear_drawn();
     const u16 frame_word = h.frame;
-    const bool mirror = (frame_word & kFrameMirror) != 0;   // the older mirror bits are never read
+    const bool mirror = frame_mirrored(frame_word);   // the older mirror bits are never read
 
     // A blinking sprite is drawn black except on every 4th pass.
     h.blink = sat_dec8(h.blink);
     SpritePass pass;
     if (h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0) {
-        pass = (frame_word & kFrameFlash) ? SpritePass::Flash : SpritePass::Normal;
+        pass = frame_flashing(frame_word) ? SpritePass::Flash : SpritePass::Normal;
     } else {
         pass = SpritePass::Black;
     }
@@ -161,14 +161,14 @@ void draw_object(Sim& g, unsigned slot) {
     const i16 top = static_cast<i16>(bottom - m.height);
     if (top >= s.view.geo.height_px) return;
 
-    h.frame = static_cast<u16>((h.frame | kFrameDrawn) & ~kFrameFlash);
+    h.mark_drawn();
 
     PresentImage& img = composing(g);
     SceneSprite sp;
     sp.slot = static_cast<u16>(slot);
     sp.gen = s.present.slot_generation[slot];
     sp.id = sprite_id(sp.gen, slot);
-    sp.frame = static_cast<u16>(frame_word & kFrameNumberMask);
+    sp.frame = frame_number(frame_word);
     sp.mirror = mirror;
     sp.pass = pass;
     sp.screen_space = frame == kFrameGauge;
@@ -250,8 +250,8 @@ struct MarginCapture {
         const u16 f = static_cast<u16>(fw & kFrameMetricsIndexMask);
         if (f >= kFrameTableSize || f == kFrameGauge) return false;
         fm = &tables::kFrameMetrics[f];
-        sp.frame = static_cast<u16>(fw & kFrameNumberMask);
-        sp.mirror = (fw & kFrameMirror) != 0;
+        sp.frame = frame_number(fw);
+        sp.mirror = frame_mirrored(fw);
         const u8 hot_x = sp.mirror ? static_cast<u8>(fm->width - fm->hot_x) : fm->hot_x;
         // 32-bit placement from the signed world words (see the coverage note above).
         const i32 left = i32{x} - i32{static_cast<i8>(hot_x)} - camera_x;
@@ -282,7 +282,7 @@ struct MarginCapture {
         sp.slot = static_cast<u16>(kMarginSlotBase + ordinal);
         sp.gen = s.present.level_epoch;
         sp.id = kMarginIdBit | ordinal;
-        sp.pass = (fw & kFrameFlash) ? SpritePass::Flash : SpritePass::Normal;
+        sp.pass = frame_flashing(fw) ? SpritePass::Flash : SpritePass::Normal;
         sp.object = object;
         push(sp, kSlotCount);
     }
@@ -292,7 +292,7 @@ struct MarginCapture {
     // top >= height).
     void live_slot(unsigned slot) {
         const SlotHeader& h = s.slots.header(slot);
-        if (h.is_free() || (h.flags() & kFlagsDrawn)) return;
+        if (h.is_free() || h.drawn()) return;
         SceneSprite sp;
         const tables::FrameMetrics* fm = nullptr;
         if (!place(h.frame, h.x, h.y, sp, fm)) return;
@@ -308,7 +308,7 @@ struct MarginCapture {
         const unsigned listed_count = pool_count(s, PoolKind::DrawList);
         for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
             const assets::EffectSource& src = s.live.effect_sources[k];
-            if (src.frame == assets::kEffectSourceUnused) continue;
+            if (src.is_unused()) continue;
             bool listed = false;
             for (unsigned n = 0; n < listed_count && !listed; ++n) {
                 const PoolSlot& d = draw_list_at(s, n);
@@ -325,7 +325,7 @@ struct MarginCapture {
         for (unsigned n = 0; n < count; ++n) {
             const TerrainSlot& t = terrain_at(s, n);
             if (t.is_free() || t.link.index != k) continue;
-            if (!drawn_only || (t.flags() & kFlagsDrawn)) return true;
+            if (!drawn_only || t.drawn()) return true;
         }
         return false;
     }
@@ -333,7 +333,7 @@ struct MarginCapture {
     void terrain(bool sleeping_only) {
         for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
             const assets::TerrainEntity& t = s.live.terrain_entities[k];
-            if (t.sprite == assets::kTerrainFree || projected(k, sleeping_only)) continue;
+            if (t.is_free() || projected(k, sleeping_only)) continue;
             if (sleeping_only) {
                 // native/enh_margin.c: the early return of the directional update.
                 if (t.falling()) continue;
@@ -348,7 +348,7 @@ struct MarginCapture {
         const assets::EntityList& list = s.live.entities;
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Entity& e = list.records[i];
-            if (e.sprite == assets::kEntityRetired || (e.flags & assets::kEntBusy)) continue;
+            if (e.is_retired() || (e.flags & assets::kEntBusy)) continue;
             if (s.game.expert_mode != 1 && (e.kind & assets::kEntityExpertOnly)) continue;
             const unsigned kind = e.kind & assets::kEntityKindMask;
             if (kind < 1 || kind > 9) continue;
@@ -369,7 +369,7 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
     if (cfg.margin_sources == GameConfig::MarginSources::None || out.surface != Surface::World) return;
     MarginCapture m{s, out};
     m.camera_x = camera_px_x(s);
-    m.camera_y = (s.camera.camera_row << 4) + s.per_life.fine_scroll;
+    m.camera_y = camera_px_y(s);
     m.view_w = s.view.geo.width_px;
     m.view_h = s.view.geo.height_px;
     if (cfg.margin_sources == GameConfig::MarginSources::SleepingTerrain) {
@@ -406,7 +406,7 @@ void draw_sprite_objects(Sim& g) {
     else img.game.sprites.clear();
     s.per_life.sprite_pass_counter = static_cast<u16>(s.per_life.sprite_pass_counter + 1);
     // Identity of the player's overlay (scene.hpp rule (e)).
-    const bool overlay = s.slots.attack.frame != kSlotFree;
+    const bool overlay = !s.slots.attack.is_free();
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];
     s.present.overlay_seen = overlay;
     // Slot 115 down to 0; c/sprites.c DrawSpriteObjects (variant): descending role order, each
@@ -414,7 +414,7 @@ void draw_sprite_objects(Sim& g) {
     // identity in the classic simulation).
     for (unsigned n = render_count(s); n-- > 0;) {
         const unsigned slot = render_slot(s, n);
-        if (s.slots.header(slot).frame != kSlotFree) draw_object(g, slot);
+        if (!s.slots.header(slot).is_free()) draw_object(g, slot);
     }
     // Presentation bookkeeping (scene.hpp): the margin capture of a World image that is not
     // frozen.
@@ -427,6 +427,13 @@ void bump_slot_generation(Sim& g, unsigned slot) {
     // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
     if (slot == kSlotAttack) return;
     ++g.st.present.slot_generation[slot];
+}
+
+void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
+    SlotHeader& h = g.st.slots.header(slot);
+    const bool was_free = h.is_free();
+    h.frame = frame;
+    if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
 }
 
 void bump_all_slot_generations(Sim& g) {

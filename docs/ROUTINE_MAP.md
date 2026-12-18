@@ -404,7 +404,7 @@ or a callee waits for a frame, a key or a timer.
 | PrintDecimalWord | system.c | runtime frontend | no |
 | ReadJoystickTimes | system.c | private to input.hpp | no |
 | ResourceNameAt | system.c | machine: dropped (resource files) | no |
-| SetDacBlock0To15IfFlag | system.c | present.hpp | no |
+| SetDacBlock0To15IfFlag | system.c | present.hpp: set_dac_block_0_15 | no |
 | SetLevelPalette | system.c | present.hpp: set_level_palette | no |
 | SetStartupPalette | system.c | runtime frontend | no |
 | StartSoundEffect | system.c | sound.hpp: start_sound_effect | no |

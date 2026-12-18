@@ -11,10 +11,25 @@ namespace pre2 {
 
 struct Sim;
 
+// The sound effects of SAMPLE.SQZ, by the events that play them (audio.md 5: every trigger).
+enum class Sfx : u16 {
+    Bomb = 0,            // the grenade and bomb pickups; the hammer's swing
+    Hurt = 1,            // a hazard, the poison skull or a boss's part hurts; the light switch OFF
+    Kill = 2,            // a weapon kills a creature; the minotaur script's sound opcode
+    Bounce = 3,          // the player bounces on a creature, or high off the gorilla's head
+    Bonus = 4,           // an extra life, an energy item, a bouncing big bonus
+    ClubSwing = 5,       // the club's swing
+    // 6 is never played (its sample has length 0)
+    DeathBounce = 7,     // the dead hero's bounce starts
+    Pickup = 8,          // most pickups, a tally item landing, a hit on the gorilla
+    CreatureHurts = 9,   // a creature hurts the player
+    Throw = 10,          // the axe or the double axe thrown
+};
+
 // Starts sound effect `id` (Original: StartSoundEffect; the effect table of SAMPLE.SQZ):
 // appends AudioCommand{SoundEffect, id, source}. `source` is where the sound happens, the tag the
 // reconstruction emits with it (observation and stereo placement only).
-void start_sound_effect(Sim& g, u16 id, AudioSource source = {});
+void start_sound_effect(Sim& g, Sfx id, AudioSource source = {});
 
 // Asks for the song in music slot `slot` (Original: ActivateResourceSlot). With a Sound Blaster
 // (cfg.sound), unless the slot is already the active one (resource_flags bit 01h) or a demo is

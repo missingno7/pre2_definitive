@@ -122,7 +122,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         pan_camera(g, target_col, target_row, true);
         v.camera_min_col = min_col;
         v.camera_max_col = max_col;
-        s.present.prev_camera_col = 0x55AA;   // a full redraw request
+        s.present.request_full_redraw();
         s.camera.grid_dirty_flag = 1;
     }
     pan_camera(g, target_col, target_row, false);   // the variant has arrived: nothing to do

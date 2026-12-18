@@ -148,7 +148,7 @@ inline constexpr std::array<u8, kEntityKindCount> kEntityKindStride = {
 
 inline constexpr u8 kEntityKindMask = 0x7F;
 inline constexpr u8 kEntityExpertOnly = 0x80;   // kind bit 7: skipped unless ExpertMode == 1
-inline constexpr u16 kEntityRetired = 0xFFFF;   // sprite word
+inline constexpr u16 kEntityRetired = 0xFFFF;   // sprite word: the spawner places no more creatures
 inline constexpr u8 kEntityEndStride = 0x32;    // UpdateObjects: stride >= 32h ends the list
 
 // ENTF_* (entity +4)
@@ -174,6 +174,8 @@ struct Entity {
     i16 y = 0;             // +0Bh: Y pixels; kinds 0, 10: tile box bytes (box_cols, box_rows)
     EntityParams params{}; // +0Dh..: alternative = kind & 7Fh
 
+    constexpr bool is_retired() const { return sprite == kEntityRetired; }
+
     // Tile box of kinds 0 and 10: bytes +9 x, +0Ah y, +0Bh w, +0Ch h.
     constexpr u8 box_col() const { return lo8(as_unsigned(x)); }
     constexpr u8 box_row() const { return hi8(as_unsigned(x)); }
@@ -191,6 +193,9 @@ struct EntityList {
 
 // ---- sprite banks (level-format.md 5.7) ----------------------------------------------------
 
+// SpriteBankA of a level whose spawners keep their sprite numbers (RebaseEntitySpriteRefs).
+inline constexpr u16 kNoSpriteBank = 0xFFFF;
+
 struct SpriteBanks {
     u16 sprite_bank_a = 0x0035;  // SpriteBankA (image 0x0035)
     u16 sprite_bank_b = 0x0138;  // SpriteBankB (image 0x0138)
@@ -198,25 +203,31 @@ struct SpriteBanks {
 
 // ---- cell-change (secret tile) records, 80 x 5 (level-format.md 5.5, triggers.md 4) ---------
 
+inline constexpr std::size_t kCellChangeCount = 80;
+inline constexpr u16 kCellConsumed = 0xFFFF;   // the cell word of an unused or used-up record
+
 struct CellChange {
     u8 camouflage_tile = 0;  // +0
     u8 saved_tile = 0;       // +1
     u8 timer_flags = 0;      // +2: 80h armed countdown, 40h burst class, low bits countdown
-    u16 cell = 0;            // +3: row<<8|col; 0xFFFF = unused or consumed
+    u16 cell = 0;            // +3: row<<8|col; kCellConsumed
+
+    constexpr bool is_consumed() const { return cell == kCellConsumed; }
 };
-inline constexpr std::size_t kCellChangeCount = 80;
-inline constexpr u16 kCellConsumed = 0xFFFF;
 
 // ---- effect sources, 70 x 7 (level-format.md 5.6, items-and-scoring.md) --------------------
+
+inline constexpr std::size_t kEffectSourceCount = 70;
+inline constexpr u16 kEffectSourceUnused = 0xFFFF;   // the frame word of an unused or collected pickup
 
 struct EffectSource {
     i16 x = 0;      // +0
     i16 y = 0;      // +2: sway is added in place by BuildEffectDrawList
-    u16 frame = 0;  // +4: 0xFFFF = unused/consumed; 0x2000/0x4000/0x8000 as a slot frame word
+    u16 frame = 0;  // +4: a render slot's frame word (game/records.hpp), or kEffectSourceUnused
     i8 sway = 0;    // +6: phase -3..3
+
+    constexpr bool is_unused() const { return frame == kEffectSourceUnused; }
 };
-inline constexpr std::size_t kEffectSourceCount = 70;
-inline constexpr u16 kEffectSourceUnused = 0xFFFF;
 
 // ---- terrain entities, 16 x 0Fh (level-format.md 5.8, entities.md 11) ----------------------
 //
@@ -241,17 +252,19 @@ struct TerrainDirectional {
 };
 using TerrainMotion = std::variant<TerrainFalling, TerrainDirectional>;
 
+inline constexpr std::size_t kTerrainEntityCount = 16;
+inline constexpr u16 kTerrainFree = 0xFFFF;   // the sprite word of an unused platform record
+
 struct TerrainEntity {
     i16 x = 0;            // +0
     i16 y = 0;            // +2: rest Y for the falling kind (displacement added around the update)
-    u16 sprite = 0;       // +4: frame; 0xFFFF = free
+    u16 sprite = 0;       // +4: frame; kTerrainFree
     u8 flags = 0;         // +6: low nibble 8 falling, else direction = flags & 7; 40h ridden; 80h always
     TerrainMotion motion{};
 
     constexpr bool falling() const { return (flags & 0x0F) == 8; }
+    constexpr bool is_free() const { return sprite == kTerrainFree; }
 };
-inline constexpr std::size_t kTerrainEntityCount = 16;
-inline constexpr u16 kTerrainFree = 0xFFFF;
 inline constexpr u8 kTerrainRidden = 0x40;
 inline constexpr u8 kTerrainAlways = 0x80;
 

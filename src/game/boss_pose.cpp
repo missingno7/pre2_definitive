@@ -62,7 +62,7 @@ void compute_pose(Sim& g, const tables::BossOp& op) {
     // Mirrored (the player is to the right): every frame's mirror bit toggles, so the table's
     // pre-mirrored frames turn the other way.
     if (mirrored) {
-        for (BossPose& p : pose) p.frame = static_cast<u16>(p.frame ^ kFrameMirror);
+        for (BossPose& p : pose) p.frame = mirror_flipped(p.frame);
     }
 }
 

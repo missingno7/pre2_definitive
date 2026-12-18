@@ -77,7 +77,7 @@ void control_glider_flight(Sim& g) {
 
 // The frame metrics of a frame word (frame number below the flag bits).
 const tables::FrameMetrics& frame_metrics(u16 frame) {
-    const u16 index = frame & kFrameNumberMask;
+    const u16 index = frame_number(frame);
     if (index >= tables::kFrameMetrics.size()) unreachable_quirk("TestHitboxOverlapInset: frame past the metrics tables");
     return tables::kFrameMetrics[index];
 }
@@ -222,9 +222,9 @@ void update_player_render_slot(Sim& g) {
         const int speed = std::abs(p.vel_x);
         u16 body = speed > 64 ? kGliderBodyFast : speed > 32 ? kGliderBodyCruise : kGliderBodySlow;
         if (pitch < kLevelPitch) body = kGliderBodyLowPitch - pitch;
-        p.frame = (p.frame & kFrameMirror) | body;
+        p.frame = mirror_bit(p.mirrored()) | body;
     }
-    const u16 body_key = p.frame & kFrameNumberMask;
+    const u16 body_key = p.frame_number();
     const bool mirrored = body_mirrored(p);
     if ((s.input.input_up | s.input.input_down) == 0) {
         if (pitch < kLevelPitch) ++pitch;

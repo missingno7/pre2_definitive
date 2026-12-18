@@ -382,7 +382,7 @@ std::unique_ptr<GameState> running_state(const assets::AssetStore& store, u16 wi
 
 unsigned occupied_children(GameState& s) {
     unsigned n = 0;
-    for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) n += child_at(s, c).frame != kSlotFree;
+    for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) n += !child_at(s, c).is_free();
     return n;
 }
 
@@ -406,12 +406,9 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     // Children: the lowest free record until the pool is exhausted (growth in the variant).
     unsigned got = 0;
     for (int i = 0; i < 300; ++i) {
-        unsigned c = 0;
-        if (objects_detail::alloc_child_record(g, c)) {
-            check(c == objects_detail::kNoChild, "%s: failed child allocation names record %u", tag, c);
-            break;
-        }
-        ChildSlot& ch = child_at(s, c);
+        const std::optional<unsigned> c = objects_detail::alloc_child_record(g);
+        if (!c) break;
+        ChildSlot& ch = child_at(s, *c);
         ch.frame = 0x10;
         ch.x = s.slots.player.x;
         ch.y = s.slots.player.y;
@@ -421,22 +418,20 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     check(occupied_children(s) == (wide ? kWideChildMax : kChildSlots), "%s: %u children occupied", tag, occupied_children(s));
 
     // Particles: a burst of count 0 takes every free record (growing to the maximum).
-    s.scratch.effect_frame = 0x2046;
-    s.scratch.effect_origin_x = s.slots.player.x;
-    s.scratch.effect_origin_y = s.slots.player.y;
-    spawn_effect_burst(g, 0x30, -0x80, 0);
+    const Burst bones{s.slots.player.x, s.slots.player.y, kBonesBurstFrame};
+    spawn_effect_burst(g, bones, 0x30, -0x80, 0);
     expect_count(PoolKind::Particle, wide ? kWideParticleMax : kParticleSlots, "bursts full");
     unsigned busy = 0;
-    for (unsigned n = 0; n < pool_count(s, PoolKind::Particle); ++n) busy += particle_at(s, n).frame != kSlotFree;
+    for (unsigned n = 0; n < pool_count(s, PoolKind::Particle); ++n) busy += !particle_at(s, n).is_free();
     check(busy == pool_count(s, PoolKind::Particle), "%s: %u of the particles taken", tag, busy);
-    spawn_effect_burst(g, 0x30, -0x80, 5);   // exhausted: nothing, no trap
+    check(spawn_effect_burst(g, bones, 0x30, -0x80, 5) == 0, "%s: a burst into an exhausted pool placed particles", tag);
     spawn_drifting_rock(g);
 
     // Pop-ups: exhaustion leaves LastDebrisSlot unset in the variant (no stale pop-up).
     for (int i = 0; i < 200; ++i) spawn_score_popup(g, 0x50, kSlotPlayer);
     expect_count(PoolKind::Popup, wide ? kWidePopupMax : kPopupSlots, "pop-ups full");
     busy = 0;
-    for (unsigned n = 0; n < pool_count(s, PoolKind::Popup); ++n) busy += popup_at(s, n).frame != kSlotFree;
+    for (unsigned n = 0; n < pool_count(s, PoolKind::Popup); ++n) busy += !popup_at(s, n).is_free();
     check(busy == pool_count(s, PoolKind::Popup), "%s: %u of the pop-ups taken", tag, busy);
     if (wide) check(s.scratch.last_popup_slot == Scratch::kLastPopupUnset, "wide: LastDebrisSlot after exhaustion %u", s.scratch.last_popup_slot);
 
@@ -581,7 +576,7 @@ int suite_geometry(const assets::AssetStore& store) {
             }
             // Exit contacts: every exit source can be projected and reached in the variant.
             for (const assets::EffectSource& src : la.state.block.effect_sources) {
-                const u16 f = src.frame & kFrameNumberMask;
+                const u16 f = frame_number(src.frame);
                 if (src.frame == assets::kEffectSourceUnused || (f != 0x116 && f != 0x117)) continue;
                 const u16 col = static_cast<u16>(as_unsigned(src.x) / 16);
                 const RegionKind kind = level == 5 && col >= 35 ? RegionKind::TowerLower : RegionKind::Main;

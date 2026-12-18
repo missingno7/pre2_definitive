@@ -48,10 +48,9 @@ int wrapped_distance(int a, int b) {
     return d < 0 ? -d : d;
 }
 
-// SetEffectOriginFromRecord: bursts start at the top-left pixel of the secret's cell.
-void set_burst_origin_at_cell(Sim& g, const CellChange& secret) {
-    g.st.scratch.effect_origin_x = cell_column(secret.cell) * 16;
-    g.st.scratch.effect_origin_y = cell_row(secret.cell) * 16;
+// SetEffectOriginFromRecord: a secret's bursts start at the top-left pixel of its cell.
+Burst burst_at_cell(const CellChange& secret, u16 frame) {
+    return Burst{static_cast<i16>(cell_column(secret.cell) * 16), static_cast<i16>(cell_row(secret.cell) * 16), frame};
 }
 
 // Opens the secret: its real tile goes back into the map and the record is used up. A cell inside
@@ -75,7 +74,7 @@ void open_secret(Sim& g, CellChange& secret) {
     if (col - cam_col < 20 && row - cam_row < 12) blit_tile_to_ring(g, tile, cell);
     s.camera.anim_visible_flag = 1;
     s.camera.grid_dirty_flag = 1;
-    s.present.prev_camera_col = 0x55AA;   // a full redraw request
+    s.present.request_full_redraw();
 }
 
 // The rubble of a breakable wall: 132h on level 3, 12Ch on levels 6 and 7, else 134h.
@@ -103,7 +102,6 @@ bool count_hit(Sim& g, CellChange& secret) {
 // projectile's horizontal speed for a thrown weapon.
 bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 frame, u16 count) {
     GameState& s = g.st;
-    s.scratch.effect_frame = frame;
     bool facing_left;
     if (weapon_slot >= kSlotPlayer) {
         if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotTrail0)
@@ -112,7 +110,7 @@ bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 fra
     } else {
         facing_left = s.slots.player.facing < 0;
     }
-    spawn_effect_burst(g, facing_left ? 48 : -48, -112, count);
+    spawn_effect_burst(g, burst_at_cell(secret, frame), facing_left ? 48 : -48, -112, count);
     return count_hit(g, secret);
 }
 
@@ -128,14 +126,13 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
         const u8 counter = secret.timer_flags - 1;
         secret.timer_flags = counter;
         if (counter & kTreasure) return true;
-        set_burst_origin_at_cell(g, secret);
         u16 bonus;
         do {
             bonus = next_wind_random(g) & 7;
         } while (bonus == 0);
-        s.scratch.effect_frame = kTreasureFrameBase + bonus;
-        s.scratch.effect_origin_y -= kTreasureDropHeight;
-        spawn_effect_burst(g, 0, 0, 1);
+        Burst treasure = burst_at_cell(secret, kTreasureFrameBase + bonus);
+        treasure.y -= kTreasureDropHeight;
+        spawn_effect_burst(g, treasure, 0, 0, 1);
         open_secret(g, secret);
         return true;
     }
@@ -145,20 +142,18 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     const i16 since = now - s.session.last_effect_tick;
     if (std::abs(since) < static_cast<int>(kHitRateLimit)) return false;
     s.session.last_effect_tick = now;
-    set_burst_origin_at_cell(g, secret);
 
+    // Every hit from here on throws something from the secret's cell (SetEffectOriginFromRecord).
     const u8 counter = secret.timer_flags;
     if (!(counter & kBreakable)) return throw_at_attacker(g, secret, weapon_slot, random_pickup_frame(g), 1);
     if (counter == kWallLastHit) {
         secret.timer_flags = 0;
-        s.scratch.effect_frame = rubble_frame(g);
-        spawn_effect_burst(g, 32, -48, 2);
+        spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 32, -48, 2);
         // quirk: level 8 keeps the rubble burst's count of 2 (triggers.md 4).
         if (s.game.current_level == 8) return throw_at_attacker(g, secret, weapon_slot, 0x136, 2);
         return throw_at_attacker(g, secret, weapon_slot, kWallPieceFrame, 4);
     }
-    s.scratch.effect_frame = rubble_frame(g);
-    spawn_effect_burst(g, 48, -96, 4);
+    spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 48, -96, 4);
     return count_hit(g, secret);
 }
 
@@ -168,7 +163,7 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
 void open_connected_secrets(Sim& g, u16 first) {
     GameState& s = g.st;
     auto& secrets = s.live.cell_changes;
-    s.scratch.cell_change_marks.fill(0);
+    std::array<u8, assets::kCellChangeCount> marks{};   // CellChangeMarks: opened in this flood
     std::array<u16, assets::kCellChangeCount + 1> pending{};
     std::size_t depth = 0;
     u16 centre = first;
@@ -178,8 +173,8 @@ void open_connected_secrets(Sim& g, u16 first) {
             if (cell == assets::kCellConsumed || cell == centre) continue;
             if (wrapped_distance(cell_column(cell), cell_column(centre)) > 1) continue;
             if (wrapped_distance(cell_row(cell), cell_row(centre)) > 1) continue;
-            if (s.scratch.cell_change_marks[j] != 0) continue;
-            ++s.scratch.cell_change_marks[j];
+            if (marks[j] != 0) continue;
+            ++marks[j];
             pending[depth++] = cell;
             open_secret(g, secrets[j]);   // ApplyCellChangeRecord
         }

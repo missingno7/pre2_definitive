@@ -15,6 +15,7 @@
 #include "core/keys.hpp"
 #include "game/effects.hpp"
 #include "game/input.hpp"
+#include "game/present.hpp"
 #include "game/scene.hpp"
 #include "game/sim.hpp"
 #include "game/sound.hpp"
@@ -428,7 +429,7 @@ void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     f.text_advance = 4;
     f.wave_phase = 2;
     f.screen_first_frame = 1;
-    set_dac_block_0_15(g, tables::kMapScreenPalette.data());
+    set_dac_block_0_15(g, tables::kMapScreenPalette);
     start_ring_display(f, callback == MapScreenCallback::ModeSelect ? RingScreen::ModeSelect : RingScreen::CodeEntry);
     f.map_screen.phase = kMapScreenShowFrame;
 }
@@ -545,7 +546,7 @@ void begin_show_world_map_scroll_in(Sim& g) {
     f.prev_map_scroll_x = 0;
     f.prev_map_scroll_y = 0;
     f.map_scroll_x = kWorldMapScrollStart;
-    set_dac_block_0_15(g, tables::kWorldMapPalette.data());
+    set_dac_block_0_15(g, tables::kWorldMapPalette);
     f.video_disabled = false;
     // The play flow sets the video mode right before: display memory is clear, so the ring starts
     // black.

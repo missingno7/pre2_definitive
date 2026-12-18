@@ -99,11 +99,6 @@ Pace wait_sound_ticks(Sim& g);
 // level loop with 0).
 void level_finish(Sim& g);
 
-// A frame write of the play flow and the screens to render slot `slot`, with the scene identity
-// rule (a)/(b) (game/scene.hpp): a new generation when the slot turns from empty to a frame or
-// back.
-void set_slot_frame(Sim& g, unsigned slot, u16 frame);
-
 // The nested DrawSpriteObjects pass of a sequence and its observer point.
 void nested_sprite_pass(Sim& g, const FlowHooks& hooks);
 

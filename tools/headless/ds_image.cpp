@@ -128,9 +128,11 @@ const Scalar kScalars[] = {
     RO("ScriptPointer", 2, wind_script_ptr(s.life.script_pointer)),
     RW16("ScriptFrameCounter", s.life.script_frame_counter),
     // misc
-    RW16("BridgeDipTile", s.session.bridge_dip_tile),
+    RW16("BridgeDipTile", s.session.bridge_dip_cell),
     RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.popup_ring_head))),
-    RW8("FollowerOverlapMode", s.scratch.follower_overlap_mode),
+    // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
+    // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.
+    {"FollowerOverlapMode", 1, [](const GameState&) -> u32 { return 0; }, nullptr},
     RO("LastSpawnedChild", 2,
        s.scratch.last_spawned_child == Scratch::kLastSpawnedUnset ? u16{0} : slot_addr(kSlotChild0 + s.scratch.last_spawned_child)),
     RW8("LandingFlag", s.scratch.landing_flag),

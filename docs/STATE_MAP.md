@@ -256,7 +256,7 @@ Conventions:
 | PlayerX | 4F1C | F | `s.slots.player.x` | `i16` | slot 1 |
 | PlayerY | 4F1E | F | `s.slots.player.y` | `i16` |  |
 | PlayerFrameWord | 4F20 | F | `s.slots.player.frame` | `u16` |  |
-| PlayerFrameHigh | 4F21 | F | `s.slots.player.flags()` | `u8` | high byte of the frame word |
+| PlayerFrameHigh | 4F21 | F | `s.slots.player.frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | PlayerVelX | 4F22 | F | `s.slots.player.vel_x` | `i16` |  |
 | PlayerVelXHigh | 4F23 | F | high byte of `s.slots.player.vel_x` | `u8` |  |
 | MotionShift | 4F24 | F | `s.slots.player.motion_shift` | `u8` |  |
@@ -284,23 +284,23 @@ Conventions:
 | BossSlot103X | 5648 | F | `s.slots.boss_parts[0].x` | `i16` |  |
 | BossSlot103Y | 564A | F | `s.slots.boss_parts[0].y` | `i16` |  |
 | BossSlot103Frame | 564C | F | `s.slots.boss_parts[0].frame` | `u16` |  |
-| BossSlot103Flags | 564D | F | `s.slots.boss_parts[0].flags()` | `u8` | high byte of the frame word |
+| BossSlot103Flags | 564D | F | `s.slots.boss_parts[0].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot104X | 565A | F | `s.slots.boss_parts[1].x` | `i16` |  |
 | BossSlot104Y | 565C | F | `s.slots.boss_parts[1].y` | `i16` |  |
 | BossSlot104Frame | 565E | F | `s.slots.boss_parts[1].frame` | `u16` |  |
-| BossSlot104Flags | 565F | F | `s.slots.boss_parts[1].flags()` | `u8` | high byte of the frame word |
+| BossSlot104Flags | 565F | F | `s.slots.boss_parts[1].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot105X | 566C | F | `s.slots.boss_parts[2].x` | `i16` |  |
 | BossSlot105Y | 566E | F | `s.slots.boss_parts[2].y` | `i16` |  |
 | BossSlot105Frame | 5670 | F | `s.slots.boss_parts[2].frame` | `u16` |  |
-| BossSlot105Flags | 5671 | F | `s.slots.boss_parts[2].flags()` | `u8` | high byte of the frame word |
+| BossSlot105Flags | 5671 | F | `s.slots.boss_parts[2].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot106X | 567E | F | `s.slots.boss_parts[3].x` | `i16` |  |
 | BossSlot106Y | 5680 | F | `s.slots.boss_parts[3].y` | `i16` |  |
 | BossSlot106Frame | 5682 | F | `s.slots.boss_parts[3].frame` | `u16` |  |
-| BossSlot106Flags | 5683 | F | `s.slots.boss_parts[3].flags()` | `u8` | high byte of the frame word |
+| BossSlot106Flags | 5683 | F | `s.slots.boss_parts[3].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot107X | 5690 | F | `s.slots.boss_parts[4].x` | `i16` |  |
 | BossSlot107Y | 5692 | F | `s.slots.boss_parts[4].y` | `i16` |  |
 | BossSlot107Frame | 5694 | F | `s.slots.boss_parts[4].frame` | `u16` |  |
-| BossSlot107Flags | 5695 | F | `s.slots.boss_parts[4].flags()` | `u8` | high byte of the frame word |
+| BossSlot107Flags | 5695 | F | `s.slots.boss_parts[4].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | FrameDataOffsets | 5F48 | S | not state |  | sprite-sheet layout; the asset store owns it |
 | MapMarkerFrameOffset | 62DA | C | table -> see TABLE_MAP |  | derived: FrameDataOffsets[457], written by LoadSpriteSheet (BuildFrameOffsets); sprite-sheet layout, not a table |
 | FrameDataSegments | 62E8 | S | not state |  | sprite-sheet layout; the asset store owns it |
@@ -318,7 +318,7 @@ Conventions:
 | AnimTileFlagsTail | 6989 | S/L/X | `s.level.anim_tile_flags[1..255]` | `u8` |  |
 | IrisPointX | 6A88 | X | owned by PlayFlowState |  | iris close workspace |
 | IrisPointY | 6B14 | X | owned by PlayFlowState |  | iris close workspace |
-| BridgeDipTile | 6BAB | S (never reset) | `s.session.bridge_dip_tile` | `u16` | image 55AAh |
+| BridgeDipTile | 6BAB | S (never reset) | `s.session.bridge_dip_cell` | `u16` | the dipped cell (not a tile); image 55AAh = kNoBridgeDip |
 | CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `i16` |  |
 | CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `i16` |  |
 | CeilingPushPtr | 6BB1 | U | not state |  | never written (0); the head-bump push branch reads a record at ds:0000 (constant bytes of the image, no-op with shipped data): the translator uses those constants |
@@ -442,10 +442,10 @@ Conventions:
 | BossX | 91FF | F (template) | `s.live.boss.boss_x` | `i16` | F (template) |
 | BossY | 9201 | F (template) | `s.live.boss.boss_y` | `i16` | F (template) |
 | LevelTemplate | 9203 | - | `s.level.block_template` | `assets::LevelBlock` | copy of 815Eh..9202h |
-| CellChangeMarks | A2A8 | T (respawn scratch) | `s.scratch.cell_change_marks / s.respawn.cell_live` | `u8[80]` | two uses, two fields (Aliasing) |
+| CellChangeMarks | A2A8 | T (respawn scratch) | `s.respawn.cell_live` | `u8[80]` | two uses: the respawn snapshot here, the flood-fill marks a local of open_connected_secrets (Aliasing) |
 | WanderDistSqLow | A30E | T | not state |  | UpdateWanderingChild local (written before read) |
 | WanderDistSqHigh | A310 | T | not state |  | UpdateWanderingChild local |
-| FollowerOverlapMode | A312 | T | `s.scratch.follower_overlap_mode` | `u8` |  |
+| FollowerOverlapMode | A312 | T | not state |  | the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0) |
 | Level5HitRecoil | A324 | L5 | `s.level5.level5_hit_recoil` | `u8` | L5 |
 | Level5HitsLeft | A325 | L5 | `s.level5.level5_hits_left` | `u8` | L5 |
 | Level5Phase | A326 | L5 | `s.level5.level5_phase` | `u16` | L5 |
@@ -454,17 +454,17 @@ Conventions:
 | Level5PartAPose | A32A | L5 | `s.level5.level5_branch_a_pose` | `u8` | L5 |
 | Level5StepTimer | A32B | L5 | `s.level5.level5_step_timer` | `u8` | L5 |
 | Level5StepsLeft | A32C | L5 | `s.level5.level5_steps_left` | `u8` | L5 |
-| LastSpawnedChild | A32E | T | `s.scratch.last_spawned_child` | `u8` | child index; see Pointer-valued fields |
-| LandingFlag | A330 | T | `s.scratch.landing_flag` | `u8` |  |
-| LandingDepth | A331 | T | `s.scratch.landing_depth` | `u8` |  |
+| LastSpawnedChild | A32E | T | `s.scratch.last_spawned_child` | `u8` | child index; see Pointer-valued fields; trace only (the spawners return the creature) |
+| LandingFlag | A330 | T | `s.scratch.landing_flag` | `u8` | trace only (test_hitbox_overlap returns Overlap) |
+| LandingDepth | A331 | T | `s.scratch.landing_depth` | `u8` | trace only (test_hitbox_overlap returns Overlap) |
 | BiosSeed | A333 | S | `cfg.password_seed` | `u16` | GameConfig, reference 0020h (unresolved.md M1) |
 | BiosSeedReady | A335 | S | not state |  | cache flag of the BIOS hash; the seed is the GameConfig constant |
-| EffectOriginX | A336 | T | `s.scratch.effect_origin_x` | `i16` |  |
-| EffectOriginY | A338 | T | `s.scratch.effect_origin_y` | `i16` |  |
-| EffectFrame | A33A | T | `s.scratch.effect_frame` | `u16` |  |
+| EffectOriginX | A336 | T | `s.scratch.effect_origin_x` | `i16` | trace only (spawn_effect_burst takes a Burst) |
+| EffectOriginY | A338 | T | `s.scratch.effect_origin_y` | `i16` | trace only (spawn_effect_burst takes a Burst) |
+| EffectFrame | A33A | T | `s.scratch.effect_frame` | `u16` | trace only (Burst; the taken pickup's word) |
 | LastEffectTick | A33C | S (never reset) | `s.session.last_effect_tick` | `u16` | never reset |
 | LastDebrisSlot | A33E | T | `s.scratch.last_popup_slot` | `u8` | popup index; see Pointer-valued fields |
-| ScriptFrameFlags | A340 | F* | `s.scratch.script_frame_flags` | `u8` | F* |
+| ScriptFrameFlags | A340 | F* | `s.scratch.script_frame_flags` | `u8` | F*; trace only (run_child_handler takes the events) |
 | PlayerBoxSpawnIndex | A341 | L | `s.level.player_box_spawn_index` | `u8` | entry 0..7 (= byte offset / 2) |
 | PlayerBoxSpawnOffsets | A343 | C | table -> see TABLE_MAP |  | emitted: kPlayerBoxSpawnOffsets |
 | BonusPointTable | A353 | C | table -> see TABLE_MAP |  | emitted: kBonusPointTable |
@@ -593,7 +593,7 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 
 | Offset | Group (slots) | Field |
 |---|---|---|
-| +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame`, `flags()`, `blink` |
+| +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame` (its high byte: `drawn()`, `flashing()`, `mirrored()`), `blink` |
 | +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
 | +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `ChildSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
@@ -649,7 +649,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `PoolSlot::link` (+9) | `SourceRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `SourceRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
-| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh; read only after a spawn wrote it); written before SpawnChildOnPlayerBox's ground search, which may still fail |
+| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
 | `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
@@ -696,8 +696,8 @@ expression and the effective behaviour:
   `respawn.source_frames`; the tally is untouched by the snapshot and cleared by the same
   ResetItemTally, so the effective result is identical.
 - **Secret-cell snapshot over CellChangeMarks.** Stored as `respawn.cell_live` (1 = cell word !=
-  FFFFh); the flood-fill marks of TriggerCellChangeGroup are `scratch.cell_change_marks`
-  (cleared before every use, so no coupling).
+  FFFFh); the flood-fill marks of TriggerCellChangeGroup are a local of
+  `open_connected_secrets` (cleared before every use, so no coupling).
 - **Input log.** One log for the run (`input_log`): KEYB.SQZ seeds it, the live-game exit fills
   it with 55AAh words (`fill_input_log_marker`, including the two demo bytes, rewritten by the
   caller), recording overwrites it from the head (also the late-year credits wait). Entry 1022 is

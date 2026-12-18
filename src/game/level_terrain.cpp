@@ -164,7 +164,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     if (carry_y >= 0) p.y += carry_y;
     const u16 saved_frame = p.frame;
     p.frame = kLandingTestFrame;
-    const bool touches = test_hitbox_overlap(g, kSlotPlayer, slot);
+    const bool touches = static_cast<bool>(test_hitbox_overlap(g, kSlotPlayer, slot));
     p.frame = saved_frame;
     p.y = saved_y;
     if (!touches) return false;
@@ -173,7 +173,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     p.x += s.per_life.platform_delta_x;
     finish_player_landing(g);
     // Stand on the platform's top; above it, ride along with its vertical motion.
-    const u16 frame = platform.frame & kFrameNumberMask;
+    const u16 frame = platform.frame_number();
     if (frame >= tables::kFrameMetrics.size()) unreachable_quirk("TryLandOnTerrainEntity: frame past FrameHeights");
     const i16 top = wrap16(platform.y - tables::kFrameMetrics[frame].height);
     if (p.y > top) {
@@ -199,7 +199,7 @@ void update_terrain_entities(Sim& g) {
     s.per_life.player_on_platform = 0;
     for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
         assets::TerrainEntity& e = s.live.terrain_entities[k];
-        if (e.sprite == assets::kTerrainFree) continue;
+        if (e.is_free()) continue;
         if (e.falling()) {
             auto* f = std::get_if<assets::TerrainFalling>(&e.motion);
             if (f == nullptr) unreachable_quirk("UpdateTerrainEntities: falling record without falling parameters");

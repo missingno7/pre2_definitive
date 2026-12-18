@@ -33,7 +33,7 @@ void update_popup_ring(Sim& g) {
         TrailSlot& t = s.slots.trail[k];
         // quirk: the original masks the frame before its free test, so the test never holds and
         // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
-        const u16 next = (t.frame & kFrameNumberMask) + 1;
+        const u16 next = t.frame_number() + 1;
         --t.y;
         const u16 frame = next >= kTrailEndFrame ? kSlotFree : next;
         if (frame == kSlotFree && !t.is_free()) bump_slot_generation(g, kSlotTrail0 + k);   // rule (b)
@@ -58,8 +58,7 @@ void increment_player_lives(Sim& g) {
 // that found new ones.
 void award_extra_lives(Sim& g) {
     GameState& s = g.st;
-    const u32 score = static_cast<u32>(s.game.score_high) << 16 | s.game.score_low;
-    const u32 blocks = score / kPointsPerExtraLife;
+    const u32 blocks = s.game.score() / kPointsPerExtraLife;
     if (blocks > 0xFFFFu) unreachable_quirk("UpdateHud: score / 25000 above 0xFFFF (DIV fault)");
     const u16 new_blocks = static_cast<u16>(blocks) - s.game.extra_life_blocks;
     if (new_blocks == 0) return;
@@ -77,10 +76,7 @@ void award_extra_lives(Sim& g) {
 void apply_collection_rewards(Sim& g) {
     GameState& s = g.st;
     if (s.game.bonus_letter_mask == kAllBonusLetters) {
-        s.scratch.effect_origin_x = s.slots.player.x;
-        s.scratch.effect_origin_y = s.slots.player.y - kFridgeDropHeight;
-        s.scratch.effect_frame = kFridgeFrame;
-        (void)spawn_effect_burst(g, 0, 0, 1);
+        spawn_effect_burst(g, Burst{s.slots.player.x, wrap16(s.slots.player.y - kFridgeDropHeight), kFridgeFrame}, 0, 0, 1);
         s.game.bonus_letter_mask = 0;
         s.per_life.bonus_complete_flag = 1;
         s.per_life.bonus_flash_timer = kBonusFlashFrames;

@@ -36,9 +36,8 @@ static_assert(sizeof(kSections) / sizeof(kSections[0]) == 18);
 static_assert(kSections[17].offset + kSections[17].element_size * kSections[17].count == kStateBlockSize);
 
 // TileIndexTable words: below 100h a graphic of the level file, from 100h on a UNION.SQZ graphic
-// (word - 100h); 0xFFFF marks an unused id.
+// (word - 100h); kUnusedTileIndex (level.hpp) marks an unused id.
 constexpr u16 kSharedGraphicBase = 0x100;
-constexpr u16 kUnusedTileIndex = 0xFFFF;
 // The tile index table that follows the map: one word per tile id.
 constexpr std::size_t kTileIndexBytes = 2 * kTileIdCount;
 

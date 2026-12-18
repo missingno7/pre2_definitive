@@ -133,15 +133,9 @@ void clear_draw_page(Sim& g) { start_cleared_image(composing(g)); }
 void clear_display_page(Sim& g) { start_cleared_image(shown(g)); }
 
 // SetLevelPalette: colours 0..15 from the level's palette.
-void set_level_palette(Sim& g) {
-    const auto& block = level_palette(g.st);
-    for (std::size_t i = 0; i < block.size(); ++i) g.st.video.dac[i] = to_dac(block[i]);
-    g.out.palette_cut = true;
-}
+void set_level_palette(Sim& g) { set_dac_block_0_15(g, level_palette(g.st)); }
 
-// SetDacBlock0To15IfFlag: colours 0..15 from `block`. The original sets them only on a VGA, which
-// the reference configuration always has.
-void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block) {
+void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block) {
     for (std::size_t i = 0; i < block.size(); ++i) g.st.video.dac[i] = to_dac(block[i]);
     g.out.palette_cut = true;
 }

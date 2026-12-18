@@ -349,7 +349,7 @@ void apply_air_motion_anim(Sim& g) {
         if (s.per_life.attack_anim_lock != 0) return;
         frame = s.per_life.fall_counter >= 12 ? kFrameFallingLong : kFrameFalling;
     }
-    p.frame = frame | facing_mirror(p);
+    p.frame = frame | mirror_bit(faces_left(p));
 }
 
 // Original: SetPlayerAirborne.

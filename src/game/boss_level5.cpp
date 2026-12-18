@@ -21,8 +21,7 @@
 namespace pre2 {
 namespace {
 
-using boss_detail::knock_back_player;
-using boss_detail::set_slot_frame;
+using boss_detail::knock_back_sliding;
 
 inline constexpr unsigned kSlotFoliage = kSlotBossPart0;       // 103
 inline constexpr unsigned kSlotBranchB2 = kSlotBossPart0 + 1;  // 104
@@ -51,12 +50,12 @@ void update_leaves(Sim& g) {
     for (unsigned n = 0; n < kL5MirrorSlots; ++n) {
         L5Projectile& leaf = g.st.life.l5_projectiles[n];
         const unsigned mirror = kSlotL5Mirror0 + n;
-        if (leaf.frame == kSlotFree) continue;
+        if (leaf.is_free()) continue;
         u16 shown_frame = leaf.frame;
         // quirk: the first test of a new leaf uses the mirror slot's stale position and frame
         // (bosses.md 3.3 step 2).
         if (g.st.per_life.respawn_state == 0 && test_hitbox_overlap(g, kSlotPlayer, mirror)) {
-            knock_back_player(g, -128, -128);
+            knock_back_sliding(g, -128, -128);
             drain_player_energy(g);
             leaf.frame = kSlotFree;
             shown_frame = kSlotFree;
@@ -134,7 +133,7 @@ u8 next_in_cycle(u8 pose) { return pose >= 2 ? 0 : static_cast<u8>(pose + 1); }
 void drop_leaf(Sim& g) {
     const PlayerSlot& player = g.st.slots.player;
     for (L5Projectile& leaf : g.st.life.l5_projectiles) {
-        if (leaf.frame != kSlotFree) continue;
+        if (!leaf.is_free()) continue;
         leaf.frame = kLeafFrame;
         leaf.y = wrap16(player.y - kLeafDropHeight);
         // One draw sets the side (bit 2), the distance (bits 2..6) and the speed (bits 0..1).
@@ -194,7 +193,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
     if (step_frame &&
         (test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1) || test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA2))) {
         if (player.y > kLowPlayerY) {
-            knock_back_player(g, -128, kThrowVelY);
+            knock_back_sliding(g, -128, kThrowVelY);
             drain_player_energy(g);
             drain_player_energy(g);
             drain_player_energy(g);
@@ -203,7 +202,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
         }
         return;
     }
-    if (test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1) && g.st.scratch.landing_flag != 0) {
+    if (const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1); touch && touch.landing) {
         player.vel_y = g.st.input.input_up != 0 ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
     }
 }
@@ -215,10 +214,7 @@ void check_weapon_hits(Sim& g) {
     const unsigned target = kSlotBossPart0 + 2u * l5.level5_phase;
     auto hits_target = [&](unsigned slot) {
         if (g.st.slots.header(slot).is_free()) return false;
-        g.st.scratch.follower_overlap_mode = 1;
-        const bool hit = test_hitbox_overlap(g, target, slot);
-        g.st.scratch.follower_overlap_mode = 0;
-        return hit;
+        return static_cast<bool>(test_hitbox_overlap(g, target, slot, Reach::Weapon));
     };
     unsigned weapon = kSlotAttack;
     if (!hits_target(weapon)) {
@@ -229,9 +225,9 @@ void check_weapon_hits(Sim& g) {
     }
 
     // The target flashes (in phases 1 and 2 with the slot before it, the other half of its part).
-    set_slot_frame(g, target, static_cast<u16>(g.st.slots.header(target).frame ^ kFrameFlash));
+    set_slot_frame(g, target, flash_flipped(g.st.slots.header(target).frame));
     if (l5.level5_phase != 0)
-        set_slot_frame(g, target - 1, static_cast<u16>(g.st.slots.header(target - 1).frame ^ kFrameFlash));
+        set_slot_frame(g, target - 1, flash_flipped(g.st.slots.header(target - 1).frame));
     set_slot_frame(g, weapon, kSlotFree);
     l5.level5_hit_recoil = kHitRecoilFrames;
     if (l5.level5_phase < kLastPhase) {
@@ -245,9 +241,7 @@ void check_weapon_hits(Sim& g) {
     if (l5.level5_phase != kDefeatedPhase) return;
 
     // Defeated: the pickups and the lighter, left of the foliage.
-    g.st.scratch.effect_origin_x = wrap16(g.st.slots.header(kSlotFoliage).x - 200);
-    g.st.scratch.effect_origin_y = g.st.slots.header(kSlotFoliage).y;
-    boss_detail::spawn_defeat_pickups(g);
+    boss_detail::spawn_defeat_pickups(g, wrap16(g.st.slots.header(kSlotFoliage).x - 200), g.st.slots.header(kSlotFoliage).y);
     for (unsigned n = 0; n < kL5MirrorSlots; ++n) set_slot_frame(g, kSlotL5Mirror0 + n, kSlotFree);
     for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
 }
@@ -269,7 +263,7 @@ void update_level5_sequence(Sim& g) {
         branch_a_contact(g, step_frame);
         check_weapon_hits(g);
         if (g.st.slots.player.x > kRightWallX) {
-            knock_back_player(g, -160, -144);
+            knock_back_sliding(g, -160, -144);
             drain_player_energy(g);
         }
     }

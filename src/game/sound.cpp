@@ -44,8 +44,8 @@ void start_song(Sim& g, u8 slot) {
 
 // Original: StartSoundEffect. The effect voice is the audio engine's; the command carries the
 // effect number and the source position the reconstruction tags it with.
-void start_sound_effect(Sim& g, u16 id, AudioSource source) {
-    g.out.audio.push_back(AudioCommand{AudioCommandKind::SoundEffect, id, source});
+void start_sound_effect(Sim& g, Sfx id, AudioSource source) {
+    g.out.audio.push_back(AudioCommand{AudioCommandKind::SoundEffect, static_cast<u16>(id), source});
 }
 
 // Original: ActivateResourceSlot. Music needs a Sound Blaster (cfg.sound; STATE_MAP: the

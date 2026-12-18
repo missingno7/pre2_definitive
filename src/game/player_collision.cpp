@@ -19,14 +19,9 @@ namespace {
 
 using tables::TileHandler;
 
-constexpr u16 kMapWidth = 256;   // cells per map row: one row is +256 in a cell index
 
 // BridgeDipTile when no bridge cell is dipped.
-constexpr u16 kNoBridgeDip = 0x55AA;
 
-// Surface property bits (TileSolidProps): the surface slopes down or up to the right.
-constexpr u8 kSlopeDown = 0x10;
-constexpr u8 kSlopeUp = 0x20;
 
 // Side tile classes: bit 0 marks a solid wall (class 1; the head push and the corner push read
 // only this bit); classes 2 and 4 are the ones checked above the foot row.
@@ -46,12 +41,7 @@ u8 map_at(const Sim& g, u16 cell) { return g.st.level.map[cell]; }
 u8 side_class_of(const Sim& g, u8 tile) { return g.st.level.tables.side_tile_class_table[tile]; }
 bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, map_at(g, cell)) & kSideClassSolidBit) != 0; }
 
-// The cell of a row and a column, each taken modulo 256.
-u16 cell_at(int row, int column) { return static_cast<u16>((row & 0xFF) << 8 | (column & 0xFF)); }
-
 // Neighbouring cells; wrapping at 16 bits.
-u16 cell_below(u16 cell) { return static_cast<u16>(cell + kMapWidth); }
-u16 cell_above(u16 cell) { return static_cast<u16>(cell - kMapWidth); }
 u16 cell_beside(u16 cell, int columns) { return static_cast<u16>(cell + columns); }
 
 // TileFlagsTable[id] for an id of the bridge walk-back, which counts down in 16 bits. quirk: below
@@ -72,7 +62,7 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
     if (tile >= 0x100) unreachable_quirk("RefreshChangedTile: tile id outside 00h..FFh");
     if (g.st.level.tile_class_table[tile] >= 1) {
         g.st.camera.grid_dirty_flag = 1;
-        request_full_redraw(g);
+        g.st.present.request_full_redraw();
         return;
     }
     redraw_tile_if_visible(g, static_cast<u8>(tile), cell);
@@ -83,7 +73,7 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
 // the dip flag. The previously dipped cell steps back to the first id of its run; then a ground
 // cell with the dip flag becomes the dipped cell and shows the next id.
 void update_bridge_dip(Sim& g, u16 ground_cell) {
-    u16& dipped_cell = g.st.session.bridge_dip_tile;
+    u16& dipped_cell = g.st.session.bridge_dip_cell;
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
         u16 tile = map_at(g, cell);
@@ -111,7 +101,7 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
 void spawn_fly_at_player(Sim& g) {
     const PlayerSlot& p = g.st.slots.player;
     for (Fly& f : g.st.life.flies) {
-        if (f.x != kFlyFree) continue;
+        if (!f.is_free()) continue;
         f.x = wrap16(p.x << 3);   // 16-bit: the high bits are lost
         f.y = wrap16(p.y << 3);
         f.vel_x = 0;
@@ -129,17 +119,9 @@ void side_tile_wall_impact_handler(Sim& g, u16 cell) {
     }
 }
 
-// The surface of a tile, in pixels below the top of its cell (Original: SlopeHeightOffset;
-// physics-and-collision.md 7). A sloped surface (bit 4: down to the right, else bit 5: up to the
-// right) is the low nibble plus or minus a sixth of the player's position in the cell (0..5),
-// and may be above the cell top. A flat property is the offset itself, extended to 16 bits the
-// way the caller read it.
-i16 surface_offset(const Sim& g, i16 property) {
-    if ((property & (kSlopeDown | kSlopeUp)) == 0) return property;
-    const int along = (g.st.slots.player.x & 15) / 3;
-    const int base = property & 15;
-    return static_cast<i16>((property & kSlopeDown) != 0 ? base + along : base - along);
-}
+// The surface of a tile under the player, in pixels below the top of its cell (Original:
+// SlopeHeightOffset; state.hpp surface_depth).
+i16 surface_offset(const Sim& g, i16 property) { return surface_depth(property, g.st.slots.player.x); }
 
 // The surface property of the tile in `cell`, as a signed byte.
 i16 signed_surface_property(const Sim& g, u16 cell) {
@@ -186,7 +168,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
             if (pl.fall_counter > kHardLandingFall) {
                 // a bounce: no landing this frame (except in levels with LevelFlags bit 0)
                 if ((s.live.header.level_flags & 1) == 0) p.vel_y = kLandingBounceSpeed;
-                p.frame = (p.frame & ~kFrameNumberMask) | kFrameHardLanding;
+                p.frame = with_frame_number(p.frame, kFrameHardLanding);
                 pl.fall_counter = 0;
                 return;
             }
@@ -244,7 +226,7 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
     // spec's 'KEYB.SQZ' reading of those words is superseded by open question 1). If that cell is
     // solid, the record's X moves 16 px away from a solid cell on its left (else toward it), and
     // the scan height becomes the push's high byte (00h / FFh).
-    const u16 cell = cell_at(tile_of(static_cast<i16>(kNullRecordY)), tile_of(static_cast<i16>(null_record_x(g))));
+    const u16 cell = cell_at(static_cast<i16>(null_record_x(g)), static_cast<i16>(kNullRecordY));
     if (!is_solid_side(g, cell)) return;
     const i16 push = is_solid_side(g, cell_beside(cell, -1)) ? 16 : -16;
     null_record_x(g) = static_cast<u16>(null_record_x(g) + push);
@@ -303,13 +285,13 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     // rows below the map read as tile 0 (the row is the cell's high byte, compared unsigned)
     const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? map_at(g, ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
-    if (s.session.bridge_dip_tile != ground_cell) update_bridge_dip(g, ground_cell);
+    if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
     // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read L5Projectile state
     // (physics-and-collision.md 7; not in shipped data)
     if (ground_type >= tables::kGroundTileHandlers.size()) unreachable_quirk("ground type past the aliased handler tables");
     run_tile_handler(g, tables::kGroundTileHandlers[ground_type], ground_cell, scan_height);
 
-    if (foot_cell < kMapWidth) return;   // no row above
+    if (foot_cell < kMapRow) return;   // no row above
     const u16 head_cell = cell_above(foot_cell);
     if (p.vel_y > 0) return;
     const u8 head_tile = map_at(g, head_cell);
@@ -340,7 +322,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
 
 // The frame-height table read as the original reads it (FrameHeights[frame number]).
 u8 frame_height_as_read(const Sim& g, u16 frame) {
-    const u16 index = frame & kFrameNumberMask;
+    const u16 index = frame_number(frame);
     if (index < tables::kFrameMetrics.size()) return tables::kFrameMetrics[index].height;
     // quirk: past the table the read lands in later data of the original. The unset animation
     // cursor's frame 0x1651 (STATE_MAP.md open question 1) reads byte +2 of cell-change record 51
@@ -416,7 +398,7 @@ void update_player_collision(Sim& g) {
     const u16 side_cell = cell_beside(foot_row_cells, tile_of(leading_x));
     dispatch_side_tile_handler(g, side_cell);
     // The cells above, one per further 16 px of the scan height (physics-and-collision.md 8).
-    for (u16 cell = side_cell; cell >= kMapWidth && scan_height > 16;) {
+    for (u16 cell = side_cell; cell >= kMapRow && scan_height > 16;) {
         cell = cell_above(cell);
         scan_height -= 16;
         dispatch_side_tile_class24(g, cell);
