@@ -87,7 +87,7 @@ struct MapScreenMachine {
 // ShowWorldMapScrollIn.
 struct WorldMapMachine {
     u8 phase = 0;
-    u8 hold = 0;                // CX of the hold loop (46h down)
+    u8 hold = 0;                // retraces left in the hold (from 46h down)
     i16 marker_x = 0;           // the stamped marker's top-left in map pixels ((x >> 3) * 8,
     i16 marker_y = 0;           // (y - 20h) & FFh)
     u8 marker_level = 0;        // CurrentLevel at the stamp
@@ -132,7 +132,7 @@ struct FrontendState {
     MapScreenCallback frame_callback = MapScreenCallback::ModeSelect;   // FrameCallback
     u16 code_error_timer = 0;           // CodeErrorTimer
     u8 screen_exit_requested = 0;       // ScreenExitRequested
-    // CodeHistory0..2, CodeValue (B1B3..B1BA): beyond the program file, never initialised by
+    // CodeHistory0..2, CodeValue: beyond the program file, never initialised by
     // the original; the reference load leaves zero (passwords.md 5).
     u16 code_history0 = 0;
     u16 code_history1 = 0;

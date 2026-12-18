@@ -25,8 +25,8 @@ void reset_render_slots(Sim& g) {
 }
 
 // RestoreSceneryMap: each rising block's area as the level was loaded (the pristine bank, saved by
-// LoadLevel) back into the map, `cols` cells per row. The width is a full byte here: the original
-// copies CX bytes with CH = 0 left by ResetLevelState. Cells wrap at the map's end.
+// LoadLevel) back into the map, `cols` cells per row. The width is a full byte here: in the
+// original the count's high byte is the 0 ResetLevelState leaves. Cells wrap at the map's end.
 void restore_rising_blocks(Sim& g) {
     LevelState& lv = g.st.level;
     for (u8 i = 0; i < lv.pristine_block_count; ++i) {

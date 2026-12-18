@@ -172,7 +172,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
 
 // Original: GroundTileSnapOrFall. Ground type 0 (no ground): standing still over a surface in the
 // next row down (a step or a slope going down), the player moves down a row onto it; otherwise
-// the player is in the air. The property is zero-extended (the dispatch leaves AH 0).
+// the player is in the air. The tile's property byte is read unsigned.
 void ground_tile_snap_or_fall(Sim& g, u16 cell) {
     PlayerSlot& p = g.st.slots.player;
     if (p.vel_y == 0) {

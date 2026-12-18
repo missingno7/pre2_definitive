@@ -154,7 +154,7 @@ inline constexpr std::size_t kAnimPhaseCount = AnimPhaseRef::kPhaseCount;
 struct LevelState {
     u8 loaded_level = 0xFF;                           // level id whose files LoadLevel used (FFh: none);
                                                       // CurrentLevel moves ahead of it at an exit
-    assets::LevelTileTables tables{};                 // 7E5E..815D
+    assets::LevelTileTables tables{};                 // the level's tile tables
     assets::LevelBlock block_template{};              // LevelTemplate: restore source
     std::array<u8, kMapBytes> map{};                  // the level map (LevelSegment); rows >= map_rows read stale/0
     u8 map_rows = 0;                                  // MapRows
@@ -446,7 +446,7 @@ inline void level_start_tail_reset(GameState& s) {
     s.input.last_scan_code = 0;
 }
 
-// LevelRestart with AX != 0 (new game).
+// LevelRestart with a nonzero restart value (a new game).
 inline void new_game_reset(GameState& s) {
     s.game.lives = 2;
     s.game.bonus_letter_mask = 0;

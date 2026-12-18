@@ -35,12 +35,12 @@ struct SpawnerRef {         // a creature's spawner: index into LevelBlock::enti
     u16 index = 0;
     friend constexpr bool operator==(SpawnerRef, SpawnerRef) = default;
 };
-struct PickupRef {           // pool slot +9: index into LevelBlock::effect_sources
+struct PickupRef {           // a pool slot's link: index into LevelBlock::effect_sources
     u16 index = kNone;
     static constexpr u16 kNone = 0xFFFF;   // the original 0xFFFF
     friend constexpr bool operator==(PickupRef, PickupRef) = default;
 };
-struct TerrainRef {          // terrain slot +9: index into LevelBlock::terrain_entities
+struct TerrainRef {          // a terrain slot's link: index into LevelBlock::terrain_entities
     u16 index = 0;
     static constexpr u16 kNone = 0xFFFF;   // the original 0xFFFF (ResetRenderSlots' level-5 fill)
     friend constexpr bool operator==(TerrainRef, TerrainRef) = default;
@@ -64,7 +64,7 @@ struct AnimPhaseRef {        // tile-animation phase table number: 0..2 (AnimPha
 // State-only sentinels the tables do not name (STATE_MAP.md "Pointer-valued fields").
 inline constexpr BossAnimRef kNoBossAnim{0xFFFF};          // BossAnimPtr/BossAnimLatch 0x0000 ("none")
 inline constexpr Level9ScriptRef kLevel9NotStarted{0xFFFF};  // Level9ScriptPtr 0xFFFF (ResetLevelState)
-inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // slot +0Ch 0x0000 after ResetRenderSlots
+inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // the slot's script word 0000h after ResetRenderSlots
 
 
 // ---- render slots (116 x 12h; entities.md 4, game-state.md 5) --------------------
@@ -75,7 +75,7 @@ inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // slot +0Ch 
 
 // ---- the sprite frame word ----------------------------------------------------------------
 //
-// What a render slot shows, in one 16-bit word (+4, the trace's and the DS image's RS_FRAME):
+// What a render slot shows, in one 16-bit word (the trace's and the DS image's RS_FRAME):
 // the sprite frame number in bits 0..12, then three flags: drawn (set by the last sprite pass
 // that placed the sprite inside the window), flash (a request the next pass consumes: drawn white
 // once) and mirror. All sixteen bits set mark a free slot, so a free slot also reads as drawn,
@@ -105,10 +105,10 @@ constexpr u16 with_pose(u16 word, u16 number, bool mirrored) {
 }
 
 struct SlotHeader {
-    i16 x = 0;      // +0: world X pixels (left of the map is negative)
-    i16 y = 0;      // +2: world Y pixels, bottom anchor (above the map is negative)
-    u16 frame = 0;  // +4: the frame word above; kSlotFree = free
-    u8 blink = 0;   // +11h: blink countdown, ticked by DrawSpriteObjects
+    i16 x = 0;      // world X pixels (left of the map is negative)
+    i16 y = 0;      // world Y pixels, bottom anchor (above the map is negative)
+    u16 frame = 0;  // the frame word above; kSlotFree = free
+    u8 blink = 0;   // blink countdown, ticked by DrawSpriteObjects
 
     constexpr bool is_free() const { return frame == kSlotFree; }
     constexpr u16 frame_number() const { return pre2::frame_number(frame); }
@@ -128,22 +128,22 @@ struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame
 
 // Slot 1: the player record. blink is PlayerHurtTimer.
 struct PlayerSlot : SlotHeader {
-    i16 vel_x = 0;              // +6 PlayerVelX: 1/16 px per frame, + = right
-    u8 motion_shift = 0;        // +8 MotionShift
-    i16 facing = 0;             // +9 PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
-    u8 current_anim_id = 0;     // +0Bh CurrentAnimId
-    PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // +0Ch PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
-    i16 vel_y = 0;              // +0Eh PlayerVelY: 1/16 px per frame, + = down
-    u8 sub_anim_key = 0;        // +10h SubAnimKey
+    i16 vel_x = 0;              // PlayerVelX: 1/16 px per frame, + = right
+    u8 motion_shift = 0;        // MotionShift
+    i16 facing = 0;             // PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
+    u8 current_anim_id = 0;     // CurrentAnimId
+    PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
+    i16 vel_y = 0;              // PlayerVelY: 1/16 px per frame, + = down
+    u8 sub_anim_key = 0;        // SubAnimKey
 };
 
 // Slots 2..5: thrown weapons ("followers").
 struct ProjectileSlot : SlotHeader {
-    i16 vel_x = 0;              // +6: 1/16 px per frame; its sign is the mirror source
-    u8 kind = 0;                // +8: ProjectileKindHandlers index
-    ProjectileScriptRef script = kNoProjectileScript;  // +0Ch: written at the launch; the tally and the
+    i16 vel_x = 0;              // 1/16 px per frame; its sign is the mirror source
+    u8 kind = 0;                // ProjectileKindHandlers index
+    ProjectileScriptRef script = kNoProjectileScript;  // written at the launch; the tally and the
                                                        // game-over screen reuse the slot without it
-    i16 vel_y = 0;              // +0Eh: 1/16 px per frame, + = down
+    i16 vel_y = 0;              // 1/16 px per frame, + = down
 };
 
 // Slots 6..10: the dust puffs, a ring (PopupRingHead) that the player's runs, skids and landings
@@ -152,15 +152,15 @@ struct DustSlot : SlotHeader {};
 
 // Slots 11..22: enemy children (entities.md 4).
 struct CreatureSlot : SlotHeader {
-    SpawnerRef owner{};          // +6: no sentinel; valid while the slot is live
-    i16 vel_x = 0;              // +8: 1/16 px per frame; -1 = face left, no X step (kFaceLeft)
-    i16 vel_y = 0;              // +0Ah: 1/16 px per frame, + = down
-    CreatureScriptRef script{};    // +0Ch
-    u8 state = 0;               // +0Eh: FFh dying; >= 0Ah committed
-    u8 hit_points = 0;          // +0Fh
-    u8 hit_counter = 0;         // +10h: bits 0..1 stomps, 2..5 pogo bounces
+    SpawnerRef owner{};          // no sentinel; valid while the slot is live
+    i16 vel_x = 0;              // 1/16 px per frame; -1 = face left, no X step (kFaceLeft)
+    i16 vel_y = 0;              // 1/16 px per frame, + = down
+    CreatureScriptRef script{};
+    u8 state = 0;               // FFh dying; >= 0Ah committed
+    u8 hit_points = 0;
+    u8 hit_counter = 0;         // bits 0..1 stomps, 2..5 pogo bounces
 
-    constexpr bool faces_left() const { return vel_x < 0; }   // +9 bit 7: the sprite's mirror bit
+    constexpr bool faces_left() const { return vel_x < 0; }   // the mirror bit (the facing byte's bit 7)
 };
 inline constexpr u8 kCreatureDying = 0xFF;
 inline constexpr u8 kCreatureCommitted = 0x0A;
@@ -169,20 +169,20 @@ inline constexpr u8 kCreatureCommitted = 0x0A;
 // BuildEffectDrawList; also the exit-tally flights). One type for both groups because
 // ProcessPlayerContacts walks all 52 with this layout and the tally reuses vel_y.
 struct PoolSlot : SlotHeader {
-    i16 vel_x = 0;              // +6: 1/16 px per frame
-    PickupRef link{};           // +9: effect source (draw list) or kNone (particles)
-    i16 life = 0;               // +0Ch: particle lifetime in frames; never written for the draw list
-    i16 vel_y = 0;              // +0Eh: 1/16 px per frame; tally flight fall speed
+    i16 vel_x = 0;              // 1/16 px per frame
+    PickupRef link{};           // the pickup (draw list) or kNone (particles)
+    i16 life = 0;               // particle lifetime in frames; never written for the draw list
+    i16 vel_y = 0;              // 1/16 px per frame; tally flight fall speed
 };
 
 // Slots 75..90: score popups (SpawnDebrisElement / TickDebrisSlots).
 struct PopupSlot : SlotHeader {
-    u16 life = 0;               // +0Ch: freed when it reaches exactly 0
+    u16 life = 0;               // freed when it reaches exactly 0
 };
 
 // Slots 91..97: visible terrain entities (+ 0xFFFF terminator); 98..102: level-5 projectile mirrors.
 struct TerrainSlot : SlotHeader {
-    TerrainRef link{};          // +9: written by UpdateTerrainEntities, never read back
+    TerrainRef link{};          // written by UpdateTerrainEntities, never read back
 };
 
 // Slots 103..107: boss parts / level-5 parts. Slots 108..115: gauge. Header only.
@@ -290,34 +290,34 @@ struct RenderSlots {
 // ---- bodies of slots reused by screens (class X) ------------------------------------------
 //
 // The level-intro scene and the game-over screen use slots with layouts of their own. Their
-// headers stay in RenderSlots (drawn by the same pass); the bytes +6..+10h they use live here.
+// headers stay in RenderSlots (drawn by the same pass); the body bytes they use live here.
 // No gameplay routine reads these bytes before ResetRenderSlots clears them (STATE_MAP.md
 // "Render slot aliasing").
 
 struct IntroSpriteBody {        // slots 2..9 in RunLevelIntroScene (RenderSlot2Owner..State)
-    u16 owner = 0;              // +6: written 0, not read
-    bool faces_left = false;    // +9: the word 0 or -1; bit 7 of its byte mirrors the frame
-    CreatureScriptRef script{};    // +0Ch: kIntroSceneCreatureScript at setup (StepSpriteAnimation)
-    u16 hop_vel = 0;            // +0Eh: walk-off hop velocity (word)
+    u16 owner = 0;              // written 0, not read
+    bool faces_left = false;    // the word 0 or -1; bit 7 of its byte mirrors the frame
+    CreatureScriptRef script{};    // kIntroSceneCreatureScript at setup (StepSpriteAnimation)
+    u16 hop_vel = 0;            // walk-off hop velocity (word)
 };
 struct GameOverItemBody {       // slots 31..33 (pool 8..10) in RunGameOverScreen
-    u16 dy = 0;                 // +6: orbit Y offset
-    u8 phase = 0;               // +8: orbit phase
-    GameOverPathRef path{};     // +0Ch: kGameOverOrbitPath0..2
+    u16 dy = 0;                 // orbit Y offset
+    u8 phase = 0;               // orbit phase
+    GameOverPathRef path{};     // kGameOverOrbitPath0..2
 };
 struct ScreenSlotBodies {
     std::array<IntroSpriteBody, 8> intro{};          // slots 2..9
-    std::array<u16, 8> game_over_letter_sway{};      // slots 1..8, +0Eh
+    std::array<u16, 8> game_over_letter_sway{};      // slots 1..8
     std::array<GameOverItemBody, 3> game_over_items{};  // slots 31..33
 };
 
 // ---- rope dots: DebrisRecord, 20 x 6 (entities.md 10) ----------------------------------------
 
 struct RopeDot {
-    i16 x = 0;         // +0: anchor X; kRopeDotFree (-1)
-    i16 y = 0;         // +2: anchor Y
-    u8 angle = 0;      // +4: 256 per turn (DEBRIS_KIND)
-    i8 distance = 0;   // +5: px from the anchor (DEBRIS_PHASE)
+    i16 x = 0;         // anchor X; kRopeDotFree (-1)
+    i16 y = 0;         // anchor Y
+    u8 angle = 0;      // 256 per turn (DEBRIS_KIND)
+    i8 distance = 0;   // px from the anchor (DEBRIS_PHASE)
 
     constexpr bool is_free() const;
 };
@@ -328,12 +328,12 @@ constexpr bool RopeDot::is_free() const { return x == kRopeDotFree; }
 // ---- level-5 projectiles: L5Projectile, 5 x 0Bh (bosses.md 3.2) ----------------------------
 
 struct L5Projectile {
-    i16 x = 0;           // +0
-    i16 y = 0;           // +2
-    u16 frame = 0;       // +4: base frame; kSlotFree = free (the mirror slot shows it)
-    i16 vel_y = 0;       // +6: 1/16 px per frame
-    i16 drift = 0;       // +8
-    i8 drift_step = 0;   // +0Ah
+    i16 x = 0;
+    i16 y = 0;
+    u16 frame = 0;       // base frame; kSlotFree = free (the mirror slot shows it)
+    i16 vel_y = 0;       // 1/16 px per frame
+    i16 drift = 0;
+    i8 drift_step = 0;
 
     constexpr bool is_free() const { return frame == kSlotFree; }
 };
@@ -342,12 +342,12 @@ inline constexpr std::size_t kL5ProjectileCount = 5;
 // ---- flies, 20 x 8 (effects.md 1); also wall-impact markers --------------------------
 
 struct Fly {
-    i16 x = 0;        // +0: 1/8 px; kFlyFree
-    i16 y = 0;        // +2: 1/8 px
-    i8 vel_x = 0;     // +4: 1/8 px per frame
-    i8 vel_y = 0;     // +5
-    i8 timer = 0;     // +6: retarget timer (stale on creation)
-    u8 flee = 0;      // +7: low 3 bits
+    i16 x = 0;        // 1/8 px; kFlyFree
+    i16 y = 0;        // 1/8 px
+    i8 vel_x = 0;     // 1/8 px per frame
+    i8 vel_y = 0;
+    i8 timer = 0;     // retarget timer (stale on creation)
+    u8 flee = 0;      // low 3 bits
 
     constexpr bool is_free() const;
 };

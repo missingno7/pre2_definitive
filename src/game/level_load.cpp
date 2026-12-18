@@ -361,7 +361,7 @@ void load_level(Sim& g, u8 level) {
     }
     // LevelFileChar / BackFileChar select the files: g.level_assets(level). The FFh fill of the
     // state block is overwritten by the state block copy below; the render-slot words filled with
-    // the caller's AH are overwritten by ResetRenderSlots before any read (STATE_MAP open
+    // a leftover byte of the caller's are overwritten by ResetRenderSlots before any read (STATE_MAP open
     // questions): both dead stores.
     const assets::LevelAssets& la = g.level_assets(level);
     s.level.loaded_level = level;

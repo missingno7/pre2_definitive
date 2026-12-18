@@ -104,6 +104,10 @@ drift_step +0Ah}`; BP (6) `BossPose{x +0 BP_X, y +2 BP_Y, frame +4 BP_FRAME}`; f
 `Fly{x +0, y +2, vel_x +4, vel_y +5, timer +6, flee +7}`; input log entry (2)
 `InputLogEntry{value +0, count +1}`.
 
+Screen slot bodies (the render slot bytes +6..+10h of the screens' own layouts): level intro
+`IntroSpriteBody{owner +6, faces_left +9, script +0Ch, hop_vel +0Eh}`; game-over items
+`GameOverItemBody{dy +6, phase +8, path +0Ch}`; game-over letters `game_over_letter_sway` +0Eh.
+
 ## Pointer-valued fields
 
 Script-heap references are the generated `tables::` types (TABLE_MAP "Reference types"): index =

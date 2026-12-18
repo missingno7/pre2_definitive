@@ -39,7 +39,7 @@ void seed_input_log(Sim& g) {
 
 // GameConfig::skippable_intro: a fire key (the keyboard group of InputFire) is held. The title
 // screens poll no input, so the held-key table is read as it is: nothing is recorded. The skip
-// continues at LevelRestart(AX != 0), where the titles end anyway: fade to black, the title
+// continues at a new game's LevelRestart, where the titles end anyway: fade to black, the title
 // music, the menu.
 bool intro_skip_requested(const Sim& g) {
     if (!g.cfg.skippable_intro) return false;
