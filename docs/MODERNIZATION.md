@@ -90,6 +90,25 @@ Baseline verification (build/mod at 637be98, MinGW GCC, Release): ctest 57 of 57
 cases, 0 differ; `run_all.py` 34 of 34; generated sweep 11,279, 0 not equal, 3 known (the null
 animation walk); 1/20 sample 564, 0 not equal; mutation 214 of 300 noticed (seed 23).
 
+### After batch 1 (a81a345)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 259 | 0 | 18 | 24 | 106 | 1 | 0 | 1 |
+| assets | 2596 | 51 | 6 | 30 | 166 | 72 | 3 | 0 |
+| game | 13162 | 24 | 25 | 595 | 406 | 183 | 11 | 78 |
+| audio | 2650 | 32 | 3 | 121 | 567 | 6 | 2 | 0 |
+| runtime | 4579 | 35 | 1 | 167 | 80 | 0 | 3 | 9 |
+| render | 2674 | 123 | 2 | 77 | 339 | 9 | 5 | 0 |
+| app | 4302 | 51 | 0 | 7 | 1094 | 1 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 2 | 0 |
+| **src** | 34266 | 325 | 55 | 1032 | 2767 | 272 | 26 | 88 |
+
+src/game: register names 1,506 -> 24, width helpers 1,094 -> 25, addresses 754 -> 183. The
+narrowing casts rose (496 -> 595) because the helpers became casts into still-unsigned fields;
+batch 2 retypes them. render, assets and app are untouched so far.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
