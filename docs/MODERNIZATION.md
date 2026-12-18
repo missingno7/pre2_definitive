@@ -96,20 +96,24 @@ Ordered by what a reader gains, then by risk. Status is kept current.
 
 | # | Finding | Where | Risk | Plan | Status |
 |---|---|---|---|---|---|
-| 1 | Register-named locals, instruction comments, original addresses in code | all of `game`, `runtime`; some `render`, `audio`, `assets` | low (local; the gate covers it) | batch 1: per file group, in parallel | in progress |
+| 1 | Register-named locals, instruction comments, original addresses in code | all of `game`, `runtime`; some `render`, `assets`, `app` | low (local; the gate covers it) | batch 1: six file groups in parallel (objects; player and input; presentation; effects and level; bosses, camera, sound, pools; runtime); render, assets, app after | in progress |
 | 2 | Positions and speeds stored as `u16`, so every use is cast back to signed (`s16`, `sar16`) | `records.hpp`, `state.hpp`, all users | medium: unsigned compares and logical shifts must stay where the original made them | batch 2: one record type at a time | open |
 | 3 | Pool allocation answers in mixed conventions (bool inverted, sentinel index, output parameter) | `pools.cpp`, `effects_pools.cpp`, `objects_spawn.cpp` | medium: first-free order and exhaustion are behaviour | batch 3 | open |
 | 4 | Sentinels `0xFFFF`, `0x55AA`, `0xAA` as "nothing" | state defaults, pools | medium: some are read as data by quirks | batch 3, case by case | open |
 | 5 | Reads past the end of a table into the original's neighbouring data (vertical camera step table, `0x78C6`; the null record word `0x5651`) | `camera.cpp`, `state.hpp` `null_record_x` | high: reachable in play | batch 4: a bounded, named compatibility function each | open |
 | 6 | Scan-code key identities, joystick calibration state, VGA-related fields | `core/keys.hpp`, `input.cpp`, `state.hpp` | low to medium | batch 4 | open |
 | 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | open |
-| 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | open |
+| 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | done (6bcd36e) |
+| 9 | The faithful sound core keeps the original's data segment: a 64 KiB arena addressed by `DS_*` offsets, register-named locals | `src/audio/core` | medium: the PCM must stay bit-identical, aliasing may be relied on | batch 1, own agent; PCM compared with the reference and with 0.1.1 | in progress |
+| 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 2, with the position types | open |
 
 ## Batches
 
 Each entry: what changed, the gate result, what was learned. Newest last.
 
-### Batch 0: baseline and tools (this commit)
+### Batch 0: baseline, tools, contract
 
-`tools/modernize/gate.sh`, `tools/modernize/debt_metrics.sh`, this document. The released engine
-is built at `build/wt-baseline` as the second reference.
+`tools/modernize/gate.sh`, `tools/modernize/debt_metrics.sh`, this document (bda085f). The
+released engine is built at `build/wt-baseline` as the second reference. `docs/GLOSSARY.md`
+(78a331c): the names to use, from the reconstruction's glossary, the blues port and the player's
+words. `docs/ARCHITECTURE.md` (6bcd36e): the contract now asks for the rule, not the machine.
