@@ -160,6 +160,19 @@ and MSVC /W4 (C4244) warns on an implicit narrowing. Batch 2 retypes the fields 
 The 35 register names left in `runtime/` are fields of `game/screen_state.hpp`, outside that
 agent's files.
 
+### Batch 2a: render, assets, app, audio front
+
+One sprite blitter and HUD art lookup (`src/render/blit.hpp`) instead of copies in faithful.cpp
+and screens.cpp; the animated tile tables built from their rule; one dialog colour set in the app;
+named file-format fields in the module loader and the decoders; `gen_exe_tables.py` names tables
+by label (the regenerated data bytes are unchanged). Register names: render 123 -> 4, assets
+51 -> 0, app 51 -> 0, audio outside the core 32 -> 0. Gate on main after the merge: 57 of 57,
+34 of 34, 564 scenarios 0 not equal; pictures 34 PASS, frames 34 PASS; render_fades passes;
+MSVC 2022 /W4 /WX clean (43 targets). A scratch probe hashing every frame's picture, UI layer and
+device audio across the modern settings (widescreen, interpolation, modern camera, wide
+simulation, enhanced audio) stayed identical, and a deliberate one-constant change in the blitter
+did change it.
+
 ## Findings for later batches
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
@@ -245,4 +258,7 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   `spawn_roller`, `spawn_debris_line`, the pool growth of the three allocators.
 - **Flies, not fireflies** (59abec0): blues calls them flies (`fly_t`); the owner agreed. Blues
   removes the flies when the water tap is taken; the original only makes them flee for a while.
+- **Copies left:** the PNG writer and crc32 in src/shell/png.cpp, tools/headless/png.hpp, three
+  probes and tests/render/fade_test.cpp; `ScreenTextCell::ch` (scene_screens.hpp:86) should be
+  `character`. The screens.cpp blitter copy is gone (batch 2a).
 
