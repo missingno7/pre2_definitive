@@ -102,9 +102,9 @@ struct Run {
     int respawns = 0, respawn_seen = 0;
     bool cut_pending = true;
     int prev_x = 0, prev_y = 0;
-    std::array<bool, kSlotChild0> weapon_live{};
-    std::array<int, kSlotChild0> weapon_sx{};
-    std::array<bool, kSlotPool0> child_live{};
+    std::array<bool, kSlotCreature0> weapon_live{};
+    std::array<int, kSlotCreature0> weapon_sx{};
+    std::array<bool, kSlotPool0> creature_live{};
 
     Run(const assets::AssetStore& st, const Scenario& s, bool tr, Totals& t) : store(st), sc(s), trace(tr), tot(t) {}
 
@@ -333,13 +333,13 @@ struct Run {
                 else ++tot.weapons_inside;
             }
         }
-        for (unsigned slot = kSlotChild0; slot < kSlotPool0; ++slot) {
+        for (unsigned slot = kSlotCreature0; slot < kSlotPool0; ++slot) {
             const SlotHeader& h = s.slots.header(slot);
-            if (!h.is_free() && !child_live[slot]) {
+            if (!h.is_free() && !creature_live[slot]) {
                 // A child spawned at its entity's point by a kind IsInCameraWindow decides (1..9
                 // and 11: the spawn-when-visible kinds and the fixed child), not moved since.
-                const ChildSlot& ch = s.slots.children[slot - kSlotChild0];
-                const assets::Entity& e = s.live.entities.records[ch.owner.index];
+                const CreatureSlot& ch = s.slots.children[slot - kSlotCreature0];
+                const assets::Spawner& e = s.live.entities.records[ch.owner.index];
                 const int kind = e.kind & 0x7F;
                 if (ch.x == e.x && ((kind >= 1 && kind <= 9) || kind == 11)) {
                     const int x = static_cast<i16>(h.x);
@@ -349,7 +349,7 @@ struct Run {
                     if (!cut && out > kWakeReach) fail(where() + ": an object wakes " + std::to_string(out) + " px outside the window");
                 }
             }
-            child_live[slot] = !h.is_free();
+            creature_live[slot] = !h.is_free();
         }
     }
 

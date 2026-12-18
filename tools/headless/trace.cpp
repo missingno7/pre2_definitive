@@ -58,7 +58,7 @@ const Label& need(const char* name) {
 std::string TraceWriter::sym(u16 p) const {
     char out[96];
     if (p == 0xFFFF) return "none";
-    if (p >= kEntityArena && p < kEntityArena + kEntityArenaBytes) {
+    if (p >= kEntityArena && p < kEntityArena + kSpawnerArenaBytes) {
         u16 a = kEntityArena;
         for (int i = 0;; ++i) {
             const u8 stride = d_->r8(a);
@@ -69,7 +69,7 @@ std::string TraceWriter::sym(u16 p) const {
                 return out;
             }
             a = static_cast<u16>(a + stride);
-            if (a >= kEntityArena + kEntityArenaBytes) break;
+            if (a >= kEntityArena + kSpawnerArenaBytes) break;
         }
         std::snprintf(out, sizeof out, "EntityArena+%X", static_cast<unsigned>(p - kEntityArena));
         return out;
@@ -289,7 +289,7 @@ void TraceWriter::grp_ents() {
     int i = 0;
     for (;;) {
         const u8 stride = d_->r8(a);
-        if (stride >= 0x32 || stride < 0x0D || a + stride > kEntityArena + kEntityArenaBytes) break;
+        if (stride >= 0x32 || stride < 0x0D || a + stride > kEntityArena + kSpawnerArenaBytes) break;
         auto at = [&](int k) { return static_cast<u16>(a + k); };
         line_begin("ent", i);
         f8("stride", stride);

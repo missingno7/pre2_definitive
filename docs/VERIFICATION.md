@@ -172,7 +172,7 @@ each; level0B ends early with a game over, level0E finishes the level and runs t
 - **gameover, giveup.** `hash.slots`, the owner/script fields of slots 11..22, the link field of
   slots 31..33, and vx/vy of slots 11..12.
   - Cause: the game-over screen makes records live without writing their bodies. The image keeps
-    the ResetRenderSlots zeros there, and the typed references (EntityRef, CreatureScriptRef, the
+    the ResetRenderSlots zeros there, and the typed references (SpawnerRef, CreatureScriptRef, the
     pool link) cannot hold them.
 - **ending, ending_1993** (and a soak that reaches the ending). `input.InputLogCursor` and
   `hash.map`, in the last record (1:60) only (`--ignore-at`).

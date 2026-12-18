@@ -55,7 +55,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | a creature's spawn point, placed in the level | `spawner` (type `assets::Entity` for now) | entity | |
-| a live creature | `creature` (type `ChildSlot` for now) | child, slots 11..22 | monster, `monster_t` |
+| a live creature | `creature` (type `CreatureSlot` for now) | child, slots 11..22 | monster, `monster_t` |
 | what kind of creature: a behaviour, shared by creatures that look different | `kind` 0..12: dropper, passive, rope bob, rope walker, pendulum, pouncer, wanderer, diver, hopper, patroller, charger, ambusher, roller | kind (enemies.md) | |
 | what a creature looks like: its spawner's sprite, rebased by the level's sprite bank, which is also the key of its animation script. Look and behaviour are independent: | named by sprite in comments | | |
 | . kind 0 dropper: green dinosaur (160h) | | | |

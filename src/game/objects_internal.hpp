@@ -3,7 +3,7 @@
 // timers (docs/ROUTINE_MAP.md "private to objects.hpp" rows).
 //
 // Words (docs/GLOSSARY.md): a `spawner` is a creature's spawn point placed in the level
-// (assets::Entity); a `creature` is a live enemy (ChildSlot), named by its index c: 0..11 in the
+// (assets::Spawner); a `creature` is a live enemy (CreatureSlot), named by its index c: 0..11 in the
 // classic game (render slots 11..22), 12.. the widescreen simulation's grown records. The
 // reconstruction calls them entity and child.
 #pragma once
@@ -22,9 +22,9 @@ namespace pre2 {
 
 namespace objects_detail {
 
-// Creature c (pools.hpp child_at; c/pools.c PRE2_POOL_CHILD).
-inline ChildSlot& child_slot(Sim& g, unsigned c) { return child_at(g.st, c); }
-inline assets::Entity& entity_at(Sim& g, EntityRef e) { return g.st.live.entities.records[e.index]; }
+// Creature c (pools.hpp creature_at; c/pools.c PRE2_POOL_CHILD).
+inline CreatureSlot& creature_slot(Sim& g, unsigned c) { return creature_at(g.st, c); }
+inline assets::Spawner& spawner_at(Sim& g, SpawnerRef e) { return g.st.live.entities.records[e.index]; }
 
 // Spawner flag bits are set and cleared in place.
 inline void set_flags(u8& flags, u8 bits) { flags = static_cast<u8>(flags | bits); }
@@ -69,39 +69,39 @@ inline i16 player_y(const Sim& g) { return g.st.slots.player.y; }
 inline constexpr i16 kFaceRight = 1;
 inline constexpr i16 kFaceLeft = -1;
 
-inline bool faces_left(const ChildSlot& creature) { return creature.faces_left(); }
+inline bool faces_left(const CreatureSlot& creature) { return creature.faces_left(); }
 
 // `speed`, negated when `left` holds (-32768 stays itself, as in 16 bits).
 inline i16 directed(i16 speed, bool left) { return left ? wrap16(-speed) : speed; }
 
 // Word `index` of kCreatureScripts. The original walks the scripts without a bound; leaving them is
 // a read of memory that is not a script (entities.md 5): trapped.
-u16 child_script_word(int index);
+u16 creature_script_word(int index);
 
 // ---- scripts, pools, culling, timers (objects.cpp) -----------------------------------------------
-int child_slope_offset(Sim& g, unsigned c, u8 tile);
+int creature_slope_offset(Sim& g, unsigned c, u8 tile);
 void script_step_back(Sim& g, unsigned c);
 void script_step_forward(Sim& g, unsigned c);
-std::optional<unsigned> alloc_child_record(Sim& g);
+std::optional<unsigned> alloc_creature(Sim& g);
 RopeDot* alloc_rope_dot(Sim& g);
 bool is_in_camera_window(Sim& g, i16 x, i16 y);
-bool tick_entity_period(assets::Entity& spawner);
+bool tick_spawner_period(assets::Spawner& spawner);
 void free_creature_slot(Sim& g, unsigned c);
 void retire_creature(Sim& g, unsigned c);
 void update_dying_creature(Sim& g, unsigned c);
 void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y);
 void cull_far_creature(Sim& g, unsigned c);
-void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length);
+void spawn_rope_dots(Sim& g, const assets::Spawner& spawner, u8 angle, u8 length);
 void swing_pendulum_to_angle(Sim& g, unsigned c);
 void face_player(Sim& g, unsigned c);
 
 // ---- terrain response and creature behaviour (objects_children.cpp) ------------------------------
 void update_object_terrain(Sim& g, unsigned c);
 // `script_events`: the events of the frame its script just played (kinds 10 and 11 wait for one).
-void run_child_handler(Sim& g, tables::CreatureHandler handler, unsigned c, u8 script_events);
+void run_creature_handler(Sim& g, tables::CreatureHandler handler, unsigned c, u8 script_events);
 
 // ---- spawners (objects_spawn.cpp); the creature placed, if any -----------------------------------
-std::optional<unsigned> run_entity_handler(Sim& g, tables::SpawnerHandler handler, EntityRef e);
+std::optional<unsigned> run_spawner_handler(Sim& g, tables::SpawnerHandler handler, SpawnerRef e);
 
 }  // namespace objects_detail
 }  // namespace pre2

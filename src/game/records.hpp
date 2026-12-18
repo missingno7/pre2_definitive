@@ -31,9 +31,9 @@ using tables::PlayerAnimRef;        // kPlayerAnimScripts, word index
 using tables::ProjectileScriptRef;  // kProjectileScripts, word index
 using tables::WindScriptRef;        // kWindScripts, word index
 
-struct EntityRef {           // child +6 owner: index into LevelBlock::entities.records (list order)
+struct SpawnerRef {         // a creature's spawner: index into LevelBlock::entities.records (list order)
     u16 index = 0;
-    friend constexpr bool operator==(EntityRef, EntityRef) = default;
+    friend constexpr bool operator==(SpawnerRef, SpawnerRef) = default;
 };
 struct SourceRef {           // pool slot +9: index into LevelBlock::effect_sources
     u16 index = kNone;
@@ -150,8 +150,8 @@ struct ProjectileSlot : SlotHeader {
 struct TrailSlot : SlotHeader {};
 
 // Slots 11..22: enemy children (entities.md 4).
-struct ChildSlot : SlotHeader {
-    EntityRef owner{};          // +6: no sentinel; valid while the slot is live
+struct CreatureSlot : SlotHeader {
+    SpawnerRef owner{};          // +6: no sentinel; valid while the slot is live
     i16 vel_x = 0;              // +8: 1/16 px per frame; -1 = face left, no X step (kFaceLeft)
     i16 vel_y = 0;              // +0Ah: 1/16 px per frame, + = down
     CreatureScriptRef script{};    // +0Ch
@@ -161,8 +161,8 @@ struct ChildSlot : SlotHeader {
 
     constexpr bool faces_left() const { return vel_x < 0; }   // +9 bit 7: the sprite's mirror bit
 };
-inline constexpr u8 kChildDying = 0xFF;
-inline constexpr u8 kChildCommitted = 0x0A;
+inline constexpr u8 kCreatureDying = 0xFF;
+inline constexpr u8 kCreatureCommitted = 0x0A;
 
 // Slots 23..54 (burst particles) and 55..74 (effect draw list, rebuilt per frame by
 // BuildEffectDrawList; also the exit-tally flights). One type for both groups because
@@ -195,8 +195,8 @@ inline constexpr unsigned kSlotProjectile0 = 2;
 inline constexpr unsigned kProjectileSlots = 4;
 inline constexpr unsigned kSlotTrail0 = 6;
 inline constexpr unsigned kTrailSlots = 5;
-inline constexpr unsigned kSlotChild0 = 11;
-inline constexpr unsigned kChildSlots = 12;
+inline constexpr unsigned kSlotCreature0 = 11;
+inline constexpr unsigned kCreatureSlots = 12;
 inline constexpr unsigned kSlotPool0 = 23;          // particles 23..54, draw list 55..74
 inline constexpr unsigned kParticleSlots = 32;
 inline constexpr unsigned kDrawListSlots = 20;
@@ -216,28 +216,28 @@ inline constexpr unsigned kGaugeSlots = 8;
 
 // ---- the true-widescreen simulation's pool extensions (docs/WIDESCREEN_SIMULATION.md) --------
 //
-// pre2_recon c/pools.c: in the optional widescreen simulation the children, burst particles,
+// pre2_recon c/pools.c: in the optional widescreen simulation the creatures, burst particles,
 // effect draw list (pickup/source projections), score pop-ups, rope dots (one-pass points) and
 // terrain projections grow past their original capacities up to these maxima. The original
 // records keep their slots and order; the extension records follow them in role order and get
 // render slot numbers 116.. (one block per role, in the order below), so a record's slot number
 // stays its identity (scene.hpp). The classic simulation never touches the extensions.
-inline constexpr unsigned kWideChildMax = 128;
+inline constexpr unsigned kWideCreatureMax = 128;
 inline constexpr unsigned kWideParticleMax = 256;
 inline constexpr unsigned kWideDrawListMax = 70;    // every authored effect source
 inline constexpr unsigned kWidePopupMax = 128;
 inline constexpr unsigned kWidePointMax = 256;
 inline constexpr unsigned kWideTerrainMax = 16;     // every authored terrain entity
 
-inline constexpr unsigned kSlotWideChild0 = kSlotCount;                                       // 116
-inline constexpr unsigned kSlotWideParticle0 = kSlotWideChild0 + (kWideChildMax - kChildSlots);         // 232
+inline constexpr unsigned kSlotWideCreature0 = kSlotCount;                                       // 116
+inline constexpr unsigned kSlotWideParticle0 = kSlotWideCreature0 + (kWideCreatureMax - kCreatureSlots);         // 232
 inline constexpr unsigned kSlotWideDrawList0 = kSlotWideParticle0 + (kWideParticleMax - kParticleSlots);  // 456
 inline constexpr unsigned kSlotWidePopup0 = kSlotWideDrawList0 + (kWideDrawListMax - kDrawListSlots);     // 506
 inline constexpr unsigned kSlotWideTerrain0 = kSlotWidePopup0 + (kWidePopupMax - kPopupSlots);            // 618
 inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax - kTerrainDrawSlots);     // 627
 
 struct WideSlots {
-    std::array<ChildSlot, kWideChildMax - kChildSlots> children{};
+    std::array<CreatureSlot, kWideCreatureMax - kCreatureSlots> children{};
     std::array<PoolSlot, kWideParticleMax - kParticleSlots> particles{};
     std::array<PoolSlot, kWideDrawListMax - kDrawListSlots> draw_list{};
     std::array<PopupSlot, kWidePopupMax - kPopupSlots> popups{};
@@ -249,7 +249,7 @@ struct RenderSlots {
     PlayerSlot player{};                                      // 1
     std::array<ProjectileSlot, kProjectileSlots> projectiles{};   // 2..5
     std::array<TrailSlot, kTrailSlots> trail{};               // 6..10
-    std::array<ChildSlot, kChildSlots> children{};            // 11..22
+    std::array<CreatureSlot, kCreatureSlots> children{};         // 11..22
     std::array<PoolSlot, kPoolSlots> pool{};                  // 23..74
     std::array<PopupSlot, kPopupSlots> popups{};              // 75..90
     std::array<TerrainSlot, kTerrainSlots> terrain{};         // 91..102
@@ -266,7 +266,7 @@ struct RenderSlots {
     // fills).
     SlotHeader& header(unsigned slot) {
         if (slot >= kSlotCount) {
-            if (slot < kSlotWideParticle0) return wide.children[slot - kSlotWideChild0];
+            if (slot < kSlotWideParticle0) return wide.children[slot - kSlotWideCreature0];
             if (slot < kSlotWideDrawList0) return wide.particles[slot - kSlotWideParticle0];
             if (slot < kSlotWidePopup0) return wide.draw_list[slot - kSlotWideDrawList0];
             if (slot < kSlotWideTerrain0) return wide.popups[slot - kSlotWidePopup0];
@@ -275,8 +275,8 @@ struct RenderSlots {
         if (slot == kSlotAttack) return attack;
         if (slot == kSlotPlayer) return player;
         if (slot < kSlotTrail0) return projectiles[slot - kSlotProjectile0];
-        if (slot < kSlotChild0) return trail[slot - kSlotTrail0];
-        if (slot < kSlotPool0) return children[slot - kSlotChild0];
+        if (slot < kSlotCreature0) return trail[slot - kSlotTrail0];
+        if (slot < kSlotPool0) return children[slot - kSlotCreature0];
         if (slot < kSlotPopup0) return pool[slot - kSlotPool0];
         if (slot < kSlotTerrain0) return popups[slot - kSlotPopup0];
         if (slot < kSlotBossPart0) return terrain[slot - kSlotTerrain0];

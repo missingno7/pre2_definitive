@@ -73,13 +73,13 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 | +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame` (its high byte: `drawn()`, `flashing()`, `mirrored()`), `blink` |
 | +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
-| +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `ChildSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
+| +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `CreatureSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
 | +6 RS_PVELX, +9 RS_PLINK, +0Ch RS_LIFE, +0Eh RS_PVELY | particles (23..54), draw list (55..74) | `PoolSlot::vel_x`, `link`, `life`, `vel_y` |
 | +0Ch RS_LIFE | popups (75..90) | `PopupSlot::life` |
 | +9 | terrain (91..97), L5 mirrors (98..102) | `TerrainSlot::link` (written, never read) |
 | none | attack (0), trail (6..10), boss parts (103..107), gauge (108..115) | header only |
 
-Entity (`assets::Entity`, `s.live.entities.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
+Entity (`assets::Spawner`, `s.live.entities.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
 +2 ENT_SPRITE `sprite`, +4 ENT_FLAGS `flags` (ENTF_* = `assets::kEnt*`), +5 ENT_HP `hp`,
 +6 ENT_PERIOD `period`, +7 ENT_TIMER `timer`, +8 ENT_SCORE `score_class`, +9 ENT_X / ENT_BOX `x`
 (`box_col()`, `box_row()`), +0Bh ENT_Y `y` (`box_cols()`, `box_rows()`), +0Dh.. ENT_PARAM
@@ -114,7 +114,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 |---|---|---|---|---|
 | `slots.player.anim_ptr` (PlayerAnimPtr) | `tables::PlayerAnimRef` | into ds:7B9F..7CDE | (p - 7B9Fh) / 2 | 0000h -> `tables::kNoPlayerAnim` (FFFFh), left by ResetRenderSlots; see open question 1 |
 | `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | `kNoProjectileScript` = 0000h (ResetRenderSlots; the tally and game-over screen reuse slots 2..5 without writing it) |
-| `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
+| `CreatureSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
 | `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `per_life.boss_anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
@@ -122,7 +122,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |
 | `session.vscroll_dirty_step_ptr` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
 | `session.anim_remap_ptr` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
-| `ChildSlot::owner` (+6) | `EntityRef` | entity record in the arena 8489h | position in list order (`live.entities.records`) | no sentinel; valid while the child is live |
+| `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.entities.records`) | no sentinel; valid while the child is live |
 | `PoolSlot::link` (+9) | `SourceRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `SourceRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |

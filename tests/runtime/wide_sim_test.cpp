@@ -380,9 +380,9 @@ std::unique_ptr<GameState> running_state(const assets::AssetStore& store, u16 wi
     return std::make_unique<GameState>(game.state());
 }
 
-unsigned occupied_children(GameState& s) {
+unsigned occupied_creatures(GameState& s) {
     unsigned n = 0;
-    for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) n += !child_at(s, c).is_free();
+    for (unsigned c = 0; c < pool_count(s, PoolKind::Creature); ++c) n += !creature_at(s, c).is_free();
     return n;
 }
 
@@ -406,16 +406,16 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     // Children: the lowest free record until the pool is exhausted (growth in the variant).
     unsigned got = 0;
     for (int i = 0; i < 300; ++i) {
-        const std::optional<unsigned> c = objects_detail::alloc_child_record(g);
+        const std::optional<unsigned> c = objects_detail::alloc_creature(g);
         if (!c) break;
-        ChildSlot& ch = child_at(s, *c);
+        CreatureSlot& ch = creature_at(s, *c);
         ch.frame = 0x10;
         ch.x = s.slots.player.x;
         ch.y = s.slots.player.y;
         ++got;
     }
-    expect_count(PoolKind::Child, wide ? kWideChildMax : kChildSlots, "children full");
-    check(occupied_children(s) == (wide ? kWideChildMax : kChildSlots), "%s: %u children occupied", tag, occupied_children(s));
+    expect_count(PoolKind::Creature, wide ? kWideCreatureMax : kCreatureSlots, "children full");
+    check(occupied_creatures(s) == (wide ? kWideCreatureMax : kCreatureSlots), "%s: %u children occupied", tag, occupied_creatures(s));
 
     // Particles: a burst of count 0 takes every free record (growing to the maximum).
     const Burst bones{s.slots.player.x, s.slots.player.y, kBonesBurstFrame};
@@ -480,8 +480,8 @@ int suite_pools(const assets::AssetStore& store) {
         auto st = std::make_unique<GameState>();
         st->view.variant = true;
         pools_reset(*st);
-        std::vector<unsigned> steps{pool_count(*st, PoolKind::Child)};
-        while (pool_grow(*st, PoolKind::Child)) steps.push_back(pool_count(*st, PoolKind::Child));
+        std::vector<unsigned> steps{pool_count(*st, PoolKind::Creature)};
+        while (pool_grow(*st, PoolKind::Creature)) steps.push_back(pool_count(*st, PoolKind::Creature));
         check(steps == std::vector<unsigned>{24, 48, 96, 128}, "child growth steps");
         std::vector<unsigned> bursts{pool_count(*st, PoolKind::Particle)};
         while (pool_grow(*st, PoolKind::Particle)) bursts.push_back(pool_count(*st, PoolKind::Particle));

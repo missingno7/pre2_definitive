@@ -9,13 +9,13 @@ namespace {
 
 constexpr std::size_t index_of(PoolKind k) { return static_cast<std::size_t>(k); }
 
-// Capacities per role, in PoolKind order (Child, Particle, DrawList, Popup, Point, Terrain): the
+// Capacities per role, in PoolKind order (Creature, Particle, DrawList, Popup, Point, Terrain): the
 // original table sizes, the widescreen simulation's starting sizes and its maximums
 // (c/pools.c original_count, initial_count, maximum_count).
-constexpr std::array<u16, kPoolKindCount> kOriginalCount = {kChildSlots, kParticleSlots, kDrawListSlots,
+constexpr std::array<u16, kPoolKindCount> kOriginalCount = {kCreatureSlots, kParticleSlots, kDrawListSlots,
                                                             kPopupSlots, kRopeDotCount, kTerrainDrawSlots};
 constexpr std::array<u16, kPoolKindCount> kInitialCount = {24, 64, 70, 32, 40, 16};
-constexpr std::array<u16, kPoolKindCount> kMaximumCount = {kWideChildMax, kWideParticleMax, kWideDrawListMax,
+constexpr std::array<u16, kPoolKindCount> kMaximumCount = {kWideCreatureMax, kWideParticleMax, kWideDrawListMax,
                                                            kWidePopupMax, kWidePointMax, kWideTerrainMax};
 
 }  // namespace
@@ -38,7 +38,7 @@ bool pool_grow(GameState& s, PoolKind kind) {
     s.view.pool_count[index_of(kind)] = static_cast<u16>(next);
     for (unsigned i = n; i < next; ++i) {
         switch (kind) {
-        case PoolKind::Child: child_at(s, i).frame = kSlotFree; break;
+        case PoolKind::Creature: creature_at(s, i).frame = kSlotFree; break;
         case PoolKind::Particle: particle_at(s, i).frame = kSlotFree; break;
         case PoolKind::DrawList: draw_list_at(s, i).frame = kSlotFree; break;
         case PoolKind::Popup: popup_at(s, i).frame = kSlotFree; break;
@@ -65,10 +65,10 @@ void pools_reset(GameState& s) {
     for (unsigned i = kRopeDotCount; i < kWidePointMax; ++i) point_at(s, i).x = kRopeDotFree;
 }
 
-ChildSlot& child_at(GameState& s, unsigned c) {
-    return c < kChildSlots ? s.slots.children[c] : s.slots.wide.children[c - kChildSlots];
+CreatureSlot& creature_at(GameState& s, unsigned c) {
+    return c < kCreatureSlots ? s.slots.children[c] : s.slots.wide.children[c - kCreatureSlots];
 }
-unsigned child_slot_number(unsigned c) { return c < kChildSlots ? kSlotChild0 + c : kSlotWideChild0 + (c - kChildSlots); }
+unsigned creature_slot_number(unsigned c) { return c < kCreatureSlots ? kSlotCreature0 + c : kSlotWideCreature0 + (c - kCreatureSlots); }
 
 PoolSlot& particle_at(GameState& s, unsigned n) {
     return n < kParticleSlots ? s.slots.particle(n) : s.slots.wide.particles[n - kParticleSlots];
@@ -100,7 +100,7 @@ RopeDot& point_at(GameState& s, unsigned n) {
     return n < kRopeDotCount ? s.life.rope_dots[n] : s.life.wide_rope_dots[n - kRopeDotCount];
 }
 
-const ChildSlot& child_at(const GameState& s, unsigned c) { return child_at(const_cast<GameState&>(s), c); }
+const CreatureSlot& creature_at(const GameState& s, unsigned c) { return creature_at(const_cast<GameState&>(s), c); }
 const PoolSlot& draw_list_at(const GameState& s, unsigned n) { return draw_list_at(const_cast<GameState&>(s), n); }
 const TerrainSlot& terrain_at(const GameState& s, unsigned n) { return terrain_at(const_cast<GameState&>(s), n); }
 
@@ -108,17 +108,17 @@ unsigned render_count(const GameState& s) {
     if (!s.view.pools_grow()) return kSlotCount;
     // The slots outside the growable roles: 0..10 (weapons, player, trail) and 98..115 (the
     // tree's leaves, the boss parts, the gauge).
-    constexpr unsigned kFixedSlots = kSlotChild0 + (kSlotCount - kSlotL5Mirror0);
-    return kFixedSlots + pool_count(s, PoolKind::Child) + pool_count(s, PoolKind::Particle) + pool_count(s, PoolKind::DrawList) +
+    constexpr unsigned kFixedSlots = kSlotCreature0 + (kSlotCount - kSlotL5Mirror0);
+    return kFixedSlots + pool_count(s, PoolKind::Creature) + pool_count(s, PoolKind::Particle) + pool_count(s, PoolKind::DrawList) +
            pool_count(s, PoolKind::Popup) + pool_count(s, PoolKind::Terrain);
 }
 
 unsigned render_slot(const GameState& s, unsigned index) {
     if (!s.view.pools_grow()) return index;
-    if (index < kSlotChild0) return index;
-    index -= kSlotChild0;
-    unsigned n = pool_count(s, PoolKind::Child);
-    if (index < n) return child_slot_number(index);
+    if (index < kSlotCreature0) return index;
+    index -= kSlotCreature0;
+    unsigned n = pool_count(s, PoolKind::Creature);
+    if (index < n) return creature_slot_number(index);
     index -= n;
     n = pool_count(s, PoolKind::Particle);
     if (index < n) return particle_slot_number(index);

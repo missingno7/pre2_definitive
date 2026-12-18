@@ -260,7 +260,7 @@ st('EffectOriginY', S + 'scratch.effect_origin_y', 'i16', 'trace only (spawn_eff
 st('EffectFrame', S + 'scratch.effect_frame', 'u16', 'trace only (Burst; the taken pickup\'s word)')
 st('LastEffectTick', S + 'session.last_effect_tick', 'u16', 'never reset')
 st('LastDebrisSlot', S + 'scratch.last_popup_slot', 'u8', 'popup index; see Pointer-valued fields')
-st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*; trace only (run_child_handler takes the events)')
+st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*; trace only (run_creature_handler takes the events)')
 st('PlayerBoxSpawnIndex', S + 'level.player_box_spawn_index', 'u8', 'entry 0..7 (= byte offset / 2)')
 st('BossStateTimer', S + 'boss.boss_state_timer', 'u16', 'L*')
 st('BossOpByte', S + 'boss.boss_op_byte', 'u8', 'L*')

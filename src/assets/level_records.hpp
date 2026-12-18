@@ -88,7 +88,7 @@ struct KindBob {           // 2  SpawnFixedChild / UpdateBobChild
     i8 speed = 0;          // +0Eh: px per frame (<< 4 as a speed)
 };
 struct KindWalker {        // 3  SpawnChildLatchState37 / UpdateWalkerChild
-    u8 range = 0;          // +0Dh: tiles from the entity X
+    u8 range = 0;          // +0Dh: tiles from the spawner X
 };
 struct KindOrbit {         // 4  SpawnChildResetCounters / UpdateOrbitChild
     u8 radius = 0;         // +0Dh: rope length px (u8)
@@ -138,44 +138,44 @@ struct KindRoller {        // 12 SpawnChildOnApproach / UpdateLaunchedChild
 };
 
 // Alternative index = kind & 7Fh.
-using EntityParams = std::variant<KindGround, KindPassive, KindBob, KindWalker, KindOrbit, KindPounce,
+using SpawnerParams = std::variant<KindGround, KindPassive, KindBob, KindWalker, KindOrbit, KindPounce,
                                   KindWanderer, KindLeaper, KindHopper, KindPatrol, KindCharger,
                                   KindAmbush, KindRoller>;
 
-inline constexpr std::size_t kEntityKindCount = 13;
+inline constexpr std::size_t kSpawnerKindCount = 13;
 // Stride per kind in the shipped data (entities.md 3).
-inline constexpr std::array<u8, kEntityKindCount> kEntityKindStride = {
+inline constexpr std::array<u8, kSpawnerKindCount> kSpawnerKindStride = {
     0x0D, 0x0D, 0x0F, 0x0E, 0x11, 0x10, 0x15, 0x0F, 0x11, 0x13, 0x0E, 0x10, 0x0F};
 
-inline constexpr u8 kEntityKindMask = 0x7F;
-inline constexpr u8 kEntityExpertOnly = 0x80;   // kind bit 7: skipped unless ExpertMode == 1
-inline constexpr u16 kEntityRetired = 0xFFFF;   // sprite word: the spawner places no more creatures
-inline constexpr u8 kEntityEndStride = 0x32;    // UpdateObjects: stride >= 32h ends the list
+inline constexpr u8 kSpawnerKindMask = 0x7F;
+inline constexpr u8 kSpawnerExpertOnly = 0x80;   // kind bit 7: skipped unless ExpertMode == 1
+inline constexpr u16 kSpawnerRetired = 0xFFFF;   // sprite word: the spawner places no more creatures
+inline constexpr u8 kSpawnerEndStride = 0x32;    // UpdateObjects: stride >= 32h ends the list
 
-// ENTF_* (entity +4)
-inline constexpr u8 kEntFall = 0x01;
-inline constexpr u8 kEntKeep = 0x02;
-inline constexpr u8 kEntBusy = 0x04;
-inline constexpr u8 kEntTerrain = 0x08;
-inline constexpr u8 kEntNoHit = 0x10;
-inline constexpr u8 kEntNoBounce = 0x20;
-inline constexpr u8 kEntClimber = 0x40;
-inline constexpr u8 kEntClimbing = 0x80;
+// The spawner flags (+4; the reconstruction's ENTF_*)
+inline constexpr u8 kSpawnerFall = 0x01;
+inline constexpr u8 kSpawnerKeep = 0x02;
+inline constexpr u8 kSpawnerBusy = 0x04;
+inline constexpr u8 kSpawnerTerrain = 0x08;
+inline constexpr u8 kSpawnerNoHit = 0x10;
+inline constexpr u8 kSpawnerNoBounce = 0x20;
+inline constexpr u8 kSpawnerClimber = 0x40;
+inline constexpr u8 kSpawnerClimbing = 0x80;
 
-struct Entity {
+struct Spawner {
     u8 stride = 0;         // +0
     u8 kind = 0;           // +1: kind | 80h expert only (raw; handlers mask)
-    u16 sprite = 0;        // +2: child frame and script key; 0xFFFF = retired
+    u16 sprite = 0;        // +2: the creature's frame and script key; 0xFFFF = retired
     u8 flags = 0;          // +4: ENTF_*
-    u8 hp = 0;             // +5: copied to child hit points
+    u8 hp = 0;             // +5: copied to the creature's hit points
     u8 period = 0;         // +6: units of 4 frames
     u8 timer = 0;          // +7: saturating counter; kind 10 charge countdown, kind 12 off-screen count
     i8 score_class = 0;    // +8: kill popup frame = score_class + 4Ah
     i16 x = 0;             // +9: X pixels; kinds 0, 10: tile box bytes (box_col, box_row)
     i16 y = 0;             // +0Bh: Y pixels; kinds 0, 10: tile box bytes (box_cols, box_rows)
-    EntityParams params{}; // +0Dh..: alternative = kind & 7Fh
+    SpawnerParams params{};  // +0Dh..: alternative = kind & 7Fh
 
-    constexpr bool is_retired() const { return sprite == kEntityRetired; }
+    constexpr bool is_retired() const { return sprite == kSpawnerRetired; }
 
     // Tile box of kinds 0 and 10: bytes +9 x, +0Ah y, +0Bh w, +0Ch h.
     constexpr u8 box_col() const { return lo8(as_unsigned(x)); }
@@ -184,11 +184,11 @@ struct Entity {
     constexpr u8 box_rows() const { return hi8(as_unsigned(y)); }
 };
 
-inline constexpr std::size_t kEntityArenaBytes = 2048;
-inline constexpr std::size_t kEntityCapacity = kEntityArenaBytes / 0x0D;  // 157 shortest records
+inline constexpr std::size_t kSpawnerArenaBytes = 2048;
+inline constexpr std::size_t kSpawnerCapacity = kSpawnerArenaBytes / 0x0D;  // 157 shortest records
 
-struct EntityList {
-    std::array<Entity, kEntityCapacity> records{};
+struct SpawnerList {
+    std::array<Spawner, kSpawnerCapacity> records{};
     u16 count = 0;   // records before the end stride
 };
 
@@ -289,7 +289,7 @@ struct LevelBlock {
     std::array<u16, kTileIdCount> tile_foreground_graphic{};     // TileForegroundGraphic: FRONT.SQZ graphic
     std::array<CaveTrigger, kCaveTriggerCount> cave_triggers{};
     std::array<ProximityTrigger, kProximityTriggerCount> proximity_triggers{};
-    EntityList entities{};
+    SpawnerList entities{};
     SpriteBanks sprite_banks{};
     std::array<CellChange, kCellChangeCount> cell_changes{};
     std::array<u8, kTileIdCount> tile_solid_props{};             // TileSolidProps: s8 per tile (sign-extended at use)

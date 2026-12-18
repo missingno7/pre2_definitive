@@ -311,7 +311,7 @@ struct Scratch {
     u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): the events of the last creature script step
 
     static constexpr u8 kLastPopupUnset = 0xFF;  // image 0x0000: no popup allocated yet (STATE_MAP)
-    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet
+    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no creature spawned yet
 };
 
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------

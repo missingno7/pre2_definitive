@@ -162,7 +162,7 @@ BossBlock parse_boss(const Reader& r) {
 
 // Kind parameters at +0Dh.. of the record (the record is `stride` bytes long, already checked to
 // hold the kind's stride).
-EntityParams parse_entity_params(u8 kind, const Reader& r) {
+SpawnerParams parse_spawner_params(u8 kind, const Reader& r) {
     switch (kind) {
     case 0: return KindGround{};
     case 1: return KindPassive{};
@@ -182,8 +182,8 @@ EntityParams parse_entity_params(u8 kind, const Reader& r) {
     }
 }
 
-Entity parse_entity(const Reader& r) {
-    Entity e;
+Spawner parse_spawner(const Reader& r) {
+    Spawner e;
     e.stride = r.u8_at(0);
     e.kind = r.u8_at(1);
     e.sprite = r.u16_at(2);
@@ -194,27 +194,27 @@ Entity parse_entity(const Reader& r) {
     e.score_class = r.i8_at(8);
     e.x = r.i16_at(9);
     e.y = r.i16_at(0x0B);
-    e.params = parse_entity_params(static_cast<u8>(e.kind & kEntityKindMask), r);
+    e.params = parse_spawner_params(static_cast<u8>(e.kind & kSpawnerKindMask), r);
     return e;
 }
 
 // Walks the arena exactly like UpdateObjects: from its start, each record advances by its stride
-// byte; a stride >= kEntityEndStride ends the list.
-EntityList parse_entity_list(const LevelFile& level) {
-    const Reader arena = section_reader(level, StateSection::Entities);
-    EntityList list;
+// byte; a stride >= kSpawnerEndStride ends the list.
+SpawnerList parse_spawner_list(const LevelFile& level) {
+    const Reader arena = section_reader(level, StateSection::Spawners);
+    SpawnerList list;
     std::size_t pos = 0;
     for (;;) {
         if (pos >= arena.bytes.size()) {
-            fail(level, "entity list runs past the arena (" + hex(kEntityArenaBytes) + " bytes) after " +
+            fail(level, "entity list runs past the arena (" + hex(kSpawnerArenaBytes) + " bytes) after " +
                             std::to_string(list.count) + " records without an end stride");
         }
         const u8 stride = arena.u8_at(pos);
-        if (stride >= kEntityEndStride) break;
+        if (stride >= kSpawnerEndStride) break;
         const std::string where = "entity record " + std::to_string(list.count) + " at block offset " +
                                   hex(arena.base + pos) + " (arena +" + hex(pos) + ")";
-        if (list.count >= kEntityCapacity) {
-            fail(level, where + ": more than " + std::to_string(kEntityCapacity) + " records");
+        if (list.count >= kSpawnerCapacity) {
+            fail(level, where + ": more than " + std::to_string(kSpawnerCapacity) + " records");
         }
         if (stride < 0x0D) {
             // The original never advances on a zero stride; below 0Dh the common header does not fit.
@@ -223,16 +223,16 @@ EntityList parse_entity_list(const LevelFile& level) {
         if (pos + stride > arena.bytes.size()) {
             fail(level, where + ": stride " + hex(stride) + " runs past the end of the arena");
         }
-        const u8 kind = static_cast<u8>(arena.u8_at(pos + 1) & kEntityKindMask);
-        if (kind >= kEntityKindCount) {
+        const u8 kind = static_cast<u8>(arena.u8_at(pos + 1) & kSpawnerKindMask);
+        if (kind >= kSpawnerKindCount) {
             fail(level, where + ": kind " + hex(arena.u8_at(pos + 1)) + " has no parameter type (kind & 7Fh >= 13)");
         }
-        if (stride < kEntityKindStride[kind]) {
+        if (stride < kSpawnerKindStride[kind]) {
             fail(level, where + ": stride " + hex(stride) + " is shorter than kind " + std::to_string(kind) +
-                            " needs (" + hex(kEntityKindStride[kind]) + ")");
+                            " needs (" + hex(kSpawnerKindStride[kind]) + ")");
         }
         // A stride longer than the kind's still fits the types: the extra bytes are not kept.
-        list.records[list.count] = parse_entity(arena.sub(pos, stride));
+        list.records[list.count] = parse_spawner(arena.sub(pos, stride));
         ++list.count;
         pos += stride;
     }
@@ -263,7 +263,7 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
         b.proximity_triggers[i] = parse_proximity_trigger(prox.sub(0x0A * i, 0x0A));
     }
 
-    b.entities = parse_entity_list(level);
+    b.entities = parse_spawner_list(level);
 
     const Reader banks = section_reader(level, StateSection::SpriteBanks);
     b.sprite_banks.sprite_bank_a = banks.u16_at(0);

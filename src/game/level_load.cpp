@@ -222,13 +222,13 @@ void scroll_effect_sources(Sim& g) {
 // it belongs to (unsigned compares: B first, then A; a sprite below A stays); then the banks
 // read 35h and 138h. The original walks the arena while the stride byte is <= 32h; the parsed
 // list ends at the first stride >= 32h (FFh in every shipped file).
-void rebase_entity_sprite_refs(Sim& g) {
+void rebase_spawner_sprite_refs(Sim& g) {
     assets::LevelBlock& live = g.st.live;
     const u16 bank_a = live.sprite_banks.sprite_bank_a;
     const u16 bank_b = live.sprite_banks.sprite_bank_b;
     if (bank_a != assets::kNoSpriteBank) {
         for (u16 i = 0; i < live.entities.count; ++i) {
-            assets::Entity& spawner = live.entities.records[i];
+            assets::Spawner& spawner = live.entities.records[i];
             const u16 sprite = spawner.sprite;
             if (spawner.is_retired()) continue;
             if (sprite >= bank_b) spawner.sprite = sprite - bank_b + kBankBFirstFrame;
@@ -385,7 +385,7 @@ void load_level(Sim& g, u8 level) {
     s.level.checkpoint_x = s.live.header.level_start_x;
     s.level.checkpoint_y = s.live.header.level_start_y;
     scroll_effect_sources(g);
-    rebase_entity_sprite_refs(g);
+    rebase_spawner_sprite_refs(g);
     apply_secret_tile_patches(g);
     show_level_code_digits(g);
     s.level.block_template = s.live;   // what ResetLevelState restores

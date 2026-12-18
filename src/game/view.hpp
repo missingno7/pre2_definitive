@@ -84,7 +84,7 @@ struct RegionPolicy {
 RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind kind, u16 requested_width, u16 camera_col);
 
 // The pool roles that grow in the variant (c/pools.h Pre2PoolKind).
-enum class PoolKind : u8 { Child, Particle, DrawList, Popup, Point, Terrain };
+enum class PoolKind : u8 { Creature, Particle, DrawList, Popup, Point, Terrain };
 inline constexpr unsigned kPoolKindCount = 6;
 
 // The modern camera (project's own rule; see the file's comment). Not original state. With it

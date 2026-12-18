@@ -15,22 +15,22 @@ namespace objects_detail {
 
 namespace {
 
-// Spawner flags at placement (assets::kEnt*). kEntClimbing has a second meaning for a creature
+// Spawner flags at placement (assets::kEnt*). kSpawnerClimbing has a second meaning for a creature
 // that cannot climb: when it dies, it keeps its terrain response (entities.md 3, the 0x88 rule).
-constexpr u8 kDiesKeepingTerrain = assets::kEntClimbing;
-constexpr u8 kFlagsPassive = assets::kEntFall | assets::kEntKeep | assets::kEntBusy | assets::kEntNoHit;   // 0x17
-constexpr u8 kFlagsDropper = assets::kEntFall | assets::kEntKeep | assets::kEntBusy;                        // 0x07
-constexpr u8 kFlagsOneShot = assets::kEntFall | assets::kEntBusy;                                           // 0x05: retired when killed
-constexpr u8 kFlagsHidden = kFlagsPassive | assets::kEntNoBounce;                                           // 0x37
-constexpr u8 kFlagsRoller = kDiesKeepingTerrain | assets::kEntTerrain | assets::kEntBusy | assets::kEntKeep |
-                            assets::kEntFall;                                                               // 0x8F
+constexpr u8 kDiesKeepingTerrain = assets::kSpawnerClimbing;
+constexpr u8 kFlagsPassive = assets::kSpawnerFall | assets::kSpawnerKeep | assets::kSpawnerBusy | assets::kSpawnerNoHit;   // 0x17
+constexpr u8 kFlagsDropper = assets::kSpawnerFall | assets::kSpawnerKeep | assets::kSpawnerBusy;                        // 0x07
+constexpr u8 kFlagsOneShot = assets::kSpawnerFall | assets::kSpawnerBusy;                                           // 0x05: retired when killed
+constexpr u8 kFlagsHidden = kFlagsPassive | assets::kSpawnerNoBounce;                                           // 0x37
+constexpr u8 kFlagsRoller = kDiesKeepingTerrain | assets::kSpawnerTerrain | assets::kSpawnerBusy | assets::kSpawnerKeep |
+                            assets::kSpawnerFall;                                                               // 0x8F
 
 // What a spawner answers: the creature it placed, or nothing.
 using Placed = std::optional<unsigned>;
 
 // Whether the player's tile lies in the tile box of a kind 0 or 10 spawner: columns box_col to
 // box_col + box_cols, rows box_row to box_row + box_rows, compared as unsigned bytes.
-bool player_in_tile_box(Sim& g, const assets::Entity& spawner) {
+bool player_in_tile_box(Sim& g, const assets::Spawner& spawner) {
     const int col = tile_of(g.st.slots.player.x) & 0xFF;
     if (col < spawner.box_col() || col - spawner.box_col() > spawner.box_cols()) return false;
     const int row = tile_of(g.st.slots.player.y) & 0xFF;
@@ -39,9 +39,9 @@ bool player_in_tile_box(Sim& g, const assets::Entity& spawner) {
 }
 
 // Fills creature c, just allocated for spawner `ref`, at (x, y).
-void init_creature(Sim& g, unsigned c, EntityRef ref, i16 x, i16 y) {
-    const assets::Entity& spawner = entity_at(g, ref);
-    ChildSlot& creature = child_slot(g, c);
+void init_creature(Sim& g, unsigned c, SpawnerRef ref, i16 x, i16 y) {
+    const assets::Spawner& spawner = spawner_at(g, ref);
+    CreatureSlot& creature = creature_slot(g, c);
     creature.hit_counter = 0;
     g.st.scratch.last_spawned_child = static_cast<u8>(c);   // observed by the trace (LastSpawnedChild)
     creature.x = x;
@@ -56,10 +56,10 @@ void init_creature(Sim& g, unsigned c, EntityRef ref, i16 x, i16 y) {
 
 // A creature at the spawner point, flags kFlagsPassive. Original: the spawn tail of
 // SpawnChildWhenVisible.
-Placed spawn_at_spawner(Sim& g, EntityRef ref) {
-    const Placed c = alloc_child_record(g);
+Placed spawn_at_spawner(Sim& g, SpawnerRef ref) {
+    const Placed c = alloc_creature(g);
     if (!c) return std::nullopt;
-    assets::Entity& spawner = entity_at(g, ref);
+    assets::Spawner& spawner = spawner_at(g, ref);
     init_creature(g, *c, ref, spawner.x, spawner.y);
     spawner.flags = kFlagsPassive;
     return c;
@@ -67,26 +67,26 @@ Placed spawn_at_spawner(Sim& g, EntityRef ref) {
 
 // Kind 1, and the start of kinds 2..9 and 11: a creature at the spawner point when the point is
 // in the camera window. Original: SpawnChildWhenVisible.
-Placed spawn_when_visible(Sim& g, EntityRef ref) {
-    const assets::Entity& spawner = entity_at(g, ref);
+Placed spawn_when_visible(Sim& g, SpawnerRef ref) {
+    const assets::Spawner& spawner = spawner_at(g, ref);
     if (!is_in_camera_window(g, spawner.x, spawner.y)) return std::nullopt;
     return spawn_at_spawner(g, ref);
 }
 
 // spawn_when_visible with the spawner's flags then set to `flags`.
-Placed spawn_when_visible_with_flags(Sim& g, EntityRef ref, u8 flags) {
+Placed spawn_when_visible_with_flags(Sim& g, SpawnerRef ref, u8 flags) {
     const Placed c = spawn_when_visible(g, ref);
-    if (c) entity_at(g, ref).flags = flags;
+    if (c) spawner_at(g, ref).flags = flags;
     return c;
 }
 
 // Kind 0, the dropper: with the player in the tile box, a creature a view height above the
 // player and half a view width + 32 px to its side, the sides alternating (left first).
 // Original: SpawnDropOverPlayer.
-Placed spawn_dropper(Sim& g, EntityRef ref) {
-    assets::Entity& spawner = entity_at(g, ref);
+Placed spawn_dropper(Sim& g, SpawnerRef ref) {
+    assets::Spawner& spawner = spawner_at(g, ref);
     if (!player_in_tile_box(g, spawner)) return std::nullopt;
-    const Placed c = alloc_child_record(g);
+    const Placed c = alloc_creature(g);
     if (!c) return std::nullopt;
     // c/objects.c SpawnDropOverPlayer: the widescreen simulation measures in its own view.
     const ViewGeometry& v = g.st.view.geo;
@@ -101,10 +101,10 @@ Placed spawn_dropper(Sim& g, EntityRef ref) {
 
 // Kind 4, the pendulum: a visible spawn that starts the swing at angle 0 with no speed.
 // Original: SpawnChildResetCounters.
-Placed spawn_pendulum(Sim& g, EntityRef ref) {
+Placed spawn_pendulum(Sim& g, SpawnerRef ref) {
     const Placed c = spawn_when_visible_with_flags(g, ref, kFlagsOneShot);
     if (!c) return std::nullopt;
-    auto& p = std::get<assets::KindOrbit>(entity_at(g, ref).params);
+    auto& p = std::get<assets::KindOrbit>(spawner_at(g, ref).params);
     p.angle = 0;
     p.rate = 0;
     return c;
@@ -113,8 +113,8 @@ Placed spawn_pendulum(Sim& g, EntityRef ref) {
 // Kind 9, the patroller: its speed restarts at 0 on every call, placed or not. A visible spawn
 // that keeps the spawner's own flags (only kind 9 does), | kFlagsOneShot, and on level 6 dies
 // keeping its terrain. Original: SpawnChildWithFlags.
-Placed spawn_patroller(Sim& g, EntityRef ref) {
-    assets::Entity& spawner = entity_at(g, ref);
+Placed spawn_patroller(Sim& g, SpawnerRef ref) {
+    assets::Spawner& spawner = spawner_at(g, ref);
     std::get<assets::KindPatrol>(spawner.params).speed = 0;
     const u8 template_flags = spawner.flags;
     const Placed c = spawn_when_visible(g, ref);
@@ -149,17 +149,17 @@ std::optional<u16> charger_landing_cell(Sim& g, i16 x) {
 // player's X plus the next of the 8 spawn offsets, on the ground (charger_landing_cell). On level
 // 5 none appears while the screen shakes or after the tree is beaten. Original:
 // SpawnChildOnPlayerBox.
-Placed spawn_charger(Sim& g, EntityRef ref) {
+Placed spawn_charger(Sim& g, SpawnerRef ref) {
     if (g.st.game.current_level == 5 && (g.st.per_life.shake_magnitude != 0 || g.st.level5.level5_phase == 3))
         return std::nullopt;
-    assets::Entity& spawner = entity_at(g, ref);
-    if (!tick_entity_period(spawner)) return std::nullopt;
+    assets::Spawner& spawner = spawner_at(g, ref);
+    if (!tick_spawner_period(spawner)) return std::nullopt;
     if (!player_in_tile_box(g, spawner)) return std::nullopt;
-    const Placed c = alloc_child_record(g);
+    const Placed c = alloc_creature(g);
     if (!c) return std::nullopt;
     // These fields are written before the ground search; when it fails the record stays free
     // with them, the offset has advanced and the timer keeps running, so it retries every frame.
-    ChildSlot& creature = child_slot(g, *c);
+    CreatureSlot& creature = creature_slot(g, *c);
     creature.hit_counter = 0;
     g.st.scratch.last_spawned_child = static_cast<u8>(*c);   // observed by the trace, also when the search fails
     u8& next_offset = g.st.level.player_box_spawn_index;
@@ -182,24 +182,24 @@ Placed spawn_charger(Sim& g, EntityRef ref) {
 
 // Kind 11, the ambusher: after the period, a visible spawn, hidden, raised by a random 0..63 px.
 // Original: SpawnChildRandomY.
-Placed spawn_ambusher(Sim& g, EntityRef ref) {
-    assets::Entity& spawner = entity_at(g, ref);
-    if (!tick_entity_period(spawner)) return std::nullopt;
+Placed spawn_ambusher(Sim& g, SpawnerRef ref) {
+    assets::Spawner& spawner = spawner_at(g, ref);
+    if (!tick_spawner_period(spawner)) return std::nullopt;
     const Placed c = spawn_when_visible(g, ref);
     if (!c) return std::nullopt;
     spawner.flags = kFlagsHidden;
     const u8 rise = static_cast<u8>(next_wind_random(g) & 0x3F);
-    child_slot(g, *c).y -= rise;
+    creature_slot(g, *c).y -= rise;
     return c;
 }
 
 // Kind 12, the roller: launched from the spawner point at a player below it, from one view width
 // to 320 px more away in X, or nearer in X and 181..359 px below. The timer advances only on frames
 // that pass this test. Original: SpawnChildOnApproach.
-Placed spawn_roller(Sim& g, EntityRef ref) {
+Placed spawn_roller(Sim& g, SpawnerRef ref) {
     constexpr int kMinDrop = 0xB4;
     constexpr int kMaxDrop = 0x168;
-    assets::Entity& spawner = entity_at(g, ref);
+    assets::Spawner& spawner = spawner_at(g, ref);
     if (player_y(g) <= spawner.y) return std::nullopt;
     // c/objects.c SpawnChildOnApproach: the near limit is a view width (the spawner point is then
     // off screen wherever the player stands in the follow band); the widescreen simulation
@@ -212,7 +212,7 @@ Placed spawn_roller(Sim& g, EntityRef ref) {
         const int drop = signed_delta(g.st.slots.player.y, spawner.y);
         if (drop >= kMaxDrop || drop <= kMinDrop) return std::nullopt;
     }
-    if (!tick_entity_period(spawner)) return std::nullopt;
+    if (!tick_spawner_period(spawner)) return std::nullopt;
     const Placed c = spawn_at_spawner(g, ref);
     if (!c) return std::nullopt;
     spawner.flags = kFlagsRoller;
@@ -223,7 +223,7 @@ Placed spawn_roller(Sim& g, EntityRef ref) {
 }  // namespace
 
 // The spawner of a kind (EntityHandlerTable): the creature it placed, if any.
-std::optional<unsigned> run_entity_handler(Sim& g, tables::SpawnerHandler handler, EntityRef e) {
+std::optional<unsigned> run_spawner_handler(Sim& g, tables::SpawnerHandler handler, SpawnerRef e) {
     using tables::SpawnerHandler;
     switch (handler) {
     case SpawnerHandler::Dropper: return spawn_dropper(g, e);
@@ -237,7 +237,7 @@ std::optional<unsigned> run_entity_handler(Sim& g, tables::SpawnerHandler handle
     case SpawnerHandler::Ambusher: return spawn_ambusher(g, e);
     case SpawnerHandler::Roller: return spawn_roller(g, e);
     }
-    unreachable_quirk("objects: unknown entity handler");
+    unreachable_quirk("objects: unknown spawner handler");
 }
 
 }  // namespace objects_detail

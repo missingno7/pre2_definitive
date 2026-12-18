@@ -31,7 +31,7 @@ struct DsImage {
 
 // Region bases without a DATA label (RECORDS.INC; ref_dump.c).
 inline constexpr u16 kEntityArena = 0x8489;
-inline constexpr u16 kEntityArenaBytes = 0x0800;
+inline constexpr u16 kSpawnerArenaBytes = 0x0800;
 inline constexpr u16 kCaveTriggers = 0x8367;
 inline constexpr u16 kProxTriggers = 0x83F3;
 inline constexpr u16 kSecretCells = 0x8C8D;

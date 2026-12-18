@@ -29,10 +29,10 @@ constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
 // list record's pickup (effect source), a terrain slot's platform (terrain entity) (the widescreen simulation's
 // extension records of those roles included).
 u32 slot_object(const GameState& s, unsigned slot) {
-    const ChildSlot* child = nullptr;
-    if (slot >= kSlotChild0 && slot < kSlotChild0 + kChildSlots) child = &s.slots.children[slot - kSlotChild0];
-    else if (slot >= kSlotWideChild0 && slot < kSlotWideParticle0) child = &s.slots.wide.children[slot - kSlotWideChild0];
-    if (child) return world_object(WorldObjectKind::Entity, child->owner.index);
+    const CreatureSlot* creature = nullptr;
+    if (slot >= kSlotCreature0 && slot < kSlotCreature0 + kCreatureSlots) creature = &s.slots.children[slot - kSlotCreature0];
+    else if (slot >= kSlotWideCreature0 && slot < kSlotWideParticle0) creature = &s.slots.wide.children[slot - kSlotWideCreature0];
+    if (creature) return world_object(WorldObjectKind::Spawner, creature->owner.index);
     const PoolSlot* listed = nullptr;
     if (slot >= kSlotDrawList0 && slot < kSlotDrawList0 + kDrawListSlots) listed = &s.slots.pool[slot - kSlotPool0];
     else if (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0) listed = &s.slots.wide.draw_list[slot - kSlotWideDrawList0];
@@ -147,8 +147,8 @@ void draw_object(Sim& g, unsigned slot) {
 //   terrain a platform (terrain entity) UpdateTerrainEntities did not project into a terrain slot: it moves
 //           every tick regardless of the camera; shown at its current X and Y - 2 (the unridden
 //           projection) with its frame.
-//   entity  a creature spawner (entity record) of kind 1..9 (EntityHandlerTable
-//           SpawnChildWhenVisible family) that has no live creature (not busy), is not retired
+//   spawner a creature spawner of kind 1..9 (the spawners that place their creature when the
+//           point is in the camera window) that has no live creature (not busy), is not retired
 //           (sprite 0xFFFF) and is enabled in this difficulty (kind bit 7 only with ExpertMode 1): shown at its point with frame =
 //           its sprite word, the pose and place the spawn gives the creature on its first frame.
 // A record of the last three classes is published only when some of it lies outside the window
@@ -161,10 +161,10 @@ void draw_object(Sim& g, unsigned slot) {
 // the original shows nothing before the spawn, inside its window too).
 constexpr u32 kMarginSourceOrdinal = 0;      // effect sources: ordinals 0..69
 constexpr u32 kMarginTerrainOrdinal = 70;    // terrain entities: 70..85
-constexpr u32 kMarginEntityOrdinal = 86;     // entity records: 86..242
+constexpr u32 kMarginSpawnerOrdinal = 86;    // spawners: 86..242
 static_assert(kMarginTerrainOrdinal == kMarginSourceOrdinal + assets::kEffectSourceCount);
-static_assert(kMarginEntityOrdinal == kMarginTerrainOrdinal + assets::kTerrainEntityCount);
-static_assert(kMarginEntityOrdinal + assets::kEntityCapacity < 0x1000);
+static_assert(kMarginSpawnerOrdinal == kMarginTerrainOrdinal + assets::kTerrainEntityCount);
+static_assert(kMarginSpawnerOrdinal + assets::kSpawnerCapacity < 0x1000);
 
 struct MarginCapture {
     const GameState& s;
@@ -277,15 +277,15 @@ struct MarginCapture {
         }
     }
 
-    void entities() {
-        const assets::EntityList& list = s.live.entities;
+    void spawners() {
+        const assets::SpawnerList& list = s.live.entities;
         for (u16 i = 0; i < list.count; ++i) {
-            const assets::Entity& e = list.records[i];
-            if (e.is_retired() || (e.flags & assets::kEntBusy)) continue;
-            if (s.game.expert_mode != 1 && (e.kind & assets::kEntityExpertOnly)) continue;
-            const unsigned kind = e.kind & assets::kEntityKindMask;
+            const assets::Spawner& e = list.records[i];
+            if (e.is_retired() || (e.flags & assets::kSpawnerBusy)) continue;
+            if (s.game.expert_mode != 1 && (e.kind & assets::kSpawnerExpertOnly)) continue;
+            const unsigned kind = e.kind & assets::kSpawnerKindMask;
             if (kind < 1 || kind > 9) continue;
-            push_record(e.sprite, e.x, e.y, kMarginEntityOrdinal + i, world_object(WorldObjectKind::Entity, i));
+            push_record(e.sprite, e.x, e.y, kMarginSpawnerOrdinal + i, world_object(WorldObjectKind::Spawner, i));
         }
     }
 };
@@ -295,7 +295,7 @@ struct MarginCapture {
 //
 // Worst case of the sprite list: every render slot once (regular or margin: 116 classic, 627 in
 // the widescreen simulation at every pool maximum), plus the records no slot holds (at most 70
-// effect sources, 16 terrain entities and kEntityCapacity entity records): 116 + 70 + 16 + 157
+// effect sources, 16 terrain entities and kSpawnerCapacity spawners): 116 + 70 + 16 + 157
 // = 359 classic, 627 + 243 = 870 wide, below kMaxSceneSprites. The drop-when-full rule of push()
 // is therefore never reached.
 void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplayScene& out) {
@@ -312,13 +312,13 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
     }
     // The pass's order (render_slot: classic slot n at index n), each record class at the first
     // render slot of the role it stands for (the original slot is that role's first in both
-    // simulations: kSlotChild0, kSlotDrawList0, kSlotTerrain0).
+    // simulations: kSlotCreature0, kSlotDrawList0, kSlotTerrain0).
     for (unsigned n = render_count(s); n-- > 0;) {
         const unsigned slot = render_slot(s, n);
         m.live_slot(slot);
         if (slot == kSlotTerrain0) m.terrain(false);
         if (slot == kSlotDrawList0) m.sources();
-        if (slot == kSlotChild0) m.entities();
+        if (slot == kSlotCreature0) m.spawners();
     }
 }
 
