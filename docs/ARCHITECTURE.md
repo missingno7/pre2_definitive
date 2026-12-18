@@ -300,7 +300,13 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
   It changes the game and is off by default. It is a run input (`Game::request_wide_simulation`)
   latched at level start, not a second simulation. Every geometry-dependent rule reads
   `GameState::view` (`game/view.hpp`), and the grown pools are reached through `game/pools.hpp`.
-  At 320 both are the original constants and capacities.
+  At 320 both are the original constants and capacities. `ViewState` is the simulation's one
+  profile: a rule that differs between the modes reads its active window (`geo`) or asks it
+  (`pools_grow()`, `has_region()`, `summaries_from_map()`, `modern_camera()`); only view.cpp and
+  pools.cpp read the mode flags themselves.
+- Where the original reads past a table into its neighbouring data, the read is one named,
+  bounded function in `game/original_layout.hpp`, whose comment says what lies there and when
+  it is reached; that header also lists the layout dependencies kept beside their subsystem.
 
 ## Provenance and comments
 

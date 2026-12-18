@@ -53,7 +53,7 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
     // The word a null record pointer addresses (original_layout.hpp): the unset animation
-    // cursor's frame word and the ceiling push record's X, which CeilingTileHeadBump can move.
+    // cursor's frame word and the ceiling-push record's X, which CeilingTileHeadBump can move.
     u16 null_record_x = kNullRecordImageX;
 };
 

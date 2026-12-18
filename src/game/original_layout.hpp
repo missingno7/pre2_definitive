@@ -49,8 +49,8 @@ struct ProjectileSlot;
 // Two of its pointers are 0 until set, and they address those words: the player's animation
 // cursor before the first script of a life (STATE_MAP.md open question 1), and the ceiling push
 // record (CeilingPushPtr), which is never set. An unset animation cursor reads 0x5651 as its frame
-// word (non-negative: not a jump); the ceiling push reads 0x5651 as its X and 0x5756 as its Y and
-// can move the X by 16 px (physics-and-collision.md 9). The X is session state
+// word (non-negative: not a jump); the ceiling push (CeilingPushPtr) reads 0x5651 as its X and
+// 0x5756 as its Y and can move the X by 16 px (physics-and-collision.md 9). The X is session state
 // (SessionState::null_record_x), never reset; nothing writes the Y.
 inline constexpr u16 kNullRecordImageX = 0x5651;
 inline constexpr u16 kNullRecordY = 0x5756;
@@ -69,7 +69,7 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index);
 //
 // A frame's size and hot spot (FrameWidths, FrameHeights, FrameHotX, FrameHotY) by its index
 // (the frame word without the mirror and flash bits; the sprite pass keeps the drawn bit, the
-// hitbox test does not). Past the 460 frames of the tables the original reads the data that
+// hitbox check does not). Past the 460 frames of the tables the original reads the data that
 // follows them; the frame numbers play can produce there are modelled. `size_known` false: only
 // the hot X is known (the frame stands where the sprite pass culls it before it needs the rest).
 struct FrameMetricsAsRead {

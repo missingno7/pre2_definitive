@@ -14,6 +14,12 @@ This is a port of pre2_recon's native widescreen variant (`docs/native-widescree
 `c/view.c`, `c/pools.c`, `native/level_regions.c` and the `pre2_view` / pool sites in `c/*.c`)
 onto the typed simulation.
 
+Where the simulations differ is decided in one place, `ViewState` (`game/view.hpp`). A rule reads
+the active window `geo` (the original 320 x 176 window while the variant is off) or asks
+`pools_grow()` (the pools below), `has_region()` (the region policy bounds the camera, the
+activation and the world's right edge), `summaries_from_map()` (the tile summaries cover the view
+read from the map) or `extra_width_px()`. Only `view.cpp` and `pools.cpp` read the variant flag.
+
 ## Turning it on
 
 | Where | How |

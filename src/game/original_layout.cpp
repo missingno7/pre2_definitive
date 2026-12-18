@@ -55,7 +55,7 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index) {
 // The four frame numbers past the tables that play produces, and what the original reads for
 // them:
 //   0x1651, the player with no animation (the unset cursor reads the null record word 0x5651; the
-//     sprite pass and the hitbox test strip the flag bits): the level template's
+//     sprite pass and the hitbox check strip the flag bits): the level template's
 //     cell_changes[51] bytes 1 and 2 (width, height) and terrain_entities[2].y (hot x, hot y;
 //     raw: LoadSpriteSheet's transform covers only the table frames). Reached on the first frame
 //     of a life when the charge state is held at speed 0 (DEVIATIONS.md "Null animation walk").
@@ -64,9 +64,9 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index) {
 //     height lie inside the spawner list; the pose row places the slot at X 0x2D2D or 0x452D,
 //     always culled, so a draw that would need them traps instead of guessing.
 //   0x1938, the tree's pose row FEh (frame word 0x3938 at X 0x3534): hot x is a constant of
-//     BossJointTable; culled by the X test like 0x0D2D.
+//     BossJointTable; culled in X like 0x0D2D.
 //   0x1FFF (level 5: a hit while the target's second part is hidden flips the flash bit of its
-//     free frame word 0xFFFF for one pass, UpdateLevel5Sequence; the hitbox test of a freed leaf
+//     free frame word 0xFFFF for one pass, UpdateLevel5Sequence; the hitbox check of a freed leaf
 //     mirror reads the same index): width and height from the " EXPERT " text, hot x and hot y =
 //     bytes 368h and 369h of the decoded font file, which is loaded there.
 FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index) {
@@ -114,9 +114,9 @@ FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index) {
 // Past the table the read lands in later data of the original. The heights are the odd bytes of a
 // table at 0x7191 (stride 2); the level template, a copy of the level's state block, lies at 0x9203
 // with its secret-cell records at offset B2Fh, five bytes each. The unset animation cursor's frame
-// 0x1651 reads byte 2 (the timer and flags) of record 51. A ceiling push can move the null record
-// word by 16 px steps, and so the frame number the unset cursor reads: any frame whose height byte
-// falls in those records is read there; others are not reachable.
+// 0x1651 reads byte 2 (the timer and flags) of record 51. A ceiling push (CeilingTileHeadBump)
+// can move the null record word by 16 px steps, and so the frame number the unset cursor reads:
+// any frame whose height byte falls in those records is read there; others are not reachable.
 u8 frame_height_as_read(const Sim& g, u16 frame) {
     const u16 index = frame_number(frame);
     if (index < tables::kFrameMetrics.size()) return tables::kFrameMetrics[index].height;
