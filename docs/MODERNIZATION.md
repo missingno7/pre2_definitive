@@ -169,6 +169,28 @@ went, the frame metrics' two copies became one, and the planar tile graphics hav
 moved. These batches moved code more than they removed it: the reads past tables are in one
 file, and the joystick (about 90 lines) went.
 
+### After batch 6a (names, present.hpp, comments)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 0 | 1 | 1 |
+| assets | 2627 | 0 | 6 | 28 | 136 | 0 | 1 | 0 |
+| game | 13249 | 7 | 20 | 361 | 342 | 2 | 0 | 76 |
+| audio | 2667 | 0 | 3 | 121 | 563 | 2 | 0 | 0 |
+| runtime | 4545 | 0 | 1 | 123 | 68 | 0 | 0 | 9 |
+| render | 2616 | 0 | 0 | 55 | 317 | 0 | 0 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 0 | 0 |
+| **src** | 34322 | 16 | 48 | 733 | 2627 | 4 | 2 | 86 |
+
+Against batch 5's end measured with today's counter (9d7bc80: src 34,340 lines, hex 2,631, addrs
+4, asmcmt 2, traps 87): the dead hit test's trap went with it (87 -> 86), hex 2,631 -> 2,627. The
+counter does not see comments, where most of this batch's work is: register names in comments
+went from 16 to 1 (the "DS image", the headless tool's dump of the original's data segment;
+the generated palette table and the sound core not counted), `+0Ch`-style record offsets in
+records.hpp from 58 to 0 (STATE_MAP carries them).
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
@@ -451,6 +473,61 @@ original's labels; state grouped by reset time, the gorilla's split three ways, 
 in the asset layer; input bytes that hold FFh from the keyboard and 1 from the demo; register names
 in comments, field offsets on every record field, dead code. Its ten proposals are batch 6.
 
+### Batch 6a: names, present.hpp, comment residue
+
+The readability review's names and comments; the field names and state types are batch 6b's.
+
+- **The glossary in code** (14adf77, 983c1a9). The generated dispatch enums name what a handler
+  does, with its original label as the comment (`TileHandler::Slippery1`, `CreatureHandler::Pouncer`,
+  `PlayerStateHandler::GliderUp`; tools/tables_spec.py `HANDLER_NAMES`, a label without a name is an
+  error). "Alt" tables are the glider's (`kGliderStateHandlers`, `kGliderPitchFrames`), the level-5
+  parts the tree's (`kTreeBranchAPoses`, `kTreeBranchBPoses`, `kTreeFoliageFrames`, `TreePose`).
+  One word each for the two things the code called child/entity: a live creature is a **creature**
+  (`CreatureSlot`, `creature_at`, `alloc_creature`, `kSlotCreature0`, `CreatureHandler`,
+  `kCreatureScripts`), its placed spawn point a **spawner** (`assets::Spawner`, `SpawnerParams`,
+  `spawner_at`, `kSpawner*` flags, `SpawnerHandler`). Chosen because the glossary already used
+  both words and the player sees creatures; "child" said how the original allocates them, "entity"
+  said nothing. The attract scene's chasers and the game-over screen's decor took their own words.
+  The rest of the glossary list (glider, lighter, pot/stove, pickup types, weapons) was already in
+  code; the gorilla's parts are batch 6b's.
+- **Routine names that say what they do** (3895dc4): `hit_with_weapons` (UpdateFollowerSlots),
+  `update_dust`/`emit_dust` (UpdatePopupRing, EmitPlayerTrail: the dust puffs 35h..39h; `DustSlot`),
+  `plot_rope_dots` (UpdateEffectParticles), `show_pickups_in_view` (BuildEffectDrawList) with the
+  placed pickup `assets::Pickup` (EffectSource), `start_death_animation` (SkipScriptToMarker),
+  `update_glider_pose` (UpdatePlayerRenderSlot), `rebase_pickup_and_platform_frames`
+  (ScrollEffectSources); `kill_player` is TriggerPlayerRespawn and TriggerPlayerRespawnCore,
+  one routine (the first only calls the second).
+- **present.hpp** (5bedb18): every declaration says what it does in the game, then one
+  `Original:` line; the definitions lead with their label the same way. `scroll_view_up/down/
+  left/right` return true when the view moved and `redraw_tile_if_visible` true when it drew
+  (they returned the carry flag); the follow camera, the modern camera and the cave pan test the
+  positive sense.
+- **Comment residue** (e661a88, e2753e8): no register names (AX, CF, CX, DI, DX, AH, ES) or data
+  addresses in comments; records.hpp's field offsets are gone, STATE_MAP's "Record offsets"
+  carries them (now with the screen slot bodies). level_records.hpp keeps its per-kind offsets:
+  STATE_MAP points there for them, and the file is batch 6b's.
+- **Dead code** (edb0475): `test_hitbox_overlap_inset` and `get_facing_front_x` (no caller in the
+  original either) and the frame-metrics lookup only they used; ROUTINE_MAP says "not kept".
+- **Frame E5h** (1a06bec): looked at in the generated scenario `cell_0b_17_l_w2` (level 0, a
+  breakable wall struck with the axe): the wall's last hit throws four "EXTRA!" signs, the score
+  popups' word sprite, which rise toward the attacker and fall through the scenery with the
+  rubble. Named `kExtraSignFrame`; recon items-and-scoring.md 2 calls it rock debris. The rubble
+  frames are grey stone chips (12Ch, levels 6 and 7), brown ones (132h, level 3), yellow stars
+  (134h) and red stars (136h, level 8): `kGreyChipFrame`, `kBrownChipFrame`, `kYellowStarFrame`,
+  `kRedStarFrame`. The bone bursts spell `kFrameDrawn | kBonesFrame` (`kBonesBurstFrame` hid the
+  flag). `ScreenTextCell::character`, `returns_after_death` and the weapon pickup mapping were
+  already done before this batch.
+
+Generated files regenerated with their generators (tables, TABLE_MAP, STATE_MAP, ROUTINE_MAP;
+`check_state_map.py`: 521 labels, 0 problems). Native trace text unchanged (the trace's trap
+texts name the new routines only where a trap fires, and none does).
+
+Gate after each commit (build, ctest 57 of 57, 34 of 34, sample 20: 564 scenarios, 0 not equal,
+anywhere 33 equal and 1 known). At the end (e2753e8): every family in full, 11,279 scenarios, 0 not equal, 3 known
+(the null animation walk: anywhere 2, cave 1); ctest 57 of 57 and render_fades; 34 of 34
+reference scenarios; pictures 34 PASS, frames 34 PASS; MSVC 2022 (19.44) /W4 /WX clean (every
+target but the SDL app).
+
 ## Historical dependencies kept
 
 What of the original machine is still modelled after batches 4 and 5, where, and why it stays.
@@ -513,8 +590,7 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Register-named state** in `game/screen_state.hpp` (FadeIn `bl/bh/bp`, FadeOut `bp`, Present
   `bl/bp`, Mode13Picture `bx`, IntroScene `bp`), `FlowEvent::ax` (and tools/headless/main.cpp:425),
   `PlayFlowState::restart_ax`, `cell.ch`.
-- **present.hpp** still carries 35 `cs:` addresses in its comments; its routines have callers in
-  every module, so no area agent owned it.
+- ~~**present.hpp** still carries 35 `cs:` addresses in its comments~~ (done in batch 6a).
 - **Kept only for the trace** (batch 3): the scratch words `effect_origin_x/y`, `effect_frame`,
   `landing_flag`, `landing_depth`, `script_frame_flags`, `last_spawned_child` are written where the
   original writes them and read by nothing but the trace writer (game/state.hpp `Scratch`);
@@ -525,21 +601,20 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Names the sprites settled** (docs/GLOSSARY.md): the exit item is a lighter (code: `key`); the
   end-of-level props are a pot (62h, code `kPropLid`) on a stove (64h, code `kPropPot`) with its
   flame; the gorilla's parts are its body, head, guarding arm and striking arm (code `kMiddlePart`,
-  `kWeakPart`, `kGuardPart`, `kStrikePart`). To rename in the next batch that touches them.
+  `kWeakPart`, `kGuardPart`, `kStrikePart`). To rename in the next batch that touches them. (The
+  lighter, pot and stove: done before batch 6a; the gorilla: batch 6b.)
 - **Reconstruction errors found:** frontend.md:217 masks the script with 1Fh, the code uses 1FFFh;
   c/level.c:597 says the death bounce moves away from the view centre, it moves toward it.
 - **The vertical scroll step** reads past its table for distances >= 132 (fine into coarse, coarse
   into JumpArcVelTable) and before it for negative ones (the pointer's own bytes, then frame
   hot-spot pairs). Only those two pointer bytes depend on the address 78C6h (batch 4).
-- **Apply the glossary in code** (next naming pass): `vehicle` -> `glider`, `kAnimGlance` ->
+- **Apply the glossary in code** (done in batch 6a but the gorilla's parts, which are 6b's): `vehicle` -> `glider`, `kAnimGlance` ->
   `kAnimIdleFidget`, `key` -> `lighter`, `kPropLid`/`kPropPot` -> pot/stove, `kMiddlePart`/`kWeakPart`/
   `kGuardPart`/`kStrikePart` -> body/head/guard arm/strike arm, tree parts A/B/C -> branches and
   foliage, the pickup types by their sprites (skull, grenade, bomb, light switch, water tap,
   utensils), the weapons club/hammer/axe/double axe.
-- **Open: frame E5h.** The last hit of a breakable secret wall throws four particles of frame E5h
-  (effects_cells.cpp:158; recon items-and-scoring.md 2 calls E5h "rock debris"), but sprite E5h is
-  the word "EXTRA!". Either the wall really throws EXTRA! signs or the frame word means something
-  else here; check with a picture of the scenario before naming `kWallPieceFrame`.
+- ~~**Open: frame E5h.**~~ Settled in batch 6a: the wall really throws "EXTRA!" signs
+  (`kExtraSignFrame`).
 - **Effects/level findings:** the 32-bit score add is repeated in play_exit.cpp:85-87 (`add_score`);
   `tile_of`/`cell_at` exist in both effects_internal.hpp and level_internal.hpp (belong by the map
   dimensions); `enemy_transform_timer` is said to be read by its low byte but every read takes the
@@ -548,21 +623,19 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Creatures findings:** `kEntClimbing` (80h)
   also means "dies keeping its terrain response" for kinds that cannot climb. Scratch that is a
   local: `script_frame_flags`, `last_spawned_child`. Duplicates: `child_render_slot`/`owner_of`
-  copied in effects_internal.hpp; the hit-burst frame word 2046h twice; the slope-height rule in
+  copied in effects_internal.hpp; the hit-burst frame word 2046h twice (now `kFrameDrawn | kBonesFrame`, batch 6a); the slope-height rule in
   player_collision.cpp and `child_slope_offset`. (The modern-mode branches: done in batch 5.)
 - **Flies, not fireflies** (59abec0): blues calls them flies (`fly_t`); the owner agreed. Blues
   removes the flies when the water tap is taken; the original only makes them flee for a while.
 - **Copies left:** the PNG writer and crc32 in src/shell/png.cpp, tools/headless/png.hpp, three
-  probes and tests/render/fade_test.cpp; `ScreenTextCell::ch` (scene_screens.hpp:86) should be
-  `character`. The screens.cpp blitter copy is gone (batch 2a).
+  probes and tests/render/fade_test.cpp; ~~`ScreenTextCell::ch`~~ is `character` (done before batch 6a). The screens.cpp blitter copy is gone (batch 2a).
 - **STATE_MAP shows the old types** of the fields batch 2b retyped (tools/state_map/gen_state_map.py
   119-194: PlayerFacing "1 or FFFFh", ShakeRows, PlatformDeltaX/Y, LastLandY, VScrollTargetRow,
   CheckpointX/Y, the boss block); regenerate. `PlayerSlot::vel_x_high()/vel_y_high()` are used only
   by that generator. Still u16 though they hold positions: `LevelHeader::level_start_x/y`, the
   generated `Level5Pose` x/y, `IntroSpriteBody::facing/hop_vel`, `GameOverItemBody::dy`,
   `iris_center_x/y`.
-- **Still bare after the naming pass:** `returns_after_death` (play_level_state.cpp:53) repeats
-  pickup types as numbers that `pickup::` names; effects_contacts.cpp:335 maps pickup type to weapon
-  0..3 with literals (the `kWeapon*` constants are private to the player module); the behaviour
+- **Still bare after the naming pass:** ~~`returns_after_death` and the pickup-to-weapon literals~~
+  (both use `pickup::` names, done before batch 6a); the behaviour
   corpus labels (`fly`, `key_items`, "wings taken") are recorded test data and keep their words.
 
