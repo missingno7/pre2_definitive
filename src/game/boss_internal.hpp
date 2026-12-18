@@ -1,5 +1,5 @@
-// Private declarations of the boss module (boss.cpp, boss_pose.cpp, boss_level5.cpp,
-// boss_level9.cpp). Not for other modules.
+// Private declarations of the boss module (boss.cpp: the gorilla; boss_pose.cpp: its skeleton;
+// boss_level5.cpp: the tree; boss_level9.cpp: the minotaur). Not for other modules.
 #pragma once
 
 #include "core/int.hpp"
@@ -11,21 +11,46 @@ struct Sim;
 
 namespace boss_detail {
 
+// Player reactions shared by the three bosses.
+inline constexpr u8 kHurtFrames = 44;           // the player's hurt (blink) countdown after a hit
+inline constexpr u8 kKnockbackTraction = 3;     // MotionShift: a knocked-back player slides
+inline constexpr int kBounceVelY = -64;         // landing on a boss's bounce pad
+inline constexpr int kHighBounceVelY = -128;    // the same with up held
+
+// Sound effects the bosses start (the effect table of SAMPLE.SQZ).
+inline constexpr u16 kSoundPlayerHurt = 1;
+inline constexpr u16 kSoundMinotaur = 2;        // the minotaur script's sound opcode
+inline constexpr u16 kSoundHighBounce = 3;
+inline constexpr u16 kSoundBossHit = 8;
+
+// Screen shakes (ShakeMagnitude).
+inline constexpr u8 kLandingShake = 7;          // the gorilla lands
+inline constexpr u8 kStompShake = 4;            // the gorilla pounds, the tree stamps
+
+// The gorilla's animation script bytes (tables::kBossAnimScripts).
+inline constexpr u8 kAnimJump = 0x80;      // set: a signed jump of the cursor, else an op
+inline constexpr u8 kLoweredPose = 0x40;   // in an op: the pose 1..2 px lower (boss_pose.cpp)
+
 // Frame word write of render slot `slot` with the scene identity rules: a write that turns a
-// free slot (FFFFh) into a frame, or a frame into FFFFh, bumps the slot generation.
+// free slot into a frame, or a frame into a free slot, bumps the slot generation.
 void set_slot_frame(Sim& g, unsigned slot, u16 frame);
 
-// SetGaugeSprites (cs:7585): `count` gauge sprites (capped at 8) in slots 108..115, the rest
-// free; a nonzero count first calls sound activate_resource_slot(0Dh).
-void set_gauge_sprites(Sim& g, u16 count);
+// Hurts the player and throws him back: the hurt countdown, the attack animation released, the
+// velocities (1/16 px per frame) and the slippery traction that lets him slide.
+void knock_back_player(Sim& g, int vel_x, int vel_y);
 
-// PlaceBossParts (cs:93B2): ComputeBossPose for BossOpTable entry `op`, then the five pose
-// triples to render slots 103..107 and the Strike / Guard / Weak part slots.
+// The boss's energy bar (Original: SetGaugeSprites): `count` sprites (at most 8) in the gauge
+// slots 108..115, the rest free. A bar of at least one sprite first switches to the boss music.
+void set_gauge_sprites(Sim& g, unsigned count);
+
+// The gorilla's pose for animation op `op` (Original: PlaceBossParts): its five parts placed
+// from the anchor and drawn in slots 103..107; the slots of the weak, guard and strike parts
+// are remembered for the hit tests.
 void place_boss_parts(Sim& g, u8 op);
 
-// The defeat debris (UpdateBossFight loc_7491, UpdateLevel5Sequence after loc_7001):
-// SpawnFourDebrisParticles at the effect origin O, O + (20h, 20h), then -40h in X, then -20h in
-// X and -40h in Y; then the key particle, frame 63h, zero seeds.
+// A boss's defeat (the gorilla's and the tree's): four fans of debris pickups around the effect
+// origin O, at O, O + (32, 32), O + (-32, 32) and O + (-64, -32), then the key that opens the
+// level's exit, at the last of those points.
 void spawn_defeat_debris(Sim& g);
 
 }  // namespace boss_detail
