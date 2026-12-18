@@ -14,6 +14,7 @@
 #include <initializer_list>
 
 #include "core/keys.hpp"
+#include "game/player_internal.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
@@ -177,6 +178,24 @@ void poll_input_state(Sim& g) {
     in.input_look = any_key_held(g, kLookKeys);
 
     record_inputs(g);
+}
+
+bool life_keys_end_frame(Sim& g) {
+    GameState& s = g.st;
+    if (!s.per_life.outcome.respawn.running() && s.input.key_down_table[key_index(Key::F1)] != 0) {
+        // F1: give up this life, respawning at this frame's end. With no life left the request
+        // only ends the game, and the countdown wraps from 0 to FFh.
+        trigger_player_respawn(g);
+        s.per_life.outcome.respawn.skip_frame();
+        return true;
+    }
+    if (s.input.key_down_table[key_index(Key::F2)] != 0) {
+        // F2: abandon the game. The original then waits while F2 is up; it was just seen down
+        // and no key byte arrives in between, so the wait never runs.
+        s.per_life.outcome.game_end = GameEnd::GameOver;
+        return true;
+    }
+    return false;
 }
 
 }  // namespace pre2

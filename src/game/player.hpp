@@ -21,7 +21,8 @@ inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 // screen, waits); the pause (P key, waits); input polling, facing, the state, the move,
 // collision, the glider sprite, the timers. The runtime sequences it as:
 //
-//   if (update_player_begin(g)) {
+//   update_player_begin(g);
+//   if (!life_keys_end_frame(g)) {   // input.hpp
 //       // The credits gate (Original: TryShowCredits): Ctrl+Alt+W held and no other key in the
 //       // key table 01h..7Eh. If it passes: credits screen, WaitForButtonPressRelease,
 //       // ClearDisplayPage, set_level_palette(g), then draw_status_bar_background(g).
@@ -30,11 +31,8 @@ inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 //       update_player_after_pause(g);
 //   }
 
-// The head of the player update: hides the player sprite; F1 (while alive) gives up this life,
-// F2 abandons the game. Returns false when one of these keys ended the player update for this
-// frame (the waits and the rest are skipped), true to continue with the credits gate, the pause
-// and update_player_after_pause.
-bool update_player_begin(Sim& g);
+// The head of the player update: hides the player sprite.
+void update_player_begin(Sim& g);
 
 // The rest of the player update: polls the input (input::poll_input_state), turns the player,
 // selects the state from the input and runs its handler (or, flying in glider mode, the flight

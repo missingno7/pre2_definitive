@@ -1,10 +1,9 @@
-// Player per-frame update: UpdatePlayer split at its waits (update_player_begin /
-// update_player_after_pause), glider flight control, the glider sprite (UpdatePlayerRenderSlot,
+// Player per-frame update: UpdatePlayer split at its waits (update_player_begin, the life keys in
+// input.cpp, update_player_after_pause), glider flight control, the glider sprite (UpdatePlayerRenderSlot,
 // recon c/level.c) and the two dead routines of the range (recon c/player.c; player.md 2, 6;
 // physics-and-collision.md 2).
 #include <cstdlib>
 
-#include "core/keys.hpp"
 #include "core/trap.hpp"
 #include "game/input.hpp"
 #include "game/player.hpp"
@@ -115,24 +114,7 @@ const tables::FrameMetrics& frame_metrics(u16 frame) {
 }  // namespace
 
 // Original: the head of UpdatePlayer.
-bool update_player_begin(Sim& g) {
-    GameState& s = g.st;
-    set_player_sprite(g, kSlotFree);
-    if (!s.per_life.outcome.respawn.running() && s.input.key_down_table[key_index(Key::F1)] != 0) {
-        // F1: give up this life, respawning at this frame's end. With no life left the request
-        // only ends the game, and the countdown wraps from 0 to FFh.
-        trigger_player_respawn(g);
-        s.per_life.outcome.respawn.skip_frame();
-        return false;
-    }
-    if (s.input.key_down_table[key_index(Key::F2)] != 0) {
-        // F2: abandon the game. The original then waits while F2 is up; it was just seen down
-        // and no key byte arrives in between, so the wait never runs.
-        s.per_life.outcome.game_end = GameEnd::GameOver;
-        return false;
-    }
-    return true;
-}
+void update_player_begin(Sim& g) { set_player_sprite(g, kSlotFree); }
 
 // Original: UpdatePlayer after WaitWhilePaused.
 void update_player_after_pause(Sim& g) {

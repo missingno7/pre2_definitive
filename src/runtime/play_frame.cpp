@@ -4,6 +4,7 @@
 // wipes (c/level.c). timing.md 4-5.
 #include "core/keys.hpp"
 #include "game/effects.hpp"
+#include "game/input.hpp"
 #include "game/level.hpp"
 #include "game/objects.hpp"
 #include "game/player.hpp"
@@ -98,9 +99,10 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_burst_particles(g);
             tick_score_popups(g);
             update_terrain_entities(g);
-            // The start of the hero's update: false when an F1 / F2 hotkey ended it for this
-            // frame (the credits, the pause and the rest are skipped).
-            if (!update_player_begin(g)) {
+            // The start of the hero's update; an F1 / F2 key ends it for this frame (the credits,
+            // the pause and the rest are skipped).
+            update_player_begin(g);
+            if (life_keys_end_frame(g)) {
                 f.frame = FramePhase::Contacts;
                 break;
             }
