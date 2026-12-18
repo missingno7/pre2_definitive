@@ -3,6 +3,7 @@
 // SetDacBlock0To15IfFlag; c/player.c StepPaletteFade), the publication of the shown image record
 // and the transition records of the runtime's wipe loops (game/scene.hpp).
 #include <algorithm>
+#include <cstdlib>
 
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
@@ -16,23 +17,38 @@ using namespace present_detail;
 
 namespace {
 
+constexpr i16 kIrisStartRadius = 230;   // RunIrisClose closes from 230 to 0 pixels
+
 assets::Rgb6 to_dac(const tables::Rgb6& c) { return assets::Rgb6{c.r, c.g, c.b}; }
 
 const std::array<tables::Rgb6, 16>& level_palette(const GameState& s) {
     return tables::kLevelPaletteBank[tables::kLevelPaletteIndex[s.game.current_level]];
 }
 
-// The 16-colour 200-line modes' BIOS default DAC entry (the CGA-compatible set: bit 4 is the
-// intensity of all three guns, colour 6 brown); recon c/vga_bios.c dac_cga.
+// The DAC the BIOS sets for the 16-colour 200-line modes: entries 0..63 are the CGA-compatible
+// set (bits 2, 1, 0 = red, green, blue at 2/3 level, bit 4 = the 1/3 intensity of all three guns;
+// colour 6 is brown: its green at the 1/3 level); recon c/vga_bios.c dac_cga.
+constexpr u8 kCgaGunLevel = 42;
+constexpr u8 kCgaIntensityLevel = 21;
+constexpr unsigned kCgaDacEntries = 64;
+
 assets::Rgb6 bios_cga_dac(unsigned i) {
-    const unsigned hi = (i >> 4) & 1;
+    const unsigned intensity = ((i >> 4) & 1) * kCgaIntensityLevel;
     assets::Rgb6 c;
-    c.r = static_cast<u8>(((i >> 2) & 1) * 0x2A + hi * 0x15);
-    c.g = static_cast<u8>(((i >> 1) & 1) * 0x2A + hi * 0x15);
-    c.b = static_cast<u8>((i & 1) * 0x2A + hi * 0x15);
-    if ((i & 0x17) == 0x06) c.g = 0x15;
+    c.r = static_cast<u8>(((i >> 2) & 1) * kCgaGunLevel + intensity);
+    c.g = static_cast<u8>(((i >> 1) & 1) * kCgaGunLevel + intensity);
+    c.b = static_cast<u8>((i & 1) * kCgaGunLevel + intensity);
+    if ((i & 0x17) == 0x06) c.g = kCgaIntensityLevel;   // brown
     return c;
 }
+
+// Component k (0..47: colour k / 3, red, green, blue) of a 16-colour palette.
+u8 component(const std::array<tables::Rgb6, 16>& palette, unsigned k) {
+    const tables::Rgb6& c = palette[k / 3];
+    return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b;
+}
+
+u8& component(assets::Rgb6& c, unsigned k) { return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b; }
 
 }  // namespace
 
@@ -43,16 +59,16 @@ void start_cleared_image(PresentImage& img) {
     img.transition = Transition{};
 }
 
-void reframe_composing_image(Sim& g, int dx) {
+void reframe_composing_image(Sim& g, int offset_x) {
     GameplayScene& gs = composing(g).game;
     gs.view_width = kViewWidth;
     if (!gs.world_valid()) return;
-    gs.camera_x += dx;
+    gs.camera_x += offset_x;
     for (SceneSprite& sp : gs.sprites)
-        if (!sp.screen_space) sp.screen_x = static_cast<i16>(sp.screen_x - dx);
+        if (!sp.screen_space) sp.screen_x = static_cast<i16>(sp.screen_x - offset_x);
     for (SceneDot& d : gs.dots)
-        if (d.kind != DotKind::Flake) d.x = static_cast<i16>(d.x - dx);
-    if (dx != 0)
+        if (d.kind != DotKind::Flake) d.x = static_cast<i16>(d.x - offset_x);
+    if (offset_x != 0)
         for (TilePaint& p : gs.paints) p = TilePaint{};
     // The frozen picture is now the 320 window: the sprites of the wide picture that lie wholly
     // outside it cannot be seen and leave the record (own rule: the Scene of a 320 picture holds
@@ -104,103 +120,83 @@ void publish_gameplay_scene(Sim& g) {
     sc.game = img.game;
 }
 
-// FlipDisplayPage (cs:4509): DisplayPage and DrawPage swap; the shown record is published.
+// FlipDisplayPage: the composing and the shown image swap; the newly shown one is published.
 void flip_display_page(Sim& g) {
     g.st.present.composing = static_cast<u8>(g.st.present.composing ^ 1u);
     publish_gameplay_scene(g);
 }
 
-// ClearDrawPage (cs:520C).
+// ClearDrawPage.
 void clear_draw_page(Sim& g) { start_cleared_image(composing(g)); }
 
-// ClearDisplayPage (cs:314A).
+// ClearDisplayPage.
 void clear_display_page(Sim& g) { start_cleared_image(shown(g)); }
 
-// SetLevelPalette (cs:0BA0).
+// SetLevelPalette: colours 0..15 from the level's palette.
 void set_level_palette(Sim& g) {
     const auto& block = level_palette(g.st);
-    for (std::size_t i = 0; i < 16; ++i) g.st.video.dac[i] = to_dac(block[i]);
+    for (std::size_t i = 0; i < block.size(); ++i) g.st.video.dac[i] = to_dac(block[i]);
     g.out.palette_cut = true;
 }
 
-// SetDacBlock0To15IfFlag (cs:0BDC).
+// SetDacBlock0To15IfFlag: colours 0..15 from `block`. The original sets them only on a VGA, which
+// the reference configuration always has.
 void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block) {
-    // OptionVByte is 5 after CheckVgaAdapter found the VGA of the reference configuration.
-    for (std::size_t i = 0; i < 16; ++i) g.st.video.dac[i] = to_dac(block[i]);
+    for (std::size_t i = 0; i < block.size(); ++i) g.st.video.dac[i] = to_dac(block[i]);
     g.out.palette_cut = true;
 }
 
-// SetLevelVideoMode (cs:447D).
+// SetLevelVideoMode: the 16-colour mode with the BIOS default palette, both images cleared and
+// unpanned, video on, image 1 composing; then the level palette.
 void set_level_video_mode(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    // bios_set_mode(0Dh): default DAC, display memory cleared, attribute PAS set (video on),
-    // attribute registers reset (pel pan 0).
-    for (unsigned i = 0; i < s.video.dac.size(); ++i) s.video.dac[i] = i < 64 ? bios_cga_dac(i) : assets::Rgb6{};
+    for (unsigned i = 0; i < s.video.dac.size(); ++i) s.video.dac[i] = i < kCgaDacEntries ? bios_cga_dac(i) : assets::Rgb6{};
     g.out.palette_cut = true;
     for (PresentImage& img : ps.images) start_cleared_image(img);
     s.frontend.video_disabled = false;
     s.frontend.pel_pan = 0;
-    // DisplayPage = 0, DrawPage = 2000h.
     ps.composing = 1;
-    // bios_set_palette(OVERSCAN_TABLE): identity attribute registers, overscan 0 (machine).
     set_level_palette(g);
 }
 
-// StepPaletteFade (cs:6772, player.c).
+// StepPaletteFade (player.c): one step of the fade of colours 0..15 between the level palette and
+// the dark palette (out: level to dark; in: dark to level). After n steps every colour component
+// has moved n units from the source towards the target, and stays at the target once it reaches
+// it. The fade ends (both flags cleared) at the first step where no component moved.
 void step_palette_fade(Sim& g) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;
     if ((pl.fade_out_active | pl.fade_in_active) == 0) return;
-    pl.palette_fade_step = b8(pl.palette_fade_step + 1);
-    const auto& level = level_palette(s);
-    const auto& dark = tables::kDarkPalette;
-    const bool in = pl.fade_in_active != 0;
-    auto component = [](const std::array<tables::Rgb6, 16>& p, unsigned k) {
-        const tables::Rgb6& c = p[k / 3];
-        return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b;
+    pl.palette_fade_step = static_cast<u8>(pl.palette_fade_step + 1);
+    const bool fading_in = pl.fade_in_active != 0;
+    const auto& from = fading_in ? tables::kDarkPalette : level_palette(s);
+    const auto& to = fading_in ? level_palette(s) : tables::kDarkPalette;
+    constexpr unsigned kComponents = 16 * 3;
+    // Component k after `steps` steps (the step counter is a byte: all arithmetic wraps at 256).
+    auto faded = [&](unsigned k, u8 steps, bool& moving) -> u8 {
+        const u8 source = component(from, k);
+        const u8 target = component(to, k);
+        const int difference = static_cast<i8>(static_cast<u8>(source - target));
+        if (std::abs(difference) <= steps) return target;
+        moving = true;
+        return static_cast<u8>(difference < 0 ? source + steps : source - steps);
     };
     const u8 step = pl.palette_fade_step;
-    // Component k after `st` steps of this fade (st = 0: the fade's source palette).
-    auto value = [&](unsigned k, u8 st, bool& moving) {
-        const u8 src = component(in ? dark : level, k);
-        const u8 tgt = component(in ? level : dark, k);
-        const u8 dl = st;
-        u8 dh = st;
-        u8 al = b8(src - tgt);
-        if (al & 0x80) {
-            al = neg8(al);
-            dh = neg8(dh);
-        }
-        if (al > dl) {
-            moving = true;
-            return b8(src - dh);
-        }
-        return tgt;
-    };
     // Presentation: this step continues the fade when the DAC held the previous step's state
     // (the state before the first step is the fade's source palette). A fade requested while the
     // DAC holds something else (the level palette under a fade-in's dark source) starts with a
     // jump, which is a cut.
-    for (unsigned k = 0; k < 0x30; ++k) {
+    for (unsigned k = 0; k < kComponents; ++k) {
         bool unused = false;
-        const assets::Rgb6& d = s.video.dac[k / 3];
-        if ((k % 3 == 0 ? d.r : k % 3 == 1 ? d.g : d.b) != value(k, b8(step - 1), unused)) {
+        if (component(s.video.dac[k / 3], k) != faded(k, static_cast<u8>(step - 1), unused)) {
             g.out.palette_cut = true;
             break;
         }
     }
-    unsigned bp = 0;
-    for (unsigned k = 0; k < 0x30; ++k) {
-        bool moving = false;
-        const u8 out = value(k, step, moving);
-        if (moving) ++bp;
-        assets::Rgb6& d = s.video.dac[k / 3];
-        if (k % 3 == 0) d.r = out;
-        else if (k % 3 == 1) d.g = out;
-        else d.b = out;
-    }
-    if (bp == 0) {
+    bool any_moved = false;
+    for (unsigned k = 0; k < kComponents; ++k) component(s.video.dac[k / 3], k) = faded(k, step, any_moved);
+    if (!any_moved) {
         pl.fade_out_active = 0;
         pl.fade_in_active = 0;
     }
@@ -235,7 +231,7 @@ void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row) {
     t.steps = 48;
     t.centre_x = centre_x;
     t.centre_y = centre_y;
-    t.radius = 0xE6;
+    t.radius = kIrisStartRadius;
     t.iris_bottom_row = bottom_row;
     for (PresentImage& img : g.st.present.images) img.transition = t;
     publish_gameplay_scene(g);
