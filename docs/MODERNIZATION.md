@@ -64,7 +64,7 @@ same. The corpus compares gameplay facts (`tests/behaviour/replay_test.cpp`), no
 | narrow | `static_cast` to an 8- or 16-bit type |
 | hex | hexadecimal literals of two digits or more |
 | addrs | original addresses anywhere, comments included (`cs:698C`, `loc_5D83`, `78C6h`) |
-| asmcmt | comments that narrate instructions (`xchg dl, dh`, `sar ax`) |
+| asmcmt | comments that narrate instructions (`xchg dl, dh`, `sar ax`). Recounted after batch 5: the first pattern took English ("the edge test c…", "a push of") for a mnemonic. With a register or memory operand required, the baseline has 36 and the code after batch 5 has 2 (both `cbw`, describing a sign extension, not narrating). The tables keep the first pattern's figures. |
 | quirks | `unreachable_quirk` traps |
 
 Some counts are not all debt: a hex literal is right for a bit mask or a tile id, `ch` can be a

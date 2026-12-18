@@ -14,7 +14,9 @@ for d in "${dirs[@]}"; do
   narrow=$(code $F | grep -oE 'static_cast<(u8|u16|i8|i16)>' | wc -l)
   hex=$(code $F | grep -oE '\b0x[0-9A-Fa-f]{2,}\b' | wc -l)
   addrs=$(grep -oE '\b(cs|ds|es):[0-9A-F]{3,4}h?\b|\bloc_[0-9A-F]+|\b[0-9A-F]{4}h\b' $F | wc -l)
-  asmcmt=$(grep -oE '//.*\b(mov|xchg|cbw|cwd|sar|shr|shl|sbb|adc|jnz|jz|jb|ja|jg|jl|jc|jnc|lodsw|stosw|neg|inc|dec|push|pop|cmp|test)\b [a-z]' $F | wc -l)
+  # An instruction in a comment: a mnemonic with a register or memory operand ("push ax", not
+  # "a push of"), or one of the operand-less ones that are never English.
+  asmcmt=$(grep -oE '//.*\b(mov|xchg|sar|shr|shl|sbb|adc|jnz|jz|jb|ja|jg|jl|jc|jnc|neg|inc|dec|push|pop|cmp|test)\b +(\[|(word|byte) ptr|[abcd][lhx]\b|[sd]i\b|bp\b|sp\b|[cdes]s\b)|//.*\b(cbw|cwd|lodsw|stosw|rep movs[bw])\b' $F | wc -l)
   quirks=$(code $F | grep -oE 'unreachable_quirk' | wc -l)
   printf "%-14s %6s %6s %6s %6s %6s %6s %6s %6s\n" "$d" $lines $regs $helpers $narrow $hex $addrs $asmcmt $quirks
 done

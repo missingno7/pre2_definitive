@@ -31,7 +31,7 @@ struct LevelTileTables {
 
 // TileFlagsTable bits (level-format.md 4.1).
 inline constexpr u8 kTileFlagCeilingMask = 0x0F;   // the ceiling handler's index
-inline constexpr u8 kTileFlagWallImpact = 0x10;    // walking into it releases a fly (SideTileWallImpactHandler)
+inline constexpr u8 kTileFlagWallImpact = 0x10;    // an open tile beside the player with it releases a fly (SideTileWallImpactHandler)
 inline constexpr u8 kTileFlagDip = 0x20;           // a bridge tile: it sags under the player (the next id)
 inline constexpr u8 kTileFlagForeground = 0x40;    // redrawn over the sprites (TileForegroundGraphic)
 inline constexpr u8 kTileFlagAnimStart = 0x80;     // the first tile of an animated triple
