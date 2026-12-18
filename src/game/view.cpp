@@ -14,10 +14,10 @@ namespace pre2 {
 namespace {
 
 constexpr unsigned kLevelTower = 5;          // LEVEL6: the tower and its lower encounter
-constexpr u16 kTowerLowerCamera = 35;        // TryCaveTrigger 7E0F -> camera column 35 (7223h)
+constexpr u16 kTowerLowerCamera = 35;        // the camera column the tower's cave trigger pans to
 constexpr u16 kTowerLowerCameraMax = 46;     // LEVEL6 CameraRightLimitCol
 constexpr u16 kTowerLowerWorldRight = 66;    // 46 + 20
-constexpr u16 kCaveColumnCap = 236;          // ScrollViewRight's fallback limit (ECh)
+constexpr u16 kCaveColumnCap = 236;          // ScrollViewRight's limit while a cave trigger pans
 
 // The level-lifetime facts the policy needs besides the header (level_regions.c `levels`):
 // the backing columns that are world (levels 9 and 14 end at column 20) and the authored
@@ -32,7 +32,7 @@ constexpr std::array<LevelFacts, 16> kLevelFacts = {{
 }};
 
 u16 header_right_camera(const Sim& g) {
-    // The shipped header value: the live word is ECh while TryCaveTrigger pans.
+    // The shipped header value: the live word is 236 while a cave trigger pans.
     return g.level_assets(g.st.game.current_level).file.header.camera_right_limit_col;
 }
 
@@ -163,9 +163,9 @@ RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind k
     return p;
 }
 
-u16 camera_px_x(const GameState& s) { return w16(w16(s.camera.camera_col << 4) + s.view.modern.fine_x); }
+u16 camera_px_x(const GameState& s) { return static_cast<u16>(s.camera.camera_col * 16 + s.view.modern.fine_x); }
 
-u16 camera_px_y(const GameState& s) { return w16(w16(s.camera.camera_row << 4) + s.per_life.fine_scroll); }
+u16 camera_px_y(const GameState& s) { return static_cast<u16>(s.camera.camera_row * 16 + s.per_life.fine_scroll); }
 
 void latch_modern_camera(Sim& g, bool note_cut) {
     ModernCamera& m = g.st.view.modern;
@@ -241,15 +241,15 @@ void view_stage(Sim& g) {
         // Reframe the authored 320 stage around the player before its iris and exit walk
         // consume camera-relative coordinates. The composing image (the picture the iris
         // freezes) moves with the camera and becomes the 320 window.
-        const u16 px = s.slots.player.x;
-        const u16 cx = static_cast<u16>(s.camera.camera_col << 4);
+        const u16 player_x = s.slots.player.x;
+        const u16 camera_x = static_cast<u16>(s.camera.camera_col * 16);
         u16 delta = 0;
-        if (px > static_cast<u16>(cx + 312u)) {
-            u16 col = static_cast<u16>((px - 160u) / 16u);
+        if (player_x > static_cast<u16>(camera_x + 312u)) {
+            u16 col = static_cast<u16>((player_x - 160u) / 16u);
             // Own rule (not in recon): the 320 stage stays inside the region's world, so a player
             // at the world's right edge does not put columns past it into the frozen picture.
-            // The region's last 320 camera column is world_right - 20; px < world_right * 16
-            // keeps the player inside the stage (px - col * 16 < 320).
+            // The region's last 320 camera column is world_right - 20; player_x < world_right * 16
+            // keeps the player inside the stage (player_x - col * 16 < 320).
             const unsigned last = v.logical_right_px / 16u >= 20u ? v.logical_right_px / 16u - 20u : 0u;
             if (col > last) col = static_cast<u16>(std::max<unsigned>(last, s.camera.camera_col));
             delta = static_cast<u16>(col - s.camera.camera_col);
@@ -285,9 +285,9 @@ bool view_candidate(const Sim& g, u16 x, u16 y) {
 }
 
 // Own rule (not in recon, whose projection keeps strictly to the region's columns). The original
-// projects a terrain entity while it is less than 20h pixels outside the view on either side
-// (UpdateTerrainEntities: -20h < x - camera < 160h), and a platform carries its rider for those
-// 20h pixels: that is what takes the player past the edge of a locked screen, where the
+// projects a platform while it is less than 32 pixels outside the view on either side
+// (UpdateTerrainEntities: -32 < x - camera < 352), and a platform carries its rider for those
+// 32 pixels: that is what takes the player past the edge of a locked screen, where the
 // out-of-view rule kills him. With the region's columns alone the platform stopped existing at
 // the edge itself and the rider dropped off it inside the screen.
 bool view_terrain_candidate(const Sim& g, u16 x) {
@@ -295,7 +295,8 @@ bool view_terrain_candidate(const Sim& g, u16 x) {
     const RegionPolicy p = current_policy(g);
     const int left = p.first_column * 16;
     const int right = std::min(p.end_column, p.world_right_column) * 16;
-    return static_cast<int>(x) > left - 0x20 && static_cast<int>(x) < right + 0x20;
+    constexpr int kMargin = 32;
+    return static_cast<int>(x) > left - kMargin && static_cast<int>(x) < right + kMargin;
 }
 
 // Own rule (not in recon, which keeps the cave's region). RestartFromCheckpoint runs
