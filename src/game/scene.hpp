@@ -28,8 +28,8 @@
 // incremented, in the routine that does it, when:
 //   (a) a record is handed out: any allocator (AllocDebrisRecord, the child/burst/pop-up/point
 //       allocators, SpawnFireflyAtPlayer is not a slot), and any write that turns a frame word of
-//       FFFFh (empty) into a frame, even if the record is never drawn;
-//   (b) the record is freed (frame word set to FFFFh), so a later reuse of the slot cannot keep
+//       0xFFFF (empty) into a frame, even if the record is never drawn;
+//   (b) the record is freed (frame word set to 0xFFFF), so a later reuse of the slot cannot keep
 //       the identity even if the original never drew the empty state;
 //   (c) the owner changes: child slots 11..22 (record +6, EntityRef), the effect draw list slots
 //       55..74 (record +9, SourceRef; BuildEffectDrawList rewrites them every frame: bump only
@@ -168,7 +168,7 @@ struct SceneSprite {
     u16 slot = 0;           // render slot 0..115 (1 = the player)
     u32 id = 0;             // sprite_id(gen, slot)
     u32 gen = 0;
-    u16 frame = 0;          // frame word & 1FFFh
+    u16 frame = 0;          // frame word & 0x1FFF
     bool mirror = false;    // frame word bit 15
     SpritePass pass = SpritePass::Normal;
     bool screen_space = false;   // frame 309 (boss gauge): placed without the camera
@@ -412,7 +412,7 @@ struct GameplayScene {
     // The newest map snapshot at CopyRingWindowToPage (needed outside the 20x12 window only:
     // widescreen margins, a cell never painted).
     std::shared_ptr<const MapSnapshot> map;
-    // AnimRemapPtr as a phase 0..2 ((ptr - 6688h) / 100h): the animation table in force at
+    // AnimRemapPtr as a phase 0..2 (which of the three animation tables): the one in force at
     // CopyRingWindowToPage (only used outside the painted window).
     u8 anim_phase = 0;
     // The tile window at CopyRingWindowToPage, cell (c, r) = paints[r * 20 + c] = world cell
@@ -428,7 +428,7 @@ struct GameplayScene {
     std::array<TilePaint, kPaintColumns * kPaintRows> paints{};
 
     // ---- sprites, points, foreground ------------------------------------------------------------
-    // DrawSpriteObjects (draw_object, at loc_28B6, i.e. only for a slot that passed the culls and
+    // DrawSpriteObjects (draw_object, i.e. only for a slot that passed the culls and
     // reached the blitter, BLACK passes included): one entry per blit. The list is emptied at
     // the start of each DrawSpriteObjects call of this image. A World image's pass then appends
     // the margin sprites (margin_only) as one trailing run in the same slot order
@@ -436,7 +436,7 @@ struct GameplayScene {
     StaticList<SceneSprite, kMaxSceneSprites> sprites;
     // Every plotted point, in plot order, recorded as it is plotted (before its record moves on
     // or is freed):
-    //   UpdateEffectParticles: after the move, before X = FFFFh: (X - CameraCol*16,
+    //   UpdateEffectParticles: after the move, before X = 0xFFFF: (X - CameraCol*16,
     //     Y - sbyte(FineScroll) - CameraRow*16) when both are unsigned < (320, 176); colour 15.
     //   UpdateFireflies: (X/8 - CameraCol*16, Y/8 - CameraRow*16) when unsigned < (320, 176);
     //     colour 15 for an odd timer, 14 for an even timer (bit 0 of the pixel is kept).

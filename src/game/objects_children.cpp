@@ -98,9 +98,9 @@ void update_object_terrain(Sim& g, unsigned c) {
 
 namespace {
 
-// Kind 0, the dropper: placed beside the player out of view above, it waits for its spawner's
-// period, drops with gravity, and once landed walks toward the player, turned round by walls.
-// Original: UpdateGroundChild.
+// Kind 0, the dropper (the green dinosaur, sprite 160h): placed beside the player out of view
+// above, it waits for its spawner's period, drops with gravity, and once landed walks toward the
+// player, turned round by walls. Original: UpdateGroundChild.
 void update_dropper(Sim& g, unsigned c) {
     constexpr int kTooFarBelow = 176;   // the player has climbed more than a view height above it
     constexpr i16 kWalkSpeed = 0x20;
@@ -133,12 +133,12 @@ void update_dropper(Sim& g, unsigned c) {
     }
 }
 
-// Kind 1: a passive animated sprite that cannot be touched; it only goes away when far. All
-// shipped ones show frame 0x13D (a spider web, docs/GLOSSARY.md). Original: CullChildOnly.
+// Kind 1: a passive animated sprite that cannot be touched; it only goes away when far. All shipped
+// ones show frame 0x13D (a spider web, docs/GLOSSARY.md). Original: CullChildOnly.
 void update_passive_creature(Sim& g, unsigned c) { cull_far_creature(g, c); }
 
-// Kind 2, the rope bob: hangs on a rope from its spawner point and moves down to its depth and
-// back up, over and over. Original: UpdateBobChild.
+// Kind 2, the rope bob (a spider on a thread, 13Eh): hangs on a rope from its spawner point and
+// moves down to its depth and back up, over and over. Original: UpdateBobChild.
 // quirk: the depth is compared as a signed byte with the low byte of the drop, so a depth or a
 // drop of 128 or more wraps; the shipped depths (0x20..0x77) never reach it.
 void update_rope_bob(Sim& g, unsigned c) {
@@ -152,7 +152,7 @@ void update_rope_bob(Sim& g, unsigned c) {
         return;
     }
     const i16 drop = wrap16(creature.y - spawner.y);
-    spawn_debris_line(g, spawner, 0, static_cast<u8>(drop));
+    spawn_rope_dots(g, spawner, 0, static_cast<u8>(drop));
     if (creature.state == kLowering) {
         creature.vel_y = speed_from_px(p.speed);
         if (p.depth >= static_cast<i8>(drop)) return;   // the drop's low byte, signed
@@ -166,9 +166,10 @@ void update_rope_bob(Sim& g, unsigned c) {
     script_step_back(g, c);
 }
 
-// Kind 3, the rope walker: hangs untouchable until the player comes within its range of the
-// spawner point, lowers on a rope to the ground, then walks toward the player, climbing walls
-// and dropping off edges. Original: UpdateWalkerChild.
+// Kind 3, the rope walker (a small spider that grows as it comes down, 16Eh..171h): hangs
+// untouchable until the player comes within its range of the spawner point, lowers on a rope to the
+// ground, then walks toward the player, climbing walls and dropping off edges. Original:
+// UpdateWalkerChild.
 void update_rope_walker(Sim& g, unsigned c) {
     constexpr i16 kLowerSpeed = 0x20;
     constexpr i16 kWalkSpeed = 0x30;
@@ -186,7 +187,7 @@ void update_rope_walker(Sim& g, unsigned c) {
         script_step_forward(g, c);
         return;
     case kLowering:
-        spawn_debris_line(g, spawner, 0, static_cast<u8>(creature.y - spawner.y));
+        spawn_rope_dots(g, spawner, 0, static_cast<u8>(creature.y - spawner.y));
         if (!is_ground(g, map_at(g, cell_at(creature.x, creature.y)))) return;
         creature.y &= ~0x0F;   // stands on the cell top
         creature.vel_y = 0;
@@ -203,9 +204,9 @@ void update_rope_walker(Sim& g, unsigned c) {
     }
 }
 
-// Kind 4, the pendulum: after its spawner's period it lowers on a rope to its radius, swings out
-// to its amplitude, then swings as a pendulum about straight down. It is culled by its spawner
-// point, not its own position. Original: UpdateOrbitChild.
+// Kind 4, the pendulum (a swinging spider, 13Eh): after its spawner's period it lowers on a rope to
+// its radius, swings out to its amplitude, then swings as a pendulum about straight down. It is
+// culled by its spawner point, not its own position. Original: UpdateOrbitChild.
 void update_pendulum(Sim& g, unsigned c) {
     constexpr i16 kLowerStep = 2;
     constexpr u8 kSwingOutStep = 4;
@@ -218,7 +219,7 @@ void update_pendulum(Sim& g, unsigned c) {
     case kLowering: {
         if (!tick_entity_period(spawner)) return;
         const u8 drop = static_cast<u8>(creature.y - spawner.y);
-        spawn_debris_line(g, spawner, 0, drop);
+        spawn_rope_dots(g, spawner, 0, drop);
         if (p.radius <= drop) {
             creature.state = kSwingingOut;
             return;
@@ -247,8 +248,9 @@ void update_pendulum(Sim& g, unsigned c) {
     }
 }
 
-// Kind 5, the pouncer: faces the player until within its X and Y ranges, dives diagonally down
-// toward the player's height, then runs on horizontally. Original: UpdatePounceChild.
+// Kind 5, the pouncer (a bee, 14Bh): faces the player until within its X and Y ranges, dives
+// diagonally down toward the player's height, then runs on horizontally. Original:
+// UpdatePounceChild.
 void update_pouncer(Sim& g, unsigned c) {
     constexpr u16 kLevelOff = 8;   // the dive ends within 8 px of the player's height
     constexpr u8 kDiving = kChildCommitted;
@@ -282,9 +284,10 @@ void update_pouncer(Sim& g, unsigned c) {
     }
 }
 
-// Kind 6, the wanderer: flies about the player in 1/8 px steps toward a randomly re-planned
-// point, and flees while the player attacks within 100 px. Its own speed fields and position
-// accumulators live in the spawner's parameters. Original: UpdateWanderingChild.
+// Kind 6, the wanderer (a bee, 14Bh; the bat 1C5h on level 8): flies about the player in 1/8 px
+// steps toward a randomly re-planned point, and flees while the player attacks within 100 px. Its
+// own speed fields and position accumulators live in the spawner's parameters. Original:
+// UpdateWanderingChild.
 void update_wanderer(Sim& g, unsigned c) {
     constexpr u8 kFirstReplan = 0x18;                       // the first plan comes 25 frames after the trigger
     constexpr u32 kFleeRadiusSq = 100 * 100;
@@ -357,8 +360,9 @@ void update_wanderer(Sim& g, unsigned c) {
     creature.y = p.acc_y >> 3;
 }
 
-// Kind 7, the diver: faces the player until within its X range, then dives in a straight
-// diagonal line toward the player's side, through walls and floors. Original: UpdateLeaperChild.
+// Kind 7, the diver (a bee, 14Bh; the pterodactyl 192h on level 2): faces the player until within
+// its X range, then dives in a straight diagonal line toward the player's side, through walls and
+// floors. Original: UpdateLeaperChild.
 void update_diver(Sim& g, unsigned c) {
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
@@ -396,9 +400,10 @@ void start_hop(Sim& g, unsigned c) {
     script_step_forward(g, c);
 }
 
-// Kind 8, the hopper: faces the player; after its spawner's period, with the player within its
-// X and Y ranges, it hops toward the player, and from then on hops again after every landing
-// and period, whatever the distance. Original: UpdateHopChild.
+// Kind 8, the hopper (the frog 159h, the green dinosaur 15Dh, the sabre-tooth cat 18Ch, the hopping
+// blob 155h and the hopping eye stalk 156h): faces the player; after its spawner's period, with the
+// player within its X and Y ranges, it hops toward the player, and from then on hops again after
+// every landing and period, whatever the distance. Original: UpdateHopChild.
 void update_hopper(Sim& g, unsigned c) {
     constexpr u8 kRising = kChildCommitted;
     constexpr u8 kFalling = kChildCommitted + 1;
@@ -438,10 +443,11 @@ void update_hopper(Sim& g, unsigned c) {
     }
 }
 
-// Kind 9, the patroller: paces between its spawner's left and right X, speeding up by 3/16 px
-// per frame each frame to its maximum and slowing down the same way after each turn. It is not
-// culled like the others: off screen, it is put back (never retired) when 190 px or more from
-// the player's height or 480 px beyond either end of its band. Original: UpdatePatrolChild.
+// Kind 9, the patroller (the bear 139h, the dragonfly 14Fh, the caveman 163h, the vulture 17Eh, the
+// penguin 1B9h): paces between its spawner's left and right X, speeding up by 3/16 px per frame
+// each frame to its maximum and slowing down the same way after each turn. It is not culled like
+// the others: off screen, it is put back (never retired) when 190 px or more from the player's
+// height or 480 px beyond either end of its band. Original: UpdatePatrolChild.
 void update_patroller(Sim& g, unsigned c) {
     constexpr u16 kFarY = 0xBE;
     constexpr int kAcceleration = 3;
@@ -488,10 +494,11 @@ void update_patroller(Sim& g, unsigned c) {
     }
 }
 
-// Kind 10, the charger: appears on the ground near the player, untouchable, and on its script's
-// charge event charges at the player for 30 countdown steps (one every 4th frame, about 120
-// frames), stops, and goes away at its next script event. On level 5, while the screen shakes,
-// the countdown is held at 1, so a charge ends at its next step. Original: UpdateChargerChild.
+// Kind 10, the charger (the bear 17Dh, a mound first; the snake 172h; the shelled dinosaur 182h):
+// appears on the ground near the player, untouchable, and on its script's charge event charges at
+// the player for 30 countdown steps (one every 4th frame, about 120 frames), stops, and goes away
+// at its next script event. On level 5, while the screen shakes, the countdown is held at 1, so a
+// charge ends at its next step. Original: UpdateChargerChild.
 void update_charger(Sim& g, unsigned c) {
     constexpr u8 kChargeCountdown = 30;
     constexpr u16 kMovingSpeed = 0x10;   // slower than 1 px per frame: not charging yet
@@ -544,8 +551,9 @@ void update_charger(Sim& g, unsigned c) {
     }
 }
 
-// Kind 11, the ambusher: hidden and untouchable until its script's event, then it leaps out
-// toward the player and falls, through the floor, until culled. Original: UpdateLeapChild.
+// Kind 11, the ambusher (the flying squirrel, 167h): hidden and untouchable until its script's
+// event, then it leaps out toward the player and falls, through the floor, until culled. Original:
+// UpdateLeapChild.
 void update_ambusher(Sim& g, unsigned c) {
     constexpr i16 kGravity = 8;   // half a pixel per frame more each frame
     enum : u8 { kHidden = 0, kLeaping = 1 };
@@ -573,8 +581,9 @@ void update_ambusher(Sim& g, unsigned c) {
     }
 }
 
-// Kind 12, the roller: launched toward the player, it rolls and bounces with the terrain and
-// dies after 154 frames in a row off screen. Original: UpdateLaunchedChild.
+// Kind 12, the roller (the caveman 163h, the penguin sliding on its belly 1B8h): launched toward
+// the player, it rolls and bounces with the terrain and dies after 154 frames in a row off screen.
+// Original: UpdateLaunchedChild.
 void update_roller(Sim& g, unsigned c) {
     constexpr u8 kOffScreenLimit = 154;
     enum : u8 { kLaunch = 0, kRolling = 1 };

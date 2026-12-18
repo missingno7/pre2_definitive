@@ -261,7 +261,7 @@ void update_terrain_entities(Sim& g) {
     }
     // The rest of slots 91..97 are freed. quirk: the original counts the free slots down from
     // 7 - shown and tests after the decrement, so with 7 or more visible platforms it wraps and
-    // writes FFFFh every 12h bytes across DATA (R2, entities.md 11): not reproducible.
+    // writes 0xFFFF every 12h bytes across DATA (R2, entities.md 11): not reproducible.
     if (shown >= kTerrainDrawSlots) unreachable_quirk("UpdateTerrainEntities: 7 or more visible terrain entities (R2 terminator wipe)");
     for (unsigned slot = kSlotTerrain0 + shown; slot < kSlotTerrain0 + kTerrainDrawSlots; ++slot) {
         SlotHeader& h = s.slots.header(slot);

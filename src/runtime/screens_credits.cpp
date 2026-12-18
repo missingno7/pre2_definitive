@@ -46,7 +46,7 @@ void draw_font_char(Sim& g, TextCursor& c, u8 character) {
     ++c.column;
     if (d.text_count >= kMaxScreenTextCells) return;   // the pages use at most 211 cells
     ScreenTextCell& cell = d.text[d.text_count++];
-    cell.ch = character;
+    cell.character = character;
     cell.x = static_cast<i16>((at % kBytesPerScanLine) * 8);
     cell.y = static_cast<i16>(at / kBytesPerScanLine);
 }

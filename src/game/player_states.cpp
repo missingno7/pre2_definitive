@@ -17,20 +17,20 @@ using tables::PlayerStateHandler;
 // 9). The others are the state's own: the key and script index the dispatch passes.
 constexpr u8 kAnimJump = 2;
 constexpr u8 kAnimOutOfBreath = 0x10;
-constexpr u8 kAnimGlance = 0x11;
+constexpr u8 kAnimIdleFidget = 0x11;
 constexpr u8 kAnimSkid = 0x12;
 constexpr u8 kAnimLookAround = 0x13;
 
 // Fixed body frames shown in the air, and the dust frame.
 constexpr u8 kFrameFalling = 0x0C;
 constexpr u8 kFrameFallingLong = 0x0D;   // from the 12th frame of falling
-constexpr u8 kFrameVehicleRising = 0x2D;
-constexpr u8 kFrameVehicleFalling = 0x2E;
+constexpr u8 kFrameGliderRising = 0x2D;
+constexpr u8 kFrameGliderFalling = 0x2E;
 constexpr u16 kFrameTrail = 0x35;
 
 // Speed limits (1/16 px per frame) the handlers accelerate toward.
 constexpr i16 kRunSpeed = 80;
-constexpr i16 kCrawlSpeed = 32;
+constexpr i16 kCrouchWalkSpeed = 32;
 constexpr i16 kAirSpeed = 80;
 constexpr i16 kJumpSpeed = 48;
 constexpr i16 kFallSpeed = 192;        // terminal fall speed (the gravity cap)
@@ -39,18 +39,18 @@ constexpr i16 kWindFloorSpeed = -96;   // the wind never pushes faster than this
 constexpr u8 kJumpArcFrames = 9;       // tables::kJumpArcVelTable; later jump frames fall
 constexpr u8 kJumpCooldown = 6;        // frames on the ground before the next jump
 constexpr u8 kOutOfBreathTicks = 30;   // run and attack frames that leave the player out of breath
-constexpr u8 kRunUpTrailFrame = 23;    // the vehicle's run-up leaves dust on this frame
-constexpr i16 kVehicleRunUpSpeed = 64;
+constexpr u8 kRunUpTrailFrame = 23;    // the glider's run-up leaves dust on this frame
+constexpr i16 kGliderRunUpSpeed = 64;
 constexpr int kSkidSpeed = 8;
 constexpr u8 kChargeCap = 48;          // the charge grows by 2 while at most this
 
-// Whether the idle glance shows at this time: the slow tick counter (18.2 per second) within a
-// 512-tick cycle falls in one of the glance windows (player.md 3, timing.md 7). quirk: the
+// Whether the idle fidget shows at this time: the slow tick counter (18.2 per second) within a
+// 512-tick cycle falls in one of the fidget windows (player.md 3, timing.md 7). quirk: the
 // original's search runs past the windows into the next table, whose first word is above every
-// time: after the last window the result is "no glance" (tables::kIdleGlanceWindows).
-bool idle_glance_due(u16 slow_ticks) {
+// time: after the last window the result is "no fidget" (tables::kIdleFidgetWindows).
+bool idle_fidget_due(u16 slow_ticks) {
     const u16 time_in_cycle = slow_ticks & 0x1FF;
-    for (const tables::IdleGlanceWindow& w : tables::kIdleGlanceWindows) {
+    for (const tables::IdleFidgetWindow& w : tables::kIdleFidgetWindows) {
         if (time_in_cycle < w.start) return false;
         if (time_in_cycle < w.end) return true;
     }
@@ -90,8 +90,8 @@ void look_around(Sim& g) {
     }
 }
 
-// Original: UpdatePlayerStateIdle. State 0; also entered from the refused jump and the crawl
-// overspeed, with their own script index (which only the static first frame uses).
+// Original: UpdatePlayerStateIdle. State 0; also entered from the refused jump and the crouched
+// walk's overspeed, with their own script index (which only the static first frame uses).
 void update_player_state_idle(Sim& g, u8 script) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
@@ -100,7 +100,7 @@ void update_player_state_idle(Sim& g, u8 script) {
         continue_attack_anim(g, script);
         return;
     }
-    pl.stroke_counter = 0;
+    pl.glider_run_up = 0;
     apply_wind_drift(g);
     apply_player_friction(g);
     if (pl.player_on_platform == 0 && p.vel_y != 0) {
@@ -132,8 +132,8 @@ void update_player_state_idle(Sim& g, u8 script) {
             advance_player_anim(g);
         } else if (look_held && pl.player_on_platform == 0) {
             look_around(g);
-        } else if (idle_glance_due(s.clocks.slow_tick_count)) {
-            set_player_anim_locked(g, kAnimGlance, kAnimGlance);
+        } else if (idle_fidget_due(s.clocks.slow_tick_count)) {
+            set_player_anim_locked(g, kAnimIdleFidget, kAnimIdleFidget);
             advance_player_anim(g);
         } else {
             show_first_frame_of_script(g, script);
@@ -142,7 +142,7 @@ void update_player_state_idle(Sim& g, u8 script) {
     p.current_anim_id = 0;
 }
 
-// The jump arc (Original: the body of UpdatePlayerStateJump, also the vehicle's hop).
+// The jump arc (Original: the body of UpdatePlayerStateJump, also the glider's hop).
 void jump_body(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
     PerLifeBlock& pl = g.st.per_life;
@@ -150,7 +150,7 @@ void jump_body(Sim& g) {
     const u8 jump_frame = pl.jump_frame++;
     if (jump_frame < kJumpArcFrames) {
         i16 lift = tables::kJumpArcVelTable[jump_frame];
-        if (pl.player_alt_mode_flag != 0) lift >>= 1;   // the vehicle hops lower (rounding down)
+        if (pl.has_glider != 0) lift >>= 1;   // the glider hops lower (rounding down)
         p.vel_y = p.vel_y + lift;
     } else {
         apply_player_gravity(g, kFallSpeed);
@@ -178,24 +178,24 @@ void update_player_state_jump(Sim& g, u8 script) {
     jump_body(g);
 }
 
-// Original: UpdatePlayerAltStateBounce. Vehicle state 2 (Up): after a long enough run-up the
-// vehicle takes off, else it hops.
-void update_player_vehicle_up(Sim& g) {
+// Original: UpdatePlayerAltStateBounce. Glider state 2 (Up): after a long enough run-up the
+// glider takes off, else it hops.
+void update_player_glider_up(Sim& g) {
     PerLifeBlock& pl = g.st.per_life;
     PlayerSlot& p = g.st.slots.player;
-    if (pl.stroke_counter < kVehicleTakeOffRunUp) {
+    if (pl.glider_run_up < kGliderTakeOffRunUp) {
         jump_body(g);
         return;
     }
     pl.player_air_flags = kFlying;
-    pl.momentum_counter = kVehicleTakeOffLift;
+    pl.glider_lift = kGliderTakeOffLift;
     p.y -= 3;
-    pl.stroke_counter = 0;
+    pl.glider_run_up = 0;
     apply_wind_drift(g);
     apply_wind_drift(g);
 }
 
-// Original: UpdatePlayerStateCharge. State 4 (crawl: Down with left or right); charges the club.
+// Original: UpdatePlayerStateCharge. State 4 (crouch_walk: Down with left or right); charges the club.
 void update_player_state_charge(Sim& g, u8 script) {
     GameState& s = g.st;
     if (s.per_life.attack_anim_lock != 0) {
@@ -206,25 +206,25 @@ void update_player_state_charge(Sim& g, u8 script) {
     s.per_life.landing_block_timer = 4;
     increment_charge_level(g);
     const int speed = std::abs(s.slots.player.vel_x);
-    if (speed > kCrawlSpeed) {
+    if (speed > kCrouchWalkSpeed) {
         update_player_state_idle(g, script);
         return;
     }
-    apply_player_acceleration(g, kCrawlSpeed);
+    apply_player_acceleration(g, kCrouchWalkSpeed);
     // quirk: the animation key is the speed before the acceleration, not the state 4, so the
-    // crawl script restarts while the speed changes (player.md 3)
+    // crouched walk's script restarts while the speed changes (player.md 3)
     set_player_anim(g, static_cast<u8>(speed), script);
     advance_player_anim(g);
 }
 
-// Original: UpdatePlayerStateCrouch. State 5; vehicle states 0 and 3..7 (standing).
+// Original: UpdatePlayerStateCrouch. State 5; glider states 0 and 3..7 (standing).
 void update_player_state_crouch(Sim& g, u8 key, u8 script) {
     GameState& s = g.st;
     if (s.per_life.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
     }
-    s.per_life.stroke_counter = 0;
+    s.per_life.glider_run_up = 0;
     s.per_life.landing_block_timer = 4;
     set_player_anim(g, key, script);
     advance_player_anim(g);
@@ -232,7 +232,7 @@ void update_player_state_crouch(Sim& g, u8 key, u8 script) {
     increment_charge_level(g);
 }
 
-// Original: UpdatePlayerStateRun. State 1 (both modes); the vehicle counts its run-up at speed.
+// Original: UpdatePlayerStateRun. State 1 (both modes); the glider counts its run-up at speed.
 void update_player_state_run(Sim& g, u8 key, u8 script) {
     GameState& s = g.st;
     if (s.per_life.attack_anim_lock != 0) {
@@ -241,9 +241,9 @@ void update_player_state_run(Sim& g, u8 key, u8 script) {
     }
     // the 16-bit absolute value, compared signed: -32768 stays negative, as in the original
     const i16 speed = wrap16(std::abs(s.slots.player.vel_x));
-    if (speed >= kVehicleRunUpSpeed && s.per_life.player_alt_mode_flag != 0) {
-        s.per_life.stroke_counter = sat_inc8(s.per_life.stroke_counter);
-        if (s.per_life.stroke_counter == kRunUpTrailFrame) emit_player_trail(g);
+    if (speed >= kGliderRunUpSpeed && s.per_life.has_glider != 0) {
+        s.per_life.glider_run_up = sat_inc8(s.per_life.glider_run_up);
+        if (s.per_life.glider_run_up == kRunUpTrailFrame) emit_player_trail(g);
     }
     s.per_life.player_action_ticks = sat_inc8(s.per_life.player_action_ticks);
     apply_player_acceleration(g, kRunSpeed);
@@ -274,9 +274,9 @@ void dispatch_player_state(Sim& g, PlayerStateHandler handler, u8 key, u8 script
     case PlayerStateHandler::UpdatePlayerStateCharge: update_player_state_charge(g, script); return;
     case PlayerStateHandler::UpdatePlayerStateCrouch: update_player_state_crouch(g, key, script); return;
     case PlayerStateHandler::UpdatePlayerStateHurt: update_player_state_hurt(g, script); return;
-    case PlayerStateHandler::UpdatePlayerAltStateBounce: update_player_vehicle_up(g); return;
+    case PlayerStateHandler::UpdatePlayerAltStateBounce: update_player_glider_up(g); return;
     case PlayerStateHandler::BareReturn:
-        // quirk: the vehicle's hurt state has no handler (its table entry is a bare return):
+        // quirk: the glider's hurt state has no handler (its table entry is a bare return):
         // nothing happens (player.md 2)
         return;
     }
@@ -309,7 +309,7 @@ void apply_wind_drift(Sim& g) {
 }
 
 // Original: ApplyPlayerGravity. The fall speed grows by 16 up to fall_speed_limit (a faster fall
-// is cut to it); a gliding vehicle: by 4, up to an eighth of the limit.
+// is cut to it); the glider in flight: by 4, up to an eighth of the limit.
 void apply_player_gravity(Sim& g, i16 fall_speed_limit) {
     PlayerSlot& p = g.st.slots.player;
     i16 gravity = 16;
@@ -333,7 +333,7 @@ void apply_player_friction(Sim& g) {
 }
 
 // Original: ApplyAirMotionAnim. Air control and gravity, then the airborne body frame: the
-// vehicle shows rising or falling; on foot the falling frames show while falling (and arm the
+// glider shows rising or falling; on foot the falling frames show while falling (and arm the
 // jump cooldown) unless an attack is in progress.
 void apply_air_motion_anim(Sim& g) {
     GameState& s = g.st;
@@ -341,8 +341,8 @@ void apply_air_motion_anim(Sim& g) {
     apply_player_acceleration(g, kAirSpeed);
     apply_player_gravity(g, kFallSpeed);
     u8 frame = 0;
-    if (s.per_life.player_alt_mode_flag != 0) {
-        frame = p.vel_y >= 0 ? kFrameVehicleFalling : kFrameVehicleRising;
+    if (s.per_life.has_glider != 0) {
+        frame = p.vel_y >= 0 ? kFrameGliderFalling : kFrameGliderRising;
     } else {
         if (p.vel_y <= 0) return;
         s.per_life.jump_cooldown = kJumpCooldown;

@@ -98,7 +98,7 @@ int child_slope_offset(Sim& g, unsigned c, u8 tile);
 void script_step_back(Sim& g, unsigned c);
 void script_step_forward(Sim& g, unsigned c);
 bool alloc_child_record(Sim& g, unsigned& child);
-ChainDot* alloc_debris_record(Sim& g);
+RopeDot* alloc_rope_dot(Sim& g);
 bool is_in_camera_window(Sim& g, i16 x, i16 y);
 bool tick_entity_period(assets::Entity& spawner);
 void free_creature_slot(Sim& g, unsigned c);
@@ -106,7 +106,7 @@ void retire_creature(Sim& g, unsigned c);
 void update_dying_creature(Sim& g, unsigned c);
 void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y);
 void cull_far_creature(Sim& g, unsigned c);
-void spawn_debris_line(Sim& g, const assets::Entity& spawner, u8 angle, u8 length);
+void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length);
 void swing_pendulum_to_angle(Sim& g, unsigned c);
 void face_player(Sim& g, unsigned c);
 

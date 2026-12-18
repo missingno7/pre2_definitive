@@ -1,10 +1,11 @@
 // The tree: the boss of level 5 (bosses.md 3; recon c/objects.c UpdateLevel5Sequence).
 //
-// The tree is three parts in fixed poses: part C (slot 103), part B (slots 105 and 104) and part
-// A (slots 107 and 106). Each phase of the fight has one target: part C in phase 0, part B in
-// phase 1, part A in phase 2; five, then seven, then seven hits end a phase. Between rests the
-// tree steps through its poses; on every heavy step (a step to a pose other than 1) it shakes
-// the screen, pushes the player and drops a leaf on him. Part A throws a player who touches it
+// The tree is three parts in fixed poses: its foliage (slot 103), branch B (slots 105 and 104) and
+// branch A (slots 107 and 106), each branch ending in a knot. Each phase of the fight has one
+// target: the foliage in phase 0, branch B in phase 1, branch A in phase 2; five, then seven, then
+// seven hits end a phase. Between rests the tree steps through its poses; on every heavy step (a
+// step to a pose other than 1) it shakes the screen, pushes the player and drops a leaf on him.
+// Branch A throws a player who touches it
 // on the frame of any step, and hurts him when he is low; at other times its slot 107 is a bounce
 // pad. A wall at the right of the arena hurts.
 #include "game/boss.hpp"
@@ -23,26 +24,26 @@ namespace {
 using boss_detail::knock_back_player;
 using boss_detail::set_slot_frame;
 
-inline constexpr unsigned kSlotPartC = kSlotBossPart0;       // 103
-inline constexpr unsigned kSlotPartB2 = kSlotBossPart0 + 1;  // 104
-inline constexpr unsigned kSlotPartB1 = kSlotBossPart0 + 2;  // 105
-inline constexpr unsigned kSlotPartA2 = kSlotBossPart0 + 3;  // 106
-inline constexpr unsigned kSlotPartA1 = kSlotBossPart0 + 4;  // 107
+inline constexpr unsigned kSlotFoliage = kSlotBossPart0;       // 103
+inline constexpr unsigned kSlotBranchB2 = kSlotBossPart0 + 1;  // 104
+inline constexpr unsigned kSlotBranchB1 = kSlotBossPart0 + 2;  // 105
+inline constexpr unsigned kSlotBranchA2 = kSlotBossPart0 + 3;  // 106
+inline constexpr unsigned kSlotBranchA1 = kSlotBossPart0 + 4;  // 107
 
 // Level5Phase: the fight's phase; the tree is defeated when it reaches 3.
 constexpr u16 kLastPhase = 2;
 constexpr u16 kDefeatedPhase = 3;
 constexpr u8 kHitsPerLaterPhase = 7;   // the first phase's 5 are set when the fight starts
 constexpr u8 kHitRecoilFrames = 6;
-constexpr u8 kHitPose = 3;             // the pose of parts A and B after a hit
+constexpr u8 kHitPose = 3;             // the pose of both branches after a hit
 
 constexpr u16 kLeafFrame = 0x01B3;     // +1 drifting right, +2 drifting left
 constexpr int kLeafDropHeight = 150;   // above the player
 constexpr int kLeafDriftLimit = 32;    // the drift swings between -32 and 31 (1/16 px)
 constexpr i16 kLeafGroundY = 2008;     // below this the leaf is gone
 
-constexpr i16 kLowPlayerY = 1979;      // a player below this touching part A on a heavy step is hurt
-constexpr i16 kThrowVelY = -160;       // part A on a heavy step throws the player up
+constexpr i16 kLowPlayerY = 1979;      // a player below this touching branch A on a heavy step is hurt
+constexpr i16 kThrowVelY = -160;       // branch A on a heavy step throws the player up
 constexpr i16 kRightWallX = 984;       // the hurting wall at the right of the arena
 
 // The leaves and their mirror render slots 98..102 (the slots the player is tested against).
@@ -85,44 +86,44 @@ void place_part(Sim& g, unsigned slot, const tables::Level5Pose& pose) {
     h.y = pose.y;
 }
 
-// Part A's pose row (8-bit row offset in the original).
-const std::array<tables::Level5Pose, 2>& part_a_row(u8 pose) {
+// Branch A's pose row (8-bit row offset in the original).
+const std::array<tables::Level5Pose, 2>& branch_a_row(u8 pose) {
     // quirk: row FFh after a phase-2 hit at pose 0 reads the scan-code text (bosses.md 3.3); a
     // second hit on the frame the pose becomes FFh takes it to FEh. Both rows place the parts off
     // the map, out of reach of any weapon, so the pose cannot go lower.
-    if (pose == 0xFF) return tables::kLevel5PartAPoseRowFF;
-    if (pose == 0xFE) return tables::kLevel5PartAPoseRowFE;
+    if (pose == 0xFF) return tables::kLevel5BranchAPoseRowFF;
+    if (pose == 0xFE) return tables::kLevel5BranchAPoseRowFE;
     if (pose >= tables::kLevel5PartAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
     return tables::kLevel5PartAPoses[pose];
 }
 
-// The parts in this frame's poses: part B until phase 2, part A always, part C in phase 0.
+// The parts in this frame's poses: branch B until phase 2, branch A always, the foliage in phase 0.
 void place_parts(Sim& g) {
     const Level5State& l5 = g.st.level5;
     u16 b1_frame = kSlotFree;
     u16 b2_frame = kSlotFree;
     if (l5.level5_phase < kLastPhase) {
-        if (l5.level5_part_b_pose >= tables::kLevel5PartBPoses.size())
+        if (l5.level5_branch_b_pose >= tables::kLevel5PartBPoses.size())
             unreachable_quirk("Level5PartBPose outside 0..3");
-        const auto& row = tables::kLevel5PartBPoses[l5.level5_part_b_pose];
-        place_part(g, kSlotPartB1, row[0]);
+        const auto& row = tables::kLevel5PartBPoses[l5.level5_branch_b_pose];
+        place_part(g, kSlotBranchB1, row[0]);
         b1_frame = row[0].frame;
-        place_part(g, kSlotPartB2, row[1]);
+        place_part(g, kSlotBranchB2, row[1]);
         b2_frame = row[1].frame;
     }
-    set_slot_frame(g, kSlotPartB1, b1_frame);
-    set_slot_frame(g, kSlotPartB2, b2_frame);
+    set_slot_frame(g, kSlotBranchB1, b1_frame);
+    set_slot_frame(g, kSlotBranchB2, b2_frame);
 
-    const auto& a_row = part_a_row(l5.level5_part_a_pose);
-    place_part(g, kSlotPartA1, a_row[0]);
-    set_slot_frame(g, kSlotPartA1, a_row[0].frame);
-    place_part(g, kSlotPartA2, a_row[1]);
-    set_slot_frame(g, kSlotPartA2, a_row[1].frame);
+    const auto& a_row = branch_a_row(l5.level5_branch_a_pose);
+    place_part(g, kSlotBranchA1, a_row[0]);
+    set_slot_frame(g, kSlotBranchA1, a_row[0].frame);
+    place_part(g, kSlotBranchA2, a_row[1]);
+    set_slot_frame(g, kSlotBranchA2, a_row[1].frame);
 
-    if (l5.level5_part_c_frame >= tables::kLevel5PartCFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
-    const tables::Level5Pose& c = tables::kLevel5PartCFrames[l5.level5_part_c_frame];
-    place_part(g, kSlotPartC, c);
-    set_slot_frame(g, kSlotPartC, l5.level5_phase == 0 ? c.frame : kSlotFree);
+    if (l5.level5_foliage_frame >= tables::kLevel5PartCFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
+    const tables::Level5Pose& c = tables::kLevel5PartCFrames[l5.level5_foliage_frame];
+    place_part(g, kSlotFoliage, c);
+    set_slot_frame(g, kSlotFoliage, l5.level5_phase == 0 ? c.frame : kSlotFree);
 }
 
 // The pose cycle 0, 1, 2, 0, ...; any other value (the hit pose, a wrapped pose) goes back to 0.
@@ -152,10 +153,10 @@ void drop_leaf(Sim& g) {
 bool step_poses(Sim& g) {
     Level5State& l5 = g.st.level5;
     if (l5.level5_hit_recoil == 1) {
-        // The recoil's last frame: part A goes back a pose (quirk: from pose 0 to 255 in phase 2,
+        // The recoil's last frame: branch A goes back a pose (quirk: from pose 0 to 255 in phase 2,
         // which has no hit pose; bosses.md 3.3) and the next step waits 5 frames more.
-        l5.level5_part_b_pose = 2;
-        --l5.level5_part_a_pose;
+        l5.level5_branch_b_pose = 2;
+        --l5.level5_branch_a_pose;
         l5.level5_step_timer = static_cast<u8>(l5.level5_step_timer + 5);
     }
     if (l5.level5_hit_recoil != 0) {
@@ -164,9 +165,9 @@ bool step_poses(Sim& g) {
     }
     if (l5.level5_step_timer != 0) return false;
 
-    l5.level5_part_b_pose = next_in_cycle(l5.level5_part_b_pose);
-    l5.level5_part_a_pose = next_in_cycle(l5.level5_part_a_pose);
-    if (l5.level5_part_a_pose == 1) {
+    l5.level5_branch_b_pose = next_in_cycle(l5.level5_branch_b_pose);
+    l5.level5_branch_a_pose = next_in_cycle(l5.level5_branch_a_pose);
+    if (l5.level5_branch_a_pose == 1) {
         l5.level5_step_timer = 1;
     } else {
         // A heavy step: the screen shakes, the player is pushed 2 px right and a leaf drops.
@@ -181,17 +182,17 @@ bool step_poses(Sim& g) {
         // A rest: 64..184 frames, then up to 120 steps.
         l5.level5_steps_left = static_cast<u8>((next_wind_random(g) & 0x0F) * 8);
         l5.level5_step_timer = static_cast<u8>((next_wind_random(g) & 0x0F) * 8 + 64);
-        l5.level5_part_b_pose = 0;
+        l5.level5_branch_b_pose = 0;
     }
     return true;
 }
 
-// Part A against the player: on a step frame touching either of its slots throws him up, and
+// Branch A against the player: on a step frame touching either of its slots throws him up, and
 // hurts him (three energy steps) when he is low; otherwise landing on slot 107 bounces him.
-void part_a_contact(Sim& g, bool step_frame) {
+void branch_a_contact(Sim& g, bool step_frame) {
     PlayerSlot& player = g.st.slots.player;
     if (step_frame &&
-        (test_hitbox_overlap(g, kSlotPlayer, kSlotPartA1) || test_hitbox_overlap(g, kSlotPlayer, kSlotPartA2))) {
+        (test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1) || test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA2))) {
         if (player.y > kLowPlayerY) {
             knock_back_player(g, -128, kThrowVelY);
             drain_player_energy(g);
@@ -202,7 +203,7 @@ void part_a_contact(Sim& g, bool step_frame) {
         }
         return;
     }
-    if (test_hitbox_overlap(g, kSlotPlayer, kSlotPartA1) && g.st.scratch.landing_flag != 0) {
+    if (test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1) && g.st.scratch.landing_flag != 0) {
         player.vel_y = g.st.input.input_up != 0 ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
     }
 }
@@ -234,8 +235,8 @@ void check_weapon_hits(Sim& g) {
     set_slot_frame(g, weapon, kSlotFree);
     l5.level5_hit_recoil = kHitRecoilFrames;
     if (l5.level5_phase < kLastPhase) {
-        l5.level5_part_b_pose = kHitPose;
-        l5.level5_part_a_pose = kHitPose;
+        l5.level5_branch_b_pose = kHitPose;
+        l5.level5_branch_a_pose = kHitPose;
     }
     --l5.level5_hits_left;
     if (l5.level5_hits_left != 0) return;
@@ -243,10 +244,10 @@ void check_weapon_hits(Sim& g) {
     ++l5.level5_phase;
     if (l5.level5_phase != kDefeatedPhase) return;
 
-    // Defeated: the debris and the key, left of part C.
-    g.st.scratch.effect_origin_x = wrap16(g.st.slots.header(kSlotPartC).x - 200);
-    g.st.scratch.effect_origin_y = g.st.slots.header(kSlotPartC).y;
-    boss_detail::spawn_defeat_debris(g);
+    // Defeated: the pickups and the lighter, left of the foliage.
+    g.st.scratch.effect_origin_x = wrap16(g.st.slots.header(kSlotFoliage).x - 200);
+    g.st.scratch.effect_origin_y = g.st.slots.header(kSlotFoliage).y;
+    boss_detail::spawn_defeat_pickups(g);
     for (unsigned n = 0; n < kL5MirrorSlots; ++n) set_slot_frame(g, kSlotL5Mirror0 + n, kSlotFree);
     for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
 }
@@ -261,11 +262,11 @@ void update_level5_sequence(Sim& g) {
     boss_detail::set_gauge_sprites(g, 2u * (kLastPhase - l5.level5_phase));   // 4, 2, 0
     update_leaves(g);
     place_parts(g);
-    if ((g.st.per_life.sprite_pass_counter & 3) == 0) l5.level5_part_c_frame = next_in_cycle(l5.level5_part_c_frame);
+    if ((g.st.per_life.sprite_pass_counter & 3) == 0) l5.level5_foliage_frame = next_in_cycle(l5.level5_foliage_frame);
     const bool step_frame = step_poses(g);
 
     if (g.st.per_life.respawn_state == 0) {
-        part_a_contact(g, step_frame);
+        branch_a_contact(g, step_frame);
         check_weapon_hits(g);
         if (g.st.slots.player.x > kRightWallX) {
             knock_back_player(g, -160, -144);

@@ -30,10 +30,10 @@ constexpr u8 kReleaseFrameFlag = 0x40;
 constexpr i16 kStandingAttackHop = -32;
 constexpr i16 kCrouchAttackHop = -48;
 
-// The attack sound of each weapon: the club 5, weapon 1 0, the throwing weapons 10.
+// The attack sound of each weapon: the club 5, the hammer 0, the thrown axes 10.
 u16 attack_sound(u8 weapon) {
-    if (weapon == 0) return 5;
-    if (weapon == 1) return 0;
+    if (weapon == kWeaponClub) return 5;
+    if (weapon == kWeaponHammer) return 0;
     return 10;
 }
 
@@ -115,17 +115,17 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
 // the sprite and takes its Y offset from a word it never meant to read: in the player record
 // (a melee weapon) or in trail record 0 (a throwing weapon whose throw found no free slot), at an
 // offset set by the weapon number. Each combination reads these bytes (low, high):
-//   weapon 0, player: its X speed;
-//   weapon 1, player: the animation key and the animation cursor's low byte;
-//   weapon 2, trail 0: a byte never written (0) and its blink countdown;
-//   weapon 3, trail 0 (into trail 1): trail 1's Y high byte and frame low byte.
+//   the club, player: its X speed;
+//   the hammer, player: the animation key and the animation cursor's low byte;
+//   the axe, trail 0: a byte never written (0) and its blink countdown;
+//   the double axe, trail 0 (into trail 1): trail 1's Y high byte and frame low byte.
 i16 leftover_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
     const RenderSlots& sl = g.st.slots;
     u16 word = 0;
-    if (!throw_failed && weapon == 0) word = as_unsigned(sl.player.vel_x);
-    else if (!throw_failed && weapon == 1) word = make16(sl.player.current_anim_id, player_anim_cursor_low_byte(g));
-    else if (throw_failed && weapon == 2) word = make16(0, sl.trail[0].blink);
-    else if (throw_failed && weapon == 3) word = make16(hi8(as_unsigned(sl.trail[1].y)), lo8(sl.trail[1].frame));
+    if (!throw_failed && weapon == kWeaponClub) word = as_unsigned(sl.player.vel_x);
+    else if (!throw_failed && weapon == kWeaponHammer) word = make16(sl.player.current_anim_id, player_anim_cursor_low_byte(g));
+    else if (throw_failed && weapon == kWeaponAxe) word = make16(0, sl.trail[0].blink);
+    else if (throw_failed && weapon == kWeaponDoubleAxe) word = make16(hi8(as_unsigned(sl.trail[1].y)), lo8(sl.trail[1].frame));
     else unreachable_quirk("attack tail: weapon / record combination without a throw flag match");
     return static_cast<i16>(word);
 }

@@ -88,8 +88,8 @@ Pace step_show_present_title(Sim& g) {
         // The 320x93 logo strip over the top rows (under the palette the fade left).
         f.display.present_logo = true;
         m.k = 0;                                   // the component the morph is at
-        m.bl = mode13_picture_last_green(g);       // the write counter starts from the fade's leftover
-        m.bp = 0;                                  // snaps in the pass
+        m.writes_since_retrace = mode13_picture_last_green(g);   // starts from the fade's leftover
+        m.snapped_in_pass = 0;
         m.pass = 0;
         f.transition_kind = static_cast<u8>(TransitionKind::PaletteFade);
         f.transition_phase = static_cast<u8>(TransitionPhase::Opening);
@@ -105,13 +105,13 @@ Pace step_show_present_title(Sim& g) {
             if (m.k == kMorphComponents) {
                 ++m.pass;
                 f.transition_step = m.pass;
-                if (m.bp == 0) {   // quirk: ends on the first pass without a snap (frontend.md 2.4)
+                if (m.snapped_in_pass == 0) {   // quirk: ends on the first pass without a snap (frontend.md 2.4)
                     m.phase = kPresentIdle;
                     f.transition_kind = 0;
                     publish_screen(g);
                     return Pace::Done;
                 }
-                m.bp = 0;
+                m.snapped_in_pass = 0;
                 m.k = 0;
             }
             const unsigned entry = m.k / 3u, comp = m.k % 3u;
@@ -119,11 +119,11 @@ Pace step_show_present_title(Sim& g) {
             assets::Rgb6& colour = g.st.video.dac[entry];   // the morph's work buffer is the palette
             const u8 target = comp == 0 ? te.r : comp == 1 ? te.g : te.b;
             u8& value = comp == 0 ? colour.r : comp == 1 ? colour.g : colour.b;
-            if (step_morph_component(target, value)) ++m.bp;
+            if (step_morph_component(target, value)) ++m.snapped_in_pass;
             ++m.k;
-            ++m.bl;
-            if (m.bl >= kMorphWritesPerRetrace) {
-                m.bl = 0;
+            ++m.writes_since_retrace;
+            if (m.writes_since_retrace >= kMorphWritesPerRetrace) {
+                m.writes_since_retrace = 0;
                 publish_screen(g);
                 return Pace::Retrace;
             }

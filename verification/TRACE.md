@@ -112,7 +112,7 @@ hashed. `#i` is the array index.
 | Line | Record | Skipped when | Fields |
 |---|---|---|---|
 | `slot#i` | RenderSlots, 116 × 12h | frame word (+4) = FFFF | `x y f bl` plus fields that depend on the index range (listed after this table) |
-| `dot#i` | DebrisRecord chain dots, 20 × 6, copied at UpdateEffectParticles entry | x = FFFF (or no copy this tick) | `x y angle dist` |
+| `dot#i` | DebrisRecord rope dots, 20 × 6, copied at UpdateEffectParticles entry | x = FFFF (or no copy this tick) | `x y angle dist` |
 | `ffly#i` | flies, 20 × 8 | x = 55AA | `x y vx vy timer flee` |
 | `l5p#i` | L5Projectile, 5 × 0Bh | frame = FFFF | `x y f vy drift step` |
 | `ent#i` | EntityArena walk (stride byte 0Dh..31h) | n/a | `stride kind sprite flags hp period timer score pos(4 bytes) params(stride-0Dh bytes)` |

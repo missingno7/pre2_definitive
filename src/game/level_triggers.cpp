@@ -59,9 +59,9 @@ void enter_level5_tree_cave(Sim& g) {
     s.level5.level5_hit_recoil = 0;
     s.level5.level5_hits_left = 5;
     s.level5.level5_phase &= 0xFF00;   // only the low byte is written
-    s.level5.level5_part_c_frame = 0;
-    s.level5.level5_part_a_pose = 1;
-    s.level5.level5_part_b_pose = 0;
+    s.level5.level5_foliage_frame = 0;
+    s.level5.level5_branch_a_pose = 1;
+    s.level5.level5_branch_b_pose = 0;
     s.level5.level5_step_timer = 110;
     s.level5.level5_steps_left = 8;
     // The original fills 69h bytes with FFh from slot 91 on: slots 91..96 lose their frames
@@ -75,14 +75,14 @@ void enter_level5_tree_cave(Sim& g) {
 }  // namespace
 
 // Head, up to the ClearStaggeredBlocks call: a crouch landing (LandingBlockTimer) on a cave's entry
-// cell, not in a vehicle.
+// cell, without the glider.
 CaveTriggerHit try_cave_trigger_begin(Sim& g) {
     GameState& s = g.st;
     if (s.per_life.landing_block_timer == 0) return {};
-    if (s.per_life.player_alt_mode_flag != 0) return {};
+    if (s.per_life.has_glider != 0) return {};
     const u16 cell = player_cell(g);
     for (u8 k = 0; k < assets::kCaveTriggerCount; ++k) {
-        // quirk: an unused record (FFFFh) matches the player cell (FFh, FFh) (triggers.md 2).
+        // quirk: an unused record (0xFFFF) matches the player cell (FFh, FFh) (triggers.md 2).
         if (s.live.cave_triggers[k].source_tile == cell) {
             note_camera_cut(g, CameraCut::Room);
             s.slots.player.vel_x = 0;
@@ -159,12 +159,12 @@ inline constexpr u16 kTriggerReach = 8;      // cells right of the trigger cell 
 
 // Byte j of the row a rising block leaves behind, read at pristine-bank offset cursor + j
 // (proximity-trap-residue.md 7.2, 7.3: decision D1, explicit fill tables). The cursor is always
-// FFFFh - (k - 1) * cols at step k (ResetLevelState restores the template's FFFFh after
+// 0xFFFF - (k - 1) * cols at step k (ResetLevelState restores the template's 0xFFFF after
 // SavePristineTriggerRows wrote the real one), so the step number is recovered from it.
 u8 trap_fill_byte(const Sim& g, u16 cursor, u8 cols, unsigned j) {
     const unsigned back = 0xFFFFu - cursor;
     if (cols == 0 || back % cols != 0) {
-        unreachable_quirk("UpdateProximityTriggers: bank cursor not FFFFh-derived (fill outside the D1 tables)");
+        unreachable_quirk("UpdateProximityTriggers: bank cursor not 0xFFFF-derived (fill outside the D1 tables)");
     }
     const unsigned step = back / cols + 1;   // k = 1..
     switch (g.st.level.loaded_level) {

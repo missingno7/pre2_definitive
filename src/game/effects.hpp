@@ -12,7 +12,7 @@ namespace pre2 {
 struct Sim;
 
 // UpdateFollowerSlots: each thrown weapon (slots 2..5), then the club (slot 0) unless the player
-// is in a vehicle, against the creatures and, when it hits none, the secret cells; a club hit
+// has the glider, against the creatures and, when it hits none, the secret cells; a club hit
 // throws a player who is moving vertically back up (PlayerVelY = -80). FollowerOverlapMode is 1
 // during the scan (weapon hitboxes) and 0 at exit.
 void update_follower_slots(Sim& g);
@@ -32,7 +32,7 @@ void update_burst_particles(Sim& g);
 
 // TickDebrisSlots: score popups (slots 75..90) rise one pixel and lose one frame of life; freed
 // at life 0.
-void tick_debris_slots(Sim& g);
+void tick_score_popups(Sim& g);
 
 // TestHitboxOverlap: do the sprites in render slots `slot_a` and `slot_b` touch (their frames
 // select FrameWidths / FrameHeights / FrameHotX)? Side results: scratch.landing_flag = 0 on
@@ -42,9 +42,9 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b);
 
 // SpawnDebrisElement: a score popup of sprite `frame` in the first free popup slot (75..90) at the
 // position of render slot `source_slot`, life 44 frames; frames 4Ah..5Ah add their
-// BonusPointTable value to the score (also when the pool is full). scratch.last_debris_slot = the
+// BonusPointTable value to the score (also when the pool is full). scratch.last_popup_slot = the
 // popup (unchanged when the pool is full). A popup over a pickup on screen collects that pickup.
-void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot);
+void spawn_score_popup(Sim& g, u16 frame, unsigned source_slot);
 
 // SpawnEffectBurst: `count` particles (0 = every free particle slot) at scratch.effect_origin_x/y
 // with scratch.effect_frame, speeds fanning out from (`vel_x`, `vel_y`) (1/16 pixel per frame):
@@ -52,9 +52,9 @@ void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot);
 // vertical speed the next particle would have had.
 i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count);
 
-// SpawnFourDebrisParticles: four random pickups fly out of the burst origin (a transmuted
-// creature, a boss hit), fanning out from (32, -160).
-void spawn_four_debris_particles(Sim& g);
+// SpawnFourDebrisParticles: four random pickups fly out of the burst origin (a creature hit by
+// the bomb, a boss hit), fanning out from (32, -160).
+void spawn_four_pickups(Sim& g);
 
 // ComputePasswordCode: the level code of `value` (a level number, + 0Ah in expert mode), from
 // cfg.password_seed (BiosSeed) and cfg.cpu_class.

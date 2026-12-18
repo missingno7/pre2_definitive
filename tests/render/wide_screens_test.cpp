@@ -237,7 +237,7 @@ void overlay_identity(const assets::AssetStore& store, bool flying, OverlayCount
     options.direct_start = Game::DirectStart{2, false};
     options.observer = [poke](const FlowEvent& e, const Game& g) {
         if (poke->game && poke->flying && e.kind == FlowEventKind::TickBegin && g.scene().kind == SceneKind::Gameplay)
-            poke->game->debug_state().per_life.player_alt_mode_flag = 1;
+            poke->game->debug_state().per_life.has_glider = 1;
     };
     Game game(store, GameConfig{}, options);
     poke->game = &game;
@@ -421,7 +421,7 @@ void aperture_visible(const assets::AssetStore& store, int level, bool flying, A
     options.direct_start = Game::DirectStart{static_cast<u8>(level), false};
     options.observer = [poke](const FlowEvent& e, const Game& g) {
         if (poke->game && poke->on && e.kind == FlowEventKind::TickBegin && g.scene().kind == SceneKind::Gameplay)
-            poke->game->debug_state().per_life.player_alt_mode_flag = 1;
+            poke->game->debug_state().per_life.has_glider = 1;
     };
     Game game(store, GameConfig{}, options);
     poke->game = &game;

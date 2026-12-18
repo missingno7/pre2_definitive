@@ -35,19 +35,23 @@ inline bool body_mirrored(const SlotHeader& r) { return (r.frame & kFrameMirror)
 
 // Player states (InputAnimTable values; also the animation key the handlers pass on).
 inline constexpr u8 kStateHurt = 8;
-// In vehicle mode the state's animation script is AnimSeqPtrTable[state + kVehicleScripts].
-inline constexpr u8 kVehicleScripts = 0x20;
+// In glider mode the state's animation script is AnimSeqPtrTable[state + kGliderScripts].
+inline constexpr u8 kGliderScripts = 0x20;
 
-// per_life.player_air_flags in vehicle mode (normal mode never sets them).
+// per_life.player_air_flags in glider mode (normal mode never sets them).
 inline constexpr u8 kFlying = 0x01;      // in flight: glide gravity (+4 per frame, 1/8 the cap)
 inline constexpr u8 kFlightDive = 0x02;  // diving or stalling this frame: full gravity
 
-// The vehicle takes off after a run-up of this many frames at speed (per_life.stroke_counter),
-// with this much lift (per_life.momentum_counter: frames of climb).
-inline constexpr u8 kVehicleTakeOffRunUp = 24;
-inline constexpr u8 kVehicleTakeOffLift = 24;
+// The glider takes off after a run-up of this many frames at speed (per_life.glider_run_up),
+// with this much lift (per_life.glider_lift: frames of climb).
+inline constexpr u8 kGliderTakeOffRunUp = 24;
+inline constexpr u8 kGliderTakeOffLift = 24;
 
 // ---- state the player routines share with the rest of the game -------------------------------
+
+// The four weapons (game.player_weapon_type), named by their pickup sprites; the hero starts with
+// the club, the axe and the double axe are thrown.
+inline constexpr u8 kWeaponClub = 0, kWeaponHammer = 1, kWeaponAxe = 2, kWeaponDoubleAxe = 3;
 
 // The word at the very start of the original's data segment (image value 0x5651; STATE_MAP.md
 // open question 1). Two original pointers that are never set point at it: an unset player
@@ -71,8 +75,8 @@ inline void write_slot_frame(Sim& g, unsigned slot, SlotHeader& h, u16 frame) {
     if (old != frame && (old == kSlotFree || frame == kSlotFree)) bump_slot_generation(g, slot);
 }
 
-// The player sprite (slot 0): the swung club, or in vehicle mode the vehicle drawn over the body.
-// update_player_begin hides it and the attack or vehicle code shows it again later in the same
+// The player sprite (slot 0): the swung club, or the hang glider drawn over the body.
+// update_player_begin hides it and the attack or glider code shows it again later in the same
 // update, every frame, so the hidden state between the two writes is never drawn. The identity of
 // this slot therefore follows what the sprite pass sees, not these writes (scene.hpp rule (e);
 // draw_sprite_objects).
@@ -80,12 +84,12 @@ inline void set_player_sprite(Sim& g, u16 frame) { g.st.slots.attack.frame = fra
 
 // ---- animation (player_anim.cpp) --------------------------------------------------------------
 
-// `script` is the AnimSeqPtrTable index: the state, plus kVehicleScripts in vehicle mode.
+// `script` is the AnimSeqPtrTable index: the state, plus kGliderScripts in glider mode.
 void set_player_anim(Sim& g, u8 key, u8 script);          // SetPlayerAnim (keyed by CurrentAnimId)
 void set_player_anim_locked(Sim& g, u8 key, u8 script);   // SetPlayerAnimLocked (keyed by SubAnimKey)
 void show_first_frame_of_script(Sim& g, u8 script);       // IdleAnimFromDispatch
 // The low byte of the animation cursor as the original stored it (a data address): read by the
-// attack tail for the club of weapon 1 (STATE_MAP.md open question 2).
+// attack tail for the hammer (STATE_MAP.md open question 2).
 u8 player_anim_cursor_low_byte(const Sim& g);
 
 // ---- physics and small helpers (player_states.cpp) -------------------------------------------

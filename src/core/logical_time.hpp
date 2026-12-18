@@ -7,7 +7,7 @@
 //
 //   1 s = kUnitsPerSecond units, kUnitsPerSecond = 10^9 * 1007 * 596591
 //
-//   timer tick   16384 / 1193182 s = 8192 / 596591 s          (PIT divisor 4000h)
+//   timer tick   16384 / 1193182 s = 8192 / 596591 s          (PIT divisor 0x4000)
 //   retrace      800 * 449 / 25175000 s = 1796 / 125875 s      (125875 = 125 * 1007)
 //   audio block  168 * 119 us                                  (DSP time constant 89h)
 //   nanosecond   1 / 10^9 s

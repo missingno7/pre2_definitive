@@ -30,7 +30,7 @@ struct HitMetrics {
     u16 hot_x;    // FrameHotX: the sprite's anchor, in pixels from its left edge
 };
 
-// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 1FFFh) for the
+// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 0x1FFF) for the
 // frame words a hitbox test can see.
 HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
     const u16 i = frame_word & kFrameNumberMask;
@@ -39,16 +39,16 @@ HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
         return {m.width, m.height, m.hot_x};
     }
     if (i == 0x1FFF) {
-        // quirk: a freed slot (frame word FFFFh) reads far past the tables (bosses.md 3.3):
+        // quirk: a freed slot (frame word 0xFFFF) reads far past the tables (bosses.md 3.3):
         // width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ.
         const auto& raw = g.game_assets().font.raw;
         if (raw.size() <= tables::kFrameHotXAtIndex1FFFFontSheetOffset)
-            unreachable_quirk("effects: ALLFONTS.SQZ shorter than the frame-1FFFh hot_x read");
+            unreachable_quirk("effects: ALLFONTS.SQZ shorter than the frame-0x1FFF hot_x read");
         return {tables::kFrameWidthAtIndex1FFF, tables::kFrameHeightAtIndex1FFF,
                 raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset]};
     }
     if (i == 0x1651) {
-        // quirk: the player frame of the PlayerAnimPtr 0000h step (STATE_MAP open question 1)
+        // quirk: the player frame of the PlayerAnimPtr 0x0000 step (STATE_MAP open question 1)
         // reads the level template: width and height from secret cell 51's saved tile and
         // counter, hot_x from the low byte of platform 2's Y.
         const assets::LevelBlock& t = g.st.level.block_template;
@@ -97,7 +97,7 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b) {
         if (falling_fast || shallow) {
             s.scratch.landing_flag = 1;
             // LandingDepth is a word in the original; the depth is at most the frame height.
-            if (depth > 0xFF) unreachable_quirk("effects: landing depth above FFh (coordinates near 8000h)");
+            if (depth > 0xFF) unreachable_quirk("effects: landing depth above FFh (coordinates near 0x8000)");
             s.scratch.landing_depth = static_cast<u8>(depth);
         }
     }
@@ -134,14 +134,14 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     const i16 home_x = creature.x;
     const i16 home_y = creature.y;
     for (u16 remaining = tables::kKillPopupCounts[tier]; remaining != 0; --remaining) {
-        spawn_debris_element(g, popup_frame, child_render_slot(c));
-        const u8 last = s.scratch.last_debris_slot;
+        spawn_score_popup(g, popup_frame, child_render_slot(c));
+        const u8 last = s.scratch.last_popup_slot;
         // quirk: with the pool full this is the previous popup (entities.md 9). Unset and full
         // would write an unused word of the original's data: no effect (STATE_MAP open question 7,
         // unreachable).
         // The widescreen simulation's exhausted popup pool leaves it unset (c/effects.c
         // DestroyObjectWithDebris: no stale reference).
-        if (last != Scratch::kLastDebrisUnset) popup_at(s, last).life -= 4 * remaining;
+        if (last != Scratch::kLastPopupUnset) popup_at(s, last).life -= 4 * remaining;
         creature.y += 7;
         creature.x += 9;
     }
@@ -209,7 +209,7 @@ void update_follower_slots(Sim& g) {
         if (s.slots.header(slot).frame == kSlotFree) continue;
         if (!hit_creature_with_weapon(g, slot)) hit_secret_cells(g, slot);
     }
-    if (s.per_life.player_alt_mode_flag == 0 && s.slots.attack.frame != kSlotFree) {
+    if (s.per_life.has_glider == 0 && s.slots.attack.frame != kSlotFree) {
         const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
         if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }

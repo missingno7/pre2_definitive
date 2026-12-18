@@ -103,7 +103,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_objects(g);
             update_player_projectiles(g);
             update_burst_particles(g);
-            tick_debris_slots(g);
+            tick_score_popups(g);
             update_terrain_entities(g);
             // The start of the hero's update: false when an F1 / F2 hotkey ended it for this
             // frame (the credits, the pause and the rest are skipped).
@@ -207,10 +207,10 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             if (f.frame_restart) {
                 FlowEvent e;
                 e.kind = FlowEventKind::LevelEnd;
-                e.ax = f.restart_ax;
+                e.restart_value = f.restart_value;
                 hooks.fire(e);
                 f.frame = FramePhase::Head;
-                return Pace::Done;   // the level loop restarts with restart_ax
+                return Pace::Done;   // the level loop restarts with restart_value
             }
             if (f.level_state_ran_sequence) {
                 FlowEvent e;

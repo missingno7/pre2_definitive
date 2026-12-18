@@ -82,7 +82,7 @@ Metrics frame_metrics(const Sim& g, u16 f) {
     if (f == kFrameNumberMask) {
         const auto& raw = g.game_assets().font.raw;
         if (raw.size() <= tables::kFrameHotYAtIndex1FFFFontSheetOffset)
-            unreachable_quirk("DrawSpriteObjects: ALLFONTS.SQZ shorter than the frame-1FFFh hot spot read");
+            unreachable_quirk("DrawSpriteObjects: ALLFONTS.SQZ shorter than the frame-0x1FFF hot spot read");
         m.width = tables::kFrameWidthAtIndex1FFF;
         m.height = tables::kFrameHeightAtIndex1FFF;
         m.hot_x = raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset];

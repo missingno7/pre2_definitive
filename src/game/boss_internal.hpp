@@ -44,14 +44,14 @@ void knock_back_player(Sim& g, i16 vel_x, i16 vel_y);
 void set_gauge_sprites(Sim& g, unsigned count);
 
 // The gorilla's pose for animation op `op` (Original: PlaceBossParts): its five parts placed
-// from the anchor and drawn in slots 103..107; the slots of the weak, guard and strike parts
-// are remembered for the hit tests.
+// from the anchor and drawn in slots 103..107; the slots of the head, the guard arm and the
+// strike arm are remembered for the hit tests.
 void place_boss_parts(Sim& g, u8 op);
 
-// A boss's defeat (the gorilla's and the tree's): four fans of debris pickups around the effect
-// origin O, at O, O + (32, 32), O + (-32, 32) and O + (-64, -32), then the key that opens the
+// A boss's defeat (the gorilla's and the tree's): four fans of random pickups around the effect
+// origin O, at O, O + (32, 32), O + (-32, 32) and O + (-64, -32), then the lighter that opens the
 // level's exit, at the last of those points.
-void spawn_defeat_debris(Sim& g);
+void spawn_defeat_pickups(Sim& g);
 
 }  // namespace boss_detail
 }  // namespace pre2

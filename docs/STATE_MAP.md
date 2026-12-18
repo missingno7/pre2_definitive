@@ -249,56 +249,56 @@ Conventions:
 | ScrollAnimCounter | 2DF5 | F/L | owned by PresentState |  | scroll redraw counter |
 | BackdropCursor | 2DF6 | L | owned by PresentState |  | backdrop restore pointer |
 | TileClassTable | 4DF8 | L | `s.level.tile_class_table` | `u8[256]` | read by player.c (head bump) |
-| RenderSlots | 4F0A | F | `s.slots.attack.x` | `u16` | slot 0 +0; table base: slots.header(i) |
-| PlayerRenderY | 4F0C | F | `s.slots.attack.y` | `u16` | slot 0 +2 |
+| RenderSlots | 4F0A | F | `s.slots.attack.x` | `i16` | slot 0 +0; table base: slots.header(i) |
+| PlayerRenderY | 4F0C | F | `s.slots.attack.y` | `i16` | slot 0 +2 |
 | PlayerSprite | 4F0E | F | `s.slots.attack.frame` | `u16` | slot 0 +4 |
 | PlayerOverlayBlink | 4F1B | F | `s.slots.attack.blink` | `u8` | slot 0 +11h |
-| PlayerX | 4F1C | F | `s.slots.player.x` | `u16` | slot 1 |
-| PlayerY | 4F1E | F | `s.slots.player.y` | `u16` |  |
+| PlayerX | 4F1C | F | `s.slots.player.x` | `i16` | slot 1 |
+| PlayerY | 4F1E | F | `s.slots.player.y` | `i16` |  |
 | PlayerFrameWord | 4F20 | F | `s.slots.player.frame` | `u16` |  |
 | PlayerFrameHigh | 4F21 | F | `s.slots.player.flags()` | `u8` | high byte of the frame word |
-| PlayerVelX | 4F22 | F | `s.slots.player.vel_x` | `u16` |  |
-| PlayerVelXHigh | 4F23 | F | `s.slots.player.vel_x_high()` | `u8` |  |
+| PlayerVelX | 4F22 | F | `s.slots.player.vel_x` | `i16` |  |
+| PlayerVelXHigh | 4F23 | F | high byte of `s.slots.player.vel_x` | `u8` |  |
 | MotionShift | 4F24 | F | `s.slots.player.motion_shift` | `u8` |  |
-| PlayerFacing | 4F25 | F | `s.slots.player.facing` | `u16` | 1 or FFFFh |
+| PlayerFacing | 4F25 | F | `s.slots.player.facing` | `i16` | +1 right, -1 left; 0 before the first choice of a life |
 | CurrentAnimId | 4F27 | F | `s.slots.player.current_anim_id` | `u8` |  |
 | PlayerAnimPtr | 4F28 | F | `s.slots.player.anim_ptr` | `PlayerAnimRef` | see Pointer-valued fields |
-| PlayerVelY | 4F2A | F | `s.slots.player.vel_y` | `u16` |  |
-| PlayerVelYHigh | 4F2B | F | `s.slots.player.vel_y_high()` | `u8` |  |
+| PlayerVelY | 4F2A | F | `s.slots.player.vel_y` | `i16` |  |
+| PlayerVelYHigh | 4F2B | F | high byte of `s.slots.player.vel_y` | `u8` |  |
 | SubAnimKey | 4F2C | F | `s.slots.player.sub_anim_key` | `u8` |  |
 | PlayerHurtTimer | 4F2D | F | `s.slots.player.blink` | `u8` | slot 1 +11h |
-| RenderSlot2X | 4F2E | F | `s.slots.projectiles[0].x` | `u16` | slot 2 header (intro scene and gameplay) |
-| RenderSlot2Y | 4F30 | F | `s.slots.projectiles[0].y` | `u16` |  |
+| RenderSlot2X | 4F2E | F | `s.slots.projectiles[0].x` | `i16` | slot 2 header (intro scene and gameplay) |
+| RenderSlot2Y | 4F30 | F | `s.slots.projectiles[0].y` | `i16` |  |
 | RenderSlot2Frame | 4F32 | F | `s.slots.projectiles[0].frame` | `u16` |  |
 | RenderSlot2Owner | 4F34 | F | `s.screens.intro[0].owner` | `u16` | X: intro scene body (Render slot aliasing) |
 | RenderSlot2Facing | 4F37 | F | `s.screens.intro[0].facing` | `u16` | X |
 | RenderSlot2Script | 4F3A | F | `s.screens.intro[0].script` | `ChildScriptRef` | X; kIntroSceneChildScript |
 | RenderSlot2State | 4F3C | F | `s.screens.intro[0].hop_vel` | `u16` | X; +0Eh hop velocity |
-| RenderSlot3X | 4F40 | F | `s.slots.projectiles[1].x` | `u16` | slot 3 |
-| RenderSlot3Y | 4F42 | F | `s.slots.projectiles[1].y` | `u16` |  |
+| RenderSlot3X | 4F40 | F | `s.slots.projectiles[1].x` | `i16` | slot 3 |
+| RenderSlot3Y | 4F42 | F | `s.slots.projectiles[1].y` | `i16` |  |
 | RenderSlot3Frame | 4F44 | F | `s.slots.projectiles[1].frame` | `u16` |  |
-| RenderSlot4X | 4F52 | F | `s.slots.projectiles[2].x` | `u16` | slot 4 |
-| RenderSlot4Y | 4F54 | F | `s.slots.projectiles[2].y` | `u16` |  |
+| RenderSlot4X | 4F52 | F | `s.slots.projectiles[2].x` | `i16` | slot 4 |
+| RenderSlot4Y | 4F54 | F | `s.slots.projectiles[2].y` | `i16` |  |
 | RenderSlot4Frame | 4F56 | F | `s.slots.projectiles[2].frame` | `u16` |  |
 | GameOverAnimFrame | 5088 | F | `s.slots.children[10].frame` | `u16` | X use of slot 21 +4 (game-over decor) |
-| BossSlot103X | 5648 | F | `s.slots.boss_parts[0].x` | `u16` |  |
-| BossSlot103Y | 564A | F | `s.slots.boss_parts[0].y` | `u16` |  |
+| BossSlot103X | 5648 | F | `s.slots.boss_parts[0].x` | `i16` |  |
+| BossSlot103Y | 564A | F | `s.slots.boss_parts[0].y` | `i16` |  |
 | BossSlot103Frame | 564C | F | `s.slots.boss_parts[0].frame` | `u16` |  |
 | BossSlot103Flags | 564D | F | `s.slots.boss_parts[0].flags()` | `u8` | high byte of the frame word |
-| BossSlot104X | 565A | F | `s.slots.boss_parts[1].x` | `u16` |  |
-| BossSlot104Y | 565C | F | `s.slots.boss_parts[1].y` | `u16` |  |
+| BossSlot104X | 565A | F | `s.slots.boss_parts[1].x` | `i16` |  |
+| BossSlot104Y | 565C | F | `s.slots.boss_parts[1].y` | `i16` |  |
 | BossSlot104Frame | 565E | F | `s.slots.boss_parts[1].frame` | `u16` |  |
 | BossSlot104Flags | 565F | F | `s.slots.boss_parts[1].flags()` | `u8` | high byte of the frame word |
-| BossSlot105X | 566C | F | `s.slots.boss_parts[2].x` | `u16` |  |
-| BossSlot105Y | 566E | F | `s.slots.boss_parts[2].y` | `u16` |  |
+| BossSlot105X | 566C | F | `s.slots.boss_parts[2].x` | `i16` |  |
+| BossSlot105Y | 566E | F | `s.slots.boss_parts[2].y` | `i16` |  |
 | BossSlot105Frame | 5670 | F | `s.slots.boss_parts[2].frame` | `u16` |  |
 | BossSlot105Flags | 5671 | F | `s.slots.boss_parts[2].flags()` | `u8` | high byte of the frame word |
-| BossSlot106X | 567E | F | `s.slots.boss_parts[3].x` | `u16` |  |
-| BossSlot106Y | 5680 | F | `s.slots.boss_parts[3].y` | `u16` |  |
+| BossSlot106X | 567E | F | `s.slots.boss_parts[3].x` | `i16` |  |
+| BossSlot106Y | 5680 | F | `s.slots.boss_parts[3].y` | `i16` |  |
 | BossSlot106Frame | 5682 | F | `s.slots.boss_parts[3].frame` | `u16` |  |
 | BossSlot106Flags | 5683 | F | `s.slots.boss_parts[3].flags()` | `u8` | high byte of the frame word |
-| BossSlot107X | 5690 | F | `s.slots.boss_parts[4].x` | `u16` |  |
-| BossSlot107Y | 5692 | F | `s.slots.boss_parts[4].y` | `u16` |  |
+| BossSlot107X | 5690 | F | `s.slots.boss_parts[4].x` | `i16` |  |
+| BossSlot107Y | 5692 | F | `s.slots.boss_parts[4].y` | `i16` |  |
 | BossSlot107Frame | 5694 | F | `s.slots.boss_parts[4].frame` | `u16` |  |
 | BossSlot107Flags | 5695 | F | `s.slots.boss_parts[4].flags()` | `u8` | high byte of the frame word |
 | FrameDataOffsets | 5F48 | S | not state |  | sprite-sheet layout; the asset store owns it |
@@ -319,8 +319,8 @@ Conventions:
 | IrisPointX | 6A88 | X | owned by PlayFlowState |  | iris close workspace |
 | IrisPointY | 6B14 | X | owned by PlayFlowState |  | iris close workspace |
 | BridgeDipTile | 6BAB | S (never reset) | `s.session.bridge_dip_tile` | `u16` | image 55AAh |
-| CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `u16` |  |
-| CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `u16` |  |
+| CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `i16` |  |
+| CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `i16` |  |
 | CeilingPushPtr | 6BB1 | U | not state |  | never written (0); the head-bump push branch reads a record at ds:0000 (constant bytes of the image, no-op with shipped data): the translator uses those constants |
 | AnimVisibleFlag | 6BBD | T | `s.camera.anim_visible_flag` | `u8` |  |
 | PopupRingHead | 6BBE | F | `s.life.popup_ring_head` | `u8` | trail index 0..4; see Pointer-valued fields |
@@ -328,12 +328,12 @@ Conventions:
 | WanderStepY | 6BC1 | T | not state |  | as WanderStepX |
 | AnimRemapPtr | 6BC2 | S (never reset) | `s.session.anim_remap_ptr` | `AnimPhaseRef` | see Pointer-valued fields |
 | FineScroll | 6BC4 | F | `s.per_life.fine_scroll` | `u8` | per-life block |
-| PlayerAltModeFlag | 6BC5 | F | `s.per_life.player_alt_mode_flag` | `u8` | per-life block |
-| MomentumCounter | 6BC6 | F | `s.per_life.momentum_counter` | `u8` | per-life block |
+| PlayerAltModeFlag | 6BC5 | F | `s.per_life.has_glider` | `u8` | per-life block |
+| MomentumCounter | 6BC6 | F | `s.per_life.glider_lift` | `u8` | per-life block |
 | PlayerAirFlags | 6BC7 | F | `s.per_life.player_air_flags` | `u8` | per-life block |
-| StrokeCounter | 6BC8 | F | `s.per_life.stroke_counter` | `u8` | per-life block |
+| StrokeCounter | 6BC8 | F | `s.per_life.glider_run_up` | `u8` | per-life block |
 | EnergyPieces | 6BC9 | F | `s.per_life.energy_pieces` | `u8` | per-life block |
-| LastLandY | 6BCA | F | `s.per_life.last_land_y` | `u16` | per-life block |
+| LastLandY | 6BCA | F | `s.per_life.last_land_y` | `i16` | per-life block |
 | SpawnSideToggle | 6BCC | F | `s.per_life.spawn_side_toggle` | `u8` | per-life block |
 | AttackRecoveryTimer | 6BCD | F | `s.per_life.attack_recovery_timer` | `u8` | per-life block |
 | ChargeLevel | 6BCE | F | `s.per_life.charge_level` | `u8` | per-life block |
@@ -359,12 +359,12 @@ Conventions:
 | StateFrameCounter | 6BEB | F | `s.per_life.state_frame_counter` | `u16` | per-life block |
 | HScrollDir | 6BED | F | `s.per_life.h_scroll_dir` | `u8` | per-life block |
 | VScrollActive | 6BEE | F | `s.per_life.v_scroll_active` | `u8` | per-life block |
-| VScrollTargetRow | 6BF1 | F | `s.per_life.v_scroll_target_row` | `u16` | per-life block |
+| VScrollTargetRow | 6BF1 | F | `s.per_life.v_scroll_target_row` | `i16` | per-life block |
 | AirborneFlag | 6BF3 | F | `s.per_life.airborne_flag` | `u8` | per-life block |
 | SnowWind | 6BF6 | F | `s.per_life.snow_wind` | `u16` | per-life block |
-| ShakeRows | 6BF8 | F | `s.per_life.shake_rows` | `u16` | per-life block; byte reads = low byte |
-| PlatformDeltaX | 6BFA | F | `s.per_life.platform_delta_x` | `u16` | per-life block |
-| PlatformDeltaY | 6BFC | F | `s.per_life.platform_delta_y` | `u16` | per-life block |
+| ShakeRows | 6BF8 | F | `s.per_life.shake_rows` | `i16` | per-life block; byte reads = low byte |
+| PlatformDeltaX | 6BFA | F | `s.per_life.platform_delta_x` | `i16` | per-life block |
+| PlatformDeltaY | 6BFC | F | `s.per_life.platform_delta_y` | `i16` | per-life block |
 | PlayerOnPlatform | 6BFE | F | `s.per_life.player_on_platform` | `u8` | per-life block |
 | BonusCompleteFlag | 6BFF | F | `s.per_life.bonus_complete_flag` | `u8` | per-life block |
 | BonusFlashTimer | 6C00 | F | `s.per_life.bonus_flash_timer` | `u8` | per-life block |
@@ -373,8 +373,8 @@ Conventions:
 | PaletteFadeStep | 6C03 | F | `s.per_life.palette_fade_step` | `u8` | per-life block |
 | LightsOffFlag | 6C04 | F | `s.per_life.lights_off_flag` | `u8` | per-life block |
 | BossCounter | 6C05 | F | `s.per_life.boss_counter` | `u8` | per-life block |
-| BossVelX | 6C06 | F | `s.per_life.boss_vel_x` | `u16` | per-life block |
-| BossVelY | 6C08 | F | `s.per_life.boss_vel_y` | `u16` | per-life block |
+| BossVelX | 6C06 | F | `s.per_life.boss_vel_x` | `i16` | per-life block |
+| BossVelY | 6C08 | F | `s.per_life.boss_vel_y` | `i16` | per-life block |
 | BossAnimLatch | 6C0A | F | `s.per_life.boss_anim_latch` | `BossAnimRef` | per-life block; 0000h -> kNoBossAnim |
 | ExtraLifeBlocks | 6C0C | G | `s.game.extra_life_blocks` | `u16` |  |
 | ScoreLow | 6C0E | G | `s.game.score_low` | `u16` |  |
@@ -411,7 +411,7 @@ Conventions:
 | WeaponFlags | 7B08 | C | table -> see TABLE_MAP |  | emitted: kWeapons |
 | PlayerWeaponType | 7B18 | G | `s.game.player_weapon_type` | `u8` | image 3, new game 0 |
 | PlayerAttackPower | 7B19 | G | `s.game.player_attack_power` | `u8` | image 0, new game 14h |
-| AltMomentumStep | 7B1A | S (never reset) | `s.session.alt_momentum_step` | `u8` | image 3 |
+| AltMomentumStep | 7B1A | S (never reset) | `s.session.glider_pitch` | `u8` | image 3 |
 | AltPitchFrames | 7B1B | C | table -> see TABLE_MAP |  | emitted: kAltPitchFrames |
 | InputAnimTable | 7B7F | C | table -> see TABLE_MAP |  | emitted: kInputAnimTable |
 | AnimSeqPtrTable | 7CDF | C | table -> see TABLE_MAP |  | emitted: kAnimSeqPtrTable |
@@ -421,7 +421,7 @@ Conventions:
 | GroundTileHandlers | 7D9B | C | table -> see TABLE_MAP |  | emitted: kGroundTileHandlers |
 | CeilingTileHandlers | 7DA9 | C | table -> see TABLE_MAP |  | emitted: kCeilingTileHandlers |
 | L5Projectile | 7DAF | F | `s.life.l5_projectiles` | `L5Projectile[5]` | FFh fill on reset |
-| DebrisRecord | 7DE6 | F | `s.life.chain_dots` | `ChainDot[20]` | FFh fill on reset; overflow: Aliasing |
+| DebrisRecord | 7DE6 | F | `s.life.rope_dots` | `RopeDot[20]` | FFh fill on reset; overflow: Aliasing |
 | SideTileClassTable | 7E5E | L | `s.level.tables.side_tile_class_table` | `u8[256]` | L |
 | GroundTypeTable | 7F5E | L | `s.level.tables.ground_type_table` | `u8[256]` | L |
 | TileFlagsTable | 805E | L | `s.level.tables.tile_flags_table` | `u8[256]` | L |
@@ -434,13 +434,13 @@ Conventions:
 | SpriteBankA | 8C89 | F | `s.live.sprite_banks.sprite_bank_a` | `u16` | image 0035h |
 | SpriteBankB | 8C8B | F | `s.live.sprite_banks.sprite_bank_b` | `u16` | image 0138h |
 | TileSolidProps | 8E1D | L (template copy) | `s.live.tile_solid_props` | `u8[256]` | s8 per tile |
-| BossMinX | 91F7 | F (template) | `s.live.boss.boss_min_x` | `u16` | F (template) |
-| BossMaxX | 91F9 | F (template) | `s.live.boss.boss_max_x` | `u16` | F (template) |
+| BossMinX | 91F7 | F (template) | `s.live.boss.boss_min_x` | `i16` | F (template) |
+| BossMaxX | 91F9 | F (template) | `s.live.boss.boss_max_x` | `i16` | F (template) |
 | BossLevelFactor | 91FB | F (template) | `s.live.boss.boss_level_factor` | `u8` | F (template) |
-| BossEnergy | 91FC | F (template) | `s.live.boss.boss_energy` | `u16` | F (template) |
+| BossEnergy | 91FC | F (template) | `s.live.boss.boss_energy` | `i16` | F (template) |
 | BossState | 91FE | F (template) | `s.live.boss.boss_state` | `u8` | F (template) |
-| BossX | 91FF | F (template) | `s.live.boss.boss_x` | `u16` | F (template) |
-| BossY | 9201 | F (template) | `s.live.boss.boss_y` | `u16` | F (template) |
+| BossX | 91FF | F (template) | `s.live.boss.boss_x` | `i16` | F (template) |
+| BossY | 9201 | F (template) | `s.live.boss.boss_y` | `i16` | F (template) |
 | LevelTemplate | 9203 | - | `s.level.block_template` | `assets::LevelBlock` | copy of 815Eh..9202h |
 | CellChangeMarks | A2A8 | T (respawn scratch) | `s.scratch.cell_change_marks / s.respawn.cell_live` | `u8[80]` | two uses, two fields (Aliasing) |
 | WanderDistSqLow | A30E | T | not state |  | UpdateWanderingChild local (written before read) |
@@ -449,9 +449,9 @@ Conventions:
 | Level5HitRecoil | A324 | L5 | `s.level5.level5_hit_recoil` | `u8` | L5 |
 | Level5HitsLeft | A325 | L5 | `s.level5.level5_hits_left` | `u8` | L5 |
 | Level5Phase | A326 | L5 | `s.level5.level5_phase` | `u16` | L5 |
-| Level5PartCFrame | A328 | L5 | `s.level5.level5_part_c_frame` | `u8` | L5 |
-| Level5PartBPose | A329 | L5 | `s.level5.level5_part_b_pose` | `u8` | L5 |
-| Level5PartAPose | A32A | L5 | `s.level5.level5_part_a_pose` | `u8` | L5 |
+| Level5PartCFrame | A328 | L5 | `s.level5.level5_foliage_frame` | `u8` | L5 |
+| Level5PartBPose | A329 | L5 | `s.level5.level5_branch_b_pose` | `u8` | L5 |
+| Level5PartAPose | A32A | L5 | `s.level5.level5_branch_a_pose` | `u8` | L5 |
 | Level5StepTimer | A32B | L5 | `s.level5.level5_step_timer` | `u8` | L5 |
 | Level5StepsLeft | A32C | L5 | `s.level5.level5_steps_left` | `u8` | L5 |
 | LastSpawnedChild | A32E | T | `s.scratch.last_spawned_child` | `u8` | child index; see Pointer-valued fields |
@@ -459,11 +459,11 @@ Conventions:
 | LandingDepth | A331 | T | `s.scratch.landing_depth` | `u8` |  |
 | BiosSeed | A333 | S | `cfg.password_seed` | `u16` | GameConfig, reference 0020h (unresolved.md M1) |
 | BiosSeedReady | A335 | S | not state |  | cache flag of the BIOS hash; the seed is the GameConfig constant |
-| EffectOriginX | A336 | T | `s.scratch.effect_origin_x` | `u16` |  |
-| EffectOriginY | A338 | T | `s.scratch.effect_origin_y` | `u16` |  |
+| EffectOriginX | A336 | T | `s.scratch.effect_origin_x` | `i16` |  |
+| EffectOriginY | A338 | T | `s.scratch.effect_origin_y` | `i16` |  |
 | EffectFrame | A33A | T | `s.scratch.effect_frame` | `u16` |  |
 | LastEffectTick | A33C | S (never reset) | `s.session.last_effect_tick` | `u16` | never reset |
-| LastDebrisSlot | A33E | T | `s.scratch.last_debris_slot` | `u8` | popup index; see Pointer-valued fields |
+| LastDebrisSlot | A33E | T | `s.scratch.last_popup_slot` | `u8` | popup index; see Pointer-valued fields |
 | ScriptFrameFlags | A340 | F* | `s.scratch.script_frame_flags` | `u8` | F* |
 | PlayerBoxSpawnIndex | A341 | L | `s.level.player_box_spawn_index` | `u8` | entry 0..7 (= byte offset / 2) |
 | PlayerBoxSpawnOffsets | A343 | C | table -> see TABLE_MAP |  | emitted: kPlayerBoxSpawnOffsets |
@@ -478,29 +478,29 @@ Conventions:
 | BossHitTick | A3FD | L* | `s.boss.boss_hit_tick` | `u16` | L* |
 | BossAnimCursor | A3FF | L* | `s.boss.boss_anim_cursor` | `BossAnimRef` | image A427h = kBossAnimDormant |
 | BossAnimPtr | A401 | L* | `s.boss.boss_anim_ptr` | `BossAnimRef` | image 0000h = kNoBossAnim |
-| BossPart0X | A403 | L* | `s.boss.boss_pose[0].x` | `u16` | L* |
-| BossPart0Y | A405 | L* | `s.boss.boss_pose[0].y` | `u16` |  |
+| BossPart0X | A403 | L* | `s.boss.boss_pose[0].x` | `i16` | L* |
+| BossPart0Y | A405 | L* | `s.boss.boss_pose[0].y` | `i16` |  |
 | BossPart0Frame | A407 | L* | `s.boss.boss_pose[0].frame` | `u16` |  |
 | BossPart0FrameHi | A408 | L* | `s.boss.boss_pose[0].frame_high()` | `u8` |  |
-| BossPart1X | A409 | L* | `s.boss.boss_pose[1].x` | `u16` | L* |
-| BossPart1Y | A40B | L* | `s.boss.boss_pose[1].y` | `u16` |  |
+| BossPart1X | A409 | L* | `s.boss.boss_pose[1].x` | `i16` | L* |
+| BossPart1Y | A40B | L* | `s.boss.boss_pose[1].y` | `i16` |  |
 | BossPart1Frame | A40D | L* | `s.boss.boss_pose[1].frame` | `u16` |  |
 | BossPart1FrameHi | A40E | L* | `s.boss.boss_pose[1].frame_high()` | `u8` |  |
-| BossPart2X | A40F | L* | `s.boss.boss_pose[2].x` | `u16` | L* |
-| BossPart2Y | A411 | L* | `s.boss.boss_pose[2].y` | `u16` |  |
+| BossPart2X | A40F | L* | `s.boss.boss_pose[2].x` | `i16` | L* |
+| BossPart2Y | A411 | L* | `s.boss.boss_pose[2].y` | `i16` |  |
 | BossPart2Frame | A413 | L* | `s.boss.boss_pose[2].frame` | `u16` |  |
 | BossPart2FrameHi | A414 | L* | `s.boss.boss_pose[2].frame_high()` | `u8` |  |
-| BossPart3X | A415 | L* | `s.boss.boss_pose[3].x` | `u16` | L* |
-| BossPart3Y | A417 | L* | `s.boss.boss_pose[3].y` | `u16` |  |
+| BossPart3X | A415 | L* | `s.boss.boss_pose[3].x` | `i16` | L* |
+| BossPart3Y | A417 | L* | `s.boss.boss_pose[3].y` | `i16` |  |
 | BossPart3Frame | A419 | L* | `s.boss.boss_pose[3].frame` | `u16` |  |
 | BossPart3FrameHi | A41A | L* | `s.boss.boss_pose[3].frame_high()` | `u8` |  |
-| BossPart4X | A41B | L* | `s.boss.boss_pose[4].x` | `u16` | L* |
-| BossPart4Y | A41D | L* | `s.boss.boss_pose[4].y` | `u16` |  |
+| BossPart4X | A41B | L* | `s.boss.boss_pose[4].x` | `i16` | L* |
+| BossPart4Y | A41D | L* | `s.boss.boss_pose[4].y` | `i16` |  |
 | BossPart4Frame | A41F | L* | `s.boss.boss_pose[4].frame` | `u16` |  |
 | BossPart4FrameHi | A420 | L* | `s.boss.boss_pose[4].frame_high()` | `u8` |  |
-| BossStrikePartSlot | A421 | L* | `s.boss.boss_strike_part_slot` | `u8` | render slot number; see Pointer-valued fields |
-| BossGuardPartSlot | A423 | L* | `s.boss.boss_guard_part_slot` | `u8` | render slot number; see Pointer-valued fields |
-| BossWeakPartSlot | A425 | L* | `s.boss.boss_weak_part_slot` | `u8` | render slot number; see Pointer-valued fields |
+| BossStrikePartSlot | A421 | L* | `s.boss.boss_strike_arm_slot` | `u8` | render slot number; see Pointer-valued fields |
+| BossGuardPartSlot | A423 | L* | `s.boss.boss_guard_arm_slot` | `u8` | render slot number; see Pointer-valued fields |
+| BossWeakPartSlot | A425 | L* | `s.boss.boss_head_slot` | `u8` | render slot number; see Pointer-valued fields |
 | BossAnimScripts | A427 | - | table -> see TABLE_MAP |  | emitted: kBossAnimScripts |
 | Level5PartAPoses | A485 | - | table -> see TABLE_MAP |  | emitted: kLevel5PartAPoses |
 | Level5PartBPoses | A4B5 | - | table -> see TABLE_MAP |  | emitted: kLevel5PartBPoses |
@@ -594,7 +594,7 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 | Offset | Group (slots) | Field |
 |---|---|---|
 | +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame`, `flags()`, `blink` |
-| +6 / +7 / +8 / +9 / +0Bh / +0Ch / +0Eh / +0Fh / +10h | player (1) | `PlayerSlot::vel_x` / `vel_x_high()` / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` / `vel_y_high()` / `sub_anim_key` |
+| +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
 | +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `ChildSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
 | +6 RS_PVELX, +9 RS_PLINK, +0Ch RS_LIFE, +0Eh RS_PVELY | particles (23..54), draw list (55..74) | `PoolSlot::vel_x`, `link`, `life`, `vel_y` |
@@ -621,7 +621,7 @@ PROX (0Ah) `ProximityTrigger{map_offset +0, cols +2, rows +3, state +4, bank_cur
 (+9 unread); CELL (5) `CellChange{camouflage_tile +0, saved_tile +1, timer_flags +2, cell +3}`;
 SRC (7) `EffectSource{x +0, y +2, frame +4, sway +6}`.
 
-Runtime records: DEBRIS (6) `ChainDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
+Runtime records: DEBRIS (6) `RopeDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
 distance +5 DEBRIS_PHASE}`; L5P (0Bh) `L5Projectile{x +0, y +2, frame +4, vel_y +6, drift +8,
 drift_step +0Ah}`; BP (6) `BossPose{x +0 BP_X, y +2 BP_Y, frame +4 BP_FRAME}`; fly (8)
 `Fly{x +0, y +2, vel_x +4, vel_y +5, timer +6, flee +7}`; input log entry (2)
@@ -650,8 +650,8 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
 | `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh; read only after a spawn wrote it); written before SpawnChildOnPlayerBox's ground search, which may still fail |
-| `scratch.last_debris_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastDebrisUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
-| `boss.boss_strike_part_slot`, `boss_guard_part_slot`, `boss_weak_part_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
+| `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
+| `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
 | `input_log.input_log_cursor` | `u16` | byte offset into the log | kept as the byte offset (entry = cursor / 2) | the 7FCh bound compares the byte offset |
 | `ProximityTrigger::bank_cursor` | `u16` | pristine-bank byte offset | kept | FFFFh at run time (template quirk) |
@@ -713,7 +713,7 @@ expression and the effective behaviour:
 - **AllocChildRecord** returns 50A8h (slot 23) with CF on failure; callers return on CF, so it
   is never stored.
 - **Stale fields on allocation** are kept: child and popup blink are not reset by allocation,
-  `last_debris_slot` keeps the previous popup when the pool is full.
+  `last_popup_slot` keeps the previous popup when the pool is full.
 
 ## Open questions
 

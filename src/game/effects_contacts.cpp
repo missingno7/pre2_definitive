@@ -43,7 +43,7 @@ void rebound(Sim& g, i16 speed_y) {
     s.slots.player.y -= s.scratch.landing_depth;
 }
 
-// The player is hurt by creature c: recoil, and the vehicle or one heart is lost; below no
+// The player is hurt by creature c: recoil, and the glider or one heart is lost; below no
 // hearts the player dies.
 void hurt_by_creature(Sim& g, unsigned c) {
     GameState& s = g.st;
@@ -55,9 +55,9 @@ void hurt_by_creature(Sim& g, unsigned c) {
     player.vel_y = kHurtRecoilSpeed;
     player.vel_x = -4 * player.vel_x;   // thrown back, faster
     s.per_life.player_air_flags = 0;
-    const u8 had_vehicle = s.per_life.player_alt_mode_flag;
-    s.per_life.player_alt_mode_flag = 0;
-    if (had_vehicle != 0) return;
+    const u8 had_glider = s.per_life.has_glider;
+    s.per_life.has_glider = 0;
+    if (had_glider != 0) return;
     --s.life.energy;
     if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
 }
@@ -85,19 +85,19 @@ bool creature_contact(Sim& g, unsigned c) {
         if (bounces != kMaxBounces) {
             creature.hit_counter += 4;
             const unsigned counted = bounces + 1u;
-            if (counted % 2 == 0) spawn_debris_element(g, tables::kStompPopupFrames[counted / 2], kSlotPlayer);
+            if (counted % 2 == 0) spawn_score_popup(g, tables::kStompPopupFrames[counted / 2], kSlotPlayer);
         }
         rebound(g, s.input.input_up != 0 ? kHighBounceSpeed : kBounceSpeed);
         return true;
     }
-    // Flying (a vehicle in flight, or a glide): a gentle landing only rebounds, a fast one stomps.
+    // Flying (the glider in the air): a gentle landing only rebounds, a fast one stomps.
     const i16 fall_speed = player.vel_y;
     if (fall_speed <= kGentleLandingSpeed) {
         rebound(g, kStompReboundSpeed);
         return true;
     }
     const u8 stomps = creature.hit_counter & 3;
-    spawn_debris_element(g, kFirstStompPopupFrame + 2 * stomps, kSlotPlayer);
+    spawn_score_popup(g, kFirstStompPopupFrame + 2 * stomps, kSlotPlayer);
     creature.set_flags(creature.flags() | kFlagsFlash);
     if (stomps != kStompsToKill) {
         ++creature.hit_counter;
@@ -128,22 +128,23 @@ inline constexpr u16 kOpenExit = 0xE2;
 inline constexpr u16 kWarp = 0x102;
 inline constexpr u16 kCheckpoint = 0xE4;
 inline constexpr u16 kExtraLife = 0xAE;
-inline constexpr u16 kWeapon0 = 0x0D, kWeapon1 = 0xB6, kWeapon2 = 0x2C, kWeapon3 = 0xE0;
+inline constexpr u16 kClub = 0x0D, kHammer = 0xB6, kAxe = 0x2C, kDoubleAxe = 0xE0;   // weapons 0..3
 inline constexpr u16 kLastFood = 0x14;           // 00h..14h: food, a piece of energy each
 inline constexpr u16 kFirstBonusLetter = 0x27;   // 27h..2Bh: B, O, N, U, S (15h..26h: nothing)
 inline constexpr u16 kLastBonusLetterRange = 0x2C;
-inline constexpr u16 kFirstSpecialItem = 0x2D;   // 2Dh..32h: SpecialItemMask bits 0..5
+// 2Dh..32h: the special items pot, lighter, stove, fork, knife, spoon (SpecialItemMask bits 0..5).
+inline constexpr u16 kFirstSpecialItem = 0x2D;
 inline constexpr u16 kLastSpecialItem = 0x32;
-inline constexpr unsigned kKeyBit = 1;           // 2Eh: the key, opens the exits
+inline constexpr unsigned kLighterBit = 1;       // 2Eh: the lighter, opens the exits
 inline constexpr u16 kLastBigBonus = 0x40;       // 33h..40h
-inline constexpr u16 kLastVehicle = 0x4A;        // 41h..4Ah
+inline constexpr u16 kLastGlider = 0x4A;         // 41h..4Ah: the hang glider
 inline constexpr u16 kLastTallyItem = 0xA6;      // 4Bh..A6h
-inline constexpr u16 kEnergyScatter = 0xA7, kEnergyScatter2 = 0xA8;
-inline constexpr u16 kSmartBomb = 0xA9;
-inline constexpr u16 kTransmute = 0xAA;
+inline constexpr u16 kSkull = 0xA7, kSkull2 = 0xA8;   // the poison skull (two sprites)
+inline constexpr u16 kGrenade = 0xA9;
+inline constexpr u16 kBomb = 0xAA;
 inline constexpr u16 kEnergy = 0xAD;
-inline constexpr u16 kLightsOn = 0xB4;
-inline constexpr u16 kLightsOff = 0xB5;
+inline constexpr u16 kLightSwitchOn = 0xB4;
+inline constexpr u16 kLightSwitchOff = 0xB5;
 inline constexpr u16 kFirstTallyIndexType = 0x39;   // ItemTallyCounts index = type - 39h
 }  // namespace pickup
 
@@ -152,8 +153,10 @@ inline constexpr u16 kFirstTallyIndexType = 0x39;   // ItemTallyCounts index = t
 inline constexpr u16 kRockFrame = 0x1CA, kChandelierFrame = 0x1CB;
 inline constexpr u16 kDormantExitFrame = 0x116, kOpenExitFrame = 0x117;
 inline constexpr u16 kUsedCheckpointFrame = 0x118, kCheckpointFrame = 0x119;
-inline constexpr u16 kFoodPopupFrame = 0xE2, kScatterPopupFrame = 0xE4, kSmartBombPopupFrame = 0xE6,
-                     kTransmutePopupFrame = 0xE7;
+// Popups: a heart (six pieces of food made one), and the words YUCK!! (skull), SUPER! (grenade)
+// and YEAH! (bomb).
+inline constexpr u16 kHeartPopupFrame = 0xE2, kYuckPopupFrame = 0xE4, kSuperPopupFrame = 0xE6,
+                     kYeahPopupFrame = 0xE7;
 inline constexpr i16 kExitMinPlayerY = 32;   // an exit in the top two tile rows does not work
 inline constexpr i16 kFallingBonusSpeed = 128;   // a big bonus falling this fast bounces off the player
 inline constexpr i16 kBonusBounceSpeedX = 32;
@@ -180,13 +183,13 @@ struct PickupContact {
         return Pass::Next;
     }
 
-    // A popup over the record (which also retires its pickup: spawn_debris_element).
+    // A popup over the record (which also retires its pickup: spawn_score_popup).
     Pass popup_and_next(u16 frame) {
-        spawn_debris_element(g, frame, slot);
+        spawn_score_popup(g, frame, slot);
         return Pass::Next;
     }
 
-    // Every live creature that was drawn and can be hit (the smart bomb and transmute targets).
+    // Every live creature that was drawn and can be hit (the grenade and bomb targets).
     template <class F>
     void each_target_creature(F&& f) {
         // c/effects.c (A9h / AAh): the creature pool's current capacity.
@@ -270,7 +273,7 @@ struct PickupContact {
         if (s.life.energy == kFullEnergy) return Pass::Next;
         ++s.life.energy;
         s.per_life.energy_pieces = 0;
-        return popup_and_next(kFoodPopupFrame);
+        return popup_and_next(kHeartPopupFrame);
     }
 
     // A big bonus: taken into the tally, but one still falling fast bounces off the player and
@@ -291,8 +294,8 @@ struct PickupContact {
         return Pass::Next;
     }
 
-    // The energy-scatter pickup: hurts and throws all the energy away as bones.
-    Pass energy_scatter() {
+    // The poison skull: hurts and throws all the energy away as bones.
+    Pass skull() {
         GameState& s = g.st;
         sound(sfx::kHurt);
         s.slots.player.blink = kHurtBlink;
@@ -301,7 +304,7 @@ struct PickupContact {
         scatter_player_energy(g);
         s.per_life.shake_magnitude = kShakeSmall;
         retire_pickup();
-        return popup_and_next(kScatterPopupFrame);
+        return popup_and_next(kYuckPopupFrame);
     }
 
     Pass act(u16 frame_number) {
@@ -324,12 +327,12 @@ struct PickupContact {
         if (type == pickup::kExtraLife) {
             sound(sfx::kBonus);
             increment_player_lives(g);
-            spawn_debris_element(g, kExtraLifePopupFrame, kSlotPlayer);
+            spawn_score_popup(g, kExtraLifePopupFrame, kSlotPlayer);
             return retire_and_next();
         }
-        if (type == pickup::kWeapon0 || type == pickup::kWeapon1 || type == pickup::kWeapon2 || type == pickup::kWeapon3) {
+        if (type == pickup::kClub || type == pickup::kHammer || type == pickup::kAxe || type == pickup::kDoubleAxe) {
             sound(sfx::kPickup);
-            s.game.player_weapon_type = type == pickup::kWeapon0 ? 0 : type == pickup::kWeapon1 ? 1 : type == pickup::kWeapon2 ? 2 : 3;
+            s.game.player_weapon_type = type == pickup::kClub ? 0 : type == pickup::kHammer ? 1 : type == pickup::kAxe ? 2 : 3;
             return retire_and_next();
         }
         if (type <= pickup::kLastFood) return food();
@@ -345,17 +348,17 @@ struct PickupContact {
             sound(sfx::kPickup);
             const unsigned bit = type - pickup::kFirstSpecialItem;
             s.game.special_item_mask |= 1u << bit;
-            if (bit == pickup::kKeyBit) {
+            if (bit == pickup::kLighterBit) {
                 for (assets::EffectSource& src : s.live.effect_sources)
                     if (src.frame == kDormantExitFrame) src.frame = kOpenExitFrame;
             }
             return retire_and_next();
         }
         if (type <= pickup::kLastBigBonus) return big_bonus(type);
-        if (type <= pickup::kLastVehicle) {
+        if (type <= pickup::kLastGlider) {
             sound(sfx::kPickup);
-            if (s.per_life.player_alt_mode_flag != 0) return Pass::Next;   // kept while in a vehicle
-            s.per_life.player_alt_mode_flag = 1;
+            if (s.per_life.has_glider != 0) return Pass::Next;   // already gliding: it stays
+            s.per_life.has_glider = 1;
             s.slots.player.current_anim_id = kAnimRestart;
             return retire_and_next();
         }
@@ -370,16 +373,16 @@ struct PickupContact {
             sound(sfx::kBonus);
             return retire_and_next();
         }
-        if (type == pickup::kEnergyScatter || type == pickup::kEnergyScatter2) return energy_scatter();
-        if (type == pickup::kSmartBomb) {
-            // Every target creature dies; the killer is this record (frame FFFFh: it "faces left").
+        if (type == pickup::kSkull || type == pickup::kSkull2) return skull();
+        if (type == pickup::kGrenade) {
+            // Every target creature dies; the killer is this record (frame 0xFFFF: it "faces left").
             sound(sfx::kBomb);
             each_target_creature([&](unsigned c, ChildSlot&) { kill_creature(g, c, slot); });
             s.per_life.shake_magnitude = kShakeBomb;
             retire_pickup();
-            return popup_and_next(kSmartBombPopupFrame);
+            return popup_and_next(kSuperPopupFrame);
         }
-        if (type == pickup::kTransmute) {
+        if (type == pickup::kBomb) {
             // Every target creature vanishes into four random pickups.
             sound(sfx::kBomb);
             each_target_creature([&](unsigned c, ChildSlot& creature) {
@@ -387,12 +390,12 @@ struct PickupContact {
                 s.scratch.effect_origin_y = creature.y;
                 creature.state = kChildDying;
                 free_render_slot(g, child_render_slot(c));
-                spawn_four_debris_particles(g);
+                spawn_four_pickups(g);
             });
             retire_pickup();
-            return popup_and_next(kTransmutePopupFrame);
+            return popup_and_next(kYeahPopupFrame);
         }
-        if (type == pickup::kLightsOff) {
+        if (type == pickup::kLightSwitchOff) {
             if (s.per_life.lights_off_flag != 1) {
                 sound(sfx::kHurt);
                 s.per_life.fade_in_active = 0;
@@ -402,7 +405,7 @@ struct PickupContact {
             }
             return retire_and_next();
         }
-        if (type == pickup::kLightsOn) {
+        if (type == pickup::kLightSwitchOn) {
             if (s.per_life.lights_off_flag != 0) {
                 s.per_life.fade_out_active = 0;
                 s.per_life.fade_in_active = 1;

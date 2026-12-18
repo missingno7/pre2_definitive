@@ -37,7 +37,7 @@ enum class FlowEventKind : u8 {
     SequenceBegin,   // a sequence is about to run (a level-end or death path, a cave, the game over screen)
     NestedFrameEnd,  // after a sprite pass inside a sequence
     LevelStart,      // a level is about to be loaded
-    LevelEnd,        // the frame ends with a restart of the level loop (ax = the restart value)
+    LevelEnd,        // the frame ends with a restart of the level loop (with restart_value)
     Respawn,         // a sequence ran and play goes on (checkpoint respawn)
     FrontEndEntry,   // the front end is entered
     FrontEndExit,    // the front end returned (also after the direct start's stand-in for it)
@@ -54,7 +54,7 @@ struct FlowEvent {
     FlowEventKind kind = FlowEventKind::TickBegin;
     SequenceKind sequence = SequenceKind::None;
     LevelPath path = LevelPath::None;
-    u16 ax = 0;      // LevelEnd: the restart value (0 the next level, 1 the front end)
+    u16 restart_value = 0;   // LevelEnd: 0 the next level, 1 the front end
 };
 
 // The observer the runtime passes down. Plain function pointer and context: the machines hold
@@ -115,12 +115,12 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks);   // Done: g.st.flow.frame
 
 // The level-end and death paths (original: UpdateLevelState). begin returns false when no path
 // runs (the frame continues at once). After Done: g.st.flow.frame_restart says whether the level
-// loop restarts, g.st.flow.restart_ax with which value.
+// loop restarts, g.st.flow.restart_value with which value.
 bool begin_level_state(Sim& g, const FlowHooks& hooks);
 Pace step_level_state(Sim& g, const FlowHooks& hooks);
 
 void begin_level_exit(Sim& g);
-Pace step_level_exit(Sim& g, const FlowHooks& hooks);   // Done: frame_restart / restart_ax set
+Pace step_level_exit(Sim& g, const FlowHooks& hooks);   // Done: frame_restart / restart_value set
 
 void begin_death_bounce(Sim& g);
 Pace step_death_bounce(Sim& g, const FlowHooks& hooks);

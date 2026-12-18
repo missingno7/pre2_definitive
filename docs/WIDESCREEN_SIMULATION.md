@@ -153,7 +153,7 @@ allocation fails like the original's full pool, with none of the original's over
 | burst particles | 32 | 64 | 256 | 232..455 |
 | source projections (effect draw list) | 20 | 70 | 70 | 456..505 |
 | debris sprites (pop-ups) | 16 | 32 | 128 | 506..617 |
-| point effects (chain dots) | 20 | 40 | 256 | (points, no slot) |
+| point effects (rope dots) | 20 | 40 | 256 | (points, no slot) |
 | terrain projections | 7 | 16 | 16 | 618..626 |
 
 - The original records keep their slots and order. The extension records follow them in role

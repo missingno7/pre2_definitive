@@ -115,8 +115,8 @@ void set_fade_transition(Sim& g, TransitionPhase phase, u16 step) {
 //
 // Original: fade_in_passes. Passes over the first FadeEntryCount entries: each component below
 // its target moves up by 2 (never clamped: assets.md 6.3); the fade ends after a pass that moved
-// nothing. Besides the palette, the fade leaves the green and blue it last read behind (the
-// original's BX), and the PRESENT title's morph starts its retrace counter from that green.
+// nothing. Besides the palette, the fade leaves the green and blue it last read behind, and the
+// PRESENT title's morph starts its retrace counter from that green.
 
 enum FadePhase : u8 { kFadeIdle = 0, kFadeRunning = 1 };
 
@@ -124,9 +124,9 @@ void begin_fade_in_passes(Sim& g, const std::array<assets::Rgb6, 256>& target) {
     FadeInMachine& m = g.st.frontend.fade_in;
     m.phase = kFadeRunning;
     m.target = target;
-    m.bl = 0;   // the green and blue last read: none yet
-    m.bh = 0;
-    m.bp = 0;   // components moved in this pass
+    m.last_green = 0;   // none read yet
+    m.last_blue = 0;
+    m.moved_in_pass = 0;
     m.waited = false;
     m.pass = 0;
     g.st.frontend.fade_entry_index = 0;
@@ -155,27 +155,27 @@ Pace step_fade_in_passes(Sim& g) {
         }
         const unsigned entry = f.fade_entry_index;
         assets::Rgb6& colour = g.st.video.dac[entry];
-        m.bl = colour.g;   // as read, before the step
-        m.bh = colour.b;
+        m.last_green = colour.g;   // as read, before the step
+        m.last_blue = colour.b;
         const assets::Rgb6 target = m.target[entry];
         for (unsigned c = 0; c < 3; ++c) {
             u8& v = component(colour, c);
             if (component(target, c) > v && v <= kFadeInLimit) {
                 v += kFadeInStep;
-                ++m.bp;
+                ++m.moved_in_pass;
             }
         }
         ++f.fade_entry_index;
         if (f.fade_entry_index < f.fade_entry_count) continue;
         // The end of a pass.
         ++m.pass;
-        if (m.bp == 0) {
+        if (m.moved_in_pass == 0) {
             m.phase = kFadeIdle;
             f.transition_kind = 0;
             publish_palette(g);
             return Pace::Done;
         }
-        m.bp = 0;
+        m.moved_in_pass = 0;
         f.fade_entry_index = 0;
         set_fade_transition(g, TransitionPhase::Opening, m.pass);
     }
@@ -222,13 +222,13 @@ std::shared_ptr<const PaletteAhead> fade_ahead(const Sim& g) {
         // The morph: 768 components, a write counter that continues across passes; a pass that
         // snapped nothing ends it.
         const PresentMachine& m = f.present;
-        const unsigned writes_to_publication = m.bl + 1u >= kMorphWritesPerRetrace ? 1u : kMorphWritesPerRetrace - m.bl;
+        const unsigned writes_to_publication = m.writes_since_retrace + 1u >= kMorphWritesPerRetrace ? 1u : kMorphWritesPerRetrace - m.writes_since_retrace;
         const auto step = [&](unsigned k, u8& out) {
             const tables::Rgb6 te = tables::kPresentMorphPalette[k / 3];
             out = component(dac[k / 3], k % 3);
             return step_morph_component(k % 3 == 0 ? te.r : k % 3 == 1 ? te.g : te.b, out);
         };
-        bool pass_snaps = m.bp != 0;
+        bool pass_snaps = m.snapped_in_pass != 0;
         for (unsigned k = m.k; k < kMorphComponents && !pass_snaps; ++k) {
             u8 o;
             pass_snaps = step(k, o);
@@ -358,7 +358,7 @@ void begin_show_mode13_picture_fade_in(Sim& g, u8 entry_count, ScreenPicture pic
     f.fade_entry_count = entry_count;
     bios_mode_set(g, VideoMode::Colours256);
     f.mode13.picture = picture;
-    f.mode13.bx = 0;
+    f.mode13.fade_last_green = 0;
     f.mode13.phase = kPictureModeSet;
 }
 
@@ -390,7 +390,7 @@ Pace step_show_mode13_picture_fade_in(Sim& g) {
         const Pace p = step_fade_in_passes(g);
         if (p != Pace::Done) return p;
         const FadeInMachine& fade = f.fade_in;
-        m.bx = static_cast<u16>(fade.bl | (fade.bh << 8));   // the green and blue the fade last read
+        m.fade_last_green = fade.last_green;
         m.phase = kPictureIdle;
         return Pace::Done;
     }
@@ -398,7 +398,7 @@ Pace step_show_mode13_picture_fade_in(Sim& g) {
     }
 }
 
-u8 mode13_picture_last_green(const Sim& g) { return static_cast<u8>(g.st.frontend.mode13.bx); }
+u8 mode13_picture_last_green(const Sim& g) { return g.st.frontend.mode13.fade_last_green; }
 
 // ---- the MENU2 picture ---------------------------------------------------------------------------
 
@@ -454,7 +454,7 @@ void begin_fade_out_palette_to_black(Sim& g) {
     m.phase = screens_detail::kFadeIdle;
     if (!g.cfg.fades) return;
     m.phase = screens_detail::kFadeRunning;
-    m.bp = 0;
+    m.lit_in_pass = 0;
     m.waited = false;
     m.pass = 0;
     f.fade_entry_index = 0;
@@ -480,18 +480,18 @@ Pace step_fade_out_palette_to_black(Sim& g) {
             v = v > kFadeOutStep ? static_cast<u8>(v - kFadeOutStep) : u8{0};
             // quirk: the test for "still lit" also takes the red as read before the step, so a
             // pass that takes the last red to 0 is followed by one more pass.
-            m.bp = static_cast<u16>(m.bp | (red << 8) | v);
+            m.lit_in_pass = static_cast<u16>(m.lit_in_pass | (red << 8) | v);
         }
         ++f.fade_entry_index;
         if (f.fade_entry_index < f.fade_entry_count) continue;
         ++m.pass;
         set_fade_transition(g, TransitionPhase::Closing, m.pass);
-        if (m.bp == 0) {
+        if (m.lit_in_pass == 0) {
             m.phase = kFadeIdle;
             publish_palette(g);
             return Pace::Done;
         }
-        m.bp = 0;
+        m.lit_in_pass = 0;
         f.fade_entry_index = 0;
     }
 }

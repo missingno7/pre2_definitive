@@ -97,8 +97,8 @@ void begin_run_level_intro_scene(Sim& g) {
     s.screens.intro[0].facing = 0;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneChildScript;
-    s.per_life.player_alt_mode_flag = 0;
-    s.frontend.intro_scene.bp = 0;   // frames of the run to the right
+    s.per_life.has_glider = 0;
+    s.frontend.intro_scene.run_frames = 0;
     s.frontend.intro_scene.phase = kSceneRunRight;
 }
 
@@ -109,7 +109,7 @@ Pace step_run_level_intro_scene(Sim& g) {
     for (;;) {
         switch (m.phase) {
         case kSceneRunRight:
-            ++m.bp;
+            ++m.run_frames;
             advance_player_anim(g);
             step_sprite_animation(g, kCreatureSlot0);
             m.phase = kSceneRunRightPresent;
@@ -118,7 +118,7 @@ Pace step_run_level_intro_scene(Sim& g) {
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             hero.x += 5;
             SlotHeader& creature = s.slots.header(kCreatureSlot0);
-            creature.x += m.bp % 4 == 0 ? 4 : 5;   // falls behind a little
+            creature.x += m.run_frames % 4 == 0 ? 4 : 5;   // falls behind a little
             // Until the hero is no longer drawn: off the right edge.
             if (hero.frame & kFrameDrawn) {
                 m.phase = kSceneRunRight;

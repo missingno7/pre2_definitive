@@ -21,7 +21,7 @@ void volume_slide(Channel& c, u8 parameter) {
 }
 
 // Original: EffectPositionJump (Bxx). The order is the parameter, not checked against the song
-// length; the row becomes FFFFh so that the row advance at the end of the tick makes it 0.
+// length; the row becomes 0xFFFF so that the row advance at the end of the tick makes it 0.
 void position_jump(Song& song, u8 parameter) {
     song.order = parameter;
     song.row = 0xFFFF;

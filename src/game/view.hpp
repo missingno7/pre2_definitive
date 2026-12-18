@@ -47,7 +47,7 @@ struct ViewGeometry {
     u16 follow_start_right = 16;
     u16 follow_stop_left = 5;
     u16 follow_stop_right = 15;
-    // UpdatePlayerStateIdle's look-around pan (loc_5D83).
+    // UpdatePlayerStateIdle's look-around pan.
     u16 idle_look_left = 2;
     u16 idle_look_right = 17;
     // EnterLevelView's entry pan: threshold column and the number of columns.
@@ -96,7 +96,7 @@ struct ModernCamera {
     // The camera's pixel X is CameraCol * 16 + fine_x (0..15; 0 at the right limit, and wherever
     // the original camera or an authored camera column is set).
     u8 fine_x = 0;
-    // The idle look-around's request of this tick (UpdatePlayerStateIdle loc_5D83: +1 facing
+    // The idle look-around's request of this tick (UpdatePlayerStateIdle: +1 facing
     // right, -1 facing left), consumed by the camera step.
     i8 look = 0;
     follow::FollowState state;  // the controller (invalid: it seeds at its next step)

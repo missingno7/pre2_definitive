@@ -189,7 +189,7 @@ void begin_run_game_over_screen(Sim& g) {
         s.screens.game_over_letter_sway[k] = speed;
         x += 24;
     }
-    // The decor: the pot, a sprite above it (frame 1C4h), the flame and the lid.
+    // The decor: the stove, the fallen hero above it (frame 1C4h), the flame and the pot.
     struct Decor { i16 x, y; u16 frame; };
     constexpr Decor kDecor[4] = {{150, 309, 0x64}, {151, 264, 0x1C4}, {150, 289, kFlameFirstFrame}, {150, 281, 0x62}};
     for (unsigned k = 0; k < 4; ++k) {

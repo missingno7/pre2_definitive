@@ -1,8 +1,8 @@
 // The gorilla's skeleton (bosses.md 2.5, 2.6; recon c/effects.c FindBossJointOffset,
 // ComputeBossPose, PlaceBossParts).
 //
-// Five parts: the anchor (at the gorilla's position, its feet), the middle part attached to the
-// anchor, and the weak, guard and strike parts attached to the middle part. An animation op
+// Five parts: the anchor (at the gorilla's position, its feet), the body attached to the
+// anchor, and the head, the guard arm and the strike arm attached to the body. An animation op
 // names a frame for each part; the joint table gives each (parent frame, child frame) pair its
 // offset.
 #include "core/trap.hpp"
@@ -16,10 +16,10 @@ namespace {
 // The parts, as indexed in BossWorkspace::boss_pose and tables::BossOp (P0..P4).
 enum BossPart : unsigned {
     kAnchor = 0,
-    kMiddlePart = 1,   // P1, the part the other three hang from (name to confirm)
-    kWeakPart = 2,     // the only part a weapon can hurt; a bounce pad for the player
-    kGuardPart = 3,    // destroys weapons while raised; hurts the player
-    kStrikePart = 4,   // hurts the player
+    kBody = 1,       // P1, the chest and shoulders: the other three hang from it
+    kHead = 2,       // the only part a weapon can hurt; a bounce pad for the player
+    kGuardArm = 3,   // destroys weapons while raised; hurts the player
+    kStrikeArm = 4,  // hurts the player
 };
 
 // The joint of the exact (parent, child) frame pair, mirror bits included (Original:
@@ -46,18 +46,18 @@ void compute_pose(Sim& g, const tables::BossOp& op) {
     const bool mirrored = g.st.boss.boss_mirrored != 0;
 
     pose[kAnchor].frame = op.frames[kAnchor];
-    pose[kMiddlePart].frame = op.frames[kMiddlePart];
-    attach(pose[kMiddlePart], pose[kAnchor], mirrored);
-    for (unsigned part = kWeakPart; part < kBossPoseCount; ++part) {
+    pose[kBody].frame = op.frames[kBody];
+    attach(pose[kBody], pose[kAnchor], mirrored);
+    for (unsigned part = kHead; part < kBossPoseCount; ++part) {
         pose[part].frame = op.frames[part];
-        attach(pose[part], pose[kMiddlePart], mirrored);
+        attach(pose[part], pose[kBody], mirrored);
     }
 
-    // The lowered variant: the middle part 2 px lower, the parts on it 1 px (they were placed
+    // The lowered variant: the body 2 px lower, the parts on it 1 px (they were placed
     // from it before it moved).
     if (g.st.boss.boss_op_byte & boss_detail::kLoweredPose) {
-        pose[kMiddlePart].y += 2;
-        for (unsigned part = kWeakPart; part < kBossPoseCount; ++part) ++pose[part].y;
+        pose[kBody].y += 2;
+        for (unsigned part = kHead; part < kBossPoseCount; ++part) ++pose[part].y;
     }
     // Mirrored (the player is to the right): every frame's mirror bit toggles, so the table's
     // pre-mirrored frames turn the other way.
@@ -78,9 +78,9 @@ void place_boss_parts(Sim& g, u8 op) {
     for (unsigned n = 0; n < kBossPartSlots; ++n) {
         const unsigned slot = kSlotBossPart0 + n;
         const unsigned part = entry.slot_part[n];
-        if (part == kGuardPart) w.boss_guard_part_slot = static_cast<u8>(slot);
-        if (part == kStrikePart) w.boss_strike_part_slot = static_cast<u8>(slot);
-        if (part == kWeakPart) w.boss_weak_part_slot = static_cast<u8>(slot);
+        if (part == kGuardArm) w.boss_guard_arm_slot = static_cast<u8>(slot);
+        if (part == kStrikeArm) w.boss_strike_arm_slot = static_cast<u8>(slot);
+        if (part == kHead) w.boss_head_slot = static_cast<u8>(slot);
         const BossPose& p = w.boss_pose[part];
         BossPartSlot& s = g.st.slots.boss_parts[n];
         s.x = p.x;

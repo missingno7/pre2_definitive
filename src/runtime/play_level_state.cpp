@@ -37,20 +37,19 @@ constexpr i16 kBounceJumpSpeed = 15;
 constexpr int kBounceMaxFallSpeed = 16;
 constexpr i16 kBounceDriftSpeed = 5;
 
-// The routine's answer to the frame: whether the frame ends with a restart of the level loop
-// (CF in the original) and the restart value (AX: 0 the next level, 1 the front end).
+// The routine's answer to the frame: whether the frame ends with a restart of the level loop,
+// and the restart value (0 the next level, 1 the front end).
 void finish(Sim& g, bool restart, u16 restart_value) {
     PlayFlowState& f = g.st.flow;
     f.frame_restart = restart;
-    f.restart_ax = restart_value;
-    f.level_state_ax = restart_value;
+    f.restart_value = restart_value;
     f.level_state = LevelStatePhase::Head;
     f.nested = NestedKind::None;
 }
 
 // Pickup kinds (frame - 0x35, a byte; items-and-scoring.md 3) that come back after a death even
-// when collected: the four weapons (0x0D, 0xB6, 0x2C, 0xE0), the first vehicle kind (0x41), the
-// smart bomb (0xA9) and the transmute (0xAA).
+// when collected: the four weapons (0x0D, 0xB6, 0x2C, 0xE0), the first hang glider type (0x41), the
+// grenade (0xA9) and the bomb (0xAA).
 bool returns_after_death(u16 frame) {
     const u8 kind = static_cast<u8>(frame - 0x35u);
     return kind == 0x0D || kind == 0x2C || kind == 0x41 || kind == 0xA9 || kind == 0xAA || kind == 0xB6 || kind == 0xE0;
@@ -113,7 +112,6 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     else if (end_signal == kEndSignalLifeLost) path = LevelPath::LifeLost;
     else if (end_signal == kEndSignalEnding) path = LevelPath::Ending;
     if (path == LevelPath::None) {
-        f.level_state_ax = 1;
         return false;
     }
 
@@ -126,7 +124,6 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     f.level_state_ran_sequence = true;
 
     if (end_mode == 0) {
-        f.level_state_ax = 1;
         if (path == LevelPath::Respawn) {
             begin_death_bounce(g);
             f.level_state = LevelStatePhase::RespawnBounce;
@@ -162,7 +159,6 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     // An exit, or the way back from a bonus room: the exit sequence. An exit that the contact
     // rules remapped to level 10 or above (into the second part of a stage) skips it: the bands
     // close and level + 1 starts.
-    f.level_state_ax = 0;
     if (s.game.current_level >= kFirstBonusLevel) {
         begin_staggered_blocks(g);
         f.level_state = LevelStatePhase::ClearIncrementFinish;
@@ -198,7 +194,7 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
         case LevelStatePhase::Exit: {
             const Pace p = step_level_exit(g, hooks);
             if (p != Pace::Done) return p;
-            finish(g, f.frame_restart, f.restart_ax);
+            finish(g, f.frame_restart, f.restart_value);
             return Pace::Done;
         }
         case LevelStatePhase::RespawnBounce: {
@@ -281,7 +277,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             update_objects(g);
             update_player_projectiles(g);
             update_burst_particles(g);
-            tick_debris_slots(g);
+            tick_score_popups(g);
             animate_tiles(g);
             redraw_overlay_tiles(g);
             copy_ring_window_to_page(g);

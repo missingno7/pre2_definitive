@@ -39,7 +39,7 @@
 // in one short, even motion instead of a jump of the picture or a long creep. A dead zone has no
 // restoring force, so it cannot oscillate.
 //
-// The idle look-around (UpdatePlayerStateIdle loc_5D83) asks for `look`: the camera moves
+// The idle look-around (in UpdatePlayerStateIdle) asks for `look`: the camera moves
 // kLookSpeed a tick in the direction faced until the player is kLookEdge pixels from the opposite
 // edge, and back when it ends. It and `held` never change the lead.
 //

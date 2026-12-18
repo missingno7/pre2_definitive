@@ -58,7 +58,7 @@ read them.
 ### Sprite frames past the sprite sheet
 
 Frame numbers past the 460 frames of the sheet have no picture here: 1651h above, and three that
-the level 5 fight can produce (0D2Dh and 1938h of part A pose rows FFh and FEh, which stand far
+the level 5 fight can produce (0D2Dh and 1938h of branch A pose rows FFh and FEh, which stand far
 off the map, and 1FFFh, a free frame word with one bit flipped by a hit). The original draws
 whatever bytes the out-of-range table entry points at. Their position, size and the drawn flag
 are computed as in the original; only the pixels are missing.
@@ -73,7 +73,7 @@ level start. Each later overflow dot takes the next such position; the table has
 them, depending on the level. After that the scan reaches the cave triggers, the proximity
 triggers and the entity list, and the original overwrites its own level data.
 
-Here a dot past the 20 records is dropped (`alloc_debris_record`, `game/objects.cpp`) and the
+Here a dot past the 20 records is dropped (`alloc_rope_dot`, `game/objects.cpp`) and the
 level data is not touched. Differences from the original while seven or more ropes are live:
 foreground tiles whose table entries the original overwrites keep their correct graphic, and
 the level's triggers and entities stay intact however long it lasts. The 20 regular dots, the

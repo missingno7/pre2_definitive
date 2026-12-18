@@ -221,7 +221,7 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     // sets for any ride, vertical ones included); 1 = in the air; 0 = the hard-landing bounce;
     // FFh = above the map.
     v.grounded = s.per_life.airborne_flag == 2;
-    v.flying = s.per_life.player_alt_mode_flag != 0;
+    v.flying = s.per_life.has_glider != 0;
     // Not under control: a nested Bounce / Exit / GameOver sequence, or RespawnState, EndSignal or
     // LevelEndMode set (the frame that requested them).
     const NestedKind nested = s.flow.nested;
@@ -372,14 +372,14 @@ void update_camera_shake(Sim& g) {
         pl.shake_rows = 0;
         return;
     }
-    // Crouching (state 5) and crawling at full speed (the crawl's animation key is the low byte
+    // Crouching (state 5) and walking crouched at full speed (that walk's animation key is the low byte
     // of its speed, 20h: player.md 3) keep the player on the ground.
     constexpr u8 kAnimCrouch = 5;
-    constexpr u8 kAnimCrawlFullSpeed = 0x20;
+    constexpr u8 kAnimCrouchWalkFullSpeed = 0x20;
     i16 rows = 0;
     if ((pl.sprite_pass_counter & 1) != 0) {
         PlayerSlot& player = s.slots.player;
-        if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrawlFullSpeed) player.y -= 3;
+        if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrouchWalkFullSpeed) player.y -= 3;
         ++pl.shake_magnitude;   // a byte: wraps to 0 (no shake) after 255
         rows = pl.shake_magnitude;
     }

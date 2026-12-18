@@ -34,7 +34,7 @@ u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half)
     return v;
 }
 
-// ---- the stray cache graphic of TileIndexTable words FFFFh (proximity-trap-residue.md 7.4) ------
+// ---- the stray cache graphic of TileIndexTable words 0xFFFF (proximity-trap-residue.md 7.4) ------
 
 // Byte offset of the stray graphic in the expanded sprite sheet, recomputed from the frame table:
 // frames in table order, each a mask block and four plane blocks of (width / 8) * height bytes.
@@ -56,7 +56,7 @@ constexpr u32 stray_block_bytes() {
 }
 static_assert(tables::kStrayTileGraphicBlockByte + tables::kStrayTileGraphicSize <= stray_block_bytes());
 
-// UploadSpriteTiles with a TileIndexTable word FFFFh reads the tile graphic from a sheet offset
+// UploadSpriteTiles with a TileIndexTable word 0xFFFF reads the tile graphic from a sheet offset
 // that wraps into frame 19Fh: 128 bytes from byte 43 of that frame's plane-1 block, taken as a
 // tile graphic (bytes 32p..32p+31 = plane p, two bytes per row, bit 7 leftmost).
 Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
@@ -225,7 +225,7 @@ void scroll_effect_sources(Sim& g) {
     }
 }
 
-// RebaseEntitySpriteRefs: unless SpriteBankA is FFFFh, each spawner's sprite moves into the bank
+// RebaseEntitySpriteRefs: unless SpriteBankA is 0xFFFF, each spawner's sprite moves into the bank
 // it belongs to (unsigned compares: B first, then A; a sprite below A stays); then the banks
 // read 35h and 138h. The original walks the arena while the stride byte is <= 32h; the parsed
 // list ends at the first stride >= 32h (FFh in every shipped file).
@@ -260,7 +260,7 @@ void apply_secret_tile_patches(Sim& g) {
     g.st.level.secret_cell_total += placed;
 }
 
-// BuildDecorList: the level-code display. Placed digit sprites (frame & 1FFFh in 11Bh..12Ah, the
+// BuildDecorList: the level-code display. Placed digit sprites (frame & 0x1FFF in 11Bh..12Ah, the
 // sixteen hex digits) in order of X (unsigned; equal X keep their table order) show, four at a
 // time, the level's code (ComputePasswordCode of CurrentLevel, + 0Ah in expert mode), top digit
 // first. Nothing when their count is 0 or not a multiple of four.
@@ -294,7 +294,7 @@ void show_level_code_digits(Sim& g) {
 // `steps` rows above, `cols` wide) is saved to the pristine bank (one record: the top-left cell,
 // the size, then the cells row by row). The block's bank_cursor gets the bank offset of the saved
 // bottom row (each record counted with a 4-byte header). The template was copied before, so it
-// keeps FFFFh there (proximity-trap-residue.md 2).
+// keeps 0xFFFF there (proximity-trap-residue.md 2).
 void save_rising_block_areas(Sim& g) {
     LevelState& lv = g.st.level;
     lv.pristine_block_count = 0;

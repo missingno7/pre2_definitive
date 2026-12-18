@@ -40,7 +40,7 @@ Every row is implemented. The other columns:
 | Falls, landing bounce, hurt and its blinking, push-back | yes | yes | |
 | Flight (wings): flap, glide, dive, bounce, loss by a hit | yes | yes | |
 | Gliding onto a creature: bounce when slow, third fast hit kills | yes | yes | was in no test before |
-| Idle glance, out of breath, looking around (also on a platform) | yes | start of the view shift | the glance is only a picture |
+| Idle fidget, out of breath, looking around (also on a platform) | yes | start of the view shift | the fidget is only a picture |
 | Pause: standing, running, in the air, striking, flying, with the last life | yes | yes | was in one scenario before |
 
 ### Creatures

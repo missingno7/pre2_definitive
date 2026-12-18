@@ -1,8 +1,9 @@
 // The exit sequence at the end of a level: the iris closes on the hero, the hero walks to a fixed
-// place on the "LEVEL COMPLETED" screen, the pot, its lid and its flame slide in from the right,
-// the hero slides to the pot and the items collected fall into it one by one, scoring as they
-// land (the tally), then the pot slides off to the left while the hero walks off to the right. Originals: LevelTransitionStart, ItemTallyPath,
-// LevelExitNoTally (recon c/level.c), AnimateTallyPotFlame.
+// place on the "LEVEL COMPLETED" screen, the gas stove, the cooking pot on it and the flame slide
+// in from the right, the hero slides to the pot and the items collected fall into it one by one,
+// scoring as they land (the tally), then the stove and pot slide off to the left while the hero
+// walks off to the right. Originals: LevelTransitionStart, ItemTallyPath, LevelExitNoTally (recon
+// c/level.c), AnimateTallyPotFlame.
 // level-progression.md 4, items-and-scoring.md 6, timing.md 7 (walks and slides: a gameplay frame
 // per step; the tally: a display retrace per step; the iris: a retrace per step).
 #include "core/trap.hpp"
@@ -26,17 +27,17 @@ constexpr i16 kHeroTargetX = 60;
 constexpr i16 kHeroTargetY = 175;
 constexpr i16 kWalkStep = 2;
 
-// The three props: render slots 2..4.
-constexpr unsigned kPropPot = kSlotProjectile0;
-constexpr unsigned kPropLid = kSlotProjectile0 + 1;
+// The three props: render slots 2..4: the stove, the pot on it and the flame.
+constexpr unsigned kPropStove = kSlotProjectile0;
+constexpr unsigned kPropPot = kSlotProjectile0 + 1;
 constexpr unsigned kPropFlame = kSlotProjectile0 + 2;
 constexpr i16 kPropStartX = 360;            // off the right edge
-constexpr i16 kPotStopX = 155;
+constexpr i16 kPropStopX = 155;
 constexpr i16 kPropSlideStep = 3;
 constexpr i16 kPropWalkOffStep = 2;
-constexpr i16 kWalkOffEndX = -52;           // the pot is off the left edge
+constexpr i16 kWalkOffEndX = -52;           // the stove is off the left edge
 
-constexpr u16 kPotFrame = 0x64, kLidFrame = 0x62;
+constexpr u16 kStoveFrame = 0x64, kPotFrame = 0x62;
 constexpr u16 kFlameFirstFrame = 0x68, kFlameEndFrame = 0x6E;   // the flame cycles 68h..6Dh
 
 // The hero's slide to the pot: 4 pixels a frame at first, slowed by the hero's friction.
@@ -55,7 +56,7 @@ constexpr unsigned kTallySpawnPeriod = 8;   // one new item every 8 sprite passe
 SlotHeader& prop(Sim& g, unsigned slot) { return g.st.slots.header(slot); }
 
 void move_props_left(Sim& g, i16 step) {
-    for (unsigned slot = kPropPot; slot <= kPropFlame; ++slot) {
+    for (unsigned slot = kPropStove; slot <= kPropFlame; ++slot) {
         SlotHeader& h = prop(g, slot);
         h.x -= step;
     }
@@ -181,7 +182,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             hero.facing = 0;
             hero.vel_x = 0;
             render_tally_panel(g);
-            s.per_life.player_alt_mode_flag = 0;
+            s.per_life.has_glider = 0;
             set_slot_frame(g, kSlotAttack, kSlotFree);
             hero.anim_ptr = tables::kPlayerAnimWalkOut;
             f.exit = ExitPhase::Walk;
@@ -207,12 +208,12 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
                 f.exit = ExitPhase::Walk;
                 break;
             }
+            prop(g, kPropStove).x = kPropStartX;
+            prop(g, kPropStove).y = 175;
+            set_slot_frame(g, kPropStove, kStoveFrame);
             prop(g, kPropPot).x = kPropStartX;
-            prop(g, kPropPot).y = 175;
+            prop(g, kPropPot).y = 148;
             set_slot_frame(g, kPropPot, kPotFrame);
-            prop(g, kPropLid).x = kPropStartX;
-            prop(g, kPropLid).y = 148;
-            set_slot_frame(g, kPropLid, kLidFrame);
             prop(g, kPropFlame).x = kPropStartX;
             prop(g, kPropFlame).y = 155;
             set_slot_frame(g, kPropFlame, kFlameFirstFrame);
@@ -228,7 +229,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
             move_props_left(g, kPropSlideStep);
-            if (prop(g, kPropPot).x > kPotStopX) {
+            if (prop(g, kPropStove).x > kPropStopX) {
                 f.exit = ExitPhase::Pot;
                 break;
             }
@@ -294,12 +295,12 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
         case ExitPhase::WalkOffPresent: {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
-            // The props move left 2 pixels a frame; the hero 2 to the right, 3 once the pot has
+            // The props move left 2 pixels a frame; the hero 2 to the right, 3 once the stove has
             // reached the left edge.
             move_props_left(g, kPropWalkOffStep);
-            const i16 pot_x = prop(g, kPropPot).x;
-            hero.x += pot_x < 0 ? 3 : 2;
-            if (pot_x > kWalkOffEndX) {
+            const i16 stove_x = prop(g, kPropStove).x;
+            hero.x += stove_x < 0 ? 3 : 2;
+            if (stove_x > kWalkOffEndX) {
                 f.exit = ExitPhase::WalkOff;
                 break;
             }
@@ -315,7 +316,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             reset_item_tally(s, false);
             level_finish(g);
             f.frame_restart = true;
-            f.restart_ax = 0;
+            f.restart_value = 0;
             f.exit = ExitPhase::Start;
             return Pace::Done;
         }
@@ -323,7 +324,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             const Pace w = step_game_over_path(g, hooks);
             if (w != Pace::Done) return w;
             f.frame_restart = true;
-            f.restart_ax = 1;
+            f.restart_value = 1;
             f.exit = ExitPhase::Start;
             return Pace::Done;
         }

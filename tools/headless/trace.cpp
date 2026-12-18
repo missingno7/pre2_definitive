@@ -242,8 +242,8 @@ void TraceWriter::grp_slots() {
 void TraceWriter::grp_dots() {
     if (!in_->dots_valid) return;
     for (int i = 0; i < 20; ++i) {
-        const ChainDot& c = in_->dots[static_cast<std::size_t>(i)];
-        if (c.x == kChainDotFree) continue;
+        const RopeDot& c = in_->dots[static_cast<std::size_t>(i)];
+        if (c.x == kRopeDotFree) continue;
         line_begin("dot", i);
         f16("x", as_unsigned(c.x));
         f16("y", as_unsigned(c.y));

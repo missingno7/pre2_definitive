@@ -374,7 +374,7 @@ void Runner::on_event(const FlowEvent& e) {
         // wrapper leaves it.
         if (last_nested_ == SequenceKind::Cave && ctx_ == 1) ctx_ = 0;
         if (in_tick_ && ctx_ == 0) {
-            in_.dots = s.life.chain_dots;
+            in_.dots = s.life.rope_dots;
             in_.dots_valid = true;
         }
         break;
@@ -422,7 +422,7 @@ void Runner::on_event(const FlowEvent& e) {
     }
     case FlowEventKind::LevelEnd:
         if (stopped_ || !in_tick_) break;
-        marker("levelend ax=%04X CurrentLevel=%02X Lives=%02X ScoreHigh=%04X ScoreLow=%04X", e.ax, s.game.current_level,
+        marker("levelend ax=%04X CurrentLevel=%02X Lives=%02X ScoreHigh=%04X ScoreLow=%04X", e.restart_value, s.game.current_level,
                s.game.lives, s.game.score_high, s.game.score_low);
         record('T', tick_key(), false);
         if (opt_.ppm_every > 0 && tick_ % opt_.ppm_every == 0) picture(tick_key());

@@ -13,7 +13,7 @@ constexpr std::size_t index_of(PoolKind k) { return static_cast<std::size_t>(k);
 // original table sizes, the widescreen simulation's starting sizes and its maximums
 // (c/pools.c original_count, initial_count, maximum_count).
 constexpr std::array<u16, kPoolKindCount> kOriginalCount = {kChildSlots, kParticleSlots, kDrawListSlots,
-                                                            kPopupSlots, kChainDotCount, kTerrainDrawSlots};
+                                                            kPopupSlots, kRopeDotCount, kTerrainDrawSlots};
 constexpr std::array<u16, kPoolKindCount> kInitialCount = {24, 64, 70, 32, 40, 16};
 constexpr std::array<u16, kPoolKindCount> kMaximumCount = {kWideChildMax, kWideParticleMax, kWideDrawListMax,
                                                            kWidePopupMax, kWidePointMax, kWideTerrainMax};
@@ -42,7 +42,7 @@ bool pool_grow(GameState& s, PoolKind kind) {
         case PoolKind::Particle: particle_at(s, i).frame = kSlotFree; break;
         case PoolKind::DrawList: draw_list_at(s, i).frame = kSlotFree; break;
         case PoolKind::Popup: popup_at(s, i).frame = kSlotFree; break;
-        case PoolKind::Point: point_at(s, i).x = kChainDotFree; break;
+        case PoolKind::Point: point_at(s, i).x = kRopeDotFree; break;
         case PoolKind::Terrain: terrain_at(s, i).frame = kSlotFree; break;
         }
     }
@@ -61,7 +61,7 @@ void pools_reset(GameState& s) {
     s.view.pool_count = kInitialCount;
     // The records past the original ones start free (reset_render_slots frees the slots; the
     // point records are freed by ResetLevelState's free_chain_dots and here).
-    for (unsigned i = kChainDotCount; i < kWidePointMax; ++i) point_at(s, i).x = kChainDotFree;
+    for (unsigned i = kRopeDotCount; i < kWidePointMax; ++i) point_at(s, i).x = kRopeDotFree;
 }
 
 ChildSlot& child_at(GameState& s, unsigned c) {
@@ -95,8 +95,8 @@ unsigned terrain_slot_number(unsigned n) {
     return n < kTerrainDrawSlots ? kSlotTerrain0 + n : kSlotWideTerrain0 + (n - kTerrainDrawSlots);
 }
 
-ChainDot& point_at(GameState& s, unsigned n) {
-    return n < kChainDotCount ? s.life.chain_dots[n] : s.life.wide_chain_dots[n - kChainDotCount];
+RopeDot& point_at(GameState& s, unsigned n) {
+    return n < kRopeDotCount ? s.life.rope_dots[n] : s.life.wide_rope_dots[n - kRopeDotCount];
 }
 
 const ChildSlot& child_at(const GameState& s, unsigned c) { return child_at(const_cast<GameState&>(s), c); }
