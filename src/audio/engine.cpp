@@ -1,33 +1,77 @@
 #include "audio/engine.hpp"
 
-#include <cstring>
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
-#include "audio/core/audio_core.h"
+#include "audio/core/core.hpp"
+#include "audio/core/data_segment.hpp"
+#include "audio/core/quirks.hpp"
 
 namespace pre2::audio {
 
+namespace {
+
+// Where the effect bank's padding starts: after the eleven effects.
+constexpr u32 effect_bank_end() {
+    u32 n = 0;
+    for (u16 length : kSfxLengths) n += length;
+    return n;
+}
+
+}  // namespace
+
 struct Engine::Impl {
-    AudioCore* core = nullptr;
-    ~Impl() { ac_destroy(core); }
+    core::State state;
+    // The pristine module files: a song is loaded from them again at every SongEnd.
+    std::array<std::vector<u8>, kSongSlots> decoded;
+    std::array<std::vector<u8>, kSongSlots> packed;
+    // The original's data segment as reconstructed for debug_view, refreshed when stale.
+    mutable std::vector<u8> data_segment = std::vector<u8>(core::kDataSegmentBytes, u8{0});
+    mutable bool data_segment_stale = true;
+
+    // Original: StartSbBlock. The chain (re)starts from the current play buffer, published as it
+    // is: zeros at first, later the last block published (plus what a later mix spilled into it).
+    std::optional<PcmBlock> start_output() {
+        core::State& s = state;
+        if (!s.device) return std::nullopt;
+        s.armed = true;
+        return block_at(s.blocks.play);
+    }
+
+    // Original: SbIrqHandler. The block that was mixed is published and the next one mixed into
+    // the other buffer; gated off, the chain stops.
+    std::optional<PcmBlock> complete_block() {
+        core::State& s = state;
+        if (!s.armed) return std::nullopt;
+        s.armed = false;
+        if (!s.device || !s.ready || !s.sound_on) return std::nullopt;
+        std::swap(s.blocks.play, s.blocks.mix);
+        // Published before the next mix: it can spill into this buffer.
+        const PcmBlock out = block_at(s.blocks.play);
+        s.armed = true;
+        if (s.music) core::tracker_tick(s);
+        core::mix_block(s);
+        return out;
+    }
+
+    PcmBlock block_at(u16 offset) const {
+        PcmBlock b;
+        std::copy_n(state.blocks.bytes.begin() + offset, kBlockSamples, b.begin());
+        return b;
+    }
 };
 
 Engine::Engine(const EngineAssets& assets) : impl_(std::make_unique<Impl>()) {
     if (assets.sample_bank.empty()) throw std::invalid_argument("audio: empty sample bank");
-    AcSongInput songs[AC_SONG_SLOTS] = {};
-    for (int i = 0; i < kSongSlots; ++i) {
-        const SongFile& s = assets.songs[static_cast<std::size_t>(i)];
-        if (s.decoded.empty()) continue;
-        songs[i].decoded = s.decoded.data();
-        songs[i].decoded_n = s.decoded.size();
-        if (!s.packed.empty()) {
-            songs[i].packed = s.packed.data();
-            songs[i].packed_n = s.packed.size();
-        }
+    if (!core::load_effect_bank(impl_->state, assets.sample_bank))
+        throw std::invalid_argument("audio: sample bank does not fit the converted allocation");
+    for (std::size_t i = 0; i < kSongSlots; ++i) {
+        const SongFile& song = assets.songs[i];
+        impl_->decoded[i].assign(song.decoded.begin(), song.decoded.end());
+        impl_->packed[i].assign(song.packed.begin(), song.packed.end());
     }
-    impl_->core = ac_create(assets.sample_bank.data(), assets.sample_bank.size(), songs);
-    if (!impl_->core) throw std::invalid_argument("audio: sample bank does not fit the converted allocation");
 }
 
 Engine::~Engine() = default;
@@ -35,37 +79,52 @@ Engine::Engine(Engine&&) noexcept = default;
 Engine& Engine::operator=(Engine&&) noexcept = default;
 
 CommandResult Engine::apply(const Command& c) {
-    AudioCore* a = impl_->core;
+    core::State& s = impl_->state;
+    impl_->data_segment_stale = true;
     CommandResult r;
-    const u8* tail = c.tail ? c.tail->data() : nullptr;
     switch (c.kind) {
-    case CommandKind::DeviceInit: ac_device(a, c.id != 0, tail); break;
-    case CommandKind::SoundEffect: ac_sfx(a, c.id); break;
-    case CommandKind::SongBegin: ac_song_begin(a); break;
-    case CommandKind::SongEnd: r.accepted = ac_song_end(a, c.id, tail) == 0; break;
-    case CommandKind::OutputReady: ac_output_ready(a, c.id != 0); break;
-    case CommandKind::OutputToggle: ac_output_toggle(a, c.id != 0); break;
-    case CommandKind::OutputStart: {
-        PcmBlock b;
-        if (ac_output_start(a, b.data())) r.block = b;
-        break;
-    }
-    default: r.accepted = false; break;
+        case CommandKind::DeviceInit:
+            s.device = true;
+            s.sound_on = true;
+            s.music = c.id != 0;
+            if (c.tail) std::copy(c.tail->begin(), c.tail->end(), s.effect_bank.begin() + effect_bank_end());
+            break;
+        case CommandKind::SoundEffect:
+            if (s.device) core::start_effect(s, c.id);
+            break;
+        case CommandKind::SongBegin: s.ready = false; break;
+        case CommandKind::SongEnd: {
+            if (c.id >= kSongSlots || impl_->decoded[c.id].empty()) {
+                r.accepted = false;
+                break;
+            }
+            const std::span<const u8, kTailBytes> tail = c.tail ? std::span<const u8, kTailBytes>(*c.tail)
+                                                                : std::span<const u8, kTailBytes>(reference::kSongTails[c.id]);
+            core::load_song(s, impl_->decoded[c.id], impl_->packed[c.id], tail);
+            break;
+        }
+        case CommandKind::OutputReady: s.ready = c.id != 0; break;
+        case CommandKind::OutputToggle: s.sound_on = c.id != 0; break;
+        case CommandKind::OutputStart: r.block = impl_->start_output(); break;
+        default: r.accepted = false; break;
     }
     return r;
 }
 
-bool Engine::block_chain_armed() const { return ac_armed(impl_->core) != 0; }
+bool Engine::block_chain_armed() const { return impl_->state.armed; }
 
 std::optional<PcmBlock> Engine::mix_block() {
-    PcmBlock b;
-    if (!ac_complete(impl_->core, b.data())) return std::nullopt;
-    return b;
+    impl_->data_segment_stale = true;
+    return impl_->complete_block();
 }
 
 Engine::DebugView Engine::debug_view() const {
-    const AudioCore* a = impl_->core;
-    return {{ac_debug_data(a), AC_DATA_BYTES}, {ac_debug_module(a), AC_MODULE_BYTES}, {ac_debug_sample(a), AC_SAMPLE_BYTES}};
+    const Impl& m = *impl_;
+    if (m.data_segment_stale) {
+        core::write_data_segment(m.state, std::span<u8, core::kDataSegmentBytes>(m.data_segment.data(), core::kDataSegmentBytes));
+        m.data_segment_stale = false;
+    }
+    return {m.data_segment, m.state.module, m.state.effect_bank};
 }
 
 }  // namespace pre2::audio

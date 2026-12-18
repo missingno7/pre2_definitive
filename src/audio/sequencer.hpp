@@ -1,5 +1,5 @@
-// Sequencer: the original's music sequencer, typed. A port of the reconstruction's
-// ac_tracker / ProcessChannelCell (core/audio_tracker.c) with identical semantics; it is not a
+// Sequencer: the original's music sequencer for the enhanced engine. The same semantics as the
+// faithful core's tracker (core/tracker.cpp, TrackerTick / ProcessChannelCell); it is not a
 // ProTracker player. One call to tick() is one tracker tick, which the original makes once per
 // 168-sample block (19992 us).
 //

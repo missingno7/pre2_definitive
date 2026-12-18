@@ -1,8 +1,8 @@
 // The Prehistorik 2 audio engine: the original tracker and mixer, driven by semantic commands.
 //
-// Reused from pre2_recon commit 314aa21537ec5cef08722405405d7ef663025fdd (native/audio*.c; see
-// core/). The engine has no clock, no threads, no device and no memory model of the original
-// machine. It owns every byte of playback state. The runtime
+// The tracker, mixer and loader are core/ (rebuilt from pre2_recon commit 314aa21537ec5cef0872
+// native/audio*.c on typed state). The engine has no clock, no threads and no device. It owns
+// every byte of playback state. The runtime
 //   - feeds it commands, in program order, as the simulation emits them;
 //   - runs the audio block clock on logical time and calls mix_block() at every block boundary.
 // Faithful PCM is unsigned 8-bit mono, 168 samples per block, one sample per 119 us
@@ -115,8 +115,9 @@ public:
     // boundary's block; its logical start time is the boundary instant.
     std::optional<PcmBlock> mix_block();
 
-    // Verification only: read-only views of the engine's private state arenas (the layout is
-    // that of the reconstruction's compatibility arena; not a stable interface).
+    // Verification only: read-only views of the engine's private state (not a stable interface).
+    // The data segment is reconstructed from the typed state (core/data_segment.hpp) and valid
+    // until the next apply() or mix_block().
     struct DebugView {
         std::span<const u8> data;     // 64 KiB, laid out like the audio part of the original DATA
         std::span<const u8> module;   // the destructive playback image of the current module

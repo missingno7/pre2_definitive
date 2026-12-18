@@ -436,7 +436,7 @@ struct EnhancedEngine::Impl {
         }
     }
 
-    // A block boundary of the original's chain (ac_complete): gated off it stops, otherwise it is
+    // A block boundary of the original's chain (Engine::mix_block): gated off it stops, otherwise it is
     // one tracker tick.
     void boundary() {
         armed = false;
