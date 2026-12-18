@@ -56,7 +56,8 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 |---|---|---|---|
 | a creature's spawn point, placed in the level | `spawner` (type `assets::Entity` for now) | entity | |
 | a live creature | `creature` (type `ChildSlot` for now) | child, slots 11..22 | monster, `monster_t` |
-| what kind of creature | `kind` 0..12 | kind | |
+| what kind of creature: a behaviour, shared by creatures that look different | `kind` 0..12: dropper, passive, rope bob, rope walker, pendulum, pouncer, wanderer, diver, hopper, patroller, charger, ambusher, roller | kind (enemies.md) | |
+| what a creature looks like: its spawner's sprite (rebased by the level's sprite bank B, 138h on most levels). Seen: spider (13Eh, on a thread or swinging), small spider (16Eh), web (13Dh), bear (139h), bee (14Bh), dragonfly (14Fh), green dinosaur (15Dh, 160h), little green creatures (159h), sabre-tooth cat (18Ch), vulture (17Eh), pterodactyl (192h), bat (1C5h), caveman (163h), squirrel (167h), penguin (1B9h) | named by sprite in comments | | |
 | creature's hit points | `hit_points` | +0Fh | `energy` |
 | stomps and bounces on a creature | `stomp_count`, `bounce_count` | stomp / pogo count | `hit_jump_counter` |
 | a creature dying | `dying` | dying state FFh | |
@@ -85,9 +86,9 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
 | exit, warp to another level | `exit`, `warp` | level end mode | |
 | lighter: the item that opens the level exit (frame 63h; the player needs it to leave a level) | `lighter` | key | lighter |
-| rope dots | `rope_dots` | chain dot, DebrisRecord | |
+| rope dots: the thread a spider hangs from | `rope_dots` | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
 | flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
-| spider webs (frame 13Dh, seen in the attract scene) | `webs` | | orbs, `orb_t` |
+| spider web (13Dh): the sprite of a kind-1 creature, which never moves; also in the attract scene | `web` | passive creature | |
 | snow, wind | `snow`, `wind` | flakes, wind | |
 | lights off, dark zones | `lights_off`, `dark_fade` | lights off, dark-zone fade | |
 | the end-of-level count of items: they fall into a cooking pot (62h) on a gas stove (64h) with its flame (68h..6Dh) | `tally`, `pot`, `stove`, `flame` | tally flight, tally props | |

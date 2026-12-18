@@ -133,6 +133,7 @@ picture and frame comparisons (34 of 34); each agent also swept its own families
 | bosses, camera, sound, pools | 1e620be | 2,175 scenarios | 113 -> 2 | 176 -> 2 | 89 -> 1 |
 | screens, play flow (`runtime/`) | 0f979cc | 1,055 scenarios | 301 -> 35 | 48 -> 1 | 123 -> 0 |
 | effects, level | fdfc4d4 | 4,477 scenarios | 382 -> 0 | 252 -> 1 | 218 -> 27 |
+| creatures, spawners (`objects*`) | 3ff9617 | 7,311 scenarios | 407 -> 0 | 197 -> 0 | 68 -> 0 |
 
 Explicit 8/16-bit casts went up (65 -> 182 in the drawing files, 70 -> 157 in the bosses): the
 width helpers became casts at the point of storage, because the state fields are still unsigned
@@ -213,4 +214,16 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   word; more signed fields: `vel_x/vel_y/facing`, `PoolSlot.life`, `platform_delta_x/y`,
   `TerrainFalling.displacement`, the signed bytes `score_class`, `sway`, `cur_speed`; the
   ROUTINE_MAP still names `terrain_directional`/`terrain_falling`, which no longer exist.
+- **Creatures findings:** `ChildSlot` x/y/vel are signed in every use, except `vel_x == FFFFh`
+  (face left, don't move), bit 15 as the mirror bit, the charger's unsigned `|vel_x| < 10h`, and
+  distances compared unsigned after the absolute value; the kind parameters in level_records.hpp
+  (patrol bounds, wanderer acceleration and speeds, bob depth...) are signed. `kEntClimbing` (80h)
+  also means "dies keeping its terrain response" for kinds that cannot climb. Scratch that is a
+  local: `script_frame_flags`, `last_spawned_child`. Duplicates: `child_render_slot`/`owner_of`
+  copied in effects_internal.hpp; the hit-burst frame word 2046h twice; the slope-height rule in
+  player_collision.cpp and `child_slope_offset`. Modern-mode branches (inventory item 7):
+  `is_in_camera_window`, `cull_far_creature`, the patroller's reach, `spawn_dropper`,
+  `spawn_roller`, `spawn_debris_line`, the pool growth of the three allocators.
+- **Flies, not fireflies** (59abec0): blues calls them flies (`fly_t`); the owner agreed. Blues
+  removes the flies when the water tap is taken; the original only makes them flee for a while.
 
