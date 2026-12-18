@@ -44,7 +44,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | bones the hero drops when hurt (46h..49h) | `bones` | energy scatter debris | |
 | standing still: out of breath after running or fighting (anim 10h, frames 06h, 07h: a puff of breath) | `out_of_breath` | anim 10h | |
 | standing still: the idle fidget, played at fixed times (anim 11h: grin, fist, thumbs up 09h, 0Ah, 08h) | `idle_fidget` | anim 11h | |
-| sliding on while facing the other way (anim 12h, 19h..1Ch: braced, leaning back) | `skid` | anim 12h | |
+| skidding to a stop: still sliding fast the way he faces after letting go of a run (anim 12h, 19h..1Ch: braced, leaning back, dust every fourth frame); sliding backwards shows the standing frame | `skid` | anim 12h | |
 | looking around (keypad 5, or Left and Right together; anim 13h, 1Dh, 1Fh: hand over the eyes) | `look_around` | anim 13h | |
 | the glider's take-off run, the climb left after take-off | `run_up` (StrokeCounter), `lift` (MomentumCounter) | | |
 | look around (keypad 5) | `look` | InputLook | |

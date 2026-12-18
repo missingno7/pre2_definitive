@@ -218,6 +218,21 @@ reference scenarios, sample 20: 564 scenarios, 0 not equal; every family in full
 level9 family (84 scenarios; the brief listed 22 of the 23 families): swept on main after the
 merge, 84 of 84 equal, so all 11,279 are equal.
 
+### Naming pass (936ca51)
+
+The glossary in code: glider (`has_glider`, `glider_lift`, `glider_run_up`, `glider_pitch`),
+idle fidget, crouch walk, the lighter, the weapons club/hammer/axe/double axe, skull, grenade, bomb,
+light switch, the pot on the stove, the gorilla's body/head/guard arm/strike arm, the tree's
+branches and foliage, score popups, rope dots, the drifting rock and falling chandelier; the
+popups by their sprites (heart, YUCK!!, SUPER!, YEAH!). Register-named fields named by what they
+hold (`last_green`, `moved_in_pass`, `writes_since_retrace`, `restart_value`, `character`...);
+the write-only `level_state_ax` removed. Original addresses left the src comments (224 -> 3: the
+vertical scroll table offset its modelled quirk depends on, and the audio arena's layout file).
+STATE_MAP and ROUTINE_MAP regenerated with the new types and names. Object code identical except
+for the removed field. Gate after every step and on main after the merge; pictures and frames
+34 of 34. Register names in src: 72 -> 16 (all `dx` as a delta field, `ch` as a character, or
+shell text).
+
 ## Findings for later batches
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
@@ -307,4 +322,8 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   by that generator. Still u16 though they hold positions: `LevelHeader::level_start_x/y`, the
   generated `Level5Pose` x/y, `IntroSpriteBody::facing/hop_vel`, `GameOverItemBody::dy`,
   `iris_center_x/y`.
+- **Still bare after the naming pass:** `returns_after_death` (play_level_state.cpp:53) repeats
+  pickup types as numbers that `pickup::` names; effects_contacts.cpp:335 maps pickup type to weapon
+  0..3 with literals (the `kWeapon*` constants are private to the player module); the behaviour
+  corpus labels (`fly`, `key_items`, "wings taken") are recorded test data and keep their words.
 
