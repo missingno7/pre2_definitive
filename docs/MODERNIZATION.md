@@ -414,6 +414,43 @@ not equal, 3 known (the null animation walk: anywhere 2, cave 1); ctest 57 of 57
 render_fades; 34 of 34 reference scenarios; pictures 34 PASS, frames 34 PASS; MSVC
 2022 (19.44) /W4 /WX clean (every target but the SDL app).
 
+### Independent reviews after batch 5 (0a49a1e)
+
+Two reviewers that were given the code and the goal, not these notes.
+
+**Behaviour, `v0.1.1..main` (74 commits, about 19k lines, split by commit over seven readers).**
+No change of behaviour found, in the classic game or in the modes the reference does not cover
+(the widescreen simulation, the modern camera, interpolation, enhanced audio). Checked and equal:
+the simulation profile and its `geo` invariant, the camera restructure, the signed fields, the
+sound core and engine, the blitter merge, every merged duplicate, the `Sfx` values, pool-full
+handling, the three inverted predicates, input, saves and settings (untouched), the traps. Seven
+edges are equal for every value the shipped game produces but rest on an invariant:
+
+1. `level_load.cpp:121`: a level whose tile graphics outlast its backdrop now stops the program
+   where it used to load (a modded level). **To fix in batch 6b:** write the bytes that outlast
+   the backdrop instead of trapping.
+2. `player_internal.hpp:24`: `facing < 0` where the original tests bit 7; every writer stores
+   -1, 0 or 1.
+3. `screens_common.cpp:270`: the morph's `|target - value| < 2` differs from the 8-bit wrapped
+   difference only for 0 against 255; DAC values are 6-bit.
+4. `screens_map.cpp:339`: `hex_digit_value` replaces `& 0Fh`; equal while the code alphabet is
+   0-9, A-F and `-`.
+5. The modern camera's `camera_px_x/y` wrap to 16 bits; the sum stays below 4,100.
+6. Comparisons that became signed (`play_exit.cpp:91, 94, 229`, `screens_frontend.cpp:157`)
+   compare values within 0..360.
+7. `screens_frontend.cpp:130` stores `0xFFFF` into an `i16`.
+
+**Readability, as a C++ game developer who knows no DOS.** The frame loop, the player's physics,
+the camera and the creature update read well. Still in the way: the state and presentation
+layers. Names that say the wrong thing (`update_follower_slots` is the weapon's hit test, the
+"popup ring" is the dust trail, `update_effect_particles` handles the rope dots, "Alt" is the
+glider, `boss_counter` is the gorilla's aggression); the end of a life signalled through three raw
+bytes; the level flags tested as raw masks in six files and level numbers as literals;
+present.hpp's routines returning `true` on failure (the carry flag) and described in the
+original's labels; state grouped by reset time, the gorilla's split three ways, game state typed
+in the asset layer; input bytes that hold FFh from the keyboard and 1 from the demo; register names
+in comments, field offsets on every record field, dead code. Its ten proposals are batch 6.
+
 ## Historical dependencies kept
 
 What of the original machine is still modelled after batches 4 and 5, where, and why it stays.
