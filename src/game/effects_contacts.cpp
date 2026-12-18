@@ -148,7 +148,8 @@ inline constexpr u16 kFirstTallyIndexType = 0x39;   // ItemTallyCounts index = t
 }  // namespace pickup
 
 // Frame numbers (not types) the contact pass knows.
-inline constexpr u16 kHazardFrame = 0x1CA, kHazardFrame2 = 0x1CB;   // touching hurts (no pickup)
+// The minotaur's hazards (level 9): touching one hurts.
+inline constexpr u16 kRockFrame = 0x1CA, kChandelierFrame = 0x1CB;
 inline constexpr u16 kDormantExitFrame = 0x116, kOpenExitFrame = 0x117;
 inline constexpr u16 kUsedCheckpointFrame = 0x118, kCheckpointFrame = 0x119;
 inline constexpr u16 kFoodPopupFrame = 0xE2, kScatterPopupFrame = 0xE4, kSmartBombPopupFrame = 0xE6,
@@ -214,7 +215,8 @@ struct PickupContact {
         return popup_and_next(popup);
     }
 
-    // A hazard: hurts like a creature; the lost heart and the loose pieces scatter as bones.
+    // A hazard (the minotaur's rock or chandelier): it hurts, and one heart and the loose pieces
+    // scatter as bones; with no heart left the player dies.
     Pass hazard() {
         GameState& s = g.st;
         if (s.life.energy < 1) {
@@ -304,7 +306,7 @@ struct PickupContact {
 
     Pass act(u16 frame_number) {
         GameState& s = g.st;
-        if (frame_number == kHazardFrame || frame_number == kHazardFrame2) return hazard();
+        if (frame_number == kRockFrame || frame_number == kChandelierFrame) return hazard();
         const u16 type = frame_number - pickup::kTypeBase;
         if (type == pickup::kFireflyScatter) {
             for (Firefly& f : s.life.fireflies) f.flee = kFireflyFlee;
