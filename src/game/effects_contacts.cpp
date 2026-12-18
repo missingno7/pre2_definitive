@@ -172,11 +172,7 @@ struct PickupContact {
 
     void sound(u16 id) { start_sound_effect(g, id, slot_sound_source(p, slot)); }
 
-    // The level's pickup behind a draw-list record is gone for the level (a particle has none).
-    void retire_pickup() {
-        if (p.link.index != SourceRef::kNone)
-            g.st.live.effect_sources[p.link.index].frame = assets::kEffectSourceUnused;
-    }
+    void retire_pickup() { effects_detail::retire_pickup(g.st, p.link); }
 
     Pass retire_and_next() {
         retire_pickup();

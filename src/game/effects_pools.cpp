@@ -55,11 +55,6 @@ std::optional<unsigned> find_free_popup(GameState& s) {
     return n;
 }
 
-// The pickup a draw-list record shows is collected for the rest of the level.
-void retire_pickup(GameState& s, SourceRef link) {
-    if (link.index != SourceRef::kNone) s.live.effect_sources[link.index].frame = assets::kEffectSourceUnused;
-}
-
 }  // namespace
 
 // SpawnDebrisElement.

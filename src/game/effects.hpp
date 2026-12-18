@@ -13,8 +13,8 @@ struct Sim;
 
 // UpdateFollowerSlots: each thrown weapon (slots 2..5), then the club (slot 0) unless the player
 // is in a vehicle, against the creatures and, when it hits none, the secret cells; a club hit
-// bounces a player moving vertically up (PlayerVelY = -80). FollowerOverlapMode is 1 during the
-// scan (weapon hitboxes) and 0 at exit.
+// throws a player who is moving vertically back up (PlayerVelY = -80). FollowerOverlapMode is 1
+// during the scan (weapon hitboxes) and 0 at exit.
 void update_follower_slots(Sim& g);
 
 // ProcessPlayerContacts: once per frame; unless the player is blinking after a hurt, the player's

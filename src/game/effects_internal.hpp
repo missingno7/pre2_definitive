@@ -31,8 +31,10 @@ inline constexpr u16 kCreatureHurts = 9;   // a creature hurts the player
 }  // namespace sfx
 
 // Sprite frames (frame numbers, without the frame word's flag bits).
-inline constexpr u16 kBonesFrame = 0x46;          // bones of a killed creature or of lost energy:
-inline constexpr u16 kBonesLastFrame = 0x49;      //   46h..49h spin while they slide
+// Bones: what a killed creature or the player's lost energy bursts into. Frames 46h..49h spin
+// while they slide; touched, each one is small food (types 11h..14h): a piece of energy back.
+inline constexpr u16 kBonesFrame = 0x46;
+inline constexpr u16 kBonesLastFrame = 0x49;
 inline constexpr u16 kFirstPickupFrame = 0x80;    // pickup sprites 80h.. (the random ones: 80h..DEh)
 inline constexpr u16 kRandomPickupFrames = 0x5F;
 inline constexpr u16 kFirstScoreFrame = 0x4A;     // score popups 4Ah..5Ah: BonusPointTable values
@@ -88,6 +90,12 @@ inline AudioSource slot_sound_source(const SlotHeader& h, unsigned slot) {
                        static_cast<u8>(slot < 0xFF ? slot : 0xFF)};
 }
 
+// The level's pickup behind a draw-list record is collected for the rest of the level (a
+// particle's link is kNone: nothing).
+inline void retire_pickup(GameState& s, SourceRef link) {
+    if (link.index != SourceRef::kNone) s.live.effect_sources[link.index].frame = assets::kEffectSourceUnused;
+}
+
 // Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).
 inline void free_render_slot(Sim& g, unsigned slot) {
     SlotHeader& h = g.st.slots.header(slot);
@@ -102,7 +110,8 @@ inline void free_render_slot(Sim& g, unsigned slot) {
 u16 random_pickup_frame(Sim& g);
 
 // SpawnPlayerBurst: the player's energy flies off as bones (six per heart plus the loose pieces)
-// from 48 pixels above the player's feet; the energy becomes 0. Nothing without energy.
+// from 48 pixels above the player's feet, to be collected again; the energy becomes 0. Nothing
+// without energy.
 void scatter_player_energy(Sim& g);
 
 // ---- weapon hits (effects_hits.cpp) ----------------------------------------------------------
