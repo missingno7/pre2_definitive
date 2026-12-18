@@ -1,7 +1,8 @@
-// Level load: LoadLevel (MODULE2 cs:3ED6) and the level-load routines of c/render.c
-// (LoadLevelTileSet, ClassifyTileCache, BuildAnimatedTileTables, ScrollEffectSources,
-// RebaseEntitySpriteRefs, ApplySecretTilePatches, BuildDecorList, SavePristineTriggerRows).
+// Level load: LoadLevel and the level-load routines of c/render.c (LoadLevelTileSet,
+// ClassifyTileCache, BuildAnimatedTileTables, ScrollEffectSources, RebaseEntitySpriteRefs,
+// ApplySecretTilePatches, BuildDecorList, SavePristineTriggerRows).
 // level-format.md 4..7, proximity-trap-residue.md 2 and 7.4, passwords.md.
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -20,6 +21,18 @@ namespace pre2 {
 namespace {
 
 using assets::Tile16;
+
+// Planar graphics: a byte holds one bit-plane of eight pixels, the leftmost in bit 7.
+constexpr u8 pixel_bit(unsigned b) { return static_cast<u8>(0x80u >> b); }
+
+// The planar byte of colour bit `plane` of pixels 8 * half .. 8 * half + 7 of a tile row.
+u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half) {
+    u8 v = 0;
+    for (unsigned b = 0; b < 8; ++b) {
+        if (((t.pixels[row * 16 + half * 8 + b] >> plane) & 1) != 0) v |= pixel_bit(b);
+    }
+    return v;
+}
 
 // ---- the stray cache graphic of TileIndexTable words FFFFh (proximity-trap-residue.md 7.4) ------
 
@@ -43,9 +56,9 @@ constexpr u32 stray_block_bytes() {
 }
 static_assert(tables::kStrayTileGraphicBlockByte + tables::kStrayTileGraphicSize <= stray_block_bytes());
 
-// UploadSpriteTiles with a TileIndexTable word FFFFh: the 128 bytes at sheet paragraph
-// (FEFFh * 8) mod 10000h past TileSheetSegment, i.e. bytes 43.. of frame 19Fh's plane-1 block,
-// taken as a tile graphic (bytes 32p..32p+31 = plane p, two bytes per row, bit 7 leftmost).
+// UploadSpriteTiles with a TileIndexTable word FFFFh reads the tile graphic from a sheet offset
+// that wraps into frame 19Fh: 128 bytes from byte 43 of that frame's plane-1 block, taken as a
+// tile graphic (bytes 32p..32p+31 = plane p, two bytes per row, bit 7 leftmost).
 Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
     const u16 frame = tables::kStrayTileGraphicFrame;
     if (sheet.size() <= frame) unreachable_quirk("stray tile graphic: sprite sheet without frame 19Fh");
@@ -54,15 +67,15 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
     if (fr.width != m.width || fr.height != m.height) {
         unreachable_quirk("stray tile graphic: sprite sheet frame 19Fh differs from kFrameMetrics");
     }
-    const unsigned rb = fr.row_bytes();
-    // Byte q of the frame's plane-1 block (colour bit 1 of eight pixels, bit 7 leftmost).
-    auto plane1_byte = [&](unsigned q) -> u8 {
-        const unsigned row = q / rb;
-        const unsigned col = (q % rb) * 8;
+    const unsigned row_bytes = fr.row_bytes();
+    // Byte q of the frame's plane-1 block: colour bit 1 of eight pixels.
+    auto plane1_byte = [&](unsigned q) {
+        const unsigned row = q / row_bytes;
+        const unsigned col = (q % row_bytes) * 8;
         u8 v = 0;
         for (unsigned b = 0; b < 8; ++b) {
             const unsigned x = col + b;
-            if (x < fr.width && (fr.at(static_cast<int>(x), static_cast<int>(row)) & 0x02) != 0) v = b8(v | (0x80 >> b));
+            if (x < fr.width && (fr.at(static_cast<int>(x), static_cast<int>(row)) & 0x02) != 0) v |= pixel_bit(b);
         }
         return v;
     };
@@ -73,10 +86,7 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
         const unsigned row = (i % 32) / 2;
         const unsigned half = i % 2;
         for (unsigned b = 0; b < 8; ++b) {
-            if ((byte & (0x80 >> b)) != 0) {
-                u8& px = t.pixels[row * 16 + half * 8 + b];
-                px = b8(px | (1 << plane));
-            }
+            if ((byte & pixel_bit(b)) != 0) t.pixels[row * 16 + half * 8 + b] |= static_cast<u8>(1u << plane);
         }
     }
     return t;
@@ -84,14 +94,13 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
 
 // ---- the level segment ---------------------------------------------------------------------------
 
-// The 64K of LevelSegment as LoadLevel leaves it. The stash through VRAM 9DC0h and the copy-back
-// walk one running offset through the four planes (4 x 6240h bytes, wrapping at 10000h), so every
-// byte of the segment gets back the value it had before UNION.SQZ was decoded over it: the
-// LoadSqzFile output (level-format.md 7 step 6). That output is the decoded file: the map
-// (MapRows x 256), TileIndexTable (256 little-endian words), the file graphics (128 planar bytes
-// each: plane 0..3, 16 rows x 2 bytes, bit 7 leftmost) and the 13A5h-byte state block. The
-// backdrop load then overwrites it from row MapRows on (overlay_backdrop): unguarded map reads past
-// MapRows read backdrop bytes (STATE_MAP open question 3).
+// The 64K of the level segment as LoadLevel leaves it. The original stashes it in video memory
+// while UNION.SQZ is decoded over it and copies it back so that every byte gets back its value:
+// the decoded level file (level-format.md 7 step 6): the map (MapRows x 256), TileIndexTable (256
+// little-endian words), the file graphics (128 planar bytes each: plane 0..3, 16 rows x 2 bytes)
+// and the level's state block. The backdrop load then overwrites it from row MapRows on
+// (overlay_backdrop): unguarded map reads past MapRows read backdrop bytes (STATE_MAP open
+// question 3).
 // Past the end of the decoded file the segment holds what the decoder's work area and earlier
 // loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
 // the allocation; before and beyond it, memory of earlier screens): not part of the decoded
@@ -103,48 +112,40 @@ void fill_level_segment(Sim& g, const assets::LevelFile& file) {
     std::array<u8, kMapBytes>& seg = g.st.level.map;
     seg.fill(0);
     std::size_t pos = 0;
-    auto put = [&](u8 v) {
-        if (pos < seg.size()) seg[pos] = v;
+    auto put = [&](unsigned byte) {
+        if (pos < seg.size()) seg[pos] = static_cast<u8>(byte);
         ++pos;
     };
     for (u8 v : file.map) put(v);
     for (u16 w : file.tile_index) {
-        put(lo8(w));
-        put(hi8(w));
+        put(w & 0xFF);
+        put(w >> 8);
     }
     for (const Tile16& t : file.graphics) {
         for (unsigned plane = 0; plane < 4; ++plane) {
             for (unsigned row = 0; row < 16; ++row) {
-                for (unsigned half = 0; half < 2; ++half) {
-                    u8 v = 0;
-                    for (unsigned b = 0; b < 8; ++b) {
-                        if (((t.pixels[row * 16 + half * 8 + b] >> plane) & 1) != 0) v = b8(v | (0x80 >> b));
-                    }
-                    put(v);
-                }
+                for (unsigned half = 0; half < 2; ++half) put(tile_plane_byte(t, plane, row, half));
             }
         }
     }
     for (u8 v : file.state) put(v);
 }
 
-// LoadLevel, after the copy-back: LoadSqzFile(BACKn) decodes the backdrop into NextFreeSegment,
-// which LoadLevelTileSet left at the variant block (LevelSegment + MapRows * 16, render.c
-// LoadLevel "SET_DW(DS_NextFreeSegment, nfs)"): its 32000 planar bytes (plane 0..3, 8000 each,
-// 40-byte rows, bit 7 leftmost) overwrite the segment from offset MapRows * 256. Not modelled: the
-// word at +2875h, which LoadLevel then overwrites with a word of VRAM A000:2875h (the push/pop of
-// ds:[2875h] across the load) - 28h rows past MapRows, beyond any view or map read.
+// LoadLevel, after the copy-back: LoadSqzFile(BACKn) decodes the backdrop right after the map
+// (render.c LoadLevel, NextFreeSegment): its 32000 planar bytes (plane 0..3, 8000 each, 40-byte
+// rows) overwrite the segment from offset MapRows * 256. Not modelled: one word 40 rows past
+// MapRows that LoadLevel then overwrites with a word of video memory, beyond any view or map read.
 void overlay_backdrop(Sim& g, const assets::IndexedImage& back) {
     decode_picture_into_level_segment(g, back, std::size_t{g.st.level.map_rows} << 8);
 }
 
 // ---- tile cache classification -------------------------------------------------------------------
 
-// The graphic UploadSpriteTiles / LoadLevelTileSet put into the cache slot of tile id `t`.
+// The graphic UploadSpriteTiles / LoadLevelTileSet put into the cache slot of tile id `t`: a tile
+// word below 100h is a graphic of the level file, a larger one a graphic of UNION.SQZ.
 const Tile16& cache_graphic(const Sim& g, const assets::LevelFile& file, const Tile16& stray, unsigned t) {
     const u16 w = file.tile_index[t];
     if (w < 0x100) {
-        // LoadLevelTileSet: file graphic w at variant offset 200h + 80h * w.
         if (w >= file.graphics.size()) unreachable_quirk("LoadLevelTileSet: tile word past the file graphics");
         return file.graphics[w];
     }
@@ -156,262 +157,219 @@ const Tile16& cache_graphic(const Sim& g, const assets::LevelFile& file, const T
     return shared[w - 0x100];
 }
 
-// ClassifyTileCache (MODULE2 cs:4232): per tile id in order, the colour-0 compare of its cache
-// slot: no colour-0 pixel = class 0, all colour 0 = class 1, else the next masked class from
-// MixedTileCount + 1 (MixedTileCount starts at 1 and is never read: not state). Classes 1 and
-// masked set GridDirtyFlag (never cleared here). PrevCameraCol = AA55h.
+// ClassifyTileCache: per tile id in order, by its colour-0 (transparent) pixels: none = class 0
+// (opaque), all = class 1 (empty), some = the next masked class from 2 on (the count is a byte
+// and wraps). Classes 1 and masked set GridDirtyFlag (never cleared here).
 void classify_tile_cache(Sim& g, const assets::LevelFile& file) {
     const Tile16 stray = stray_tile_graphic(g.game_assets().sprites);
-    u8 mixed_tile_count = 1;
+    u8 masked_class = 1;
     for (unsigned t = 0; t < assets::kTileIdCount; ++t) {
         const Tile16& gfx = cache_graphic(g, file, stray, t);
-        u8 dl = 0xFF;   // AND of the 32 colour-0 mask bytes
-        u8 dh = 0x00;   // OR
-        for (unsigned row = 0; row < 16; ++row) {
-            for (unsigned half = 0; half < 2; ++half) {
-                u8 mask = 0;
-                for (unsigned b = 0; b < 8; ++b) {
-                    if (gfx.pixels[row * 16 + half * 8 + b] == 0) mask = b8(mask | (0x80 >> b));
-                }
-                dl = b8(dl & mask);
-                dh = b8(dh | mask);
-            }
-        }
-        if (dh == 0) {
+        const auto transparent = std::count(gfx.pixels.begin(), gfx.pixels.end(), u8{0});
+        if (transparent == 0) {
             g.st.level.tile_class_table[t] = 0;
-        } else if (dl == 0xFF) {
+        } else if (transparent == static_cast<std::ptrdiff_t>(gfx.pixels.size())) {
             g.st.level.tile_class_table[t] = 1;
             g.st.camera.grid_dirty_flag = 1;
         } else {
-            mixed_tile_count = b8(mixed_tile_count + 1);
-            g.st.level.tile_class_table[t] = mixed_tile_count;
+            ++masked_class;
+            g.st.level.tile_class_table[t] = masked_class;
             g.st.camera.grid_dirty_flag = 1;
         }
     }
-    g.st.present.prev_camera_col = 0xAA55;
+    g.st.present.prev_camera_col = 0xAA55;   // not a column: the next frame redraws everything
 }
 
-// BuildAnimatedTileTables (MODULE2 cs:42AF): identity phases, and for a tile with TileFlagsTable
-// bit 80h the triple (t, t+1, t+2) rotated through the three phase tables; the loop then skips
-// the triple. AnimVisibleFlag = 1 when any triple exists.
+// BuildAnimatedTileTables: every tile is its own frame in the three phase tables, except an
+// animated triple: a tile t with TileFlagsTable bit 80h and the two after it cycle t -> t+1 -> t+2
+// (phase p shows t + (i + p) mod 3 for tile t + i). AnimVisibleFlag = 1 when any triple exists.
 void build_animated_tile_tables(Sim& g) {
     LevelState& lv = g.st.level;
-    u8 dl = 0;
-    unsigned bx = 0;
-    do {
-        if ((lv.tables.tile_flags_table[bx] & 0x80) == 0) {
-            lv.anim_phase_tables[0][bx] = b8(static_cast<int>(bx));
-            lv.anim_phase_tables[1][bx] = b8(static_cast<int>(bx));
-            lv.anim_phase_tables[2][bx] = b8(static_cast<int>(bx));
-            lv.anim_tile_flags[bx] = 0;
-        } else {
-            // quirk: a triple starting at FEh or FFh writes past the 256-byte tables (into the
-            // next phase table, AnimTileFlags and IrisPointX); no shipped level has one.
-            if (bx > 0xFD) unreachable_quirk("BuildAnimatedTileTables: animated triple past tile FDh");
-            dl = 1;
-            const u8 t = b8(static_cast<int>(bx));
-            const u8 t1 = b8(t + 1);
-            const u8 t2 = b8(t + 2);
-            lv.anim_phase_tables[0][bx] = t;
-            lv.anim_phase_tables[1][bx + 2] = t;
-            lv.anim_phase_tables[2][bx + 1] = t;
-            lv.anim_phase_tables[0][bx + 1] = t1;
-            lv.anim_phase_tables[1][bx] = t1;
-            lv.anim_phase_tables[2][bx + 2] = t1;
-            lv.anim_phase_tables[0][bx + 2] = t2;
-            lv.anim_phase_tables[1][bx + 1] = t2;
-            lv.anim_phase_tables[2][bx] = t2;
-            lv.anim_tile_flags[bx] = 1;
-            lv.anim_tile_flags[bx + 1] = 1;
-            lv.anim_tile_flags[bx + 2] = 1;
-            bx += 2;
+    bool any_animated = false;
+    for (unsigned t = 0; t < assets::kTileIdCount; ++t) {
+        if ((lv.tables.tile_flags_table[t] & 0x80) == 0) {
+            for (auto& phase : lv.anim_phase_tables) phase[t] = static_cast<u8>(t);
+            lv.anim_tile_flags[t] = 0;
+            continue;
         }
-        bx += 1;
-    } while ((bx >> 8) == 0);
-    g.st.camera.anim_visible_flag = dl;
+        // quirk: a triple starting at FEh or FFh writes past the 256-byte tables (into the
+        // next phase table, AnimTileFlags and IrisPointX); no shipped level has one.
+        if (t > 0xFD) unreachable_quirk("BuildAnimatedTileTables: animated triple past tile FDh");
+        any_animated = true;
+        for (unsigned p = 0; p < 3; ++p) {
+            for (unsigned i = 0; i < 3; ++i) lv.anim_phase_tables[p][t + i] = static_cast<u8>(t + (i + p) % 3);
+        }
+        for (unsigned i = 0; i < 3; ++i) lv.anim_tile_flags[t + i] = 1;
+        t += 2;
+    }
+    g.st.camera.anim_visible_flag = any_animated ? 1 : 0;
 }
 
 // ---- level fix-ups ---------------------------------------------------------------------------------
 
-// ScrollEffectSources (MODULE2 cs:414D): every used effect source and terrain entity
-// frame += 35h - SpriteBankA (the file value; RebaseEntitySpriteRefs resets it afterwards).
+// The level's sprites come in two banks, numbered by the level file from SpriteBankA and
+// SpriteBankB; the game draws them from frame 35h and 138h.
+inline constexpr u16 kBankAFirstFrame = 0x35;
+inline constexpr u16 kBankBFirstFrame = 0x138;
+
+// ScrollEffectSources: every placed pickup and platform frame moves from bank A's file numbering
+// to frame 35h (the plain difference: frames of bank B move by the same amount; RebaseEntity-
+// SpriteRefs resets SpriteBankA afterwards).
 void scroll_effect_sources(Sim& g) {
-    const u16 dx = g.st.live.sprite_banks.sprite_bank_a;
-    for (assets::EffectSource& s : g.st.live.effect_sources) {
-        if (s.frame != 0xFFFF) s.frame = w16(s.frame - dx + 0x35);
+    const u16 bank_a = g.st.live.sprite_banks.sprite_bank_a;
+    for (assets::EffectSource& pickup : g.st.live.effect_sources) {
+        if (pickup.frame != 0xFFFF) pickup.frame = pickup.frame - bank_a + kBankAFirstFrame;
     }
-    for (assets::TerrainEntity& t : g.st.live.terrain_entities) {
-        if (t.sprite != 0xFFFF) t.sprite = w16(t.sprite - dx + 0x35);
+    for (assets::TerrainEntity& platform : g.st.live.terrain_entities) {
+        if (platform.sprite != 0xFFFF) platform.sprite = platform.sprite - bank_a + kBankAFirstFrame;
     }
 }
 
-// RebaseEntitySpriteRefs (MODULE2 cs:4182): unless SpriteBankA is FFFFh, each entity sprite word
-// >= SpriteBankB moves to 138h + (w - B), else >= SpriteBankA to 35h + (w - A) (unsigned);
-// then SpriteBankA = 35h, SpriteBankB = 138h. The original walks the arena while the stride byte
-// is <= 32h; the parsed list ends at the first stride >= 32h (FFh in every shipped file).
+// RebaseEntitySpriteRefs: unless SpriteBankA is FFFFh, each spawner's sprite moves into the bank
+// it belongs to (unsigned compares: B first, then A; a sprite below A stays); then the banks
+// read 35h and 138h. The original walks the arena while the stride byte is <= 32h; the parsed
+// list ends at the first stride >= 32h (FFh in every shipped file).
 void rebase_entity_sprite_refs(Sim& g) {
     assets::LevelBlock& live = g.st.live;
-    const u16 dx = live.sprite_banks.sprite_bank_a;
-    const u16 bx = live.sprite_banks.sprite_bank_b;
-    if (dx != 0xFFFF) {
+    const u16 bank_a = live.sprite_banks.sprite_bank_a;
+    const u16 bank_b = live.sprite_banks.sprite_bank_b;
+    if (bank_a != 0xFFFF) {
         for (u16 i = 0; i < live.entities.count; ++i) {
-            assets::Entity& e = live.entities.records[i];
-            u16 ax = e.sprite;
-            if (ax == 0xFFFF) continue;
-            if (ax >= bx) {
-                ax = w16(ax - bx + 0x138);
-                e.sprite = ax;
-            } else if (ax >= dx) {
-                ax = w16(ax - dx + 0x35);
-                e.sprite = ax;
-            }
+            assets::Entity& spawner = live.entities.records[i];
+            const u16 sprite = spawner.sprite;
+            if (sprite == 0xFFFF) continue;
+            if (sprite >= bank_b) spawner.sprite = sprite - bank_b + kBankBFirstFrame;
+            else if (sprite >= bank_a) spawner.sprite = sprite - bank_a + kBankAFirstFrame;
         }
     }
-    live.sprite_banks.sprite_bank_a = 0x35;
-    live.sprite_banks.sprite_bank_b = 0x138;
+    live.sprite_banks.sprite_bank_a = kBankAFirstFrame;
+    live.sprite_banks.sprite_bank_b = kBankBFirstFrame;
 }
 
-// ApplySecretTilePatches (MODULE2 cs:3EAD): each used cell-change record puts its camouflage tile
-// into the map and keeps the map's tile in +1; SecretCellTotal += the used count.
+// ApplySecretTilePatches: each secret cell shows its camouflage tile; the map's tile is kept in
+// the record for the reveal. SecretCellTotal counts them.
 void apply_secret_tile_patches(Sim& g) {
-    u16 dx = 0;
-    for (assets::CellChange& c : g.st.live.cell_changes) {
-        const u16 cell = c.cell;
+    u16 placed = 0;
+    for (assets::CellChange& secret : g.st.live.cell_changes) {
+        const u16 cell = secret.cell;
         if (cell == 0xFFFF) continue;
-        dx = w16(dx + 1);
-        const u8 al = c.camouflage_tile;
-        const u8 old = g.st.level.map[cell];
-        g.st.level.map[cell] = al;
-        c.saved_tile = old;
+        ++placed;
+        secret.saved_tile = g.st.level.map[cell];
+        g.st.level.map[cell] = secret.camouflage_tile;
     }
-    g.st.level.secret_cell_total = w16(g.st.level.secret_cell_total + dx);
+    g.st.level.secret_cell_total += placed;
 }
 
-// BuildDecorList (MODULE2 cs:40BD): the effect sources with (frame & 1FFFh) in 11Bh..12Ah (the
-// password digit glyphs) sorted by X (bubble passes over the count - 1 adjacent pairs, unsigned,
-// equal X keep their order); each group of four gets frames 11Bh + the nibbles of
-// ComputePasswordCode(CurrentLevel (+0Ah in expert mode), cbw), top nibble first. Nothing when
-// the count is 0 or not a multiple of four.
-// The original keeps the pointer list at ds:6A88 (IrisPointX); RunIrisClose only reads stale
-// words of it after a frame's last point, which changes the scan's run time, not the picture
+// BuildDecorList: the level-code display. Placed digit sprites (frame & 1FFFh in 11Bh..12Ah, the
+// sixteen hex digits) in order of X (unsigned; equal X keep their table order) show, four at a
+// time, the level's code (ComputePasswordCode of CurrentLevel, + 0Ah in expert mode), top digit
+// first. Nothing when their count is 0 or not a multiple of four.
+// The original keeps the list in the storage of IrisPointX; RunIrisClose only reads stale words
+// of it after a frame's last point, which changes the scan's run time, not the picture
 // (effects.md 7), so the list is a local here.
-void build_decor_list(Sim& g) {
-    std::array<u16, assets::kEffectSourceCount> list{};   // effect source indices
-    u16 bp = 0;
+void show_level_code_digits(Sim& g) {
+    constexpr u16 kFirstDigitFrame = 0x11B;
+    auto& pickups = g.st.live.effect_sources;
+    std::array<u16, assets::kEffectSourceCount> digits{};   // indices into the placed objects
+    std::size_t count = 0;
     for (u16 i = 0; i < assets::kEffectSourceCount; ++i) {
-        const u16 ax = w16((g.st.live.effect_sources[i].frame & 0x1FFF) - 0x11B);
-        if (ax <= 0x0F) {
-            list[bp] = i;
-            bp = w16(bp + 1);
-        }
+        const u16 digit = (pickups[i].frame & kFrameNumberMask) - kFirstDigitFrame;   // wraps below 11Bh
+        if (digit < 16) digits[count++] = i;
     }
-    if (bp == 0 || (bp & 3) != 0) return;
-    u16 swaps = 0;
-    do {
-        swaps = 0;
-        for (u16 p = 0; p + 1 < bp; ++p) {
-            const u16 a = list[p];
-            const u16 b = list[p + 1];
-            if (g.st.live.effect_sources[b].x < g.st.live.effect_sources[a].x) {
-                list[p] = b;
-                list[p + 1] = a;
-                swaps = w16(swaps + 1);
-            }
-        }
-    } while (swaps != 0);
-    u8 al = g.st.game.current_level;
-    if (g.st.game.expert_mode != 0) al = b8(al + 0x0A);
-    const u16 code = compute_password_code(g, sx8(al));
-    u16 si = 0;
-    while (bp != 0) {
-        u16 dx = code;
-        for (unsigned k = 0; k < 4; ++k) {
-            const u16 target = list[si];
-            si = w16(si + 1);
-            const u16 nib = (dx >> 12) & 0x0F;
-            g.st.live.effect_sources[target].frame = w16(0x11B + nib);
-            dx = w16(dx << 4);
-        }
-        bp = w16(bp - 4);
+    if (count == 0 || count % 4 != 0) return;
+    // The original's bubble sort swaps only a strictly smaller X: a stable sort.
+    std::stable_sort(digits.begin(), digits.begin() + static_cast<std::ptrdiff_t>(count),
+                     [&](u16 a, u16 b) { return pickups[a].x < pickups[b].x; });
+    u8 code_level = g.st.game.current_level;
+    if (g.st.game.expert_mode != 0) code_level += 10;
+    // The level number is sign-extended from its byte (always below 80h).
+    const u16 code = compute_password_code(g, static_cast<i8>(code_level));
+    for (std::size_t i = 0; i < count; ++i) {
+        const unsigned shift = 12 - 4 * (i % 4);
+        pickups[digits[i]].frame = kFirstDigitFrame + ((code >> shift) & 0x0F);
     }
 }
 
-// SavePristineTriggerRows (MODULE2 cs:41CA): for each used proximity trigger, the rectangle from
-// its top-left cell - steps rows, rows + steps high and cols wide, goes to the pristine bank as
-// one record (header word dest, word rows | cols << 8, then the cells row by row); the live
-// record's +6 gets the bank offset of the saved bottom row (di - cols). The template was copied
-// before, so it keeps FFFFh there (proximity-trap-residue.md 2).
-void save_pristine_trigger_rows(Sim& g) {
+// SavePristineTriggerRows: for each rising block, the area it will rise through (its rows plus
+// `steps` rows above, `cols` wide) is saved to the pristine bank (one record: the top-left cell,
+// the size, then the cells row by row). The block's bank_cursor gets the bank offset of the saved
+// bottom row (each record counted with a 4-byte header). The template was copied before, so it
+// keeps FFFFh there (proximity-trap-residue.md 2).
+void save_rising_block_areas(Sim& g) {
     LevelState& lv = g.st.level;
     lv.pristine_block_count = 0;
-    u16 di = 0;   // bank byte offset: the original bank at NextFreeSegment:0
-    for (assets::ProximityTrigger& r : g.st.live.proximity_triggers) {
-        if (r.map_offset == 0xFFFF) continue;
-        u16 si = w16(r.map_offset - (r.steps << 8));
-        const u8 dl = b8(r.rows + r.steps);
-        const u8 dh = r.cols;
+    u16 bank_offset = 0;   // the original bank's byte offset (NextFreeSegment:0)
+    for (assets::ProximityTrigger& block : g.st.live.proximity_triggers) {
+        if (block.map_offset == 0xFFFF) continue;
+        const u8 rows = block.rows + block.steps;
+        const u8 cols = block.cols;
         // A zero count runs its loop 256 times in the original and RestoreSceneryMap then copies
-        // CH:CL = 0 bytes per row; no shipped trap has one, and none exceeds 256 cells.
-        if (dl == 0 || dh == 0 || static_cast<unsigned>(dl) * dh > 256) {
+        // 0 bytes per row; no shipped block has one, and none exceeds 256 cells.
+        if (rows == 0 || cols == 0 || unsigned{rows} * cols > 256) {
             unreachable_quirk("SavePristineTriggerRows: proximity block outside the pristine record model");
         }
-        PristineBlock& blk = lv.pristine_bank[lv.pristine_block_count];
-        lv.pristine_block_count = b8(lv.pristine_block_count + 1);
-        blk.map_offset = si;
-        blk.rows = dl;
-        blk.cols = dh;
-        di = w16(di + 4);
+        PristineBlock& saved = lv.pristine_bank[lv.pristine_block_count];
+        ++lv.pristine_block_count;
+        u16 cell = block.map_offset - block.steps * 256;
+        saved.map_offset = cell;
+        saved.rows = rows;
+        saved.cols = cols;
+        bank_offset += 4;
         unsigned n = 0;
-        u8 rows = dl;
-        do {
-            u8 al = dh;
-            do {
-                blk.cells[n++] = lv.map[si];
-                si = w16(si + 1);
-                di = w16(di + 1);
-                al = b8(al - 1);
-            } while (al != 0);
-            si = w16(si - dh + 0x100);
-            rows = b8(rows - 1);
-        } while (rows != 0);
-        r.bank_cursor = w16(di - dh);
+        for (unsigned row = 0; row < rows; ++row) {
+            for (unsigned col = 0; col < cols; ++col) {
+                saved.cells[n++] = lv.map[cell];
+                ++cell;
+                ++bank_offset;
+            }
+            cell += 256 - cols;
+        }
+        block.bank_cursor = bank_offset - cols;
     }
 }
+
+// A collectible counted for the level's percentage: a placed pickup with raw frame 6Eh..75h or
+// 80h..DBh (items-and-scoring.md 7).
+bool is_collectible(u16 frame) { return (frame >= 0x6E && frame <= 0x75) || (frame >= 0x80 && frame <= 0xDB); }
 
 }  // namespace
 
-// LoadLevel (MODULE2 cs:3ED6).
+// LoadSqzFile of a planar picture into the level segment.
 void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset) {
+    constexpr std::size_t kPlaneBytes = 8000;
+    constexpr std::size_t kRowBytes = 40;
     std::array<u8, kMapBytes>& seg = g.st.level.map;
-    for (int plane = 0; plane < 4; ++plane) {
+    for (unsigned plane = 0; plane < 4; ++plane) {
         for (int y = 0; y < picture.height; ++y) {
             for (int xb = 0; xb < picture.width / 8; ++xb) {
                 u8 v = 0;
-                for (int b = 0; b < 8; ++b) {
-                    if (((picture.at(xb * 8 + b, y) >> plane) & 1) != 0) v = b8(v | (0x80 >> b));
+                for (unsigned b = 0; b < 8; ++b) {
+                    if (((picture.at(xb * 8 + static_cast<int>(b), y) >> plane) & 1) != 0) v |= pixel_bit(b);
                 }
-                const std::size_t pos = offset + static_cast<std::size_t>(plane) * 8000 + static_cast<std::size_t>(y) * 40 +
-                                        static_cast<std::size_t>(xb);
-                if (pos < seg.size()) seg[pos] = v;
+                const std::size_t pos = offset + plane * kPlaneBytes + static_cast<std::size_t>(y) * kRowBytes + static_cast<std::size_t>(xb);
+                if (pos < seg.size()) seg[pos] = v;   // bytes past the segment are lost
             }
         }
     }
 }
 
+// LoadLevel.
 void load_level(Sim& g, u8 level) {
     GameState& s = g.st;
     s.game.current_level = level;
+    // A level after 0Ah (bonus rooms, second parts) keeps half the totals of the level before it,
+    // which doubled them; the others start from 0.
     if (level > 0x0A) {
-        s.level.level_item_total = w16(s.level.level_item_total >> 1);
-        s.level.secret_cell_total = w16(s.level.secret_cell_total >> 1);
+        s.level.level_item_total >>= 1;
+        s.level.secret_cell_total >>= 1;
     } else {
         s.level.level_item_total = 0;
         s.level.secret_cell_total = 0;
         s.level.level_items_collected = 0;
         s.level.secret_cells_revealed = 0;
     }
-    // LevelFileChar / BackFileChar select the files: g.level_assets(level). The FFh fill of
-    // 7E5Eh..9202h is overwritten by the state block copy below; the 40Bh render-slot words with
+    // LevelFileChar / BackFileChar select the files: g.level_assets(level). The FFh fill of the
+    // state block is overwritten by the state block copy below; the render-slot words filled with
     // the caller's AH are overwritten by ResetRenderSlots before any read (STATE_MAP open
     // questions): both dead stores.
     const assets::LevelAssets& la = g.level_assets(level);
@@ -422,7 +380,7 @@ void load_level(Sim& g, u8 level) {
     if (s.level.map_rows != la.file.map_rows) unreachable_quirk("LoadLevel: level file rows differ from LevelMapRowsTable");
     fill_level_segment(g, la.file);
 
-    // The state block 7E5Eh..9202h (copy_words / copy_bytes from the variant block).
+    // The level's state block.
     s.level.tables = la.state.tables;
     s.live = la.state.block;
 
@@ -438,29 +396,20 @@ void load_level(Sim& g, u8 level) {
     scroll_effect_sources(g);
     rebase_entity_sprite_refs(g);
     apply_secret_tile_patches(g);
-    build_decor_list(g);
-    s.level.block_template = s.live;   // rep movsb 815Eh -> 9203h
-    save_pristine_trigger_rows(g);
+    show_level_code_digits(g);
+    s.level.block_template = s.live;   // what ResetLevelState restores
+    save_rising_block_areas(g);
 
-    // Collectible pick-ups: raw frame word in 6Eh..75h or 80h..DBh.
-    u16 decor = 0;
-    for (const assets::EffectSource& src : s.live.effect_sources) {
-        const u16 w = src.frame;
-        if (w == 0xFFFF) continue;
-        if (w < 0x6E) continue;
-        if (w > 0xDB) continue;
-        if (w >= 0x80) {
-            decor = w16(decor + 1);
-            continue;
-        }
-        if (w > 0x75) continue;
-        decor = w16(decor + 1);
-    }
-    s.level.level_item_total = w16(s.level.level_item_total + decor);
-    const u8 lv2 = s.game.current_level;
-    if (lv2 < 0x0A && tables::kWarpLevelTable[lv2] != 0xFF) {
-        s.level.level_item_total = w16(s.level.level_item_total << 1);
-        s.level.secret_cell_total = w16(s.level.secret_cell_total << 1);
+    u16 collectibles = 0;
+    for (const assets::EffectSource& pickup : s.live.effect_sources)
+        if (is_collectible(pickup.frame)) ++collectibles;
+    s.level.level_item_total += collectibles;
+    // Levels 1, 2, 3, 6 and 9 (WarpLevelTable entry not FFh: a second part or a bonus room)
+    // double the totals; the level after them halves them again.
+    const u8 current = s.game.current_level;
+    if (current < 0x0A && tables::kWarpLevelTable[current] != 0xFF) {
+        s.level.level_item_total <<= 1;
+        s.level.secret_cell_total <<= 1;
     }
     bump_all_slot_generations(g);
     note_level_loaded(g);

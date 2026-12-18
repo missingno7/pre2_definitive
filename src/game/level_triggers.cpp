@@ -1,5 +1,9 @@
-// Triggers: GetPlayerTile (MODULE3 cs:549A), TryCaveTrigger (cs:52FE) and UpdateProximityTriggers
-// (cs:53F6) of c/level.c. triggers.md 1..3, proximity-trap-residue.md 7, bosses.md 3.
+// Caves and rising blocks: GetPlayerTile, TryCaveTrigger and UpdateProximityTriggers of
+// c/level.c. triggers.md 1..3, proximity-trap-residue.md 7, bosses.md 3.
+//
+// A cave is a hidden passage: crouching on its entry cell moves the player to its destination
+// and pans the camera there. A rising block (the reconstruction's proximity trigger) is a block
+// of map cells that slides up one row at a time once the player comes near its trigger cell.
 #include <array>
 
 #include "core/trap.hpp"
@@ -13,24 +17,73 @@
 
 namespace pre2 {
 
-// GetPlayerTile (MODULE3 cs:549A).
-u16 get_player_tile(const Sim& g) {
-    const u8 row = lo8(sar16(g.st.slots.player.y, 4));
-    const u8 col = lo8(sar16(g.st.slots.player.x, 4));
-    return make16(col, row);
+using namespace level_detail;
+
+// GetPlayerTile.
+u16 player_cell(const Sim& g) { return cell_at(g.st.slots.player.x, g.st.slots.player.y); }
+
+// ---- caves (TryCaveTrigger) --------------------------------------------------------------------
+
+namespace {
+
+inline constexpr u16 kCavePanRightLimitCol = 0xEC;   // the right scroll limit while the camera pans
+inline constexpr u8 kCavePanRowStep = 16;             // the pan moves whole rows
+
+// Pans the camera to (target_col, target_row), rows first, one row or column at a time; the edges
+// are loaded at every step. The pan compares the low bytes of CameraRow / CameraCol and ignores the
+// scroll's limit report: a target the scroll cannot reach makes the original loop forever.
+void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
+    GameState& s = g.st;
+    while ((s.camera.camera_row & 0xFF) != target_row) {
+        const bool down = (s.camera.camera_row & 0xFF) < target_row;
+        const bool at_limit = down ? scroll_view_down(g, kCavePanRowStep) : scroll_view_up(g, kCavePanRowStep);
+        if (at_limit) {
+            unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera row target out of scroll range"
+                                         : "TryCaveTrigger: camera row target out of scroll range (endless pan)");
+        }
+    }
+    while ((s.camera.camera_col & 0xFF) != target_col) {
+        const bool right = (s.camera.camera_col & 0xFF) < target_col;
+        const bool at_limit = right ? scroll_view_right(g) : scroll_view_left(g);
+        if (at_limit) {
+            unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera column target out of the region's interval"
+                                         : "TryCaveTrigger: camera column target out of scroll range (endless pan)");
+        }
+    }
 }
 
-// ---- TryCaveTrigger (MODULE3 cs:52FE) ------------------------------------------------------------
+// The level-5 tree: entering its cave resets the fight (bosses.md 3).
+void enter_level5_tree_cave(Sim& g) {
+    GameState& s = g.st;
+    s.live.header.level_flags &= 1;
+    s.level5.level5_hit_recoil = 0;
+    s.level5.level5_hits_left = 5;
+    s.level5.level5_phase &= 0xFF00;   // only the low byte is written
+    s.level5.level5_part_c_frame = 0;
+    s.level5.level5_part_a_pose = 1;
+    s.level5.level5_part_b_pose = 0;
+    s.level5.level5_step_timer = 110;
+    s.level5.level5_steps_left = 8;
+    // The original fills 69h bytes with FFh from slot 91 on: slots 91..96 lose their frames
+    // (identity rule (b)).
+    for (unsigned i = 0; i < 6; ++i) {
+        if (!s.slots.terrain[i].is_free()) bump_slot_generation(g, kSlotTerrain0 + i);
+    }
+    level5_fill_terrain_slots(s);
+}
 
-// Head, up to the ClearStaggeredBlocks call.
+}  // namespace
+
+// Head, up to the ClearStaggeredBlocks call: a crouch landing (LandingBlockTimer) on a cave's entry
+// cell, not in a vehicle.
 CaveTriggerHit try_cave_trigger_begin(Sim& g) {
     GameState& s = g.st;
     if (s.per_life.landing_block_timer == 0) return {};
     if (s.per_life.player_alt_mode_flag != 0) return {};
-    const u16 dx = get_player_tile(g);
+    const u16 cell = player_cell(g);
     for (u8 k = 0; k < assets::kCaveTriggerCount; ++k) {
-        // quirk: an unused record (FFFFh) matches player cell (FFh, FFh) (triggers.md 2).
-        if (s.live.cave_triggers[k].source_tile == dx) {
+        // quirk: an unused record (FFFFh) matches the player cell (FFh, FFh) (triggers.md 2).
+        if (s.live.cave_triggers[k].source_tile == cell) {
             note_camera_cut(g, CameraCut::Room);
             s.slots.player.vel_x = 0;
             s.slots.player.vel_y = 0;
@@ -45,13 +98,13 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     GameState& s = g.st;
     s.per_life.fine_scroll = 0;
     s.view.modern.fine_x = 0;   // the modern camera: the pan below is in whole columns
-    const assets::CaveTrigger rec = s.live.cave_triggers[index];
+    const assets::CaveTrigger cave = s.live.cave_triggers[index];
     const u16 saved_limit = s.live.header.camera_right_limit_col;
-    s.live.header.camera_right_limit_col = 0xEC;
-    s.slots.player.x = static_cast<u16>(lo8(rec.dest) << 4);
-    s.slots.player.y = static_cast<u16>(hi8(rec.dest) << 4);
-    u8 tcol = lo8(rec.camera);
-    u8 trow = hi8(rec.camera);
+    s.live.header.camera_right_limit_col = kCavePanRightLimitCol;
+    s.slots.player.x = (cave.dest & 0xFF) * 16;   // the destination cell's top-left corner
+    s.slots.player.y = (cave.dest >> 8) * 16;
+    u8 target_col = cave.camera & 0xFF;
+    u8 target_row = cave.camera >> 8;
     if (s.view.variant) {
         // c/level.c TryCaveTrigger (variant): the arrival region is selected first and its camera
         // column clamped into that region (pre2_view_cave); the row target is clamped to the
@@ -59,58 +112,28 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         // the departure column; the original's Y-then-X pan with its edge loads runs at every
         // step; then a full redraw is requested.
         ViewState& v = s.view;
-        tcol = lo8(view_cave(g, rec.gate, tcol));
+        target_col = view_cave(g, cave.gate, target_col) & 0xFF;
         const unsigned max_row = s.level.map_rows > v.geo.rows ? s.level.map_rows - v.geo.rows : 0;
-        if (trow > max_row) trow = static_cast<u8>(max_row);
+        if (target_row > max_row) target_row = static_cast<u8>(max_row);
         const u16 min_col = v.camera_min_col;
         const u16 max_col = v.camera_max_col;
         if (v.camera_min_col > s.camera.camera_col) v.camera_min_col = s.camera.camera_col;
         if (v.camera_max_col < s.camera.camera_col) v.camera_max_col = s.camera.camera_col;
-        while (lo8(s.camera.camera_row) != trow) {
-            const bool at_limit = lo8(s.camera.camera_row) < trow ? scroll_view_down(g, 0x10) : scroll_view_up(g, 0x10);
-            if (at_limit) unreachable_quirk("TryCaveTrigger: widescreen camera row target out of scroll range");
-        }
-        while (lo8(s.camera.camera_col) != tcol) {
-            const bool at_limit = lo8(s.camera.camera_col) < tcol ? scroll_view_right(g) : scroll_view_left(g);
-            if (at_limit) unreachable_quirk("TryCaveTrigger: widescreen camera column target out of the region's interval");
-        }
+        pan_camera(g, target_col, target_row, true);
         v.camera_min_col = min_col;
         v.camera_max_col = max_col;
-        s.present.prev_camera_col = 0x55AA;   // PrevCameraCol: full redraw request
+        s.present.prev_camera_col = 0x55AA;   // a full redraw request
         s.camera.grid_dirty_flag = 1;
     }
-    // The pan compares the low bytes of CameraRow / CameraCol and ignores the scroll's CF: a
-    // target the scroll cannot reach makes the original loop forever.
-    while (lo8(s.camera.camera_row) != trow) {
-        const bool at_limit = lo8(s.camera.camera_row) < trow ? scroll_view_down(g, 0x10) : scroll_view_up(g, 0x10);
-        if (at_limit) unreachable_quirk("TryCaveTrigger: camera row target out of scroll range (endless pan)");
-    }
-    while (lo8(s.camera.camera_col) != tcol) {
-        const bool at_limit = lo8(s.camera.camera_col) < tcol ? scroll_view_right(g) : scroll_view_left(g);
-        if (at_limit) unreachable_quirk("TryCaveTrigger: camera column target out of scroll range (endless pan)");
-    }
+    pan_camera(g, target_col, target_row, false);   // the variant has arrived: nothing to do
     s.live.header.camera_right_limit_col = saved_limit;
-    s.per_life.scroll_follow_gate = rec.gate;
+    s.per_life.scroll_follow_gate = cave.gate;
     s.per_life.landing_block_timer = 0;
-    if (s.game.current_level == 5) {
-        s.live.header.level_flags = b8(s.live.header.level_flags & 1);
-        s.level5.level5_hit_recoil = 0;
-        s.level5.level5_hits_left = 5;
-        s.level5.level5_phase = with_lo8(s.level5.level5_phase, 0);   // byte write
-        s.level5.level5_part_c_frame = 0;
-        s.level5.level5_part_a_pose = 1;
-        s.level5.level5_part_b_pose = 0;
-        s.level5.level5_step_timer = 0x6E;
-        s.level5.level5_steps_left = 8;
-        // 69h bytes FFh at 5570h: slots 91..96 lose their frames (identity rule (b)).
-        for (unsigned i = 0; i < 6; ++i) {
-            if (!s.slots.terrain[i].is_free()) bump_slot_generation(g, kSlotTerrain0 + i);
-        }
-        level5_fill_terrain_slots(s);
-    }
+    if (s.game.current_level == 5) enter_level5_tree_cave(g);
     // The modern camera (project's own rule): a free arrival is placed by its controller before
     // the reveal; a locked room keeps the record's camera.
-    if (rec.gate == 0) seed_modern_camera(g);
+    if (cave.gate == 0) seed_modern_camera(g);
+    // One frame of the arrival, drawn before the reveal.
     redraw_overlay_tiles(g);
     copy_ring_window_to_page(g);
     update_terrain_entities(g);
@@ -127,16 +150,19 @@ void try_cave_trigger_finish_tail(Sim& g) {
     update_wind_and_flakes(g);
 }
 
-// ---- UpdateProximityTriggers (MODULE3 cs:53F6) -----------------------------------------------------
+// ---- rising blocks (UpdateProximityTriggers) ---------------------------------------------------
 
 namespace {
 
-// Byte j of the vacated-row fill read at bank offset cursor + j (proximity-trap-residue.md 7.2,
-// 7.3: decision D1, explicit fill tables). The cursor is always FFFFh - (k - 1) * cols at step k
-// (ResetLevelState restores the template's FFFFh after SavePristineTriggerRows wrote the real
-// one), so the step number is recovered from it.
+inline constexpr u8 kRisingBlockShake = 7;   // ShakeMagnitude while a block rises
+inline constexpr u16 kTriggerReach = 8;      // cells right of the trigger cell that set it off
+
+// Byte j of the row a rising block leaves behind, read at pristine-bank offset cursor + j
+// (proximity-trap-residue.md 7.2, 7.3: decision D1, explicit fill tables). The cursor is always
+// FFFFh - (k - 1) * cols at step k (ResetLevelState restores the template's FFFFh after
+// SavePristineTriggerRows wrote the real one), so the step number is recovered from it.
 u8 trap_fill_byte(const Sim& g, u16 cursor, u8 cols, unsigned j) {
-    const unsigned back = static_cast<u16>(0xFFFF - cursor);
+    const unsigned back = 0xFFFFu - cursor;
     if (cols == 0 || back % cols != 0) {
         unreachable_quirk("UpdateProximityTriggers: bank cursor not FFFFh-derived (fill outside the D1 tables)");
     }
@@ -155,65 +181,63 @@ u8 trap_fill_byte(const Sim& g, u16 cursor, u8 cols, unsigned j) {
     unreachable_quirk("UpdateProximityTriggers: trap shape outside the shipped fill tables");
 }
 
+// Writes `tile` into the map at `cell` and redraws the cell if it is visible.
+void put_tile(Sim& g, u16 cell, u8 tile) {
+    std::array<u8, kMapBytes>& map = g.st.level.map;
+    if (map[cell] != tile) {
+        map[cell] = tile;
+        note_map_cell_changed(g, cell);
+    }
+    redraw_tile_if_visible(g, tile, cell);
+}
+
+// A fired block rises one row every fourth frame: each cell from the row above the block down to
+// its second-lowest row takes the cell below it (top to bottom, left to right); the lowest row,
+// left behind, is filled from the pristine bank (or, with cfg.trap_fill_bugfix, keeps its tiles).
+void raise_block(Sim& g, assets::ProximityTrigger& block) {
+    GameState& s = g.st;
+    s.per_life.shake_magnitude = kRisingBlockShake;
+    if ((s.per_life.sprite_pass_counter & 3) != 0) return;
+    const u8 cols = block.cols;
+    u16 cell = block.map_offset - 256;   // the row above the block
+    for (unsigned row = 0; row < byte_count(block.rows); ++row) {
+        for (unsigned col = 0; col < byte_count(cols); ++col) {
+            put_tile(g, cell, s.level.map[cell_below(cell)]);
+            ++cell;
+        }
+        cell += 256 - cols;
+    }
+    block.map_offset -= 256;
+    // `cell` is now the first cell of the row left behind.
+    if (!g.cfg.trap_fill_bugfix) {
+        for (unsigned j = 0; j < byte_count(cols); ++j) {
+            put_tile(g, cell, trap_fill_byte(g, block.bank_cursor, cols, j));
+            ++cell;
+        }
+    }
+    block.bank_cursor -= static_cast<i8>(cols);   // the width read as a signed byte (no block is 128 wide)
+    --block.steps;
+    if (block.steps == 0) block.state = assets::kProximityIdle;
+}
+
 }  // namespace
 
+// UpdateProximityTriggers: a waiting block holds its trigger cell in `state`; it fires when the
+// player's cell is the trigger cell or up to eight cells after it (the cell difference: the same
+// row, or across the row end near column 255).
 void update_proximity_triggers(Sim& g) {
     GameState& s = g.st;
-    const u16 dx = get_player_tile(g);
-    for (assets::ProximityTrigger& r : s.live.proximity_triggers) {
-        const u16 w = r.state;
-        if (w == assets::kProximityIdle) continue;
-        if (w == assets::kProximityFired) {
-            s.per_life.shake_magnitude = 7;
-            if ((lo8(s.per_life.sprite_pass_counter) & 3) != 0) continue;
-            std::array<u8, kMapBytes>& map = s.level.map;
-            const u8 cols = r.cols;
-            u8 rows = r.rows;
-            u16 di = w16(r.map_offset - 0x100);
-            // The block moves up one row: top to bottom, left to right, each cell takes the cell
-            // below and is redrawn if visible.
-            do {
-                u8 n = cols;
-                do {
-                    const u8 t = map[w16(di + 0x100)];
-                    if (map[di] != t) {
-                        map[di] = t;
-                        note_map_cell_changed(g, di);
-                    }
-                    redraw_tile_if_visible(g, t, di);
-                    di = w16(di + 1);
-                    n = b8(n - 1);
-                } while (n != 0);
-                di = w16(di - cols + 0x100);
-                rows = b8(rows - 1);
-            } while (rows != 0);
-            r.map_offset = w16(r.map_offset - 0x100);
-            // The vacated row: `cols` bytes read at NextFreeSegment:[+6], the offset wrapping.
-            const u16 bx = r.bank_cursor;
-            u8 n = cols;
-            unsigned j = 0;
-            do {
-                if (!g.cfg.trap_fill_bugfix) {   // D1 enhanced mode: the vacated cell keeps its tile
-                    const u8 v = trap_fill_byte(g, bx, cols, j);
-                    if (map[di] != v) {
-                        map[di] = v;
-                        note_map_cell_changed(g, di);
-                    }
-                    redraw_tile_if_visible(g, v, di);
-                }
-                di = w16(di + 1);
-                ++j;
-                n = b8(n - 1);
-            } while (n != 0);
-            r.bank_cursor = w16(r.bank_cursor - sx8(cols));
-            r.steps = b8(r.steps - 1);
-            if (r.steps == 0) r.state = assets::kProximityIdle;
+    const u16 player = player_cell(g);
+    for (assets::ProximityTrigger& block : s.live.proximity_triggers) {
+        if (block.state == assets::kProximityIdle) continue;
+        if (block.state == assets::kProximityFired) {
+            raise_block(g, block);
             continue;
         }
-        const u16 dist = neg16(w16(w - dx));
-        if (dist <= 8) {
-            r.state = assets::kProximityFired;
-            s.per_life.shake_magnitude = 7;
+        const u16 cells_after = player - block.state;
+        if (cells_after <= kTriggerReach) {
+            block.state = assets::kProximityFired;
+            s.per_life.shake_magnitude = kRisingBlockShake;
         }
     }
 }
