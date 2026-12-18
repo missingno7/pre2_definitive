@@ -31,13 +31,17 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | the hero | `player` | PlayerX.., render slot 1 | `objects[1]`, `player_t` |
-| club (melee weapon) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
-| thrown weapon (axe, after a weapon pickup) | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |
+| club: weapon 0, the one the hero starts with (frames 41h, 42h) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
+| the four weapons, by their pickup sprite: club (42h), hammer (EBh, swung: EBh..F0h), axe (61h, thrown: 43h..45h, 5Bh), double axe (115h, thrown: 112h..115h) | `weapon` 0..3 | weapon index | |
+| a thrown axe or double axe | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |
 | energy: hearts and pieces | `energy` (hearts 0..3), `energy_pieces` (0..5, six per heart) | Energy, EnergyPieces | `player_energy` |
 | lives | `lives` | Lives | `player_lifes` |
 | charging a strike | `charge_level` | ChargeLevel | |
 | flying, gliding, diving | `flight` (`PlayerAirFlags` bits) | flight / glide | `player_flying_flag` |
-| vehicle (pickups 41h..4Ah) | `vehicle` mode | alt mode | |
+| hang glider (the owner's word: rogalo); picked up as types 41h..4Ah = frames 76h..7Fh | `glider` mode | alt mode, "flying vehicle" | flying |
+| the hero holding the glider: lower body 27h..34h, upper body with the glider 77h..7Fh (its tilt: `pitch`) | `glider` body and overlay frames | alt-mode frames | |
+| walking crouched (Down held), also walking into the wind on a slippery floor (the snow level): frame 15h | `crouch_walk` | crawl | |
+| bones the hero drops when hurt (46h..49h) | `bones` | energy scatter debris | |
 | look around (keypad 5) | `look` | InputLook | |
 | afterimage behind the hero | `trail` | trail ring, slots 6..10 | |
 
@@ -60,9 +64,12 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | food, toys, tools, cards: the pickups | `pickup` | effect source (ds:8F1D), collectible | items |
 | BONUS letters | `bonus_letters` (mask) | BonusLetterMask | `player_bonus_letters_mask` |
 | fridge (all five letters, 100,000 points) | `fridge` | | |
-| kitchen utensils (three of the special items) | `utensils` | special items bits 3..5 | `player_utensils_mask` |
+| special items, types 2Dh..32h = frames 62h..67h: pot, lighter, stove, fork, knife, spoon (the lighter opens the exit) | `special_items` mask | special items bits 0..5, KeyItemMask | |
+| kitchen utensils: fork, knife, spoon | `utensils` | special items bits 3..5 | `player_utensils_mask` |
+| food dropped by a treasure cell (6Fh..75h: ice cream, bananas, grapes, fries, doughnut, ham, burger) | `treasure` | treasure cell | |
+| skulls (DCh, DDh; types A7h, A8h), grenade (DEh; A9h, destroys every creature on screen), bomb (DFh; AAh), light switches ON/OFF (E9h, EAh; B4h, B5h), spray can (C6h; 91h, scatters the fireflies) | names to settle | energy scatter, smart bomb, transmute, lights on/off | |
 | hidden pickups popping out of a hit wall | `secret` / `burst` | secret cell, burst particles slots 23..54 | secret bonuses, `thing_t` |
-| rising score numbers | `score_popup` | score popup, slots 75..90 | scores |
+| rising score numbers (4Ah is "100") and words (E4h YUCK!!, E5h EXTRA!, E6h SUPER!) | `score_popup` | score popup, slots 75..90 | scores |
 | moving and falling platforms | `platform` | terrain entity, slots 91..97 | decor |
 | rising block that slides up when the hero nears | `rising_block` | proximity trigger | |
 | hidden passage entered by crouching | `cave` | cave trigger | |
@@ -105,5 +112,9 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 
 The names above marked with frame numbers were checked against the sprite sheet of the GOG files
 (December 2026). The ones still open are asked of the project owner with pictures and recorded
-here when answered.
+here when answered. Answered by the owner: the club (41h, 42h), the thrown axe (43h, 44h), the
+bones dropped when hurt (46h..49h), "100" (4Ah), the crouched walk (15h), the hang glider and its
+lower (27h..34h) and upper (77h..7Fh) body frames.
+
+A pickup's sprite frame is its type + 35h (items-and-scoring.md 3); a type is not a frame.
 
