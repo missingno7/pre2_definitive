@@ -1,8 +1,9 @@
 # Architecture
 
 Prehistorik 2 Definitive is the original game's logic, kept exact, written as an ordinary
-native program. The algorithms, constants, integer arithmetic, update order and quirks come
-from the matching reconstruction (`pre2_recon`); the machine they ran on does not exist here.
+native program. What the game does (its rules, constants, integer results, update order and
+quirks) comes from the matching reconstruction (`pre2_recon`); how the engine does it is its own,
+and the machine the original ran on does not exist here.
 There is no DOS memory image, no segment or register model, no hardware emulation and no
 original executable at run time.
 
@@ -65,11 +66,15 @@ typed fields grouped by what they are and by lifetime (session, game, level, lif
 object holds game state: no file-scope statics, no globals, no hidden caches that outlive a
 call (scratch that the original keeps between calls is state and lives in `GameState`).
 
-- Field names are the reconstruction's labels in `snake_case` (`EnemyTransformTimer` ->
-  `enemy_transform_timer`). `docs/STATE_MAP.md` maps every original label to its field.
-- Each field keeps the original width. Fields the original treats as bit patterns, wrapping
-  counters or both signed and unsigned are `u8`/`u16` and are cast at the point of use, exactly
-  as the C translation does. Purely signed quantities may be `i8`/`i16`.
+- Field names say what the value is in the game, in the words of `docs/GLOSSARY.md`. Many
+  are still the reconstruction's labels in `snake_case` (`EnemyTransformTimer` ->
+  `enemy_transform_timer`); `docs/STATE_MAP.md` maps every original label to its field, so a
+  field may be renamed freely.
+- A field's type says what it holds: signed quantities (positions, speeds, distances) are
+  signed, bit sets and ids unsigned. Where the game depends on a 16-bit wrap or an 8-bit
+  truncation, the width is kept and the operation that relies on it is named
+  (docs/MODERNIZATION.md). Some fields are still stored in the original's unsigned width and
+  converted at the point of use; that is being removed record by record.
 - Positions are whole pixels (Y = bottom anchor); velocities are 1/16 pixel per frame
   (`pos += sar(vel, 4)`); tiles are 16x16.
 - Original pointers become typed references: an index into the pool, table or script the
@@ -90,11 +95,13 @@ sizes, palettes, per-level file data) are generated a second time into `assets/e
 
 ## Simulation routines
 
-Every simulation routine is a free function in namespace `pre2`, named after its source
-routine in `snake_case`, with the routine's label in a comment:
+Every simulation routine is a free function in namespace `pre2` named for what it does; its
+leading comment says what it does in the game and may name the original routine once, for
+cross-checking with the reconstruction:
 
 ```cpp
-// UpdatePlayerProjectiles (MODULE3): moves projectile slots 2..5; frees a slot not drawn last tick.
+// Moves the thrown weapons (slots 2..5); a weapon not drawn last frame is gone.
+// Original: UpdatePlayerProjectiles.
 void update_player_projectiles(Sim& g);
 ```
 
@@ -102,11 +109,13 @@ void update_player_projectiles(Sim& g);
 immutable decoded data of the running game and level), `g.cfg` (the `GameConfig`) and `g.out`
 (the outputs of the current step: audio commands, presentation records).
 
-- Translate the algorithm, not the machine: registers become parameters, locals and return
-  values; flags become `bool` results; table dispatch becomes `switch` or a function table.
-- Keep the original order of reads and writes and every arithmetic detail (truncation,
-  arithmetic shifts, wraps, saturation, unsigned compares). When in doubt, copy the structure
-  of the C translation.
+- Write the rule, not the machine: no register names, no instruction-by-instruction
+  structure, no values carried in a variable only because a register held them. Flags become
+  `bool` results; table dispatch becomes `switch` or a function table.
+- Keep every observable result: the order of effects (random draws, sound commands, writes a
+  later step reads), truncation, arithmetic shifts, wraps, saturation, unsigned compares. An
+  intermediate computation may differ when its result is provably the same; the gate in
+  docs/MODERNIZATION.md decides, not resemblance to the C translation.
 - Do not fix, tune, simplify or generalise gameplay. A bug of the original is part of the
   game; mark it `// quirk:`.
 - A routine never blocks, waits, sleeps or loops on input. Where the original waits in the
@@ -295,16 +304,17 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
 
 ## Provenance and comments
 
-A comment on a recovered routine names the source routine (`// UpdateBossFight (MODULE3
-cs:6F6A)`); a comment on a quirk names the specification section. Comments say what the code
-does that is not obvious from it. They do not narrate the port, and they do not repeat the
-code. Historical addresses appear only in such provenance comments, in `tools/` and in
-`verification/`.
+Comments explain the game: the rule, the invariant, the edge case, why a number is what it
+is. A routine's leading comment may name the original routine once (`Original:
+UpdateBossFight.`); a quirk names the specification section. Comments do not narrate
+instructions or the port and do not repeat the code. Original addresses (`cs:6F6A`, `ds:78C6`,
+`loc_5D83`) appear in `docs/ROUTINE_MAP.md`, `docs/STATE_MAP.md`, `docs/TABLE_MAP.md`, `tools/`
+and `verification/`, and in code only where the address itself is the data being modelled.
 
 ## Verification
 
-Confidence comes first from direct correspondence to the reconstructed routines. On top of
-that, `verification/` builds the recon C reference headlessly and dumps a semantic trace per
+Confidence comes from comparison with the original, not from resemblance to it.
+`verification/` builds the recon C reference headlessly and dumps a semantic trace per
 gameplay tick (player, sprites, pools, generators, camera, score, progression, audio commands)
 for a scripted input schedule; `pre2-headless --trace` dumps the same from `GameState`; a
 difference is investigated by reading the source routine, never tuned away.
