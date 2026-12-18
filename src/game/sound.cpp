@@ -1,6 +1,7 @@
-// Sound: the game-side effects of StartSoundEffect and ActivateResourceSlot (recon c/system.c;
-// audio.md 5-7). The tracker, mixer, DMA and DSP work is the audio engine's: here only the
-// commands it is driven by and the state the logic reads.
+// Sound: what the game does when it starts a sound effect or asks for a piece of music (audio.md
+// 5-7; recon c/system.c StartSoundEffect, ActivateResourceSlot). The tracker, mixer and output
+// device are the audio engine's: here only the commands that drive it and the state the game
+// reads back.
 #include "game/sound.hpp"
 
 #include "core/trap.hpp"
@@ -10,49 +11,52 @@ namespace pre2 {
 
 namespace {
 
+// ResourceFlags bits of a music slot.
+constexpr u8 kSlotActive = 0x01;   // the song playing (or last loaded)
+constexpr u8 kSlotPinned = 0x08;   // keeps its active bit when another song starts
+
+// SoundState bits.
+constexpr u8 kOutputOn = 0x01;      // the player's sound switch (F3)
+constexpr u8 kSongStarted = 0x02;   // a song is loaded and its output may run
+
 void emit(Sim& g, AudioCommandKind kind, u16 id) {
     g.out.audio.push_back(AudioCommand{kind, id, AudioSource{}});
 }
 
-// resource_sound_update (loc_046F): the tail of ActivateResourceSlot.
-void resource_sound_update(Sim& g) {
-    if (g.st.audio.sound_state & 1) emit(g, AudioCommandKind::OutputStart, 0);   // StartSbBlock
-    g.st.audio.sound_state = static_cast<u8>(g.st.audio.sound_state | 2);
-    emit(g, AudioCommandKind::OutputReady, 1);
-}
-
-// activate_slot_body (loc_0300..loc_0482): mark the slot active, then the module rebuild, which
-// is the engine's (SongBegin before the page-in, SongEnd after the rebuild).
-void activate_slot_body(Sim& g, u8 slot) {
+// The song in `slot` becomes the active one and starts from its beginning: loading and
+// rebuilding the module is the audio engine's work between SongBegin and SongEnd; then the
+// output restarts (it runs only while the player's sound switch is on).
+void start_song(Sim& g, u8 slot) {
     auto& flags = g.st.audio.resource_flags;
-    flags[slot] = static_cast<u8>(flags[slot] | 1);
-    for (std::size_t di = 0; di < kResourceSlotCount; ++di) {
-        if (di != slot && !(flags[di] & 8)) flags[di] = static_cast<u8>(flags[di] & 0xFE);
+    flags[slot] = static_cast<u8>(flags[slot] | kSlotActive);
+    for (std::size_t other = 0; other < kResourceSlotCount; ++other) {
+        if (other != slot && !(flags[other] & kSlotPinned)) flags[other] = static_cast<u8>(flags[other] & ~kSlotActive);
     }
-    g.st.audio.sound_state = static_cast<u8>(g.st.audio.sound_state & 0xFD);
+    g.st.audio.sound_state = static_cast<u8>(g.st.audio.sound_state & ~kSongStarted);
     emit(g, AudioCommandKind::SongBegin, slot);
-    // PageInResource and the module rebuild: no game state (the module image is the engine's).
     emit(g, AudioCommandKind::SongEnd, slot);
-    resource_sound_update(g);
+    if (g.st.audio.sound_state & kOutputOn) emit(g, AudioCommandKind::OutputStart, 0);
+    g.st.audio.sound_state = static_cast<u8>(g.st.audio.sound_state | kSongStarted);
+    emit(g, AudioCommandKind::OutputReady, 1);
 }
 
 }  // namespace
 
-// StartSoundEffect (MODULE1 cs:0282): the effect voice is the engine's; the command carries the
-// whole DX and the source position the reconstruction tags it with.
+// Original: StartSoundEffect. The effect voice is the audio engine's; the command carries the
+// effect number and the source position the reconstruction tags it with.
 void start_sound_effect(Sim& g, u16 id, AudioSource source) {
     g.out.audio.push_back(AudioCommand{AudioCommandKind::SoundEffect, id, source});
 }
 
-// ActivateResourceSlot (MODULE1 cs:02CC). SbDetected is cfg.sound (STATE_MAP: the Sb* plumbing is
-// not state; the reference machine has a Sound Blaster). OptionBits 40h (/B) is clear in every
-// configuration GameConfig expresses, so the real activation path is taken.
+// Original: ActivateResourceSlot. Music needs a Sound Blaster (cfg.sound; STATE_MAP: the
+// device plumbing is not state). The original's /B option, which would only restart the output,
+// is off in every configuration GameConfig expresses.
 void activate_resource_slot(Sim& g, u8 slot) {
     if (slot >= kResourceSlotCount) unreachable_quirk("ActivateResourceSlot: slot beyond the 18-entry resource table");
     if (!g.cfg.sound) return;
-    if (g.st.audio.resource_flags[slot] & 1) return;       // already the active slot
-    if (g.st.input_log.demo_playback == 1) return;         // the music does not change in a demo
-    activate_slot_body(g, slot);
+    if (g.st.audio.resource_flags[slot] & kSlotActive) return;   // already playing: it plays on
+    if (g.st.input_log.demo_playback == 1) return;                // a demo keeps the music
+    start_song(g, slot);
 }
 
 }  // namespace pre2

@@ -9,8 +9,9 @@ namespace {
 
 constexpr std::size_t index_of(PoolKind k) { return static_cast<std::size_t>(k); }
 
-// c/pools.c original_count, initial_count, maximum_count (Child, Particle, DrawList, Popup,
-// Point, Terrain).
+// Capacities per role, in PoolKind order (Child, Particle, DrawList, Popup, Point, Terrain): the
+// original table sizes, the widescreen simulation's starting sizes and its maximums
+// (c/pools.c original_count, initial_count, maximum_count).
 constexpr std::array<u16, kPoolKindCount> kOriginalCount = {kChildSlots, kParticleSlots, kDrawListSlots,
                                                             kPopupSlots, kChainDotCount, kTerrainDrawSlots};
 constexpr std::array<u16, kPoolKindCount> kInitialCount = {24, 64, 70, 32, 40, 16};
@@ -104,7 +105,10 @@ const TerrainSlot& terrain_at(const GameState& s, unsigned n) { return terrain_a
 
 unsigned render_count(const GameState& s) {
     if (!s.view.variant) return kSlotCount;
-    return 29u + pool_count(s, PoolKind::Child) + pool_count(s, PoolKind::Particle) + pool_count(s, PoolKind::DrawList) +
+    // The slots outside the growable roles: 0..10 (weapons, player, trail) and 98..115 (the
+    // tree's leaves, the boss parts, the gauge).
+    constexpr unsigned kFixedSlots = kSlotChild0 + (kSlotCount - kSlotL5Mirror0);
+    return kFixedSlots + pool_count(s, PoolKind::Child) + pool_count(s, PoolKind::Particle) + pool_count(s, PoolKind::DrawList) +
            pool_count(s, PoolKind::Popup) + pool_count(s, PoolKind::Terrain);
 }
 
