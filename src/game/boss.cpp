@@ -164,14 +164,14 @@ void part_hurts_player(Sim& g, unsigned slot) {
 // frame's pose: the strike and guard arms hurt the player; landing on the head bounces him,
 // higher and with a sound while up is held.
 void check_player_contact(Sim& g) {
-    if (g.st.per_life.outcome.respawn != 0) return;
+    if (g.st.per_life.outcome.respawn.running()) return;
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_arm_slot));
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_arm_slot));
     const unsigned head = boss_part_slot(g.st.boss.boss_head_slot);
     const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, head);
     if (!touch || !touch.landing) return;
     i16 bounce = kBounceVelY;
-    if (g.st.input.input_up != 0) {
+    if (g.st.input.input_up) {
         bounce = kHighBounceVelY;
         start_sound_effect(g, Sfx::Bounce, slot_source(g, AudioSourceKind::Boss, head));
     }
@@ -204,7 +204,7 @@ void gorilla_hit(Sim& g, unsigned slot) {
     g.st.boss.boss_hit_tick = now;
     start_sound_effect(g, Sfx::Pickup, slot_source(g, AudioSourceKind::Record, slot));
     for (BossPartSlot& p : g.st.slots.boss_parts) p.request_flash();
-    g.st.per_life.player.has_glider = 0;
+    g.st.per_life.player.has_glider = false;
     increment_aggression(g);
 
     assets::BossBlock& boss = g.st.live.boss;

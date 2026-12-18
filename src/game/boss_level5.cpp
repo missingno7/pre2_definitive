@@ -54,7 +54,7 @@ void update_leaves(Sim& g) {
         u16 shown_frame = leaf.frame;
         // quirk: the first test of a new leaf uses the mirror slot's stale position and frame
         // (bosses.md 3.3 step 2).
-        if (g.st.per_life.outcome.respawn == 0 && test_hitbox_overlap(g, kSlotPlayer, mirror)) {
+        if (!g.st.per_life.outcome.respawn.running() && test_hitbox_overlap(g, kSlotPlayer, mirror)) {
             knock_back_sliding(g, -128, -128);
             drain_player_energy(g);
             leaf.frame = kSlotFree;
@@ -203,7 +203,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
         return;
     }
     if (const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1); touch && touch.landing) {
-        player.vel_y = g.st.input.input_up != 0 ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
+        player.vel_y = g.st.input.input_up ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
     }
 }
 
@@ -259,7 +259,7 @@ void update_level5_sequence(Sim& g) {
     if ((g.st.per_life.clock.sprite_pass_counter & 3) == 0) l5.level5_foliage_frame = next_in_cycle(l5.level5_foliage_frame);
     const bool step_frame = step_poses(g);
 
-    if (g.st.per_life.outcome.respawn == 0) {
+    if (!g.st.per_life.outcome.respawn.running()) {
         branch_a_contact(g, step_frame);
         check_weapon_hits(g);
         if (g.st.slots.player.x > kRightWallX) {

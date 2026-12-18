@@ -24,10 +24,6 @@ constexpr u8 kBounceFrames = 60;
 constexpr u8 kMusicGameOver = 17;           // resource slot of BOULA.TRK
 constexpr u16 kDeathFrame = 0x21;
 constexpr u16 kGameOverHeroFrame = 0x0D;
-// UpdateLevelState's answers (level_end_mode, end_signal).
-constexpr u8 kLevelEndExit = 1;             // level_end_mode 2 and up: a warp
-constexpr u8 kEndSignalLifeLost = 1;
-constexpr u8 kEndSignalEnding = 0xFF;
 
 // The death bounce: the hero's upward speed starts at 15 and drops by 1 before each move (the
 // first move is 14 pixels up), down to a fall of at most 16 pixels a frame; the hero drifts 5
@@ -99,29 +95,28 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
     f.level_state_ran_sequence = false;
-    const u8 end_mode = s.per_life.outcome.level_end;
-    const u8 respawn = s.per_life.outcome.respawn;
-    const u8 end_signal = s.per_life.outcome.game_end;
+    const LifeOutcome outcome = s.per_life.outcome;   // as the frame left it
+    const bool level_ends = outcome.level_end != LevelEnd::None;
 
     LevelPath path = LevelPath::None;
-    if (end_mode == kLevelEndExit) path = LevelPath::Exit;
-    else if (end_mode > kLevelEndExit) path = on_world_map(s.game.current_level) ? LevelPath::Warp : LevelPath::WarpReturn;
-    else if (respawn == 1) path = LevelPath::Respawn;
-    else if (end_signal == kEndSignalLifeLost) path = LevelPath::LifeLost;
-    else if (end_signal == kEndSignalEnding) path = LevelPath::Ending;
+    if (outcome.level_end == LevelEnd::Exit) path = LevelPath::Exit;
+    else if (level_ends) path = on_world_map(s.game.current_level) ? LevelPath::Warp : LevelPath::WarpReturn;
+    else if (outcome.respawn.due()) path = LevelPath::Respawn;
+    else if (outcome.game_end == GameEnd::GameOver) path = LevelPath::LifeLost;
+    else if (outcome.game_end == GameEnd::Ending) path = LevelPath::Ending;
     if (path == LevelPath::None) {
         return false;
     }
 
     FlowEvent e;
     e.kind = FlowEventKind::SequenceBegin;
-    e.sequence = end_mode != 0 ? SequenceKind::Exit : SequenceKind::Bounce;
+    e.sequence = level_ends ? SequenceKind::Exit : SequenceKind::Bounce;
     e.path = path;
     hooks.fire(e);
-    f.nested = end_mode != 0 ? NestedKind::Exit : NestedKind::Bounce;
+    f.nested = level_ends ? NestedKind::Exit : NestedKind::Bounce;
     f.level_state_ran_sequence = true;
 
-    if (end_mode == 0) {
+    if (!level_ends) {
         if (path == LevelPath::Respawn) {
             begin_death_bounce(g);
             f.level_state = LevelStatePhase::RespawnBounce;
@@ -135,7 +130,7 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
         return true;
     }
 
-    if (end_mode > kLevelEndExit) {
+    if (outcome.level_end != LevelEnd::Exit) {   // a warp
         const u8 level = s.game.current_level;
         if (on_world_map(level)) {
             // A warp into a bonus room: no exit sequence, the bands close and the room starts.
@@ -200,7 +195,7 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
             // signal is set as well, else the restart from the checkpoint.
             const Pace p = step_death_bounce(g, hooks);
             if (p != Pace::Done) return p;
-            if (s.input_log.demo_playback != 0 || s.per_life.outcome.game_end != 0) {
+            if (s.input_log.demo_playback != 0 || s.per_life.outcome.game_end != GameEnd::None) {
                 begin_game_over_path(g);
                 f.level_state = LevelStatePhase::GameOver;
             } else {

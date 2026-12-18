@@ -157,7 +157,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     const SlotHeader& platform = s.slots.header(slot);
-    if (s.per_life.player.on_platform != 0) return false;
+    if (s.per_life.player.on_platform) return false;
     if (platform.y <= p.y) return false;
     const i16 saved_y = p.y;
     const i16 carry_y = s.per_life.player.platform_delta_y;
@@ -168,7 +168,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     p.frame = saved_frame;
     p.y = saved_y;
     if (!touches) return false;
-    s.per_life.player.on_platform = 1;
+    s.per_life.player.on_platform = true;
     p.motion_shift = 0;
     p.x += s.per_life.player.platform_delta_x;
     finish_player_landing(g);
@@ -196,7 +196,7 @@ void update_terrain_entities(Sim& g) {
     unsigned shown = 0;   // render slots written from 91
     const bool grows = s.view.pools_grow();
     const ViewGeometry& view = s.view.geo;
-    s.per_life.player.on_platform = 0;
+    s.per_life.player.on_platform = false;
     for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
         assets::TerrainEntity& e = s.live.terrain_entities[k];
         if (e.is_free()) continue;

@@ -176,7 +176,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
             maybe_emit_player_trail(g);
         }
     }
-    if (s.per_life.player.on_platform == 0) p.vel_y += hop;
+    if (!s.per_life.player.on_platform) p.vel_y += hop;
 
     const bool throws = (weapon.flags & 1) != 0;
     bool throw_failed = false;

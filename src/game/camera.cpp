@@ -22,11 +22,6 @@
 namespace pre2 {
 namespace {
 
-// HScrollDir.
-constexpr u8 kFollowIdle = 0;
-constexpr u8 kFollowRight = 1;   // any other nonzero value follows left (the original writes 2)
-constexpr u8 kFollowLeft = 2;
-
 constexpr u8 kRowStep = 16;      // a whole tile row: the fixed step of the level entry
 
 // The camera band holds the player while his Y is at most 11 rows below the band's top row
@@ -127,23 +122,23 @@ void update_horizontal_camera(Sim& g) {
     const i16 column = wrap16((player.x >> 4) - s.camera.camera_col);
     // Compared unsigned: a player left of the view counts as outside it too.
     const bool outside_view = static_cast<u16>(column) >= v.cols;
-    if (!outside_view && s.per_life.player.on_platform == 0 && player.vel_x == 0) {
-        s.per_life.follow.h_scroll_dir = kFollowIdle;
+    if (!outside_view && !s.per_life.player.on_platform && player.vel_x == 0) {
+        s.per_life.follow.h_scroll_dir = FollowDir::Idle;
         return;
     }
-    const u8 dir = s.per_life.follow.h_scroll_dir;
-    if (dir == kFollowIdle) {
+    const FollowDir dir = s.per_life.follow.h_scroll_dir;
+    if (dir == FollowDir::Idle) {
         // Choose a side (by the push, else by the half of the view he is in); no scroll yet.
         const bool right = player.vel_x == 0 ? column >= v.follow_center : player.vel_x >= 0;
-        if (right && column >= v.follow_start_right) s.per_life.follow.h_scroll_dir = kFollowRight;
-        if (!right && column <= v.follow_start_left) s.per_life.follow.h_scroll_dir = kFollowLeft;
+        if (right && column >= v.follow_start_right) s.per_life.follow.h_scroll_dir = FollowDir::Right;
+        if (!right && column <= v.follow_start_left) s.per_life.follow.h_scroll_dir = FollowDir::Left;
         return;
     }
-    if (dir == kFollowRight) {
-        if (column <= v.follow_stop_left || scroll_view_right(g)) s.per_life.follow.h_scroll_dir = kFollowIdle;
+    if (dir == FollowDir::Right) {
+        if (column <= v.follow_stop_left || scroll_view_right(g)) s.per_life.follow.h_scroll_dir = FollowDir::Idle;
         return;
     }
-    if (column >= v.follow_stop_right || scroll_view_left(g)) s.per_life.follow.h_scroll_dir = kFollowIdle;
+    if (column >= v.follow_stop_right || scroll_view_left(g)) s.per_life.follow.h_scroll_dir = FollowDir::Idle;
 }
 
 // ---- the modern camera (view.hpp ModernCamera; project's own rule) ----------------------------
@@ -181,17 +176,17 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.subject = !p.is_free() || cut;
     v.x = p.x;
     v.y = p.y;
-    // AirborneFlag after UpdatePlayerCollision: 2 = FinishPlayerLanding ran this frame (a landing
-    // on a ground tile, or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity
-    // sets for any ride, vertical ones included); 1 = in the air; 0 = the hard-landing bounce;
-    // FFh = above the map.
-    v.grounded = s.per_life.player.airborne_flag == 2;
-    v.flying = s.per_life.player.has_glider != 0;
+    // Landed: FinishPlayerLanding ran in this frame's collision pass (a landing on a ground tile,
+    // or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity sets for any
+    // ride, vertical ones included).
+    v.grounded = s.per_life.player.ground_contact == GroundContact::Landed;
+    v.flying = s.per_life.player.has_glider;
     // Not under control: a nested Bounce / Exit / GameOver sequence, or RespawnState, EndSignal or
     // LevelEndMode set (the frame that requested them).
     const NestedKind nested = s.flow.nested;
     v.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
-             s.per_life.outcome.respawn != 0 || s.per_life.outcome.game_end != 0 || s.per_life.outcome.level_end != 0;
+             s.per_life.outcome.respawn.running() || s.per_life.outcome.game_end != GameEnd::None ||
+             s.per_life.outcome.level_end != LevelEnd::None;
     v.look = s.view.modern.look;
     v.cam_x = camera_px_x(s);
     v.cam_y = camera_px_y(s);
@@ -263,7 +258,7 @@ void update_modern_camera(Sim& g, bool cut) {
     m.state = r.state;
     m.look = 0;
     if (!v.lock_x) {
-        s.per_life.follow.h_scroll_dir = 0;
+        s.per_life.follow.h_scroll_dir = FollowDir::Idle;
         move_camera_x(g, r.x);
     }
     if (!v.lock_y) {

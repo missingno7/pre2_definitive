@@ -161,9 +161,9 @@ void set_level_video_mode(Sim& g) {
 void step_palette_fade(Sim& g) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;
-    if ((pl.lights.fading_out | pl.lights.fading_in) == 0) return;
+    if (!pl.lights.fading_out && !pl.lights.fading_in) return;
     pl.lights.fade_step = static_cast<u8>(pl.lights.fade_step + 1);
-    const bool fading_in = pl.lights.fading_in != 0;
+    const bool fading_in = pl.lights.fading_in;
     const auto& from = fading_in ? tables::kDarkPalette : level_palette(s);
     const auto& to = fading_in ? level_palette(s) : tables::kDarkPalette;
     constexpr unsigned kComponents = 16 * 3;
@@ -191,8 +191,8 @@ void step_palette_fade(Sim& g) {
     bool any_moved = false;
     for (unsigned k = 0; k < kComponents; ++k) component(s.video.dac[k / 3], k) = faded(k, step, any_moved);
     if (!any_moved) {
-        pl.lights.fading_out = 0;
-        pl.lights.fading_in = 0;
+        pl.lights.fading_out = false;
+        pl.lights.fading_in = false;
     }
 }
 

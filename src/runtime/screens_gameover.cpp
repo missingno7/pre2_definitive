@@ -221,7 +221,7 @@ Pace step_run_game_over_screen(Sim& g) {
             return Pace::Retrace;
         case kGameOverRetrace:
             // No release wait: fire held from play ends the screen after its first frame.
-            if (s.clocks.slow_tick_count >= kTimeoutSlowTicks || s.input.input_fire != 0) {
+            if (s.clocks.slow_tick_count >= kTimeoutSlowTicks || s.input.input_fire) {
                 begin_fade_out_palette_to_black(g);
                 m.phase = kGameOverFadeOut;
                 break;

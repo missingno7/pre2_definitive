@@ -59,15 +59,30 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
 
 // ---- T: input (KeyboardIsr / PollInputState; input.md 2-5) ----------------------------------
 
+// Where the last poll took the six game inputs from. All six come from one source per poll.
+enum class InputSource : u8 {
+    Keyboard,         // the key table (a held input is its FFh)
+    DemoLog,          // the input log of a demo (a held input is 01h)
+};
+
 struct InputState {
     std::array<u8, 128> key_down_table{};  // KeyDownTable: per scan code FFh = held, 00h = up (KeyDown* entries)
     u8 last_scan_code = 0;            // LastScanCode: last byte from the keyboard
-    u8 input_fire = 0;                // InputFire..InputLeft: logical inputs, bit 0
-    u8 input_look = 0;
-    u8 input_up = 0;
-    u8 input_down = 0;
-    u8 input_right = 0;
-    u8 input_left = 0;
+    bool input_fire = false;          // InputFire..InputLeft: the six game inputs, held
+    bool input_look = false;
+    bool input_up = false;
+    bool input_down = false;
+    bool input_right = false;
+    bool input_left = false;
+    InputSource source = InputSource::Keyboard;
+
+    // A held input as the original stores it: the source's byte. Every game rule reads only
+    // whether an input is held; the byte shows only in the trace and in the per-life copies of
+    // the last poll (PlayerLife::horizontal_input_held, vertical_input_held).
+    constexpr u8 held_byte(bool held) const {
+        if (!held) return 0x00;
+        return source == InputSource::Keyboard ? u8{0xFF} : u8{0x01};
+    }
 };
 
 // ---- G*: the input log (seeded from KEYB.SQZ; input.md 6) ------------------------------------
@@ -182,11 +197,22 @@ struct LevelState {
 // by what they belong to; reset_life_block resets every group at that one moment. Unlabelled,
 // unread bytes of the block are not kept.
 
+// AirborneFlag: what the hero's feet found in the last collision pass (UpdatePlayerCollision
+// clears it, the tile handlers then set it).
+enum class GroundContact : u8 {
+    None = 0,         // no landing and no fall: the hard-landing bounce, a deadly tile, a ceiling
+    InAir = 0x01,     // SetPlayerAirborne: nothing under the feet, or rising through the ground
+    Landed = 0x02,    // FinishPlayerLanding: on a ground tile or a terrain entity
+    // 03h (Landed | InAir): a side tile's ground handler lifted a hero who had landed in the same
+    // pass. No reader takes it as either.
+    AboveMap = 0xFF,  // above the map: no tile to touch
+};
+
 // The hero's movement, actions and glider.
 struct PlayerLife {
     u8 energy_pieces = 0;             // EnergyPieces: 0..5, six per heart (LifeState::energy)
     u8 flight = 0;                    // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
-    u8 has_glider = 0;                // PlayerAltModeFlag: the hero carries the hang glider
+    bool has_glider = false;          // PlayerAltModeFlag: the hero carries the hang glider
     u8 glider_lift = 0;               // MomentumCounter: the glider's frames of climb left after take-off
     u8 glider_run_up = 0;             // StrokeCounter: the glider's take-off run, frames at speed
     i16 last_land_y = 0;              // LastLandY: the hero's Y at his last landing
@@ -194,8 +220,8 @@ struct PlayerLife {
     u8 fall_counter = 0;              // FallCounter: frames of falling
     u8 jump_cooldown = 0;             // JumpCooldown: frames on the ground before the next jump
     u8 landing_block_timer = 0;       // LandingBlockTimer: a release floor lets the hero through while set
-    u8 airborne_flag = 0;             // AirborneFlag: the ground contact of the last collision pass
-    u8 on_platform = 0;               // PlayerOnPlatform: riding a moving platform
+    GroundContact ground_contact = GroundContact::None;   // AirborneFlag
+    bool on_platform = false;         // PlayerOnPlatform: riding a moving platform
     i16 platform_delta_x = 0;         // PlatformDeltaX/Y: the ridden platform's last step
     i16 platform_delta_y = 0;
     u8 attack_recovery_timer = 0;     // AttackRecoveryTimer: no new action while set
@@ -205,15 +231,25 @@ struct PlayerLife {
     u8 action_ticks = 0;              // PlayerActionTicks: run and attack frames (out of breath)
     u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current state (only the trace reads it)
     u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set (only the trace reads it)
-    u8 horizontal_input_held = 0;     // HorizontalInputHeld: left or right held at the last update
-    u8 vertical_input_held = 0;       // VerticalInputHeld: up or down (only the trace reads it)
+    // HorizontalInputHeld / VerticalInputHeld: left or right, up or down, held at the last update,
+    // as InputState::held_byte (the byte, not a bool: the source can change before the trace
+    // prints them, a demo's last poll and the front end's next one, with no reset in between).
+    u8 horizontal_input_held = 0;     // the game reads only whether it is 0
+    u8 vertical_input_held = 0;       // only the trace reads it
+};
+
+// HScrollDir: the side the original camera's horizontal follow scrolls toward.
+enum class FollowDir : u8 {
+    Idle = 0,
+    Right = 0x01,
+    Left = 0x02,      // the follow takes any value but Idle and Right as Left
 };
 
 // The original camera's follow (camera.cpp).
 struct CameraFollow {
     u8 fine_scroll = 0;               // FineScroll: the view's pixel offset below CameraRow
     u8 scroll_follow_gate = 0;        // ScrollFollowGate: nonzero holds the camera (a locked room)
-    u8 h_scroll_dir = 0;              // HScrollDir: the horizontal follow's direction
+    FollowDir h_scroll_dir = FollowDir::Idle;   // HScrollDir
     u8 v_scroll_active = 0;           // VScrollActive: the vertical follow's trigger count (0 idle)
     i16 v_scroll_target_row = 0;      // VScrollTargetRow: the hero's row in the view it moves toward
 };
@@ -226,24 +262,54 @@ struct ScreenShake {
 
 // The lights of a dark level and their palette fades (present_frame.cpp).
 struct Lights {
-    u8 fading_out = 0;                // FadeOutActive
-    u8 fading_in = 0;                 // FadeInActive
+    bool fading_out = false;          // FadeOutActive
+    bool fading_in = false;           // FadeInActive
     u8 fade_step = 0;                 // PaletteFadeStep
-    u8 off = 0;                       // LightsOffFlag: the light switch is off
+    bool off = false;                 // LightsOffFlag: the light switch is off
 };
 
 // The BONUS letters' reward (level_rewards.cpp).
 struct BonusReward {
-    u8 complete = 0;                  // BonusCompleteFlag: all five letters taken (only the trace reads it)
+    bool complete = false;            // BonusCompleteFlag: all five letters taken (only the trace reads it)
     u8 flash_timer = 0;               // BonusFlashTimer: the BONUS letters flash while set
+};
+
+// EndSignal: the game ends.
+enum class GameEnd : u8 {
+    None = 0,
+    GameOver = 0x01,                  // F2, a key in a demo or its log's end, a death with no life left
+    Ending = 0xFF,                    // the hero left the view in the final run: the ending follows
+};
+
+// LevelEndMode: the level ends. UpdateLevelState takes every value above Exit as a warp.
+enum class LevelEnd : u8 {
+    None = 0,
+    Exit = 0x01,                      // through the open exit
+    Warp = 0xFF,                      // through a warp
+};
+
+// RespawnState: the countdown from a lost life to the respawn. A lost life starts it at 2; every
+// player update after the pause counts it down to 0; the frame that ends with it at 1 respawns
+// (UpdateLevelState). While it runs the hero takes no hits and the HUD's energy is not redrawn.
+struct RespawnCountdown {
+    static constexpr u8 kStart = 2;
+    u8 frames = 0;
+
+    constexpr bool running() const { return frames != 0; }
+    constexpr bool due() const { return frames == 1; }
+    constexpr void start() { frames = kStart; }
+    constexpr void tick() { frames = sat_dec8(frames); }
+    // F1's shortcut: one step, without the floor at 0 (from 0, when F1 found no life to give up,
+    // it wraps to FFh, as in the original).
+    constexpr void skip_frame() { frames = static_cast<u8>(frames - 1); }
 };
 
 // How this life or the level ends: requested by the frame's rules, acted on by UpdateLevelState
 // at the end of the frame (play_level_state.cpp).
 struct LifeOutcome {
-    u8 respawn = 0;                   // RespawnState
-    u8 game_end = 0;                  // EndSignal
-    u8 level_end = 0;                 // LevelEndMode
+    RespawnCountdown respawn{};       // RespawnState
+    GameEnd game_end = GameEnd::None;          // EndSignal
+    LevelEnd level_end = LevelEnd::None;       // LevelEndMode
 };
 
 // The frame counters.

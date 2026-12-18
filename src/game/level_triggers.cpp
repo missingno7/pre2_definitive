@@ -79,7 +79,7 @@ void enter_level5_tree_cave(Sim& g) {
 CaveTriggerHit try_cave_trigger_begin(Sim& g) {
     GameState& s = g.st;
     if (s.per_life.player.landing_block_timer == 0) return {};
-    if (s.per_life.player.has_glider != 0) return {};
+    if (s.per_life.player.has_glider) return {};
     const u16 cell = player_cell(g);
     for (u8 k = 0; k < assets::kCaveTriggerCount; ++k) {
         // quirk: an unused record (0xFFFF) matches the player cell (FFh, FFh) (triggers.md 2).

@@ -579,7 +579,7 @@ Pace step_show_world_map_scroll_in(Sim& g) {
             const unsigned scroll_x = f.map_scroll_x;
             ++f.map_scroll_x;
             if (scroll_x % 8 == 0) copy_world_map_column(g, scroll_x / 8 - 1);
-            if (g.st.input.input_fire != 0) {
+            if (g.st.input.input_fire) {
                 m.phase = kWorldMapFadeOut;
                 begin_fade_out_palette_to_black(g);
                 break;
@@ -600,7 +600,7 @@ Pace step_show_world_map_scroll_in(Sim& g) {
         case kWorldMapHoldStep:
             poll_input_state(g);
             --m.hold;
-            if (g.st.input.input_fire != 0 || m.hold == 0) {
+            if (g.st.input.input_fire || m.hold == 0) {
                 m.phase = kWorldMapFadeOut;
                 begin_fade_out_palette_to_black(g);
                 break;
@@ -611,7 +611,7 @@ Pace step_show_world_map_scroll_in(Sim& g) {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
             g.st.input.last_scan_code = 0;
-            g.st.per_life.outcome.game_end = 0;
+            g.st.per_life.outcome.game_end = GameEnd::None;
             m.phase = kWorldMapIdle;
             return Pace::Done;
         }

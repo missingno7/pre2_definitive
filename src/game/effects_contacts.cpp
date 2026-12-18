@@ -52,9 +52,9 @@ void hurt_by_creature(Sim& g, unsigned c) {
     spawner_of(g.st, c).flags &= ~assets::kEntFall;   // this creature will now die by bursting
     knock_back_player(g, static_cast<i16>(-4 * s.slots.player.vel_x), kHurtRecoilSpeed);   // back, faster
     s.per_life.player.flight = 0;
-    const u8 had_glider = s.per_life.player.has_glider;
-    s.per_life.player.has_glider = 0;
-    if (had_glider != 0) return;
+    const bool had_glider = s.per_life.player.has_glider;
+    s.per_life.player.has_glider = false;
+    if (had_glider) return;
     --s.life.energy;
     if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
 }
@@ -84,7 +84,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
             const unsigned counted = bounces + 1u;
             if (counted % 2 == 0) spawn_score_popup(g, tables::kStompPopupFrames[counted / 2], kSlotPlayer);
         }
-        rebound(g, s.input.input_up != 0 ? kHighBounceSpeed : kBounceSpeed, touch.landing_depth);
+        rebound(g, s.input.input_up ? kHighBounceSpeed : kBounceSpeed, touch.landing_depth);
         return true;
     }
     // Flying (the glider in the air): a gentle landing only rebounds, a fast one stomps.
@@ -132,8 +132,6 @@ inline constexpr i16 kExitMinPlayerY = 32;   // an exit in the top two tile rows
 inline constexpr i16 kFallingBonusSpeed = 128;   // a big bonus falling this fast bounces off the player
 inline constexpr i16 kBonusBounceSpeedX = 32;
 inline constexpr u8 kFullEnergy = 3;
-inline constexpr u8 kLevelEndExit = 1;      // LevelEndMode
-inline constexpr u8 kLevelEndWarp = 0xFF;
 inline constexpr u8 kFlyFlee = 7;       // Fly::flee: the flies scatter
 inline constexpr u8 kAnimRestart = 0xFF;    // CurrentAnimId matching no state: forces an animation reload
 inline constexpr u8 kPiecesPerHeart = 6;
@@ -219,7 +217,7 @@ struct PickupContact {
         else if (level == kLevelGorillaPart2) s.game.current_level = kLevelGorilla;
         if (level == kLevelSnow) s.game.current_level = kLevelSnowPart2 - 1;
         if (level == kLevelSnowPart2) s.game.current_level = kLevelSnow;
-        s.per_life.outcome.level_end = kLevelEndExit;
+        s.per_life.outcome.level_end = LevelEnd::Exit;
         return Pass::End;
     }
 
@@ -297,7 +295,7 @@ struct PickupContact {
         // release's program"); no exit of either release lies that high.
         if (s.slots.player.y > kExitMinPlayerY && type == pickup::kOpenExit) return open_exit();
         if (type == pickup::kWarp) {
-            s.per_life.outcome.level_end = kLevelEndWarp;
+            s.per_life.outcome.level_end = LevelEnd::Warp;
             return Pass::End;
         }
         if (type == pickup::kCheckpoint) return checkpoint();
@@ -334,8 +332,8 @@ struct PickupContact {
         if (type <= pickup::kLastBigBonus) return big_bonus(type);
         if (type <= pickup::kLastGlider) {
             sound(Sfx::Pickup);
-            if (s.per_life.player.has_glider != 0) return Pass::Next;   // already gliding: it stays
-            s.per_life.player.has_glider = 1;
+            if (s.per_life.player.has_glider) return Pass::Next;   // already gliding: it stays
+            s.per_life.player.has_glider = true;
             s.slots.player.current_anim_id = kAnimRestart;
             return retire_and_next();
         }
@@ -371,21 +369,21 @@ struct PickupContact {
             return popup_and_next(kYeahPopupFrame);
         }
         if (type == pickup::kLightSwitchOff) {
-            if (s.per_life.lights.off != 1) {
+            if (!s.per_life.lights.off) {
                 sound(Sfx::Hurt);
-                s.per_life.lights.fading_in = 0;
-                s.per_life.lights.fading_out = 1;
+                s.per_life.lights.fading_in = false;
+                s.per_life.lights.fading_out = true;
                 s.per_life.lights.fade_step = 0;
-                s.per_life.lights.off = 1;
+                s.per_life.lights.off = true;
             }
             return retire_and_next();
         }
         if (type == pickup::kLightSwitchOn) {
-            if (s.per_life.lights.off != 0) {
-                s.per_life.lights.fading_out = 0;
-                s.per_life.lights.fading_in = 1;
+            if (s.per_life.lights.off) {
+                s.per_life.lights.fading_out = false;
+                s.per_life.lights.fading_in = true;
                 s.per_life.lights.fade_step = 0;
-                s.per_life.lights.off = 0;
+                s.per_life.lights.off = false;
             }
             return retire_and_next();
         }

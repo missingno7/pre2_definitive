@@ -74,8 +74,8 @@ namespace screens_detail {
 void begin_run_level_intro_scene(Sim& g) {
     GameState& s = g.st;
     // The MENU2 picture on screen is saved as the backdrop every frame restores.
-    s.per_life.lights.fading_out = 0;
-    s.per_life.lights.fading_in = 1;
+    s.per_life.lights.fading_out = false;
+    s.per_life.lights.fading_in = true;
     s.per_life.lights.fade_step = 0;
     s.per_life.follow.fine_scroll = 0;
     s.camera.camera_col = 0;
@@ -93,7 +93,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.screens.intro[0].faces_left = false;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneChildScript;
-    s.per_life.player.has_glider = 0;
+    s.per_life.player.has_glider = false;
     s.frontend.intro_scene.run_frames = 0;
     s.frontend.intro_scene.phase = kSceneRunRight;
 }

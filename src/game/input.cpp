@@ -37,11 +37,11 @@ constexpr std::initializer_list<Key> kLeftKeys = {Key::Left, Key::Sc7A, Key::Bac
 constexpr std::initializer_list<Key> kFireKeys = {Key::Enter, Key::Space, Key::Sc74, Key::F11};
 constexpr std::initializer_list<Key> kLookKeys = {Key::Pad5};   // look around (input.md 5)
 
-// FFh if any of the keys is held, else 0 (the key table's bytes ORed).
-u8 any_key_held(const Sim& g, std::initializer_list<Key> keys) {
+// Whether any of the keys is held (the original ORs their key table bytes: FFh, or 0).
+bool any_key_held(const Sim& g, std::initializer_list<Key> keys) {
     u8 held = 0;
     for (const Key k : keys) held |= g.st.input.key_down_table[key_index(k)];
-    return held;
+    return held != 0;
 }
 
 // The log entry at byte offset `cursor` as playback reads it.
@@ -57,20 +57,22 @@ InputLogEntry log_entry_at(const Sim& g, u16 cursor) {
     return InputLogEntry{lo8(kInputLogEnd), hi8(kInputLogEnd)};
 }
 
-// The six inputs as a log entry value.
+// The six inputs as a log entry value (the original tests bit 0 of each input's byte, which both
+// FFh and 01h have).
 u8 encode_inputs(const InputState& in) {
     u8 bits = 0;
-    if (in.input_left & 1) bits |= kLogLeft;
-    if (in.input_right & 1) bits |= kLogRight;
-    if (in.input_up & 1) bits |= kLogUp;
-    if (in.input_down & 1) bits |= kLogDown;
-    if (in.input_fire & 1) bits |= kLogFire;
-    if (in.input_look & 1) bits |= kLogLook;
+    if (in.input_left) bits |= kLogLeft;
+    if (in.input_right) bits |= kLogRight;
+    if (in.input_up) bits |= kLogUp;
+    if (in.input_down) bits |= kLogDown;
+    if (in.input_fire) bits |= kLogFire;
+    if (in.input_look) bits |= kLogLook;
     return bits;
 }
 
-// A log entry value as the six inputs (each 0 or 1).
+// A log entry value as the six inputs (the original stores each as 0 or 1).
 void decode_inputs(InputState& in, u8 bits) {
+    in.source = InputSource::DemoLog;
     in.input_left = (bits & kLogLeft) != 0;
     in.input_right = (bits & kLogRight) != 0;
     in.input_up = (bits & kLogUp) != 0;
@@ -84,7 +86,7 @@ void decode_inputs(InputState& in, u8 bits) {
 void play_back_inputs(Sim& g) {
     InputState& in = g.st.input;
     InputLog& log = g.st.input_log;
-    if (in.last_scan_code != 0) g.st.per_life.outcome.game_end = 1;
+    if (in.last_scan_code != 0) g.st.per_life.outcome.game_end = GameEnd::GameOver;
     u8 bits = 0;
     if (log.input_log_cursor != 0 && log.demo_repeat_count != 0) {
         --log.demo_repeat_count;
@@ -93,7 +95,7 @@ void play_back_inputs(Sim& g) {
         const InputLogEntry entry = log_entry_at(g, log.input_log_cursor);
         // quirk (input.md 6): the end word ends the demo but still applies its value AAh for this
         // poll
-        if (make16(entry.value, entry.count) == kInputLogEnd) g.st.per_life.outcome.game_end = 1;
+        if (make16(entry.value, entry.count) == kInputLogEnd) g.st.per_life.outcome.game_end = GameEnd::GameOver;
         log.input_log_cursor += 2;
         log.demo_input_value = entry.value;
         log.demo_repeat_count = entry.count;
@@ -166,6 +168,7 @@ void poll_input_state(Sim& g) {
     if (log.demo_playback != 0) play_back_inputs(g);
     if (log.demo_playback == 1) return;
 
+    in.source = InputSource::Keyboard;
     in.input_up = any_key_held(g, kUpKeys);
     in.input_down = any_key_held(g, kDownKeys);
     in.input_right = any_key_held(g, kRightKeys);

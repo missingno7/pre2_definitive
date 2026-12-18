@@ -254,7 +254,7 @@ struct Run {
             break;
         case Phase::Exit:
             keys(false, false, false, false, false);
-            s.per_life.outcome.level_end = 1;
+            s.per_life.outcome.level_end = LevelEnd::Exit;
             ++tot.exits;
             next(Phase::Done);
             break;
@@ -289,8 +289,8 @@ struct Run {
         cut_pending = false;
         if (m.active) {
             // 2. the start.
-            const bool controlled = s.per_life.follow.scroll_follow_gate == 0 && s.flow.nested == NestedKind::None && s.per_life.outcome.respawn == 0 &&
-                                    s.per_life.outcome.game_end == 0 && s.per_life.outcome.level_end == 0 && !s.slots.player.is_free();
+            const bool controlled = s.per_life.follow.scroll_follow_gate == 0 && s.flow.nested == NestedKind::None && !s.per_life.outcome.respawn.running() &&
+                                    s.per_life.outcome.game_end == GameEnd::None && s.per_life.outcome.level_end == LevelEnd::None && !s.slots.player.is_free();
             const bool in_x = px - cam_x >= 0 && px - cam_x < vw;
             // The feet: the body (32 rows above them) in the picture, or the camera at its lowest.
             const bool in_y = py - cam_y >= 8 && (py - cam_y <= vh + 24 || static_cast<int>(s.camera.camera_row) >= down_limit(s));

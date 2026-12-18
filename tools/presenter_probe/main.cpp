@@ -430,7 +430,7 @@ int main(int argc, char** argv) {
             options.observer = [self](const FlowEvent& e, const Game&) {
                 Driver* p = *self;
                 if (p && p->poke_exit && e.kind == FlowEventKind::TickBegin) {
-                    p->game.debug_state().per_life.outcome.level_end = 1;
+                    p->game.debug_state().per_life.outcome.level_end = LevelEnd::Exit;
                     p->poke_exit = false;
                 }
             };

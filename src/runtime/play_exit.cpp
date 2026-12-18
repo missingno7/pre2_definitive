@@ -158,9 +158,9 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             // The widescreen simulation goes back to the authored 320-pixel stage first; a level
             // in the dark fades its lights back on during the iris.
             view_stage(g);
-            if (s.per_life.lights.off != 0) {
-                s.per_life.lights.fading_out = 0;
-                s.per_life.lights.fading_in = 1;
+            if (s.per_life.lights.off) {
+                s.per_life.lights.fading_out = false;
+                s.per_life.lights.fading_in = true;
                 s.per_life.lights.fade_step = 0;
             }
             begin_iris_close(g);
@@ -179,7 +179,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             hero.facing = 0;
             hero.vel_x = 0;
             render_tally_panel(g);
-            s.per_life.player.has_glider = 0;
+            s.per_life.player.has_glider = false;
             set_slot_frame(g, kSlotAttack, kSlotFree);
             hero.anim_ptr = tables::kPlayerAnimWalkOut;
             f.exit = ExitPhase::Walk;

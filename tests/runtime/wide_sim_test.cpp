@@ -707,7 +707,7 @@ void touch_exit(GameState& s) {
     else if (al == 0x0D) s.game.current_level = 2;
     if (al == 6) s.game.current_level = 0x0E;
     if (al == 0x0F) s.game.current_level = 6;
-    s.per_life.outcome.level_end = 1;
+    s.per_life.outcome.level_end = LevelEnd::Exit;
 }
 
 int suite_progression(const assets::AssetStore& store, u16 width) {
@@ -766,12 +766,12 @@ int suite_progression(const assets::AssetStore& store, u16 width) {
         // Level 9's script (level09.scn) and its warp to 0Eh (level0E.scn).
         {"level09", 9, true, 600, 1, {{0, 0, [](GameState& s) { s.game.lives = 9; }}}, {}},
         {"level0E", 9, true, 601, 2,
-         {{0, 0, [](GameState& s) { s.per_life.outcome.level_end = 0xFF; }}, {1, 0, [](GameState& s) { s.game.lives = 9; }}}, {}},
+         {{0, 0, [](GameState& s) { s.per_life.outcome.level_end = LevelEnd::Warp; }}, {1, 0, [](GameState& s) { s.game.lives = 9; }}}, {}},
         // The ending (ending.scn): EndSignal in 0Eh, the ending picture, the front end.
         {"ending", 9, true, 400, 9,
-         {{0, 0, [](GameState& s) { s.per_life.outcome.level_end = 0xFF; }},
+         {{0, 0, [](GameState& s) { s.per_life.outcome.level_end = LevelEnd::Warp; }},
           {1, 0, [](GameState& s) { s.game.lives = 9; }},
-          {1, 60, [](GameState& s) { s.per_life.outcome.game_end = 0xFF; }}},
+          {1, 60, [](GameState& s) { s.per_life.outcome.game_end = GameEnd::Ending; }}},
          {},
          true},
     };

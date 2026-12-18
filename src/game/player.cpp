@@ -51,7 +51,7 @@ void control_glider_flight(Sim& g) {
     PerLifeBlock& pl = s.per_life;
     PlayerSlot& p = s.slots.player;
     u8& pitch = s.session.glider_pitch;
-    if (s.input.input_up != 0) {
+    if (s.input.input_up) {
         if (pitch != kMaxPitch) ++pitch;
         else if (p.vel_y > 16) pl.player.flight |= kFlightDive;
         if (pl.player.glider_lift != 0) {
@@ -60,7 +60,7 @@ void control_glider_flight(Sim& g) {
             return;
         }
     }
-    if (s.input.input_down == 0) {
+    if (!s.input.input_down) {
         pl.player.glider_lift = sat_dec8(pl.player.glider_lift);
         return;
     }
@@ -118,17 +118,17 @@ const tables::FrameMetrics& frame_metrics(u16 frame) {
 bool update_player_begin(Sim& g) {
     GameState& s = g.st;
     set_player_sprite(g, kSlotFree);
-    if (s.per_life.outcome.respawn == 0 && s.input.key_down_table[key_index(Key::F1)] != 0) {
-        // F1: give up this life. With no life left the request only ends the game, and the
-        // respawn state wraps from 0 to FFh.
+    if (!s.per_life.outcome.respawn.running() && s.input.key_down_table[key_index(Key::F1)] != 0) {
+        // F1: give up this life, respawning at this frame's end. With no life left the request
+        // only ends the game, and the countdown wraps from 0 to FFh.
         trigger_player_respawn(g);
-        --s.per_life.outcome.respawn;
+        s.per_life.outcome.respawn.skip_frame();
         return false;
     }
     if (s.input.key_down_table[key_index(Key::F2)] != 0) {
         // F2: abandon the game. The original then waits while F2 is up; it was just seen down
         // and no key byte arrives in between, so the wait never runs.
-        s.per_life.outcome.game_end = 1;
+        s.per_life.outcome.game_end = GameEnd::GameOver;
         return false;
     }
     return true;
@@ -142,24 +142,24 @@ void update_player_after_pause(Sim& g) {
     poll_input_state(g);
     const InputState& in = s.input;
 
-    pl.player.horizontal_input_held = in.input_left | in.input_right;
-    pl.player.vertical_input_held = in.input_up | in.input_down;
+    pl.player.horizontal_input_held = in.held_byte(in.input_left || in.input_right);
+    pl.player.vertical_input_held = in.held_byte(in.input_up || in.input_down);
 
     // Right alone turns right, left alone turns left; both or neither keep the facing.
-    if (in.input_right != 0) {
-        if (in.input_left == 0 && p.facing != 1) {
+    if (in.input_right) {
+        if (!in.input_left && p.facing != 1) {
             p.facing = 1;
             pl.player.state_frame_counter = 0;
         }
-    } else if (in.input_left != 0 && p.facing != -1) {
+    } else if (in.input_left && p.facing != -1) {
         p.facing = -1;
         pl.player.state_frame_counter = 0;
     }
 
     // The state from the input combination (player.md 2); none during an attack's recovery, the
     // hurt state while the hurt timer is high.
-    unsigned combination = (in.input_right & 1u) << 4 | (in.input_left & 1u) << 3 | (in.input_up & 1u) << 2 |
-                           (in.input_down & 1u) << 1 | (in.input_fire & 1u);
+    unsigned combination = unsigned{in.input_right} << 4 | unsigned{in.input_left} << 3 | unsigned{in.input_up} << 2 |
+                           unsigned{in.input_down} << 1 | unsigned{in.input_fire};
     if (pl.player.attack_recovery_timer != 0) combination = 0;
     u8 state = tables::kInputAnimTable[combination];
     const u8 hurt_timer = p.blink;
@@ -172,7 +172,7 @@ void update_player_after_pause(Sim& g) {
     }
     pl.player.state_frame_counter = sat_inc16(pl.player.state_frame_counter);
 
-    if (pl.player.has_glider == 0) {
+    if (!pl.player.has_glider) {
         dispatch_player_state(g, tables::kStateHandlers[state], state, state);
     } else {
         pl.player.flight &= kFlying;   // the dive bit lasts one frame
@@ -203,7 +203,7 @@ void update_player_after_pause(Sim& g) {
     pl.player.attack_recovery_timer = sat_dec8(pl.player.attack_recovery_timer);
     pl.shake.magnitude = sat_dec8(pl.shake.magnitude);
     pl.player.unused_countdown = sat_dec8(pl.player.unused_countdown);
-    pl.outcome.respawn = sat_dec8(pl.outcome.respawn);
+    pl.outcome.respawn.tick();
     pl.player.landing_block_timer = sat_dec8(pl.player.landing_block_timer);
     pl.bonus.flash_timer = sat_dec8(pl.bonus.flash_timer);
     pl.world.enemy_transform_timer = sat_dec16(pl.world.enemy_transform_timer);
@@ -216,7 +216,7 @@ void update_player_after_pause(Sim& g) {
 void update_player_render_slot(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
-    if (s.per_life.player.has_glider == 0) return;
+    if (!s.per_life.player.has_glider) return;
     u8& pitch = s.session.glider_pitch;
     if (s.per_life.player.flight != 0) {
         const int speed = std::abs(p.vel_x);
@@ -226,7 +226,7 @@ void update_player_render_slot(Sim& g) {
     }
     const u16 body_key = p.frame_number();
     const bool mirrored = body_mirrored(p);
-    if ((s.input.input_up | s.input.input_down) == 0) {
+    if (!s.input.input_up && !s.input.input_down) {
         if (pitch < kLevelPitch) ++pitch;
         else if (pitch > kLevelPitch) --pitch;
     }

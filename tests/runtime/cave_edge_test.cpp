@@ -123,7 +123,7 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
             s.per_life.player.landing_block_timer = 8;
             break;
         case Phase::Board: {
-            if (s.per_life.player.on_platform != 0) {
+            if (s.per_life.player.on_platform) {
                 o.landed = true;
                 s.game.lives = 9;   // enough to tell one more death from a death at every restart
                 lives = s.game.lives;

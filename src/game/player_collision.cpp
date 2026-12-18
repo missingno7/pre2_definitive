@@ -270,7 +270,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     if (p.y <= -1) {
         // above the map: nothing to touch
         apply_air_motion_anim(g);
-        s.per_life.player.airborne_flag = 0xFF;
+        s.per_life.player.ground_contact = GroundContact::AboveMap;
         return;
     }
     const u16 ground_cell = cell_below(foot_cell);
@@ -337,15 +337,15 @@ void update_player_collision(Sim& g) {
     if (!out && s.live.header.level_flags.view_sinks()) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
     if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
-        if (s.game.current_level == kLevelFinalRun) pl.outcome.game_end = 0xFF;
+        if (s.game.current_level == kLevelFinalRun) pl.outcome.game_end = GameEnd::Ending;
         else trigger_player_respawn(g);
     }
 
-    pl.player.airborne_flag = 0;
+    pl.player.ground_contact = GroundContact::None;
     update_player_tile_contact(g, cell_beside(foot_row_cells, tile_of(p.x)), scan_height);
 
-    if (pl.player.airborne_flag == 1) {
-        if (pl.player.on_platform == 0) {
+    if (pl.player.ground_contact == GroundContact::InAir) {
+        if (!pl.player.on_platform) {
             apply_air_motion_anim(g);
             if (p.vel_y > 0) ++pl.player.fall_counter;
         } else {

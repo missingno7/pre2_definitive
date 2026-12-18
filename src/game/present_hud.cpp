@@ -152,7 +152,7 @@ void draw_status_bar_background(Sim& g) {
 void update_hud(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    if (s.per_life.outcome.respawn != 0) return;
+    if (s.per_life.outcome.respawn.running()) return;
     award_extra_lives(g);
     // HudDirtyCount: the glyphs and the BONUS box drawn below, a byte as in the original.
     u8 hud_dirty_count = 0;

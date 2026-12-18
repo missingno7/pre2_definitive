@@ -500,7 +500,7 @@ void enter_level_view(Sim& g) {
     // entry pan is the original camera's (project's own rule: skipped).
     do {
         update_camera_fixed_step(g);
-    } while ((s.per_life.follow.v_scroll_active | s.per_life.follow.h_scroll_dir) != 0);
+    } while (s.per_life.follow.v_scroll_active != 0 || s.per_life.follow.h_scroll_dir != FollowDir::Idle);
     if (s.live.header.level_flags.follows_horizontally() && !s.view.modern_camera()) {
         // c/level.c EnterLevelView (variant): the threshold and the pan are half the view.
         // The player's column relative to the camera is compared unsigned.

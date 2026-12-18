@@ -875,17 +875,17 @@ Policy menu_to_code() {
 
 void poke_lights_off(Game& g) {
     PerLifeBlock& pl = g.debug_state().per_life;
-    pl.lights.fading_in = 0;
-    pl.lights.fading_out = 1;
+    pl.lights.fading_in = false;
+    pl.lights.fading_out = true;
     pl.lights.fade_step = 0;
-    pl.lights.off = 1;
+    pl.lights.off = true;
 }
 void poke_lights_on(Game& g) {
     PerLifeBlock& pl = g.debug_state().per_life;
-    pl.lights.fading_out = 0;
-    pl.lights.fading_in = 1;
+    pl.lights.fading_out = false;
+    pl.lights.fading_in = true;
     pl.lights.fade_step = 0;
-    pl.lights.off = 0;
+    pl.lights.off = false;
 }
 
 std::vector<Scenario> scenarios() {
@@ -922,7 +922,7 @@ std::vector<Scenario> scenarios() {
     }
     {
         Scenario s{"level_exit", Game::DirectStart{0, false}, plain, ms(80'000),
-                   at_times({{16000, [](Game& g, Keys&) { g.debug_state().per_life.outcome.level_end = 1; }}})};
+                   at_times({{16000, [](Game& g, Keys&) { g.debug_state().per_life.outcome.level_end = LevelEnd::Exit; }}})};
         s.combo = true;
         s.note = "level 0 exit: iris, tally, then the world map and the next level";
         s.min_fade_pairs = 30;
@@ -931,7 +931,7 @@ std::vector<Scenario> scenarios() {
     {
         Scenario s{"level_exit_dark", Game::DirectStart{0, false}, plain, ms(60'000),
                    at_times({{15000, [](Game& g, Keys&) { poke_lights_off(g); }},
-                             {18000, [](Game& g, Keys&) { g.debug_state().per_life.outcome.level_end = 1; }}})};
+                             {18000, [](Game& g, Keys&) { g.debug_state().per_life.outcome.level_end = LevelEnd::Exit; }}})};
         s.combo = true;
         s.note = "exit from a darkened level: the lights-on request of LevelTransitionStart fades during the iris";
         s.min_fade_pairs = 30;
@@ -963,7 +963,7 @@ std::vector<Scenario> scenarios() {
     }
     {
         Scenario s{"ending", Game::DirectStart{0, false}, plain, ms(50'000),
-                   at_times({{15000, [](Game& g, Keys&) { g.debug_state().per_life.outcome.game_end = 0xFF; }},
+                   at_times({{15000, [](Game& g, Keys&) { g.debug_state().per_life.outcome.game_end = GameEnd::Ending; }},
                              {24000, [](Game&, Keys& k) { k.tap(Key::Space, 6); }}})};
         s.note = "EndSignal FFh: THEEND picture, its fade-in and fade-out";
         s.min_fade_pairs = 20;
