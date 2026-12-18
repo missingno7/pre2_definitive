@@ -15,7 +15,7 @@ namespace pre2::assets {
 
 constexpr int kLevelCount = 16;                    // level ids 0..15 = LEVEL1..9, LEVELA..LEVELG
 constexpr int kMapColumns = 256;                   // the map is always 256 columns wide
-constexpr std::size_t kStateBlockSize = 0x13A5;    // 5029 bytes
+constexpr std::size_t kStateBlockSize = 0x13A5;    // 5029 bytes after the tile graphics
 // kTileIdCount: level_records.hpp
 
 // ---- per-level static data of the program image ------------------------------------------------
@@ -46,7 +46,7 @@ LevelInfo level_info(int level);
 
 // ---- the decoded level file --------------------------------------------------------------------
 
-// Sections of the 13A5h state block (block offsets; level-format.md section 5).
+// Sections of the state block (block offsets; level-format.md section 5).
 enum class StateSection {
     SideTileClass,        // 256 x u8
     GroundType,           // 256 x u8
@@ -102,7 +102,7 @@ struct TileProperties {
     std::array<u8, kTileIdCount> side_class{};
     std::array<u8, kTileIdCount> ground_type{};
     std::array<u8, kTileIdCount> flags{};
-    std::array<u8, kTileIdCount> solid_props{};        // signed bytes (cbw at the point of use)
+    std::array<u8, kTileIdCount> solid_props{};        // signed bytes (sign-extended at the point of use)
     std::array<u16, kTileIdCount> foreground_graphic{};   // graphic number in FRONT.SQZ; meaningful with kTileFlagForeground
 };
 
@@ -111,9 +111,9 @@ struct TileProperties {
 struct LevelFile {
     int map_rows = 0;
     std::vector<u8> map;                       // map_rows * 256 tile ids, cell = row * 256 + column
-    std::array<u16, kTileIdCount> tile_index{};// TileIndexTable: < 100h file graphic, 100h.. UNION graphic - 100h, FFFFh unused
+    std::array<u16, kTileIdCount> tile_index{};// TileIndexTable: < 0x100 file graphic, 0x100.. UNION graphic - 0x100, 0xFFFF unused
     std::vector<Tile16> graphics;              // the N file tile graphics
-    std::vector<u8> state;                     // 13A5h bytes, see StateSection
+    std::vector<u8> state;                     // kStateBlockSize bytes, see StateSection
     LevelFileHeader header;
     TileProperties tile_props;
 
@@ -122,7 +122,7 @@ struct LevelFile {
 };
 
 // Splits a decoded LEVEL file; `map_rows` comes from LevelMapRowsTable. Throws AssetError(Corrupt)
-// when the size does not equal rows*256 + 512 + 128*N + 13A5h. `file_name` is for messages.
+// when the size does not equal rows*256 + 512 + 128*N + kStateBlockSize. `file_name` is for messages.
 LevelFile decode_level_file(std::span<const u8> decoded, int map_rows, const std::string& file_name);
 
 // ---- what LoadLevel derives from the graphics --------------------------------------------------
@@ -142,7 +142,7 @@ struct TileMask {
 
 struct LevelTiles {
     // graphic[t] = pixels of tile id t: TileIndexTable[t] < 100h -> file graphic, else UNION graphic - 100h.
-    // FFFFh is read like any word >= 100h and lands on the stray graphic (kStrayTileSheetOffset): the 128
+    // 0xFFFF is read like any word >= 0x100 and lands on the stray graphic (kStrayTileSheetOffset): the 128
     // bytes at that offset of the expanded sprite sheet, decoded as any tile; it is classified (and may take a
     // masked class) like every other tile. This needs the sprite sheet: build_level_tiles without one (or a
     // UNION index beyond the sheet) leaves the id blank (all colour 0, kTileTransparent), which no map cell uses.
@@ -160,17 +160,17 @@ struct LevelTiles {
 };
 
 // Byte offset in the expanded sprite sheet (SpriteSheet::expanded_bytes) of the stray tile graphic every
-// TileIndexTable word FFFFh resolves to (proximity-trap-residue.md 7.4): byte 43 of frame 19Fh's plane-1 block.
+// TileIndexTable word 0xFFFF resolves to (proximity-trap-residue.md 7.4): byte 43 of frame 19Fh's plane-1 block.
 constexpr std::size_t kStrayTileSheetOffset = 0x27E20;
 
 // ClassifyTileCache + BuildAnimatedTileTables over the level's graphics. `shared` is UNION.SQZ, `sprites`
-// the decoded SPRITES.SQZ (source of the stray graphic of FFFFh ids; nullptr = none, such ids stay blank).
+// the decoded SPRITES.SQZ (source of the stray graphic of 0xFFFF ids; nullptr = none, such ids stay blank).
 // Pure function: usable for a level constructed without files.
 LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, const SpriteSheet* sprites = nullptr);
 
 // ---- typed state block ---------------------------------------------------------------------------
 
-// Parses level.state (13A5h bytes) section by section into the typed records of level_records.hpp.
+// Parses level.state (kStateBlockSize bytes) section by section into the typed records of level_records.hpp.
 // Returns the file's values (no LoadLevel run-time fix-ups). Throws AssetError(Corrupt) with the
 // offending record and byte offsets when the block is malformed (wrong size, entity list that runs
 // past the arena or whose record does not fit its kind).

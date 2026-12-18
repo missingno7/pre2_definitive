@@ -3,12 +3,20 @@
 // like any other colour (the original copies these graphics, it does not mask them).
 #pragma once
 
+#include <cstddef>
 #include <span>
 #include <vector>
 
 #include "assets/types.hpp"
 
 namespace pre2::assets {
+
+// Where the HUD art lies in ALLFONTS.SQZ (c/level.c HUD_STRIP_SRC, HUD_BONUS_SRC, HUD_GLYPH_BASE,
+// HUD_DIGIT_BASE): blocks of four colour planes, one after the other.
+inline constexpr std::size_t kHudStripOffset = 0x07B0;   // the 320x23 strip, 40-byte rows
+inline constexpr std::size_t kHudBonusOffset = 0x07D1;   // the BONUS box: the strip from column 264
+inline constexpr std::size_t kHudGlyphOffset = 0x1610;   // 17 glyphs of 16x12
+inline constexpr std::size_t kHudDigitOffset = 0x1C70;   // 10 digits of 16x11
 
 struct FontSheet {
     // 41 glyphs of 8x12, in the original glyph order: 0..9 = '0'..'9', 10 = '!', 11 = '?', 12 = ',',
@@ -20,7 +28,7 @@ struct FontSheet {
     std::vector<IndexedImage> hud_digits;   // 10 of 16x11: the score / counter digits (BlitHudDigit)
 
     // The decoded file as is (10528 bytes). The front end's map screens build shifted tables from bytes
-    // 1FE0h..2A80h of the font segment (RunCallbackMapScreen reads 384 bytes past the end: treat as 0).
+    // 0x1FE0..0x2A80 of the font segment (RunCallbackMapScreen reads 384 bytes past the end: treat as 0).
     std::vector<u8> raw;
 };
 

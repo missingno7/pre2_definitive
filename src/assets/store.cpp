@@ -10,7 +10,7 @@ namespace pre2::assets {
 
 namespace {
 
-// Resource table, ResourceNameAt ds:09E0h (assets.md section 9).
+// The resource table ResourceNameAt reads (assets.md section 9).
 constexpr const char* kResourceFile[18] = {
     "PRES.TRK",  "CODE.TRK",    "CARTE.TRK",   "PRESENTA.TRK", "GLACE.TRK",   "MAP.SQZ",
     "MOTIF.SQZ", "UNION.SQZ",   "MENU.SQZ",    "MINES.TRK",    "MYSTERY.TRK", "GAMEOVER.SQZ",

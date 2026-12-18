@@ -3,13 +3,12 @@
 #include <algorithm>
 #include <vector>
 
+#include "assets/font.hpp"
+
 namespace pre2::render {
 
 namespace {
 
-// ALLFONTS.SQZ offsets of the HUD art (c/level.c HUD_STRIP_SRC, HUD_BONUS_SRC, HUD_GLYPH_BASE,
-// HUD_DIGIT_BASE). The BONUS box is a window into the strip art: its column 264 (33 bytes in).
-constexpr unsigned kHudStripAt = 0x7B0, kHudBonusAt = 0x7D1, kHudGlyphAt = 0x1610, kHudDigitAt = 0x1C70;
 constexpr unsigned kHudStripRowBytes = kScreenWidth / 8;
 constexpr unsigned kHudStripRows = 23;
 // BlitHudSpriteGlyph draws sprite frame F1h + (i8)index, a letter of the sprite font (the
@@ -170,29 +169,30 @@ void draw_sprite(const SceneSprite& sprite, const Cel& cel, int x, int y, int wi
 
 u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y) {
     if (art == HudArt::Clear || x < 0 || y < 0) return 0;
-    unsigned start = 0, row_bytes = 0, rows = 0;   // the art's first plane in its source
+    std::size_t start = 0;   // the art's first plane in its source
+    unsigned row_bytes = 0, rows = 0;
     bool sprite = false;
     std::size_t frame = 0;
     switch (art) {
     case HudArt::Background:
-        start = kHudStripAt;
+        start = assets::kHudStripOffset;
         row_bytes = kHudStripRowBytes;
         rows = kHudStripRows;
         break;
     case HudArt::BonusBox:
-        start = kHudBonusAt;
+        start = assets::kHudBonusOffset;
         row_bytes = kHudStripRowBytes;
         rows = kHudStripRows;
         break;
     case HudArt::Glyph:
         row_bytes = 2;
         rows = 12;
-        start = kHudGlyphAt + index * kColourPlanes * row_bytes * rows;
+        start = assets::kHudGlyphOffset + index * kColourPlanes * row_bytes * rows;
         break;
     case HudArt::Digit:
         row_bytes = 2;
         rows = 11;
-        start = kHudDigitAt + index * kColourPlanes * row_bytes * rows;
+        start = assets::kHudDigitOffset + index * kColourPlanes * row_bytes * rows;
         break;
     case HudArt::SpriteGlyph:
         frame = static_cast<u16>(kHudSpriteGlyphFrame + static_cast<i8>(index));
