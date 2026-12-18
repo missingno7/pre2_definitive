@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "audio/core/audio_core.h"
+#include "audio/core/reference_data.hpp"
 
 namespace pre2::audio {
 
@@ -26,13 +26,13 @@ u16 swap16(u16 w) { return static_cast<u16>((w << 8) | (w >> 8)); }
 const std::vector<u8>& order_overrun() {
     static const std::vector<u8> table = [] {
         std::vector<u8> t;
-        for (u8 b : ac_ref_irq_table) t.push_back(b);
+        for (u8 b : reference::kAfterOrderTable) t.push_back(b);
         while (t.size() < 0xE75 - 0xE47) t.push_back(0);
-        for (u16 p : ac_ref_periods) {
+        for (u16 p : reference::kPeriods) {
             t.push_back(static_cast<u8>(p));
             t.push_back(static_cast<u8>(p >> 8));
         }
-        for (u16 s : ac_ref_steps) {
+        for (u16 s : reference::kSteps) {
             t.push_back(static_cast<u8>(s));
             t.push_back(static_cast<u8>(s >> 8));
         }
@@ -118,8 +118,8 @@ Module::Module(std::span<const u8> decoded) {
         if (w == 0) continue;
         const u16 key = static_cast<u16>(((w & 0x0F) << 8) | (w >> 8));
         std::size_t index = kNoteIndexCount;
-        for (std::size_t n = 0; n < std::size(ac_ref_periods); ++n) {
-            if (ac_ref_periods[n] == key) {
+        for (std::size_t n = 0; n < std::size(reference::kPeriods); ++n) {
+            if (reference::kPeriods[n] == key) {
                 index = n + 1;
                 break;
             }

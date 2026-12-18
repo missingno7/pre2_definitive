@@ -6,11 +6,11 @@ add_library(pre2-audio STATIC
     sequencer.cpp
     enhanced_engine.cpp
     output_stage.cpp
-    core/audio_core.c
-    core/audio_assets.c
-    core/audio_tracker.c
-    core/audio_mix.c
-    core/audio_reference.c)
+    core/data_segment.cpp
+    core/loader.cpp
+    core/mixer.cpp
+    core/quirks.cpp
+    core/tracker.cpp)
 target_include_directories(pre2-audio PUBLIC ${PRE2_SRC})
 target_link_libraries(pre2-audio PUBLIC pre2-core)
 target_compile_features(pre2-audio PUBLIC cxx_std_20)

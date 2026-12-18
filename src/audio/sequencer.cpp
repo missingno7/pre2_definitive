@@ -2,7 +2,7 @@
 
 #include <iterator>
 
-#include "audio/core/audio_core.h"
+#include "audio/core/reference_data.hpp"
 
 namespace pre2::audio {
 
@@ -45,7 +45,7 @@ void Sequencer::process_cell(u16 si, unsigned ch) {
         c.note = note;
         // The original indexes its step table with the note unchecked; the shipped songs only
         // have notes 1..36. A larger note (cells read past the patterns) keeps the old step.
-        if (note < std::size(ac_ref_steps)) c.step = ac_ref_steps[note];
+        if (note < std::size(reference::kSteps)) c.step = reference::kSteps[note];
     }
     switch (effect >> 8) {
         case kEffectVolumeSlide: {

@@ -12,14 +12,28 @@ The original tracker and mixer of Prehistorik 2, driven by semantic commands, pr
   the rate ratio kept as an exact rational so it never drifts, volume ramp, optional
   Butterworth low-pass, DC blocker for the 00h silence). It reads copies the caller pushes;
   nothing it does can reach the engine.
-- `core/`: the reused C. `audio_tracker.c`, `audio_mix.c`, `audio_assets.c`, `audio_core.c` are
-  `pre2_recon` (commit `314aa21`) `native/audio_tracker.c`, `audio_mix.c`, `audio_assets.c`,
-  `audio.c`, renamed (`ac_`) with every reconstruction dependency removed (no `pre2_sym.h`, no
-  `AudioCmd`, no `assetfs`/`sqz`, no linked program image, no timestamps/callback). The
-  arithmetic is untouched, apart from a bound on the loop wraps of one block that only a damaged
-  module reaches (docs/DEVIATIONS.md). The private DATA arena of the reference is kept on purpose: it is
-  what reproduces the wrong-index `ChannelEnd` store, unsigned XLAT, wrapped sums, loop extra
-  iterations and inter-buffer overruns.
+- `core/`: the faithful tracker, mixer and module loader, C++ on typed state. It began as
+  `pre2_recon` (commit `314aa21`) `native/audio*.c` and was rebuilt from it with the same
+  arithmetic; the reconstruction's engine is still the parity test's reference.
+  - `state.hpp`: the state the original keeps between block interrupts: song position, four
+    channels, 31 instrument records, the effect voice, the output blocks (the two played and mixed
+    in turn and the third that a mix's spill can reach), the module window and the effect bank.
+  - `tracker.cpp` (TrackerTick), `mixer.cpp` (SbMixBlock, MixChannel), `loader.cpp`
+    (PageInResource, ActivateResourceSlot, the effect bank conversion).
+  - `quirks.hpp`: every place where the original reads or writes outside the record it means,
+    one function each, with what the shipped music reaches: a sample byte of 64 or more through
+    the volume table (`scaled_sample`), BOULA's order 128 (`pattern_at_order`), the loop end a
+    wrapping loop stores at the instrument's offset in the channel array
+    (`store_loop_end_at_instrument_index`: channel 0's note or volume slide, or another
+    instrument's length), and, only for damaged modules or effect numbers past the table, notes
+    past the step table, volumes above 40h, song lengths of 0 or above 128 and the effect table.
+  - `data_segment.hpp`: the original's data segment reconstructed from the typed state, for the
+    parity test (`Engine::debug_view`) and for the unchecked reads that leave every table.
+  - `reference_data.hpp`: tables of the original (periods, steps, the program-image bytes after
+    the order and volume tables, the songs' stale tails). `audio_core.h` keeps the names the
+    parity test reads them by.
+  The arithmetic is the original's, apart from a bound on the loop wraps of one block that only a
+  damaged module reaches (docs/DEVIATIONS.md).
 
 ## Driving it (the runtime's job)
 
@@ -72,11 +86,12 @@ The original mixer reads a few bytes past the data it decoded (inclusive sample 
 allocation padding, a pattern index of 255 in BOULA, volume-64 XLAT past the table). The engine
 reproduces this from explicit inputs, not from a memory model:
 
-- `ac_ref_irq_table` (32 bytes) and `ac_ref_char_table` (0C0h bytes): the linked program image
-  at DS:0E47h and DS:2301h. Constants (`core/audio_reference.c`), read from the reference.
+- `reference::kAfterOrderTable` (32 bytes) and `reference::kAfterVolumeTable` (0C0h bytes): the
+  linked program image at DS:0E47h and DS:2301h. Constants (`core/reference_data.hpp`), read from
+  the reference.
 - the module tail (`SongEnd` `tail`): sixteen bytes after the last sample of the module. It is
   the loader's stale memory, i.e. history, and **it changes the PCM** of most songs through
-  its first bytes (the parity test prints which). The default is `ac_ref_song_tail[slot]`: the
+  its first bytes (the parity test prints which). The default is `reference::kSongTails[slot]`: the
   value of the reference's first load of that module in a full run from boot (slots 1, 2, 3, 9,
   15, 16, 17) or after a clean boot (0, 4, 10, 13, 14, the setup of `audio_songs.c`); later
   loads in the real game differ (slot 3 has four variants in the reference scenarios). A caller
@@ -92,6 +107,11 @@ reproduces this from explicit inputs, not from a memory model:
 ## Verification
 
 `tests/audio` (CTest, game data and a recon checkout needed for the last two):
+
+- `audio_faithful_quirks`: every function of `core/quirks.hpp` against the same read or write at
+  the original's offset in the reconstructed data segment, over every index and random state;
+  the two readers of that segment agree; a mix's spill republished by a restarted chain; the
+  one-shot fade. Needs no game files.
 
 - `audio_output_stage`: lengths for seven rates, chunking invariance, tone amplitude and frequency,
   DC, volume ramp, s16 saturation, imaging and aliasing rejection, low-pass.
@@ -116,7 +136,7 @@ ProTracker player").
 
 Files: `module.*` (the song file as typed data: 15 or 31 instruments, lengths and loops in bytes,
 volumes, orders, patterns and the loader's reads past them), `sequencer.*` (an exact port of
-`ac_tracker`: effects A, B, C, D and F-as-speed only, a note alone changes the pitch step, an
+`core::tracker_tick`: effects A, B, C, D and F-as-speed only, a note alone changes the pitch step, an
 instrument number restarts the sample, the order wraps when its low byte exceeds the song length),
 `enhanced_engine.*` (the mixer and the chain gating).
 
