@@ -16,10 +16,22 @@ constexpr std::size_t kHeader15 = 0x258;           // pattern data offset of a 1
 constexpr std::size_t kHeader31 = 0x43C;           // ... of a 31-instrument module
 constexpr std::size_t kNoteIndexCount = 36;        // 0x24: the loader's search length
 constexpr std::size_t kPatternBytes = 1024;        // 64 rows * 4 channels * 4 bytes
+// The header: the song name, then per instrument its name and four big-endian words (length,
+// finetune and volume, loop start, loop length), then the song length, the restart byte, the
+// order table and (31 instruments) the signature.
+constexpr std::size_t kSongNameBytes = 20;
+constexpr std::size_t kInstrumentNameBytes = 22;
+constexpr std::size_t kInstrumentWordsBytes = 8;
+constexpr std::size_t kSignatureAt = 0x438;        // "M.K." marks 31 instruments
+constexpr u16 kSignatureMK[2] = {0x2E4D, 0x2E4B};  // "M." "K." as little-endian words
+constexpr std::size_t kSignatureBytes = 4;
+// The order overrun: the vector table (32 bytes) and 14 zero bytes lie between the order table
+// and the period table.
+constexpr std::size_t kPeriodTableAfterOrders = 46;
 
 u16 swap16(u16 w) { return static_cast<u16>((w << 8) | (w >> 8)); }
 
-// DATA:0E47h onwards in the original: what an order position beyond the 128-byte table reads.
+// What an order position beyond the 128-byte table reads in the original's data.
 // The vector table of the program image (32 bytes), 14 zero bytes, the period table (35 words)
 // and the step table (37 words). Further bytes are other tables of the original and read as 0
 // here; no shipped song gets that far.
@@ -27,7 +39,7 @@ const std::vector<u8>& order_overrun() {
     static const std::vector<u8> table = [] {
         std::vector<u8> t;
         for (u8 b : reference::kAfterOrderTable) t.push_back(b);
-        while (t.size() < 0xE75 - 0xE47) t.push_back(0);
+        while (t.size() < kPeriodTableAfterOrders) t.push_back(0);
         for (u16 p : reference::kPeriods) {
             t.push_back(static_cast<u8>(p));
             t.push_back(static_cast<u8>(p >> 8));
@@ -63,33 +75,33 @@ Module::Module(std::span<const u8> decoded) {
     image_.assign(decoded.begin(), decoded.begin() + static_cast<std::ptrdiff_t>(std::min(decoded.size(), kLoaderWindow)));
     auto word = [&](std::size_t i) { return static_cast<u16>(image_byte(i) | (image_byte(i + 1) << 8)); };
 
-    const bool thirty_one = word(0x438) == 0x2E4D && word(0x43A) == 0x2E4B;   // "M.K."
+    const bool thirty_one = word(kSignatureAt) == kSignatureMK[0] && word(kSignatureAt + 2) == kSignatureMK[1];
     const std::size_t count = thirty_one ? 31 : 15;
     if (decoded.size() < (thirty_one ? kHeader31 : kHeader15)) throw std::invalid_argument("module: file shorter than its header");
 
-    std::size_t si = 0x14;
+    std::size_t at = kSongNameBytes;
     instruments_.resize(count);
     for (ModuleInstrument& in : instruments_) {
-        si += 0x16;   // the name
-        in.length = static_cast<u16>(swap16(word(si)) << 1);
-        in.volume = swap16(word(si + 2));
-        in.loop_start = static_cast<u16>(swap16(word(si + 4)) << 1);
-        in.loop_length = static_cast<u16>(swap16(word(si + 6)) << 1);
-        si += 8;
+        at += kInstrumentNameBytes;
+        in.length = static_cast<u16>(swap16(word(at)) << 1);
+        in.volume = swap16(word(at + 2));
+        in.loop_start = static_cast<u16>(swap16(word(at + 4)) << 1);
+        in.loop_length = static_cast<u16>(swap16(word(at + 6)) << 1);
+        at += kInstrumentWordsBytes;
     }
-    song_length_ = image_byte(si);
-    si += 2;   // the length and the restart byte
-    for (std::size_t k = 0; k < kOrderTableSize; ++k) orders_[k] = image_byte(si + k);
-    si += kOrderTableSize;
-    if (thirty_one) si += 4;   // the signature
-    pattern_data_offset_ = static_cast<u16>(si);
+    song_length_ = image_byte(at);
+    at += 2;   // the length and the restart byte
+    for (std::size_t k = 0; k < kOrderTableSize; ++k) orders_[k] = image_byte(at + k);
+    at += kOrderTableSize;
+    if (thirty_one) at += kSignatureBytes;
+    pattern_data_offset_ = static_cast<u16>(at);
 
     if (song_length_ == 0) throw std::invalid_argument("module: song length 0");
     u8 highest = 0;
     for (u16 i = 0; i < song_length_; ++i) highest = std::max(highest, order_byte(i));
     if (highest == 255) throw std::invalid_argument("module: pattern index 255 in the played orders");
     pattern_count_ = static_cast<u8>(highest + 1);
-    const std::size_t pattern_end = si + static_cast<std::size_t>(pattern_count_) * kPatternBytes;
+    const std::size_t pattern_end = at + static_cast<std::size_t>(pattern_count_) * kPatternBytes;
     if (pattern_end > 0xFFFF) throw std::invalid_argument("module: more patterns than the loader's 16-bit cell walk covers");
 
     // Sample data follows the patterns, back to back. The bytes are taken raw (the faithful
@@ -114,9 +126,10 @@ Module::Module(std::span<const u8> decoded) {
     // The note index of every cell's period.
     for (std::size_t i = 0; i < static_cast<std::size_t>(pattern_count_) * 256; ++i) {
         const std::size_t p = pattern_data_offset_ + i * 4;
-        const u16 w = word(p);
-        if (w == 0) continue;
-        const u16 key = static_cast<u16>(((w & 0x0F) << 8) | (w >> 8));
+        const u16 first_word = word(p);
+        if (first_word == 0) continue;
+        // The period is big-endian in the low nibble of the first byte and the second byte.
+        const u16 key = static_cast<u16>(((first_word & 0x0F) << 8) | (first_word >> 8));
         std::size_t index = kNoteIndexCount;
         for (std::size_t n = 0; n < std::size(reference::kPeriods); ++n) {
             if (reference::kPeriods[n] == key) {

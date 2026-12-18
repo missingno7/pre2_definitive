@@ -322,9 +322,9 @@ struct EnhancedEngine::Impl {
     void apply_tracker() {
         const SequencerState& s = sequencer->state();
         const std::size_t ramp = frames_of(kVolumeRampMs);
-        for (std::size_t ch = 0; ch < music.size(); ++ch) {
-            const SequencerChannel& c = s.channels[ch];
-            Voice& v = music[ch];
+        for (std::size_t channel = 0; channel < music.size(); ++channel) {
+            const SequencerChannel& c = s.channels[channel];
+            Voice& v = music[channel];
             if (c.restarted) {
                 ghost(v);
                 const ModuleInstrument& in = sequencer->module().instrument(c.instrument);
@@ -345,7 +345,7 @@ struct EnhancedEngine::Impl {
             // signed correction. So a note plays at 1 + step / 256 times 8403.36 Hz (C-2 = 1.0).
             v.rate = (1.0 + static_cast<double>(s16(c.step)) / 256.0) * kBaseRate;
             const float level = static_cast<float>(std::min<u16>(c.volume, 64)) / 64.0f * kMusicVoiceGain;
-            const bool left_side = ch == 0 || ch == 3;
+            const bool left_side = channel == 0 || channel == 3;
             v.left.set(level * (left_side ? 1.0f : kStereoCrossfeed), c.restarted ? frames_of(kStartRampMs) : ramp);
             v.right.set(level * (left_side ? kStereoCrossfeed : 1.0f), c.restarted ? frames_of(kStartRampMs) : ramp);
         }
