@@ -1,5 +1,8 @@
-// Objects: the entity spawn handlers of EntityHandlerTable (recon c/objects.c cs:7D1B..7F6C;
-// entities.md 3, enemies.md). Each returns the CF: true = nothing spawned.
+// Creatures: the spawners of EntityHandlerTable (recon c/objects.c; entities.md 3, enemies.md).
+// Each spawner checks its trigger, places one creature and marks itself busy; it answers true
+// when it placed one. Every placed creature starts in state 0 with zero speeds, the spawner's
+// sprite as its frame and the spawner's hit points.
+#include <optional>
 #include <variant>
 
 #include "core/trap.hpp"
@@ -12,243 +15,224 @@ namespace objects_detail {
 
 namespace {
 
-// The tile-box test of kinds 0 and 10: the player tile inside [box_col, box_col + box_cols] x
-// [box_row, box_row + box_rows] (unsigned byte compares).
-bool player_outside_tile_box(Sim& g, const assets::Entity& e) {
-    const u8 px = lo8(sar16(g.st.slots.player.x, 4));
-    const u8 tx = e.box_col();
-    if (px < tx) return true;
-    if (e.box_cols() < static_cast<u8>(px - tx)) return true;
-    const u8 py = lo8(sar16(g.st.slots.player.y, 4));
-    const u8 ty = e.box_row();
-    if (py < ty) return true;
-    if (e.box_rows() < static_cast<u8>(py - ty)) return true;
-    return false;
+// Spawner flags at placement (assets::kEnt*). kEntClimbing has a second meaning for a creature
+// that cannot climb: when it dies, it keeps its terrain response (entities.md 3, the 0x88 rule).
+constexpr u8 kDiesKeepingTerrain = assets::kEntClimbing;
+constexpr u8 kFlagsPassive = assets::kEntFall | assets::kEntKeep | assets::kEntBusy | assets::kEntNoHit;   // 0x17
+constexpr u8 kFlagsDropper = assets::kEntFall | assets::kEntKeep | assets::kEntBusy;                        // 0x07
+constexpr u8 kFlagsOneShot = assets::kEntFall | assets::kEntBusy;                                           // 0x05: retired when killed
+constexpr u8 kFlagsHidden = kFlagsPassive | assets::kEntNoBounce;                                           // 0x37
+constexpr u8 kFlagsRoller = kDiesKeepingTerrain | assets::kEntTerrain | assets::kEntBusy | assets::kEntKeep |
+                            assets::kEntFall;                                                               // 0x8F
+
+// The classic view: 320 x 176 pixels.
+constexpr u16 kClassicViewHeight = 176;
+
+// Whether the player's tile lies in the tile box of a kind 0 or 10 spawner: columns box_col to
+// box_col + box_cols, rows box_row to box_row + box_rows, compared as unsigned bytes.
+bool player_in_tile_box(Sim& g, const assets::Entity& spawner) {
+    const int col = tile_of(g.st.slots.player.x) & 0xFF;
+    if (col < spawner.box_col() || col - spawner.box_col() > spawner.box_cols()) return false;
+    const int row = tile_of(g.st.slots.player.y) & 0xFF;
+    if (row < spawner.box_row() || row - spawner.box_row() > spawner.box_rows()) return false;
+    return true;
 }
 
-// Shared spawn tail (cs:7F31): AllocChildRecord, then the child copies the entity (X, Y, frame =
-// sprite, owner, hit points); entity flags = 17h.
-bool spawn_child_at_owner(Sim& g, EntityRef ref) {
-    unsigned c;
-    if (alloc_child_record(g, c)) return true;
-    assets::Entity& e = entity_at(g, ref);
-    ChildSlot& ch = child_slot(g, c);
-    ch.hit_counter = 0;
+// Fills creature c, just allocated for spawner `ref`, at (x, y).
+void init_creature(Sim& g, unsigned c, EntityRef ref, u16 x, u16 y) {
+    const assets::Entity& spawner = entity_at(g, ref);
+    ChildSlot& creature = child_slot(g, c);
+    creature.hit_counter = 0;
     g.st.scratch.last_spawned_child = static_cast<u8>(c);
-    ch.x = e.x;
-    ch.y = e.y;
-    ch.frame = e.sprite;
-    ch.owner = ref;
-    e.flags = 0x17;
-    ch.vel_x = 0;
-    ch.vel_y = 0;
-    ch.state = 0;
-    ch.hit_points = e.hp;
-    return false;
+    creature.x = x;
+    creature.y = y;
+    creature.frame = spawner.sprite;
+    creature.owner = ref;
+    creature.vel_x = 0;
+    creature.vel_y = 0;
+    creature.state = 0;
+    creature.hit_points = spawner.hp;
 }
 
-// Entity kind 1 (cs:7F26): spawn when the entity point is in the camera window.
-bool spawn_child_when_visible(Sim& g, EntityRef ref) {
-    const assets::Entity& e = entity_at(g, ref);
-    if (is_in_camera_window(g, e.x, e.y)) return true;
-    return spawn_child_at_owner(g, ref);
-}
-
-// Entity kind 0 (cs:7F6C): with the player in the tile box, a child C0h to alternating sides of
-// the player, B0h above.
-bool spawn_drop_over_player(Sim& g, EntityRef ref) {
-    assets::Entity& e = entity_at(g, ref);
-    if (player_outside_tile_box(g, e)) return true;
+// A creature at the spawner point, flags kFlagsPassive. Original: the spawn tail of
+// SpawnChildWhenVisible.
+bool spawn_at_spawner(Sim& g, EntityRef ref) {
     unsigned c;
-    if (alloc_child_record(g, c)) return true;
-    ChildSlot& ch = child_slot(g, c);
-    ch.hit_counter = 0;
-    g.st.scratch.last_spawned_child = static_cast<u8>(c);
-    // c/objects.c SpawnDropOverPlayer: C0h (half the 320 view + 20h) to the side and B0h (the
-    // view height) above; the widescreen simulation uses its half width + 20h and its height.
+    if (alloc_child_record(g, c)) return false;
+    assets::Entity& spawner = entity_at(g, ref);
+    init_creature(g, c, ref, spawner.x, spawner.y);
+    spawner.flags = kFlagsPassive;
+    return true;
+}
+
+// Kind 1, and the start of kinds 2..9 and 11: a creature at the spawner point when the point is
+// in the camera window. Original: SpawnChildWhenVisible.
+bool spawn_when_visible(Sim& g, EntityRef ref) {
+    const assets::Entity& spawner = entity_at(g, ref);
+    if (!is_in_camera_window(g, spawner.x, spawner.y)) return false;
+    return spawn_at_spawner(g, ref);
+}
+
+// spawn_when_visible with the spawner's flags then set to `flags`.
+bool spawn_when_visible_with_flags(Sim& g, EntityRef ref, u8 flags) {
+    if (!spawn_when_visible(g, ref)) return false;
+    entity_at(g, ref).flags = flags;
+    return true;
+}
+
+// Kind 0, the dropper: with the player in the tile box, a creature a view height above the
+// player and half a view width + 32 px to its side, the sides alternating (left first).
+// Original: SpawnDropOverPlayer.
+bool spawn_dropper(Sim& g, EntityRef ref) {
+    assets::Entity& spawner = entity_at(g, ref);
+    if (!player_in_tile_box(g, spawner)) return false;
+    unsigned c;
+    if (alloc_child_record(g, c)) return false;
+    // c/objects.c SpawnDropOverPlayer: the widescreen simulation measures in its own view.
     const ViewState& v = g.st.view;
-    u16 dx = v.variant ? static_cast<u16>(v.geo.width_px / 2 + 32) : static_cast<u16>(0xC0);
-    const u8 toggle = static_cast<u8>(g.st.per_life.spawn_side_toggle ^ 1);
-    g.st.per_life.spawn_side_toggle = toggle;
-    if (toggle != 0) dx = neg16(dx);
-    ch.x = static_cast<u16>(g.st.slots.player.x + dx);
-    ch.y = static_cast<u16>(g.st.slots.player.y - (v.variant ? v.geo.height_px : static_cast<u16>(0xB0)));
-    ch.frame = e.sprite;
-    ch.owner = ref;
-    e.flags = 7;
-    ch.state = 0;
-    ch.vel_y = 0;
-    ch.vel_x = 0;
-    ch.hit_points = e.hp;
-    return false;
+    const u16 side = static_cast<u16>((v.variant ? v.geo.width_px : kClassicViewWidth) / 2 + 32);
+    const u16 above = v.variant ? v.geo.height_px : kClassicViewHeight;
+    g.st.per_life.spawn_side_toggle ^= 1;
+    const bool left = g.st.per_life.spawn_side_toggle != 0;
+    init_creature(g, c, ref, static_cast<u16>(g.st.slots.player.x + directed(side, left)),
+                  static_cast<u16>(g.st.slots.player.y - above));
+    spawner.flags = kFlagsDropper;
+    return true;
 }
 
-// Entity kind 2 (cs:7EE2): a child at the entity point when that point is in the window.
-bool spawn_fixed_child(Sim& g, EntityRef ref) {
-    assets::Entity& e = entity_at(g, ref);
-    if (is_in_camera_window(g, e.x, e.y)) return true;
-    unsigned c;
-    if (alloc_child_record(g, c)) return true;
-    ChildSlot& ch = child_slot(g, c);
-    ch.hit_counter = 0;
-    g.st.scratch.last_spawned_child = static_cast<u8>(c);
-    ch.x = e.x;
-    ch.y = e.y;
-    ch.frame = e.sprite;
-    ch.owner = ref;
-    e.flags = 5;
-    ch.vel_x = 0;
-    ch.vel_y = 0;
-    ch.state = 0;
-    ch.hit_points = e.hp;
-    return false;
-}
-
-// Entity kind 3 (cs:7ED8): visible spawn, then entity flags = 37h.
-bool spawn_child_latch_state37(Sim& g, EntityRef ref) {
-    const bool cf = spawn_child_when_visible(g, ref);
-    if (!cf) entity_at(g, ref).flags = 0x37;
-    return cf;
-}
-
-// Entity kind 4 (cs:7EBF): visible spawn, then flags 5 and the orbit angle and rate 0.
-bool spawn_child_reset_counters(Sim& g, EntityRef ref) {
-    if (spawn_child_when_visible(g, ref)) return true;
-    assets::Entity& e = entity_at(g, ref);
-    e.flags = 5;
-    auto& p = std::get<assets::KindOrbit>(e.params);
+// Kind 4, the pendulum: a visible spawn that starts the swing at angle 0 with no speed.
+// Original: SpawnChildResetCounters.
+bool spawn_pendulum(Sim& g, EntityRef ref) {
+    if (!spawn_when_visible_with_flags(g, ref, kFlagsOneShot)) return false;
+    auto& p = std::get<assets::KindOrbit>(entity_at(g, ref).params);
     p.angle = 0;
     p.rate = 0;
-    return false;
+    return true;
 }
 
-// Entity kinds 5..8 (cs:7EB5): visible spawn, then flags = 5.
-bool spawn_child_latched(Sim& g, EntityRef ref) {
-    const bool cf = spawn_child_when_visible(g, ref);
-    if (!cf) entity_at(g, ref).flags = 5;
-    return cf;
+// Kind 9, the patroller: its speed restarts at 0 on every call, placed or not. A visible spawn
+// that keeps the spawner's own flags (only kind 9 does), | kFlagsOneShot, and on level 6 dies
+// keeping its terrain. Original: SpawnChildWithFlags.
+bool spawn_patroller(Sim& g, EntityRef ref) {
+    assets::Entity& spawner = entity_at(g, ref);
+    std::get<assets::KindPatrol>(spawner.params).speed = 0;
+    const u8 template_flags = spawner.flags;
+    if (!spawn_when_visible(g, ref)) return false;
+    u8 flags = static_cast<u8>(template_flags | kFlagsOneShot);
+    if (g.st.game.current_level == 6) flags = static_cast<u8>(flags | kDiesKeepingTerrain);
+    spawner.flags = flags;
+    return true;
 }
 
-// Entity kind 9 (cs:7E97): patrol speed 0 (on every call); visible spawn; flags = the flags
-// before the spawn | 5, | 80h on level 6.
-bool spawn_child_with_flags(Sim& g, EntityRef ref) {
-    assets::Entity& e = entity_at(g, ref);
-    std::get<assets::KindPatrol>(e.params).speed = 0;
-    u8 al = e.flags;
-    if (spawn_child_when_visible(g, ref)) return true;
-    al = static_cast<u8>(al | 5);
-    if (g.st.game.current_level == 6) al = static_cast<u8>(al | 0x80);
-    e.flags = al;
-    return false;
-}
-
-// Entity kind 10 (cs:7D9B): with the player in the tile box and the period elapsed, a child at
-// PlayerX + the next PlayerBoxSpawnOffsets entry, on the first ground cell with two clear cells
-// above, searched upward from 4 rows below the player (10 rows at most, not above row 3).
-// Level 5 blocks it while shaking or in phase 3.
-bool spawn_child_on_player_box(Sim& g, EntityRef ref) {
-    if (g.st.game.current_level == 5) {
-        if (g.st.per_life.shake_magnitude != 0) return true;
-        if (g.st.level5.level5_phase == 3) return true;
+// The charger's landing row: the first ground cell with two free cells above it, searched
+// upward from 4 rows below the player for at most 10 rows, skipping rows past the map's bottom and
+// stopping above row 3. Original: the search of SpawnChildOnPlayerBox.
+std::optional<u16> charger_landing_cell(Sim& g, u16 x) {
+    constexpr int kRowsBelowPlayer = 4;
+    constexpr int kTries = 10;
+    constexpr int kTopRow = 3;
+    const auto is_ground = [&g](u16 cell) { return g.st.level.tables.ground_type_table[g.st.level.map[cell]] != 0; };
+    // Row and column are bytes; the row below the player wraps to the top past row 255.
+    u16 cell = static_cast<u16>((((tile_of(g.st.slots.player.y) & 0xFF) + kRowsBelowPlayer) << 8) | (tile_of(x) & 0xFF));
+    const u16 map_end = static_cast<u16>(g.st.level.map_rows << 8);
+    for (int tries = 0; tries < kTries; ++tries) {
+        if (cell < map_end && is_ground(cell) && !is_ground(cell_above(cell)) && !is_ground(cell_above(cell_above(cell))))
+            return cell;
+        cell = cell_above(cell);
+        if (static_cast<i16>(cell) < kTopRow * kMapRow) break;
     }
-    assets::Entity& e = entity_at(g, ref);
-    e.timer = sat_inc8(e.timer);
-    if (e.period > static_cast<u8>(e.timer >> 2)) return true;
-    if (player_outside_tile_box(g, e)) return true;
+    return std::nullopt;
+}
+
+// Kind 10, the charger: with the player in the tile box and the period elapsed, a creature at the
+// player's X plus the next of the 8 spawn offsets, on the ground (charger_landing_cell). On level
+// 5 none appears while the screen shakes or after the tree is beaten. Original:
+// SpawnChildOnPlayerBox.
+bool spawn_charger(Sim& g, EntityRef ref) {
+    if (g.st.game.current_level == 5 && (g.st.per_life.shake_magnitude != 0 || g.st.level5.level5_phase == 3))
+        return false;
+    assets::Entity& spawner = entity_at(g, ref);
+    if (!tick_entity_period(spawner)) return false;
+    if (!player_in_tile_box(g, spawner)) return false;
     unsigned c;
-    if (alloc_child_record(g, c)) return true;
-    ChildSlot& ch = child_slot(g, c);
-    ch.hit_counter = 0;
+    if (alloc_child_record(g, c)) return false;
+    // These fields are written before the ground search; when it fails the record stays free
+    // with them, the offset has advanced and the timer keeps running, so it retries every frame.
+    ChildSlot& creature = child_slot(g, c);
+    creature.hit_counter = 0;
     g.st.scratch.last_spawned_child = static_cast<u8>(c);
-    const u8 idx = g.st.level.player_box_spawn_index;
-    const u16 px = g.st.slots.player.x;
-    const u16 x = static_cast<u16>(px + static_cast<u16>(tables::kPlayerBoxSpawnOffsets[idx & 7]));
-    g.st.level.player_box_spawn_index = static_cast<u8>((idx + 1) & 7);
-    ch.x = x;
-    ch.vel_x = (s16(px) >= s16(x)) ? u16{0} : u16{0xFFFF};
-    // The ground search leaves ES = LevelSegment; UpdateObjects' push es / pop es restores it.
-    const auto ground = [&g](u16 cell) { return g.st.level.tables.ground_type_table[g.st.level.map[cell]]; };
-    u16 bp = static_cast<u16>(((lo8(sar16(g.st.slots.player.y, 4)) + 4) << 8) | lo8(sar16(x, 4)));
-    const u16 limit = static_cast<u16>(g.st.level.map_rows << 8);
-    bool found = false;
-    for (int ah = 10; ah > 0; --ah) {
-        if (bp < limit) {
-            if (ground(bp) != 0 && ground(static_cast<u16>(bp - 0x100)) == 0 &&
-                ground(static_cast<u16>(bp - 0x200)) == 0)
-                found = true;
-        }
-        if (found) break;
-        bp = static_cast<u16>(bp - 0x100);
-        if (s16(bp) < 0x300) break;
-    }
-    // Not found: the slot stays free with its X, XVel and hit counter written.
-    if (!found) return true;
-    ch.y = static_cast<u16>((bp >> 8) << 4);
-    ch.frame = e.sprite;
-    ch.owner = ref;
-    e.flags = 0x17;
-    ch.state = 0;
-    ch.vel_y = 0;
-    ch.hit_points = e.hp;
-    return false;
+    u8& next_offset = g.st.level.player_box_spawn_index;
+    const i16 player = player_x(g);
+    const u16 x = static_cast<u16>(player + tables::kPlayerBoxSpawnOffsets[next_offset & 7]);
+    next_offset = static_cast<u8>((next_offset + 1) & 7);
+    creature.x = x;
+    creature.vel_x = static_cast<i16>(x) > player ? kFaceLeft : u16{0};
+    const std::optional<u16> ground = charger_landing_cell(g, x);
+    if (!ground) return false;
+    creature.y = static_cast<u16>((*ground >> 8) * kTilePx);
+    creature.frame = spawner.sprite;
+    creature.owner = ref;
+    spawner.flags = kFlagsPassive;
+    creature.state = 0;
+    creature.vel_y = 0;
+    creature.hit_points = spawner.hp;
+    return true;
 }
 
-// Entity kind 11 (cs:7D6E): periodic visible spawn, flags 37h, the child raised by
-// NextWindRandom & 3Fh.
-bool spawn_child_random_y(Sim& g, EntityRef ref) {
-    assets::Entity& e = entity_at(g, ref);
-    e.timer = sat_inc8(e.timer);
-    if (e.period > static_cast<u8>(e.timer >> 2)) return true;
-    if (spawn_child_when_visible(g, ref)) return true;
-    e.flags = 0x37;
-    const u8 r = static_cast<u8>(next_wind_random(g) & 0x3F);
-    ChildSlot& ch = child_slot(g, g.st.scratch.last_spawned_child);
-    ch.y = static_cast<u16>(ch.y - r);
-    return false;
+// Kind 11, the ambusher: after the period, a visible spawn, hidden, raised by a random 0..63 px.
+// Original: SpawnChildRandomY.
+bool spawn_ambusher(Sim& g, EntityRef ref) {
+    assets::Entity& spawner = entity_at(g, ref);
+    if (!tick_entity_period(spawner)) return false;
+    if (!spawn_when_visible(g, ref)) return false;
+    spawner.flags = kFlagsHidden;
+    const u8 rise = static_cast<u8>(next_wind_random(g) & 0x3F);
+    ChildSlot& creature = child_slot(g, g.st.scratch.last_spawned_child);
+    wrapping_add(creature.y, -rise);
+    return true;
 }
 
-// Entity kind 12 (cs:7D1B): with the player below the entity point and 140h..280h away in X
-// (or nearer in X and B4h..168h below), the period elapsed: spawn at the point, flags 8Fh,
-// timer 0.
-bool spawn_child_on_approach(Sim& g, EntityRef ref) {
-    assets::Entity& e = entity_at(g, ref);
-    const u16 ey = e.y;
-    if (s16(g.st.slots.player.y) <= s16(ey)) return true;
-    u16 ax = abs16(static_cast<u16>(e.x - g.st.slots.player.x));
-    // c/objects.c SpawnChildOnApproach: the near limit is a screen width (the entity point is
-    // then off screen wherever the player stands in the follow band); the widescreen simulation
-    // measures it in its own width. The far band stays 140h beyond it.
-    const int near_px = g.st.view.variant ? g.st.view.geo.width_px : 0x140;
-    if (s16(ax) >= near_px + 0x140) return true;
-    if (s16(ax) < near_px) {
-        ax = static_cast<u16>(g.st.slots.player.y - ey);
-        if (s16(ax) >= 0x168) return true;
-        if (s16(ax) <= 0xB4) return true;
+// Kind 12, the roller: launched from the spawner point at a player below it, from one view width
+// to 320 px more away in X, or nearer in X and 181..359 px below. The timer advances only on frames
+// that pass this test. Original: SpawnChildOnApproach.
+bool spawn_roller(Sim& g, EntityRef ref) {
+    constexpr int kMinDrop = 0xB4;
+    constexpr int kMaxDrop = 0x168;
+    assets::Entity& spawner = entity_at(g, ref);
+    if (player_y(g) <= static_cast<i16>(spawner.y)) return false;
+    // c/objects.c SpawnChildOnApproach: the near limit is a view width (the spawner point is then
+    // off screen wherever the player stands in the follow band); the widescreen simulation
+    // measures it in its own width. The far limit stays 320 px beyond it.
+    const int near_x = g.st.view.variant ? g.st.view.geo.width_px : kClassicViewWidth;
+    const int distance_x = static_cast<i16>(pixel_distance(spawner.x, g.st.slots.player.x));   // compared signed
+    if (distance_x >= near_x + kClassicViewWidth) return false;
+    if (distance_x < near_x) {
+        const int drop = signed_delta(g.st.slots.player.y, spawner.y);
+        if (drop >= kMaxDrop || drop <= kMinDrop) return false;
     }
-    e.timer = sat_inc8(e.timer);
-    if (e.period > static_cast<u8>(e.timer >> 2)) return true;
-    if (spawn_child_at_owner(g, ref)) return true;
-    e.flags = 0x8F;
-    e.timer = 0;
-    return false;
+    if (!tick_entity_period(spawner)) return false;
+    if (!spawn_at_spawner(g, ref)) return false;
+    spawner.flags = kFlagsRoller;
+    spawner.timer = 0;
+    return true;
 }
 
 }  // namespace
 
-// EntityHandlerTable dispatch (UpdateObjects).
+// The spawner of a kind (EntityHandlerTable); true when it placed a creature.
 bool run_entity_handler(Sim& g, tables::EntityHandler handler, EntityRef e) {
     using tables::EntityHandler;
     switch (handler) {
-    case EntityHandler::SpawnDropOverPlayer: return spawn_drop_over_player(g, e);
-    case EntityHandler::SpawnChildWhenVisible: return spawn_child_when_visible(g, e);
-    case EntityHandler::SpawnFixedChild: return spawn_fixed_child(g, e);
-    case EntityHandler::SpawnChildLatchState37: return spawn_child_latch_state37(g, e);
-    case EntityHandler::SpawnChildResetCounters: return spawn_child_reset_counters(g, e);
-    case EntityHandler::SpawnChildLatched: return spawn_child_latched(g, e);
-    case EntityHandler::SpawnChildWithFlags: return spawn_child_with_flags(g, e);
-    case EntityHandler::SpawnChildOnPlayerBox: return spawn_child_on_player_box(g, e);
-    case EntityHandler::SpawnChildRandomY: return spawn_child_random_y(g, e);
-    case EntityHandler::SpawnChildOnApproach: return spawn_child_on_approach(g, e);
+    case EntityHandler::SpawnDropOverPlayer: return spawn_dropper(g, e);
+    case EntityHandler::SpawnChildWhenVisible: return spawn_when_visible(g, e);
+    case EntityHandler::SpawnFixedChild: return spawn_when_visible_with_flags(g, e, kFlagsOneShot);
+    case EntityHandler::SpawnChildLatchState37: return spawn_when_visible_with_flags(g, e, kFlagsHidden);
+    case EntityHandler::SpawnChildResetCounters: return spawn_pendulum(g, e);
+    case EntityHandler::SpawnChildLatched: return spawn_when_visible_with_flags(g, e, kFlagsOneShot);
+    case EntityHandler::SpawnChildWithFlags: return spawn_patroller(g, e);
+    case EntityHandler::SpawnChildOnPlayerBox: return spawn_charger(g, e);
+    case EntityHandler::SpawnChildRandomY: return spawn_ambusher(g, e);
+    case EntityHandler::SpawnChildOnApproach: return spawn_roller(g, e);
     }
     unreachable_quirk("objects: unknown entity handler");
 }

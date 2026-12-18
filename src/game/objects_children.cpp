@@ -1,5 +1,11 @@
-// Objects: the terrain response and the per-frame child handlers of ChildHandlerTable
-// (recon c/objects.c cs:698C..7CFF; entities.md 6..7, enemies.md). `c` is the child index.
+// Creatures: the terrain response and the behaviour of each creature kind (ChildHandlerTable;
+// recon c/objects.c, entities.md 6..7, enemies.md). `c` is the creature's index.
+//
+// Every behaviour is a small state machine on creature.state: 0 waits for its trigger,
+// kChildCommitted (0x0A) and above attack, kChildDying is the shared death fall
+// (update_dying_creature). Most kinds first cull a creature that is far off screen; the culled
+// creature's handler still runs to its end that frame, as the original's does.
+#include <cstdlib>
 #include <variant>
 
 #include "core/trap.hpp"
@@ -12,574 +18,612 @@ namespace objects_detail {
 namespace {
 
 u8 map_at(Sim& g, u16 cell) { return g.st.level.map[cell]; }
-u8 ground_type(Sim& g, u8 tile) { return g.st.level.tables.ground_type_table[tile]; }
+bool is_ground(Sim& g, u8 tile) { return g.st.level.tables.ground_type_table[tile] != 0; }
 
-// The map cell (row << 8 | col) of a pixel position: both coordinates sar 4, truncated to bytes.
-u16 cell_of(u16 x, u16 y) { return make16(lo8(sar16(x, 4)), lo8(sar16(y, 4))); }
+// Whether the creature has wandered past the left edge of the map.
+bool left_of_map(const ChildSlot& creature) { return static_cast<i16>(creature.x) < 0; }
 
 }  // namespace
 
-// UpdateObjectTerrain (cs:698C): climb or wall turn (side class of the tile ahead, one row up),
-// then the ground probe with the slope offset and the landing bounce.
+// Walls, climbing, ground and gravity for a creature whose spawner has the terrain flag, after
+// its motion step (entities.md 6). Original: UpdateObjectTerrain.
 void update_object_terrain(Sim& g, unsigned c) {
-    ChildSlot& ch = child_slot(g, c);
-    u16 bx = cell_of(ch.x, ch.y);
-    u8 dl = map_at(g, bx);
-    u8 dh = map_at(g, static_cast<u16>(bx - 0x100));
-    u16 ax = ch.vel_x;
-    if (ax != 0) ax = s16(ax) > 0 ? u16{1} : u16{0xFFFF};
-    bx = static_cast<u16>(bx + ax);
-    const u8 al = g.st.level.tables.side_tile_class_table[map_at(g, static_cast<u16>(bx - 0x100))];
-    assets::Entity& owner = entity_at(g, ch.owner);
+    constexpr u16 kClimbSpeed = static_cast<u16>(-16);   // 1 px per frame up
+    constexpr int kGravity = 16;                           // 1 px per frame more each frame
+    constexpr int kMaxFallSpeed = 0x100;                   // falling speeds up while below 16 px per frame
+    constexpr int kSettleSpeed = 0x20;                     // a rebound of 2 px per frame or less settles
 
-    if ((owner.flags & assets::kEntClimber) && (owner.flags & assets::kEntClimbing)) {
-        if (al == 0) {
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    const u16 foot_cell = cell_at(creature.x, creature.y);
+    const u8 foot_tile = map_at(g, foot_cell);
+    const u8 tile_above_foot = map_at(g, cell_above(foot_cell));
+
+    // The wall check reads the cell one column ahead in the direction of motion, one row up. The
+    // cell index is 16-bit: a step right from column 255 lands in column 0 of the next row.
+    const i16 speed_x = static_cast<i16>(creature.vel_x);
+    const int ahead = speed_x > 0 ? 1 : (speed_x == 0 ? 0 : -1);
+    const u16 wall_cell = cell_above(static_cast<u16>(foot_cell + ahead));
+    const bool wall_ahead = g.st.level.tables.side_tile_class_table[map_at(g, wall_cell)] != 0;
+
+    if ((spawner.flags & assets::kEntClimber) && (spawner.flags & assets::kEntClimbing)) {
+        if (!wall_ahead) {
+            // The wall ends: step up onto it and walk on.
             script_step_back(g, c);
-            ch.vel_y = 0;
-            owner.flags = static_cast<u8>(owner.flags & 0x7F);
-            ch.y = static_cast<u16>(ch.y - 0x10);
+            creature.vel_y = 0;
+            clear_flags(spawner.flags, assets::kEntClimbing);
+            wrapping_add(creature.y, -kTilePx);
         } else {
-            ch.x = static_cast<u16>(ch.x - sar16(ch.vel_x, 4));
+            // Still climbing: the horizontal step is undone, only the climb speed moves it.
+            wrapping_add(creature.x, -pixel_step(creature.vel_x));
         }
         return;
     }
-    if (al != 0) {
-        if (owner.flags & assets::kEntClimber) {
+    if (wall_ahead) {
+        if (spawner.flags & assets::kEntClimber) {
+            // Starts climbing, pressed vel_x / 4 pixels into the wall (12 px at the rope walker's 0x30).
             script_step_forward(g, c);
-            owner.flags = static_cast<u8>(owner.flags | assets::kEntClimbing);
-            ch.vel_y = 0xFFF0;
-            ch.x = static_cast<u16>(ch.x + sar16(sar16(ch.vel_x, 1), 1));
+            set_flags(spawner.flags, assets::kEntClimbing);
+            creature.vel_y = kClimbSpeed;
+            wrapping_add(creature.x, speed_x >> 2);
             return;
         }
-        ch.vel_x = neg16(ch.vel_x);
-        ch.x = static_cast<u16>(ch.x + sar16(ch.vel_x, 4));
+        // Turns round, and its step this frame goes back the other way.
+        creature.vel_x = static_cast<u16>(-creature.vel_x);
+        wrapping_add(creature.x, pixel_step(creature.vel_x));
     }
-    // loc_6A21: the ground probe one row up, then at the child's own row.
-    ch.y = static_cast<u16>(ch.y - 0x10);
-    const u8 t = dl;   // xchg dl, dh
-    dl = dh;
-    dh = t;
-    if (ground_type(g, dl) == 0) {
-        ch.y = static_cast<u16>(ch.y + 0x10);
-        dl = dh;
-        if (ground_type(g, dl) == 0) {
-            if (!(s16(ch.vel_y) >= 0x100)) ch.vel_y = static_cast<u16>(ch.vel_y + 0x10);
-            return;
-        }
+
+    // Ground: a ground tile in the row above the feet (the creature has sunk into it) wins over
+    // one at the feet. With neither it falls.
+    u8 ground_tile = foot_tile;
+    if (is_ground(g, tile_above_foot)) {
+        ground_tile = tile_above_foot;
+        wrapping_add(creature.y, -kTilePx);
+    } else if (!is_ground(g, foot_tile)) {
+        if (static_cast<i16>(creature.vel_y) < kMaxFallSpeed) wrapping_add(creature.vel_y, kGravity);
+        return;
     }
-    const u16 off = compute_bob_offset(g, c, dl);
-    ch.y = static_cast<u16>(ch.y & 0xFFF0);
-    ch.y = static_cast<u16>(ch.y + off);
-    u16 v = 0;
-    if (!(entity_at(g, ch.owner).flags & assets::kEntNoBounce)) {
-        const u16 b = sar16(neg16(ch.vel_y), 1);
-        v = b;
-        if (abs16(b) <= 0x20) v = 0;
+    // Stands on the ground cell's surface, then bounces back up at half its landing speed
+    // unless its spawner forbids it.
+    const int surface = child_slope_offset(g, c, ground_tile);
+    creature.y = static_cast<u16>((creature.y & 0xFFF0) + surface);
+    u16 rebound = 0;
+    if (!(spawner.flags & assets::kEntNoBounce)) {
+        // The reversal is 16-bit: a landing speed of -0x8000 stays -0x8000.
+        const int bounce = static_cast<i16>(-creature.vel_y) >> 1;
+        if (bounce > kSettleSpeed || bounce < -kSettleSpeed) rebound = static_cast<u16>(bounce);
     }
-    ch.vel_y = v;
+    creature.vel_y = rebound;
 }
 
 namespace {
 
-// Child kind 0: ground enemy (cs:7C90).
-void update_ground_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const u8 st = ch.state;
-    if (st == 0) {
-        if (tick_entity_timer(owner)) return;
-        const u16 dy = static_cast<u16>(ch.y - g.st.slots.player.y);
-        // c/objects.c UpdateGroundChild: B0h (ground_child_drop 176) in both simulations: the
-        // view height does not change.
-        if (s16(dy) >= s16(0xB0)) {
-            child_death(g, c);
+// Kind 0, the dropper: placed beside the player out of view above, it waits for its spawner's
+// period, drops with gravity, and once landed walks toward the player, turned round by walls.
+// Original: UpdateGroundChild.
+void update_dropper(Sim& g, unsigned c) {
+    constexpr int kTooFarBelow = 176;   // the player has climbed more than a view height above it
+    constexpr u16 kWalkSpeed = 0x20;
+    enum : u8 { kWaiting = 0, kDropping = 1, kWalking = 2 };
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    switch (creature.state) {
+    case kWaiting:
+        if (!tick_entity_period(spawner)) return;
+        // c/objects.c UpdateGroundChild: the same distance in the widescreen simulation (the
+        // view height does not change).
+        if (signed_delta(creature.y, g.st.slots.player.y) >= kTooFarBelow) {
+            retire_creature(g, c);
             return;
         }
-        owner.flags = static_cast<u8>(owner.flags | assets::kEntTerrain);
-        ch.state = 1;
+        set_flags(spawner.flags, assets::kEntTerrain);
+        creature.state = kDropping;
         return;
-    }
-    if (st == 1) {
-        if (ch.vel_y != 0) return;
-        ch.state = 2;
-        u16 v = 0x20;
-        if (!(s16(ch.x) < s16(g.st.slots.player.x))) v = neg16(v);
-        ch.vel_x = v;
+    case kDropping:
+        if (creature.vel_y != 0) return;   // still falling or bouncing
+        creature.state = kWalking;
+        creature.vel_x = directed(kWalkSpeed, !(static_cast<i16>(creature.x) < player_x(g)));
         script_step_forward(g, c);
         return;
+    case kWalking:
+        return;
+    default:
+        update_dying_creature(g, c);
     }
-    if (st == 2) return;
-    child_fall_or_die(g, c);
 }
 
-// Child kind 1: despawn only (cs:7C8C).
-void cull_child_only(Sim& g, unsigned c) { cull_child_far_from_player(g, c); }
+// Kind 1: a passive animated sprite that cannot be touched; it only goes away when far. All
+// shipped ones show frame 0x13D (a spider web, docs/GLOSSARY.md). Original: CullChildOnly.
+void update_passive_creature(Sim& g, unsigned c) { cull_far_creature(g, c); }
 
-// Child kind 2: vertical bob (cs:7C2D).
-void update_bob_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    const assets::Entity& owner = entity_at(g, ch.owner);
-    const auto& p = std::get<assets::KindBob>(owner.params);
-    const u8 st = ch.state;
-    if (st >= 2) {
-        if (st == kChildDying) child_fall_or_die(g, c);
+// Kind 2, the rope bob: hangs on a rope from its spawner point and moves down to its depth and
+// back up, over and over. Original: UpdateBobChild.
+// quirk: the depth is compared as a signed byte with the low byte of the drop, so a depth or a
+// drop of 128 or more wraps; the shipped depths (0x20..0x77) never reach it.
+void update_rope_bob(Sim& g, unsigned c) {
+    enum : u8 { kLowering = 0, kRising = 1 };
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    const assets::Entity& spawner = owner_of(g, c);
+    const auto& p = std::get<assets::KindBob>(spawner.params);
+    if (creature.state > kRising) {
+        if (creature.state == kChildDying) update_dying_creature(g, c);
         return;
     }
-    spawn_debris_line(g, owner, 0, lo8(static_cast<u16>(ch.y - owner.y)));
-    if (st == 0) {
-        ch.vel_y = static_cast<u16>(sx8(p.speed) << 4);
-        const u16 dy = static_cast<u16>(ch.y - owner.y);
-        if (s8(p.depth) >= s8(lo8(dy))) return;
-        ch.state = 1;
+    const u16 drop = static_cast<u16>(creature.y - spawner.y);
+    spawn_debris_line(g, spawner, 0, static_cast<u8>(drop));
+    if (creature.state == kLowering) {
+        creature.vel_y = speed_from_px(p.speed);
+        if (static_cast<i8>(p.depth) >= static_cast<i8>(drop)) return;
+        creature.state = kRising;
         script_step_forward(g, c);
         return;
     }
-    ch.vel_y = neg16(static_cast<u16>(sx8(p.speed) << 4));
-    const u16 dy = static_cast<u16>(ch.y - owner.y);
-    if (s16(dy) >= 0) return;
-    ch.state = 0;
+    creature.vel_y = static_cast<u16>(-speed_from_px(p.speed));
+    if (static_cast<i16>(drop) >= 0) return;   // not yet above the spawner point
+    creature.state = kLowering;
     script_step_back(g, c);
 }
 
-// Child kind 3: falling walker (cs:7B91).
-void update_walker_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const u8 st = ch.state;
-    if (st == 0) {
-        if (tick_entity_timer(owner)) return;
-        const u8 near = lo8(sar16(abs16(static_cast<u16>(owner.x - g.st.slots.player.x)), 4));
-        if (std::get<assets::KindWalker>(owner.params).range < near) return;
-        owner.flags = static_cast<u8>(owner.flags & 0xEF);
-        ch.state = 1;
-        ch.vel_y = 0x20;
+// Kind 3, the rope walker: hangs untouchable until the player comes within its range of the
+// spawner point, lowers on a rope to the ground, then walks toward the player, climbing walls
+// and dropping off edges. Original: UpdateWalkerChild.
+void update_rope_walker(Sim& g, unsigned c) {
+    constexpr u16 kLowerSpeed = 0x20;
+    constexpr u16 kWalkSpeed = 0x30;
+    enum : u8 { kHanging = 0, kLowering = 1, kWalking = 2 };
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    switch (creature.state) {
+    case kHanging:
+        if (!tick_entity_period(spawner)) return;
+        if (std::get<assets::KindWalker>(spawner.params).range < tile_distance(spawner.x, g.st.slots.player.x)) return;
+        clear_flags(spawner.flags, assets::kEntNoHit);
+        creature.state = kLowering;
+        creature.vel_y = kLowerSpeed;
         script_step_forward(g, c);
         return;
-    }
-    if (st == 1) {
-        spawn_debris_line(g, owner, 0, lo8(static_cast<u16>(ch.y - owner.y)));
-        // The ground probe leaves ES = LevelSegment; UpdateObjects' push es / pop es restores it.
-        if (ground_type(g, map_at(g, cell_of(ch.x, ch.y))) == 0) return;
-        ch.y = static_cast<u16>(ch.y & 0xFFF0);
-        ch.vel_y = 0;
-        ch.state = 2;
-        owner.flags = static_cast<u8>(owner.flags | 0x48);
-        u16 v = 0x30;
-        if (!(s16(g.st.slots.player.x) >= s16(ch.x))) v = neg16(v);
-        ch.vel_x = v;
+    case kLowering:
+        spawn_debris_line(g, spawner, 0, static_cast<u8>(creature.y - spawner.y));
+        if (!is_ground(g, map_at(g, cell_at(creature.x, creature.y)))) return;
+        creature.y = static_cast<u16>(creature.y & 0xFFF0);   // stands on the cell top
+        creature.vel_y = 0;
+        creature.state = kWalking;
+        set_flags(spawner.flags, assets::kEntTerrain | assets::kEntClimber);
+        creature.vel_x = directed(kWalkSpeed, player_x(g) < static_cast<i16>(creature.x));
         script_step_forward(g, c);
         return;
-    }
-    if (st == 2) {
-        if (s16(ch.x) < 0) ch.vel_x = neg16(ch.vel_x);
+    case kWalking:
+        if (left_of_map(creature)) creature.vel_x = static_cast<u16>(-creature.vel_x);
         return;
+    default:
+        update_dying_creature(g, c);
     }
-    child_fall_or_die(g, c);
 }
 
-// Child kind 4: orbit / pendulum (cs:7ADF). Culled at the owner anchor.
-void update_orbit_child(Sim& g, unsigned c) {
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    auto& p = std::get<assets::KindOrbit>(owner.params);
-    cull_child_at(g, c, owner.x, owner.y);
-    const u8 st = ch.state;
-    if (st == 0) {
-        if (tick_entity_timer(owner)) return;
-        const u16 dy = static_cast<u16>(ch.y - owner.y);
-        spawn_debris_line(g, owner, 0, lo8(dy));
-        if (p.radius <= lo8(dy)) {
-            ch.state = 1;
+// Kind 4, the pendulum: after its spawner's period it lowers on a rope to its radius, swings out
+// to its amplitude, then swings as a pendulum about straight down. It is culled by its spawner
+// point, not its own position. Original: UpdateOrbitChild.
+void update_pendulum(Sim& g, unsigned c) {
+    constexpr u16 kLowerStep = 2;
+    constexpr u8 kSwingOutStep = 4;
+    enum : u8 { kLowering = 0, kSwingingOut = 1, kSwinging = 2 };
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    auto& p = std::get<assets::KindOrbit>(spawner.params);
+    cull_far_creature(g, c, spawner.x, spawner.y);
+    switch (creature.state) {
+    case kLowering: {
+        if (!tick_entity_period(spawner)) return;
+        const u8 drop = static_cast<u8>(creature.y - spawner.y);
+        spawn_debris_line(g, spawner, 0, drop);
+        if (p.radius <= drop) {
+            creature.state = kSwingingOut;
             return;
         }
-        ch.y = static_cast<u16>(ch.y + 2);
+        wrapping_add(creature.y, kLowerStep);
         return;
     }
-    if (st == 1) {
-        set_child_orbit_position(g, c);
-        p.angle = static_cast<u8>(p.angle + 4);
-        const u8 lim = p.amplitude;
-        if (p.angle < lim) return;
-        p.angle = lim;
-        ch.state = 2;
+    case kSwingingOut:
+        swing_pendulum_to_angle(g, c);
+        p.angle = static_cast<u8>(p.angle + kSwingOutStep);
+        if (p.angle < p.amplitude) return;
+        p.angle = p.amplitude;
+        creature.state = kSwinging;
         return;
-    }
-    if (st == 2) {
-        set_child_orbit_position(g, c);
-        const u8 d = (p.angle & 0x80) ? u8{1} : u8{0xFF};
-        p.rate = static_cast<u8>(p.rate + d);
+    case kSwinging:
+        // The angular rate accelerates back toward angle 0; rate and angle are bytes and wrap.
+        swing_pendulum_to_angle(g, c);
+        p.rate = static_cast<u8>(p.rate + ((p.angle & 0x80) ? 1 : -1));
         p.angle = static_cast<u8>(p.angle + p.rate);
         return;
-    }
-    if (st == kChildDying) child_fall_or_die(g, c);
-}
-
-// Child kind 5: pounce (cs:7A60).
-void update_pounce_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    const auto& p = std::get<assets::KindPounce>(entity_at(g, ch.owner).params);
-    const u8 st = ch.state;
-    if (st == 0) {
-        u16 v = 1;
-        if (s16(ch.x) > s16(g.st.slots.player.x)) v = neg16(v);
-        ch.vel_x = v;
-        u16 ax = abs16(static_cast<u16>(g.st.slots.player.x - ch.x));
-        if (p.range_x < lo8(sar16(ax, 4))) return;
-        ax = abs16(static_cast<u16>(ch.y - g.st.slots.player.y));
-        if (p.range_y < lo8(sar16(ax, 4))) return;
-        ch.state = kChildCommitted;
-        ax = static_cast<u16>(p.speed << 4);
-        ch.vel_y = ax;
-        if (ch.facing() & 0x80) ax = neg16(ax);
-        ch.vel_x = ax;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
         return;
     }
-    if (st == kChildCommitted) {
-        if (abs16(static_cast<u16>(ch.y - g.st.slots.player.y)) <= 8) {
+}
+
+// Kind 5, the pouncer: faces the player until within its X and Y ranges, dives diagonally down
+// toward the player's height, then runs on horizontally. Original: UpdatePounceChild.
+void update_pouncer(Sim& g, unsigned c) {
+    constexpr u16 kLevelOff = 8;   // the dive ends within 8 px of the player's height
+    constexpr u8 kDiving = kChildCommitted;
+    constexpr u8 kRunning = kChildCommitted + 1;
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    const auto& p = std::get<assets::KindPounce>(owner_of(g, c).params);
+    switch (creature.state) {
+    case 0: {
+        face_player(g, c);
+        if (p.range_x < tile_distance(g.st.slots.player.x, creature.x)) return;
+        if (p.range_y < tile_distance(creature.y, g.st.slots.player.y)) return;
+        creature.state = kDiving;
+        const u16 speed = static_cast<u16>(p.speed * 16);   // unsigned: always down
+        creature.vel_y = speed;
+        creature.vel_x = directed(speed, faces_left(creature));
+        return;
+    }
+    case kDiving:
+        if (pixel_distance(creature.y, g.st.slots.player.y) <= kLevelOff) {
             script_step_forward(g, c);
-            ch.state = 0x0B;
-            ch.vel_y = 0;
+            creature.state = kRunning;
+            creature.vel_y = 0;
         }
         return;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
+        return;
     }
-    if (st == kChildDying) child_fall_or_die(g, c);
 }
 
-// Child kind 6: wanderer (cs:78EC). Steers in 1/8 px accumulators toward a randomly re-planned
-// step, or dodges while the player attacks within 100 px.
-void update_wandering_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    auto& p = std::get<assets::KindWanderer>(entity_at(g, ch.owner).params);
-    const u8 st = ch.state;
-    if (st == 0) {
-        set_child_dir_to_player(g, c);
-        const u8 near = lo8(sar16(abs16(static_cast<u16>(g.st.slots.player.x - ch.x)), 4));
-        if (p.range < near) return;
-        ch.state = 1;
-        p.replan = 0x18;
+// Kind 6, the wanderer: flies about the player in 1/8 px steps toward a randomly re-planned
+// point, and flees while the player attacks within 100 px. Its own speed fields and position
+// accumulators live in the spawner's parameters. Original: UpdateWanderingChild.
+void update_wanderer(Sim& g, unsigned c) {
+    constexpr u8 kFirstReplan = 0x18;                       // the first plan comes 25 frames after the trigger
+    constexpr u32 kFleeRadiusSq = 100 * 100;
+    constexpr u32 kCloseRadiusSq = 60 * 60;
+    constexpr u16 kFleeUpwardDistance = 48;                 // flee up when the player is this far above or below
+    constexpr u8 kFleeUp = static_cast<u8>(-64);            // 8 px per frame up
+    constexpr int kFleeSpeed = 0x40;
+    constexpr int kCloseFleeSpeed = 0x68;
+    constexpr int kHeadUpMargin = 50;                       // heads up unless more than 50 px above the player
+    constexpr int kMaxPlannedSpeedY = 0x20;
+    enum : u8 { kWaiting = 0, kWandering = 1 };
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    auto& p = std::get<assets::KindWanderer>(owner_of(g, c).params);
+    if (creature.state == kWaiting) {
+        face_player(g, c);
+        if (p.range < tile_distance(g.st.slots.player.x, creature.x)) return;
+        creature.state = kWandering;
+        p.replan = kFirstReplan;
         p.vel_x = 0;
         p.vel_y = 0;
-        p.acc_x = static_cast<u16>(ch.x << 3);
-        p.acc_y = static_cast<u16>(ch.y << 3);
+        p.acc_x = static_cast<u16>(creature.x << 3);
+        p.acc_y = static_cast<u16>(creature.y << 3);
         return;
     }
-    if (st != 1) {
-        if (st == kChildDying) child_fall_or_die(g, c);
+    if (creature.state != kWandering) {
+        if (creature.state == kChildDying) update_dying_creature(g, c);
         return;
     }
-    set_child_dir_to_player(g, c);
-    const u16 bp = static_cast<u16>(g.st.slots.player.x - ch.x);
-    u32 sq = static_cast<u32>(abs16(bp)) * abs16(bp);
-    const u16 cx = abs16(static_cast<u16>(g.st.slots.player.y - ch.y));
-    sq += static_cast<u32>(cx) * cx;
-    // WanderDistSqLow/High and WanderStepX/Y are scratch written before read (not state).
-    if (sq < 0x2710u && g.st.per_life.attack_anim_lock != 0) {
-        u8 al = (sq < 0x0E10u) ? u8{0x68} : u8{0x40};
-        if (cx >= 0x30) {
-            p.vel_y = 0xC0;
+
+    face_player(g, c);
+    // The original keeps the squared distance and the planned step in globals that nothing reads
+    // after this frame.
+    const u16 distance_x = pixel_distance(g.st.slots.player.x, creature.x);
+    const u16 distance_y = pixel_distance(g.st.slots.player.y, creature.y);
+    const u32 distance_sq = u32{distance_x} * distance_x + u32{distance_y} * distance_y;
+    if (distance_sq < kFleeRadiusSq && g.st.per_life.attack_anim_lock != 0) {
+        // Flee, changing one speed only.
+        if (distance_y >= kFleeUpwardDistance) {
+            p.vel_y = kFleeUp;
         } else {
-            if (s16(bp) > 0) al = neg8(al);
-            p.vel_x = al;
+            const int flee = distance_sq < kCloseRadiusSq ? kCloseFleeSpeed : kFleeSpeed;
+            const bool player_right = signed_delta(g.st.slots.player.x, creature.x) > 0;
+            p.vel_x = static_cast<u8>(player_right ? -flee : flee);
         }
     } else {
-        const u8 left = static_cast<u8>(p.replan - 1);
-        p.replan = left;
-        if (left & 0x80) {
-            u16 seed = step_random_seed(g);
-            p.replan = static_cast<u8>((seed & 0x0F) + 3);
-            // NextWindRandom starts with mov ah,0, so the ASM's 'and ah,7' term is zero.
-            u8 v = static_cast<u8>(next_wind_random(g) & 0x0F);
-            if (s16(g.st.slots.player.x) < s16(ch.x)) v = neg8(v);
-            const u8 step_x = v;
-            v = static_cast<u8>(next_wind_random(g) & 0x0F);
-            if (s16(g.st.slots.player.y) < s16(static_cast<u16>(ch.y + 0x32))) v = neg8(v);
-            const u8 step_y = v;
-            seed = step_random_seed(g);
-            u8 e = static_cast<u8>(seed & 0x1F);
-            if (s8(step_x) < 0) e = neg8(e);
-            p.vel_x = e;
-            u8 q;
-            if (step_x == 0) {
-                q = 2;
-            } else {
-                u8 chx = step_x;
-                if (s8(chx) < 0) chx = neg8(chx);
-                const u16 num = static_cast<u16>(abs16(sx8(step_y)) << 3);
-                const u16 quo = static_cast<u16>(num / chx);
-                // |step_y| <= 15 and |step_x| >= 1: the quotient is at most 120, so the
-                // original's DIV overflow (INT 0) cannot happen.
-                if (quo > 0xFF) unreachable_quirk("objects: UpdateWanderingChild divide overflow");
-                q = static_cast<u8>(quo);
-            }
-            if (q >= 0x20) q = 0x20;
-            if (s8(step_y) < 0) q = neg8(q);
-            p.vel_y = q;
+        --p.replan;
+        if (static_cast<i8>(p.replan) < 0) {
+            // Re-plan. Random draws, in order: seed, wind, wind, seed.
+            p.replan = static_cast<u8>((step_random_seed(g) & 0x0F) + 3);
+            int step_x = next_wind_random(g) & 0x0F;
+            if (player_x(g) < static_cast<i16>(creature.x)) step_x = -step_x;
+            int step_y = next_wind_random(g) & 0x0F;
+            if (player_y(g) < static_cast<i16>(creature.y + kHeadUpMargin)) step_y = -step_y;
+            const int speed_x = step_random_seed(g) & 0x1F;
+            p.vel_x = static_cast<u8>(step_x < 0 ? -speed_x : speed_x);
+            // The vertical speed keeps the step's slope: 8 |step_y| / |step_x| (at most 120, so
+            // the original's byte divide cannot overflow), capped; 2 for a vertical step.
+            int speed_y = 2;
+            if (step_x != 0) speed_y = (8 * std::abs(step_y)) / std::abs(step_x);
+            if (speed_y >= kMaxPlannedSpeedY) speed_y = kMaxPlannedSpeedY;
+            p.vel_y = static_cast<u8>(step_y < 0 ? -speed_y : speed_y);
         }
     }
-    p.acc_x = static_cast<u16>(p.acc_x + sx8(p.vel_x));
-    p.acc_y = static_cast<u16>(p.acc_y + sx8(p.vel_y));
-    ch.x = sar16(p.acc_x, 3);
-    ch.y = sar16(p.acc_y, 3);
+    // The position comes from the accumulators; the creature's own speed only faces it the
+    // player's way (and the motion step does not move a creature that only faces).
+    p.acc_x = static_cast<u16>(p.acc_x + static_cast<i8>(p.vel_x));
+    p.acc_y = static_cast<u16>(p.acc_y + static_cast<i8>(p.vel_y));
+    creature.x = static_cast<u16>(static_cast<i16>(p.acc_x) >> 3);
+    creature.y = static_cast<u16>(static_cast<i16>(p.acc_y) >> 3);
 }
 
-// Child kind 7: leaper (cs:7898).
-void update_leaper_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    const auto& p = std::get<assets::KindLeaper>(entity_at(g, ch.owner).params);
-    const u8 st = ch.state;
-    if (st == 0) {
-        u16 v = 1;
-        if (s16(ch.x) > s16(g.st.slots.player.x)) v = neg16(v);
-        ch.vel_x = v;
-        u16 ax = abs16(static_cast<u16>(g.st.slots.player.x - ch.x));
-        if (p.range_x < lo8(sar16(ax, 4))) return;
-        ch.state = kChildCommitted;
-        ax = static_cast<u16>(sx8(p.speed) << 4);
-        ch.vel_y = ax;
-        // The ASM tests facing & 50h; facing is 00h or FFh here (XVel was just set to +-1).
-        if (ch.facing() & 0x50) ax = neg16(ax);
-        ch.vel_x = ax;
+// Kind 7, the diver: faces the player until within its X range, then dives in a straight
+// diagonal line toward the player's side, through walls and floors. Original: UpdateLeaperChild.
+void update_diver(Sim& g, unsigned c) {
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    const auto& p = std::get<assets::KindLeaper>(owner_of(g, c).params);
+    switch (creature.state) {
+    case 0: {
+        face_player(g, c);
+        if (p.range_x < tile_distance(g.st.slots.player.x, creature.x)) return;
+        creature.state = kChildCommitted;
+        const u16 speed = speed_from_px(p.speed);
+        creature.vel_y = speed;
+        // The original tests bits 0x50 of the facing byte, which is 0x00 or 0xFF here.
+        creature.vel_x = directed(speed, faces_left(creature));
         script_step_forward(g, c);
         return;
     }
-    if (st == kChildCommitted) return;
-    if (st == kChildDying) child_fall_or_die(g, c);
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
+        return;
+    }
 }
 
-// Hop start (loc_7827): YVel = -(jump_speed << 4), XVel = +-(speed_x << 4) toward the player,
-// owner flags = (flags & D3h) | 2Ch, state 0Ah, script stepped forward.
-void hop_start(Sim& g, unsigned c) {
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const auto& p = std::get<assets::KindHopper>(owner.params);
-    ch.vel_y = neg16(static_cast<u16>(sx8(p.jump_speed) << 4));
-    u16 hx = static_cast<u16>(sx8(p.speed_x) << 4);
-    if (!(s16(g.st.slots.player.x) > s16(ch.x))) hx = neg16(hx);
-    ch.vel_x = hx;
-    ch.state = kChildCommitted;
-    owner.flags = static_cast<u8>((owner.flags & 0xD3) | 0x2C);
+// The hopper's jump toward the player, with terrain and no bounce. Original: HopStart (in
+// UpdateHopChild).
+void start_hop(Sim& g, unsigned c) {
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    const auto& p = std::get<assets::KindHopper>(spawner.params);
+    creature.vel_y = static_cast<u16>(-speed_from_px(p.jump_speed));
+    creature.vel_x = directed(speed_from_px(p.speed_x), !(player_x(g) > static_cast<i16>(creature.x)));
+    creature.state = kChildCommitted;
+    set_flags(spawner.flags, assets::kEntBusy | assets::kEntTerrain | assets::kEntNoBounce);
     script_step_forward(g, c);
 }
 
-// Child kind 8: hop attack (cs:77DE).
-void update_hop_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const auto& p = std::get<assets::KindHopper>(owner.params);
-    if (ch.vel_x == 0) {
-        u16 v = 1;
-        if (!(s16(ch.x) <= s16(g.st.slots.player.x))) v = neg16(v);
-        ch.vel_x = v;
-    }
-    const u8 st = ch.state;
-    if (st == 0) {
-        if (tick_entity_timer(owner)) return;
-        u8 a = lo8(sar16(abs16(static_cast<u16>(g.st.slots.player.x - ch.x)), 4));
-        if (p.range_x < a) return;
-        a = lo8(sar16(abs16(static_cast<u16>(g.st.slots.player.y - ch.y)), 4));
-        if (p.range_y >= a) hop_start(g, c);
+// Kind 8, the hopper: faces the player; after its spawner's period, with the player within its
+// X and Y ranges, it hops toward the player, and from then on hops again after every landing
+// and period, whatever the distance. Original: UpdateHopChild.
+void update_hopper(Sim& g, unsigned c) {
+    constexpr u8 kRising = kChildCommitted;
+    constexpr u8 kFalling = kChildCommitted + 1;
+    constexpr u8 kLanded = kChildCommitted + 2;
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    const auto& p = std::get<assets::KindHopper>(spawner.params);
+    if (creature.vel_x == 0) face_player(g, c);
+    switch (creature.state) {
+    case 0:
+        if (!tick_entity_period(spawner)) return;
+        if (p.range_x < tile_distance(g.st.slots.player.x, creature.x)) return;
+        if (p.range_y >= tile_distance(g.st.slots.player.y, creature.y)) start_hop(g, c);
         return;
-    }
-    if (st == kChildCommitted) {
-        if (s16(ch.vel_y) < 0) return;
-        ch.state = 0x0B;
+    case kRising:
+        if (static_cast<i16>(creature.vel_y) < 0) return;
+        creature.state = kFalling;
         script_step_forward(g, c);
         return;
-    }
-    if (st == 0x0B) {
-        if (s16(ch.vel_y) > 0) return;
-        ch.state = 0x0C;
+    case kFalling:
+        if (static_cast<i16>(creature.vel_y) > 0) return;   // the terrain stops it on landing
+        creature.state = kLanded;
         script_step_back(g, c);
         script_step_back(g, c);
-        ch.vel_x = 0;
-        owner.timer = 0;
+        creature.vel_x = 0;
+        spawner.timer = 0;
+        return;
+    case kLanded:
+        if (tick_entity_period(spawner)) start_hop(g, c);
+        return;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
         return;
     }
-    if (st == 0x0C) {
-        if (!tick_entity_timer(owner)) hop_start(g, c);
-        return;
-    }
-    if (st == kChildDying) child_fall_or_die(g, c);
 }
 
-// Child kind 9: patrol (cs:773D). Freed (owner busy cleared, never retired) when |Y - PlayerY|
-// >= BEh or the player is 1E0h beyond the owner's [left_x, right_x] band; else paces the band.
-void update_patrol_child(Sim& g, unsigned c) {
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    auto& p = std::get<assets::KindPatrol>(owner.params);
-    if (!(ch.flags() & kFlagsDrawn) && ch.state != kChildDying) {
-        bool remove;
-        // c/objects.c UpdatePatrolChild: the widescreen simulation widens the band reach by the
-        // view's extra width (1E0h + width - 320); the vertical BEh stays.
-        const u16 reach = static_cast<u16>(0x1E0 + (g.st.view.variant ? g.st.view.geo.width_px - kClassicViewWidth : 0));
-        if (abs16(static_cast<u16>(ch.y - g.st.slots.player.y)) >= 0xBE) {
-            remove = true;
-        } else {
-            u16 ax = p.left_x;
-            u16 dx = g.st.slots.player.x;
-            if (s16(dx) < s16(ax)) {
-                dx = static_cast<u16>(dx + reach);
-                remove = !(s16(dx) >= s16(ax));
-            } else {
-                ax = static_cast<u16>(p.right_x + reach);
-                remove = !(s16(ax) > s16(dx));
-            }
-        }
-        if (remove) {
-            ch.frame = kSlotFree;
-            bump_slot_generation(g, child_render_slot(c));
-            owner.flags = static_cast<u8>(owner.flags & 0xFB);
+// Kind 9, the patroller: paces between its spawner's left and right X, speeding up by 3/16 px
+// per frame each frame to its maximum and slowing down the same way after each turn. It is not
+// culled like the others: off screen, it is put back (never retired) when 190 px or more from
+// the player's height or 480 px beyond either end of its band. Original: UpdatePatrolChild.
+void update_patroller(Sim& g, unsigned c) {
+    constexpr u16 kFarY = 0xBE;
+    constexpr int kAcceleration = 3;
+    enum : u8 { kGoingRight = 0, kGoingLeft = 1 };
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    auto& p = std::get<assets::KindPatrol>(spawner.params);
+    const i16 left = static_cast<i16>(p.left_x);
+    const i16 right = static_cast<i16>(p.right_x);
+    if (!(creature.flags() & kFlagsDrawn) && creature.state != kChildDying) {
+        // c/objects.c UpdatePatrolChild: the widescreen simulation widens the reach by the view's
+        // extra width; the vertical distance stays.
+        const u16 reach = static_cast<u16>(480 + (g.st.view.variant ? g.st.view.geo.width_px - kClassicViewWidth : 0));
+        bool far;
+        if (pixel_distance(creature.y, g.st.slots.player.y) >= kFarY)
+            far = true;
+        else if (player_x(g) < left)
+            far = static_cast<i16>(player_x(g) + reach) < left;   // both sums wrap at 16 bits
+        else
+            far = static_cast<i16>(right + reach) <= player_x(g);
+        if (far) {
+            free_creature_slot(g, c);
+            clear_flags(spawner.flags, assets::kEntBusy);
             return;
         }
     }
-    const u8 st = ch.state;
-    if (st == 0) {
-        ch.vel_x = sx8(p.speed);
-        const u16 ax = static_cast<u16>(sx8(p.speed) + 3);
-        if (!(s16(ax) > static_cast<i16>(p.max_speed))) p.speed = lo8(ax);
-        if (!(s16(p.right_x) < s16(ch.x))) return;
-        ch.state = 1;
+    const int speed = static_cast<i8>(p.speed);
+    switch (creature.state) {
+    case kGoingRight:
+        creature.vel_x = static_cast<u16>(speed);
+        if (speed + kAcceleration <= p.max_speed) p.speed = static_cast<u8>(speed + kAcceleration);
+        if (static_cast<i16>(creature.x) > right) creature.state = kGoingLeft;
+        return;
+    case kGoingLeft:
+        creature.vel_x = static_cast<u16>(speed);
+        if (speed - kAcceleration >= -p.max_speed) p.speed = static_cast<u8>(speed - kAcceleration);
+        if (static_cast<i16>(creature.x) <= left) creature.state = kGoingRight;
+        return;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
         return;
     }
-    if (st == 1) {
-        ch.vel_x = sx8(p.speed);
-        const u16 ax = static_cast<u16>(sx8(p.speed) - 3);
-        if (!(s16(ax) < s16(neg16(p.max_speed)))) p.speed = lo8(ax);
-        if (s16(p.left_x) < s16(ch.x)) return;
-        ch.state = 0;
-        return;
-    }
-    if (st == kChildDying) child_fall_or_die(g, c);
 }
 
-// Child kind 10: charger (cs:7665). Level 5 holds its timer at 1 while the screen shakes.
-void update_charger_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const u8 st = ch.state;
-    if (g.st.game.current_level == 5 && g.st.per_life.shake_magnitude != 0 && st != 3 && st != kChildDying)
-        owner.timer = 1;
-    if (st == 0) {
-        owner.flags = static_cast<u8>(owner.flags | 0x18);
-        if (ch.vel_y == 0) ch.state = 1;
+// Kind 10, the charger: appears on the ground near the player, untouchable, and on its script's
+// charge event charges at the player for 30 countdown steps (one every 4th frame, about 120
+// frames), stops, and goes away at its next script event. On level 5, while the screen shakes,
+// the countdown is held at 1, so a charge ends at its next step. Original: UpdateChargerChild.
+void update_charger(Sim& g, unsigned c) {
+    constexpr u8 kChargeCountdown = 30;
+    constexpr u16 kMovingSpeed = 0x10;   // slower than 1 px per frame: not charging yet
+    enum : u8 { kSettling = 0, kLanded = 1, kWindingUp = 2, kStopped = 3 };
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    const u8 state = creature.state;
+    if (g.st.game.current_level == 5 && g.st.per_life.shake_magnitude != 0 && state != kStopped && state != kChildDying)
+        spawner.timer = 1;
+    switch (state) {
+    case kSettling:
+        set_flags(spawner.flags, assets::kEntTerrain | assets::kEntNoHit);
+        if (creature.vel_y == 0) creature.state = kLanded;
         return;
-    }
-    if (st == 1) {
-        if (ch.vel_y != 0) {
-            ch.state = 0;
+    case kLanded:
+        if (creature.vel_y != 0) {
+            creature.state = kSettling;
             return;
         }
-        owner.timer = 0x1E;
-        ch.state = 2;
+        spawner.timer = kChargeCountdown;
+        creature.state = kWindingUp;
         script_step_forward(g, c);
         return;
-    }
-    if (st == 2) {
-        u16 ax = ch.vel_x;
-        if (s16(ax) < 0) ax = neg16(ax);
-        if (ax < 0x10) {
-            if (g.st.scratch.script_frame_flags == 0) return;
-            owner.flags = 0x0F;
-            u16 v = std::get<assets::KindCharger>(owner.params).speed;
-            if (!(s16(ch.x) < s16(g.st.slots.player.x))) v = neg16(v);
-            ch.vel_x = v;
+    case kWindingUp:
+        if (pixel_distance(creature.vel_x, 0) < kMovingSpeed) {
+            if (g.st.scratch.script_frame_flags == 0) return;   // waits for the charge event
+            spawner.flags = assets::kEntFall | assets::kEntKeep | assets::kEntBusy | assets::kEntTerrain;
+            // The charge speed is an unsigned byte in 1/16 px per frame.
+            const u16 speed = std::get<assets::KindCharger>(spawner.params).speed;
+            creature.vel_x = directed(speed, !(static_cast<i16>(creature.x) < player_x(g)));
         }
-        if (lo8(g.st.per_life.sprite_pass_counter) & 3) return;
-        owner.timer = static_cast<u8>(owner.timer - 1);
-        if (owner.timer != 0) return;
-        ch.state = 3;
-        ch.vel_y = 0;
-        ch.vel_x = sar16(ch.vel_x, 15);
-        owner.flags = 0x36;
+        if (g.st.per_life.sprite_pass_counter & 3) return;
+        if (--spawner.timer != 0) return;
+        creature.state = kStopped;
+        creature.vel_y = 0;
+        // Stops, still facing the way it charged.
+        creature.vel_x = static_cast<i16>(creature.vel_x) < 0 ? kFaceLeft : u16{0};
+        spawner.flags = assets::kEntKeep | assets::kEntBusy | assets::kEntNoHit | assets::kEntNoBounce;
         script_step_forward(g, c);
         return;
-    }
-    if (st == 3) {
-        if (g.st.scratch.script_frame_flags != 0) child_death(g, c);
+    case kStopped:
+        if (g.st.scratch.script_frame_flags != 0) retire_creature(g, c);
+        return;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
         return;
     }
-    if (st == kChildDying) child_fall_or_die(g, c);
 }
 
-// Child kind 11: ambush leap (cs:760F), triggered by a script frame flag.
-void update_leap_child(Sim& g, unsigned c) {
-    cull_child_far_from_player(g, c);
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const auto& p = std::get<assets::KindAmbush>(owner.params);
-    const u8 st = ch.state;
-    if (st == 0) {
+// Kind 11, the ambusher: hidden and untouchable until its script's event, then it leaps out
+// toward the player and falls, through the floor, until culled. Original: UpdateLeapChild.
+void update_ambusher(Sim& g, unsigned c) {
+    constexpr int kGravity = 8;   // half a pixel per frame more each frame
+    enum : u8 { kHidden = 0, kLeaping = 1 };
+    cull_far_creature(g, c);
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    const auto& p = std::get<assets::KindAmbush>(spawner.params);
+    switch (creature.state) {
+    case kHidden:
         if (g.st.scratch.script_frame_flags == 0) return;
-        ch.state = 1;
-        owner.flags = static_cast<u8>(owner.flags & 0xEF);
-        u16 ax = static_cast<u16>(sx8(p.speed_x) << 4);
-        if (!(s16(g.st.slots.player.x) > s16(ch.x))) ax = neg16(ax);
-        ch.vel_x = ax;
-        ch.vel_y = neg16(static_cast<u16>(sx8(p.jump_speed) << 4));
+        creature.state = kLeaping;
+        clear_flags(spawner.flags, assets::kEntNoHit);
+        creature.vel_x = directed(speed_from_px(p.speed_x), !(player_x(g) > static_cast<i16>(creature.x)));
+        creature.vel_y = static_cast<u16>(-speed_from_px(p.jump_speed));
+        return;
+    case kLeaping:
+        if (static_cast<i16>(creature.vel_y) >= static_cast<i16>(speed_from_px(p.fall_cap))) return;
+        wrapping_add(creature.vel_y, kGravity);
+        return;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
         return;
     }
-    if (st == 1) {
-        const u16 lim = static_cast<u16>(sx8(p.fall_cap) << 4);
-        if (s16(ch.vel_y) >= s16(lim)) return;
-        ch.vel_y = static_cast<u16>(ch.vel_y + 8);
-        return;
-    }
-    if (st == kChildDying) child_fall_or_die(g, c);
 }
 
-// Child kind 12: horizontal roller (cs:75C4). Dies (state FFh) after 9Ah frames not drawn.
-void update_launched_child(Sim& g, unsigned c) {
-    ChildSlot& ch = child_slot(g, c);
-    assets::Entity& owner = entity_at(g, ch.owner);
-    const u8 st = ch.state;
-    if (st == 0) {
-        u16 ax = sx8(std::get<assets::KindRoller>(owner.params).speed);
-        if (s16(g.st.slots.player.x) < s16(ch.x)) ax = neg16(ax);
-        ch.vel_x = static_cast<u16>(ax << 4);
-        ch.state = static_cast<u8>(ch.state + 1);
+// Kind 12, the roller: launched toward the player, it rolls and bounces with the terrain and
+// dies after 154 frames in a row off screen. Original: UpdateLaunchedChild.
+void update_roller(Sim& g, unsigned c) {
+    constexpr u8 kOffScreenLimit = 154;
+    enum : u8 { kLaunch = 0, kRolling = 1 };
+    ChildSlot& creature = child_slot(g, c);
+    assets::Entity& spawner = owner_of(g, c);
+    switch (creature.state) {
+    case kLaunch: {
+        const u8 speed_px = std::get<assets::KindRoller>(spawner.params).speed;
+        creature.vel_x = directed(speed_from_px(speed_px), player_x(g) < static_cast<i16>(creature.x));
+        creature.state = kRolling;
         return;
     }
-    if (st == 1) {
-        if (ch.flags() & kFlagsDrawn) {
-            owner.timer = 0;
+    case kRolling:
+        // The spawner's timer counts the frames off screen (wrapping, not saturating).
+        if (creature.flags() & kFlagsDrawn) {
+            spawner.timer = 0;
             return;
         }
-        owner.timer = static_cast<u8>(owner.timer + 1);
-        if (owner.timer < 0x9A) return;
-        ch.state = kChildDying;
+        ++spawner.timer;
+        if (spawner.timer < kOffScreenLimit) return;
+        creature.state = kChildDying;
+        return;
+    case kChildDying:
+        update_dying_creature(g, c);
+        return;
+    default:
         return;
     }
-    if (st == kChildDying) child_fall_or_die(g, c);
 }
 
 }  // namespace
 
-// ChildHandlerTable dispatch (UpdateObjects).
+// The behaviour of a creature's kind (ChildHandlerTable).
 void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c) {
     using tables::ChildHandler;
     switch (handler) {
-    case ChildHandler::UpdateGroundChild: update_ground_child(g, c); return;
-    case ChildHandler::CullChildOnly: cull_child_only(g, c); return;
-    case ChildHandler::UpdateBobChild: update_bob_child(g, c); return;
-    case ChildHandler::UpdateWalkerChild: update_walker_child(g, c); return;
-    case ChildHandler::UpdateOrbitChild: update_orbit_child(g, c); return;
-    case ChildHandler::UpdatePounceChild: update_pounce_child(g, c); return;
-    case ChildHandler::UpdateWanderingChild: update_wandering_child(g, c); return;
-    case ChildHandler::UpdateLeaperChild: update_leaper_child(g, c); return;
-    case ChildHandler::UpdateHopChild: update_hop_child(g, c); return;
-    case ChildHandler::UpdatePatrolChild: update_patrol_child(g, c); return;
-    case ChildHandler::UpdateChargerChild: update_charger_child(g, c); return;
-    case ChildHandler::UpdateLeapChild: update_leap_child(g, c); return;
-    case ChildHandler::UpdateLaunchedChild: update_launched_child(g, c); return;
+    case ChildHandler::UpdateGroundChild: update_dropper(g, c); return;
+    case ChildHandler::CullChildOnly: update_passive_creature(g, c); return;
+    case ChildHandler::UpdateBobChild: update_rope_bob(g, c); return;
+    case ChildHandler::UpdateWalkerChild: update_rope_walker(g, c); return;
+    case ChildHandler::UpdateOrbitChild: update_pendulum(g, c); return;
+    case ChildHandler::UpdatePounceChild: update_pouncer(g, c); return;
+    case ChildHandler::UpdateWanderingChild: update_wanderer(g, c); return;
+    case ChildHandler::UpdateLeaperChild: update_diver(g, c); return;
+    case ChildHandler::UpdateHopChild: update_hopper(g, c); return;
+    case ChildHandler::UpdatePatrolChild: update_patroller(g, c); return;
+    case ChildHandler::UpdateChargerChild: update_charger(g, c); return;
+    case ChildHandler::UpdateLeapChild: update_ambusher(g, c); return;
+    case ChildHandler::UpdateLaunchedChild: update_roller(g, c); return;
     }
     unreachable_quirk("objects: unknown child handler");
 }
