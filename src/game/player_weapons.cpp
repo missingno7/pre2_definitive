@@ -1,6 +1,6 @@
-// Player attacks: the attack state, the weapon overlay (attack_render / attack_tail), the
-// projectile launch, FindFreeProjectileSlot and UpdatePlayerProjectiles with the kind handlers
-// (recon c/player.c; MODULE3; player.md 4).
+// Player attacks: the attack state, the club sprite, the projectile throw and the projectiles'
+// flight (recon c/player.c UpdatePlayerStateAttack, FindFreeProjectileSlot,
+// UpdatePlayerProjectiles and the kind handlers; player.md 4).
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
@@ -18,55 +18,70 @@ using tables::ProjectileKindHandler;
 using tables::ProjectileScriptRef;
 using tables::WeaponRecord;
 
-// The dispatch CX of UpdatePlayer (0 at its only call site): subtracted from the overlay X on
-// the FallCounter path.
-constexpr u16 kDispatchCx = 0;
+// The attack states (InputAnimTable values, also the attack animation keys).
+constexpr u8 kStateAttack = 3;       // Fire standing
+constexpr u8 kStateJumpAttack = 6;   // Up + Fire
 
-u16 projectile_script_word(u16 index) {
-    if (index >= kProjectileScripts.size()) unreachable_quirk("projectile script read outside its heap");
-    return kProjectileScripts[index];
+// Script flag of the frame on which the swing lands (bit 6 of the frame word's high byte).
+constexpr u8 kReleaseFrameFlag = 0x40;
+
+// The hop of the release frame: standing attack, other attacks (the crouch attack); the jump
+// attack has none.
+constexpr i16 kStandingAttackHop = -32;
+constexpr i16 kCrouchAttackHop = -48;
+
+// The attack sound of each weapon: the club 5, weapon 1 0, the throwing weapons 10.
+u16 attack_sound(u8 weapon) {
+    if (weapon == 0) return 5;
+    if (weapon == 1) return 0;
+    return 10;
 }
 
-const WeaponRecord& weapon_record(const Sim& g) {
+u16 projectile_script_word(int index) {
+    if (index < 0 || index >= static_cast<int>(kProjectileScripts.size())) {
+        unreachable_quirk("projectile script read outside its heap");
+    }
+    return kProjectileScripts[static_cast<std::size_t>(index)];
+}
+
+const WeaponRecord& current_weapon(const Sim& g) {
     const u8 w = g.st.game.player_weapon_type;
     if (w >= kWeapons.size()) unreachable_quirk("PlayerWeaponType past the weapon table");
     return kWeapons[w];
 }
 
-// attack_tail (loc_60AE): PlayerSprite, RenderSlots and PlayerRenderY. `cx` is subtracted from
-// the X, `word` is the word the original reads at [bx+si+6] (STATE_MAP.md open question 2).
-void attack_tail(Sim& g, u16 sprite, u16 cx, u16 word) {
+// Shows the player sprite `frame` (or hides it with kSlotFree) at the player's position after
+// this frame's move, minus the offset (Original: the attack tail of UpdatePlayerStateAttack).
+// The position is written even when the sprite is hidden: the next throw starts there.
+void place_player_sprite(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
     const PlayerSlot& p = g.st.slots.player;
-    set_player_sprite(g, sprite);
-    g.st.slots.attack.x = w16(p.x + sar16(p.vel_x, 4) - cx);
-    g.st.slots.attack.y = w16(p.y + sar16(p.vel_y, 4) - word);
+    set_player_sprite(g, frame);
+    g.st.slots.attack.x = x_of(p) + pixel_step(vel_x_of(p)) - offset_x;
+    g.st.slots.attack.y = y_of(p) + pixel_step(vel_y_of(p)) - offset_y;
 }
 
-// attack_render (loc_6081): the overlay row whose key is the body frame (frame & 1FFFh); its
-// frame, dx (negated and mirrored when the body frame is mirrored) and dy. No match: nothing is
-// written (the 55AAh terminator).
-void attack_render(Sim& g, const WeaponRecord& wr) {
+// The club sprite for the body frame being shown: the weapon's row for that frame gives the
+// sprite and its offset (mirrored when the body is). No row for the frame: the sprite stays
+// hidden (Original: the overlay search of UpdatePlayerStateAttack, ending at the 0x55AA word).
+void show_club(Sim& g, const WeaponRecord& weapon) {
     const PlayerSlot& p = g.st.slots.player;
-    const u16 key = p.frame & kFrameNumberMask;
-    const u8 dh = p.flags();
-    for (unsigned r = wr.first_row; r < static_cast<unsigned>(wr.first_row + wr.row_count); ++r) {
+    const u16 body_key = p.frame & kFrameNumberMask;
+    for (unsigned r = weapon.first_row; r < static_cast<unsigned>(weapon.first_row + weapon.row_count); ++r) {
         const tables::WeaponOverlayRow& row = kWeaponOverlayRows[r];
-        if (row.body_key != key) continue;
-        u16 sp = row.overlay_frame;
-        u16 cxm = w16(row.dx);
-        if ((dh & 0x80) != 0) {
-            sp = with_hi8(sp, static_cast<u8>(hi8(sp) | 0x80));
-            cxm = neg16(cxm);
+        if (row.body_key != body_key) continue;
+        u16 frame = row.overlay_frame;
+        i16 offset_x = row.dx;
+        if (body_mirrored(p)) {
+            frame |= kFrameMirror;
+            offset_x = -offset_x;
         }
-        // bx = 8 * row, si = the weapon's row base: [bx+si+6] is the row's dy (no straddle)
-        attack_tail(g, sp, cxm, w16(row.dy));
+        place_player_sprite(g, frame, offset_x, row.dy);
         return;
     }
 }
 
-// FindFreeProjectileSlot (MODULE3): the lowest projectile slot with frame FFFFh. Returns the
-// projectile index 0..3, or kProjectileSlots (CF set, SI = 4F76h = trail slot 0) when all are
-// in use.
+// Original: FindFreeProjectileSlot. The lowest free projectile slot, or kProjectileSlots when
+// all four are in flight.
 unsigned find_free_projectile_slot(const Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         if (g.st.slots.projectiles[n].frame == kSlotFree) return n;
@@ -74,9 +89,10 @@ unsigned find_free_projectile_slot(const Sim& g) {
     return kProjectileSlots;
 }
 
-// ApplyProjectileHeavy / ApplyProjectileLight (MODULE3): kind 0 VelY += 20h, kind 1 VelY -= 10h.
-void apply_projectile_heavy(ProjectileSlot& ps) { ps.vel_y = w16(ps.vel_y + 0x20); }
-void apply_projectile_light(ProjectileSlot& ps) { ps.vel_y = w16(ps.vel_y - 0x10); }
+// Original: ApplyProjectileHeavy / ApplyProjectileLight. Kind 0 falls ever faster (+32 per
+// frame), kind 1 rises ever faster (-16).
+void apply_projectile_heavy(ProjectileSlot& ps) { ps.vel_y = vel_y_of(ps) + 32; }
+void apply_projectile_light(ProjectileSlot& ps) { ps.vel_y = vel_y_of(ps) - 16; }
 
 void run_projectile_kind_handler(ProjectileSlot& ps) {
     if (ps.kind >= tables::kProjectileKindHandlers.size()) {
@@ -86,113 +102,123 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
     case ProjectileKindHandler::ApplyProjectileHeavy: apply_projectile_heavy(ps); return;
     case ProjectileKindHandler::ApplyProjectileLight: apply_projectile_light(ps); return;
     case ProjectileKindHandler::Invalid_0022:
-        // quirk: kind 2 calls the data word 0022h (inside WeaponOverlayRows); no shipped weapon
+        // quirk: kind 2 calls the data word 0x0022 (inside WeaponOverlayRows); no shipped weapon
         // has kind 2 (WeaponFlags 01h / 03h give kinds 0 / 1)
-        unreachable_quirk("projectile kind 2: call to data word 0022h");
+        unreachable_quirk("projectile kind 2: call to data word 0x0022");
     case ProjectileKindHandler::Invalid_003A:
-        // quirk: kind 3 calls the data word 003Ah; no shipped weapon has kind 3
-        unreachable_quirk("projectile kind 3: call to data word 003Ah");
+        // quirk: kind 3 calls the data word 0x003A; no shipped weapon has kind 3
+        unreachable_quirk("projectile kind 3: call to data word 0x003A");
     }
 }
 
-// The word [bx+si+6] of the FallCounter tail (STATE_MAP.md open question 2): bx = 5 * weapon,
-// si = the player record (melee weapons) or trail slot 0 (4F76h, the failed projectile search).
-u16 fall_tail_word(const Sim& g, u8 weapon, bool si_is_trail0) {
+// quirk (STATE_MAP.md open question 2): on the release frame while falling, the original hides
+// the sprite and takes its Y offset from a word it never meant to read: in the player record
+// (a melee weapon) or in trail record 0 (a throwing weapon whose throw found no free slot), at an
+// offset set by the weapon number. Each combination reads these bytes (low, high):
+//   weapon 0, player: its X speed;
+//   weapon 1, player: the animation key and the animation cursor's low byte;
+//   weapon 2, trail 0: a byte never written (0) and its blink countdown;
+//   weapon 3, trail 0 (into trail 1): trail 1's Y high byte and frame low byte.
+i16 leftover_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
     const RenderSlots& sl = g.st.slots;
-    if (!si_is_trail0) {
-        if (weapon == 0) return sl.player.vel_x;                                   // 4F22h
-        if (weapon == 1) return make16(sl.player.current_anim_id, player_anim_ptr_low_byte(g));  // 4F27h
-    } else {
-        if (weapon == 2) return make16(0, sl.trail[0].blink);                      // 4F86h: +10h never written
-        if (weapon == 3) return make16(hi8(sl.trail[1].y), lo8(sl.trail[1].frame));  // 4F8Bh
+    u16 word = 0;
+    if (!throw_failed && weapon == 0) word = sl.player.vel_x;
+    else if (!throw_failed && weapon == 1) word = make16(sl.player.current_anim_id, player_anim_cursor_low_byte(g));
+    else if (throw_failed && weapon == 2) word = make16(0, sl.trail[0].blink);
+    else if (throw_failed && weapon == 3) word = make16(hi8(sl.trail[1].y), lo8(sl.trail[1].frame));
+    else unreachable_quirk("attack tail: weapon / record combination without a throw flag match");
+    return static_cast<i16>(word);
+}
+
+// Launches a projectile from free slot `n` (the throw of the release frame).
+void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
+    GameState& s = g.st;
+    const PlayerSlot& p = s.slots.player;
+    if (weapon.launch >= kProjectileLaunches.size()) unreachable_quirk("throwing weapon without launch words");
+    const tables::ProjectileLaunch& launch = kProjectileLaunches[weapon.launch];
+    ProjectileSlot& ps = s.slots.projectiles[n];
+    ps.kind = static_cast<u8>((weapon.flags >> 1) & 3);
+    ps.script = launch.script;
+    u16 frame = projectile_script_word(launch.script.index);   // the script's first word
+    i16 vel_x = launch.vel_x;
+    ps.vel_y = launch.vel_y;
+    if (faces_left(p)) {
+        frame |= kFrameMirror;
+        vel_x = -vel_x;
     }
-    unreachable_quirk("attack tail: weapon / record combination without a throw flag match");
+    write_slot_frame(g, kSlotProjectile0 + n, ps, frame);
+    ps.vel_x = vel_x;
+    // quirk: the throw starts from the player sprite's position of the previous frame
+    // (player.md 4.4)
+    ps.x = x_of(s.slots.attack) + pixel_step(vel_x);
+    ps.y = y_of(s.slots.attack) + pixel_step(launch.vel_y);
+    // quirk (STATE_MAP.md open question 2): the sprite is hidden; its Y offset is the word the
+    // original reads at the projectile's record plus its whole-pixel Y speed plus 6, which for
+    // the two shipped speeds (-4, -2 px) is the projectile's Y or its frame word
+    const i16 rise_px = pixel_step(launch.vel_y);
+    u16 leftover = 0;
+    if (rise_px == -4) leftover = ps.y;
+    else if (rise_px == -2) leftover = ps.frame;
+    else unreachable_quirk("projectile launch VelY other than -40h / -20h");
+    place_player_sprite(g, kSlotFree, pixel_step(vel_x), static_cast<i16>(leftover));
 }
 
 }  // namespace
 
-// UpdatePlayerStateAttack (MODULE3): states 3, 6 and 7, and ContinueAttackAnim.
-void update_player_state_attack(Sim& g, u8 al, u8 seq) {
+// Original: UpdatePlayerStateAttack. States 3, 6 and 7, and every state while an attack is in
+// progress (continue_attack_anim). Each frame steps the attack script; the swing frames show the
+// club; the release frame sets the recovery, plays the sound, hops, and throws a projectile
+// when the weapon throws and a slot is free.
+void update_player_state_attack(Sim& g, u8 key, u8 script) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
-    set_player_anim(g, al, seq);
+    set_player_anim(g, key, script);
     advance_player_anim(g);
     apply_player_friction(g);
     s.per_life.player_action_ticks = sat_inc8(s.per_life.player_action_ticks);
-    const WeaponRecord& wr = weapon_record(g);
-    const u8 weapon = s.game.player_weapon_type;
-    u8 pw = wr.power;
-    if (s.per_life.charge_level != 0) pw = static_cast<u8>(pw << 2);
-    s.game.player_attack_power = pw;
-    const u8 lock = static_cast<u8>((s.per_life.frame_flags_raw & 0x40) ^ 0x40);
-    s.per_life.attack_anim_lock = lock;
-    if (lock != 0) {
-        attack_render(g, wr);
+    const WeaponRecord& weapon = current_weapon(g);
+    const u8 weapon_number = s.game.player_weapon_type;
+    // a charged attack hits four times as hard (the power is a byte: it wraps)
+    s.game.player_attack_power = s.per_life.charge_level != 0 ? static_cast<u8>(weapon.power << 2) : weapon.power;
+    const bool release_frame = (s.per_life.frame_flags_raw & kReleaseFrameFlag) != 0;
+    s.per_life.attack_anim_lock = release_frame ? 0 : kReleaseFrameFlag;
+    if (!release_frame) {
+        show_club(g, weapon);
         return;
     }
-    // the release frame
-    s.per_life.attack_recovery_timer = wr.recovery_time;
-    u16 sound = 5;
-    if (weapon != 0) {
-        sound = 0;
-        if (weapon != 1) sound = 0x0A;
-    }
-    start_sound_effect(g, sound, AudioSource{AudioSourceKind::Player, false, s16(p.x), s16(p.y)});
-    u16 dy = 0;
-    const u8 ca = p.current_anim_id;
-    if (ca != 6) {
-        dy = 0xFFE0;
-        if (ca != 3) {
-            dy = 0xFFD0;
+    s.per_life.attack_recovery_timer = weapon.recovery_time;
+    start_sound_effect(g, attack_sound(weapon_number), AudioSource{AudioSourceKind::Player, false, x_of(p), y_of(p)});
+    i16 hop = 0;
+    if (p.current_anim_id != kStateJumpAttack) {
+        if (p.current_anim_id == kStateAttack) {
+            hop = kStandingAttackHop;
+        } else {
+            hop = kCrouchAttackHop;
             maybe_emit_player_trail(g);
         }
     }
-    if (s.per_life.player_on_platform == 0) p.vel_y = w16(p.vel_y + dy);
+    if (s.per_life.player_on_platform == 0) p.vel_y = vel_y_of(p) + hop;
 
-    bool si_is_trail0 = false;
-    if ((wr.flags & 1) != 0) {
-        const u8 kind = static_cast<u8>((wr.flags >> 1) & 3);
+    const bool throws = (weapon.flags & 1) != 0;
+    bool throw_failed = false;
+    if (throws) {
         const unsigned n = find_free_projectile_slot(g);
         if (n < kProjectileSlots) {
-            if (wr.launch >= kProjectileLaunches.size()) unreachable_quirk("throwing weapon without launch words");
-            const tables::ProjectileLaunch& launch = kProjectileLaunches[wr.launch];
-            ProjectileSlot& ps = s.slots.projectiles[n];
-            ps.kind = kind;
-            ps.script = launch.script;                          // +0Ch: the script start
-            u16 ax2 = projectile_script_word(launch.script.index);   // the first frame word
-            u16 cxp = w16(launch.vel_x);
-            const u16 b2 = w16(launch.vel_y);
-            ps.vel_y = b2;
-            const u8 dhf = lo8(p.facing) & 0x80;
-            if (dhf != 0) {
-                ax2 = with_hi8(ax2, static_cast<u8>(hi8(ax2) | dhf));
-                cxp = neg16(cxp);
-            }
-            write_slot_frame(g, kSlotProjectile0 + n, ps, ax2);
-            ps.vel_x = cxp;
-            // quirk: the origin is the overlay position written on the previous frame (player.md 4.4)
-            ps.x = w16(s.slots.attack.x + sar16(cxp, 4));
-            ps.y = w16(s.slots.attack.y + sar16(b2, 4));
-            // the tail with BX = VelY sar 4, SI = the slot, CX = VelX sar 4 (STATE_MAP.md open
-            // question 2): [si + (VelY sar 4) + 6] is the slot's Y (-4) or frame word (-2)
-            const i16 bx = s16(sar16(b2, 4));
-            u16 word = 0;
-            if (bx == -4) word = ps.y;
-            else if (bx == -2) word = ps.frame;
-            else unreachable_quirk("projectile launch VelY other than -40h / -20h");
-            attack_tail(g, kSlotFree, sar16(cxp, 4), word);
+            throw_projectile(g, weapon, n);
             return;
         }
-        si_is_trail0 = true;   // the failed search leaves SI = 4F76h
+        throw_failed = true;
     }
     if (s.per_life.fall_counter != 0) {
-        attack_tail(g, kSlotFree, kDispatchCx, fall_tail_word(g, weapon, si_is_trail0));
+        place_player_sprite(g, kSlotFree, 0, leftover_y_offset(g, weapon_number, throw_failed));
         return;
     }
-    attack_render(g, wr);
+    show_club(g, weapon);
 }
 
-// UpdatePlayerProjectiles (MODULE3 cs:6210).
+// Original: UpdatePlayerProjectiles. Each projectile in flight moves, steps its frame script
+// (mirrored from its X speed) and applies its kind's vertical pull. A projectile that was not
+// drawn last frame (off screen) is removed.
 void update_player_projectiles(Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         ProjectileSlot& ps = g.st.slots.projectiles[n];
@@ -201,16 +227,18 @@ void update_player_projectiles(Sim& g) {
             write_slot_frame(g, kSlotProjectile0 + n, ps, kSlotFree);
             continue;
         }
-        ps.x = w16(ps.x + sar16(ps.vel_x, 4));
-        ps.y = w16(ps.y + sar16(ps.vel_y, 4));
-        u16 index = ps.script.index;
-        u16 ax = projectile_script_word(index);
-        if (s16(ax) < 0) {
-            index = w16(index + s16(ax) / 2);
-            ax = projectile_script_word(index);
+        ps.x = x_of(ps) + pixel_step(vel_x_of(ps));
+        ps.y = y_of(ps) + pixel_step(vel_y_of(ps));
+        int index = ps.script.index;
+        u16 word = projectile_script_word(index);
+        const i16 jump_bytes = static_cast<i16>(word);
+        if (jump_bytes < 0) {
+            // one jump back, by bytes (two per word); the word it lands on is the frame
+            index += jump_bytes / 2;
+            word = projectile_script_word(index);
         }
-        ps.script = ProjectileScriptRef{w16(index + 1)};
-        ps.frame = make16(lo8(ax), static_cast<u8>(hi8(ax) | (hi8(ps.vel_x) & 0x80)));
+        ps.script = ProjectileScriptRef{static_cast<u16>(index + 1)};
+        ps.frame = word | (ps.vel_x & kFrameMirror);
         run_projectile_kind_handler(ps);
     }
 }

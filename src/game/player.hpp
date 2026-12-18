@@ -1,5 +1,5 @@
-// Player: per-frame update, states, physics and tile collision, weapons launch, alt mode
-// (recon c/player.c, MODULE3 cs:5850..6821; player.md, physics-and-collision.md).
+// Player: per-frame update, states, physics and tile collision, attacks and projectiles, vehicle
+// mode (recon c/player.c; player.md, physics-and-collision.md).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 
@@ -10,62 +10,62 @@ namespace pre2 {
 
 struct Sim;
 
-// PlayerAnimPtr after one AdvancePlayerAnim step from kNoPlayerAnim: the original pointer ds:0002
-// (STATE_MAP.md open question 1). Its low byte (02h) is what the attack tail reads for weapon 1;
-// a further step from it is not reachable and traps.
+// The animation cursor after one step from kNoPlayerAnim (no script loaded): the original
+// pointer to the second word of its data (STATE_MAP.md open question 1). Its low byte (02h) is
+// what the attack tail reads for weapon 1; a further step from it is not reachable and traps.
 inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 
-// ---- UpdatePlayer (cs:5850), split at its two waits -------------------------------------------
+// ---- the player update (Original: UpdatePlayer), split at its two waits -----------------------
 //
-// The original body runs: PlayerSprite = FFFFh; F1 / F2 hotkeys; TryShowCredits (credits screen,
-// waits); WaitWhilePaused (P key, waits); PollInputState; facing, state dispatch, integrate,
-// collision, render slot, timers. The runtime sequences it as:
+// The original body runs: hide the player sprite; the F1 / F2 keys; the credits gate (credits
+// screen, waits); the pause (P key, waits); input polling, facing, the state, the move,
+// collision, the vehicle sprite, the timers. The runtime sequences it as:
 //
 //   if (update_player_begin(g)) {
-//       // TryShowCredits gate (cs:247B): Ctrl+Alt+W held and no other key in KeyDownTable 01h..7Eh.
-//       // If it passes: credits screen, WaitForButtonPressRelease, ClearDisplayPage,
-//       // set_level_palette(g), then draw_status_bar_background(g) (the jb loc_589A not taken).
-//       // WaitWhilePaused (cs:6294): if KeyDownTable[19h] (P) is set, wait for its release, the
-//       // next press and that release (keyboard bytes keep arriving: input::keyboard_byte).
+//       // The credits gate (Original: TryShowCredits): Ctrl+Alt+W held and no other key in the
+//       // key table 01h..7Eh. If it passes: credits screen, WaitForButtonPressRelease,
+//       // ClearDisplayPage, set_level_palette(g), then draw_status_bar_background(g).
+//       // The pause (Original: WaitWhilePaused): if P is held, wait for its release, the next
+//       // press and that release (key bytes keep arriving: input::keyboard_byte).
 //       update_player_after_pause(g);
 //   }
 
-// UpdatePlayer head (cs:5850..loc_589A): PlayerSprite = FFFFh; F1 (KeyDownF1, RespawnState 0):
-// TriggerPlayerRespawn and RespawnState -= 1; F2 (KeyDownF2): EndSignal = 1. Returns false when
-// one of the hotkeys ended the player update for this frame (the waits and the rest are skipped),
-// true to continue with the credits gate, the pause and update_player_after_pause.
+// The head of the player update: hides the player sprite; F1 (while alive) gives up this life,
+// F2 abandons the game. Returns false when one of these keys ended the player update for this
+// frame (the waits and the rest are skipped), true to continue with the credits gate, the pause
+// and update_player_after_pause.
 bool update_player_begin(Sim& g);
 
-// UpdatePlayer after WaitWhilePaused (the PollInputState call onwards, up to loc_5A8C): input
-// sampling (input::poll_input_state), facing, InputAnimTable state, StateHandlers /
-// AltStateHandlers dispatch or the alt momentum block, X / Y integrate, UpdatePlayerCollision,
-// UpdatePlayerRenderSlot, the saturating timers. The dispatch CX is 0 (UpdateTerrainEntities
-// leaves CX = 0 at the only call site).
+// The rest of the player update: polls the input (input::poll_input_state), turns the player,
+// selects the state from the input and runs its handler (or, flying in vehicle mode, the flight
+// control), moves, collides, places the vehicle sprite and counts down the timers.
 void update_player_after_pause(Sim& g);
 
-// UpdatePlayerProjectiles (cs:6210): the four projectile slots 2..5 (frame script, motion, kind
-// handler); a slot without the drawn bit is freed.
+// Original: UpdatePlayerProjectiles. The four projectile slots: each in flight moves, animates
+// and feels its kind's vertical pull; one not drawn last frame is removed.
 void update_player_projectiles(Sim& g);
 
-// AdvancePlayerAnim (cs:638B): one step of the script at slots.player.anim_ptr (every caller
-// passes PlayerAnimPtr): a negative word is a relative jump; sets FrameFlagsRaw, PlayerFrameWord
-// (mirror from PlayerFacing bit 7) and anim_ptr past the frame. anim_ptr == kNoPlayerAnim is the
-// ds:0000 quirk (STATE_MAP.md open question 1).
+// Original: AdvancePlayerAnim. One step of the player's animation script: sets the body frame
+// (mirrored when facing left) and the script flags (per_life.frame_flags_raw), and moves the
+// cursor past the frame. A negative script word jumps back once. With no script loaded
+// (kNoPlayerAnim) it reads the original's null data word (STATE_MAP.md open question 1).
 void advance_player_anim(Sim& g);
 
-// ApplyPlayerFriction (cs:6333): |PlayerVelX| toward 0 by 0Ch >> MotionShift, sign kept.
+// Original: ApplyPlayerFriction. The X speed shrinks toward 0 by 12 >> motion_shift, keeping its
+// sign.
 void apply_player_friction(Sim& g);
 
-// EmitPlayerTrailAt (cs:5E41): trail record (x, y, frame 35h) at PopupRingHead; the head steps
-// back one trail slot (trail 0 wraps to 4).
+// Original: EmitPlayerTrailAt. A dust record (frame 35h) at (x, y) at the head of the 5-record
+// trail ring; the head steps back one record, from the first to the last.
 void emit_player_trail_at(Sim& g, u16 x, u16 y);
 
-// FinishPlayerLanding (cs:64DF): JumpCooldown -1 (saturating), JumpFrame = 0, AirborneFlag = 2,
-// LastLandY = PlayerY.
+// Original: FinishPlayerLanding. The jump cooldown counts down (stopping at 0), the jump starts
+// over, the player is marked landed, and the landing height is remembered.
 void finish_player_landing(Sim& g);
 
-// TriggerPlayerRespawnCore (cs:65B3): nothing while RespawnState != 0; no lives left: EndSignal
-// = 1; else Lives -1, Energy = 0, RespawnState = 2.
+// Original: TriggerPlayerRespawnCore. A life is lost: nothing while a respawn is already under
+// way; with no lives left the game ends (EndSignal = 1); else lives -1, energy 0, and the respawn
+// starts (RespawnState 2).
 void trigger_player_respawn_core(Sim& g);
 
 }  // namespace pre2

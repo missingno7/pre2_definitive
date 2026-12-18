@@ -1,7 +1,11 @@
-// Input: the keyboard interrupt's effects, the timer tick counters, the joystick calibration and
-// PollInputState with the input log (recon c/system.c KeyboardIsr, CalibrateJoystick,
-// ReadJoystickTimes, PollInputState; c/interrupts.c loc_07AD / loc_17C0; input.md, timing.md 2).
+// Input: the keyboard's effects, the timer tick counters, the joystick calibration and the
+// polling of the six game inputs with the input log of the demo (recon c/system.c KeyboardIsr,
+// CalibrateJoystick, ReadJoystickTimes, PollInputState; c/interrupts.c, the timer interrupt;
+// input.md, timing.md 2).
 #include "game/input.hpp"
+
+#include <initializer_list>
+#include <utility>
 
 #include "core/keys.hpp"
 #include "core/trap.hpp"
@@ -11,39 +15,64 @@ namespace pre2 {
 
 namespace {
 
-constexpr u8 kScanEsc = 0x01;
-constexpr u8 kScanF3 = 0x3D;
-
-// The game port with no joystick (the reference machine): every line reads 1 (input.md 4).
+// The game port with no joystick (the reference machine): every line reads 1 (input.md 4). Lines
+// 0..1 are joystick A's axes, lines 2..3 joystick B's.
 constexpr u8 kAbsentGamePort = 0xFF;
+constexpr u8 kJoystickAAxes = 0x03;
+constexpr u8 kJoystickBAxes = 0x0C;
+constexpr u8 kNoJoystick = 0xFF;            // JoystickShift: no joystick selected
+constexpr u16 kJoystickTimeout = 800;       // the axis timing limit while calibrating
 
-// shr r/m8, cl with the 8086 count mask (system.c shr8).
-constexpr u8 shr8(u8 v, u8 cl) {
-    const unsigned n = cl & 31u;
-    return n >= 8 ? u8{0} : static_cast<u8>(v >> n);
+// The game inputs in an input log entry (InputLogEntry::value).
+constexpr u8 kLogLeft = 0x01;
+constexpr u8 kLogRight = 0x02;
+constexpr u8 kLogUp = 0x04;
+constexpr u8 kLogDown = 0x08;
+constexpr u8 kLogFire = 0x10;
+constexpr u8 kLogLook = 0x20;
+
+// The keys of each game input (input.md 5). Sc7x are identities no AT key produces; the original
+// reads them all the same. Grey arrows and the keypad share identities (Key::Up is keypad 8).
+constexpr std::initializer_list<Key> kUpKeys = {Key::Up, Key::Sc7C, Key::Grave, Key::Q};
+constexpr std::initializer_list<Key> kDownKeys = {Key::Down, Key::Sc7B, Key::PadMinus, Key::A};
+constexpr std::initializer_list<Key> kRightKeys = {Key::Right, Key::Sc79, Key::PadPlus, Key::Semicolon};
+constexpr std::initializer_list<Key> kLeftKeys = {Key::Left, Key::Sc7A, Key::Backslash, Key::L};
+constexpr std::initializer_list<Key> kFireKeys = {Key::Enter, Key::Space, Key::Sc74, Key::F11};
+constexpr std::initializer_list<Key> kLookKeys = {Key::Pad5};   // look around (input.md 5)
+
+// The port lines of the joystick that `shift` selects: the port byte shifted right by `shift`,
+// the count taken modulo 32 as the original's byte shift does (8 or more leaves 0).
+constexpr u8 selected_port_lines(u8 port, u8 shift) {
+    const unsigned count = shift & 31u;
+    return count >= 8 ? u8{0} : static_cast<u8>(port >> count);
 }
 
-// ReadJoystickTimes (MODULE1 cs:0D5F): CF = 1 (returns false) when JoystickShift bit 7 is set,
-// JoystickInhibit != 0 or the selected axis lines are not low before the trigger. The reference
-// machine has no joystick, so a timing read with a selected port is never reached.
-bool read_joystick_times(Sim& g, u16& x, u16& y) {
+// Original: ReadJoystickTimes. Returns false when no joystick is selected, reading is inhibited,
+// or the selected axes do not read low before the timing starts. The reference machine has no
+// joystick, so a timing read of a selected port is never reached.
+bool read_joystick_axes(Sim& g, u16& x, u16& y) {
     const Joystick& j = g.st.input.joystick;
     if (j.joystick_shift & 0x80) return false;
     if (j.joystick_inhibit != 0) return false;
-    if (shr8(kAbsentGamePort, j.joystick_shift) & 3) return false;
+    if (selected_port_lines(kAbsentGamePort, j.joystick_shift) & kJoystickAAxes) return false;
     (void)x;
     (void)y;
     unreachable_quirk("ReadJoystickTimes: a joystick port with quiet axis lines (no game-port model)");
 }
 
-u8 key(const Sim& g, Key k) { return g.st.input.key_down_table[key_index(k)]; }
+// FFh if any of the keys is held, else 0 (the key table's bytes ORed).
+u8 any_key_held(const Sim& g, std::initializer_list<Key> keys) {
+    u8 held = 0;
+    for (const Key k : keys) held |= g.st.input.key_down_table[key_index(k)];
+    return held;
+}
 
-// The playback read of one log word at byte offset `cursor` (003Fh + cursor).
-InputLogEntry log_word_at(const Sim& g, u16 cursor) {
+// The log entry at byte offset `cursor` as playback reads it.
+InputLogEntry log_entry_at(const Sim& g, u16 cursor) {
     const std::size_t index = cursor / 2u;
     if (index < kInputLogEntries) return g.st.input_log.entries[index];
     if (index == kInputLogEntries) {
-        // 083Dh..083Eh: DemoExpertFlag, DemoStartLevel read as one more entry.
+        // the bytes after the log, the demo's mode and level, read as one more entry
         return InputLogEntry{g.st.input_log.demo_expert_flag, g.st.input_log.demo_start_level};
     }
     // unresolved.md M4: replay past the 800h-byte log (only a log whose end falls inside the
@@ -51,17 +80,81 @@ InputLogEntry log_word_at(const Sim& g, u16 cursor) {
     return InputLogEntry{lo8(kInputLogEnd), hi8(kInputLogEnd)};
 }
 
+// The six inputs as a log entry value.
+u8 encode_inputs(const InputState& in) {
+    u8 bits = 0;
+    if (in.input_left & 1) bits |= kLogLeft;
+    if (in.input_right & 1) bits |= kLogRight;
+    if (in.input_up & 1) bits |= kLogUp;
+    if (in.input_down & 1) bits |= kLogDown;
+    if (in.input_fire & 1) bits |= kLogFire;
+    if (in.input_look & 1) bits |= kLogLook;
+    return bits;
+}
+
+// A log entry value as the six inputs (each 0 or 1).
+void decode_inputs(InputState& in, u8 bits) {
+    in.input_left = (bits & kLogLeft) != 0;
+    in.input_right = (bits & kLogRight) != 0;
+    in.input_up = (bits & kLogUp) != 0;
+    in.input_down = (bits & kLogDown) != 0;
+    in.input_fire = (bits & kLogFire) != 0;
+    in.input_look = (bits & kLogLook) != 0;
+}
+
+// Demo playback: the next poll's inputs from the log. Each entry holds its value for count + 1
+// polls; any key byte since the runtime last cleared the last scan code ends the demo.
+void play_back_inputs(Sim& g) {
+    InputState& in = g.st.input;
+    InputLog& log = g.st.input_log;
+    if (in.last_scan_code != 0) g.st.per_life.end_signal = 1;
+    u8 bits = 0;
+    if (log.input_log_cursor != 0 && log.demo_repeat_count != 0) {
+        --log.demo_repeat_count;
+        bits = log.demo_input_value;
+    } else {
+        const InputLogEntry entry = log_entry_at(g, log.input_log_cursor);
+        // quirk (input.md 6): the end word ends the demo but still applies its value AAh for this
+        // poll
+        if (make16(entry.value, entry.count) == kInputLogEnd) g.st.per_life.end_signal = 1;
+        log.input_log_cursor += 2;
+        log.demo_input_value = entry.value;
+        log.demo_repeat_count = entry.count;
+        bits = entry.value;
+    }
+    decode_inputs(in, bits);
+}
+
+// Recording: run-length coded into the log while it has room. The first entry also records the
+// level the demo starts on.
+void record_inputs(Sim& g) {
+    InputLog& log = g.st.input_log;
+    const u16 cursor = log.input_log_cursor;
+    if (cursor >= kInputLogRecordLimit) return;
+    const u8 bits = encode_inputs(g.st.input);
+    const std::size_t index = cursor / 2u;
+    if (cursor == 0) {
+        log.demo_start_level = g.st.game.current_level;
+    } else if (InputLogEntry& last = log.entries[index - 1]; last.value == bits && last.count != 0xFF) {
+        ++last.count;
+        return;
+    }
+    log.entries[index] = InputLogEntry{bits, 0};
+    log.input_log_cursor = cursor + 2;
+}
+
 }  // namespace
 
-// KeyboardIsr (MODULE1 cs:1823) for one byte from port 60h. DosCallActive is always 0 here: file
-// loads take no logical time, so no keyboard byte arrives during a DOS call.
+// Original: KeyboardIsr. The original skips the key table while a DOS call runs; file loads take
+// no logical time here, so no key byte arrives during one.
 KeyboardResult keyboard_byte(Sim& g, u8 code) {
     InputState& in = g.st.input;
     in.last_scan_code = code;
-    if (code == kScanEsc) return KeyboardResult{true};      // the quit path (runtime)
-    if (code == kScanF3) {
+    if (code == key_index(Key::Esc)) return KeyboardResult{true};   // the quit path (runtime)
+    if (code == key_index(Key::F3)) {
+        // F3 toggles the sound
         AudioState& a = g.st.audio;
-        a.sound_state = static_cast<u8>(a.sound_state ^ 1);
+        a.sound_state ^= 1;
         g.out.audio.push_back(AudioCommand{AudioCommandKind::OutputToggle, static_cast<u16>(a.sound_state & 1), {}});
         // SbDetected = cfg.sound (STATE_MAP); without a device the speaker gate (port 61h) is
         // machine only.
@@ -69,96 +162,70 @@ KeyboardResult keyboard_byte(Sim& g, u8 code) {
             g.out.audio.push_back(AudioCommand{AudioCommandKind::OutputStart, 0, {}});   // StartSbBlock
         }
     }
-    in.key_down_table[code & 0x7F] = (in.last_scan_code & 0x80) ? u8{0x00} : u8{0xFF};
+    // bit 7 of the code marks a release
+    in.key_down_table[code & 0x7F] = (code & 0x80) != 0 ? u8{0x00} : u8{0xFF};
     return KeyboardResult{};
 }
 
-// The INT 08h tick path (MODULE1 loc_07AD, loc_17C0). The BIOS duties of loc_17C0 (floppy motor,
-// day counter) are never read by the game.
+// Original: the timer interrupt's counters (c/interrupts.c). The BIOS duties of every 4th tick
+// (floppy motor, day counter) are never read by the game.
 void timer_tick(Sim& g) {
     Clocks& c = g.st.clocks;
-    c.timer_tick_count = static_cast<u16>(c.timer_tick_count + 1);
-    c.slow_tick_divider = static_cast<u8>((c.slow_tick_divider + 1) & 3);
+    ++c.timer_tick_count;
+    c.slow_tick_divider = (c.slow_tick_divider + 1) & 3;
     if (c.slow_tick_divider != 0) return;
+    // the slow tick count is 32 bits, kept in two words
     const u32 slow = ((static_cast<u32>(c.slow_tick_count_high) << 16) | c.slow_tick_count) + 1u;
     c.slow_tick_count = static_cast<u16>(slow);
     c.slow_tick_count_high = static_cast<u16>(slow >> 16);
 }
 
-// CalibrateJoystick (MODULE1 cs:0CBC) on the reference machine (no joystick: the port reads all
-// ones). Each attempt finds both line pairs busy, selects no port and fails the read; the
-// candidates are swapped after the first two failures; the third leaves JoystickShift = FFh.
+// Original: CalibrateJoystick, on the reference machine (no joystick: the port reads all ones).
+// Each of the three tries finds the axis lines of both joysticks busy, selects none and fails the
+// read; the two candidates are swapped after the first two failures; the third leaves no
+// joystick selected.
 void calibrate_joystick(Sim& g) {
     Joystick& j = g.st.input.joystick;
     j.joy_calibrate_tries = 3;
     for (;;) {
         j.joystick_inhibit = 0;
-        j.joystick_timeout = 0x320;
-        u8 ah = 3;
-        // 0C80h samples of the untriggered port; every sample is the same.
-        const u8 al = kAbsentGamePort;
-        if (al & 3) ah &= 2;
-        if (al & 0x0C) ah &= 1;
-        u8 shift = 0xFF;
-        if (ah & 2) shift = j.joy_shift_b;
-        if (ah & 1) shift = j.joy_shift_a;
+        j.joystick_timeout = kJoystickTimeout;
+        // the original samples the untriggered port many times; every sample is the same
+        const u8 port = kAbsentGamePort;
+        const bool a_quiet = (port & kJoystickAAxes) == 0;
+        const bool b_quiet = (port & kJoystickBAxes) == 0;
+        u8 shift = kNoJoystick;
+        if (b_quiet) shift = j.joy_shift_b;
+        if (a_quiet) shift = j.joy_shift_a;
         j.joystick_shift = shift;
 
         u16 x = 0, y = 0;
-        if (read_joystick_times(g, x, y) && x < 0x320 && y < 0x320 && x != 0 && y != 0) {
-            j.joy_left_limit = static_cast<u16>(x - (x >> 2));
-            const u16 hx = static_cast<u16>((x >> 1) + x);
-            j.joy_right_limit = hx;
-            j.joy_up_limit = static_cast<u16>(y - (y >> 2));
-            const u16 hy = static_cast<u16>((y >> 2) + y);
-            j.joy_down_limit = hy;
-            const u16 m = hx < hy ? hy : hx;
-            j.joystick_timeout = static_cast<u16>(m << 1);
+        if (read_joystick_axes(g, x, y) && x < kJoystickTimeout && y < kJoystickTimeout && x != 0 && y != 0) {
+            // the centre +-25% (right +50%) marks a direction
+            j.joy_left_limit = static_cast<u16>(x - x / 4);
+            j.joy_right_limit = static_cast<u16>(x + x / 2);
+            j.joy_up_limit = static_cast<u16>(y - y / 4);
+            j.joy_down_limit = static_cast<u16>(y + y / 4);
+            const u16 longest = j.joy_right_limit < j.joy_down_limit ? j.joy_down_limit : j.joy_right_limit;
+            j.joystick_timeout = static_cast<u16>(longest * 2);
             return;
         }
-        j.joy_calibrate_tries = static_cast<u8>(j.joy_calibrate_tries - 1);
-        if (j.joy_calibrate_tries == 0) {
-            j.joystick_shift = 0xFF;
+        if (--j.joy_calibrate_tries == 0) {
+            j.joystick_shift = kNoJoystick;
             return;
         }
-        const u8 t = j.joy_shift_a;
-        j.joy_shift_a = j.joy_shift_b;
-        j.joy_shift_b = t;
+        std::swap(j.joy_shift_a, j.joy_shift_b);
     }
 }
 
-// PollInputState (MODULE1 cs:0DC1).
+// Original: PollInputState. In demo playback (DemoPlayback 1) the inputs come from the log; live
+// (0) they come from the joystick and the keyboard and are recorded. Any other value does both.
 void poll_input_state(Sim& g) {
     InputState& in = g.st.input;
-    InputLog& log = g.st.input_log;
-    if (log.demo_playback != 0) {
-        // Playback: one log word per poll; any keyboard byte since the last clear ends the demo.
-        if (in.last_scan_code != 0) g.st.per_life.end_signal = 1;
-        u16 si = log.input_log_cursor;
-        u8 al;
-        if (si != 0 && log.demo_repeat_count != 0) {
-            log.demo_repeat_count = static_cast<u8>(log.demo_repeat_count - 1);
-            al = log.demo_input_value;
-        } else {
-            const InputLogEntry w = log_word_at(g, si);
-            si = static_cast<u16>(si + 2);
-            // quirk (input.md 6): the end word still applies its value AAh for this poll.
-            if (make16(w.value, w.count) == kInputLogEnd) g.st.per_life.end_signal = 1;
-            log.input_log_cursor = si;
-            log.demo_input_value = w.value;
-            log.demo_repeat_count = w.count;
-            al = w.value;
-        }
-        in.input_left = static_cast<u8>(al & 1);
-        in.input_right = static_cast<u8>((al >> 1) & 1);
-        in.input_up = static_cast<u8>((al >> 2) & 1);
-        in.input_down = static_cast<u8>((al >> 3) & 1);
-        in.input_fire = static_cast<u8>((al >> 4) & 1);
-        in.input_look = static_cast<u8>((al >> 5) & 1);
-    }
+    const InputLog& log = g.st.input_log;
+    if (log.demo_playback != 0) play_back_inputs(g);
     if (log.demo_playback == 1) return;
 
-    // Live: joystick, then the keyboard groups (input.md 5).
     in.input_up = 0;
     in.input_down = 0;
     in.input_right = 0;
@@ -166,40 +233,21 @@ void poll_input_state(Sim& g) {
     in.input_fire = 0;
     in.input_look = 0;
     u16 x = 0, y = 0;
-    if (read_joystick_times(g, x, y)) {
+    if (read_joystick_axes(g, x, y)) {
         const Joystick& j = in.joystick;
         if (x <= j.joy_left_limit) in.input_left = 0xFF;
         else if (x >= j.joy_right_limit) in.input_right = 0xFF;
         if (y <= j.joy_up_limit) in.input_up = 0xFF;
         else if (y >= j.joy_down_limit) in.input_down = 0xFF;
     }
-    in.input_up = static_cast<u8>(in.input_up | key(g, Key::Up) | key(g, Key::Sc7C) | key(g, Key::Grave) | key(g, Key::Q));
-    in.input_down = static_cast<u8>(in.input_down | key(g, Key::Down) | key(g, Key::Sc7B) | key(g, Key::PadMinus) | key(g, Key::A));
-    in.input_right = static_cast<u8>(in.input_right | key(g, Key::Right) | key(g, Key::Sc79) | key(g, Key::PadPlus) | key(g, Key::Semicolon));
-    in.input_left = static_cast<u8>(in.input_left | key(g, Key::Left) | key(g, Key::Sc7A) | key(g, Key::Backslash) | key(g, Key::L));
-    in.input_fire = static_cast<u8>(in.input_fire | key(g, Key::Enter) | key(g, Key::Space) | key(g, Key::Sc74) | key(g, Key::F11));
-    // InputLook: keypad 5 (input.md 5, "Look - closed": the look-around control).
-    in.input_look = static_cast<u8>(in.input_look | key(g, Key::Pad5));
+    in.input_up |= any_key_held(g, kUpKeys);
+    in.input_down |= any_key_held(g, kDownKeys);
+    in.input_right |= any_key_held(g, kRightKeys);
+    in.input_left |= any_key_held(g, kLeftKeys);
+    in.input_fire |= any_key_held(g, kFireKeys);
+    in.input_look |= any_key_held(g, kLookKeys);
 
-    // Recording: run-length coded while the cursor is below 7FCh.
-    const u16 si = log.input_log_cursor;
-    if (si >= kInputLogRecordLimit) return;
-    u8 al = 0;
-    al = static_cast<u8>((al << 1) | (in.input_look & 1));
-    al = static_cast<u8>((al << 1) | (in.input_fire & 1));
-    al = static_cast<u8>((al << 1) | (in.input_down & 1));
-    al = static_cast<u8>((al << 1) | (in.input_up & 1));
-    al = static_cast<u8>((al << 1) | (in.input_right & 1));
-    al = static_cast<u8>((al << 1) | (in.input_left & 1));
-    const std::size_t index = si / 2u;
-    if (si == 0) {
-        log.demo_start_level = g.st.game.current_level;
-    } else if (log.entries[index - 1].value == al && log.entries[index - 1].count != 0xFF) {
-        log.entries[index - 1].count = static_cast<u8>(log.entries[index - 1].count + 1);
-        return;
-    }
-    log.entries[index] = InputLogEntry{al, 0};
-    log.input_log_cursor = static_cast<u16>(si + 2);
+    record_inputs(g);
 }
 
 }  // namespace pre2
