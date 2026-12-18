@@ -214,7 +214,9 @@ as signed bytes), `boss_dist_x` (0..32768).
 
 Gate on the merge with main (3b0ce24): build and MSVC /W4 clean, ctest 57 of 57, 34 of 34
 reference scenarios, sample 20: 564 scenarios, 0 not equal; every family in full: 11,195 scenarios,
-0 not equal, 3 known (the null animation walk); pictures and frames 34 of 34.
+0 not equal, 3 known (the null animation walk); pictures and frames 34 of 34. The 11,195 left out the
+level9 family (84 scenarios; the brief listed 22 of the 23 families): swept on main after the
+merge, 84 of 84 equal, so all 11,279 are equal.
 
 ## Findings for later batches
 
@@ -299,4 +301,10 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Copies left:** the PNG writer and crc32 in src/shell/png.cpp, tools/headless/png.hpp, three
   probes and tests/render/fade_test.cpp; `ScreenTextCell::ch` (scene_screens.hpp:86) should be
   `character`. The screens.cpp blitter copy is gone (batch 2a).
+- **STATE_MAP shows the old types** of the fields batch 2b retyped (tools/state_map/gen_state_map.py
+  119-194: PlayerFacing "1 or FFFFh", ShakeRows, PlatformDeltaX/Y, LastLandY, VScrollTargetRow,
+  CheckpointX/Y, the boss block); regenerate. `PlayerSlot::vel_x_high()/vel_y_high()` are used only
+  by that generator. Still u16 though they hold positions: `LevelHeader::level_start_x/y`, the
+  generated `Level5Pose` x/y, `IntroSpriteBody::facing/hop_vel`, `GameOverItemBody::dy`,
+  `iris_center_x/y`.
 
