@@ -388,7 +388,7 @@ View make_view(const GameplayScene& g, const GameplayRenderOptions& o, int w, in
 }
 
 // The points plotted before sprite `before` (== the regular sprite count: after the foreground).
-// Particles and fireflies are world points: their window coordinates move by the original
+// Particles and flies are world points: their window coordinates move by the original
 // image's place (dx, dy).
 void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, const View& v, Canvas& im) {
     const int w = v.w, h = v.ph;

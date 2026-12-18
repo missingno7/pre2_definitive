@@ -486,9 +486,9 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImag
     for (unsigned i = 0; i < kItemTallyCount; ++i) d.w8(static_cast<u16>(tally + i), s.game.item_tally_counts[i]);
     const u16 flakes = label_off("FlakeTable");
     for (unsigned i = 0; i < kFlakeCount; ++i) d.w16(static_cast<u16>(flakes + 2 * i), s.life.flake_table[i]);
-    for (unsigned i = 0; i < kFireflyCount; ++i) {
-        const Firefly& f = s.life.fireflies[i];
-        const u16 r = static_cast<u16>(kFireflies + 8 * i);
+    for (unsigned i = 0; i < kFlyCount; ++i) {
+        const Fly& f = s.life.flies[i];
+        const u16 r = static_cast<u16>(kFlies + 8 * i);
         d.w16(r, f.x);
         d.w16(static_cast<u16>(r + 2), f.y);
         d.w8(static_cast<u16>(r + 4), f.vel_x);

@@ -86,7 +86,7 @@ snow flakes (a screen-space field).
 | Boss parts, level 5 mirrors (98..107) | live | only inside regions | live slot. Level 5 and level 9 are 320-wide regions, so their margins are black |
 | Gauge frames (108..) and frames outside the frame tables | - | no | not world sprites |
 | Inactive boss (before its fight) | not drawn by the original | no | it has no record to draw |
-| Chain-dot particles, fireflies | live | yes | margin dots, within the reach on every side |
+| Chain-dot particles, flies | live | yes | margin dots, within the reach on every side |
 | Snow flakes | screen-space | no extension | they are a screen effect, not world content |
 | Tiles: map, animated tiles, foreground, cell changes, secrets | the map is the state | yes (already before) | map with anim phase and foreground regeneration. Secret walls stay camouflaged as the map shows them |
 | Cave and locked-room content | another region | no | region aperture |

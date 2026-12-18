@@ -63,7 +63,7 @@ void reset_level_state(Sim& g) {
         const u8 r = next_wind_random(g);
         s.life.flake_table[k] = r * 0x101u;   // the draw in both bytes
     }
-    reset_fireflies(s);
+    reset_flies(s);
     restore_rising_blocks(g);
     free_chain_dots(s);
     free_l5_projectiles(s);

@@ -158,7 +158,7 @@ Other pointer conversions:
 | ds:2A3A | 41 | - | platform: '$' text printed when the VGA probe fails |
 | ds:2DF8..2F17 | 288 | - | state: tile mask table built at run time (TILE_MASK_TABLE, zero in the image) |
 | ds:5570, 55EE, 56A2 | 0 | - | state: render-slot ranges (gauge sprites, level-5 mirrors) |
-| ds:6EA9..6F48 | 160 | - | state: firefly records |
+| ds:6EA9..6F48 | 160 | - | state: fly records |
 | ds:8367, 8489 | 0 | - | state: cave-trigger records and entity list inside the level block (level data) |
 | ds:9203 | 0 | - | state: LevelTemplate |
 | ds:A314..A323 | 16 | - | unreferenced bytes after FollowerOverlapMode (image 17h 10h 10h 07h 14h 04h 04h 04h, never read) |

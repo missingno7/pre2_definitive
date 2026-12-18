@@ -266,7 +266,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 8; ++i)
             g.dots.push_back(SceneDot{static_cast<i16>(100 + 6 * i), static_cast<i16>(30), 15, DotKind::Particle, 0});
         for (int i = 0; i < 8; ++i)
-            g.dots.push_back(SceneDot{static_cast<i16>(100 + 6 * i), static_cast<i16>(34), 14, DotKind::Firefly,
+            g.dots.push_back(SceneDot{static_cast<i16>(100 + 6 * i), static_cast<i16>(34), 14, DotKind::Fly,
                                       static_cast<u16>(g.sprites.size())});
         // Foreground requests for every foreground cell of the window.
         for (int r = 0; r < 11; ++r)

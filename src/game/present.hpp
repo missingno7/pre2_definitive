@@ -1,9 +1,9 @@
 // Present: the drawing routines that carry gameplay and fill the Scene: the sprite
 // pass (DrawSpriteObjects: visibility, drawn bit, blink, flash, SpritePassCounter), the displayed
 // tile grid (ring painting, scrolls with their edge loads, overlay redraw, the ring window copy),
-// foreground requests, effect particles / fireflies / wind and flakes (motion, RNG, plots), the
+// foreground requests, effect particles / flies / wind and flakes (motion, RNG, plots), the
 // HUD and the tally panel, the palette (set and fade steps), the random generators.
-// Recon sources: c/render.c, c/sprites.c, c/level.c (HUD, particles, fireflies), c/player.c
+// Recon sources: c/render.c, c/sprites.c, c/level.c (HUD, particles, flies), c/player.c
 // (StepPaletteFade, RedrawTileIfVisible), c/system.c (SetLevelPalette).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
@@ -52,8 +52,8 @@ void draw_sprite_objects(Sim& g);
 // with the drawn bit; gated by cfg.foreground_tiles and VisibleTileFlags 40h.
 void draw_foreground_over_sprites(Sim& g);
 
-// UpdateFireflies (cs:54AB): move and plot the 20 fireflies (wind, RandomSeed, flee bits).
-void update_fireflies(Sim& g);
+// UpdateFireflies (cs:54AB): move and plot the 20 flies (wind, RandomSeed, flee bits).
+void update_flies(Sim& g);
 
 // UpdateWindAndFlakes (cs:3922): wind script step every 4th frame (ScriptPointer,
 // ScriptFrameCounter, SnowWind), then move and plot the flakes while SnowWind != 0.

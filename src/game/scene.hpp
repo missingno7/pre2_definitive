@@ -74,7 +74,7 @@ inline constexpr int kPaintRows = 12;
 // Every render slot once (116; the widescreen simulation up to 627) + the margin records no slot
 // holds (70 sources, 16 terrain entities, 157 entity records): at most 359 / 870.
 inline constexpr std::size_t kMaxSceneSprites = 1024;
-// 255 flakes x 3 + the particles (20; the widescreen simulation's point pool up to 256) + 20 fireflies.
+// 255 flakes x 3 + the particles (20; the widescreen simulation's point pool up to 256) + 20 flies.
 inline constexpr std::size_t kMaxSceneDots = 255 * 3 + 256 + 20;
 inline constexpr std::size_t kMaxForegroundTiles = 116 * 16;   // 116 slots x 4 rows x 4 neighbours
 inline constexpr std::size_t kMaxHudElements = 256;
@@ -186,13 +186,13 @@ struct SceneSprite {
     i16 screen_y = 0;       // SpriteTopRow): camera, FineScroll and ShakeRows already applied
 };
 
-enum class DotKind : u8 { Particle, Firefly, Flake };
+enum class DotKind : u8 { Particle, Fly, Flake };
 
 // A single OR-plotted pixel in the composed image (screen coordinates of the play field).
 struct SceneDot {
     i16 x = 0;
     i16 y = 0;
-    u8 or_colour = 15;      // ORed into the pixel: 15, or 14 for fireflies with an even timer
+    u8 or_colour = 15;      // ORed into the pixel: 15, or 14 for flies with an even timer
     DotKind kind = DotKind::Particle;
     u16 before_sprite = 0;  // number of sprites recorded when it was plotted: it is drawn before
                             // that sprite; == sprite count: after the foreground tiles
@@ -401,7 +401,7 @@ struct GameplayScene {
     // (GameConfig::MarginSources::All, a World image not frozen by the iris): every occupied
     // render slot and every authored record of the margin classes (present_sprites.cpp) whose
     // sprite touches the window grown by kMarginReach to the left and right and kMarginReachY up
-    // and down is in `sprites` (regular or margin_only), and every particle and firefly point in
+    // and down is in `sprites` (regular or margin_only), and every particle and fly point in
     // it is in `dots`. With the capture off or partial, in a frozen image, in CopyRingWindowToPage's
     // image, in Cleared images and in an image reframed to the 320 stage (view_stage) the lists
     // cover only the window itself. A picture never shows the world outside the grown window.
@@ -443,7 +443,7 @@ struct GameplayScene {
     //   UpdateWindAndFlakes: flake byte a (0..6999 after the wrap), mask m = 02h << cl on row 0
     //     and 03h << cl on the next row for the first SnowWind - SnowWind/2 flakes: one dot per
     //     set bit (80h >> i) at (a % 40 * 8 + i, a / 40 [+ 1]); colour 15.
-    // (320, 176: the widescreen simulation's width_px, height_px.) A particle or firefly point
+    // (320, 176: the widescreen simulation's width_px, height_px.) A particle or fly point
     // outside those bounds is recorded as a margin point (margin_only, signed coordinates) when it
     // lies within kMarginReach / kMarginReachY of the window (GameConfig::MarginSources::All).
     // before_sprite = sprites.size() at the plot, the trailing margin sprites not counted.

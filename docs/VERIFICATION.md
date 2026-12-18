@@ -13,7 +13,7 @@ The native engine is compared tick by tick with the verified C reconstruction
   `pre2_sym.h`/`MODULE1.ASM` and the pointer conversions of STATE_MAP. It then writes the same
   records with a port of `ref_dump.c`. The tool holds no game logic.
 - Each record compares these sections: core, input, player, life (FineScroll..6C0Bh), prog, cam,
-  misc, audio (commands with source), and the 15 group hashes (slots, chain dots, fireflies,
+  misc, audio (commands with source), and the 15 group hashes (slots, chain dots, flies,
   level-5 projectiles, entities, terrain, cave/proximity triggers, cells, effect sources, boss,
   level 5, level 9, flakes, map rows below MapRows). At `--trace-level full` the group lines are
   compared too (every live render slot, entity and trigger), and so are the record sequence and

@@ -24,7 +24,7 @@ def itype(frame):
 # Item types that do something other than score (items-and-scoring.md, section 3)
 SPECIAL = {0x0D: "club", 0xB6: "weapon1", 0x2C: "weapon2", 0xE0: "weapon3", 0xE2: "exit", 0x102: "warp",
            0xE4: "checkpoint", 0xAE: "life", 0xAD: "energy", 0xA7: "scatter", 0xA8: "scatter2", 0xA9: "bomb",
-           0xAA: "transmute", 0xB4: "lights_on", 0xB5: "lights_off", 0x91: "firefly_item",
+           0xAA: "transmute", 0xB4: "lights_on", 0xB5: "lights_off", 0x91: "water_tap",
            **{t: "letter%d" % (t - 0x27) for t in range(0x27, 0x2C)}, **{t: "key%d" % (t - 0x2D) for t in range(0x2D, 0x33)},
            **{t: "wings" for t in range(0x41, 0x4B)}, **{t: "big_bonus" for t in range(0x33, 0x41)}}
 

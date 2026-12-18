@@ -322,7 +322,7 @@ Sprites (`RECON/native/draw_game.c`):
 - Margin sources: `id = 0x80000000 | ordinal` (ordinal 70..85 for terrain), `slot = 0xF000+ordinal`,
   `gen = level_epoch`; skipped on any id collision.
 - Dots (wide variant only): 64-bit `id = gen<<32 | kind<<28 | source<<4 | piece`; point dots: gen bumps on each
-  emission from that point record (reuse), per record index < 256; fireflies: gen per firefly (20), bumped when the
+  emission from that point record (reuse), per record index < 256; flies: gen per fly (20), bumped when the
   record becomes alive again after the 55AAh free sentinel; flakes: gen = level epoch (kind 2), `piece` = row*8+bit.
   In default mode dots carry id 0, gen 0.
 - Per-level state: `sim_steps` counter (`sim_step`), `epoch`, `cuts[2]` per page.

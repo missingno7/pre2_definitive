@@ -166,7 +166,7 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   flag constants in assets/level.hpp and assets/level_records.hpp.
 - **Build:** `PRE2_RECON_DIR` defaults to `../pre2_recon` relative to the source folder, so a
   worktree silently skips `audio_parity` unless it is given.
-- **More signed fields** (batch 2): `Firefly` x/y (u16 of signed 1/8 px) and vel/timer (u8 used as
+- **More signed fields** (batch 2): `Fly` x/y (u16 of signed 1/8 px) and vel/timer (u8 used as
   i8); `ChainDot` x/y; `shake_rows`, `snow_wind`, `v_scroll_target_row`; `BossBlock`
   `boss_min_x/max_x/energy/x/y`, `boss_vel_x/y`; `L5Projectile` x/y/vel_y/drift; `map_scroll_x/y`.
   Uses that must stay unsigned: `boss_energy < 60/40`, the gauge's `energy >> 3`, `BossMirrored`

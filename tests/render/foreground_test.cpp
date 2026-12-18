@@ -247,7 +247,7 @@ void run_play(const assets::AssetStore& store, const render::PresenterAssets& pa
                         under = under || (!s.screen_space && px >= s.x && px < s.x + s.w && py >= s.y && py < s.y + s.h);
                     t_out.under_sprite += under ? 1 : 0;
                     const u32 got = out.xrgb[static_cast<std::size_t>(py) * static_cast<std::size_t>(out.width) + static_cast<std::size_t>(px)];
-                    // Points (snow, particles, fireflies) are ORed over the foreground afterwards.
+                    // Points (snow, particles, flies) are ORed over the foreground afterwards.
                     const bool ok = got == xrgb(v.palette[f]) || (v.has_dots && (got == xrgb(v.palette[f | 15]) || got == xrgb(v.palette[f | 14])));
                     if (!ok) {
                         return std::string(name) + ": foreground pixel of tile " + std::to_string(t) + " at cell (" + std::to_string(c) + ", " +

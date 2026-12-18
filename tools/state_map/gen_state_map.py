@@ -216,7 +216,7 @@ for n in ['HudCacheScoreLow', 'HudCacheScoreHigh', 'HudCacheLives', 'HudCacheEne
     own(n, 'PresentState', 'last drawn HUD value')
 st('BonusLetterMask', S + 'game.bonus_letter_mask', 'u8', '')
 st('SpecialItemMask', S + 'game.special_item_mask', 'u8', '')
-st('FlakeTable', S + 'life.flake_table', 'u16[256]', 'fireflies follow at 6EA9h: life.fireflies')
+st('FlakeTable', S + 'life.flake_table', 'u16[256]', 'flies follow at 6EA9h: life.flies')
 ns('DecimalDigitBuffer', 'number-to-text scratch of the HUD/tally printer')
 st('VScrollDirtyStepPtr', S + 'session.vscroll_dirty_step_ptr', 'VScrollStepRef', 'see Pointer-valued fields')
 st('PlayerWeaponType', S + 'game.player_weapon_type', 'u8', 'image 3, new game 0')

@@ -1,5 +1,5 @@
 // Runtime-only records of the game state: typed references that replace the original DATA
-// pointers, the 116 render slots, and the small pools (chain dots, fireflies, level-5
+// pointers, the 116 render slots, and the small pools (chain dots, flies, level-5
 // projectiles, boss pose, input log, pristine bank). Layout sources: include/RECORDS.INC,
 // entities.md 4 and 10, effects.md 1 and 5, bosses.md 2-4, input.md 6. docs/STATE_MAP.md maps
 // every original label and record offset to these fields.
@@ -306,9 +306,9 @@ struct L5Projectile {
 };
 inline constexpr std::size_t kL5ProjectileCount = 5;
 
-// ---- fireflies ds:6EA9, 20 x 8 (effects.md 1); also wall-impact markers ------------------
+// ---- flies ds:6EA9, 20 x 8 (effects.md 1); also wall-impact markers ------------------
 
-struct Firefly {
+struct Fly {
     u16 x = 0;        // +0: 1/8 px; 55AAh = free
     u16 y = 0;        // +2: 1/8 px
     u8 vel_x = 0;     // +4: s8, 1/8 px per frame
@@ -316,8 +316,8 @@ struct Firefly {
     u8 timer = 0;     // +6: s8 retarget timer (stale on creation)
     u8 flee = 0;      // +7: low 3 bits
 };
-inline constexpr std::size_t kFireflyCount = 20;
-inline constexpr u16 kFireflyFree = 0x55AA;
+inline constexpr std::size_t kFlyCount = 20;
+inline constexpr u16 kFlyFree = 0x55AA;
 
 inline constexpr std::size_t kFlakeCount = 256;   // FlakeTable ds:6CA9, words
 

@@ -202,7 +202,7 @@ struct LifeState {
     WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
     u16 script_frame_counter = 0;     // ScriptFrameCounter
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
-    std::array<Firefly, kFireflyCount> fireflies{};      // 6EA9h, 55AAh words when free
+    std::array<Fly, kFlyCount> flies{};      // 6EA9h, 55AAh words when free
     std::array<ChainDot, kChainDotCount> chain_dots{};   // DebrisRecord
     // The widescreen simulation's one-pass point records after the 20 originals (pools.hpp).
     std::array<ChainDot, kWidePointMax - kChainDotCount> wide_chain_dots{};
@@ -376,9 +376,9 @@ inline void free_l5_projectiles(GameState& s) {
     for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFF};
 }
 
-// ResetLevelState: fireflies 50h words 55AAh (bytes AA 55 per word).
-inline void reset_fireflies(GameState& s) {
-    for (Firefly& f : s.life.fireflies) f = Firefly{0x55AA, 0x55AA, 0xAA, 0x55, 0xAA, 0x55};
+// ResetLevelState: flies 50h words 55AAh (bytes AA 55 per word).
+inline void reset_flies(GameState& s) {
+    for (Fly& f : s.life.flies) f = Fly{0x55AA, 0x55AA, 0xAA, 0x55, 0xAA, 0x55};
 }
 
 // The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,

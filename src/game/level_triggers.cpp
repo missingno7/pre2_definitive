@@ -146,7 +146,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
 // point, which the reference takes right after the sprite pass: level.c TryCaveTrigger).
 void try_cave_trigger_finish_tail(Sim& g) {
     draw_foreground_over_sprites(g);
-    update_fireflies(g);
+    update_flies(g);
     update_wind_and_flakes(g);
 }
 

@@ -11,7 +11,7 @@ from semantic import s16
 
 ITEMS = {0x0D: "club (weapon 0)", 0xB6: "weapon 1", 0x2C: "weapon 2", 0xE0: "weapon 3", 0xE1: "closed exit", 0xE2: "exit", 0x102: "warp",
          0xE4: "checkpoint", 0xAE: "life", 0xAD: "heart", 0xA7: "scatter", 0xA8: "scatter 2", 0xA9: "bomb", 0xAA: "transmute", 0xB4: "lights on",
-         0xB5: "lights off", 0x91: "firefly"}
+         0xB5: "lights off", 0x91: "water tap"}
 
 
 PLATFORM_STATES = {0: "at rest", 1: "falls", 2: "landed"}

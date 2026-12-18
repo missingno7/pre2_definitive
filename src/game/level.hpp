@@ -37,7 +37,7 @@ void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& pictu
 // ResetLevelState: game-state.md 2 in order: reset_life_block, restore_level_block,
 // SubAnimKey 0, PrevCameraCol 55AAh (present state), PopupRingHead = trail 0, reset_render_slots,
 // SetLevelPalette (present set_level_palette), FlakeTable (512 NextWindRandom draws),
-// reset_fireflies, the rising blocks back in place, free_chain_dots, free_l5_projectiles,
+// reset_flies, the rising blocks back in place, free_chain_dots, free_l5_projectiles,
 // Energy 3, Level9ScriptPtr = kLevel9NotStarted, ScriptPointer = kLevelWindScript[CurrentLevel],
 // ScriptFrameCounter 0. ShakeRows is reset with the per-life block (game-state.md 4.2).
 void reset_level_state(Sim& g);

@@ -288,7 +288,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             update_effect_particles(g);
             nested_sprite_pass(g, hooks);
             draw_foreground_over_sprites(g);
-            update_fireflies(g);
+            update_flies(g);
             update_wind_and_flakes(g);
             present_frame_begin(g);
             f.bounce = BouncePhase::Present;

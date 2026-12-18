@@ -58,7 +58,7 @@ tables"): not state.
 | the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (player) |
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
-| fireflies ds:6EA9 (20 x 8, unlabelled) | `s.life.fireflies` | `Firefly[20]` | 55AAh words when free |
+| flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |
 | cave triggers 8367h, proximity triggers 83F3h, entity arena 8489h, cell changes 8C8Dh, effect sources 8F1Dh, terrain 9107h (unlabelled) | `s.live.cave_triggers`, `.proximity_triggers`, `.entities`, `.cell_changes`, `.effect_sources`, `.terrain_entities` | typed records | template copies under `s.level.block_template` |
 | 6C83h..6C9Dh (after ItemTallyCounts) | not state | | written only by the respawn snapshot, never read |
 | DAC (hardware) | `s.video.dac` | `assets::Rgb6[256]` | the palette as programmed; fades compute from it |
@@ -100,8 +100,8 @@ SRC (7) `EffectSource{x +0, y +2, frame +4, sway +6}`.
 
 Runtime records: DEBRIS (6) `ChainDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
 distance +5 DEBRIS_PHASE}`; L5P (0Bh) `L5Projectile{x +0, y +2, frame +4, vel_y +6, drift +8,
-drift_step +0Ah}`; BP (6) `BossPose{x +0 BP_X, y +2 BP_Y, frame +4 BP_FRAME}`; firefly (8)
-`Firefly{x +0, y +2, vel_x +4, vel_y +5, timer +6, flee +7}`; input log entry (2)
+drift_step +0Ah}`; BP (6) `BossPose{x +0 BP_X, y +2 BP_Y, frame +4 BP_FRAME}`; fly (8)
+`Fly{x +0, y +2, vel_x +4, vel_y +5, timer +6, flee +7}`; input log entry (2)
 `InputLogEntry{value +0, count +1}`.
 
 ## Pointer-valued fields

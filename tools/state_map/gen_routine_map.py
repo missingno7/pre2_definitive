@@ -109,7 +109,7 @@ DECLARED = {
     'UpdateEffectParticles': 'present.hpp: update_effect_particles',
     'DrawSpriteObjects': 'present.hpp: draw_sprite_objects',
     'DrawForegroundOverSprites': 'present.hpp: draw_foreground_over_sprites',
-    'UpdateFireflies': 'present.hpp: update_fireflies',
+    'UpdateFireflies': 'present.hpp: update_flies',
     'UpdateWindAndFlakes': 'present.hpp: update_wind_and_flakes',
     'UpdateHud': 'present.hpp: update_hud (head: level.hpp award_extra_lives)',
     'StepPaletteFade': 'present.hpp: step_palette_fade',

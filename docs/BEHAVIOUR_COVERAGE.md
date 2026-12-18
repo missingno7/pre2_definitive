@@ -83,7 +83,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | Every placed item of every level, taken | yes | one or more of each type | |
 | Item rules by energy, food pieces, lives, letters, keys, weapon, flight, score limits | yes | yes | |
 | Loose items: bounce, walls, map edges, taking them | yes | yes | |
-| Checkpoint, transformation, fireflies | yes | yes | |
+| Checkpoint, transformation, flies | yes | yes | |
 | Bomb, and the item that turns creatures into food, with creatures there | yes | yes | were only taken with none there before |
 | Lights off and on, in the light and in the dark; leaving in the dark | yes | yes | "on in the dark" was in no test before |
 | Secret cells: struck from four sides, with each weapon, in groups | yes | yes | |
@@ -91,7 +91,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | Falling platform that has landed and goes back up | yes | yes | falling out of the map's bottom is not met |
 | Rising blocks (levels 8 and 0Dh): trigger columns, the fill, a life lost meanwhile | yes | yes | |
 | Cave passages: entering, refusing, flying, locked rooms | yes | yes | |
-| Pictures of tiles, snow, wind, fireflies | yes | no | presentation |
+| Pictures of tiles, snow, wind, flies | yes | no | presentation |
 
 ### Course of the game
 

@@ -123,7 +123,7 @@ enum class Pass { Next, End };
 // depend on the level), in the order the contact tests them (items-and-scoring.md 3).
 namespace pickup {
 inline constexpr u16 kTypeBase = 0x35;
-inline constexpr u16 kWaterTap = 0x91;   // frame C6h: an ordinary tally item that also makes the fireflies flee
+inline constexpr u16 kWaterTap = 0x91;   // frame C6h: an ordinary tally item that also makes the flies flee
 inline constexpr u16 kOpenExit = 0xE2;
 inline constexpr u16 kWarp = 0x102;
 inline constexpr u16 kCheckpoint = 0xE4;
@@ -160,7 +160,7 @@ inline constexpr i16 kBonusBounceSpeedX = 32;
 inline constexpr u8 kFullEnergy = 3;
 inline constexpr u8 kLevelEndExit = 1;      // LevelEndMode
 inline constexpr u8 kLevelEndWarp = 0xFF;
-inline constexpr u8 kFireflyFlee = 7;       // Firefly::flee: the fireflies scatter
+inline constexpr u8 kFlyFlee = 7;       // Fly::flee: the flies scatter
 inline constexpr u8 kAnimRestart = 0xFF;    // CurrentAnimId matching no state: forces an animation reload
 inline constexpr u8 kPiecesPerHeart = 6;
 inline constexpr u8 kAllBonusLetters = 5;
@@ -309,7 +309,7 @@ struct PickupContact {
         if (frame_number == kRockFrame || frame_number == kChandelierFrame) return hazard();
         const u16 type = frame_number - pickup::kTypeBase;
         if (type == pickup::kWaterTap) {
-            for (Firefly& f : s.life.fireflies) f.flee = kFireflyFlee;
+            for (Fly& f : s.life.flies) f.flee = kFlyFlee;
             sound(sfx::kPickup);
             return tally_item(type);
         }

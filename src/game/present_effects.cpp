@@ -1,4 +1,4 @@
-// Present: the point effects drawn into the composed image: the rope dots, the fireflies and the
+// Present: the point effects drawn into the composed image: the rope dots, the flies and the
 // snow, with the wind that drives it (recon c/level.c UpdateEffectParticles, UpdateFireflies;
 // c/render.c NextWindRandom, UpdateWindAndFlakes). Their motion, the random generators and the
 // freeing of rope dots are simulation; each plotted pixel is recorded as a SceneDot of the
@@ -27,7 +27,7 @@ constexpr u16 kFlakeOffsetMask = 0x1FFF;
 constexpr u16 kFlakeFall = 79;              // 2 * 40 - 1
 
 constexpr u8 kDotColour = 15;
-constexpr u8 kFireflyEvenColour = 14;
+constexpr u8 kFlyEvenColour = 14;
 
 // Whether a point relative to the simulation's window (320x176, or the widescreen simulation's
 // width_px x height_px) lies inside it: the routines plot only those.
@@ -91,7 +91,7 @@ void plot_flake(Sim& g, u16 cell_offset, unsigned phase, bool large) {
 
 }  // namespace
 
-// NextWindRandom: the four-byte mixing generator of the wind, the snow and the fireflies.
+// NextWindRandom: the four-byte mixing generator of the wind, the snow and the flies.
 // Returns the new WindRandB.
 u8 next_wind_random(Sim& g) {
     Rng& r = g.st.rng;
@@ -125,13 +125,13 @@ void update_effect_particles(Sim& g) {
     }
 }
 
-// UpdateFireflies: the fireflies around the hero. Positions are in 1/8 pixel. When its timer runs
-// out a firefly picks a new random velocity towards the hero (away from him while it flees, the
+// UpdateFireflies: the flies around the hero. Positions are in 1/8 pixel. When its timer runs
+// out a fly picks a new random velocity towards the hero (away from him while it flees, the
 // flee count running down every 16th frame); then it moves and is plotted.
-void update_fireflies(Sim& g) {
+void update_flies(Sim& g) {
     GameState& s = g.st;
-    for (Firefly& f : s.life.fireflies) {
-        if (f.x == kFireflyFree) continue;
+    for (Fly& f : s.life.flies) {
+        if (f.x == kFlyFree) continue;
         f.timer = static_cast<u8>(f.timer - 1);
         if (static_cast<i8>(f.timer) < 0) {
             f.timer = static_cast<u8>((step_random_seed(g) & 7) + 3);
@@ -160,10 +160,10 @@ void update_fireflies(Sim& g) {
             f.x = static_cast<u16>(next_x);
         f.y = static_cast<u16>(f.y + static_cast<i8>(f.vel_y));
         // The plot XORs through the colour planes: an odd timer shows colour 15, an even one 14.
-        const u8 colour = (f.timer & 1) ? kDotColour : kFireflyEvenColour;
+        const u8 colour = (f.timer & 1) ? kDotColour : kFlyEvenColour;
         const i16 screen_x = static_cast<i16>((static_cast<i16>(f.x) >> 3) - camera_px_x(s));
         const i16 screen_y = static_cast<i16>((static_cast<i16>(f.y) >> 3) - s.camera.camera_row * 16);
-        plot_or_margin(g, screen_x, screen_y, colour, DotKind::Firefly);
+        plot_or_margin(g, screen_x, screen_y, colour, DotKind::Fly);
     }
 }
 
@@ -195,7 +195,7 @@ void update_wind_and_flakes(Sim& g) {
     const unsigned flakes = s.per_life.snow_wind;
     if (flakes == 0) return;
     // The wind scripts limit the wind to FFh; more than 256 flakes would walk past FlakeTable into
-    // the fireflies. (c/render.c clamps it to 256 in the widescreen simulation; the scripts never
+    // the flies. (c/render.c clamps it to 256 in the widescreen simulation; the scripts never
     // reach it, so the trap stands in both.) The snow field stays the original 320 x 176
     // screen-space field; a wider view tiles it (render/faithful.cpp draw_dots).
     if (flakes > kFlakeCount) unreachable_quirk("UpdateWindAndFlakes: SnowWind past FlakeTable");

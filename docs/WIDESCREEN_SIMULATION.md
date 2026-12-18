@@ -70,7 +70,7 @@ constant. Each site carries a comment that names its pre2_recon `c/` site.
 | approach spawner (`objects_spawn.cpp`) | 320 | the view's width | c/objects.c |
 | effect source projection (`effects_pools.cpp` BuildEffectDrawList) | 20-record list | columns -2..cols+2, all 70 sources fit, the rest are freed | c/effects.c BuildEffectDrawList |
 | terrain projection (`level_terrain.cpp`) | 160h x D0h, 7 records, terminator quirk | width+20h x height+20h, inside the region's columns + 20h, 16 records, no terminator quirk | c/level.c UpdateTerrainEntities; the 20h beyond the region is this port's |
-| particle / firefly plotting (`present_effects.cpp`) | 320 x 176 | the view's width and height | c/level.c UpdateEffectParticles, UpdateFireflies |
+| particle / fly plotting (`present_effects.cpp`) | 320 x 176 | the view's width and height | c/level.c UpdateEffectParticles, UpdateFireflies |
 | sprite pass (`present_sprites.cpp`) | 140h-wide cull, original slot order | the view's width, descending role order with each role's extension records | c/sprites.c draw_object, DrawSpriteObjects |
 | cave arrival (`level_triggers.cpp`) | the record's camera | the arrival region is selected first and its column is clamped into it. The row is clamped to the view. | c/level.c TryCaveTrigger, c/view.c `pre2_view_cave` |
 | region refresh (`play_frame.cpp`, EnterLevelView) | none | the region's geometry at the current camera | c/game.c MainFrameStep, c/level.c EnterLevelView `pre2_view_refresh` |
@@ -162,7 +162,7 @@ allocation fails like the original's full pool, with none of the original's over
 - The classic simulation never touches the extensions.
 - The capacities return to their initial values at every ResetRenderSlots.
 - The Scene limits cover the maxima: `kMaxSceneSprites`, and `kMaxSceneDots` = 255 x 3 flakes +
-  256 points + 20 fireflies.
+  256 points + 20 flies.
 
 ## Publication
 
@@ -199,5 +199,5 @@ unchanged and passes. It runs only the classic simulation.
 
 - In a wide view the boss gauge (frame 309, screen space) stays at the 320 window's origin, at
   the left part of the view, not centred.
-- Scene dots (particles, fireflies, flakes) carry no ids, as in the classic Scene.
+- Scene dots (particles, flies, flakes) carry no ids, as in the classic Scene.
 - The flake field is tiled with period 320 across a wide view.

@@ -76,7 +76,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | grenade (DEh; A9h): destroys every creature on screen, "SUPER!" | `grenade` | smart bomb | |
 | bomb (DFh; AAh): turns every creature on screen into four pickups | `bomb` | transmute | |
 | light switch ON / OFF (E9h, EAh; types B4h, B5h) | `light_switch` | lights on / off | |
-| water tap (C6h; type 91h): an ordinary tally item like the food, the telephone and the rest (60 points, counted in the percentage); its one extra is that the fireflies flee for a while (items-and-scoring.md 3, recon c/effects.c loc_885F) | `kWaterTap` | type 91h, firefly flee | |
+| water tap (C6h; type 91h): an ordinary tally item like the food, the telephone and the rest (60 points, counted in the percentage); its one extra is that the flies flee for a while (items-and-scoring.md 3, recon c/effects.c loc_885F) | `kWaterTap` | type 91h, firefly flee | |
 | hidden pickups popping out of a hit wall | `secret` / `burst` | secret cell, burst particles slots 23..54 | secret bonuses, `thing_t` |
 | rising score numbers (4Ah is "100") and words (E4h YUCK!!, E5h EXTRA!, E6h SUPER!) | `score_popup` | score popup, slots 75..90 | scores |
 | moving and falling platforms | `platform` | terrain entity, slots 91..97 | decor |
@@ -86,7 +86,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | exit, warp to another level | `exit`, `warp` | level end mode | |
 | lighter: the item that opens the level exit (frame 63h; the player needs it to leave a level) | `lighter` | key | lighter |
 | rope dots | `rope_dots` | chain dot, DebrisRecord | |
-| flies around the hero | `fireflies` | fireflies | flies, `fly_t` |
+| flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
 | spider webs (frame 13Dh, seen in the attract scene) | `webs` | | orbs, `orb_t` |
 | snow, wind | `snow`, `wind` | flakes, wind | |
 | lights off, dark zones | `lights_off`, `dark_fade` | lights off, dark-zone fade | |

@@ -81,7 +81,7 @@ std::string TraceWriter::sym(u16 p) const {
     const Arr arrays[] = {
         {"S", kRenderSlots, 0x12, 116}, {"Src", kEffectSources, 7, 70}, {"Cell", kSecretCells, 5, 80},
         {"Terr", kTerrain, 0x0F, 16},   {"Cave", kCaveTriggers, 7, 20}, {"Prox", kProxTriggers, 0x0A, 15},
-        {"L5P", label_off("L5Projectile"), 0x0B, 5}, {"Dot", label_off("DebrisRecord"), 6, 20}, {"Ffly", kFireflies, 8, 20},
+        {"L5P", label_off("L5Projectile"), 0x0B, 5}, {"Dot", label_off("DebrisRecord"), 6, 20}, {"Ffly", kFlies, 8, 20},
     };
     for (const Arr& a : arrays) {
         const u32 end = static_cast<u32>(a.base) + static_cast<u32>(a.size) * a.count;
@@ -255,7 +255,7 @@ void TraceWriter::grp_dots() {
 
 void TraceWriter::grp_ffly() {
     for (int i = 0; i < 20; ++i) {
-        const u16 r = static_cast<u16>(kFireflies + 8 * i);
+        const u16 r = static_cast<u16>(kFlies + 8 * i);
         if (d_->r16(r) == 0x55AA) continue;
         line_begin("ffly", i);
         f16("x", d_->r16(r));

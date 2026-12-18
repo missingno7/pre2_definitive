@@ -129,7 +129,7 @@ The original draws in the middle of the tick and some drawing routines write sta
 read. Those effects stay in the simulation, at their original position, exactly once per
 original call: the frame counter (`SpritePassCounter`), the drawn bit and the 320x176 sprite
 window, blink and hurt countdowns, flash clearing, `UpdateHud`'s extra lives, `GridDirtyFlag`,
-particle motion and freeing, firefly and flake motion and their random draws, the wind script,
+particle motion and freeing, fly and flake motion and their random draws, the wind script,
 tile-animation phase, palette-fade stepping. The pixels are the renderer's.
 
 At those same points the simulation records what was shown into the `Scene` (`game/scene.hpp`):

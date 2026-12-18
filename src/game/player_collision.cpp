@@ -106,12 +106,12 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
     }
 }
 
-// Original: SpawnFireflyAtPlayer. The first free firefly starts at the player (fireflies use 1/8
+// Original: SpawnFireflyAtPlayer. The first free fly starts at the player (flies use 1/8
 // pixels), at rest; its timer is kept. None free: nothing.
-void spawn_firefly_at_player(Sim& g) {
+void spawn_fly_at_player(Sim& g) {
     const PlayerSlot& p = g.st.slots.player;
-    for (Firefly& f : g.st.life.fireflies) {
-        if (f.x != kFireflyFree) continue;
+    for (Fly& f : g.st.life.flies) {
+        if (f.x != kFlyFree) continue;
         f.x = p.x << 3;   // 16-bit: the high bits are lost
         f.y = p.y << 3;
         f.vel_x = 0;
@@ -122,10 +122,10 @@ void spawn_firefly_at_player(Sim& g) {
 }
 
 // Original: SideTileWallImpactHandler. Side class 0 (open): a tile with the wall-impact flag
-// releases a firefly.
+// releases a fly.
 void side_tile_wall_impact_handler(Sim& g, u16 cell) {
     if ((g.st.level.tables.tile_flags_table[map_at(g, cell)] & assets::kTileFlagWallImpact) != 0) {
-        spawn_firefly_at_player(g);
+        spawn_fly_at_player(g);
     }
 }
 
@@ -269,7 +269,7 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
     }
 }
 
-// Original: DispatchSideTileHandler. The side handler of the tile in `cell`: open (fireflies),
+// Original: DispatchSideTileHandler. The side handler of the tile in `cell`: open (flies),
 // wall, or deadly. The caller's scan height is kept. quirk: classes 3..12 would alias the ground
 // and ceiling tables (physics-and-collision.md 8); shipped maps use 0..2.
 void dispatch_side_tile_handler(Sim& g, u16 cell) {

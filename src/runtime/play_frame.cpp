@@ -165,7 +165,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             try_cave_trigger_finish(g, f.cave_index);
             {
                 // The observer point follows the cave pass's DrawSpriteObjects (the end of
-                // try_cave_trigger_finish), before the wind and firefly updates of its tail.
+                // try_cave_trigger_finish), before the wind and fly updates of its tail.
                 FlowEvent e;
                 e.kind = FlowEventKind::NestedFrameEnd;
                 e.sequence = SequenceKind::Cave;
@@ -197,7 +197,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_effect_particles(g);
             draw_sprite_objects(g);
             draw_foreground_over_sprites(g);
-            update_fireflies(g);
+            update_flies(g);
             update_wind_and_flakes(g);
             f.frame = begin_level_state(g, hooks) ? FramePhase::LevelState : FramePhase::Hud;
             break;

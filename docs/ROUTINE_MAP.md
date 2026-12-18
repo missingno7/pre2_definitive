@@ -111,7 +111,7 @@ or a callee waits for a frame, a key or a timer.
 | UpdateCameraScroll | level.c | private to level.hpp | no |
 | UpdateCameraShake | level.c | level.hpp: update_camera_shake | no |
 | UpdateEffectParticles | level.c | present.hpp: update_effect_particles | no |
-| UpdateFireflies | level.c | present.hpp: update_fireflies | no |
+| UpdateFireflies | level.c | present.hpp: update_flies | no |
 | UpdateHorizontalCamera | level.c | private to level.hpp | no |
 | UpdateHud | level.c | present.hpp: update_hud (head: level.hpp award_extra_lives) | no |
 | UpdateLevelState | level.c | runtime play flow | contains wait |
