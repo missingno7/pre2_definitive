@@ -5,16 +5,23 @@
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
 
+#include <optional>
+
 #include "core/int.hpp"
+#include "game/records.hpp"
 
 namespace pre2 {
 
 struct Sim;
 
+// The bones a hit throws out (a creature killed by a weapon, the player's lost energy): frame 46h,
+// the first of the four spinning bone frames, with the drawn bit set (frame word 2046h).
+inline constexpr u16 kBonesFrame = 0x46;
+inline constexpr u16 kBonesBurstFrame = kFrameDrawn | kBonesFrame;
+
 // UpdateFollowerSlots: each thrown weapon (slots 2..5), then the club (slot 0) unless the player
-// has the glider, against the creatures and, when it hits none, the secret cells; a club hit
-// throws a player who is moving vertically back up (PlayerVelY = -80). FollowerOverlapMode is 1
-// during the scan (weapon hitboxes) and 0 at exit.
+// has the glider, against the creatures and, when it hits none, the secret cells (weapon
+// hitboxes); a club hit throws a player who is moving vertically back up (PlayerVelY = -80).
 void update_follower_slots(Sim& g);
 
 // ProcessPlayerContacts: once per frame; unless the player is blinking after a hurt, the player's
@@ -34,27 +41,55 @@ void update_burst_particles(Sim& g);
 // at life 0.
 void tick_score_popups(Sim& g);
 
+// How a hitbox test reaches across (the original's FollowerOverlapMode, 1 while the weapons are
+// tested): a body contact with half the width of the box further left, and it also tells whether
+// the upper sprite lands on the lower one; a weapon with the full width, and no landing.
+enum class Reach : u8 { Body, Weapon };
+
+// What TestHitboxOverlap found. The landing is decided before the horizontal test, so a body test
+// can report one for boxes that do not touch; every caller reads it only after a touch.
+struct Overlap {
+    bool touching = false;
+    bool landing = false;     // LandingFlag: the upper sprite lands on the lower one (Reach::Body)
+    u8 landing_depth = 0;     // LandingDepth: how far (px) it reaches into it, when landing
+    explicit constexpr operator bool() const { return touching; }
+};
+
 // TestHitboxOverlap: do the sprites in render slots `slot_a` and `slot_b` touch (their frames
-// select FrameWidths / FrameHeights / FrameHotX)? Side results: scratch.landing_flag = 0 on
-// entry; for a body contact (FollowerOverlapMode 0) where the upper sprite lands on the lower,
-// scratch.landing_flag / landing_depth are set. Weapons (FollowerOverlapMode 1) use full widths.
-bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b);
+// select FrameWidths / FrameHeights / FrameHotX)? The trace observes the last test's landing in
+// scratch.landing_flag / landing_depth.
+Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reach = Reach::Body);
 
 // SpawnDebrisElement: a score popup of sprite `frame` in the first free popup slot (75..90) at the
 // position of render slot `source_slot`, life 44 frames; frames 4Ah..5Ah add their
-// BonusPointTable value to the score (also when the pool is full). scratch.last_popup_slot = the
-// popup (unchanged when the pool is full). A popup over a pickup on screen collects that pickup.
-void spawn_score_popup(Sim& g, u16 frame, unsigned source_slot);
+// BonusPointTable value to the score (also when the pool is full). Returns the popup's index in
+// the popup pool, or nothing when the pool is full. A popup over a pickup on screen collects that
+// pickup. The original also leaves the index in LastDebrisSlot, which a full pool does not change
+// (the widescreen simulation sets it to "none"): scratch.last_popup_slot, read by kill_creature's
+// quirk and the trace.
+std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slot);
 
-// SpawnEffectBurst: `count` particles (0 = every free particle slot) at scratch.effect_origin_x/y
-// with scratch.effect_frame, speeds fanning out from (`vel_x`, `vel_y`) (1/16 pixel per frame):
-// the horizontal one flips per particle, both drop by 16 after every second one. Returns the
-// vertical speed the next particle would have had.
-i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count);
+// Where a burst starts and the frame word its particles show (the original passes them in
+// EffectOriginX/Y and EffectFrame, which the trace observes: scratch.effect_origin_x/y and
+// scratch.effect_frame keep the last burst's).
+struct Burst {
+    i16 x = 0;
+    i16 y = 0;
+    u16 frame = 0;
+};
 
-// SpawnFourDebrisParticles: four random pickups fly out of the burst origin (a creature hit by
-// the bomb, a boss hit), fanning out from (32, -160).
-void spawn_four_pickups(Sim& g);
+// SpawnEffectBurst: `count` particles (0 = every free particle slot) of `burst`, speeds fanning
+// out from (`vel_x`, `vel_y`) (1/16 pixel per frame): the horizontal one flips per particle, both
+// drop by 16 after every second one, and from the 14th particle on the horizontal one restarts
+// from 0. Returns how many particles it placed.
+unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u16 count);
+
+// A fan of four single particles from (x, y), at the speeds (32, -160), (-32, -160), (16, -176),
+// (-16, -176). SpawnFourDebrisParticles throws four random pickups (a creature hit by the bomb, a
+// boss's defeat: each pickup drawn just before its particle); the minotaur's sparkles are the same
+// fan of one frame word.
+void spawn_four_pickups(Sim& g, i16 x, i16 y);
+void spawn_four_particles(Sim& g, i16 x, i16 y, u16 frame);
 
 // ComputePasswordCode: the level code of `value` (a level number, + 0Ah in expert mode), from
 // cfg.password_seed (BiosSeed) and cfg.cpu_class.

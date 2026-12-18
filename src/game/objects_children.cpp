@@ -499,7 +499,7 @@ void update_patroller(Sim& g, unsigned c) {
 // the player for 30 countdown steps (one every 4th frame, about 120 frames), stops, and goes away
 // at its next script event. On level 5, while the screen shakes, the countdown is held at 1, so a
 // charge ends at its next step. Original: UpdateChargerChild.
-void update_charger(Sim& g, unsigned c) {
+void update_charger(Sim& g, unsigned c, u8 script_events) {
     constexpr u8 kChargeCountdown = 30;
     constexpr u16 kMovingSpeed = 0x10;   // slower than 1 px per frame: not charging yet
     enum : u8 { kSettling = 0, kLanded = 1, kWindingUp = 2, kStopped = 3 };
@@ -525,7 +525,7 @@ void update_charger(Sim& g, unsigned c) {
         return;
     case kWindingUp:
         if (pixel_distance(creature.vel_x, 0) < kMovingSpeed) {
-            if (g.st.scratch.script_frame_flags == 0) return;   // waits for the charge event
+            if (script_events == 0) return;   // waits for the charge event
             spawner.flags = assets::kEntFall | assets::kEntKeep | assets::kEntBusy | assets::kEntTerrain;
             // The charge speed is an unsigned byte in 1/16 px per frame.
             const i16 speed = std::get<assets::KindCharger>(spawner.params).speed;
@@ -541,7 +541,7 @@ void update_charger(Sim& g, unsigned c) {
         script_step_forward(g, c);
         return;
     case kStopped:
-        if (g.st.scratch.script_frame_flags != 0) retire_creature(g, c);
+        if (script_events != 0) retire_creature(g, c);
         return;
     case kChildDying:
         update_dying_creature(g, c);
@@ -554,7 +554,7 @@ void update_charger(Sim& g, unsigned c) {
 // Kind 11, the ambusher (the flying squirrel, 167h): hidden and untouchable until its script's
 // event, then it leaps out toward the player and falls, through the floor, until culled. Original:
 // UpdateLeapChild.
-void update_ambusher(Sim& g, unsigned c) {
+void update_ambusher(Sim& g, unsigned c, u8 script_events) {
     constexpr i16 kGravity = 8;   // half a pixel per frame more each frame
     enum : u8 { kHidden = 0, kLeaping = 1 };
     cull_far_creature(g, c);
@@ -563,7 +563,7 @@ void update_ambusher(Sim& g, unsigned c) {
     const auto& p = std::get<assets::KindAmbush>(spawner.params);
     switch (creature.state) {
     case kHidden:
-        if (g.st.scratch.script_frame_flags == 0) return;
+        if (script_events == 0) return;
         creature.state = kLeaping;
         clear_flags(spawner.flags, assets::kEntNoHit);
         creature.vel_x = directed(speed_from_px(p.speed_x), !(player_x(g) > creature.x));
@@ -617,7 +617,7 @@ void update_roller(Sim& g, unsigned c) {
 }  // namespace
 
 // The behaviour of a creature's kind (ChildHandlerTable).
-void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c) {
+void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c, u8 script_events) {
     using tables::ChildHandler;
     switch (handler) {
     case ChildHandler::UpdateGroundChild: update_dropper(g, c); return;
@@ -630,8 +630,8 @@ void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c) {
     case ChildHandler::UpdateLeaperChild: update_diver(g, c); return;
     case ChildHandler::UpdateHopChild: update_hopper(g, c); return;
     case ChildHandler::UpdatePatrolChild: update_patroller(g, c); return;
-    case ChildHandler::UpdateChargerChild: update_charger(g, c); return;
-    case ChildHandler::UpdateLeapChild: update_ambusher(g, c); return;
+    case ChildHandler::UpdateChargerChild: update_charger(g, c, script_events); return;
+    case ChildHandler::UpdateLeapChild: update_ambusher(g, c, script_events); return;
     case ChildHandler::UpdateLaunchedChild: update_roller(g, c); return;
     }
     unreachable_quirk("objects: unknown child handler");

@@ -240,27 +240,27 @@ for lab, f, t in [('BossMinX', 'boss_min_x', 'i16'), ('BossMaxX', 'boss_max_x', 
                   ('BossState', 'boss_state', 'u8'), ('BossX', 'boss_x', 'i16'), ('BossY', 'boss_y', 'i16')]:
     st(lab, S + 'live.boss.' + f, t, 'F (template)')
 st('LevelTemplate', S + 'level.block_template', 'assets::LevelBlock', 'copy of 815Eh..9202h')
-st('CellChangeMarks', S + 'scratch.cell_change_marks / ' + S + 'respawn.cell_live', 'u8[80]',
-   'two uses, two fields (Aliasing)')
+st('CellChangeMarks', S + 'respawn.cell_live', 'u8[80]',
+   'two uses: the respawn snapshot here, the flood-fill marks a local of open_connected_secrets (Aliasing)')
 ns('WanderDistSqLow', 'UpdateWanderingChild local (written before read)')
 ns('WanderDistSqHigh', 'UpdateWanderingChild local')
-st('FollowerOverlapMode', S + 'scratch.follower_overlap_mode', 'u8', '')
+ns('FollowerOverlapMode', 'the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0)')
 for lab, f, t in [('Level5HitRecoil', 'level5_hit_recoil', 'u8'), ('Level5HitsLeft', 'level5_hits_left', 'u8'),
                   ('Level5Phase', 'level5_phase', 'u16'), ('Level5PartCFrame', 'level5_foliage_frame', 'u8'),
                   ('Level5PartBPose', 'level5_branch_b_pose', 'u8'), ('Level5PartAPose', 'level5_branch_a_pose', 'u8'),
                   ('Level5StepTimer', 'level5_step_timer', 'u8'), ('Level5StepsLeft', 'level5_steps_left', 'u8')]:
     st(lab, S + 'level5.' + f, t, 'L5')
-st('LastSpawnedChild', S + 'scratch.last_spawned_child', 'u8', 'child index; see Pointer-valued fields')
-st('LandingFlag', S + 'scratch.landing_flag', 'u8', '')
-st('LandingDepth', S + 'scratch.landing_depth', 'u8', '')
+st('LastSpawnedChild', S + 'scratch.last_spawned_child', 'u8', 'child index; see Pointer-valued fields; trace only (the spawners return the creature)')
+st('LandingFlag', S + 'scratch.landing_flag', 'u8', 'trace only (test_hitbox_overlap returns Overlap)')
+st('LandingDepth', S + 'scratch.landing_depth', 'u8', 'trace only (test_hitbox_overlap returns Overlap)')
 st('BiosSeed', 'cfg.password_seed', 'u16', 'GameConfig, reference 0020h (unresolved.md M1)')
 ns('BiosSeedReady', 'cache flag of the BIOS hash; the seed is the GameConfig constant')
-st('EffectOriginX', S + 'scratch.effect_origin_x', 'i16', '')
-st('EffectOriginY', S + 'scratch.effect_origin_y', 'i16', '')
-st('EffectFrame', S + 'scratch.effect_frame', 'u16', '')
+st('EffectOriginX', S + 'scratch.effect_origin_x', 'i16', 'trace only (spawn_effect_burst takes a Burst)')
+st('EffectOriginY', S + 'scratch.effect_origin_y', 'i16', 'trace only (spawn_effect_burst takes a Burst)')
+st('EffectFrame', S + 'scratch.effect_frame', 'u16', 'trace only (Burst; the taken pickup\'s word)')
 st('LastEffectTick', S + 'session.last_effect_tick', 'u16', 'never reset')
 st('LastDebrisSlot', S + 'scratch.last_popup_slot', 'u8', 'popup index; see Pointer-valued fields')
-st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*')
+st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*; trace only (run_child_handler takes the events)')
 st('PlayerBoxSpawnIndex', S + 'level.player_box_spawn_index', 'u8', 'entry 0..7 (= byte offset / 2)')
 st('BossStateTimer', S + 'boss.boss_state_timer', 'u16', 'L*')
 st('BossOpByte', S + 'boss.boss_op_byte', 'u8', 'L*')

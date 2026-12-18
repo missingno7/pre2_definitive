@@ -203,7 +203,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
         }
         return;
     }
-    if (test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1) && g.st.scratch.landing_flag != 0) {
+    if (const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1); touch && touch.landing) {
         player.vel_y = g.st.input.input_up != 0 ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
     }
 }
@@ -215,10 +215,7 @@ void check_weapon_hits(Sim& g) {
     const unsigned target = kSlotBossPart0 + 2u * l5.level5_phase;
     auto hits_target = [&](unsigned slot) {
         if (g.st.slots.header(slot).is_free()) return false;
-        g.st.scratch.follower_overlap_mode = 1;
-        const bool hit = test_hitbox_overlap(g, target, slot);
-        g.st.scratch.follower_overlap_mode = 0;
-        return hit;
+        return static_cast<bool>(test_hitbox_overlap(g, target, slot, Reach::Weapon));
     };
     unsigned weapon = kSlotAttack;
     if (!hits_target(weapon)) {
@@ -245,9 +242,7 @@ void check_weapon_hits(Sim& g) {
     if (l5.level5_phase != kDefeatedPhase) return;
 
     // Defeated: the pickups and the lighter, left of the foliage.
-    g.st.scratch.effect_origin_x = wrap16(g.st.slots.header(kSlotFoliage).x - 200);
-    g.st.scratch.effect_origin_y = g.st.slots.header(kSlotFoliage).y;
-    boss_detail::spawn_defeat_pickups(g);
+    boss_detail::spawn_defeat_pickups(g, wrap16(g.st.slots.header(kSlotFoliage).x - 200), g.st.slots.header(kSlotFoliage).y);
     for (unsigned n = 0; n < kL5MirrorSlots; ++n) set_slot_frame(g, kSlotL5Mirror0 + n, kSlotFree);
     for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
 }

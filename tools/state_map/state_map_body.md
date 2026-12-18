@@ -126,7 +126,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `PoolSlot::link` (+9) | `SourceRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `SourceRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
-| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh; read only after a spawn wrote it); written before SpawnChildOnPlayerBox's ground search, which may still fail |
+| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
 | `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
@@ -173,8 +173,8 @@ expression and the effective behaviour:
   `respawn.source_frames`; the tally is untouched by the snapshot and cleared by the same
   ResetItemTally, so the effective result is identical.
 - **Secret-cell snapshot over CellChangeMarks.** Stored as `respawn.cell_live` (1 = cell word !=
-  FFFFh); the flood-fill marks of TriggerCellChangeGroup are `scratch.cell_change_marks`
-  (cleared before every use, so no coupling).
+  FFFFh); the flood-fill marks of TriggerCellChangeGroup are a local of
+  `open_connected_secrets` (cleared before every use, so no coupling).
 - **Input log.** One log for the run (`input_log`): KEYB.SQZ seeds it, the live-game exit fills
   it with 55AAh words (`fill_input_log_marker`, including the two demo bytes, rewritten by the
   caller), recording overwrites it from the head (also the late-year credits wait). Entry 1022 is

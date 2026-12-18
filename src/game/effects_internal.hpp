@@ -31,9 +31,9 @@ inline constexpr u16 kCreatureHurts = 9;   // a creature hurts the player
 }  // namespace sfx
 
 // Sprite frames (frame numbers, without the frame word's flag bits).
-// Bones: what a killed creature or the player's lost energy bursts into. Frames 46h..49h spin
-// while they slide; touched, each one is small food (types 11h..14h): a piece of energy back.
-inline constexpr u16 kBonesFrame = 0x46;
+// Bones (kBonesFrame, effects.hpp): what a killed creature or the player's lost energy bursts
+// into. Frames 46h..49h spin while they slide; touched, each one is small food (types 11h..14h):
+// a piece of energy back.
 inline constexpr u16 kBonesLastFrame = 0x49;
 inline constexpr u16 kFirstPickupFrame = 0x80;    // pickup sprites 80h.. (the random ones: 80h..DEh)
 inline constexpr u16 kRandomPickupFrames = 0x5F;

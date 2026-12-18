@@ -164,7 +164,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     if (carry_y >= 0) p.y += carry_y;
     const u16 saved_frame = p.frame;
     p.frame = kLandingTestFrame;
-    const bool touches = test_hitbox_overlap(g, kSlotPlayer, slot);
+    const bool touches = static_cast<bool>(test_hitbox_overlap(g, kSlotPlayer, slot));
     p.frame = saved_frame;
     p.y = saved_y;
     if (!touches) return false;

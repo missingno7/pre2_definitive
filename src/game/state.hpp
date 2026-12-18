@@ -255,22 +255,27 @@ struct Level9State {
     u16 level9_boss_energy = 0;       // byte decrement on the low byte
 };
 
-// ---- T: simulation scratch (written before read within a tick, except where noted) ----------
+// ---- T: the original's parameter and result words -------------------------------------------
+//
+// The original passes these between routines in its data segment. The game passes them as
+// parameters and return values; the words are kept here, written where the original writes them,
+// only because the trace observes them. Nothing in the game reads them, except LastDebrisSlot:
+// with a full popup pool the original reads a stale one (kill_creature's quirk).
+// (FollowerOverlapMode is not kept: it is the Reach argument of test_hitbox_overlap, and the
+// original sets it back to 0 before every observation.)
 
 struct Scratch {
-    u8 follower_overlap_mode = 0;     // FollowerOverlapMode
-    u8 landing_flag = 0;              // LandingFlag / LandingDepth (TestHitboxOverlap results)
+    u8 landing_flag = 0;              // LandingFlag / LandingDepth: the last hitbox test's Overlap
     u8 landing_depth = 0;
-    u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: child slot 0..11 (written before the ground search)
-    i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame (burst parameters)
+    u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: the last creature placed (written before the charger's ground search)
+    i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame: the last Burst
     i16 effect_origin_y = 0;
     u16 effect_frame = 0;
     u8 last_popup_slot = kLastPopupUnset;  // LastDebrisSlot: popup 0..15; stale when the pool is full
-    u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): bits 13..15 of the last script frame
-    std::array<u8, assets::kCellChangeCount> cell_change_marks{};  // CellChangeMarks: flood-fill marks
+    u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): the events of the last creature script step
 
     static constexpr u8 kLastPopupUnset = 0xFF;  // image 0x0000: no popup allocated yet (STATE_MAP)
-    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet (read only after a spawn)
+    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet
 };
 
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------

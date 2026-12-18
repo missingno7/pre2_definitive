@@ -41,21 +41,9 @@ constexpr u16 kSparkleFrame = 0x2137;  // drawn bit already set
 // module records it into the scene.
 void draw_panel(Sim& g, u8 glyph) { record_level9_panel(g, glyph); }
 
-// The four sparkles at the hit window's corner (Original: EmitLevel9Sparkles): a fan of single
-// particles, like the pickup fans of the other bosses.
-void emit_sparkles(Sim& g) {
-    struct Velocity {
-        i16 x, y;
-    };
-    constexpr Velocity kFan[] = {{32, -160}, {-32, -160}, {16, -176}, {-16, -176}};
-    Scratch& sc = g.st.scratch;
-    sc.effect_origin_x = kWindowLeft;
-    sc.effect_origin_y = kWindowTop;
-    for (const Velocity& v : kFan) {
-        sc.effect_frame = kSparkleFrame;
-        spawn_effect_burst(g, v.x, v.y, 1);
-    }
-}
+// The four sparkles at the hit window's corner (Original: EmitLevel9Sparkles, its own table of
+// the four speeds): the fan of the other bosses' pickups, of sparkles.
+void emit_sparkles(Sim& g) { spawn_four_particles(g, kWindowLeft, kWindowTop, kSparkleFrame); }
 
 u8 script_byte(u16 index) {
     if (index >= tables::kLevel9Scripts.size()) unreachable_quirk("Level9ScriptPtr outside Level9Scripts");

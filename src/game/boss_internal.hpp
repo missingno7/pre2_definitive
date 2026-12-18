@@ -48,10 +48,10 @@ void set_gauge_sprites(Sim& g, unsigned count);
 // strike arm are remembered for the hit tests.
 void place_boss_parts(Sim& g, u8 op);
 
-// A boss's defeat (the gorilla's and the tree's): four fans of random pickups around the effect
-// origin O, at O, O + (32, 32), O + (-32, 32) and O + (-64, -32), then the lighter that opens the
-// level's exit, at the last of those points.
-void spawn_defeat_pickups(Sim& g);
+// A boss's defeat (the gorilla's and the tree's): four fans of random pickups around the point
+// O = (origin_x, origin_y), at O, O + (32, 32), O + (-32, 32) and O + (-64, -32), then the lighter
+// that opens the level's exit, at the last of those points.
+void spawn_defeat_pickups(Sim& g, i16 origin_x, i16 origin_y);
 
 }  // namespace boss_detail
 }  // namespace pre2

@@ -77,10 +77,7 @@ void award_extra_lives(Sim& g) {
 void apply_collection_rewards(Sim& g) {
     GameState& s = g.st;
     if (s.game.bonus_letter_mask == kAllBonusLetters) {
-        s.scratch.effect_origin_x = s.slots.player.x;
-        s.scratch.effect_origin_y = s.slots.player.y - kFridgeDropHeight;
-        s.scratch.effect_frame = kFridgeFrame;
-        (void)spawn_effect_burst(g, 0, 0, 1);
+        spawn_effect_burst(g, Burst{s.slots.player.x, wrap16(s.slots.player.y - kFridgeDropHeight), kFridgeFrame}, 0, 0, 1);
         s.game.bonus_letter_mask = 0;
         s.per_life.bonus_complete_flag = 1;
         s.per_life.bonus_flash_timer = kBonusFlashFrames;

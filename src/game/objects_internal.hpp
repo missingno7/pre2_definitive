@@ -8,6 +8,8 @@
 // reconstruction calls them entity and child.
 #pragma once
 
+#include <optional>
+
 #include "assets/level_records.hpp"
 #include "core/int.hpp"
 #include "game/pools.hpp"
@@ -19,10 +21,6 @@
 namespace pre2 {
 
 namespace objects_detail {
-
-// alloc_child_record's "no creature": one past the last creature record the widescreen
-// simulation can grow to (the original answers with the address of the slot after its 12).
-inline constexpr unsigned kNoChild = kWideChildMax;
 
 // Creature c (pools.hpp child_at; c/pools.c PRE2_POOL_CHILD).
 inline ChildSlot& child_slot(Sim& g, unsigned c) { return child_at(g.st, c); }
@@ -97,7 +95,7 @@ u16 child_script_word(int index);
 int child_slope_offset(Sim& g, unsigned c, u8 tile);
 void script_step_back(Sim& g, unsigned c);
 void script_step_forward(Sim& g, unsigned c);
-bool alloc_child_record(Sim& g, unsigned& child);
+std::optional<unsigned> alloc_child_record(Sim& g);
 RopeDot* alloc_rope_dot(Sim& g);
 bool is_in_camera_window(Sim& g, i16 x, i16 y);
 bool tick_entity_period(assets::Entity& spawner);
@@ -112,10 +110,11 @@ void face_player(Sim& g, unsigned c);
 
 // ---- terrain response and creature behaviour (objects_children.cpp) ------------------------------
 void update_object_terrain(Sim& g, unsigned c);
-void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c);
+// `script_events`: the events of the frame its script just played (kinds 10 and 11 wait for one).
+void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c, u8 script_events);
 
-// ---- spawners (objects_spawn.cpp); true when a creature was placed --------------------------------
-bool run_entity_handler(Sim& g, tables::EntityHandler handler, EntityRef e);
+// ---- spawners (objects_spawn.cpp); the creature placed, if any -----------------------------------
+std::optional<unsigned> run_entity_handler(Sim& g, tables::EntityHandler handler, EntityRef e);
 
 }  // namespace objects_detail
 }  // namespace pre2

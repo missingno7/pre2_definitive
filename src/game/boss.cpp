@@ -66,21 +66,20 @@ void set_gauge_sprites(Sim& g, unsigned count) {
     }
 }
 
-void spawn_defeat_pickups(Sim& g) {
+void spawn_defeat_pickups(Sim& g, i16 origin_x, i16 origin_y) {
     struct Offset {
         int x, y;
     };
     constexpr Offset kFans[] = {{0, 0}, {32, 32}, {-32, 32}, {-64, -32}};
-    Scratch& sc = g.st.scratch;
-    const i16 origin_x = sc.effect_origin_x;
-    const i16 origin_y = sc.effect_origin_y;
+    i16 x = origin_x;
+    i16 y = origin_y;
     for (const Offset& o : kFans) {
-        sc.effect_origin_x = wrap16(origin_x + o.x);
-        sc.effect_origin_y = wrap16(origin_y + o.y);
-        spawn_four_pickups(g);
+        x = wrap16(origin_x + o.x);
+        y = wrap16(origin_y + o.y);
+        spawn_four_pickups(g, x, y);
     }
-    sc.effect_frame = kLighterFrame;
-    spawn_effect_burst(g, 0, 0, 1);
+    // The lighter falls where the last fan started.
+    spawn_effect_burst(g, Burst{x, y, kLighterFrame}, 0, 0, 1);
 }
 
 }  // namespace boss_detail
@@ -181,8 +180,8 @@ void check_player_contact(Sim& g) {
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_arm_slot));
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_arm_slot));
     const unsigned head = boss_part_slot(g.st.boss.boss_head_slot);
-    if (!test_hitbox_overlap(g, kSlotPlayer, head)) return;
-    if (g.st.scratch.landing_flag == 0) return;
+    const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, head);
+    if (!touch || !touch.landing) return;
     i16 bounce = kBounceVelY;
     if (g.st.input.input_up != 0) {
         bounce = kHighBounceVelY;
@@ -192,7 +191,8 @@ void check_player_contact(Sim& g) {
 }
 
 // Whether the live weapon in `slot` hits the head (Original: CheckHazardHitsBoss). A weapon
-// that strikes the raised guard is destroyed and hits nothing.
+// that strikes the raised guard is destroyed and hits nothing. Unlike the creatures' and the
+// tree's, these tests measure the weapon with a body's reach (half the width).
 bool weapon_hits_gorilla(Sim& g, unsigned slot) {
     if (g.st.slots.header(slot).is_free()) return false;
     const unsigned guard = boss_part_slot(g.st.boss.boss_guard_arm_slot);
@@ -203,7 +203,7 @@ bool weapon_hits_gorilla(Sim& g, unsigned slot) {
             return false;
         }
     }
-    return test_hitbox_overlap(g, slot, boss_part_slot(g.st.boss.boss_head_slot));
+    return static_cast<bool>(test_hitbox_overlap(g, slot, boss_part_slot(g.st.boss.boss_head_slot)));
 }
 
 // The weapon in `slot` struck the head (Original: BossHit). The gorilla loses the attack
@@ -433,9 +433,7 @@ bool run_gorilla_state(Sim& g) {
         // always holds the strike arm.
         boss.boss_state = assets::kBossInactive;
         for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
-        g.st.scratch.effect_origin_x = g.st.slots.boss_parts[0].x;
-        g.st.scratch.effect_origin_y = g.st.slots.boss_parts[0].y;
-        boss_detail::spawn_defeat_pickups(g);
+        boss_detail::spawn_defeat_pickups(g, g.st.slots.boss_parts[0].x, g.st.slots.boss_parts[0].y);
         return false;
 
     case kRetreating:

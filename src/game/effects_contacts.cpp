@@ -35,12 +35,13 @@ inline constexpr i16 kGentleLandingSpeed = 32; // a flying player falling at mos
 inline constexpr i16 kHurtRecoilSpeed = -128;
 inline constexpr i16 kStompedFlightSpeed = -200;   // a stomped creature flies up and away
 
-// The player rebounds off a creature: the end of the contact pass.
-void rebound(Sim& g, i16 speed_y) {
+// The player rebounds off a creature he landed `depth` pixels deep into: the end of the contact
+// pass.
+void rebound(Sim& g, i16 speed_y, u8 depth) {
     GameState& s = g.st;
     s.slots.player.vel_y = speed_y;
     s.per_life.fall_counter = 0;
-    s.slots.player.y -= s.scratch.landing_depth;
+    s.slots.player.y -= depth;
 }
 
 // The player is hurt by creature c: recoil, and the glider or one heart is lost; below no
@@ -62,10 +63,10 @@ void hurt_by_creature(Sim& g, unsigned c) {
     if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
 }
 
-// The player touches creature c (alive, drawn, can be hit). Returns true when the pass ends (a
-// bounce, a stomp or a hurt), false to go on with the next creature (the utensils' power: the
-// touch kills the creature).
-bool creature_contact(Sim& g, unsigned c) {
+// The player touches creature c (alive, drawn, can be hit; `touch` is the hitbox test's result).
+// Returns true when the pass ends (a bounce, a stomp or a hurt), false to go on with the next
+// creature (the utensils' power: the touch kills the creature).
+bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     GameState& s = g.st;
     ChildSlot& creature = child_at(s, c);
     PlayerSlot& player = s.slots.player;
@@ -74,7 +75,7 @@ bool creature_contact(Sim& g, unsigned c) {
         return false;
     }
     // Not landing on it, or moving up: hurt.
-    if (s.scratch.landing_flag == 0 || player.vel_y < 0) {
+    if (!touch.landing || player.vel_y < 0) {
         hurt_by_creature(g, c);
         return true;
     }
@@ -87,13 +88,13 @@ bool creature_contact(Sim& g, unsigned c) {
             const unsigned counted = bounces + 1u;
             if (counted % 2 == 0) spawn_score_popup(g, tables::kStompPopupFrames[counted / 2], kSlotPlayer);
         }
-        rebound(g, s.input.input_up != 0 ? kHighBounceSpeed : kBounceSpeed);
+        rebound(g, s.input.input_up != 0 ? kHighBounceSpeed : kBounceSpeed, touch.landing_depth);
         return true;
     }
     // Flying (the glider in the air): a gentle landing only rebounds, a fast one stomps.
     const i16 fall_speed = player.vel_y;
     if (fall_speed <= kGentleLandingSpeed) {
-        rebound(g, kStompReboundSpeed);
+        rebound(g, kStompReboundSpeed, touch.landing_depth);
         return true;
     }
     const u8 stomps = creature.hit_counter & 3;
@@ -101,7 +102,7 @@ bool creature_contact(Sim& g, unsigned c) {
     creature.request_flash();
     if (stomps != kStompsToKill) {
         ++creature.hit_counter;
-        rebound(g, kStompReboundSpeed);
+        rebound(g, kStompReboundSpeed, touch.landing_depth);
         return true;
     }
     // The third stomp: the creature flies up and away from the player, three times as fast
@@ -168,11 +169,13 @@ inline constexpr u8 kAnimRestart = 0xFF;    // CurrentAnimId matching no state: 
 inline constexpr u8 kPiecesPerHeart = 6;
 inline constexpr u8 kAllBonusLetters = 5;
 
-// The player has taken the record in render slot `slot`; it acts by its type.
+// The player has taken the record in render slot `slot` (its frame word was `taken_frame`); it
+// acts by its type.
 struct PickupContact {
     Sim& g;
     PoolSlot& p;
     unsigned slot;
+    u16 taken_frame;
 
     void sound(u16 id) { start_sound_effect(g, id, slot_sound_source(p, slot)); }
 
@@ -290,7 +293,7 @@ struct PickupContact {
             s.per_life.shake_magnitude = kShakeSmall;
         }
         p.vel_x = speed_x;
-        p.frame = s.scratch.effect_frame;
+        p.frame = taken_frame;
         return Pass::Next;
     }
 
@@ -386,11 +389,9 @@ struct PickupContact {
             // Every target creature vanishes into four random pickups.
             sound(sfx::kBomb);
             each_target_creature([&](unsigned c, ChildSlot& creature) {
-                s.scratch.effect_origin_x = creature.x;
-                s.scratch.effect_origin_y = creature.y;
                 creature.state = kChildDying;
                 free_render_slot(g, child_render_slot(c));
-                spawn_four_pickups(g);
+                spawn_four_pickups(g, creature.x, creature.y);
             });
             retire_pickup();
             return popup_and_next(kYeahPopupFrame);
@@ -427,10 +428,12 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     if (!test_hitbox_overlap(g, slot, kSlotPlayer)) return Pass::Next;
     const u16 frame_number = p.frame_number();
     if (frame_number == kWallPieceFrame || is_rubble_frame(frame_number)) return Pass::Next;
-    // The record is taken; EffectFrame keeps its frame word (a bouncing big bonus puts it back).
-    g.st.scratch.effect_frame = p.frame;
+    // The record is taken (a bouncing big bonus puts its frame word back). The original keeps the
+    // word in EffectFrame, observed by the trace.
+    const u16 taken_frame = p.frame;
+    g.st.scratch.effect_frame = taken_frame;
     p.frame = kSlotFree;
-    const Pass r = PickupContact{g, p, slot}.act(frame_number);
+    const Pass r = PickupContact{g, p, slot, taken_frame}.act(frame_number);
     // Identity (scene.hpp (b)): the record is gone unless the handler restored it.
     if (p.is_free()) bump_slot_generation(g, slot);
     return r;
@@ -450,8 +453,9 @@ void process_player_contacts(Sim& g) {
             if (!creature.drawn()) continue;
             if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
             if (creature.state == kChildDying) continue;
-            if (!test_hitbox_overlap(g, kSlotPlayer, child_render_slot(c))) continue;
-            if (creature_contact(g, c)) return;
+            const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, child_render_slot(c));
+            if (!touch) continue;
+            if (creature_contact(g, c, touch)) return;
         }
     }
     // The 32 particles, then the 20 draw-list records. The widescreen simulation (c/effects.c,

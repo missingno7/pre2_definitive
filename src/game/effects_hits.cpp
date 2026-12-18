@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 
 #include "core/trap.hpp"
 #include "game/effects_internal.hpp"
@@ -65,17 +66,25 @@ constexpr bool all_nonzero(const auto& table) {
 }
 static_assert(all_nonzero(tables::kKillPopupCounts), "kill_creature: a popup count of 0 would wrap");
 
+// The popup LastDebrisSlot still names after a spawn found the pool full: the last one spawned
+// (classic; it may have been freed since), or none (never set, or the widescreen simulation).
+std::optional<unsigned> stale_popup(const GameState& s) {
+    if (s.scratch.last_popup_slot == Scratch::kLastPopupUnset) return std::nullopt;
+    return s.scratch.last_popup_slot;
+}
+
 }  // namespace
 
 // TestHitboxOverlap. Each sprite's box is its frame's width and height, standing on its Y (the
 // feet) around its hot spot. Coordinates are 16-bit words compared as signed.
-bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b) {
+Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reach_mode) {
     GameState& s = g.st;
-    s.scratch.landing_flag = 0;
+    Overlap result;
+    s.scratch.landing_flag = 0;   // LandingFlag / LandingDepth: observed by the trace
     const SlotHeader& a = s.slots.header(slot_a);
     const SlotHeader& b = s.slots.header(slot_b);
-    if (distance(a.x, b.x) >= kHitboxReachX) return false;
-    if (distance(a.y, b.y) >= kHitboxReachY) return false;
+    if (distance(a.x, b.x) >= kHitboxReachX) return result;
+    if (distance(a.y, b.y) >= kHitboxReachY) return result;
 
     // Vertically: the sprite with the lower feet (greater Y; `a` on a tie) must reach above the
     // other one's feet.
@@ -85,20 +94,22 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b) {
     const SlotHeader& high = a_is_low ? b : a;
     const HitMetrics low_box = frame_hit_metrics(g, low.frame);
     const i16 low_top = wrap16(low.y - low_box.height);
-    if (low_top >= high.y) return false;
+    if (low_top >= high.y) return result;
 
     // A body contact (not a weapon) also tells whether the upper sprite lands on the lower one:
     // when the player falls fast, or when the upper sprite reaches at most half the lower one's
     // height into it and the player is not the lower one.
-    if (s.scratch.follower_overlap_mode == 0) {
+    if (reach_mode == Reach::Body) {
         const u16 depth = as_unsigned(wrap16(high.y - low_top));   // compared unsigned
         const bool falling_fast = s.slots.player.vel_y >= kLandingFallSpeed;
         const bool shallow = depth <= low_box.height / 2 && low_slot != kSlotPlayer;
         if (falling_fast || shallow) {
-            s.scratch.landing_flag = 1;
             // LandingDepth is a word in the original; the depth is at most the frame height.
             if (depth > 0xFF) unreachable_quirk("effects: landing depth above FFh (coordinates near 0x8000)");
-            s.scratch.landing_depth = static_cast<u8>(depth);
+            result.landing = true;
+            result.landing_depth = static_cast<u8>(depth);
+            s.scratch.landing_flag = 1;
+            s.scratch.landing_depth = result.landing_depth;
         }
     }
 
@@ -111,9 +122,10 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b) {
     const i16 left = low_is_left ? low_left : high_left;
     const i16 right = low_is_left ? high_left : low_left;
     i16 reach = low_is_left ? low_box.width : high_box.width;
-    if (s.scratch.follower_overlap_mode == 0) reach >>= 1;
+    if (reach_mode == Reach::Body) reach >>= 1;
     const i16 left_end = left + reach;
-    return left_end > right;
+    result.touching = left_end > right;
+    return result;
 }
 
 namespace effects_detail {
@@ -134,14 +146,14 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     const i16 home_x = creature.x;
     const i16 home_y = creature.y;
     for (u16 remaining = tables::kKillPopupCounts[tier]; remaining != 0; --remaining) {
-        spawn_score_popup(g, popup_frame, child_render_slot(c));
-        const u8 last = s.scratch.last_popup_slot;
-        // quirk: with the pool full this is the previous popup (entities.md 9). Unset and full
+        const std::optional<unsigned> popup = spawn_score_popup(g, popup_frame, child_render_slot(c));
+        // quirk: with the pool full the original shortens the popup LastDebrisSlot still names,
+        // the one spawned last, of this kill or an earlier one (entities.md 9). Unset and full
         // would write an unused word of the original's data: no effect (STATE_MAP open question 7,
-        // unreachable).
-        // The widescreen simulation's exhausted popup pool leaves it unset (c/effects.c
-        // DestroyObjectWithDebris: no stale reference).
-        if (last != Scratch::kLastPopupUnset) popup_at(s, last).life -= 4 * remaining;
+        // unreachable). The widescreen simulation's exhausted popup pool leaves it unset
+        // (c/effects.c DestroyObjectWithDebris: no stale reference).
+        const std::optional<unsigned> shortened = popup ? popup : stale_popup(s);
+        if (shortened) popup_at(s, *shortened).life -= 4 * remaining;
         creature.y += 7;
         creature.x += 9;
     }
@@ -150,10 +162,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     creature.state = kChildDying;
 
     if (!(spawner.flags & assets::kEntFall)) {
-        s.scratch.effect_origin_x = creature.x;
-        s.scratch.effect_origin_y = creature.y;
-        s.scratch.effect_frame = kFrameDrawn | kBonesFrame;
-        spawn_effect_burst(g, 48, -128, 6);
+        spawn_effect_burst(g, Burst{creature.x, creature.y, kBonesBurstFrame}, 48, -128, 6);
         return;
     }
     // The knockback: up at 8 times the attack power (at most 25), sideways at half that, away from
@@ -169,7 +178,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     creature.vel_x = killer_faces_left ? sideways : -sideways;
 }
 
-// ApplyFollowerHitToObjects: the first creature (in pool order) that is alive, can be hit
+// ApplyFollowerHitToObjects (with weapon hitboxes): the first creature (in pool order) that is alive, can be hit
 // (spawner flag 10h clear) and touches the weapon takes the attack power off its hit points; one
 // that survives is pushed back against its motion, one that does not dies. Either way the weapon
 // is spent.
@@ -181,7 +190,7 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
         if (creature.is_free()) continue;
         if (creature.state == kChildDying) continue;
         if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
-        if (!test_hitbox_overlap(g, weapon_slot, child_render_slot(c))) continue;
+        if (!test_hitbox_overlap(g, weapon_slot, child_render_slot(c), Reach::Weapon)) continue;
         creature.request_flash();
         const u8 power = s.game.player_attack_power;
         const u8 hit_points = creature.hit_points;
@@ -203,7 +212,6 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
 // UpdateFollowerSlots.
 void update_follower_slots(Sim& g) {
     GameState& s = g.st;
-    s.scratch.follower_overlap_mode = 1;   // weapon hitboxes: full widths, no landing
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         const unsigned slot = kSlotProjectile0 + n;
         if (s.slots.header(slot).is_free()) continue;
@@ -213,7 +221,6 @@ void update_follower_slots(Sim& g) {
         const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
         if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }
-    s.scratch.follower_overlap_mode = 0;
 }
 
 }  // namespace pre2

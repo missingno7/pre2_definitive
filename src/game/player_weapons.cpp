@@ -1,6 +1,8 @@
 // Player attacks: the attack state, the club sprite, the projectile throw and the projectiles'
 // flight (recon c/player.c UpdatePlayerStateAttack, FindFreeProjectileSlot,
 // UpdatePlayerProjectiles and the kind handlers; player.md 4).
+#include <optional>
+
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
@@ -80,13 +82,13 @@ void show_club(Sim& g, const WeaponRecord& weapon) {
     }
 }
 
-// Original: FindFreeProjectileSlot. The lowest free projectile slot, or kProjectileSlots when
-// all four are in flight.
-unsigned find_free_projectile_slot(const Sim& g) {
+// Original: FindFreeProjectileSlot. The lowest free projectile slot, or nothing when all four
+// are in flight.
+std::optional<unsigned> find_free_projectile_slot(const Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         if (g.st.slots.projectiles[n].is_free()) return n;
     }
-    return kProjectileSlots;
+    return std::nullopt;
 }
 
 // Original: ApplyProjectileHeavy / ApplyProjectileLight. Kind 0 falls ever faster (+32 per
@@ -202,9 +204,8 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
     const bool throws = (weapon.flags & 1) != 0;
     bool throw_failed = false;
     if (throws) {
-        const unsigned n = find_free_projectile_slot(g);
-        if (n < kProjectileSlots) {
-            throw_projectile(g, weapon, n);
+        if (const std::optional<unsigned> n = find_free_projectile_slot(g)) {
+            throw_projectile(g, weapon, *n);
             return;
         }
         throw_failed = true;
