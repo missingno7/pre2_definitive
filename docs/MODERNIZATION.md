@@ -1,0 +1,115 @@
+# Modernization
+
+The engine started as a faithful translation of the reconstructed original program. Its behaviour
+is the game's; its form still carries the original's machine: register-named variables, 8- and
+16-bit wrap-around helpers, data-segment offsets in comments, sentinel values, scratch fields.
+This phase removes that form while the behaviour stays exactly the same. It is the working record
+of that phase: read it before continuing the work, and update it with every batch.
+
+## The rule
+
+Behaviour is kept; implementation is free.
+
+- **Kept, because it is observable:** update order, timing, collision, movement and physics,
+  animation timing, creature decisions, random numbers and the order they are drawn in, integer
+  rounding and overflow where a result depends on it, the camera, transitions, input timing, sound
+  commands and their order, the picture, and every quirk of the original that a player can meet.
+- **Free to change:** names, types, the layout of state, the split of routines into functions,
+  control flow, how an intermediate value is computed when the result is the same, scratch
+  storage, sentinels that only mark "nothing here", and every comment.
+- **Needs evidence before it is dropped:** state that looks unobservable may still steer a later
+  tick. A field or quirk is removed only when the gate below stays equal and its readers are
+  known (dependency, continuation run, or a scenario that reaches it).
+
+Where an exact historical computation matters (an arithmetic shift of a negative speed, a 16-bit
+wrap of a position, a table read past its end), it lives in one small named function with a test,
+not spread through the gameplay code as casts.
+
+## Two references
+
+| Reference | For | Where |
+|---|---|---|
+| The reconstruction (`pre2_recon`), through `pre2-ref-trace` | everything the original does | `build/verification` |
+| The engine as released in 0.1.1 (`v0.1.1`, commit `637be98`) | the modern features the original lacks: widescreen, the modern camera, smooth presentation, enhanced audio, settings | `build/wt-baseline` (a worktree at the tag, built with `-DPRE2_WERROR=ON`) |
+
+## Gate
+
+Every batch passes `tools/modernize/gate.sh BUILD [SAMPLE] [FAMILIES]` before it is committed:
+
+1. the build, warnings as errors;
+2. ctest, all of it except the four-minute fade test (it runs at milestones);
+3. the corpus (`ctest -L behaviour`, 459 recorded cases, no reference needed);
+4. the 34 reference scenarios (`tools/headless/run_all.py`: whole state, tick by tick);
+5. a sample of the 11,279 generated scenarios, or every scenario of the families the batch
+   touches (`verification/behaviour/discover.py`).
+
+At milestones also: the full generated sweep, `run_all.py --pictures`, `--frames` and
+`--soak 3000`, the fade test, the MSVC build, and the mutation sample (`mutate.py`), which shows
+that the corpus still notices faults after a batch.
+
+Expected results are never regenerated from the engine under test. A comparison that fails is a
+finding: it is explained and fixed, never masked. The trace writer (`tools/headless/trace.hpp`,
+`trace_*.cpp`) is the observation layer: it prints native state under the reference's names, so
+when a batch changes how state is stored, the writer changes with it and the comparison stays the
+same. The corpus compares gameplay facts (`tests/behaviour/replay_test.cpp`), not fields.
+
+## Measurements
+
+`tools/modernize/debt_metrics.sh` counts, per directory, in code (comments excluded unless named):
+
+| Column | Counts |
+|---|---|
+| regs | identifiers named after x86 registers (`ax`, `bx`, `dl`, `si`, ... and `ch`) |
+| helpers | calls of the bit-width helpers of `core/int.hpp` (`w16`, `s16`, `sar16`, `lo8`, ...) |
+| narrow | `static_cast` to an 8- or 16-bit type |
+| hex | hexadecimal literals of two digits or more |
+| addrs | original addresses anywhere, comments included (`cs:698C`, `loc_5D83`, `78C6h`) |
+| asmcmt | comments that narrate instructions (`xchg dl, dh`, `sar ax`) |
+| quirks | `unreachable_quirk` traps |
+
+Some counts are not all debt: a hex literal is right for a bit mask or a tile id, `ch` can be a
+channel, and a trap for an unreachable original path may be the honest answer. The counts show
+where to look and how far a batch went; the review decides what is left on purpose.
+
+### Baseline (v0.1.1)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 259 | 0 | 18 | 24 | 106 | 1 | 0 | 1 |
+| assets | 2596 | 51 | 6 | 30 | 166 | 72 | 3 | 0 |
+| game | 12336 | 1506 | 1094 | 496 | 833 | 754 | 29 | 81 |
+| audio | 2392 | 212 | 3 | 40 | 552 | 16 | 1 | 0 |
+| runtime | 4356 | 301 | 48 | 240 | 237 | 123 | 8 | 9 |
+| render | 2674 | 123 | 2 | 77 | 339 | 9 | 5 | 0 |
+| app | 4302 | 51 | 0 | 7 | 1094 | 1 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 2 | 0 |
+| **src** | 32959 | 2253 | 1171 | 925 | 3336 | 976 | 48 | 91 |
+
+Baseline verification (build/mod at 637be98, MinGW GCC, Release): ctest 57 of 57; corpus 459
+cases, 0 differ; `run_all.py` 34 of 34; generated sweep 11,279, 0 not equal, 3 known (the null
+animation walk); 1/20 sample 564, 0 not equal; mutation 214 of 300 noticed (seed 23).
+
+## Inventory
+
+Ordered by what a reader gains, then by risk. Status is kept current.
+
+| # | Finding | Where | Risk | Plan | Status |
+|---|---|---|---|---|---|
+| 1 | Register-named locals, instruction comments, original addresses in code | all of `game`, `runtime`; some `render`, `audio`, `assets` | low (local; the gate covers it) | batch 1: per file group, in parallel | in progress |
+| 2 | Positions and speeds stored as `u16`, so every use is cast back to signed (`s16`, `sar16`) | `records.hpp`, `state.hpp`, all users | medium: unsigned compares and logical shifts must stay where the original made them | batch 2: one record type at a time | open |
+| 3 | Pool allocation answers in mixed conventions (bool inverted, sentinel index, output parameter) | `pools.cpp`, `effects_pools.cpp`, `objects_spawn.cpp` | medium: first-free order and exhaustion are behaviour | batch 3 | open |
+| 4 | Sentinels `0xFFFF`, `0x55AA`, `0xAA` as "nothing" | state defaults, pools | medium: some are read as data by quirks | batch 3, case by case | open |
+| 5 | Reads past the end of a table into the original's neighbouring data (vertical camera step table, `0x78C6`; the null record word `0x5651`) | `camera.cpp`, `state.hpp` `null_record_x` | high: reachable in play | batch 4: a bounded, named compatibility function each | open |
+| 6 | Scan-code key identities, joystick calibration state, VGA-related fields | `core/keys.hpp`, `input.cpp`, `state.hpp` | low to medium | batch 4 | open |
+| 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | open |
+| 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | open |
+
+## Batches
+
+Each entry: what changed, the gate result, what was learned. Newest last.
+
+### Batch 0: baseline and tools (this commit)
+
+`tools/modernize/gate.sh`, `tools/modernize/debt_metrics.sh`, this document. The released engine
+is built at `build/wt-baseline` as the second reference.
