@@ -51,7 +51,7 @@ void update_leaves(Sim& g) {
     for (unsigned n = 0; n < kL5MirrorSlots; ++n) {
         L5Projectile& leaf = g.st.life.l5_projectiles[n];
         const unsigned mirror = kSlotL5Mirror0 + n;
-        if (leaf.frame == kSlotFree) continue;
+        if (leaf.is_free()) continue;
         u16 shown_frame = leaf.frame;
         // quirk: the first test of a new leaf uses the mirror slot's stale position and frame
         // (bosses.md 3.3 step 2).
@@ -134,7 +134,7 @@ u8 next_in_cycle(u8 pose) { return pose >= 2 ? 0 : static_cast<u8>(pose + 1); }
 void drop_leaf(Sim& g) {
     const PlayerSlot& player = g.st.slots.player;
     for (L5Projectile& leaf : g.st.life.l5_projectiles) {
-        if (leaf.frame != kSlotFree) continue;
+        if (!leaf.is_free()) continue;
         leaf.frame = kLeafFrame;
         leaf.y = wrap16(player.y - kLeafDropHeight);
         // One draw sets the side (bit 2), the distance (bits 2..6) and the speed (bits 0..1).
@@ -229,9 +229,9 @@ void check_weapon_hits(Sim& g) {
     }
 
     // The target flashes (in phases 1 and 2 with the slot before it, the other half of its part).
-    set_slot_frame(g, target, static_cast<u16>(g.st.slots.header(target).frame ^ kFrameFlash));
+    set_slot_frame(g, target, flash_flipped(g.st.slots.header(target).frame));
     if (l5.level5_phase != 0)
-        set_slot_frame(g, target - 1, static_cast<u16>(g.st.slots.header(target - 1).frame ^ kFrameFlash));
+        set_slot_frame(g, target - 1, flash_flipped(g.st.slots.header(target - 1).frame));
     set_slot_frame(g, weapon, kSlotFree);
     l5.level5_hit_recoil = kHitRecoilFrames;
     if (l5.level5_phase < kLastPhase) {

@@ -95,7 +95,7 @@ inline void retire_pickup(GameState& s, SourceRef link) {
 // Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).
 inline void free_render_slot(Sim& g, unsigned slot) {
     SlotHeader& h = g.st.slots.header(slot);
-    const bool was_live = h.frame != kSlotFree;
+    const bool was_live = !h.is_free();
     h.frame = kSlotFree;
     if (was_live) bump_slot_generation(g, slot);
 }

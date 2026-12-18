@@ -47,7 +47,7 @@ void step_sprite_animation(Sim& g, unsigned slot) {
         position = static_cast<u16>(position + static_cast<i16>(word) / 2);
         word = tables::kChildScripts[position];
     }
-    u16 frame = static_cast<u16>((word & kFrameNumberMask) + kCreatureFrameBase);
+    u16 frame = static_cast<u16>(frame_number(word) + kCreatureFrameBase);
     if (body.facing & 0x80) frame |= kFrameMirror;
     set_slot_frame(g, slot, frame);
     body.script.index = static_cast<u16>(position + 1);
@@ -120,7 +120,7 @@ Pace step_run_level_intro_scene(Sim& g) {
             SlotHeader& creature = s.slots.header(kCreatureSlot0);
             creature.x += m.run_frames % 4 == 0 ? 4 : 5;   // falls behind a little
             // Until the hero is no longer drawn: off the right edge.
-            if (hero.frame & kFrameDrawn) {
+            if (hero.drawn()) {
                 m.phase = kSceneRunRight;
                 break;
             }

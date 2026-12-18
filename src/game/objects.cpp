@@ -94,7 +94,7 @@ bool alloc_child_record(Sim& g, unsigned& child) {
     unsigned to = count;
     for (int pass = 0; pass < 2; ++pass) {
         for (unsigned c = from; c < to; ++c) {
-            if (child_slot(g, c).frame == kSlotFree) {
+            if (child_slot(g, c).is_free()) {
                 if (s.view.variant) pool_note_use(s, PoolKind::Child, c);
                 bump_slot_generation(g, child_render_slot(c));
                 child = c;
@@ -199,7 +199,7 @@ void update_dying_creature(Sim& g, unsigned c) {
         retire_creature(g, c);
         return;
     }
-    const bool on_screen = (creature.flags() & kFlagsDrawn) != 0;
+    const bool on_screen = creature.drawn();
     if (!on_screen && player_y(g) < creature.y) {
         retire_creature(g, c);
         return;
@@ -216,7 +216,7 @@ void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
     constexpr u16 kFarY = 300;
     ChildSlot& creature = child_slot(g, c);
     if (creature.state == kChildDying) return;
-    if (creature.flags() & kFlagsDrawn) return;
+    if (creature.drawn()) return;
     // c/objects.c CullChildAt: the widescreen simulation's horizontal distance is its view width.
     const u16 far_x = g.st.view.variant ? g.st.view.geo.width_px : kClassicViewWidth;
     if (pixel_distance(x, g.st.slots.player.x) <= far_x && pixel_distance(y, g.st.slots.player.y) <= kFarY) return;
@@ -334,7 +334,7 @@ unsigned first_free_particle(Sim& g) {
     const unsigned count = pool_count(s, PoolKind::Particle);
     unsigned n = 0;
     for (; n < count; ++n)
-        if (particle_at(s, n).frame == kSlotFree) break;
+        if (particle_at(s, n).is_free()) break;
     if (n == count && pool_grow(s, PoolKind::Particle)) n = count;
     if (n < pool_count(s, PoolKind::Particle) && s.view.variant) pool_note_use(s, PoolKind::Particle, n);
     return n;
@@ -408,10 +408,10 @@ u16 step_creature_script(Sim& g, ChildSlot& creature) {
     // quirk: the transform timer's low byte joins the event flags, so while creatures are
     // transformed nearly every frame carries an event for kinds 10 and 11 (entities.md 5 step 4).
     g.st.scratch.script_frame_flags = static_cast<u8>(((command >> 8) & 0xE0) | (transform & 0xFF));
-    const u16 frame = static_cast<u16>((command + kScriptFrameBase) & kFrameNumberMask);
+    const u16 frame = frame_number(static_cast<u16>(command + kScriptFrameBase));
     if (transform != 0) {
         if (transform == kTransformShakeAt) g.st.per_life.shake_magnitude = kTransformShake;
-        if (const std::optional<u16> remapped = transformed_frame(frame)) return static_cast<u16>(*remapped & kFrameNumberMask);
+        if (const std::optional<u16> remapped = transformed_frame(frame)) return frame_number(*remapped);
     }
     creature.script.index = static_cast<u16>(index + 1);
     return frame;
@@ -427,8 +427,8 @@ void update_creature(Sim& g, unsigned c) {
     if (owner_of(g, c).flags & assets::kEntTerrain) update_object_terrain(g, c);
 
     const u16 frame = step_creature_script(g, creature);
-    const u16 mirror = as_unsigned(creature.vel_x) & kFrameMirror;   // the speed's sign bit: the sprite faces the way it moves
-    creature.frame = static_cast<u16>((creature.frame & (kFrameDrawn | kFrameFlash)) | mirror | frame);
+    // The speed's sign bit is the mirror bit: the sprite faces the way it moves.
+    creature.frame = with_pose(creature.frame, frame, creature.vel_x < 0);
 
     // The original indexes its handler table with the kind byte doubled in 8 bits, so kinds
     // 0x80..0xFF behave as kind & 0x7F.
@@ -470,7 +470,7 @@ void update_objects(Sim& g) {
     // c/objects.c UpdateObjects: the creature pool's current capacity (12 in the classic game);
     // a record grown during the walk is visited in the same pass, as the recon's loop does.
     for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
-        if (child_slot(g, c).frame == kSlotFree) continue;
+        if (child_slot(g, c).is_free()) continue;
         update_creature(g, c);
     }
 

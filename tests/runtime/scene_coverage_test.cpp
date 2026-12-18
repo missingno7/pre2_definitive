@@ -84,10 +84,10 @@ struct Rect {
 
 Rect placed(const PassView& v, u16 fw, i16 x, i16 y) {
     Rect r;
-    const u16 f = fw & kFrameNumberMask;
+    const u16 f = frame_number(fw);
     if (f >= tables::kFrameMetrics.size() || f == kFrameGauge) return r;
     const tables::FrameMetrics& m = tables::kFrameMetrics[f];
-    const bool mirror = (fw & kFrameMirror) != 0;
+    const bool mirror = frame_mirrored(fw);
     const u8 hx = mirror ? static_cast<u8>(m.width - m.hot_x) : m.hot_x;
     r.known = true;
     r.width = m.width;
@@ -122,7 +122,7 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
         if (sp.slot >= kMarginSlotBase) {
             ++st.record_margin;
             if (!sp.margin_only) fail("(b) a record sprite not margin_only", level, width, tick, sp.slot);
-            Rect r = placed(v, static_cast<u16>(sp.frame | (sp.mirror ? kFrameMirror : 0)), static_cast<i16>(sp.world_x), static_cast<i16>(sp.world_y));
+            Rect r = placed(v, static_cast<u16>(sp.frame | mirror_bit(sp.mirror)), static_cast<i16>(sp.world_x), static_cast<i16>(sp.world_y));
             if (!r.known) {
                 fail("(b) a record with an unknown frame", level, width, tick, sp.slot);
                 continue;
@@ -167,7 +167,7 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
         }
         if (!found) continue;
         if (found->id != sprite_id(s.gen, s.slot) || found->gen != s.gen) fail("(a) id / gen differ from the slot's", level, width, tick, s.slot);
-        if (found->frame != (s.frame & kFrameNumberMask)) fail("(a) frame differs", level, width, tick, s.slot);
+        if (found->frame != frame_number(s.frame)) fail("(a) frame differs", level, width, tick, s.slot);
         if (found->margin_only == drawn) fail(drawn ? "(a) a drawn slot published as margin" : "(a) a culled slot published as regular", level, width, tick, s.slot);
         if (found->margin_only) {
             ++st.live_margin;

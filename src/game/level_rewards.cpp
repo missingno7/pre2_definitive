@@ -33,7 +33,7 @@ void update_popup_ring(Sim& g) {
         TrailSlot& t = s.slots.trail[k];
         // quirk: the original masks the frame before its free test, so the test never holds and
         // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
-        const u16 next = (t.frame & kFrameNumberMask) + 1;
+        const u16 next = t.frame_number() + 1;
         --t.y;
         const u16 frame = next >= kTrailEndFrame ? kSlotFree : next;
         if (frame == kSlotFree && !t.is_free()) bump_slot_generation(g, kSlotTrail0 + k);   // rule (b)

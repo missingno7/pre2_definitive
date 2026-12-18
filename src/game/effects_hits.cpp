@@ -33,7 +33,7 @@ struct HitMetrics {
 // The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 0x1FFF) for the
 // frame words a hitbox test can see.
 HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
-    const u16 i = frame_word & kFrameNumberMask;
+    const u16 i = frame_number(frame_word);
     if (i < tables::kFrameCount) {
         const tables::FrameMetrics& m = tables::kFrameMetrics[i];
         return {m.width, m.height, m.hot_x};
@@ -164,7 +164,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     const u16 power = std::min<u16>(s.game.player_attack_power, kMaxKnockbackPower);
     const i16 speed_y = -power * 8;
     creature.vel_y = speed_y;
-    const bool killer_faces_left = s.slots.header(killer_slot).flags() & kFlagsMirror;
+    const bool killer_faces_left = s.slots.header(killer_slot).mirrored();
     const i16 sideways = speed_y >> 1;
     creature.vel_x = killer_faces_left ? sideways : -sideways;
 }
@@ -178,11 +178,11 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
     // c/effects.c ApplyFollowerHitToObjects: the creature pool's current capacity (12 classic).
     for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
         ChildSlot& creature = child_at(s, c);
-        if (creature.frame == kSlotFree) continue;
+        if (creature.is_free()) continue;
         if (creature.state == kChildDying) continue;
         if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
         if (!test_hitbox_overlap(g, weapon_slot, child_render_slot(c))) continue;
-        creature.set_flags(creature.flags() | kFlagsFlash);
+        creature.request_flash();
         const u8 power = s.game.player_attack_power;
         const u8 hit_points = creature.hit_points;
         creature.hit_points = hit_points - power;   // a byte: wraps when the creature dies
@@ -206,10 +206,10 @@ void update_follower_slots(Sim& g) {
     s.scratch.follower_overlap_mode = 1;   // weapon hitboxes: full widths, no landing
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         const unsigned slot = kSlotProjectile0 + n;
-        if (s.slots.header(slot).frame == kSlotFree) continue;
+        if (s.slots.header(slot).is_free()) continue;
         if (!hit_creature_with_weapon(g, slot)) hit_secret_cells(g, slot);
     }
-    if (s.per_life.has_glider == 0 && s.slots.attack.frame != kSlotFree) {
+    if (s.per_life.has_glider == 0 && !s.slots.attack.is_free()) {
         const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
         if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }

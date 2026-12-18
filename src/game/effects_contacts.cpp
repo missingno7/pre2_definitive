@@ -98,7 +98,7 @@ bool creature_contact(Sim& g, unsigned c) {
     }
     const u8 stomps = creature.hit_counter & 3;
     spawn_score_popup(g, kFirstStompPopupFrame + 2 * stomps, kSlotPlayer);
-    creature.set_flags(creature.flags() | kFlagsFlash);
+    creature.request_flash();
     if (stomps != kStompsToKill) {
         ++creature.hit_counter;
         rebound(g, kStompReboundSpeed);
@@ -195,9 +195,9 @@ struct PickupContact {
         // c/effects.c (A9h / AAh): the creature pool's current capacity.
         for (unsigned c = 0; c < pool_count(g.st, PoolKind::Child); ++c) {
             ChildSlot& creature = child_at(g.st, c);
-            if (creature.frame == kSlotFree) continue;
+            if (creature.is_free()) continue;
             if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
-            if (!(creature.flags() & kFlagsDrawn)) continue;
+            if (!creature.drawn()) continue;
             f(c, creature);
         }
     }
@@ -421,18 +421,18 @@ struct PickupContact {
 // One particle or draw-list record (render slot `slot`) against the player. Pass::End ends the
 // contact pass.
 Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
-    if (p.frame == kSlotFree) return Pass::Next;
+    if (p.is_free()) return Pass::Next;
     if (p.life > kParticleTouchableLife) return Pass::Next;
-    if (!(p.flags() & kFlagsDrawn)) return Pass::Next;
+    if (!p.drawn()) return Pass::Next;
     if (!test_hitbox_overlap(g, slot, kSlotPlayer)) return Pass::Next;
-    const u16 frame_number = p.frame & kFrameNumberMask;
+    const u16 frame_number = p.frame_number();
     if (frame_number == kWallPieceFrame || is_rubble_frame(frame_number)) return Pass::Next;
     // The record is taken; EffectFrame keeps its frame word (a bouncing big bonus puts it back).
     g.st.scratch.effect_frame = p.frame;
     p.frame = kSlotFree;
     const Pass r = PickupContact{g, p, slot}.act(frame_number);
     // Identity (scene.hpp (b)): the record is gone unless the handler restored it.
-    if (p.frame == kSlotFree) bump_slot_generation(g, slot);
+    if (p.is_free()) bump_slot_generation(g, slot);
     return r;
 }
 
@@ -446,8 +446,8 @@ void process_player_contacts(Sim& g) {
         // c/effects.c ProcessPlayerContacts: the creature pool's current capacity (12 classic).
         for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
             ChildSlot& creature = child_at(s, c);
-            if (creature.frame == kSlotFree) continue;
-            if (!(creature.flags() & kFlagsDrawn)) continue;
+            if (creature.is_free()) continue;
+            if (!creature.drawn()) continue;
             if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
             if (creature.state == kChildDying) continue;
             if (!test_hitbox_overlap(g, kSlotPlayer, child_render_slot(c))) continue;

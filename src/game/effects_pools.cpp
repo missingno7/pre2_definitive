@@ -47,7 +47,7 @@ void add_score(GameState& s, u16 points) {
 std::optional<unsigned> find_free_popup(GameState& s) {
     unsigned n = 0;
     const auto search = [&] {
-        while (n < pool_count(s, PoolKind::Popup) && popup_at(s, n).frame != kSlotFree) ++n;
+        while (n < pool_count(s, PoolKind::Popup) && !popup_at(s, n).is_free()) ++n;
     };
     search();
     if (n == pool_count(s, PoolKind::Popup) && pool_grow(s, PoolKind::Popup)) search();
@@ -114,7 +114,7 @@ i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count) {
             capacity = pool_count(s, PoolKind::Particle);
         }
         PoolSlot& p = particle_at(s, n);
-        if (p.frame != kSlotFree) continue;
+        if (!p.is_free()) continue;
         if (s.view.variant) pool_note_use(s, PoolKind::Particle, n);
         p.frame = s.scratch.effect_frame;
         bump_slot_generation(g, particle_slot_number(n));
@@ -208,7 +208,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
     const i16 faster = speed_y + kGravity;
     if (faster < kMaxFallSpeed) p.vel_y = faster;
 
-    const u16 frame_number = p.frame & kFrameNumberMask;
+    const u16 frame_number = p.frame_number();
     if (is_rubble_frame(frame_number)) {
         // The original compares the life unsigned (it is positive here).
         if (as_unsigned(p.life) > kRubbleMaxLife) p.life = kRubbleMaxLife;
@@ -239,7 +239,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
     if (s.per_life.sprite_pass_counter & 1) return;
     if (p.vel_x == 0) return;
     const u16 frame = p.frame;
-    const u16 number = frame & kFrameNumberMask;
+    const u16 number = p.frame_number();
     if (number < kBonesLastFrame) p.frame = frame + 1;
     else if (number == kBonesLastFrame) p.frame = kBonesFrame;
 }
@@ -256,7 +256,7 @@ i16 step_sway(assets::EffectSource& pickup) {
 // Copies `pickup` (number k) into draw-list record `record` (render slot `slot`) with its sway.
 void show_pickup(Sim& g, assets::EffectSource& pickup, u16 k, PoolSlot& record, unsigned slot) {
     // Identity (scene.hpp (a), (c)): a new record when the slot was empty or the pickup changed.
-    const bool new_record = record.frame == kSlotFree || record.link.index != k;
+    const bool new_record = record.is_free() || record.link.index != k;
     record.x = pickup.x;
     const i16 sway = (g.st.per_life.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
     pickup.y += sway;
@@ -274,7 +274,7 @@ void update_burst_particles(Sim& g) {
     // c/player.c UpdateBurstParticles: the pool's current capacity (32 in the classic game).
     for (unsigned n = 0; n < pool_count(g.st, PoolKind::Particle); ++n) {
         PoolSlot& p = particle_at(g.st, n);
-        if (p.frame == kSlotFree) continue;
+        if (p.is_free()) continue;
         --p.life;
         const i16 life = p.life;
         if (life > 0) {
@@ -293,7 +293,7 @@ void update_burst_particles(Sim& g) {
 void tick_score_popups(Sim& g) {
     for (unsigned n = 0; n < pool_count(g.st, PoolKind::Popup); ++n) {
         PopupSlot& p = popup_at(g.st, n);
-        if (p.frame == kSlotFree) continue;
+        if (p.is_free()) continue;
         --p.y;
         --p.life;
         if (p.life == 0) free_render_slot(g, popup_slot_number(n));

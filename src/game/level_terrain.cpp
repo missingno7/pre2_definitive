@@ -173,7 +173,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     p.x += s.per_life.platform_delta_x;
     finish_player_landing(g);
     // Stand on the platform's top; above it, ride along with its vertical motion.
-    const u16 frame = platform.frame & kFrameNumberMask;
+    const u16 frame = platform.frame_number();
     if (frame >= tables::kFrameMetrics.size()) unreachable_quirk("TryLandOnTerrainEntity: frame past FrameHeights");
     const i16 top = wrap16(platform.y - tables::kFrameMetrics[frame].height);
     if (p.y > top) {

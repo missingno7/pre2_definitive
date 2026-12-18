@@ -88,12 +88,12 @@ unsigned step_tally_flights(Sim& g) {
     unsigned falling = 0;
     for (unsigned k = 0; k < kFlightCount; ++k) {
         PoolSlot& flight = s.slots.draw_list(k);
-        if (flight.frame == kSlotFree) continue;
+        if (flight.is_free()) continue;
         if (flight.vel_y < kFlightMaxFallSpeed) flight.vel_y += kFlightGravity;
         flight.y += flight.vel_y >> 4;
         ++falling;
         if (flight.y < kFlightLandY) continue;
-        const u16 item = static_cast<u16>((flight.frame & kFrameNumberMask) - kTallyItemFrameBase);
+        const u16 item = static_cast<u16>(flight.frame_number() - kTallyItemFrameBase);
         if (item >= tables::kBonusItemClass.size()) unreachable_quirk("ItemTallyPath: flight frame outside BonusItemClass");
         const u8 item_class = tables::kBonusItemClass[item];
         if (item_class >= tables::kBonusPointTable.size()) unreachable_quirk("ItemTallyPath: hazard item class read past BonusPointTable");
@@ -126,7 +126,7 @@ bool spawn_tally_flight(Sim& g) {
     if (!found) return false;
     for (unsigned k = 0; k < kFlightCount; ++k) {
         PoolSlot& flight = s.slots.draw_list(k);
-        if (flight.frame != kSlotFree) continue;
+        if (!flight.is_free()) continue;
         set_slot_frame(g, kSlotDrawList0 + k, static_cast<u16>(cursor + kTallyItemFrameBase));
         flight.x = kFlightStartX;
         flight.y = 0;
@@ -144,7 +144,7 @@ bool spawn_tally_flight(Sim& g) {
 void animate_tally_pot_flame(Sim& g) {
     if (g.st.per_life.sprite_pass_counter % 4 != 0) return;
     SlotHeader& flame = prop(g, kPropFlame);
-    u16 next = static_cast<u16>((flame.frame & kFrameNumberMask) + 1);
+    u16 next = static_cast<u16>(flame.frame_number() + 1);
     if (next >= kFlameEndFrame) next = kFlameFirstFrame;
     set_slot_frame(g, kPropFlame, next);
 }

@@ -550,7 +550,7 @@ void draw_foreground_over_sprites(Sim& g) {
     };
     for (unsigned slot = 0; slot < kSlotCount; ++slot) {
         const SlotHeader& h = s.slots.header(slot);
-        if (h.frame == kSlotFree || !(h.frame & kFrameDrawn)) continue;
+        if (h.is_free() || !h.drawn()) continue;
         // The cell above the anchor: the row (anchor row - 1, 16-bit) is moved into place by
         // swapping its bytes. quirk: a negative row (an anchor in the top tile row or above the
         // map) carries its sign byte into the column: in the top tile row the cell becomes the

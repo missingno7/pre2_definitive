@@ -61,7 +61,7 @@ void advance_player_anim(Sim& g) {
         next = PlayerAnimRef{static_cast<u16>(index + 1)};
     }
     g.st.per_life.frame_flags_raw = hi8(word);
-    p.frame = static_cast<u16>((word & kFrameNumberMask) | facing_mirror(p));
+    p.frame = frame_number(word) | mirror_bit(faces_left(p));
     p.anim_ptr = next;
 }
 
@@ -103,7 +103,7 @@ void show_first_frame_of_script(Sim& g, u8 script) {
     // quirk: a script without words would show the data word the unset cursor reads (the idle
     // scripts 0, 2 and 4 that reach this all have words; kept for completeness)
     const u16 word = (start == kNoPlayerAnim) ? null_record_x(g) : script_word(start.index);
-    p.frame = word | facing_mirror(p);
+    p.frame = word | mirror_bit(faces_left(p));
     p.sub_anim_key = 0;
 }
 

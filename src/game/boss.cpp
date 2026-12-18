@@ -158,7 +158,7 @@ void increment_aggression(Sim& g) { g.st.per_life.boss_counter = sat_inc8(g.st.p
 // it overlaps.
 void part_hurts_player(Sim& g, unsigned slot) {
     const SlotHeader& part = g.st.slots.header(slot);
-    if (part.is_free() || !(part.flags() & kFlagsDrawn) || !test_hitbox_overlap(g, kSlotPlayer, slot)) return;
+    if (part.is_free() || !part.drawn() || !test_hitbox_overlap(g, kSlotPlayer, slot)) return;
     const assets::BossBlock& boss = g.st.live.boss;
     // The aggression counter is a byte: a result with its sign bit set (below 0, or a counter
     // that was above 127) becomes 0.
@@ -196,7 +196,7 @@ void check_player_contact(Sim& g) {
 bool weapon_hits_gorilla(Sim& g, unsigned slot) {
     if (g.st.slots.header(slot).is_free()) return false;
     const unsigned guard = boss_part_slot(g.st.boss.boss_guard_arm_slot);
-    const u16 guard_frame = g.st.slots.header(guard).frame & kFrameNumberMask;
+    const u16 guard_frame = g.st.slots.header(guard).frame_number();
     if (guard_frame == kGuardRaisedFrameB || guard_frame == kGuardRaisedFrameA) {
         if (test_hitbox_overlap(g, slot, guard)) {
             set_slot_frame(g, slot, kSlotFree);
@@ -215,7 +215,7 @@ void gorilla_hit(Sim& g, unsigned slot) {
     if (std::abs(since_last_hit) <= kHitCooldownFrames) return;
     g.st.boss.boss_hit_tick = now;
     start_sound_effect(g, boss_detail::kSoundBossHit, slot_source(g, AudioSourceKind::Record, slot));
-    for (BossPartSlot& p : g.st.slots.boss_parts) p.set_flags(p.flags() | kFlagsFlash);
+    for (BossPartSlot& p : g.st.slots.boss_parts) p.request_flash();
     g.st.per_life.has_glider = 0;
     increment_aggression(g);
 
@@ -522,7 +522,7 @@ void update_boss_fight(Sim& g) {
     // The gauge shows while the gorilla was drawn last frame (slot 103, its strike arm) and is
     // not defeated.
     const SlotHeader& front = g.st.slots.boss_parts[0];
-    const bool shown = !front.is_free() && boss.boss_state != kDefeated && (front.frame & kFrameDrawn);
+    const bool shown = !front.is_free() && boss.boss_state != kDefeated && front.drawn();
     // The gauge reads the energy unsigned (a sprite per 8 points).
     boss_detail::set_gauge_sprites(g, shown ? as_unsigned(boss.boss_energy) / 8u : 0u);
 

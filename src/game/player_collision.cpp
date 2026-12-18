@@ -186,7 +186,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
             if (pl.fall_counter > kHardLandingFall) {
                 // a bounce: no landing this frame (except in levels with LevelFlags bit 0)
                 if ((s.live.header.level_flags & 1) == 0) p.vel_y = kLandingBounceSpeed;
-                p.frame = (p.frame & ~kFrameNumberMask) | kFrameHardLanding;
+                p.frame = with_frame_number(p.frame, kFrameHardLanding);
                 pl.fall_counter = 0;
                 return;
             }
@@ -340,7 +340,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
 
 // The frame-height table read as the original reads it (FrameHeights[frame number]).
 u8 frame_height_as_read(const Sim& g, u16 frame) {
-    const u16 index = frame & kFrameNumberMask;
+    const u16 index = frame_number(frame);
     if (index < tables::kFrameMetrics.size()) return tables::kFrameMetrics[index].height;
     // quirk: past the table the read lands in later data of the original. The unset animation
     // cursor's frame 0x1651 (STATE_MAP.md open question 1) reads byte +2 of cell-change record 51

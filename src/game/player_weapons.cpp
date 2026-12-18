@@ -65,7 +65,7 @@ void place_player_sprite(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
 // hidden (Original: the overlay search of UpdatePlayerStateAttack, ending at the 0x55AA word).
 void show_club(Sim& g, const WeaponRecord& weapon) {
     const PlayerSlot& p = g.st.slots.player;
-    const u16 body_key = p.frame & kFrameNumberMask;
+    const u16 body_key = p.frame_number();
     for (unsigned r = weapon.first_row; r < static_cast<unsigned>(weapon.first_row + weapon.row_count); ++r) {
         const tables::WeaponOverlayRow& row = kWeaponOverlayRows[r];
         if (row.body_key != body_key) continue;
@@ -84,7 +84,7 @@ void show_club(Sim& g, const WeaponRecord& weapon) {
 // all four are in flight.
 unsigned find_free_projectile_slot(const Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
-        if (g.st.slots.projectiles[n].frame == kSlotFree) return n;
+        if (g.st.slots.projectiles[n].is_free()) return n;
     }
     return kProjectileSlots;
 }
@@ -222,8 +222,8 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
 void update_player_projectiles(Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         ProjectileSlot& ps = g.st.slots.projectiles[n];
-        if (ps.frame == kSlotFree) continue;
-        if ((ps.flags() & kFlagsDrawn) == 0) {
+        if (ps.is_free()) continue;
+        if (!ps.drawn()) {
             write_slot_frame(g, kSlotProjectile0 + n, ps, kSlotFree);
             continue;
         }
@@ -238,7 +238,7 @@ void update_player_projectiles(Sim& g) {
             word = projectile_script_word(index);
         }
         ps.script = ProjectileScriptRef{static_cast<u16>(index + 1)};
-        ps.frame = word | (as_unsigned(ps.vel_x) & kFrameMirror);   // the speed's sign bit
+        ps.frame = word | mirror_bit(ps.vel_x < 0);   // the speed's sign bit
         run_projectile_kind_handler(ps);
     }
 }

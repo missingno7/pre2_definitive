@@ -89,7 +89,7 @@ void update_game_over_sprites(Sim& g) {
     if (s.per_life.fine_scroll < kPictureScrollRows) ++s.per_life.fine_scroll;
     if (s.per_life.sprite_pass_counter % 4 == 0) {
         u16& frame = s.slots.children[kAnimatedDecorChild].frame;
-        u16 next = static_cast<u16>((frame & kFrameNumberMask) + 1);
+        u16 next = static_cast<u16>(frame_number(frame) + 1);
         if (next >= kFlameEndFrame) next = kFlameFirstFrame;
         frame = next;
     }
@@ -115,7 +115,7 @@ void update_game_over_sprites(Sim& g) {
         orbiter.y = wrap16(body.dy + kOrbitCentreY);
         body.phase = static_cast<u8>(body.phase + kOrbitPhaseStep);
         const u16 word = next_path_word(body.path);
-        set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | (body.dy & kFrameMirror)));
+        set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | mirror_bit(static_cast<i16>(body.dy) < 0)));
     }
     // Sorted by Y, largest first: a pair out of order (equal counts as out of order) is swapped and
     // the scan restarts. The three phases stay 55h apart and the three Y values never tie over

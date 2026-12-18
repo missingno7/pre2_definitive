@@ -27,9 +27,8 @@ constexpr i16 tile_of(i16 pixel) { return pixel >> 4; }
 // The facing is +1 (right), -1 (left) or 0 (not yet chosen in this life). The original mirrors
 // frames from bit 7 of its low byte, which of these values only -1 has.
 inline bool faces_left(const PlayerSlot& p) { return p.facing < 0; }
-inline u16 facing_mirror(const PlayerSlot& p) { return faces_left(p) ? kFrameMirror : u16{0}; }
 // The body sprite is drawn mirrored (facing left when it was set).
-inline bool body_mirrored(const SlotHeader& r) { return (r.frame & kFrameMirror) != 0; }
+inline bool body_mirrored(const SlotHeader& r) { return r.mirrored(); }
 
 // ---- states, scripts and flight bits -----------------------------------------------------------
 

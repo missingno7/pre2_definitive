@@ -256,7 +256,7 @@ Conventions:
 | PlayerX | 4F1C | F | `s.slots.player.x` | `i16` | slot 1 |
 | PlayerY | 4F1E | F | `s.slots.player.y` | `i16` |  |
 | PlayerFrameWord | 4F20 | F | `s.slots.player.frame` | `u16` |  |
-| PlayerFrameHigh | 4F21 | F | `s.slots.player.flags()` | `u8` | high byte of the frame word |
+| PlayerFrameHigh | 4F21 | F | `s.slots.player.frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | PlayerVelX | 4F22 | F | `s.slots.player.vel_x` | `i16` |  |
 | PlayerVelXHigh | 4F23 | F | high byte of `s.slots.player.vel_x` | `u8` |  |
 | MotionShift | 4F24 | F | `s.slots.player.motion_shift` | `u8` |  |
@@ -284,23 +284,23 @@ Conventions:
 | BossSlot103X | 5648 | F | `s.slots.boss_parts[0].x` | `i16` |  |
 | BossSlot103Y | 564A | F | `s.slots.boss_parts[0].y` | `i16` |  |
 | BossSlot103Frame | 564C | F | `s.slots.boss_parts[0].frame` | `u16` |  |
-| BossSlot103Flags | 564D | F | `s.slots.boss_parts[0].flags()` | `u8` | high byte of the frame word |
+| BossSlot103Flags | 564D | F | `s.slots.boss_parts[0].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot104X | 565A | F | `s.slots.boss_parts[1].x` | `i16` |  |
 | BossSlot104Y | 565C | F | `s.slots.boss_parts[1].y` | `i16` |  |
 | BossSlot104Frame | 565E | F | `s.slots.boss_parts[1].frame` | `u16` |  |
-| BossSlot104Flags | 565F | F | `s.slots.boss_parts[1].flags()` | `u8` | high byte of the frame word |
+| BossSlot104Flags | 565F | F | `s.slots.boss_parts[1].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot105X | 566C | F | `s.slots.boss_parts[2].x` | `i16` |  |
 | BossSlot105Y | 566E | F | `s.slots.boss_parts[2].y` | `i16` |  |
 | BossSlot105Frame | 5670 | F | `s.slots.boss_parts[2].frame` | `u16` |  |
-| BossSlot105Flags | 5671 | F | `s.slots.boss_parts[2].flags()` | `u8` | high byte of the frame word |
+| BossSlot105Flags | 5671 | F | `s.slots.boss_parts[2].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot106X | 567E | F | `s.slots.boss_parts[3].x` | `i16` |  |
 | BossSlot106Y | 5680 | F | `s.slots.boss_parts[3].y` | `i16` |  |
 | BossSlot106Frame | 5682 | F | `s.slots.boss_parts[3].frame` | `u16` |  |
-| BossSlot106Flags | 5683 | F | `s.slots.boss_parts[3].flags()` | `u8` | high byte of the frame word |
+| BossSlot106Flags | 5683 | F | `s.slots.boss_parts[3].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | BossSlot107X | 5690 | F | `s.slots.boss_parts[4].x` | `i16` |  |
 | BossSlot107Y | 5692 | F | `s.slots.boss_parts[4].y` | `i16` |  |
 | BossSlot107Frame | 5694 | F | `s.slots.boss_parts[4].frame` | `u16` |  |
-| BossSlot107Flags | 5695 | F | `s.slots.boss_parts[4].flags()` | `u8` | high byte of the frame word |
+| BossSlot107Flags | 5695 | F | `s.slots.boss_parts[4].frame` | `u16` | high byte of the frame word: drawn(), flashing(), mirrored() |
 | FrameDataOffsets | 5F48 | S | not state |  | sprite-sheet layout; the asset store owns it |
 | MapMarkerFrameOffset | 62DA | C | table -> see TABLE_MAP |  | derived: FrameDataOffsets[457], written by LoadSpriteSheet (BuildFrameOffsets); sprite-sheet layout, not a table |
 | FrameDataSegments | 62E8 | S | not state |  | sprite-sheet layout; the asset store owns it |
@@ -593,7 +593,7 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 
 | Offset | Group (slots) | Field |
 |---|---|---|
-| +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame`, `flags()`, `blink` |
+| +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame` (its high byte: `drawn()`, `flashing()`, `mirrored()`), `blink` |
 | +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
 | +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `ChildSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |

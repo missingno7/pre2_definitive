@@ -72,24 +72,53 @@ inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // slot +0Ch 
 // 115 down to 0; group capacities and allocation order are gameplay. Only the fields a group's
 // code (or a documented cross-group reader) uses are stored; STATE_MAP.md lists them all.
 
-inline constexpr u16 kSlotFree = 0xFFFF;          // frame word of an empty slot
+// ---- the sprite frame word ----------------------------------------------------------------
+//
+// What a render slot shows, in one 16-bit word (+4, the trace's and the DS image's RS_FRAME):
+// the sprite frame number in bits 0..12, then three flags: drawn (set by the last sprite pass
+// that placed the sprite inside the window), flash (a request the next pass consumes: drawn white
+// once) and mirror. All sixteen bits set mark a free slot, so a free slot also reads as drawn,
+// flashing and mirrored; the code tests is_free first wherever that matters. The words are kept
+// as u16 (the tables, the script heaps and the trace hold them so); these name the bits.
+inline constexpr u16 kSlotFree = 0xFFFF;          // the frame word of an empty slot
 inline constexpr u16 kFrameNumberMask = 0x1FFF;
 inline constexpr u16 kFrameDrawn = 0x2000;        // drawn by the last DrawSpriteObjects pass
 inline constexpr u16 kFrameFlash = 0x4000;        // flash request, consumed by the draw
 inline constexpr u16 kFrameMirror = 0x8000;
-inline constexpr u8 kFlagsDrawn = 0x20;           // the same bits in the frame's high byte (+5)
-inline constexpr u8 kFlagsFlash = 0x40;
-inline constexpr u8 kFlagsMirror = 0x80;
+inline constexpr u16 kFrameFlags = kFrameDrawn | kFrameFlash | kFrameMirror;
+
+constexpr u16 frame_number(u16 word) { return static_cast<u16>(word & kFrameNumberMask); }
+constexpr bool frame_drawn(u16 word) { return (word & kFrameDrawn) != 0; }
+constexpr bool frame_flashing(u16 word) { return (word & kFrameFlash) != 0; }
+constexpr bool frame_mirrored(u16 word) { return (word & kFrameMirror) != 0; }
+constexpr u16 mirror_bit(bool mirrored) { return mirrored ? kFrameMirror : u16{0}; }
+constexpr u16 flash_flipped(u16 word) { return static_cast<u16>(word ^ kFrameFlash); }   // a free slot's word too
+constexpr u16 mirror_flipped(u16 word) { return static_cast<u16>(word ^ kFrameMirror); }
+// `word` with its frame number replaced by `number` (bits 0..12); the flags stay.
+constexpr u16 with_frame_number(u16 word, u16 number) {
+    return static_cast<u16>((word & kFrameFlags) | (number & kFrameNumberMask));
+}
+// `word` showing frame `number`, mirrored or not; its drawn and flash bits stay.
+constexpr u16 with_pose(u16 word, u16 number, bool mirrored) {
+    return static_cast<u16>((word & (kFrameDrawn | kFrameFlash)) | mirror_bit(mirrored) | (number & kFrameNumberMask));
+}
 
 struct SlotHeader {
     i16 x = 0;      // +0: world X pixels (left of the map is negative)
     i16 y = 0;      // +2: world Y pixels, bottom anchor (above the map is negative)
-    u16 frame = 0;  // +4: frame | 0x2000 drawn | 0x4000 flash | 0x8000 mirror; 0xFFFF = free
+    u16 frame = 0;  // +4: the frame word above; kSlotFree = free
     u8 blink = 0;   // +11h: blink countdown, ticked by DrawSpriteObjects
 
     constexpr bool is_free() const { return frame == kSlotFree; }
-    constexpr u8 flags() const { return hi8(frame); }                 // +5
-    constexpr void set_flags(u8 v) { frame = with_hi8(frame, v); }
+    constexpr u16 frame_number() const { return pre2::frame_number(frame); }
+    constexpr bool drawn() const { return frame_drawn(frame); }
+    constexpr bool flashing() const { return frame_flashing(frame); }
+    constexpr bool mirrored() const { return frame_mirrored(frame); }
+    constexpr void request_flash() { frame = static_cast<u16>(frame | kFrameFlash); }
+    // The sprite pass: every slot it visits loses the drawn bit; one it places in the window
+    // gets it back and its flash request is consumed.
+    constexpr void clear_drawn() { frame = static_cast<u16>(frame & ~kFrameDrawn); }
+    constexpr void mark_drawn() { frame = static_cast<u16>((frame | kFrameDrawn) & ~kFrameFlash); }
     friend constexpr bool operator==(const SlotHeader&, const SlotHeader&) = default;
 };
 
@@ -300,6 +329,8 @@ struct L5Projectile {
     i16 vel_y = 0;       // +6: 1/16 px per frame
     i16 drift = 0;       // +8
     i8 drift_step = 0;   // +0Ah
+
+    constexpr bool is_free() const { return frame == kSlotFree; }
 };
 inline constexpr std::size_t kL5ProjectileCount = 5;
 

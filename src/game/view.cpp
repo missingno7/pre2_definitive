@@ -234,7 +234,7 @@ void view_stage(Sim& g) {
         for (unsigned n = 2; n < render_count(s); ++n) {
             const unsigned slot = render_slot(s, n);
             SlotHeader& h = s.slots.header(slot);
-            if (h.frame == kSlotFree) continue;
+            if (h.is_free()) continue;
             h.frame = kSlotFree;
             bump_slot_generation(g, slot);
         }

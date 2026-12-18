@@ -273,7 +273,7 @@ void show_level_code_digits(Sim& g) {
     std::array<u16, assets::kEffectSourceCount> digits{};   // indices into the placed objects
     std::size_t count = 0;
     for (u16 i = 0; i < assets::kEffectSourceCount; ++i) {
-        const u16 digit = (pickups[i].frame & kFrameNumberMask) - kFirstDigitFrame;   // wraps below 11Bh
+        const u16 digit = frame_number(pickups[i].frame) - kFirstDigitFrame;   // wraps below 11Bh
         if (digit < 16) digits[count++] = i;
     }
     if (count == 0 || count % 4 != 0) return;
