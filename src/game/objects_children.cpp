@@ -39,7 +39,7 @@ void update_object_terrain(Sim& g, unsigned c) {
     const u8 foot_tile = map_at(g, foot_cell);
     const u8 tile_above_foot = map_at(g, cell_above(foot_cell));
 
-    // The wall test reads the cell one column ahead in the direction of motion, one row up. The
+    // The wall check reads the cell one column ahead in the direction of motion, one row up. The
     // cell index is 16-bit: a step right from column 255 lands in column 0 of the next row.
     const i16 speed_x = static_cast<i16>(creature.vel_x);
     const int ahead = speed_x > 0 ? 1 : (speed_x == 0 ? 0 : -1);
@@ -52,10 +52,10 @@ void update_object_terrain(Sim& g, unsigned c) {
             script_step_back(g, c);
             creature.vel_y = 0;
             clear_flags(spawner.flags, assets::kEntClimbing);
-            creature.y = static_cast<u16>(creature.y - kTilePx);
+            wrapping_add(creature.y, -kTilePx);
         } else {
             // Still climbing: the horizontal step is undone, only the climb speed moves it.
-            creature.x = static_cast<u16>(creature.x - pixel_step(creature.vel_x));
+            wrapping_add(creature.x, -pixel_step(creature.vel_x));
         }
         return;
     }
@@ -65,12 +65,12 @@ void update_object_terrain(Sim& g, unsigned c) {
             script_step_forward(g, c);
             set_flags(spawner.flags, assets::kEntClimbing);
             creature.vel_y = kClimbSpeed;
-            creature.x = static_cast<u16>(creature.x + (speed_x >> 2));
+            wrapping_add(creature.x, speed_x >> 2);
             return;
         }
         // Turns round, and its step this frame goes back the other way.
         creature.vel_x = static_cast<u16>(-creature.vel_x);
-        creature.x = static_cast<u16>(creature.x + pixel_step(creature.vel_x));
+        wrapping_add(creature.x, pixel_step(creature.vel_x));
     }
 
     // Ground: a ground tile in the row above the feet (the creature has sunk into it) wins over
@@ -78,9 +78,9 @@ void update_object_terrain(Sim& g, unsigned c) {
     u8 ground_tile = foot_tile;
     if (is_ground(g, tile_above_foot)) {
         ground_tile = tile_above_foot;
-        creature.y = static_cast<u16>(creature.y - kTilePx);
+        wrapping_add(creature.y, -kTilePx);
     } else if (!is_ground(g, foot_tile)) {
-        if (static_cast<i16>(creature.vel_y) < kMaxFallSpeed) creature.vel_y = static_cast<u16>(creature.vel_y + kGravity);
+        if (static_cast<i16>(creature.vel_y) < kMaxFallSpeed) wrapping_add(creature.vel_y, kGravity);
         return;
     }
     // Stands on the ground cell's surface, then bounces back up at half its landing speed
@@ -133,8 +133,8 @@ void update_dropper(Sim& g, unsigned c) {
     }
 }
 
-// Kind 1: a passive animated sprite that cannot be touched; it only goes away when far.
-// Original: CullChildOnly.
+// Kind 1: a passive animated sprite that cannot be touched; it only goes away when far. All
+// shipped ones show frame 0x13D (a spider web, docs/GLOSSARY.md). Original: CullChildOnly.
 void update_passive_creature(Sim& g, unsigned c) { cull_far_creature(g, c); }
 
 // Kind 2, the rope bob: hangs on a rope from its spawner point and moves down to its depth and
@@ -223,7 +223,7 @@ void update_pendulum(Sim& g, unsigned c) {
             creature.state = kSwingingOut;
             return;
         }
-        creature.y = static_cast<u16>(creature.y + kLowerStep);
+        wrapping_add(creature.y, kLowerStep);
         return;
     }
     case kSwingingOut:
@@ -563,7 +563,7 @@ void update_ambusher(Sim& g, unsigned c) {
         return;
     case kLeaping:
         if (static_cast<i16>(creature.vel_y) >= static_cast<i16>(speed_from_px(p.fall_cap))) return;
-        creature.vel_y = static_cast<u16>(creature.vel_y + kGravity);
+        wrapping_add(creature.vel_y, kGravity);
         return;
     case kChildDying:
         update_dying_creature(g, c);

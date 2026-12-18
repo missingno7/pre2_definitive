@@ -188,7 +188,7 @@ bool spawn_ambusher(Sim& g, EntityRef ref) {
     spawner.flags = kFlagsHidden;
     const u8 rise = static_cast<u8>(next_wind_random(g) & 0x3F);
     ChildSlot& creature = child_slot(g, g.st.scratch.last_spawned_child);
-    creature.y = static_cast<u16>(creature.y - rise);
+    wrapping_add(creature.y, -rise);
     return true;
 }
 

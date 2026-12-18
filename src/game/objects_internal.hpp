@@ -42,6 +42,9 @@ inline void clear_flags(u8& flags, u8 bits) { flags = static_cast<u8>(flags & ~b
 inline constexpr int kTilePx = 16;
 inline constexpr u16 kMapRow = 0x100;   // a map cell one row down: cell = row * 256 + column
 
+// Adds `amount` to a 16-bit position or speed, wrapping as the original's arithmetic does.
+inline void wrapping_add(u16& value, int amount) { value = static_cast<u16>(value + amount); }
+
 // The whole-pixel step of a speed: speed / 16, rounded toward minus infinity.
 inline int pixel_step(u16 speed) { return static_cast<i16>(speed) >> 4; }
 

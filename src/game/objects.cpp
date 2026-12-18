@@ -205,7 +205,7 @@ void update_dying_creature(Sim& g, unsigned c) {
         return;
     }
     if (static_cast<i16>(creature.vel_y) < kFallSpeedLimit)
-        creature.vel_y = static_cast<u16>(creature.vel_y + kFallAcceleration);
+        wrapping_add(creature.vel_y, kFallAcceleration);
 }
 
 // Removes a creature that is off screen and far from the player, judged at the point (x, y).
@@ -421,8 +421,8 @@ u16 step_creature_script(Sim& g, ChildSlot& creature) {
 // the behaviour of its spawner's kind (the creature walk of UpdateObjects).
 void update_creature(Sim& g, unsigned c) {
     ChildSlot& creature = child_slot(g, c);
-    creature.y = static_cast<u16>(creature.y + pixel_step(creature.vel_y));
-    if (creature.vel_x != kFaceLeft) creature.x = static_cast<u16>(creature.x + pixel_step(creature.vel_x));
+    wrapping_add(creature.y, pixel_step(creature.vel_y));
+    if (creature.vel_x != kFaceLeft) wrapping_add(creature.x, pixel_step(creature.vel_x));
 
     if (owner_of(g, c).flags & assets::kEntTerrain) update_object_terrain(g, c);
 
