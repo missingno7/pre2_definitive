@@ -124,7 +124,8 @@ struct ViewState {
 
 // The camera's world pixel at the view's top-left: CameraCol * 16 + the modern camera's fine X,
 // CameraRow * 16 + FineScroll (16-bit, as the original's camera arithmetic). With the modern
-// camera off, CameraCol * 16.
+// camera off, CameraCol * 16. (Readers that take the tile row alone, CameraRow * 16, or read
+// FineScroll as signed, as the rope dots do, say so where they compute it.)
 u16 camera_px_x(const GameState& s);
 u16 camera_px_y(const GameState& s);
 

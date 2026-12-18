@@ -114,11 +114,56 @@ struct GameProgress {
     u8 player_attack_power = 0;       // PlayerAttackPower (new game 14h)
     u8 current_level = 0;             // CurrentLevel
     u8 expert_mode = 0;               // ExpertMode
+
+    // The score is a 32-bit count kept in two words; it wraps at 2^32 like the original's add/adc.
+    constexpr u32 score() const { return u32{score_high} << 16 | score_low; }
+    constexpr void add_score(u16 points) {
+        const u32 sum = score() + points;
+        score_low = static_cast<u16>(sum);
+        score_high = static_cast<u16>(sum >> 16);
+    }
 };
 
 // ---- L: level (LoadLevel / LevelStart; never restored by a respawn) ----------------------------
 
-inline constexpr std::size_t kMapBytes = 0x10000;   // map cell index = row << 8 | col
+// The map is 256 columns wide: a cell index is row << 8 | column, one row down is +kMapRow, and
+// the index wraps at the map's ends (64K cells).
+inline constexpr std::size_t kMapBytes = 0x10000;
+inline constexpr u16 kMapRow = 0x100;
+
+// Speeds are in 1/16 pixel per frame. The whole pixels a speed moves in one frame round toward
+// minus infinity: +1..+15 move 0 px, -1..-15 move one pixel left (physics-and-collision.md 1).
+constexpr i16 pixel_step(i16 speed) { return static_cast<i16>(speed >> 4); }
+
+// The tile (16 pixels) a position in pixels lies in; the position is read as signed, so a point
+// left of or above the map has a negative tile.
+constexpr i16 tile_of(i16 pixel) { return static_cast<i16>(pixel >> 4); }
+
+// The map cell of a pixel position. Row and column are taken modulo 256, as the original
+// assembles the cell from two bytes: a point left of or above the map wraps into its other edge.
+constexpr u16 cell_at(i16 x, i16 y) { return static_cast<u16>((tile_of(y) & 0xFF) << 8 | (tile_of(x) & 0xFF)); }
+
+// The cells above and below `cell`; from row 0 up wraps to row 255 and back.
+constexpr u16 cell_above(u16 cell) { return static_cast<u16>(cell - kMapRow); }
+constexpr u16 cell_below(u16 cell) { return static_cast<u16>(cell + kMapRow); }
+
+// A tile's surface property (TileSolidProps; physics-and-collision.md 7): bits 0..3 the surface's
+// depth below the cell top in pixels; bit 4: it descends to the right by (X within the tile) / 3,
+// else bit 5: it ascends. With neither bit the whole property is a fixed depth.
+inline constexpr u8 kSlopeDescends = 0x10;
+inline constexpr u8 kSlopeAscends = 0x20;
+inline constexpr u8 kSlopeDepthMask = 0x0F;
+
+// The surface's depth under a point at pixel X `x` (Original: SlopeHeightOffset for the player,
+// ComputeBobOffset for a creature). The caller widens the property byte to 16 bits, signed or
+// not as the original reads it: a fixed depth is that value; a slope (0..15 plus or minus 0..5)
+// may lie above the cell top.
+constexpr i16 surface_depth(i16 property, i16 x) {
+    if ((property & (kSlopeDescends | kSlopeAscends)) == 0) return property;
+    const int along = (x & 0x0F) / 3;   // 0..5 across the tile
+    const int depth = property & kSlopeDepthMask;
+    return static_cast<i16>((property & kSlopeDescends) != 0 ? depth + along : depth - along);
+}
 inline constexpr std::size_t kAnimPhaseCount = AnimPhaseRef::kPhaseCount;
 
 struct LevelState {

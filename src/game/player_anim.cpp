@@ -8,6 +8,7 @@
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
+#include "game/script.hpp"
 
 namespace pre2 {
 
@@ -50,15 +51,9 @@ void advance_player_anim(Sim& g) {
         // "null animation walk").
         unreachable_quirk("AdvancePlayerAnim: step from the cursor past the null data word");
     } else {
-        int index = p.anim_ptr.index;
-        word = script_word(index);
-        const i16 jump_bytes = static_cast<i16>(word);
-        if (jump_bytes < 0) {
-            // one jump back, by bytes (two per word); the word it lands on is the frame
-            index += jump_bytes / 2;
-            word = script_word(index);
-        }
-        next = PlayerAnimRef{static_cast<u16>(index + 1)};
+        const ScriptWord step = read_script_step(p.anim_ptr.index, FollowJumps::One, script_word);
+        word = step.word;
+        next = PlayerAnimRef{static_cast<u16>(step.index + 1)};
     }
     g.st.per_life.frame_flags_raw = hi8(word);
     p.frame = frame_number(word) | mirror_bit(faces_left(p));

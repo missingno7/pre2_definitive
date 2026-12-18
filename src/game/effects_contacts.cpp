@@ -7,6 +7,7 @@
 #include "game/effects_internal.hpp"
 #include "game/level.hpp"
 #include "game/objects.hpp"
+#include "game/pickups.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sound.hpp"
@@ -18,7 +19,6 @@ using namespace effects_detail;
 
 namespace {
 
-inline constexpr u8 kHurtBlink = 44;   // PlayerHurtTimer: frames of blinking invulnerability
 inline constexpr u8 kHurtAnim = 8;     // CurrentAnimId of the hurt pose
 inline constexpr u8 kShakeSmall = 7;   // ShakeMagnitude of a bump, a scatter or a bouncing bonus
 inline constexpr u8 kShakeBomb = 9;
@@ -48,13 +48,9 @@ void rebound(Sim& g, i16 speed_y, u8 depth) {
 // hearts the player dies.
 void hurt_by_creature(Sim& g, unsigned c) {
     GameState& s = g.st;
-    start_sound_effect(g, sfx::kCreatureHurts, slot_sound_source(child_at(s, c), child_render_slot(c)));
-    spawner_of(g, c).flags &= ~assets::kEntFall;   // this creature will now die by bursting
-    PlayerSlot& player = s.slots.player;
-    player.blink = kHurtBlink;
-    s.per_life.attack_anim_lock = 0;
-    player.vel_y = kHurtRecoilSpeed;
-    player.vel_x = -4 * player.vel_x;   // thrown back, faster
+    start_sound_effect(g, Sfx::CreatureHurts, slot_sound_source(child_at(s, c), child_slot_number(c)));
+    spawner_of(g.st, c).flags &= ~assets::kEntFall;   // this creature will now die by bursting
+    knock_back_player(g, static_cast<i16>(-4 * s.slots.player.vel_x), kHurtRecoilSpeed);   // back, faster
     s.per_life.player_air_flags = 0;
     const u8 had_glider = s.per_life.has_glider;
     s.per_life.has_glider = 0;
@@ -81,7 +77,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     }
     if (s.per_life.player_air_flags == 0) {
         // Not flying: a bounce. Every second bounce up to the 11th shows a growing popup.
-        start_sound_effect(g, sfx::kBounce, slot_sound_source(creature, child_render_slot(c)));
+        start_sound_effect(g, Sfx::Bounce, slot_sound_source(creature, child_slot_number(c)));
         const u8 bounces = creature.hit_counter >> 2;
         if (bounces != kMaxBounces) {
             creature.hit_counter += 4;
@@ -109,7 +105,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     // sideways as the player fell.
     creature.state = kChildDying;
     skip_script_to_marker(g, c);
-    spawner_of(g, c).flags &= ~assets::kEntTerrain;
+    spawner_of(g.st, c).flags &= ~assets::kEntTerrain;
     creature.vel_y = kStompedFlightSpeed;
     const bool right_of_player = creature.x > player.x;
     creature.vel_x = 3 * (right_of_player ? fall_speed : -fall_speed);
@@ -120,34 +116,8 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
 
 enum class Pass { Next, End };
 
-// Pickup types: frame number - 35h (the level load rebases the frames so that the type does not
-// depend on the level), in the order the contact tests them (items-and-scoring.md 3).
-namespace pickup {
-inline constexpr u16 kTypeBase = 0x35;
-inline constexpr u16 kWaterTap = 0x91;   // frame C6h: an ordinary tally item that also makes the flies flee
-inline constexpr u16 kOpenExit = 0xE2;
-inline constexpr u16 kWarp = 0x102;
-inline constexpr u16 kCheckpoint = 0xE4;
-inline constexpr u16 kExtraLife = 0xAE;
-inline constexpr u16 kClub = 0x0D, kHammer = 0xB6, kAxe = 0x2C, kDoubleAxe = 0xE0;   // weapons 0..3
-inline constexpr u16 kLastFood = 0x14;           // 00h..14h: food, a piece of energy each
-inline constexpr u16 kFirstBonusLetter = 0x27;   // 27h..2Bh: B, O, N, U, S (15h..26h: nothing)
-inline constexpr u16 kLastBonusLetterRange = 0x2C;
-// 2Dh..32h: the special items pot, lighter, stove, fork, knife, spoon (SpecialItemMask bits 0..5).
-inline constexpr u16 kFirstSpecialItem = 0x2D;
-inline constexpr u16 kLastSpecialItem = 0x32;
-inline constexpr unsigned kLighterBit = 1;       // 2Eh: the lighter, opens the exits
-inline constexpr u16 kLastBigBonus = 0x40;       // 33h..40h
-inline constexpr u16 kLastGlider = 0x4A;         // 41h..4Ah: the hang glider
-inline constexpr u16 kLastTallyItem = 0xA6;      // 4Bh..A6h
-inline constexpr u16 kSkull = 0xA7, kSkull2 = 0xA8;   // the poison skull (two sprites)
-inline constexpr u16 kGrenade = 0xA9;
-inline constexpr u16 kBomb = 0xAA;
-inline constexpr u16 kEnergy = 0xAD;
-inline constexpr u16 kLightSwitchOn = 0xB4;
-inline constexpr u16 kLightSwitchOff = 0xB5;
-inline constexpr u16 kFirstTallyIndexType = 0x39;   // ItemTallyCounts index = type - 39h
-}  // namespace pickup
+// Pickup types (pickups.hpp): frame number - 35h; the level load rebases the frames so that the
+// type does not depend on the level.
 
 // Frame numbers (not types) the contact pass knows.
 // The minotaur's hazards (level 9): touching one hurts.
@@ -177,7 +147,7 @@ struct PickupContact {
     unsigned slot;
     u16 taken_frame;
 
-    void sound(u16 id) { start_sound_effect(g, id, slot_sound_source(p, slot)); }
+    void sound(Sfx id) { start_sound_effect(g, id, slot_sound_source(p, slot)); }
 
     void retire_pickup() { effects_detail::retire_pickup(g.st, p.link); }
 
@@ -199,7 +169,7 @@ struct PickupContact {
         for (unsigned c = 0; c < pool_count(g.st, PoolKind::Child); ++c) {
             ChildSlot& creature = child_at(g.st, c);
             if (creature.is_free()) continue;
-            if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
+            if (spawner_of(g.st, c).flags & assets::kEntNoHit) continue;
             if (!creature.drawn()) continue;
             f(c, creature);
         }
@@ -229,10 +199,8 @@ struct PickupContact {
             trigger_player_respawn_core(g);
             return Pass::Next;
         }
-        sound(sfx::kHurt);
-        s.slots.player.blink = kHurtBlink;
-        s.slots.player.sub_anim_key = 0;
-        s.slots.player.current_anim_id = kHurtAnim;
+        sound(Sfx::Hurt);
+        hurt_pose();
         --s.life.energy;
         const u8 left = s.life.energy;
         s.life.energy = 1;   // scatter one heart's worth
@@ -269,7 +237,7 @@ struct PickupContact {
     // Food: six pieces make a heart, unless the energy is full.
     Pass food() {
         GameState& s = g.st;
-        sound(sfx::kPickup);
+        sound(Sfx::Pickup);
         retire_pickup();
         ++s.per_life.energy_pieces;
         if (s.per_life.energy_pieces < kPiecesPerHeart) return Pass::Next;
@@ -283,7 +251,7 @@ struct PickupContact {
     // stays (the record gets its frame back).
     Pass big_bonus(u16 type) {
         GameState& s = g.st;
-        sound(sfx::kBonus);
+        sound(Sfx::Bonus);
         if (p.vel_y < kFallingBonusSpeed) return tally_item(type);
         p.vel_y = -p.vel_y;
         const u8 r = next_wind_random(g);
@@ -297,13 +265,19 @@ struct PickupContact {
         return Pass::Next;
     }
 
+    // A falling hazard and the poison skull hurt without a throw: the hurt pose and the blink.
+    void hurt_pose() {
+        PlayerSlot& player = g.st.slots.player;
+        player.blink = kHurtBlink;
+        player.sub_anim_key = 0;
+        player.current_anim_id = kHurtAnim;
+    }
+
     // The poison skull: hurts and throws all the energy away as bones.
     Pass skull() {
         GameState& s = g.st;
-        sound(sfx::kHurt);
-        s.slots.player.blink = kHurtBlink;
-        s.slots.player.sub_anim_key = 0;
-        s.slots.player.current_anim_id = kHurtAnim;
+        sound(Sfx::Hurt);
+        hurt_pose();
         scatter_player_energy(g);
         s.per_life.shake_magnitude = kShakeSmall;
         retire_pickup();
@@ -316,7 +290,7 @@ struct PickupContact {
         const u16 type = frame_number - pickup::kTypeBase;
         if (type == pickup::kWaterTap) {
             for (Fly& f : s.life.flies) f.flee = kFlyFlee;
-            sound(sfx::kPickup);
+            sound(Sfx::Pickup);
             return tally_item(type);
         }
         // The floppy release's program lacks the height test (DEVIATIONS.md "The floppy
@@ -328,19 +302,19 @@ struct PickupContact {
         }
         if (type == pickup::kCheckpoint) return checkpoint();
         if (type == pickup::kExtraLife) {
-            sound(sfx::kBonus);
+            sound(Sfx::Bonus);
             increment_player_lives(g);
             spawn_score_popup(g, kExtraLifePopupFrame, kSlotPlayer);
             return retire_and_next();
         }
-        if (type == pickup::kClub || type == pickup::kHammer || type == pickup::kAxe || type == pickup::kDoubleAxe) {
-            sound(sfx::kPickup);
-            s.game.player_weapon_type = type == pickup::kClub ? 0 : type == pickup::kHammer ? 1 : type == pickup::kAxe ? 2 : 3;
+        if (const std::optional<u8> weapon = pickup::weapon_of(type)) {
+            sound(Sfx::Pickup);
+            s.game.player_weapon_type = *weapon;
             return retire_and_next();
         }
         if (type <= pickup::kLastFood) return food();
         if (type <= pickup::kLastBonusLetterRange) {
-            sound(sfx::kPickup);
+            sound(Sfx::Pickup);
             if (type < pickup::kFirstBonusLetter) return Pass::Next;
             const unsigned letter = type - pickup::kFirstBonusLetter;
             if (letter >= kAllBonusLetters) return Pass::Next;
@@ -348,7 +322,7 @@ struct PickupContact {
             return retire_and_next();
         }
         if (type <= pickup::kLastSpecialItem) {
-            sound(sfx::kPickup);
+            sound(Sfx::Pickup);
             const unsigned bit = type - pickup::kFirstSpecialItem;
             s.game.special_item_mask |= 1u << bit;
             if (bit == pickup::kLighterBit) {
@@ -359,27 +333,27 @@ struct PickupContact {
         }
         if (type <= pickup::kLastBigBonus) return big_bonus(type);
         if (type <= pickup::kLastGlider) {
-            sound(sfx::kPickup);
+            sound(Sfx::Pickup);
             if (s.per_life.has_glider != 0) return Pass::Next;   // already gliding: it stays
             s.per_life.has_glider = 1;
             s.slots.player.current_anim_id = kAnimRestart;
             return retire_and_next();
         }
         if (type <= pickup::kLastTallyItem) {
-            sound(sfx::kPickup);
+            sound(Sfx::Pickup);
             return tally_item(type);
         }
         if (type == pickup::kEnergy) {
             // At full energy it stays, and the pass ends.
             if (s.life.energy >= kFullEnergy) return Pass::End;
             ++s.life.energy;
-            sound(sfx::kBonus);
+            sound(Sfx::Bonus);
             return retire_and_next();
         }
         if (type == pickup::kSkull || type == pickup::kSkull2) return skull();
         if (type == pickup::kGrenade) {
             // Every target creature dies; the killer is this record (frame 0xFFFF: it "faces left").
-            sound(sfx::kBomb);
+            sound(Sfx::Bomb);
             each_target_creature([&](unsigned c, ChildSlot&) { kill_creature(g, c, slot); });
             s.per_life.shake_magnitude = kShakeBomb;
             retire_pickup();
@@ -387,10 +361,10 @@ struct PickupContact {
         }
         if (type == pickup::kBomb) {
             // Every target creature vanishes into four random pickups.
-            sound(sfx::kBomb);
+            sound(Sfx::Bomb);
             each_target_creature([&](unsigned c, ChildSlot& creature) {
                 creature.state = kChildDying;
-                free_render_slot(g, child_render_slot(c));
+                free_render_slot(g, child_slot_number(c));
                 spawn_four_pickups(g, creature.x, creature.y);
             });
             retire_pickup();
@@ -398,7 +372,7 @@ struct PickupContact {
         }
         if (type == pickup::kLightSwitchOff) {
             if (s.per_life.lights_off_flag != 1) {
-                sound(sfx::kHurt);
+                sound(Sfx::Hurt);
                 s.per_life.fade_in_active = 0;
                 s.per_life.fade_out_active = 1;
                 s.per_life.palette_fade_step = 0;
@@ -441,6 +415,14 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
 
 }  // namespace
 
+void knock_back_player(Sim& g, i16 vel_x, i16 vel_y) {
+    PlayerSlot& player = g.st.slots.player;
+    player.blink = kHurtBlink;
+    g.st.per_life.attack_anim_lock = 0;
+    player.vel_y = vel_y;
+    player.vel_x = vel_x;
+}
+
 // ProcessPlayerContacts: unless the player is blinking after a hurt, the creatures (in pool order:
 // the first touch that ends the pass wins); then the particles and the pickups on screen.
 void process_player_contacts(Sim& g) {
@@ -451,9 +433,9 @@ void process_player_contacts(Sim& g) {
             ChildSlot& creature = child_at(s, c);
             if (creature.is_free()) continue;
             if (!creature.drawn()) continue;
-            if (spawner_of(g, c).flags & assets::kEntNoHit) continue;
+            if (spawner_of(g.st, c).flags & assets::kEntNoHit) continue;
             if (creature.state == kChildDying) continue;
-            const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, child_render_slot(c));
+            const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, child_slot_number(c));
             if (!touch) continue;
             if (creature_contact(g, c, touch)) return;
         }

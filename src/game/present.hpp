@@ -128,10 +128,10 @@ void clear_draw_page(Sim& g);
 // records; publish the shown record (game/scene.hpp). PresentFrame's flip.
 void flip_display_page(Sim& g);
 
-// SetDacBlock0To15IfFlag (system.c): colours 0..15 = `block`. The original sets them only on a
-// VGA, which the reference configuration always has. (Unused: the credits screens call the
-// runtime's own set_dac_block_0_15 with kStartupDacTable.)
-void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block);
+// Palette entries 0..15 from a 16-entry table, at once: the screens' BIOS DAC block writes, and
+// SetDacBlock0To15IfFlag (system.c; SetStartupPalette's), which the original makes only on a
+// VGA, which the reference configuration always has.
+void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block);
 
 // SetLevelVideoMode (render.c; its state effects): mode 0Dh (the BIOS default DAC: entries
 // 0..63 the CGA-compatible set, 64..255 zero; display memory cleared; video output on), DisplayPage
@@ -148,6 +148,10 @@ void clear_display_page(Sim& g);
 // Identity rules (a), (b), (c): render slot `slot` (0..115) gets a new generation (handed out,
 // freed, owner changed, frame word 0xFFFF <-> a frame).
 void bump_slot_generation(Sim& g, unsigned slot);
+
+// Writes the frame word of render slot `slot`: a write that frees a live slot or fills a free
+// one bumps its generation (rules (a), (b)). The frame word's other changes keep the identity.
+void set_slot_frame(Sim& g, unsigned slot, u16 frame);
 
 // Identity rule (d): every render slot gets a new generation (ResetRenderSlots, LoadLevel).
 void bump_all_slot_generations(Sim& g);

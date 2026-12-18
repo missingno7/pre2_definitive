@@ -19,17 +19,6 @@ namespace effects_detail {
 
 // ---- vocabulary ------------------------------------------------------------------------------
 
-// Sound effects started by the effects (audio.md 5 lists every trigger).
-namespace sfx {
-inline constexpr u16 kBomb = 0;            // the grenade and bomb pickups
-inline constexpr u16 kHurt = 1;            // a hazard or the poison skull hurts the player
-inline constexpr u16 kKill = 2;            // a weapon kills a creature
-inline constexpr u16 kBounce = 3;          // the player bounces on a creature
-inline constexpr u16 kBonus = 4;           // extra life, energy, a bouncing big bonus
-inline constexpr u16 kPickup = 8;          // most pickups
-inline constexpr u16 kCreatureHurts = 9;   // a creature hurts the player
-}  // namespace sfx
-
 // Sprite frames (frame numbers, without the frame word's flag bits).
 // Bones (kBonesFrame, effects.hpp): what a killed creature or the player's lost energy bursts
 // into. Frames 46h..49h spin while they slide; touched, each one is small food (types 11h..14h):
@@ -53,30 +42,7 @@ inline constexpr bool is_rubble_frame(u16 frame_number) {
 inline constexpr u16 kParticleLife = 0xC6;
 inline constexpr i16 kParticleTouchableLife = 0xBC;
 
-// The whole pixels a speed moves in a frame: the speed (1/16 pixel per frame, read as signed)
-// shifted arithmetically, so a slow leftward speed still moves one pixel left.
-inline constexpr i16 pixel_step(i16 speed) { return speed >> 4; }
-
-// The tile (16 pixels) a position in pixels lies in; the position is read as signed, so a point
-// left of or above the map has a negative tile.
-inline constexpr i16 tile_of(i16 pixel) { return pixel >> 4; }
-
-// The map cell (row * 256 + column) of a pixel position. Row and column are taken modulo 256, as
-// the original assembles the cell from two bytes: a point left of or above the map wraps into
-// the map's other edge.
-inline constexpr u16 cell_at(i16 x, i16 y) {
-    return static_cast<u16>((tile_of(y) & 0xFF) << 8 | (tile_of(x) & 0xFF));
-}
-
 // ---- render slots ----------------------------------------------------------------------------
-
-// Creature c (pools.hpp child_at: 0..11 the original slots, 12.. the widescreen simulation's).
-inline unsigned child_render_slot(unsigned c) { return child_slot_number(c); }
-
-// The spawner (level entity) that creature c belongs to.
-inline assets::Entity& spawner_of(Sim& g, unsigned c) {
-    return g.st.live.entities.records[child_at(g.st, c).owner.index];
-}
 
 // The sound source of a render slot: its position. The widescreen simulation's extension slots
 // above FEh are reported as FFh (the slot byte is only an observation; the mixer uses the
@@ -93,12 +59,7 @@ inline void retire_pickup(GameState& s, SourceRef link) {
 }
 
 // Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).
-inline void free_render_slot(Sim& g, unsigned slot) {
-    SlotHeader& h = g.st.slots.header(slot);
-    const bool was_live = !h.is_free();
-    h.frame = kSlotFree;
-    if (was_live) bump_slot_generation(g, slot);
-}
+inline void free_render_slot(Sim& g, unsigned slot) { set_slot_frame(g, slot, kSlotFree); }
 
 // ---- bursts (effects_pools.cpp) --------------------------------------------------------------
 

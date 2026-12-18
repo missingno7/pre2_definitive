@@ -106,9 +106,6 @@ void publish_screen(Sim& g);
 // Scene::palette of the scene in g.out (LevelRestart fades the last gameplay picture).
 void publish_palette(Sim& g);
 
-// Palette entries 0..15 from a 16-entry table, at once.
-void set_dac_block_0_15(Sim& g, const tables::Rgb6* block);
-
 // The video modes the screens set themselves (the BIOS mode numbers).
 enum class VideoMode : u8 {
     HighRes16 = 0x12,    // 640x480, 16 colours: the intro picture

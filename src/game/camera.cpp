@@ -228,8 +228,8 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
              s.per_life.respawn_state != 0 || s.per_life.end_signal != 0 || s.per_life.level_end_mode != 0;
     v.look = s.view.modern.look;
-    v.cam_x = s.camera.camera_col * 16 + s.view.modern.fine_x;
-    v.cam_y = s.camera.camera_row * 16 + s.per_life.fine_scroll;
+    v.cam_x = camera_px_x(s);
+    v.cam_y = camera_px_y(s);
     v.min_x = camera_left_limit_col(g) * 16;
     v.max_x = scroll_right_limit_col(g) * 16;
     v.min_y = 0;
@@ -306,8 +306,8 @@ void update_modern_camera(Sim& g, bool cut) {
         move_camera_y(g, r.y);
     }
     // The overlay's record, in the picture of the camera reached.
-    const int ox = r.x - (v.lock_x ? v.cam_x : s.camera.camera_col * 16 + m.fine_x);
-    const int oy = r.y - (v.lock_y ? v.cam_y : s.camera.camera_row * 16 + s.per_life.fine_scroll);
+    const int ox = r.x - (v.lock_x ? v.cam_x : camera_px_x(s));
+    const int oy = r.y - (v.lock_y ? v.cam_y : camera_px_y(s));
     ModernCameraView& d = m.view;
     d.active = true;
     d.held = v.held;

@@ -91,6 +91,13 @@ unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u1
 void spawn_four_pickups(Sim& g, i16 x, i16 y);
 void spawn_four_particles(Sim& g, i16 x, i16 y, u16 frame);
 
+inline constexpr u8 kHurtBlink = 44;   // PlayerHurtTimer: frames of blinking invulnerability
+
+// The player is hurt and thrown at (`vel_x`, `vel_y`) (1/16 pixel per frame): kHurtBlink frames of
+// blinking, and an attack under way is released. A creature's touch and the bosses' parts throw
+// the player this way (what else is lost or reset is the caller's).
+void knock_back_player(Sim& g, i16 vel_x, i16 vel_y);
+
 // ComputePasswordCode: the level code of `value` (a level number, + 0Ah in expert mode), from
 // cfg.password_seed (BiosSeed) and cfg.cpu_class.
 u16 compute_password_code(Sim& g, u16 value);

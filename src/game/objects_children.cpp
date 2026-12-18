@@ -34,7 +34,7 @@ void update_object_terrain(Sim& g, unsigned c) {
     constexpr i16 kSettleSpeed = 0x20;    // a rebound of 2 px per frame or less settles
 
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     const u16 foot_cell = cell_at(creature.x, creature.y);
     const u8 foot_tile = map_at(g, foot_cell);
     const u8 tile_above_foot = map_at(g, cell_above(foot_cell));
@@ -107,7 +107,7 @@ void update_dropper(Sim& g, unsigned c) {
     enum : u8 { kWaiting = 0, kDropping = 1, kWalking = 2 };
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     switch (creature.state) {
     case kWaiting:
         if (!tick_entity_period(spawner)) return;
@@ -145,7 +145,7 @@ void update_rope_bob(Sim& g, unsigned c) {
     enum : u8 { kLowering = 0, kRising = 1 };
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    const assets::Entity& spawner = owner_of(g, c);
+    const assets::Entity& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindBob>(spawner.params);
     if (creature.state > kRising) {
         if (creature.state == kChildDying) update_dying_creature(g, c);
@@ -176,7 +176,7 @@ void update_rope_walker(Sim& g, unsigned c) {
     enum : u8 { kHanging = 0, kLowering = 1, kWalking = 2 };
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     switch (creature.state) {
     case kHanging:
         if (!tick_entity_period(spawner)) return;
@@ -212,7 +212,7 @@ void update_pendulum(Sim& g, unsigned c) {
     constexpr u8 kSwingOutStep = 4;
     enum : u8 { kLowering = 0, kSwingingOut = 1, kSwinging = 2 };
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     auto& p = std::get<assets::KindOrbit>(spawner.params);
     cull_far_creature(g, c, spawner.x, spawner.y);
     switch (creature.state) {
@@ -257,7 +257,7 @@ void update_pouncer(Sim& g, unsigned c) {
     constexpr u8 kRunning = kChildCommitted + 1;
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    const auto& p = std::get<assets::KindPounce>(owner_of(g, c).params);
+    const auto& p = std::get<assets::KindPounce>(spawner_of(g.st, c).params);
     switch (creature.state) {
     case 0: {
         face_player(g, c);
@@ -301,7 +301,7 @@ void update_wanderer(Sim& g, unsigned c) {
     enum : u8 { kWaiting = 0, kWandering = 1 };
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    auto& p = std::get<assets::KindWanderer>(owner_of(g, c).params);
+    auto& p = std::get<assets::KindWanderer>(spawner_of(g.st, c).params);
     if (creature.state == kWaiting) {
         face_player(g, c);
         if (p.range < tile_distance(g.st.slots.player.x, creature.x)) return;
@@ -366,7 +366,7 @@ void update_wanderer(Sim& g, unsigned c) {
 void update_diver(Sim& g, unsigned c) {
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    const auto& p = std::get<assets::KindLeaper>(owner_of(g, c).params);
+    const auto& p = std::get<assets::KindLeaper>(spawner_of(g.st, c).params);
     switch (creature.state) {
     case 0: {
         face_player(g, c);
@@ -391,7 +391,7 @@ void update_diver(Sim& g, unsigned c) {
 // UpdateHopChild).
 void start_hop(Sim& g, unsigned c) {
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindHopper>(spawner.params);
     creature.vel_y = -speed_from_px(p.jump_speed);
     creature.vel_x = directed(speed_from_px(p.speed_x), !(player_x(g) > creature.x));
@@ -410,7 +410,7 @@ void update_hopper(Sim& g, unsigned c) {
     constexpr u8 kLanded = kChildCommitted + 2;
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindHopper>(spawner.params);
     if (creature.vel_x == 0) face_player(g, c);
     switch (creature.state) {
@@ -453,7 +453,7 @@ void update_patroller(Sim& g, unsigned c) {
     constexpr int kAcceleration = 3;
     enum : u8 { kGoingRight = 0, kGoingLeft = 1 };
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     auto& p = std::get<assets::KindPatrol>(spawner.params);
     const i16 left = p.left_x;
     const i16 right = p.right_x;
@@ -505,7 +505,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
     enum : u8 { kSettling = 0, kLanded = 1, kWindingUp = 2, kStopped = 3 };
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     const u8 state = creature.state;
     if (g.st.game.current_level == 5 && g.st.per_life.shake_magnitude != 0 && state != kStopped && state != kChildDying)
         spawner.timer = 1;
@@ -559,7 +559,7 @@ void update_ambusher(Sim& g, unsigned c, u8 script_events) {
     enum : u8 { kHidden = 0, kLeaping = 1 };
     cull_far_creature(g, c);
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindAmbush>(spawner.params);
     switch (creature.state) {
     case kHidden:
@@ -588,7 +588,7 @@ void update_roller(Sim& g, unsigned c) {
     constexpr u8 kOffScreenLimit = 154;
     enum : u8 { kLaunch = 0, kRolling = 1 };
     ChildSlot& creature = child_slot(g, c);
-    assets::Entity& spawner = owner_of(g, c);
+    assets::Entity& spawner = spawner_of(g.st, c);
     switch (creature.state) {
     case kLaunch: {
         const i8 speed_px = std::get<assets::KindRoller>(spawner.params).speed;

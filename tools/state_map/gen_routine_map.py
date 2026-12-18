@@ -194,7 +194,7 @@ OVERRIDE = {
     'PageInResource': 'machine: dropped (resource files)',
     'resource_sound_update': 'private to sound.hpp', 'activate_slot_body': 'private to sound.hpp',
     'ReadJoystickTimes': 'private to input.hpp',
-    'SetDacBlock0To15IfFlag': 'present.hpp',
+    'SetDacBlock0To15IfFlag': 'present.hpp: set_dac_block_0_15',
     'WaitForButtonPressRelease': 'runtime play flow',
     'SetStartupPalette': 'runtime frontend', 'PrintDecimalWord': 'runtime frontend',
     'PrintAsciiz': 'runtime frontend', 'DrawFontChar': 'runtime frontend',

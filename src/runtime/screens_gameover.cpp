@@ -14,6 +14,7 @@
 #include "game/level.hpp"
 #include "game/present.hpp"
 #include "game/scene.hpp"
+#include "game/script.hpp"
 #include "game/sim.hpp"
 #include "game/tables/frontend.hpp"
 #include "game/tables/math.hpp"
@@ -24,7 +25,6 @@
 namespace pre2 {
 
 using namespace screens_detail;
-using play::set_slot_frame;
 
 namespace {
 
@@ -71,16 +71,12 @@ void copy_orbiter_to_front(Sim& g, unsigned i) {
     static_cast<SlotHeader&>(s.slots.children[i]) = static_cast<const SlotHeader&>(s.slots.pool[kOrbiterPool0 + i]);
 }
 
-// A script word: the next frame offset, or (negative) a jump back in bytes.
+// The next frame offset of an orbiter's path script.
 u16 next_path_word(tables::GameOverPathRef& path) {
-    u16 position = path.index;
-    u16 word = tables::kGameOverOrbitPaths[position];
-    while (word & 0x8000) {
-        position = static_cast<u16>(position + static_cast<i16>(word) / 2);
-        word = tables::kGameOverOrbitPaths[position];
-    }
-    path.index = static_cast<u16>(position + 1);
-    return word;
+    const ScriptWord step = read_script_step(path.index, FollowJumps::All,
+                                             [](int i) { return tables::kGameOverOrbitPaths[static_cast<std::size_t>(i)]; });
+    path.index = static_cast<u16>(step.index + 1);
+    return step.word;
 }
 
 // Original: UpdateGameOverSprites.
@@ -173,7 +169,7 @@ void begin_run_game_over_screen(Sim& g) {
     // the picture. The file is decoded into the memory the level map used (screens.c
     // RunGameOverScreen): it overwrites the map.
     decode_picture_into_level_segment(g, g.game_assets().game_over.image, 0);
-    set_dac_block_0_15(g, tables::kGameOverPalette.data());
+    set_dac_block_0_15(g, tables::kGameOverPalette);
     for (unsigned k = 0; k < kSlotCount; ++k) set_slot_frame(g, k, kSlotFree);
     // "GAMEOVER": a sprite per letter, 24 pixels apart, 48 more between the words; each letter
     // starts with its own random bob speed (the first four never 0).

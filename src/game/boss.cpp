@@ -36,20 +36,9 @@ constexpr u16 kLighterFrame = 0x0063;  // the lighter, which opens the exit
 
 }  // namespace
 
-void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
-    SlotHeader& h = g.st.slots.header(slot);
-    const bool was_free = h.is_free();
-    h.frame = frame;
-    if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
-}
-
-void knock_back_player(Sim& g, i16 vel_x, i16 vel_y) {
-    PlayerSlot& player = g.st.slots.player;
-    player.blink = kHurtFrames;
-    g.st.per_life.attack_anim_lock = 0;
-    player.vel_y = vel_y;
-    player.motion_shift = kKnockbackTraction;
-    player.vel_x = vel_x;
+void knock_back_sliding(Sim& g, i16 vel_x, i16 vel_y) {
+    knock_back_player(g, vel_x, vel_y);
+    g.st.slots.player.motion_shift = kKnockbackTraction;
 }
 
 void set_gauge_sprites(Sim& g, unsigned count) {
@@ -89,7 +78,6 @@ namespace {
 using boss_detail::kAnimJump;
 using boss_detail::kBounceVelY;
 using boss_detail::kHighBounceVelY;
-using boss_detail::set_slot_frame;
 
 // BossState: what the gorilla is doing (bosses.md 2.4). assets::kBossInactive: no gorilla, or
 // defeated.
@@ -165,10 +153,10 @@ void part_hurts_player(Sim& g, unsigned slot) {
     const u8 aggression = static_cast<u8>(g.st.per_life.boss_counter - calm_down);
     g.st.per_life.boss_counter = aggression >= 0x80 ? 0 : aggression;
     drain_player_energy(g);
-    start_sound_effect(g, boss_detail::kSoundPlayerHurt, slot_source(g, AudioSourceKind::Boss, slot));
+    start_sound_effect(g, Sfx::Hurt, slot_source(g, AudioSourceKind::Boss, slot));
     const i16 player_x = g.st.slots.player.x;
     const i16 boss_x = boss.boss_x;
-    boss_detail::knock_back_player(g, player_x < boss_x ? -128 : 128, -128);
+    boss_detail::knock_back_sliding(g, player_x < boss_x ? -128 : 128, -128);
     g.st.per_life.player_air_flags = 0;
 }
 
@@ -185,7 +173,7 @@ void check_player_contact(Sim& g) {
     i16 bounce = kBounceVelY;
     if (g.st.input.input_up != 0) {
         bounce = kHighBounceVelY;
-        start_sound_effect(g, boss_detail::kSoundHighBounce, slot_source(g, AudioSourceKind::Boss, head));
+        start_sound_effect(g, Sfx::Bounce, slot_source(g, AudioSourceKind::Boss, head));
     }
     g.st.slots.player.vel_y = bounce;
 }
@@ -214,7 +202,7 @@ void gorilla_hit(Sim& g, unsigned slot) {
     // Too soon after the last hit: nothing, and the weapon stays to hit again later.
     if (std::abs(since_last_hit) <= kHitCooldownFrames) return;
     g.st.boss.boss_hit_tick = now;
-    start_sound_effect(g, boss_detail::kSoundBossHit, slot_source(g, AudioSourceKind::Record, slot));
+    start_sound_effect(g, Sfx::Pickup, slot_source(g, AudioSourceKind::Record, slot));
     for (BossPartSlot& p : g.st.slots.boss_parts) p.request_flash();
     g.st.per_life.has_glider = 0;
     increment_aggression(g);

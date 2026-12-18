@@ -39,6 +39,8 @@ unsigned popup_slot_number(unsigned n);
 TerrainSlot& terrain_at(GameState& s, unsigned n);   // terrain projections only (0..15)
 unsigned terrain_slot_number(unsigned n);
 RopeDot& point_at(GameState& s, unsigned n);
+// The spawner (level entity) that creature c belongs to.
+inline assets::Entity& spawner_of(GameState& s, unsigned c) { return s.live.entities.records[child_at(s, c).owner.index]; }
 // Read-only views of the same records (presentation readers such as the margin capture).
 const ChildSlot& child_at(const GameState& s, unsigned c);
 const PoolSlot& draw_list_at(const GameState& s, unsigned n);

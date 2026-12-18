@@ -14,15 +14,10 @@ namespace pre2 {
 //
 // Positions (pixels; above or left of the map is negative) and speeds (1/16 pixel per frame) are
 // signed 16-bit. Arithmetic on them that is stored back into a field keeps its low 16 bits
-// (wrap16): the word arithmetic of the original game.
+// (wrap16): the word arithmetic of the original game. pixel_step, tile_of and the map cells are
+// in state.hpp, beside the map.
 
-// Speeds are in 1/16 pixel per frame. The whole pixels a speed moves in one frame round toward
-// minus infinity: +1..+15 move 0 px, -1..-15 move one pixel left (physics-and-collision.md 1).
-// Every position update of the player and the projectiles uses this step.
-constexpr i16 pixel_step(i16 speed) { return speed >> 4; }
-
-// The 16-px tile row or column that holds a pixel coordinate (negative above / left of the map).
-constexpr i16 tile_of(i16 pixel) { return pixel >> 4; }
+// ---- facing --------------------------------------------------------------------------------------
 
 // The facing is +1 (right), -1 (left) or 0 (not yet chosen in this life). The original mirrors
 // frames from bit 7 of its low byte, which of these values only -1 has.
@@ -60,17 +55,6 @@ inline u16& null_record_x(Sim& g) { return g.st.session.null_record_x; }
 
 // The next word of that data (image 0x5756): the ceiling-push record's Y. Nothing writes it.
 inline constexpr u16 kNullRecordY = 0x5756;
-
-
-// ---- slot frame writes with the identity rules ---------------------------------------------------
-
-// Writes the frame word of render slot `slot` (header `h`): a write that frees a live slot or
-// fills a free one bumps the slot generation (scene.hpp rules (a), (b)).
-inline void write_slot_frame(Sim& g, unsigned slot, SlotHeader& h, u16 frame) {
-    const u16 old = h.frame;
-    h.frame = frame;
-    if (old != frame && (old == kSlotFree || frame == kSlotFree)) bump_slot_generation(g, slot);
-}
 
 // The player sprite (slot 0): the swung club, or the hang glider drawn over the body.
 // update_player_begin hides it and the attack or glider code shows it again later in the same

@@ -21,8 +21,7 @@
 namespace pre2 {
 namespace {
 
-using boss_detail::knock_back_player;
-using boss_detail::set_slot_frame;
+using boss_detail::knock_back_sliding;
 
 inline constexpr unsigned kSlotFoliage = kSlotBossPart0;       // 103
 inline constexpr unsigned kSlotBranchB2 = kSlotBossPart0 + 1;  // 104
@@ -56,7 +55,7 @@ void update_leaves(Sim& g) {
         // quirk: the first test of a new leaf uses the mirror slot's stale position and frame
         // (bosses.md 3.3 step 2).
         if (g.st.per_life.respawn_state == 0 && test_hitbox_overlap(g, kSlotPlayer, mirror)) {
-            knock_back_player(g, -128, -128);
+            knock_back_sliding(g, -128, -128);
             drain_player_energy(g);
             leaf.frame = kSlotFree;
             shown_frame = kSlotFree;
@@ -194,7 +193,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
     if (step_frame &&
         (test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA1) || test_hitbox_overlap(g, kSlotPlayer, kSlotBranchA2))) {
         if (player.y > kLowPlayerY) {
-            knock_back_player(g, -128, kThrowVelY);
+            knock_back_sliding(g, -128, kThrowVelY);
             drain_player_energy(g);
             drain_player_energy(g);
             drain_player_energy(g);
@@ -264,7 +263,7 @@ void update_level5_sequence(Sim& g) {
         branch_a_contact(g, step_frame);
         check_weapon_hits(g);
         if (g.st.slots.player.x > kRightWallX) {
-            knock_back_player(g, -160, -144);
+            knock_back_sliding(g, -160, -144);
             drain_player_energy(g);
         }
     }

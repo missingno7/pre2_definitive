@@ -76,7 +76,7 @@ void print_number(Sim& g, TextCursor& c, u16 value) {
 // A cleared page in the start-up palette: the start of both pages.
 void start_text_page(Sim& g) {
     clear_display_page(g);
-    set_dac_block_0_15(g, tables::kStartupDacTable.data());
+    set_dac_block_0_15(g, tables::kStartupDacTable);
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::TextPage;

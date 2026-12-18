@@ -9,6 +9,7 @@
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/scene.hpp"
+#include "game/script.hpp"
 #include "game/sim.hpp"
 #include "game/tables/entities.hpp"
 #include "game/tables/player.hpp"
@@ -18,7 +19,6 @@
 namespace pre2 {
 
 using namespace screens_detail;
-using play::set_slot_frame;
 
 // ---- the attract scene -------------------------------------------------------------------------------
 //
@@ -41,16 +41,12 @@ constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
 // jump back (in bytes); otherwise the word is the frame, mirrored when the creature faces left.
 void step_sprite_animation(Sim& g, unsigned slot) {
     IntroSpriteBody& body = g.st.screens.intro[slot - kCreatureSlot0];
-    u16 position = body.script.index;
-    u16 word = tables::kChildScripts[position];
-    if (word & 0x8000) {
-        position = static_cast<u16>(position + static_cast<i16>(word) / 2);
-        word = tables::kChildScripts[position];
-    }
-    u16 frame = static_cast<u16>(frame_number(word) + kCreatureFrameBase);
+    const ScriptWord step = read_script_step(body.script.index, FollowJumps::One,
+                                             [](int i) { return tables::kChildScripts[static_cast<std::size_t>(i)]; });
+    u16 frame = static_cast<u16>(frame_number(step.word) + kCreatureFrameBase);
     if (body.facing & 0x80) frame |= kFrameMirror;
     set_slot_frame(g, slot, frame);
-    body.script.index = static_cast<u16>(position + 1);
+    body.script.index = static_cast<u16>(step.index + 1);
 }
 
 // One frame of the scene: the MENU2 picture restored over the whole draw page, the sprites over

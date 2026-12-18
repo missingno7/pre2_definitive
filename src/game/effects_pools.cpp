@@ -34,13 +34,6 @@ inline constexpr int kPickupWindowCols = 22;
 inline constexpr int kPickupWindowRows = 43;
 inline constexpr int kWidePickupMarginCols = 2;   // widescreen simulation: two tiles on each side
 
-// The score is a 32-bit count kept in two words; it wraps at 2^32 like the original's add/adc.
-void add_score(GameState& s, u16 points) {
-    const u32 score = (u32{s.game.score_high} << 16 | s.game.score_low) + points;
-    s.game.score_low = static_cast<u16>(score);
-    s.game.score_high = static_cast<u16>(score >> 16);
-}
-
 // The first free score-popup record. The widescreen simulation (c/effects.c SpawnDebrisElement,
 // PRE2_POOL_DEBRIS) doubles a full pool once (up to 128) and goes on searching in the new
 // records. Nothing when the pool is full.
@@ -61,7 +54,7 @@ std::optional<unsigned> find_free_popup(GameState& s) {
 std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slot) {
     GameState& s = g.st;
     // A score popup adds its value before the pool search: also when no popup can be shown.
-    if (frame >= kFirstScoreFrame && frame <= kLastScoreFrame) add_score(s, tables::kBonusPointTable[frame - kFirstScoreFrame]);
+    if (frame >= kFirstScoreFrame && frame <= kLastScoreFrame) s.game.add_score(tables::kBonusPointTable[frame - kFirstScoreFrame]);
     const std::optional<unsigned> found = find_free_popup(s);
     if (!found) {
         // quirk: pool full: no popup, and LastDebrisSlot keeps the previous one (entities.md 10),
@@ -206,9 +199,6 @@ void spawn_four_particles(Sim& g, i16 x, i16 y, u16 frame) {
 }
 
 namespace {
-
-// The cell above `cell`; from row 0 it wraps to row 255.
-u16 cell_above(u16 cell) { return static_cast<u16>(cell - 256); }
 
 // BurstPhysics (part of UpdateBurstParticles): a live particle moves, falls, bounces on the ground
 // and turns at walls. Rubble and wall pieces fall through the scenery.

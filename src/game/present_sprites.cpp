@@ -369,7 +369,7 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
     if (cfg.margin_sources == GameConfig::MarginSources::None || out.surface != Surface::World) return;
     MarginCapture m{s, out};
     m.camera_x = camera_px_x(s);
-    m.camera_y = (s.camera.camera_row << 4) + s.per_life.fine_scroll;
+    m.camera_y = camera_px_y(s);
     m.view_w = s.view.geo.width_px;
     m.view_h = s.view.geo.height_px;
     if (cfg.margin_sources == GameConfig::MarginSources::SleepingTerrain) {
@@ -427,6 +427,13 @@ void bump_slot_generation(Sim& g, unsigned slot) {
     // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
     if (slot == kSlotAttack) return;
     ++g.st.present.slot_generation[slot];
+}
+
+void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
+    SlotHeader& h = g.st.slots.header(slot);
+    const bool was_free = h.is_free();
+    h.frame = frame;
+    if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
 }
 
 void bump_all_slot_generations(Sim& g) {

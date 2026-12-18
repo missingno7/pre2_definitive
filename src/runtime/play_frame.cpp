@@ -61,13 +61,6 @@ Pace wait_sound_ticks(Sim& g) {
     return Pace::Now;
 }
 
-void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
-    SlotHeader& h = g.st.slots.header(slot);
-    const bool was_free = h.is_free();
-    h.frame = frame;
-    if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
-}
-
 void nested_sprite_pass(Sim& g, const FlowHooks& hooks) {
     draw_sprite_objects(g);
     FlowEvent e;

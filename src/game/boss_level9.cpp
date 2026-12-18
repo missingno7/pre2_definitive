@@ -108,7 +108,7 @@ void run_script(Sim& g) {
             continue;
         }
         if (op == kOpSound) {
-            start_sound_effect(g, boss_detail::kSoundMinotaur);
+            start_sound_effect(g, Sfx::Kill);
             ++cursor;
             continue;
         }

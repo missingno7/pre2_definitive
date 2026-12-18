@@ -312,11 +312,6 @@ void publish_palette(Sim& g) {
     g.out.palette_ahead = fade_ahead(g);
 }
 
-void set_dac_block_0_15(Sim& g, const tables::Rgb6* block) {
-    for (unsigned i = 0; i < 16; ++i) g.st.video.dac[i] = assets::Rgb6{block[i].r, block[i].g, block[i].b};
-    g.out.palette_cut = true;
-}
-
 void bios_mode_set(Sim& g, VideoMode mode) {
     FrontendState& f = g.st.frontend;
     for (unsigned i = 0; i < 256; ++i) {

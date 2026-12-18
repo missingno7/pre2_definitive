@@ -6,6 +6,7 @@
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
+#include "game/script.hpp"
 #include "game/sound.hpp"
 
 namespace pre2 {
@@ -33,10 +34,10 @@ constexpr i16 kStandingAttackHop = -32;
 constexpr i16 kCrouchAttackHop = -48;
 
 // The attack sound of each weapon: the club 5, the hammer 0, the thrown axes 10.
-u16 attack_sound(u8 weapon) {
-    if (weapon == kWeaponClub) return 5;
-    if (weapon == kWeaponHammer) return 0;
-    return 10;
+Sfx attack_sound(u8 weapon) {
+    if (weapon == kWeaponClub) return Sfx::ClubSwing;
+    if (weapon == kWeaponHammer) return Sfx::Bomb;
+    return Sfx::Throw;
 }
 
 u16 projectile_script_word(int index) {
@@ -148,7 +149,7 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
         frame |= kFrameMirror;
         vel_x = -vel_x;
     }
-    write_slot_frame(g, kSlotProjectile0 + n, ps, frame);
+    set_slot_frame(g, kSlotProjectile0 + n, frame);
     ps.vel_x = vel_x;
     // quirk: the throw starts from the player sprite's position of the previous frame
     // (player.md 4.4)
@@ -225,21 +226,14 @@ void update_player_projectiles(Sim& g) {
         ProjectileSlot& ps = g.st.slots.projectiles[n];
         if (ps.is_free()) continue;
         if (!ps.drawn()) {
-            write_slot_frame(g, kSlotProjectile0 + n, ps, kSlotFree);
+            set_slot_frame(g, kSlotProjectile0 + n, kSlotFree);
             continue;
         }
         ps.x += pixel_step(ps.vel_x);
         ps.y += pixel_step(ps.vel_y);
-        int index = ps.script.index;
-        u16 word = projectile_script_word(index);
-        const i16 jump_bytes = static_cast<i16>(word);
-        if (jump_bytes < 0) {
-            // one jump back, by bytes (two per word); the word it lands on is the frame
-            index += jump_bytes / 2;
-            word = projectile_script_word(index);
-        }
-        ps.script = ProjectileScriptRef{static_cast<u16>(index + 1)};
-        ps.frame = word | mirror_bit(ps.vel_x < 0);   // the speed's sign bit
+        const ScriptWord step = read_script_step(ps.script.index, FollowJumps::One, projectile_script_word);
+        ps.script = ProjectileScriptRef{static_cast<u16>(step.index + 1)};
+        ps.frame = step.word | mirror_bit(ps.vel_x < 0);   // the speed's sign bit
         run_projectile_kind_handler(ps);
     }
 }
