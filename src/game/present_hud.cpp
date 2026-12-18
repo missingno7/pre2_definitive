@@ -78,21 +78,22 @@ void record_glyph(Sim& g, HudArt art, u8 index, u16 at) {
 // not); only UpdateHud reads the count, which it clears first, so it is a local of update_hud
 // and the blitters here do not count.
 
-// ClearBonusLetterRow: the empty BONUS box art at strip (264, 0).
+// Original: ClearBonusLetterRow. The empty BONUS box art at strip (264, 0).
 void clear_bonus_letter_row(Sim& g) {
     if (!composing(g).game.hud.draw(HudArt::BonusBox, 0, kBonusBoxX, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
 }
 
-// BlitHudGlyph: a 16x12 HUD glyph.
+// Original: BlitHudGlyph. A 16x12 HUD glyph.
 void blit_hud_glyph(Sim& g, u8 glyph, u16 at) { record_glyph(g, HudArt::Glyph, glyph, at); }
 
-// BlitHudDigit: a 16x11 digit.
+// Original: BlitHudDigit. A 16x11 digit.
 void blit_hud_digit(Sim& g, u8 digit, u16 at) { record_glyph(g, HudArt::Digit, digit, at); }
 
-// BlitHudSpriteGlyph: sprite frame F1h + (signed) index.
+// Original: BlitHudSpriteGlyph. Sprite frame F1h + (signed) index.
 void blit_hud_sprite_glyph(Sim& g, u8 index, u16 at) { record_glyph(g, HudArt::SpriteGlyph, index, at); }
 
-// FormatDecimal32: the ten ASCII digits of high:low (repeated subtraction of the powers of ten).
+// Original: FormatDecimal32. The ten ASCII digits of high:low (repeated subtraction of the powers
+// of ten).
 Digits format_decimal32(u16 high, u16 low) {
     u32 v = static_cast<u32>(high) << 16 | low;
     Digits out{};
@@ -109,7 +110,7 @@ Digits format_decimal32(u16 high, u16 low) {
     return out;
 }
 
-// DrawHudText: a space advances one glyph, a letter is sprite glyph (letter - 'A').
+// Original: DrawHudText. A space advances one glyph, a letter is sprite glyph (letter - 'A').
 void draw_hud_text(Sim& g, std::string_view text, u16 at) {
     for (const char c : text) {
         if (c != ' ') blit_hud_sprite_glyph(g, static_cast<u8>(c - 'A'), at);
@@ -134,8 +135,8 @@ void copy_hud_to_shown(Sim& g) {
 
 }  // namespace
 
-// DrawStatusBarBackground: the HUD strip art; the HUD caches are invalidated so that update_hud
-// redraws every field.
+// Original: DrawStatusBarBackground. The HUD strip art; the HUD caches are invalidated so that
+// update_hud redraws every field.
 void draw_status_bar_background(Sim& g) {
     PresentState& ps = g.st.present;
     ps.hud_cache_score_high = kHudCacheInvalidWord;
@@ -147,8 +148,8 @@ void draw_status_bar_background(Sim& g) {
     publish_gameplay_scene(g);
 }
 
-// UpdateHud: the extra lives, then each HUD field that differs from its cache: lives, score,
-// hearts, BONUS letters. The strip is shown when anything was drawn.
+// Original: UpdateHud. The extra lives, then each HUD field that differs from its cache: lives,
+// score, hearts, BONUS letters. The strip is shown when anything was drawn.
 void update_hud(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
@@ -218,8 +219,8 @@ void update_hud(Sim& g) {
     }
 }
 
-// RenderTallyPercent: "LEVEL COMPLETED" and the percentage of the level's secrets and items found
-// (100 for a level without any).
+// Original: RenderTallyPercent. "LEVEL COMPLETED" and the percentage of the level's secrets and
+// items found (100 for a level without any).
 void render_tally_percent(Sim& g) {
     const LevelState& lv = g.st.level;
     draw_hud_text(g, tables::kTextLevelCompleted, kTallyCompletedTextAt);
@@ -238,7 +239,8 @@ void render_tally_percent(Sim& g) {
     blit_hud_sprite_glyph(g, kSpriteGlyphPercent, end);
 }
 
-// RenderTallyPanel: "SCORE", the score (six low digits and a trailing 0), then the percentage.
+// Original: RenderTallyPanel. "SCORE", the score (six low digits and a trailing 0), then the
+// percentage.
 void render_tally_panel(Sim& g) {
     draw_hud_text(g, tables::kTextScore, kTallyScoreTextAt);
     const Digits digits = format_decimal32(g.st.game.score_high, g.st.game.score_low);

@@ -27,8 +27,9 @@ void push_or_trap(List& list, const T& v, const char* what) {
     if (!list.push_back(v)) unreachable_quirk(what);
 }
 
-// BlitTileCell: the paint ring cell (ring_row, ring_col) receives for `tile`, by its class: 0 the
-// tile; 1 the backdrop (RestoreTileBackdrop); 2 and above the backdrop, then the tile over it.
+// Original: BlitTileCell. The paint ring cell (ring_row, ring_col) receives for `tile`, by its
+// class: 0 the tile; 1 the backdrop (RestoreTileBackdrop); 2 and above the backdrop, then the tile
+// over it.
 void blit_tile_cell(Sim& g, unsigned ring_row, unsigned ring_col, u8 tile);
 
 // Start an empty Cleared image in `img` (ClearDrawPage, SetLevelVideoMode, ClearDisplayPage).

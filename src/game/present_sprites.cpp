@@ -324,13 +324,14 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
 
 }  // namespace
 
-// StepRandomSeed: the game's main random generator.
+// Original: StepRandomSeed. The seed generator (the flies, the wanderer's moves).
 u16 step_random_seed(Sim& g) {
     g.st.rng.random_seed = std::rotr(static_cast<u16>(g.st.rng.random_seed + 0x9248), 3);
     return g.st.rng.random_seed;
 }
 
-// DrawSpriteObjects: the sprite pass, render slot 115 (drawn first, at the back) down to 0.
+// Original: DrawSpriteObjects. The sprite pass, render slot 115 (drawn first, at the back) down to
+// 0.
 void draw_sprite_objects(Sim& g) {
     GameState& s = g.st;
     ++s.present.sim_step;

@@ -91,7 +91,7 @@ void plot_flake(Sim& g, u16 cell_offset, unsigned phase, bool large) {
 
 }  // namespace
 
-// NextWindRandom: the four-byte mixing generator of the wind, the snow and the flies.
+// Original: NextWindRandom. The four-byte mixing generator most of the game's chance draws on.
 // Returns the new WindRandB.
 u8 next_wind_random(Sim& g) {
     Rng& r = g.st.rng;
@@ -124,8 +124,8 @@ void plot_rope_dots(Sim& g) {
     }
 }
 
-// UpdateFireflies: the flies around the hero. Positions are in 1/8 pixel. When its timer runs
-// out a fly picks a new random velocity towards the hero (away from him while it flees, the
+// Original: UpdateFireflies. The flies around the hero. Positions are in 1/8 pixel. When its timer
+// runs out a fly picks a new random velocity towards the hero (away from him while it flees, the
 // flee count running down every 16th frame); then it moves and is plotted.
 void update_flies(Sim& g) {
     GameState& s = g.st;
@@ -168,13 +168,13 @@ void update_flies(Sim& g) {
 
 constexpr u16 kWindScriptEnd = 0xFFFF;   // the start-frame word after a wind script's last entry
 
-// UpdateWindAndFlakes: the wind script, every 4th frame, then the snow while there is wind.
+// Original: UpdateWindAndFlakes. The wind script, every 4th frame, then the snow while there is
+// wind.
 //
 // A level's wind script is a list of entries {start frame, wind step, wind limit} ended by
-// kWindScriptEnd.
-// After the entry's start frame the wind grows by its step; the script moves to the next entry
-// once that one's start frame has passed; the wind is kept within 0..limit (signed) while the
-// script has an entry. The wind is also the number of flakes.
+// kWindScriptEnd. After the entry's start frame the wind grows by its step; the script moves to the
+// next entry once that one's start frame has passed; the wind is kept within 0..limit (signed)
+// while the script has an entry. The wind is also the number of flakes.
 void update_wind_and_flakes(Sim& g) {
     GameState& s = g.st;
     s.life.script_frame_counter = static_cast<u16>(s.life.script_frame_counter + 1);
