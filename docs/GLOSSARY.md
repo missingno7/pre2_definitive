@@ -1,0 +1,100 @@
+# Glossary: what things are called in the code
+
+The words to use for names and comments. Three sources name the same things:
+
+- **The reconstruction** (`pre2_recon/docs/specification/glossary.md`): the canonical term for
+  every mechanism, derived from the original program. Where it says what a thing *does*, it wins.
+- **blues** (`external/refs/blues/p2`, cyxx's independent port of the same game): names from what
+  the player sees: the gorilla, the axe, the utensils. Good for words; never a source of rules.
+- **The game and its reviews**: the player's words: club, BONUS letters, fridge, lighter, food,
+  bonus levels, level codes.
+
+A name in code says what the thing is in the game. Where the reconstruction's term describes the
+mechanism and a player's word exists for the same thing, the player's word is the type or variable
+name and the mechanism goes in the comment. The original's labels (`UpdateObjectTerrain`,
+`PlayerVelX`) appear only as provenance: once in a function's leading comment, in
+`docs/ROUTINE_MAP.md` and in `docs/STATE_MAP.md`.
+
+## Numbers
+
+| Concept | In code | Not |
+|---|---|---|
+| Level | `level` 0..15 (`CurrentLevel`); the player sees stage `level + 1` | stage numbers in code |
+| Position | pixels; `x` grows right, `y` grows down; tile = pixel / 16 | `cell` for a pixel |
+| Map cell | `cell` = row * 256 + column (the map is 256 columns wide) | `bx` |
+| Speed | 1/16 pixel per frame (`vel_x >> 4` is the pixel step) | `vel` without the unit in a comment |
+| Frame | one simulation step, three timer ticks (24.28 Hz on the reference machine) | `tick` for a frame |
+| Tick | one timer interrupt, 72.8 Hz; a slow tick is every 4th | |
+
+## The hero
+
+| Player's word | Code name | Reconstruction | blues |
+|---|---|---|---|
+| the hero | `player` | PlayerX.., render slot 1 | `objects[1]`, `player_t` |
+| club (melee weapon) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
+| thrown weapon (axe, after a weapon pickup) | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |
+| energy: hearts and pieces | `energy` (hearts 0..3), `energy_pieces` (0..5, six per heart) | Energy, EnergyPieces | `player_energy` |
+| lives | `lives` | Lives | `player_lifes` |
+| charging a strike | `charge_level` | ChargeLevel | |
+| flying, gliding, diving | `flight` (`PlayerAirFlags` bits) | flight / glide | `player_flying_flag` |
+| vehicle (pickups 41h..4Ah) | `vehicle` mode | alt mode | |
+| look around (keypad 5) | `look` | InputLook | |
+| afterimage behind the hero | `trail` | trail ring, slots 6..10 | |
+
+## Creatures
+
+| Player's word | Code name | Reconstruction | blues |
+|---|---|---|---|
+| a creature's spawn point, placed in the level | `spawner` (type `assets::Entity` for now) | entity | |
+| a live creature | `creature` (type `ChildSlot` for now) | child, slots 11..22 | monster, `monster_t` |
+| what kind of creature | `kind` 0..12 | kind | |
+| creature's hit points | `hit_points` | +0Fh | `energy` |
+| stomps and bounces on a creature | `stomp_count`, `bounce_count` | stomp / pogo count | `hit_jump_counter` |
+| a creature dying | `dying` | dying state FFh | |
+| creatures turned harmless by utensils | `transformed` | transform remap, EnemyTransformTimer | |
+
+## Things in the level
+
+| Player's word | Code name | Reconstruction | blues |
+|---|---|---|---|
+| food, toys, tools, cards: the pickups | `pickup` | effect source (ds:8F1D), collectible | items |
+| BONUS letters | `bonus_letters` (mask) | BonusLetterMask | `player_bonus_letters_mask` |
+| fridge (all five letters, 100,000 points) | `fridge` | | |
+| kitchen utensils (three of the special items) | `utensils` | special items bits 3..5 | `player_utensils_mask` |
+| hidden pickups popping out of a hit wall | `secret` / `burst` | secret cell, burst particles slots 23..54 | secret bonuses, `thing_t` |
+| rising score numbers | `score_popup` | score popup, slots 75..90 | scores |
+| moving and falling platforms | `platform` | terrain entity, slots 91..97 | decor |
+| rising block that slides up when the hero nears | `rising_block` | proximity trigger | |
+| hidden passage entered by crouching | `cave` | cave trigger | |
+| checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
+| exit, warp to another level | `exit`, `warp` | level end mode | |
+| key that opens an exit | `key` | key | |
+| rope dots | `rope_dots` | chain dot, DebrisRecord | |
+| flies around the hero | `fireflies` | fireflies | flies, `fly_t` |
+| spider webs (blues only; not yet matched to a mechanism here) | `webs` | | orbs, `orb_t` |
+| snow, wind | `snow`, `wind` | flakes, wind | |
+| lights off, dark zones | `lights_off`, `dark_fade` | lights off, dark-zone fade | |
+| the end-of-level count of items | `tally` | tally flight | |
+
+## Bosses
+
+| Player's word | Code name | Reconstruction | blues |
+|---|---|---|---|
+| the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
+| its parts | `anchor`, `weak_part` (the only one that can be hit), `guard_part`, `strike_part` | P0, P2, P3, P4 | `parts[5]` |
+| the tree (level 5) | `tree` | level 5 tree, Level5Phase | `boss_level5` |
+| falling leaves | `leaves` | leaf, L5Projectile | `leaf_tbl` |
+| the minotaur (level 9, the last opponent) | `minotaur` | level 9 boss | `boss_level9` |
+| the boss's energy bar | `gauge` | gauge, slots 108..115 | boss energy bars |
+
+## Screens and flow
+
+| Player's word | Code name | Reconstruction |
+|---|---|---|
+| title screens, menu | `front_end` | front end, RunFrontEnd |
+| world map between levels | `world_map` | map screen, map node |
+| level code (password) | `level_code` | level code |
+| demo | `demo` | demo playback, input log |
+| end of level: iris, walk, tally | `exit_sequence` | exit sequence |
+| game over | `game_over` | game over |
+| "my game is still working in <year>" page | `late_year_page` | late-year credits |
