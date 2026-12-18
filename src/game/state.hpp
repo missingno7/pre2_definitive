@@ -42,8 +42,11 @@ struct Rng {                          // random.md
     u16 wind_rand_word = 0xE58D;
 };
 
+// BridgeDipTile when no bridge cell is dipped (the image value).
+inline constexpr u16 kNoBridgeDip = 0x55AA;
+
 struct SessionState {                 // S, never reset (game-state.md 4.3)
-    u16 bridge_dip_tile = 0x55AA;     // BridgeDipTile: tile saved under the dipping bridge
+    u16 bridge_dip_cell = kNoBridgeDip;  // BridgeDipTile: the map cell of the dipped bridge tile
     AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image: phase table 0)
     u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
@@ -378,7 +381,7 @@ inline void free_chain_dots(GameState& s) {
 
 // ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame 0xFFFF = free).
 inline void free_l5_projectiles(GameState& s) {
-    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, 0xFFFF, -1, -1, -1};
+    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, kSlotFree, -1, -1, -1};
 }
 
 // ResetLevelState: flies 50h words 0x55AA, so each byte field holds AAh (-56h) or 55h.
@@ -452,13 +455,13 @@ inline void level5_fill_terrain_slots(GameState& s) {
         TerrainSlot& t = s.slots.terrain[i];
         t.x = t.y = -1;
         t.frame = kSlotFree;
-        t.link = TerrainRef{0xFFFF};
+        t.link = TerrainRef{TerrainRef::kNone};
         t.blink = 0xFF;
     }
     TerrainSlot& t = s.slots.terrain[5];
     t.x = t.y = -1;
     t.frame = kSlotFree;
-    t.link = TerrainRef{0xFFFF};
+    t.link = TerrainRef{TerrainRef::kNone};
 }
 
 }  // namespace pre2

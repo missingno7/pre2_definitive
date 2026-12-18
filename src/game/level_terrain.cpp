@@ -199,7 +199,7 @@ void update_terrain_entities(Sim& g) {
     s.per_life.player_on_platform = 0;
     for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
         assets::TerrainEntity& e = s.live.terrain_entities[k];
-        if (e.sprite == assets::kTerrainFree) continue;
+        if (e.is_free()) continue;
         if (e.falling()) {
             auto* f = std::get_if<assets::TerrainFalling>(&e.motion);
             if (f == nullptr) unreachable_quirk("UpdateTerrainEntities: falling record without falling parameters");

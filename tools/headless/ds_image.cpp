@@ -128,7 +128,7 @@ const Scalar kScalars[] = {
     RO("ScriptPointer", 2, wind_script_ptr(s.life.script_pointer)),
     RW16("ScriptFrameCounter", s.life.script_frame_counter),
     // misc
-    RW16("BridgeDipTile", s.session.bridge_dip_tile),
+    RW16("BridgeDipTile", s.session.bridge_dip_cell),
     RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.popup_ring_head))),
     // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
     // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.

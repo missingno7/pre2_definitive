@@ -22,7 +22,6 @@ using tables::TileHandler;
 constexpr u16 kMapWidth = 256;   // cells per map row: one row is +256 in a cell index
 
 // BridgeDipTile when no bridge cell is dipped.
-constexpr u16 kNoBridgeDip = 0x55AA;
 
 // Surface property bits (TileSolidProps): the surface slopes down or up to the right.
 constexpr u8 kSlopeDown = 0x10;
@@ -72,7 +71,7 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
     if (tile >= 0x100) unreachable_quirk("RefreshChangedTile: tile id outside 00h..FFh");
     if (g.st.level.tile_class_table[tile] >= 1) {
         g.st.camera.grid_dirty_flag = 1;
-        request_full_redraw(g);
+        g.st.present.request_full_redraw();
         return;
     }
     redraw_tile_if_visible(g, static_cast<u8>(tile), cell);
@@ -83,7 +82,7 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
 // the dip flag. The previously dipped cell steps back to the first id of its run; then a ground
 // cell with the dip flag becomes the dipped cell and shows the next id.
 void update_bridge_dip(Sim& g, u16 ground_cell) {
-    u16& dipped_cell = g.st.session.bridge_dip_tile;
+    u16& dipped_cell = g.st.session.bridge_dip_cell;
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
         u16 tile = map_at(g, cell);
@@ -111,7 +110,7 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
 void spawn_fly_at_player(Sim& g) {
     const PlayerSlot& p = g.st.slots.player;
     for (Fly& f : g.st.life.flies) {
-        if (f.x != kFlyFree) continue;
+        if (!f.is_free()) continue;
         f.x = wrap16(p.x << 3);   // 16-bit: the high bits are lost
         f.y = wrap16(p.y << 3);
         f.vel_x = 0;
@@ -303,7 +302,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     // rows below the map read as tile 0 (the row is the cell's high byte, compared unsigned)
     const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? map_at(g, ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
-    if (s.session.bridge_dip_tile != ground_cell) update_bridge_dip(g, ground_cell);
+    if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
     // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read L5Projectile state
     // (physics-and-collision.md 7; not in shipped data)
     if (ground_type >= tables::kGroundTileHandlers.size()) unreachable_quirk("ground type past the aliased handler tables");

@@ -335,7 +335,7 @@ void build_effect_draw_list(Sim& g) {
         unsigned out = 0;
         for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
             assets::EffectSource& pickup = s.live.effect_sources[k];
-            if (pickup.frame == assets::kEffectSourceUnused) continue;
+            if (pickup.is_unused()) continue;
             const u16 col = tile_of(pickup.x);
             const u16 row = tile_of(pickup.y);
             const i16 cols_right = col - s.camera.camera_col;   // 16-bit differences, read as signed
@@ -358,7 +358,7 @@ void build_effect_draw_list(Sim& g) {
     unsigned out = 0;
     for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
         assets::EffectSource& pickup = s.live.effect_sources[k];
-        if (pickup.frame == assets::kEffectSourceUnused) continue;
+        if (pickup.is_unused()) continue;
         const u16 col = tile_of(pickup.x);
         if (col < s.camera.camera_col) continue;
         const i16 cols_right = col - s.camera.camera_col;

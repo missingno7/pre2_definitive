@@ -123,14 +123,14 @@ RopeDot* alloc_rope_dot(Sim& g) {
     if (s.view.variant) {
         const unsigned count = pool_count(s, PoolKind::Point);
         for (unsigned i = 0; i < count; ++i) {
-            if (point_at(s, i).x == kRopeDotFree) {
+            if (point_at(s, i).is_free()) {
                 pool_note_use(s, PoolKind::Point, i);
                 return &point_at(s, i);
             }
         }
         if (pool_grow(s, PoolKind::Point)) {
             for (unsigned i = count; i < pool_count(s, PoolKind::Point); ++i) {
-                if (point_at(s, i).x == kRopeDotFree) {
+                if (point_at(s, i).is_free()) {
                     pool_note_use(s, PoolKind::Point, i);
                     return &point_at(s, i);
                 }
@@ -139,7 +139,7 @@ RopeDot* alloc_rope_dot(Sim& g) {
         return nullptr;
     }
     for (RopeDot& d : s.life.rope_dots)
-        if (d.x == kRopeDotFree) return &d;
+        if (d.is_free()) return &d;
     return nullptr;
 }
 
@@ -484,7 +484,7 @@ void update_objects(Sim& g) {
         assets::Entity& spawner = list.records[i];
         const u8 stride = spawner.stride;
         if (stride >= assets::kEntityEndStride) break;   // the loader ends the list here already
-        const bool active = spawner.sprite != assets::kEntityRetired && !(spawner.flags & assets::kEntBusy) &&
+        const bool active = !spawner.is_retired() && !(spawner.flags & assets::kEntBusy) &&
                             (s.game.expert_mode == 1 || !(spawner.kind & assets::kEntityExpertOnly));
         if (active) {
             const unsigned kind = spawner.kind & assets::kEntityKindMask;

@@ -106,12 +106,15 @@ struct TileProperties {
     std::array<u16, kTileIdCount> foreground_graphic{};   // graphic number in FRONT.SQZ; meaningful with kTileFlagForeground
 };
 
+// The TileIndexTable word of a tile id the level does not use.
+inline constexpr u16 kUnusedTileIndex = 0xFFFF;
+
 // A level file exactly as stored (level-format.md 3), decoded but not interpreted beyond the
 // tile graphics. All entity/trigger/effect/terrain/boss data stays in `state` (raw bytes).
 struct LevelFile {
     int map_rows = 0;
     std::vector<u8> map;                       // map_rows * 256 tile ids, cell = row * 256 + column
-    std::array<u16, kTileIdCount> tile_index{};// TileIndexTable: < 0x100 file graphic, 0x100.. UNION graphic - 0x100, 0xFFFF unused
+    std::array<u16, kTileIdCount> tile_index{};// TileIndexTable: < 0x100 file graphic, 0x100.. UNION graphic - 0x100, kUnusedTileIndex
     std::vector<Tile16> graphics;              // the N file tile graphics
     std::vector<u8> state;                     // kStateBlockSize bytes, see StateSection
     LevelFileHeader header;

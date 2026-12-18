@@ -32,7 +32,6 @@ constexpr unsigned kRingBottomRow = kRingRows - 1;
 constexpr unsigned kRingRightColumn = kRingColumns - 1;
 constexpr u16 kFarRightLimitCol = 236;            // the last camera column of the map (256 - 20)
 constexpr u16 kForegroundPageLimit = 160 * 40;    // foreground tiles start in the first 160 lines
-constexpr u16 kForceOverlayRedraw = 0x55AA;       // PrevCameraCol: matches no column
 constexpr u16 kStrongWind = 20;                   // tiles animate twice as fast from this wind on
 // The minotaur (level 9) is a picture of 6x7 tiles in the fixed view, one per pose, kept in the
 // top rows of the level 9 map from column 20 on.
@@ -509,7 +508,7 @@ void enter_level_view(Sim& g) {
         }
     }
     s.camera.grid_dirty_flag = 1;
-    ps.prev_camera_col = kForceOverlayRedraw;
+    ps.request_full_redraw();
     redraw_overlay_tiles(g);
     copy_ring_window_to_page(g);
 }

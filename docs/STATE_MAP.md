@@ -318,7 +318,7 @@ Conventions:
 | AnimTileFlagsTail | 6989 | S/L/X | `s.level.anim_tile_flags[1..255]` | `u8` |  |
 | IrisPointX | 6A88 | X | owned by PlayFlowState |  | iris close workspace |
 | IrisPointY | 6B14 | X | owned by PlayFlowState |  | iris close workspace |
-| BridgeDipTile | 6BAB | S (never reset) | `s.session.bridge_dip_tile` | `u16` | image 55AAh |
+| BridgeDipTile | 6BAB | S (never reset) | `s.session.bridge_dip_cell` | `u16` | the dipped cell (not a tile); image 55AAh = kNoBridgeDip |
 | CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `i16` |  |
 | CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `i16` |  |
 | CeilingPushPtr | 6BB1 | U | not state |  | never written (0); the head-bump push branch reads a record at ds:0000 (constant bytes of the image, no-op with shipped data): the translator uses those constants |

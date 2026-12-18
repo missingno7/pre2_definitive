@@ -61,8 +61,6 @@ inline u16& null_record_x(Sim& g) { return g.st.session.null_record_x; }
 // The next word of that data (image 0x5756): the ceiling-push record's Y. Nothing writes it.
 inline constexpr u16 kNullRecordY = 0x5756;
 
-// Asks the presenter to redraw the whole view next frame (PrevCameraCol = the 0x55AA request).
-inline void request_full_redraw(Sim& g) { g.st.present.prev_camera_col = 0x55AA; }
 
 // ---- slot frame writes with the identity rules ---------------------------------------------------
 

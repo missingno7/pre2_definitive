@@ -308,7 +308,7 @@ struct MarginCapture {
         const unsigned listed_count = pool_count(s, PoolKind::DrawList);
         for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
             const assets::EffectSource& src = s.live.effect_sources[k];
-            if (src.frame == assets::kEffectSourceUnused) continue;
+            if (src.is_unused()) continue;
             bool listed = false;
             for (unsigned n = 0; n < listed_count && !listed; ++n) {
                 const PoolSlot& d = draw_list_at(s, n);
@@ -333,7 +333,7 @@ struct MarginCapture {
     void terrain(bool sleeping_only) {
         for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
             const assets::TerrainEntity& t = s.live.terrain_entities[k];
-            if (t.sprite == assets::kTerrainFree || projected(k, sleeping_only)) continue;
+            if (t.is_free() || projected(k, sleeping_only)) continue;
             if (sleeping_only) {
                 // native/enh_margin.c: the early return of the directional update.
                 if (t.falling()) continue;
@@ -348,7 +348,7 @@ struct MarginCapture {
         const assets::EntityList& list = s.live.entities;
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Entity& e = list.records[i];
-            if (e.sprite == assets::kEntityRetired || (e.flags & assets::kEntBusy)) continue;
+            if (e.is_retired() || (e.flags & assets::kEntBusy)) continue;
             if (s.game.expert_mode != 1 && (e.kind & assets::kEntityExpertOnly)) continue;
             const unsigned kind = e.kind & assets::kEntityKindMask;
             if (kind < 1 || kind > 9) continue;

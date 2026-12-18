@@ -74,7 +74,7 @@ void open_secret(Sim& g, CellChange& secret) {
     if (col - cam_col < 20 && row - cam_row < 12) blit_tile_to_ring(g, tile, cell);
     s.camera.anim_visible_flag = 1;
     s.camera.grid_dirty_flag = 1;
-    s.present.prev_camera_col = 0x55AA;   // a full redraw request
+    s.present.request_full_redraw();
 }
 
 // The rubble of a breakable wall: 132h on level 3, 12Ch on levels 6 and 7, else 134h.

@@ -42,6 +42,7 @@ struct SourceRef {           // pool slot +9: index into LevelBlock::effect_sour
 };
 struct TerrainRef {          // terrain slot +9: index into LevelBlock::terrain_entities
     u16 index = 0;
+    static constexpr u16 kNone = 0xFFFF;   // the original 0xFFFF (ResetRenderSlots' level-5 fill)
     friend constexpr bool operator==(TerrainRef, TerrainRef) = default;
 };
 struct Level9ScheduleRef {   // entry index into tables::kLevel9Schedule (4-byte entries; wrap -6)
@@ -312,20 +313,23 @@ struct ScreenSlotBodies {
 // ---- rope dots: DebrisRecord, 20 x 6 (entities.md 10) ----------------------------------------
 
 struct RopeDot {
-    i16 x = 0;         // +0: anchor X; -1 (0xFFFF) = free
+    i16 x = 0;         // +0: anchor X; kRopeDotFree (-1)
     i16 y = 0;         // +2: anchor Y
     u8 angle = 0;      // +4: 256 per turn (DEBRIS_KIND)
     i8 distance = 0;   // +5: px from the anchor (DEBRIS_PHASE)
+
+    constexpr bool is_free() const;
 };
 inline constexpr std::size_t kRopeDotCount = 20;
-inline constexpr i16 kRopeDotFree = -1;
+inline constexpr i16 kRopeDotFree = -1;   // the X of a free rope dot
+constexpr bool RopeDot::is_free() const { return x == kRopeDotFree; }
 
 // ---- level-5 projectiles: L5Projectile, 5 x 0Bh (bosses.md 3.2) ----------------------------
 
 struct L5Projectile {
     i16 x = 0;           // +0
     i16 y = 0;           // +2
-    u16 frame = 0;       // +4: base frame; 0xFFFF = free
+    u16 frame = 0;       // +4: base frame; kSlotFree = free (the mirror slot shows it)
     i16 vel_y = 0;       // +6: 1/16 px per frame
     i16 drift = 0;       // +8
     i8 drift_step = 0;   // +0Ah
@@ -337,15 +341,18 @@ inline constexpr std::size_t kL5ProjectileCount = 5;
 // ---- flies, 20 x 8 (effects.md 1); also wall-impact markers --------------------------
 
 struct Fly {
-    i16 x = 0;        // +0: 1/8 px; 0x55AA = free
+    i16 x = 0;        // +0: 1/8 px; kFlyFree
     i16 y = 0;        // +2: 1/8 px
     i8 vel_x = 0;     // +4: 1/8 px per frame
     i8 vel_y = 0;     // +5
     i8 timer = 0;     // +6: retarget timer (stale on creation)
     u8 flee = 0;      // +7: low 3 bits
+
+    constexpr bool is_free() const;
 };
 inline constexpr std::size_t kFlyCount = 20;
-inline constexpr i16 kFlyFree = 0x55AA;
+inline constexpr i16 kFlyFree = 0x55AA;   // the X of a free fly (ResetLevelState's 55AAh fill)
+constexpr bool Fly::is_free() const { return x == kFlyFree; }
 
 inline constexpr std::size_t kFlakeCount = 256;   // FlakeTable, words
 

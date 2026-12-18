@@ -162,7 +162,7 @@ for t in range(3):
     st('AnimPhase%dAt2' % t, S + 'level.anim_phase_tables[%d][2]' % t, 'u8', '')
 st('AnimTileFlags', S + 'level.anim_tile_flags', 'u8[256]', 'also the wrap mark of AnimRemapPtr')
 st('AnimTileFlagsTail', S + 'level.anim_tile_flags[1..255]', 'u8', '')
-st('BridgeDipTile', S + 'session.bridge_dip_tile', 'u16', 'image 55AAh')
+st('BridgeDipTile', S + 'session.bridge_dip_cell', 'u16', 'the dipped cell (not a tile); image 55AAh = kNoBridgeDip')
 st('CheckpointX', S + 'level.checkpoint_x', 'i16', '')
 st('CheckpointY', S + 'level.checkpoint_y', 'i16', '')
 ns('CeilingPushPtr', 'never written (0); the head-bump push branch reads a record at ds:0000 '

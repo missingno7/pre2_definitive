@@ -54,7 +54,7 @@ void reset_level_state(Sim& g) {
     reset_life_block(s);
     restore_level_block(s);     // the level's state block from its template
     s.slots.player.sub_anim_key = 0;
-    s.present.prev_camera_col = 0x55AA;   // a full redraw request
+    s.present.request_full_redraw();
     s.life.popup_ring_head = 0;           // the trail starts at its first slot
     reset_render_slots(g);
     set_level_palette(g);

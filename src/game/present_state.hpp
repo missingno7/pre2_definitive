@@ -31,6 +31,12 @@ struct PresentImage {
 inline constexpr std::size_t kRingColumns = kPaintColumns;   // 20
 inline constexpr std::size_t kRingRows = kPaintRows;         // 12
 
+// PrevCameraCol values that match no camera column, so that the next tile pass redraws the whole
+// view and the overlay. The original writes 55AAh, except LoadLevel, which writes AA55h; the trace
+// observes the word, so both are kept.
+inline constexpr u16 kRedrawRequest = 0x55AA;
+inline constexpr u16 kRedrawRequestAtLoad = 0xAA55;
+
 struct PresentState {
     // ---- original variables -------------------------------------------------------------------
     // RingTileOffset is not kept: every writer computes it from the current ColumnRing / RowRing
@@ -38,7 +44,7 @@ struct PresentState {
     // always (RowRing + r) mod 12, (ColumnRing + c) mod 20.
     u16 column_ring = 0;             // ColumnRing: ring column of view column 0, 0..19
     u16 row_ring = 0;                // RowRing: ring row of view row 0, 0..11
-    u16 prev_camera_col = 0;         // PrevCameraCol: 0x55AA / 0xAA55 = full redraw request
+    u16 prev_camera_col = 0;         // PrevCameraCol, or kRedrawRequest / kRedrawRequestAtLoad
     u16 prev_camera_row = 0;         // PrevCameraRow
     u8 visible_tile_flags = 0;       // VisibleTileFlags: OR of TileFlagsTable over the view
     u8 scroll_anim_counter = 0;      // ScrollAnimCounter: vertical scroll steps since the last redraw
@@ -72,6 +78,9 @@ struct PresentState {
     // snapshot is refreshed by comparing the live map at CopyRingWindowToPage.
     std::shared_ptr<const MapSnapshot> map_snapshot;
     std::array<bool, 256> map_row_marked{};
+
+    // The whole view and the overlay are redrawn by the next tile pass.
+    void request_full_redraw() { prev_camera_col = kRedrawRequest; }
 };
 
 }  // namespace pre2
