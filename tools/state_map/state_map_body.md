@@ -117,7 +117,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::ChildScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kChildScriptSearchStart` (A871h); intro `kIntroSceneChildScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
-| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `per_life.boss_anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
+| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
 | `level9.level9_script_ptr` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |
 | `session.vscroll_dirty_step_ptr` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
@@ -125,7 +125,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `ChildSlot::owner` (+6) | `EntityRef` | entity record in the arena 8489h | position in list order (`live.entities.records`) | no sentinel; valid while the child is live |
 | `PoolSlot::link` (+9) | `SourceRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `SourceRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
-| `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
+| `life.dust_trail_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
 | `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
 | `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
