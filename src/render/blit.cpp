@@ -1,0 +1,217 @@
+#include "render/blit.hpp"
+
+#include <algorithm>
+#include <vector>
+
+namespace pre2::render {
+
+namespace {
+
+// ALLFONTS.SQZ offsets of the HUD art (c/level.c HUD_STRIP_SRC, HUD_BONUS_SRC, HUD_GLYPH_BASE,
+// HUD_DIGIT_BASE). The BONUS box is a window into the strip art: its column 264 (33 bytes in).
+constexpr unsigned kHudStripAt = 0x7B0, kHudBonusAt = 0x7D1, kHudGlyphAt = 0x1610, kHudDigitAt = 0x1C70;
+constexpr unsigned kHudStripRowBytes = kScreenWidth / 8;
+constexpr unsigned kHudStripRows = 23;
+// BlitHudSpriteGlyph draws sprite frame F1h + (i8)index, a letter of the sprite font (the
+// tally's '%' is index 26, after 'Z').
+constexpr int kHudSpriteGlyphFrame = 0xF1;
+constexpr unsigned kColourPlanes = 4;
+constexpr u8 kAllPlanes = 15;   // colour 15: every plane bit
+
+// The byte with its pixels in the opposite order (a mirrored sprite reads its rows backwards).
+u8 mirror_bits(u8 b) {
+    b = static_cast<u8>((b >> 4) | (b << 4));
+    b = static_cast<u8>(((b & 0xCC) >> 2) | ((b & 0x33) << 2));
+    return static_cast<u8>(((b & 0xAA) >> 1) | ((b & 0x55) << 1));
+}
+u8 rotate_right(u8 b, unsigned n) { return static_cast<u8>((b >> n) | (b << ((8 - n) & 7))); }
+
+// The source offset `bytes` further along a row (backwards when mirrored), wrapping at 64 KiB.
+u16 step_source(u16 offset, bool mirror, int bytes) { return static_cast<u16>(offset + (mirror ? -bytes : bytes)); }
+
+// The pixels of one mask byte at x..x+7 of row y: `clear` ANDs `colour` out of them, otherwise
+// it is ORed in. Pixels outside the drawable area are left alone.
+void plot_byte(Canvas& canvas, int width, int height, int x, int y, u8 mask, u8 colour, bool clear) {
+    if (y < 0 || y >= height) return;
+    for (int i = 0; i < 8; ++i) {
+        if (!(mask & (0x80 >> i)) || x + i < 0 || x + i >= width) continue;
+        u8& p = canvas.at(x + i, y);
+        p = clear ? static_cast<u8>(p & ~colour) : static_cast<u8>(p | colour);
+    }
+}
+
+// Where and how one sprite's rows are drawn.
+struct PassLayout {
+    bool mirror = false;
+    int shift = 0;            // pixels the bytes move right inside their byte column (x mod 8)
+    int left_x = 0;           // left pixel of the first drawn byte column
+    int top = 0;              // first drawn row
+    int rows = 0;             // drawn rows
+    int visible_bytes = 0;    // bytes of a row that are drawn
+    bool clipped = false;     // cut at the left or right edge
+    int left_cut = 0;         // bytes cut at the left edge
+    int right_cut = 0;        // bytes cut at the right edge
+};
+
+// One mask or colour-plane pass over the drawn rows (DrawSpriteStraight / DrawSpriteMirrored),
+// starting at source offset `source`; returns the offset where it stopped. A shifted or clipped
+// row carries each byte's low bits into the next byte column.
+u16 draw_pass(const Cel& cel, u16 source, const PassLayout& l, bool clear, u8 colour, Canvas& canvas, int width, int height) {
+    const u8 stay_mask = static_cast<u8>(0xFFu << l.shift), carry_mask = static_cast<u8>(~stay_mask);
+    const auto next_byte = [&] {
+        const u8 b = cel.byte(source);
+        source = step_source(source, l.mirror, 1);
+        return l.mirror ? mirror_bits(b) : b;
+    };
+    const auto shifted = [&](u8 b) { return rotate_right(b, static_cast<unsigned>(l.shift)); };
+    for (int row = 0; row < l.rows; ++row) {
+        const int y = l.top + row;
+        int x = l.left_x;
+        if (!l.clipped && !l.shift) {
+            for (int i = 0; i < l.visible_bytes; ++i, x += 8) plot_byte(canvas, width, height, x, y, next_byte(), colour, clear);
+        } else {
+            int bytes_left = l.visible_bytes;
+            u8 carry = 0;
+            if (l.clipped && l.left_cut) {
+                // The last byte cut at the left edge only carries its low bits in.
+                source = step_source(source, l.mirror, l.left_cut - 1);
+                carry = static_cast<u8>(next_byte() & carry_mask);
+            } else {
+                const u8 b = next_byte();
+                plot_byte(canvas, width, height, x, y, shifted(static_cast<u8>(b & stay_mask)), colour, clear);
+                x += 8;
+                carry = static_cast<u8>(b & carry_mask);
+                --bytes_left;
+            }
+            while (bytes_left-- > 0) {
+                const u8 b = next_byte();
+                plot_byte(canvas, width, height, x, y, shifted(static_cast<u8>((b & stay_mask) | carry)), colour, clear);
+                x += 8;
+                carry = static_cast<u8>(b & carry_mask);
+            }
+            // Right clipping suppresses the carry write; a left-only clip keeps it.
+            plot_byte(canvas, width, height, x, y, l.clipped && !l.left_cut ? u8{0} : shifted(carry), colour, clear);
+        }
+        if (l.mirror) source = static_cast<u16>(source + (l.clipped ? cel.row + cel.row - l.right_cut : 2 * l.visible_bytes));
+        else if (l.clipped) source = static_cast<u16>(source + l.right_cut);
+    }
+    return source;
+}
+
+}  // namespace
+
+void Canvas::fill_rows(int y0, int y1, int x0, int x1) {
+    y0 = std::max(y0, 0);
+    y1 = std::min(y1, height);
+    x0 = std::max(x0, 0);
+    x1 = std::min(x1, width);
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) at(x, y) = 0;
+}
+
+bool cel_for(const RenderAssets& assets, u16 frame, Cel& out) {
+    if (!assets.sprites || frame >= assets.sprites->frame_count()) return false;
+    out.source = assets.sprites;
+    out.frame = frame;
+    out.w = assets.sprites->width(frame);
+    out.h = assets.sprites->height(frame);
+    out.row = assets.sprites->row_bytes(frame);
+    return true;
+}
+
+void draw_sprite(const SceneSprite& sprite, const Cel& cel, int x, int y, int width, int height, Canvas& canvas) {
+    if (!cel.row || !cel.h || x >= width || x + cel.w < 0 || y >= height || y + cel.h <= 0) return;
+    PassLayout l;
+    l.mirror = sprite.mirror;
+    l.rows = cel.h;
+    l.visible_bytes = cel.row;
+    int start = 0;     // source offset of the first drawn row
+    int skipped = 0;   // bytes of the rows cut above and below: from one plane's drawn rows to the next's
+    if (y < 0) {
+        l.rows += y;
+        start = -y * cel.row;
+        skipped = start;
+        y = 0;
+    }
+    if (y + l.rows > height) {
+        skipped += (y + l.rows - height) * cel.row;
+        l.rows = height - y;
+    }
+    l.top = y;
+    l.left_x = floor_div(x, 8) * 8;
+    l.shift = x - l.left_x;
+    if (x < 0) {
+        l.left_cut = -floor_div(x, 8);
+        l.visible_bytes -= l.left_cut;
+        l.clipped = true;
+        l.left_x = 0;
+    } else if (l.left_x / 8 + l.visible_bytes >= (width + 7) / 8) {   // equality at the right byte edge selects clipping
+        l.right_cut = l.left_x / 8 + l.visible_bytes - (width + 7) / 8;
+        l.visible_bytes -= l.right_cut;
+        l.clipped = true;
+    }
+    if (l.visible_bytes < 0 || l.rows <= 0) return;   // a left clip can leave zero whole bytes and still draw the carry
+    if (sprite.mirror) start += cel.row - 1;           // a mirrored row is read from its last byte
+    u16 source = static_cast<u16>(start);
+    const bool flash = sprite.pass == SpritePass::Flash;
+    // The mask pass clears the sprite's coverage; an unclipped flash skips it.
+    if (!flash || l.clipped) source = draw_pass(cel, source, l, true, kAllPlanes, canvas, width, height);
+    if (sprite.pass == SpritePass::Black) return;
+    // An unclipped flash ORs the mask in white once. Otherwise the four colour planes follow the
+    // mask, one per plane bit; a clipped flash runs them too, from where the clear pass stopped,
+    // in white.
+    if (flash) source = static_cast<u16>(source - skipped);
+    const unsigned passes = flash && !l.clipped ? 1 : kColourPlanes;
+    for (unsigned plane = 0; plane < passes; ++plane) {
+        source = static_cast<u16>(source + skipped);
+        source = draw_pass(cel, source, l, false, flash ? kAllPlanes : static_cast<u8>(1u << plane), canvas, width, height);
+    }
+}
+
+u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y) {
+    if (art == HudArt::Clear || x < 0 || y < 0) return 0;
+    unsigned start = 0, row_bytes = 0, rows = 0;   // the art's first plane in its source
+    bool sprite = false;
+    std::size_t frame = 0;
+    switch (art) {
+    case HudArt::Background:
+        start = kHudStripAt;
+        row_bytes = kHudStripRowBytes;
+        rows = kHudStripRows;
+        break;
+    case HudArt::BonusBox:
+        start = kHudBonusAt;
+        row_bytes = kHudStripRowBytes;
+        rows = kHudStripRows;
+        break;
+    case HudArt::Glyph:
+        row_bytes = 2;
+        rows = 12;
+        start = kHudGlyphAt + index * kColourPlanes * row_bytes * rows;
+        break;
+    case HudArt::Digit:
+        row_bytes = 2;
+        rows = 11;
+        start = kHudDigitAt + index * kColourPlanes * row_bytes * rows;
+        break;
+    case HudArt::SpriteGlyph:
+        frame = static_cast<u16>(kHudSpriteGlyphFrame + static_cast<i8>(index));
+        if (!assets.sprites || frame >= assets.sprites->frame_count()) return 0;
+        sprite = true;
+        row_bytes = 2;
+        rows = 11;
+        start = row_bytes * rows;   // the colour planes follow the frame's mask block
+        break;
+    case HudArt::Clear: return 0;
+    }
+    const std::vector<u8>& font = assets.game->font.raw;
+    u8 colour = 0;
+    for (unsigned plane = 0; plane < kColourPlanes; ++plane) {
+        const u16 offset = static_cast<u16>(start + plane * row_bytes * rows + static_cast<unsigned>(y) * row_bytes + static_cast<unsigned>(x) / 8);
+        const u8 b = sprite ? assets.sprites->byte(frame, offset) : (offset < font.size() ? font[offset] : u8{0});
+        colour = static_cast<u8>(colour | (((b >> (7 - x % 8)) & 1) << plane));
+    }
+    return colour;
+}
+
+}  // namespace pre2::render

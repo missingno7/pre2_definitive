@@ -2,7 +2,12 @@
 
 namespace pre2::render {
 
-// LoadSpriteSheet / ExpandSpriteFrames / BuildFrameOffsets (MODULE2 cs:2DFA; c/sprites.c).
+namespace {
+constexpr u16 kSegmentStep = 0x1000;
+constexpr std::size_t kFrameBlocks = 5;   // the mask and the four colour planes
+}  // namespace
+
+// LoadSpriteSheet / ExpandSpriteFrames / BuildFrameOffsets (c/sprites.c).
 SpriteSource::SpriteSource(const assets::SpriteSheet& sheet) {
     std::size_t segment = 0;   // linear address of the current segment (paragraphs * 16)
     u16 offset = 0;
@@ -16,15 +21,16 @@ SpriteSource::SpriteSource(const assets::SpriteSheet& sheet) {
         p.width = f.width;
         p.height = f.height;
         frames_.push_back(p);
-        // quirk (c/sprites.c BuildFrameOffsets): 1000h is subtracted at most once per frame.
-        if (offset >= 0x1000) {
-            offset = static_cast<u16>(offset - 0x1000);
-            segment += 0x1000;
+        // An offset of 4 KiB or more moves on to the next segment window, 4 KiB further.
+        // quirk (c/sprites.c BuildFrameOffsets): at most once per frame.
+        if (offset >= kSegmentStep) {
+            offset = static_cast<u16>(offset - kSegmentStep);
+            segment += kSegmentStep;
         }
-        offset = static_cast<u16>(offset + block * 5);
+        offset = static_cast<u16>(offset + block * kFrameBlocks);
 
         const std::size_t start = memory_.size();
-        memory_.resize(start + block * 5, 0);
+        memory_.resize(start + block * kFrameBlocks, 0);
         u8* mask = memory_.data() + start;
         for (std::size_t y = 0; y < f.height; ++y) {
             for (std::size_t x = 0; x < f.width; ++x) {

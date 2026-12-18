@@ -56,6 +56,9 @@ constexpr CaveRecord kCaves[] = {
     {0x0d, 1, 0x131e, 0x1b00, 0x2201, 58}, {0x0d, 1, 0x13cc, 0x1b33, 0x2234, 59},
 };
 
+// LevelFlags bit 1: the camera does not follow horizontally.
+constexpr u8 kLevelFlagNoHorizontalFollow = 0x02;
+
 double clamp(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
 
 }  // namespace
@@ -72,8 +75,8 @@ AuthoredRegion region_for_view(const Scene& scene) {
     r.proven_extent = true;
     if (v.map) r.bounds.y1 = v.map->rows * 16;
     if (level == 5) {
-        if (v.level_flags & 2) {
-            r.bounds.x1 = 320;   // the tower: columns 0..19, horizontal follow disabled
+        if (v.level_flags & kLevelFlagNoHorizontalFollow) {
+            r.bounds.x1 = kViewWidth;   // the tower: columns 0..19, horizontal follow disabled
         } else {
             // The lower encounter (TryCaveTrigger cleared flags 02h/04h): its art band, full
             // MapRows height (arrival row 114 is not a top clamp).
@@ -84,7 +87,7 @@ AuthoredRegion region_for_view(const Scene& scene) {
         return r;
     }
     if (level == 9 || level == 14) {
-        r.bounds.x1 = 320;   // 9: panel graphics beyond column 20; 14: a 20-column vertical band
+        r.bounds.x1 = kViewWidth;   // 9: panel graphics beyond column 20; 14: a 20-column vertical band
         return r;
     }
     if (level == 13 && !v.room) {
@@ -96,10 +99,10 @@ AuthoredRegion region_for_view(const Scene& scene) {
     for (const CaveRecord& c : kCaves) {
         // Only locked screens are rooms; a free-follow arrival is an ordinary camera position.
         if (c.level != level || !c.gate || !v.room) continue;
-        const i32 cx = (c.camera & 255) * 16, cy = (c.camera >> 8) * 16;
-        if (v.camera_x == cx && v.camera_y == cy) {
+        const i32 room_x = (c.camera & 255) * 16, room_y = (c.camera >> 8) * 16;
+        if (v.camera_x == room_x && v.camera_y == room_y) {
             AuthoredRegion cave;
-            cave.bounds = {cx, cx + 320, cy, cy + 176};
+            cave.bounds = {room_x, room_x + kViewWidth, room_y, room_y + kViewHeight};
             cave.id = c.ordinal;
             cave.fixed_screen = true;
             cave.proven_extent = true;
@@ -108,24 +111,24 @@ AuthoredRegion region_for_view(const Scene& scene) {
     }
     if (v.room) {
         // An unmapped full follow lock: only the published aperture is established.
-        r.bounds = {v.camera_x, v.camera_x + 320, v.camera_y, v.camera_y + 176};
+        r.bounds = {v.camera_x, v.camera_x + kViewWidth, v.camera_y, v.camera_y + kViewHeight};
         r.id = 81;
         r.fixed_screen = true;
         r.proven_extent = false;
-    } else if (v.level_flags & 2) {
+    } else if (v.level_flags & kLevelFlagNoHorizontalFollow) {
         // UpdateCameraScroll mask 02h locks X only.
         r.bounds.x0 = v.camera_x;
-        r.bounds.x1 = v.camera_x + 320;
+        r.bounds.x1 = v.camera_x + kViewWidth;
         r.id = 83;
         r.proven_extent = false;
     } else {
         // ScrollViewRight's conditional 236 fallback: within the header's aperture the header
         // limit bounds the region; a camera published beyond it keeps only its own aperture.
-        const i32 sw = std::max<i32>(v.view_width, 320);
+        const i32 sw = std::max<i32>(v.view_width, kViewWidth);
         const i32 header = (v.camera_limit_column + 20) * 16;
         if (v.camera_x + sw <= header && header < r.bounds.x1) r.bounds.x1 = header;
         if (v.camera_x + sw > r.bounds.x1) {
-            r.bounds = {v.camera_x, v.camera_x + sw, v.camera_y, v.camera_y + 176};
+            r.bounds = {v.camera_x, v.camera_x + sw, v.camera_y, v.camera_y + kViewHeight};
             r.id = 82;
             r.proven_extent = false;
         }
@@ -139,17 +142,17 @@ PresentWindow present_window(const Scene& scene, double x, double y, int w, int 
     PresentWindow out;
     out.region = region_for_view(scene);
     const WorldRect b = out.region.bounds;
-    if (w == 320 && h == 176 && x == v.camera_x && y == v.camera_y &&
+    if (w == kViewWidth && h == kViewHeight && x == v.camera_x && y == v.camera_y &&
         (x < b.x0 || x + w > b.x1 || y < b.y0 || y + h > b.y1)) {
         out.x = x;
         out.y = y;
-        out.visible = {v.camera_x, v.camera_x + 320, v.camera_y, v.camera_y + 176};
+        out.visible = {v.camera_x, v.camera_x + kViewWidth, v.camera_y, v.camera_y + kViewHeight};
         out.region.proven_extent = false;
         return out;
     }
-    const int bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-    out.x = bw < w ? b.x0 - (w - bw) / 2.0 : clamp(x, b.x0, b.x1 - w);
-    out.y = bh < h ? b.y0 - (h - bh) / 2.0 : clamp(y, b.y0, b.y1 - h);
+    const int bounds_w = b.x1 - b.x0, bounds_h = b.y1 - b.y0;
+    out.x = bounds_w < w ? b.x0 - (w - bounds_w) / 2.0 : clamp(x, b.x0, b.x1 - w);
+    out.y = bounds_h < h ? b.y0 - (h - bounds_h) / 2.0 : clamp(y, b.y0, b.y1 - h);
     // The window as the tile raster places it (faithful.hpp raster_camera).
     const double fx = raster_camera(out.x), fy = raster_camera(out.y);
     out.visible = {static_cast<i32>(std::max<double>(b.x0, fx)), static_cast<i32>(std::min<double>(b.x1, fx + w)),
