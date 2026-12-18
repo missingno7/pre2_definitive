@@ -42,6 +42,11 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | the hero holding the glider: lower body 27h..34h, upper body with the glider 77h..7Fh (its tilt: `pitch`) | `glider` body and overlay frames | alt-mode frames | |
 | walking crouched (Down held), also walking into the wind on a slippery floor (the snow level): frame 15h | `crouch_walk` | crawl | |
 | bones the hero drops when hurt (46h..49h) | `bones` | energy scatter debris | |
+| standing still: out of breath after running or fighting (anim 10h, frames 06h, 07h: a puff of breath) | `out_of_breath` | anim 10h | |
+| standing still: the idle fidget, played at fixed times (anim 11h: grin, fist, thumbs up 09h, 0Ah, 08h) | `idle_fidget` | anim 11h | |
+| sliding on while facing the other way (anim 12h, 19h..1Ch: braced, leaning back) | `skid` | anim 12h | |
+| looking around (keypad 5, or Left and Right together; anim 13h, 1Dh, 1Fh: hand over the eyes) | `look_around` | anim 13h | |
+| the glider's take-off run, the climb left after take-off | `run_up` (StrokeCounter), `lift` (MomentumCounter) | | |
 | look around (keypad 5) | `look` | InputLook | |
 | afterimage behind the hero | `trail` | trail ring, slots 6..10 | |
 
@@ -67,7 +72,11 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | special items, types 2Dh..32h = frames 62h..67h: pot, lighter, stove, fork, knife, spoon (the lighter opens the exit) | `special_items` mask | special items bits 0..5, KeyItemMask | |
 | kitchen utensils: fork, knife, spoon | `utensils` | special items bits 3..5 | `player_utensils_mask` |
 | food dropped by a treasure cell (6Fh..75h: ice cream, bananas, grapes, fries, doughnut, ham, burger) | `treasure` | treasure cell | |
-| skulls (DCh, DDh; types A7h, A8h), grenade (DEh; A9h, destroys every creature on screen), bomb (DFh; AAh), light switches ON/OFF (E9h, EAh; B4h, B5h), spray can (C6h; 91h, scatters the fireflies) | names to settle | energy scatter, smart bomb, transmute, lights on/off | |
+| poison skull (DCh, DDh; types A7h, A8h): hurts, all energy scatters as food, "YUCK!!" | `skull` | energy scatter | |
+| grenade (DEh; A9h): destroys every creature on screen, "SUPER!" | `grenade` | smart bomb | |
+| bomb (DFh; AAh): turns every creature on screen into four pickups | `bomb` | transmute | |
+| light switch ON / OFF (E9h, EAh; types B4h, B5h) | `light_switch` | lights on / off | |
+| bug spray (C6h; type 91h): the fireflies flee | `bug_spray` | firefly scatter | |
 | hidden pickups popping out of a hit wall | `secret` / `burst` | secret cell, burst particles slots 23..54 | secret bonuses, `thing_t` |
 | rising score numbers (4Ah is "100") and words (E4h YUCK!!, E5h EXTRA!, E6h SUPER!) | `score_popup` | score popup, slots 75..90 | scores |
 | moving and falling platforms | `platform` | terrain entity, slots 91..97 | decor |
@@ -88,8 +97,9 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
-| its parts | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
+| its parts (the body is the gorilla's chest and shoulders) | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
 | the tree (level 5) | `tree` | level 5 tree, Level5Phase | `boss_level5` |
+| its parts: two branches ending in a knot (A 1A4h..1A9h, the one the hero bounces on; B 1AAh..1AFh) and its foliage (C 1B0h..1B2h) | `branch_a`, `branch_b`, `foliage` | parts A, B, C | |
 | falling leaves | `leaves` | leaf, L5Projectile | `leaf_tbl` |
 | the minotaur (level 9, the last opponent) | `minotaur` | level 9 boss | `boss_level9` |
 | its hazards: a drifting rock (1CAh) and a falling chandelier (1CBh) | `rock`, `chandelier` | | rock, chandelier |
@@ -106,6 +116,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | attract scene: the hero chased by a bear (138h..13Ch) and spiders (13Eh, 13Fh) | `attract_scene`, `chasers` | attract, chaser |
 | end of level: iris, walk, tally | `exit_sequence` | exit sequence |
 | game over | `game_over` | game over |
+| game over: the creatures circling the screen (a bear, a green dinosaur, a penguin) and the fallen hero (1C4h) | `orbiting_creatures`, `fallen_hero` | orbiting creatures |
 | "my game is still working in <year>" page | `late_year_page` | late-year credits |
 
 ## Settled by looking at the sprites
