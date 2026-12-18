@@ -26,7 +26,7 @@ struct Sim;
 // NextWindRandom.
 u8 next_wind_random(Sim& g);
 
-// The seed generator (the flies, the wanderer's moves): seed = (seed + 9248h) rotated right by 3.
+// The seed generator (the flies, the wanderer's moves): seed = (seed + 0x9248) rotated right by 3.
 // Returns the new seed. Original: StepRandomSeed.
 u16 step_random_seed(Sim& g);
 

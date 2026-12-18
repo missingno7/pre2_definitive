@@ -64,7 +64,7 @@ struct AnimPhaseRef {        // tile-animation phase table number: 0..2 (AnimPha
 // State-only sentinels the tables do not name (STATE_MAP.md "Pointer-valued fields").
 inline constexpr BossAnimRef kNoBossAnim{0xFFFF};          // BossAnimPtr/BossAnimLatch 0x0000 ("none")
 inline constexpr Level9ScriptRef kLevel9NotStarted{0xFFFF};  // Level9ScriptPtr 0xFFFF (ResetLevelState)
-inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // the slot's script word 0000h after ResetRenderSlots
+inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // the slot's script word is 0 after ResetRenderSlots
 
 
 // ---- render slots (116 x 12h; entities.md 4, game-state.md 5) --------------------
