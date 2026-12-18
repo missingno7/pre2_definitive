@@ -108,8 +108,8 @@ void update_effect_particles(Sim& g) {
     GameState& s = g.st;
     // The widescreen simulation's point pool at its current capacity (20 dots in the original).
     for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n) {
-        ChainDot& d = point_at(s, n);
-        if (d.x == kChainDotFree) continue;
+        RopeDot& d = point_at(s, n);
+        if (d.x == kRopeDotFree) continue;
         // The table entries are 64 * sin / cos; the step is (entry / 4) * distance / 16 pixels.
         d.x = wrap16(d.x + (((tables::kSineTable[d.angle] >> 2) * d.distance) >> 4));
         d.y = wrap16(d.y + (((tables::kCosineTable[d.angle] >> 2) * d.distance) >> 4));
@@ -120,7 +120,7 @@ void update_effect_particles(Sim& g) {
         const i16 screen_y = wrap16(d.y - fine_scroll - s.camera.camera_row * 16);
         plot_or_margin(g, screen_x, screen_y, kDotColour, DotKind::Particle);
         // quirk: every processed dot is freed after its plot (level.c UpdateEffectParticles).
-        d.x = kChainDotFree;
+        d.x = kRopeDotFree;
     }
 }
 

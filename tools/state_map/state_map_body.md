@@ -98,7 +98,7 @@ PROX (0Ah) `ProximityTrigger{map_offset +0, cols +2, rows +3, state +4, bank_cur
 (+9 unread); CELL (5) `CellChange{camouflage_tile +0, saved_tile +1, timer_flags +2, cell +3}`;
 SRC (7) `EffectSource{x +0, y +2, frame +4, sway +6}`.
 
-Runtime records: DEBRIS (6) `ChainDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
+Runtime records: DEBRIS (6) `RopeDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
 distance +5 DEBRIS_PHASE}`; L5P (0Bh) `L5Projectile{x +0, y +2, frame +4, vel_y +6, drift +8,
 drift_step +0Ah}`; BP (6) `BossPose{x +0 BP_X, y +2 BP_Y, frame +4 BP_FRAME}`; fly (8)
 `Fly{x +0, y +2, vel_x +4, vel_y +5, timer +6, flee +7}`; input log entry (2)
@@ -127,8 +127,8 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
 | `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh; read only after a spawn wrote it); written before SpawnChildOnPlayerBox's ground search, which may still fail |
-| `scratch.last_debris_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastDebrisUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
-| `boss.boss_strike_part_slot`, `boss_guard_part_slot`, `boss_weak_part_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
+| `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
+| `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
 | `input_log.input_log_cursor` | `u16` | byte offset into the log | kept as the byte offset (entry = cursor / 2) | the 7FCh bound compares the byte offset |
 | `ProximityTrigger::bank_cursor` | `u16` | pristine-bank byte offset | kept | FFFFh at run time (template quirk) |
@@ -190,7 +190,7 @@ expression and the effective behaviour:
 - **AllocChildRecord** returns 50A8h (slot 23) with CF on failure; callers return on CF, so it
   is never stored.
 - **Stale fields on allocation** are kept: child and popup blink are not reset by allocation,
-  `last_debris_slot` keeps the previous popup when the pool is full.
+  `last_popup_slot` keeps the previous popup when the pool is full.
 
 ## Open questions
 

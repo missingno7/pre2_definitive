@@ -374,7 +374,7 @@ void Runner::on_event(const FlowEvent& e) {
         // wrapper leaves it.
         if (last_nested_ == SequenceKind::Cave && ctx_ == 1) ctx_ = 0;
         if (in_tick_ && ctx_ == 0) {
-            in_.dots = s.life.chain_dots;
+            in_.dots = s.life.rope_dots;
             in_.dots_valid = true;
         }
         break;

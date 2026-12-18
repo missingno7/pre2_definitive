@@ -173,9 +173,9 @@ ns('WanderStepX', 'scratch of UpdateFireflies / UpdateWanderingChild, written be
 ns('WanderStepY', 'as WanderStepX')
 st('AnimRemapPtr', S + 'session.anim_remap_ptr', 'AnimPhaseRef', 'see Pointer-valued fields')
 # per-life block
-plb = [('FineScroll', 'fine_scroll', 'u8'), ('PlayerAltModeFlag', 'player_alt_mode_flag', 'u8'),
-       ('MomentumCounter', 'momentum_counter', 'u8'), ('PlayerAirFlags', 'player_air_flags', 'u8'),
-       ('StrokeCounter', 'stroke_counter', 'u8'), ('EnergyPieces', 'energy_pieces', 'u8'),
+plb = [('FineScroll', 'fine_scroll', 'u8'), ('PlayerAltModeFlag', 'has_glider', 'u8'),
+       ('MomentumCounter', 'glider_lift', 'u8'), ('PlayerAirFlags', 'player_air_flags', 'u8'),
+       ('StrokeCounter', 'glider_run_up', 'u8'), ('EnergyPieces', 'energy_pieces', 'u8'),
        ('LastLandY', 'last_land_y', 'u16'), ('SpawnSideToggle', 'spawn_side_toggle', 'u8'),
        ('AttackRecoveryTimer', 'attack_recovery_timer', 'u8'), ('ChargeLevel', 'charge_level', 'u8'),
        ('FrameFlagsRaw', 'frame_flags_raw', 'u8'), ('AttackAnimLock', 'attack_anim_lock', 'u8'),
@@ -221,9 +221,9 @@ ns('DecimalDigitBuffer', 'number-to-text scratch of the HUD/tally printer')
 st('VScrollDirtyStepPtr', S + 'session.vscroll_dirty_step_ptr', 'VScrollStepRef', 'see Pointer-valued fields')
 st('PlayerWeaponType', S + 'game.player_weapon_type', 'u8', 'image 3, new game 0')
 st('PlayerAttackPower', S + 'game.player_attack_power', 'u8', 'image 0, new game 14h')
-st('AltMomentumStep', S + 'session.alt_momentum_step', 'u8', 'image 3')
+st('AltMomentumStep', S + 'session.glider_pitch', 'u8', 'image 3')
 st('L5Projectile', S + 'life.l5_projectiles', 'L5Projectile[5]', 'FFh fill on reset')
-st('DebrisRecord', S + 'life.chain_dots', 'ChainDot[20]', 'FFh fill on reset; overflow: Aliasing')
+st('DebrisRecord', S + 'life.rope_dots', 'RopeDot[20]', 'FFh fill on reset; overflow: Aliasing')
 st('SideTileClassTable', S + 'level.tables.side_tile_class_table', 'u8[256]', 'L')
 st('GroundTypeTable', S + 'level.tables.ground_type_table', 'u8[256]', 'L')
 st('TileFlagsTable', S + 'level.tables.tile_flags_table', 'u8[256]', 'L')
@@ -246,8 +246,8 @@ ns('WanderDistSqLow', 'UpdateWanderingChild local (written before read)')
 ns('WanderDistSqHigh', 'UpdateWanderingChild local')
 st('FollowerOverlapMode', S + 'scratch.follower_overlap_mode', 'u8', '')
 for lab, f, t in [('Level5HitRecoil', 'level5_hit_recoil', 'u8'), ('Level5HitsLeft', 'level5_hits_left', 'u8'),
-                  ('Level5Phase', 'level5_phase', 'u16'), ('Level5PartCFrame', 'level5_part_c_frame', 'u8'),
-                  ('Level5PartBPose', 'level5_part_b_pose', 'u8'), ('Level5PartAPose', 'level5_part_a_pose', 'u8'),
+                  ('Level5Phase', 'level5_phase', 'u16'), ('Level5PartCFrame', 'level5_foliage_frame', 'u8'),
+                  ('Level5PartBPose', 'level5_branch_b_pose', 'u8'), ('Level5PartAPose', 'level5_branch_a_pose', 'u8'),
                   ('Level5StepTimer', 'level5_step_timer', 'u8'), ('Level5StepsLeft', 'level5_steps_left', 'u8')]:
     st(lab, S + 'level5.' + f, t, 'L5')
 st('LastSpawnedChild', S + 'scratch.last_spawned_child', 'u8', 'child index; see Pointer-valued fields')
@@ -259,7 +259,7 @@ st('EffectOriginX', S + 'scratch.effect_origin_x', 'u16', '')
 st('EffectOriginY', S + 'scratch.effect_origin_y', 'u16', '')
 st('EffectFrame', S + 'scratch.effect_frame', 'u16', '')
 st('LastEffectTick', S + 'session.last_effect_tick', 'u16', 'never reset')
-st('LastDebrisSlot', S + 'scratch.last_debris_slot', 'u8', 'popup index; see Pointer-valued fields')
+st('LastDebrisSlot', S + 'scratch.last_popup_slot', 'u8', 'popup index; see Pointer-valued fields')
 st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*')
 st('PlayerBoxSpawnIndex', S + 'level.player_box_spawn_index', 'u8', 'entry 0..7 (= byte offset / 2)')
 st('BossStateTimer', S + 'boss.boss_state_timer', 'u16', 'L*')
@@ -274,8 +274,8 @@ for k in range(5):
     st('BossPart%dY' % k, S + 'boss.boss_pose[%d].y' % k, 'u16', '')
     st('BossPart%dFrame' % k, S + 'boss.boss_pose[%d].frame' % k, 'u16', '')
     st('BossPart%dFrameHi' % k, S + 'boss.boss_pose[%d].frame_high()' % k, 'u8', '')
-for lab, f in [('BossStrikePartSlot', 'boss_strike_part_slot'), ('BossGuardPartSlot', 'boss_guard_part_slot'),
-               ('BossWeakPartSlot', 'boss_weak_part_slot')]:
+for lab, f in [('BossStrikePartSlot', 'boss_strike_arm_slot'), ('BossGuardPartSlot', 'boss_guard_arm_slot'),
+               ('BossWeakPartSlot', 'boss_head_slot')]:
     st(lab, S + 'boss.' + f, 'u8', 'render slot number; see Pointer-valued fields')
 st('Level9ScheduleCursor', S + 'level9.level9_schedule_cursor', 'Level9ScheduleRef', 'F*')
 st('Level9RepeatsLeft', S + 'level9.level9_repeats_left', 'u8', 'F*')

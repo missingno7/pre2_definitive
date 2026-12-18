@@ -103,7 +103,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_objects(g);
             update_player_projectiles(g);
             update_burst_particles(g);
-            tick_debris_slots(g);
+            tick_score_popups(g);
             update_terrain_entities(g);
             // The start of the hero's update: false when an F1 / F2 hotkey ended it for this
             // frame (the credits, the pause and the rest are skipped).

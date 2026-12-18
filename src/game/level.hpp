@@ -90,7 +90,7 @@ void apply_collection_rewards(Sim& g);
 
 // UpdateHud head (in level.c): the extra life every 25000 points. Called by present update_hud
 // after its RespawnState gate. Blocks = Score / 25000; for each new block increment_player_lives,
-// then one popup E3h at the player (effects spawn_debris_element). A quotient above FFFFh
+// then one popup E3h at the player (effects spawn_score_popup). A quotient above FFFFh
 // (score >= 1638400000) is the original's divide fault: trap.
 void award_extra_lives(Sim& g);
 
@@ -111,7 +111,7 @@ struct CaveTriggerHit {
     u8 index = 0;   // live.cave_triggers record
 };
 
-// Head: nothing unless the player has just crouched (LandingBlockTimer), is not in a vehicle and
+// Head: nothing unless the player has just crouched (LandingBlockTimer), has no glider and
 // stands on a cave's entry cell; on a hit: the scene cut, PlayerVelX/VelY = 0.
 CaveTriggerHit try_cave_trigger_begin(Sim& g);
 

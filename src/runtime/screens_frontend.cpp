@@ -97,7 +97,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.screens.intro[0].facing = 0;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneChildScript;
-    s.per_life.player_alt_mode_flag = 0;
+    s.per_life.has_glider = 0;
     s.frontend.intro_scene.bp = 0;   // frames of the run to the right
     s.frontend.intro_scene.phase = kSceneRunRight;
 }

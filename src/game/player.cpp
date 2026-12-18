@@ -1,5 +1,5 @@
 // Player per-frame update: UpdatePlayer split at its waits (update_player_begin /
-// update_player_after_pause), vehicle flight control, the vehicle sprite (UpdatePlayerRenderSlot,
+// update_player_after_pause), glider flight control, the glider sprite (UpdatePlayerRenderSlot,
 // recon c/level.c) and the two dead routines of the range (recon c/player.c; player.md 2, 6;
 // physics-and-collision.md 2).
 #include <cstdlib>
@@ -23,45 +23,45 @@ constexpr u8 kHurtStateTimer = 22;
 constexpr i16 kMinPlayerX = 8;
 constexpr i16 kMaxPlayerX = 256 * 16 - 8;   // exclusive
 
-// Vehicle mode: the pitch (session.alt_momentum_step) runs 0..6; 3 is level flight.
+// Glider mode: the pitch (session.glider_pitch) runs 0..6; 3 is level flight.
 constexpr u8 kLevelPitch = 3;
 constexpr u8 kMaxPitch = 6;
-constexpr i16 kVehicleClimbSpeed = -64;                     // 4 px per frame upward
-constexpr i16 kVehicleFlightFallSpeed = 160;                 // falling faster starts flight
+constexpr i16 kGliderClimbSpeed = -64;                      // 4 px per frame upward
+constexpr i16 kGliderFlightFallSpeed = 160;                  // falling faster starts flight
 
-// Vehicle body frames while flying, by horizontal speed; a pitch below level (after Down)
-// replaces them with kVehicleBodyLowPitch - pitch.
-constexpr u16 kVehicleBodyFast = 0x30;     // |speed| > 64
-constexpr u16 kVehicleBodyCruise = 0x31;   // |speed| > 32
-constexpr u16 kVehicleBodySlow = 0x32;
-constexpr u16 kVehicleBodyLowPitch = 0x33;
+// Glider body frames while flying, by horizontal speed; a pitch below level (after Down)
+// replaces them with kGliderBodyLowPitch - pitch.
+constexpr u16 kGliderBodyFast = 0x30;      // |speed| > 64
+constexpr u16 kGliderBodyCruise = 0x31;    // |speed| > 32
+constexpr u16 kGliderBodySlow = 0x32;
+constexpr u16 kGliderBodyLowPitch = 0x33;
 
-// Vehicle sprite poses (tables::kAltPoseTable): an overlay frame from here up stands for the
+// Glider sprite poses (tables::kGliderPoseTable): an overlay frame from here up stands for the
 // frame of the current pitch (tables::kAltPitchFrames). Below it, the standing and run-up pose
 // shows the next frame once the run-up is longer than the take-off run-up.
 constexpr u16 kPitchPoseFrame = 0x79;
 
-// Flight control in vehicle mode, instead of the state handler while flying (Original: the
+// Flight control in glider mode, instead of the state handler while flying (Original: the
 // AltMomentumBlock of UpdatePlayer; player.md 6). Up raises the pitch; while lift is left
-// (momentum_counter) a pitch of 4 or more climbs at a fixed speed. Up at full pitch while
+// (glider_lift) a pitch of 4 or more climbs at a fixed speed. Up at full pitch while
 // falling, or Down, dives. Down lowers the pitch, and at pitch 0..1 the lift refills from the
 // horizontal speed.
-void control_vehicle_flight(Sim& g) {
+void control_glider_flight(Sim& g) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;
     PlayerSlot& p = s.slots.player;
-    u8& pitch = s.session.alt_momentum_step;
+    u8& pitch = s.session.glider_pitch;
     if (s.input.input_up != 0) {
         if (pitch != kMaxPitch) ++pitch;
         else if (p.vel_y > 16) pl.player_air_flags |= kFlightDive;
-        if (pl.momentum_counter != 0) {
-            --pl.momentum_counter;
-            if (pitch >= 4) p.vel_y = kVehicleClimbSpeed;
+        if (pl.glider_lift != 0) {
+            --pl.glider_lift;
+            if (pitch >= 4) p.vel_y = kGliderClimbSpeed;
             return;
         }
     }
     if (s.input.input_down == 0) {
-        pl.momentum_counter = sat_dec8(pl.momentum_counter);
+        pl.glider_lift = sat_dec8(pl.glider_lift);
         return;
     }
     if (pitch != 0) --pitch;
@@ -72,7 +72,7 @@ void control_vehicle_flight(Sim& g) {
     // speed and the product keep their low 8 bits.
     const u8 speed_px = static_cast<u8>(std::abs(pixel_step(p.vel_x)));
     const u8 lift_limit = static_cast<u8>(speed_px * 5);
-    if (pl.momentum_counter < lift_limit) pl.momentum_counter += speed_px;   // a byte: wraps
+    if (pl.glider_lift < lift_limit) pl.glider_lift += speed_px;   // a byte: wraps
 }
 
 // The frame metrics of a frame word (frame number below the flag bits).
@@ -172,15 +172,15 @@ void update_player_after_pause(Sim& g) {
     }
     pl.state_frame_counter = sat_inc16(pl.state_frame_counter);
 
-    if (pl.player_alt_mode_flag == 0) {
+    if (pl.has_glider == 0) {
         dispatch_player_state(g, tables::kStateHandlers[state], state, state);
     } else {
         pl.player_air_flags &= kFlying;   // the dive bit lasts one frame
         if (pl.player_air_flags != 0) {
-            control_vehicle_flight(g);
+            control_glider_flight(g);
         } else {
-            if (p.vel_y > kVehicleFlightFallSpeed) pl.player_air_flags = kFlying;
-            dispatch_player_state(g, tables::kAltStateHandlers[state], state, static_cast<u8>(state + kVehicleScripts));
+            if (p.vel_y > kGliderFlightFallSpeed) pl.player_air_flags = kFlying;
+            dispatch_player_state(g, tables::kAltStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
         }
     }
 
@@ -209,19 +209,19 @@ void update_player_after_pause(Sim& g) {
     pl.enemy_transform_timer = sat_dec16(pl.enemy_transform_timer);
 }
 
-// The vehicle's look, after collision (Original: UpdatePlayerRenderSlot, recon c/level.c;
-// player.md 6). Vehicle mode only. In flight the body frame shows the speed, or the pitch when it
-// is below level; with neither Up nor Down held the pitch relaxes one step toward level; the vehicle
+// The glider's look, after collision (Original: UpdatePlayerRenderSlot, recon c/level.c;
+// player.md 6). Glider mode only. In flight the body frame shows the speed, or the pitch when it
+// is below level; with neither Up nor Down held the pitch relaxes one step toward level; the glider
 // sprite is placed from the pose of the body frame.
 void update_player_render_slot(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
-    if (s.per_life.player_alt_mode_flag == 0) return;
-    u8& pitch = s.session.alt_momentum_step;
+    if (s.per_life.has_glider == 0) return;
+    u8& pitch = s.session.glider_pitch;
     if (s.per_life.player_air_flags != 0) {
         const int speed = std::abs(p.vel_x);
-        u16 body = speed > 64 ? kVehicleBodyFast : speed > 32 ? kVehicleBodyCruise : kVehicleBodySlow;
-        if (pitch < kLevelPitch) body = kVehicleBodyLowPitch - pitch;
+        u16 body = speed > 64 ? kGliderBodyFast : speed > 32 ? kGliderBodyCruise : kGliderBodySlow;
+        if (pitch < kLevelPitch) body = kGliderBodyLowPitch - pitch;
         p.frame = (p.frame & kFrameMirror) | body;
     }
     const u16 body_key = p.frame & kFrameNumberMask;
@@ -231,7 +231,7 @@ void update_player_render_slot(Sim& g) {
         else if (pitch > kLevelPitch) --pitch;
     }
     // The pose list ends with key 0 in the original, which no body frame matches.
-    for (const tables::AltPoseRow& pose : tables::kAltPoseTable) {
+    for (const tables::GliderPoseRow& pose : tables::kGliderPoseTable) {
         if (pose.body_key != body_key) continue;
         i16 offset_x = pose.dx;
         u16 frame = pose.overlay_frame;
@@ -243,7 +243,7 @@ void update_player_render_slot(Sim& g) {
             frame |= kFrameMirror;
             offset_x = -offset_x;
         }
-        if (s.per_life.stroke_counter > kVehicleTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
+        if (s.per_life.glider_run_up > kGliderTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
         set_player_sprite(g, frame);
         s.slots.attack.x = p.x + offset_x;
         s.slots.attack.y = p.y + pose.dy;

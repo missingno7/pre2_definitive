@@ -19,7 +19,7 @@ inline constexpr u8 kAllBonusLetters = 0x1F;       // B, O, N, U, S: bits 0..4
 inline constexpr u16 kFridgeFrame = 0x6E;          // the bonus the five letters give
 inline constexpr int kFridgeDropHeight = 112;      // pixels above the player's feet
 inline constexpr u8 kBonusFlashFrames = 44;
-inline constexpr u8 kUtensilBits = 0x38;           // special items 3..5
+inline constexpr u8 kUtensilBits = 0x38;           // fork, knife, spoon: special items 3..5
 inline constexpr u16 kTransformFrames = 660;       // creatures stay transformed this long
 
 }  // namespace
@@ -69,7 +69,7 @@ void award_extra_lives(Sim& g) {
     const unsigned low = new_blocks & 0xFF;
     const unsigned lives = low <= 128 ? low : 0;
     for (unsigned i = 0; i < lives; ++i) increment_player_lives(g);
-    spawn_debris_element(g, kExtraLifePopupFrame, kSlotPlayer);
+    spawn_score_popup(g, kExtraLifePopupFrame, kSlotPlayer);
 }
 
 // ApplyCollectionRewards: all five BONUS letters drop the fridge above the player and flash; else

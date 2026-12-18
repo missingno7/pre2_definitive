@@ -118,20 +118,20 @@ bool alloc_child_record(Sim& g, unsigned& child) {
 // level data is left alone; nothing in the simulation reads the dropped dots or that table.
 // Widescreen simulation (c/objects.c AllocDebrisRecord, PRE2_POOL_POINT): the first free point
 // of the current capacity, one doubling (up to 256) when they are all taken, else nullptr (the
-// bounded exhaustion; spawn_debris_line leaves the rest of its line absent).
-ChainDot* alloc_debris_record(Sim& g) {
+// bounded exhaustion; spawn_rope_dots leaves the rest of its line absent).
+RopeDot* alloc_rope_dot(Sim& g) {
     GameState& s = g.st;
     if (s.view.variant) {
         const unsigned count = pool_count(s, PoolKind::Point);
         for (unsigned i = 0; i < count; ++i) {
-            if (point_at(s, i).x == kChainDotFree) {
+            if (point_at(s, i).x == kRopeDotFree) {
                 pool_note_use(s, PoolKind::Point, i);
                 return &point_at(s, i);
             }
         }
         if (pool_grow(s, PoolKind::Point)) {
             for (unsigned i = count; i < pool_count(s, PoolKind::Point); ++i) {
-                if (point_at(s, i).x == kChainDotFree) {
+                if (point_at(s, i).x == kRopeDotFree) {
                     pool_note_use(s, PoolKind::Point, i);
                     return &point_at(s, i);
                 }
@@ -139,8 +139,8 @@ ChainDot* alloc_debris_record(Sim& g) {
         }
         return nullptr;
     }
-    for (ChainDot& d : s.life.chain_dots)
-        if (d.x == kChainDotFree) return &d;
+    for (RopeDot& d : s.life.rope_dots)
+        if (d.x == kRopeDotFree) return &d;
     return nullptr;
 }
 
@@ -241,12 +241,12 @@ void cull_far_creature(Sim& g, unsigned c) {
 // UpdateEffectParticles). Original: SpawnDebrisLine.
 // quirk: the quarter is taken of `length` as a signed byte, so a length of 128 or more gives a
 // negative spacing; the shipped ropes stay below 128.
-void spawn_debris_line(Sim& g, const assets::Entity& spawner, u8 angle, u8 length) {
+void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length) {
     constexpr int kRopeDots = 3;
     constexpr u16 kRopeTop = 24;
     const int spacing = static_cast<i8>(length) >> 2;
     for (int dot = 1; dot <= kRopeDots; ++dot) {
-        ChainDot* d = alloc_debris_record(g);
+        RopeDot* d = alloc_rope_dot(g);
         if (d == nullptr) {
             // c/objects.c SpawnDebrisLine: the widescreen simulation's exhausted point pool
             // leaves the rest of the line absent.
@@ -276,7 +276,7 @@ void swing_pendulum_to_angle(Sim& g, unsigned c) {
     const int cosine = tables::kCosineTable[p.angle] >> 2;
     creature.x = wrap16(spawner.x + ((sine * radius) >> 4));
     creature.y = wrap16(spawner.y + ((cosine * radius) >> 4));
-    spawn_debris_line(g, spawner, p.angle, p.radius);
+    spawn_rope_dots(g, spawner, p.angle, p.radius);
 }
 
 // The creature turns to face the player without moving (left when it is right of the player).
@@ -302,12 +302,12 @@ void skip_script_to_marker(Sim& g, unsigned child) {
 }
 
 // The player loses one energy piece; past the last piece of a heart a heart goes (the pieces
-// refill), and with no heart left the player dies. Then one hit-burst particle flies up from the
-// player, to the left on odd piece counts. Original: DrainPlayerEnergy.
+// refill), and with no heart left the player dies. Then one bone flies up from the player, to the
+// left on odd piece counts. Original: DrainPlayerEnergy.
 void drain_player_energy(Sim& g) {
     constexpr u8 kFullHeartPieces = 5;
     constexpr u16 kBurstAbovePlayer = 48;
-    constexpr u16 kHitBurstFrame = 0x2046;          // frame 0x46, drawn bit set
+    constexpr u16 kBoneFrame = 0x2046;              // frame 0x46 (a bone), drawn bit set
     constexpr i16 kBurstSpeedX = 0x30;
     constexpr i16 kBurstSpeedY = -0x80;
     GameState& s = g.st;
@@ -320,7 +320,7 @@ void drain_player_energy(Sim& g) {
     }
     s.scratch.effect_origin_x = s.slots.player.x;
     s.scratch.effect_origin_y = wrap16(s.slots.player.y - kBurstAbovePlayer);
-    s.scratch.effect_frame = kHitBurstFrame;
+    s.scratch.effect_frame = kBoneFrame;
     spawn_effect_burst(g, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
 
@@ -342,9 +342,10 @@ unsigned first_free_particle(Sim& g) {
 
 }  // namespace
 
-// Level 9: a particle (frame 0x1CA) appears at (200, 88) and drifts left at a random 0..15 half
-// pixels per frame, for 132 frames. Pool full: nothing. Original: SpawnDriftParticle.
-void spawn_drift_particle(Sim& g) {
+// Level 9: the minotaur's rock (a particle of frame 0x1CA) appears at (200, 88) and drifts left at
+// a random 0..15 half pixels per frame, for 132 frames. Pool full: nothing. Original:
+// SpawnDriftParticle.
+void spawn_drifting_rock(Sim& g) {
     const unsigned n = first_free_particle(g);
     if (n >= pool_count(g.st, PoolKind::Particle)) return;
     PoolSlot& p = particle_at(g.st, n);
@@ -360,9 +361,9 @@ void spawn_drift_particle(Sim& g) {
     p.vel_y = 0;
 }
 
-// Level 9: a particle (frame 0x1CB) appears at the top at a random X from -16 to 111, at rest,
-// for 66 frames. Pool full: nothing. Original: SpawnFallingParticle.
-void spawn_falling_particle(Sim& g) {
+// Level 9: a chandelier (a particle of frame 0x1CB) appears at the top at a random X from -16 to
+// 111, at rest, for 66 frames. Pool full: nothing. Original: SpawnFallingParticle.
+void spawn_falling_chandelier(Sim& g) {
     const unsigned n = first_free_particle(g);
     if (n >= pool_count(g.st, PoolKind::Particle)) return;
     PoolSlot& p = particle_at(g.st, n);

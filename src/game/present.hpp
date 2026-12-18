@@ -41,7 +41,7 @@ void redraw_overlay_tiles(Sim& g);
 // FineScroll / RowRing and shifted by ShakeRows.
 void copy_ring_window_to_page(Sim& g);
 
-// UpdateEffectParticles (cs:4B8E): the 20 chain dots: plotted (XOR) inside the view, then freed.
+// UpdateEffectParticles (cs:4B8E): the 20 rope dots: plotted (XOR) inside the view, then freed.
 void update_effect_particles(Sim& g);
 
 // DrawSpriteObjects (cs:26FA): slots 115..0: visibility, drawn bit 2000h, flash 4000h consumed,

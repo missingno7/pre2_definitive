@@ -27,7 +27,7 @@ RECON_COMMIT = '314aa21537ec5cef08722405405d7ef663025fdd'
 HEADERS = {
     'refs': ('refs.hpp', 'Reference and value types shared by the embedded tables.'),
     'math': ('math.hpp', 'Trigonometry and bit-order tables.'),
-    'player': ('player.hpp', 'Player: input-to-state map, state dispatch, animation scripts, jump arc, weapons, alt mode (player.md).'),
+    'player': ('player.hpp', 'Player: input-to-state map, state dispatch, animation scripts, jump arc, weapons, the glider (player.md).'),
     'physics': ('physics.hpp', 'Tile contact dispatch (physics-and-collision.md 7..9).'),
     'camera': ('camera.hpp', 'Vertical camera step tables (camera.md 3.5).'),
     'sprites': ('sprites.hpp', 'Sprite frame metrics (rendering.md, LoadSpriteSheet).'),
@@ -65,7 +65,7 @@ HEAPS = {
 STRUCTS = {
     'Rgb6': ('refs', 'One DAC entry as stored: 6-bit red, green, blue (0..3Fh).',
              [('u8', 'r', ''), ('u8', 'g', ''), ('u8', 'b', '')]),
-    'IdleGlanceWindow': ('player', 'A window of SlowTickCount & 1FFh that selects the idle glance animation (11h).',
+    'IdleFidgetWindow': ('player', 'A window of SlowTickCount & 1FFh that selects the idle fidget animation (11h).',
                          [('u16', 'start', 'first key of the window'), ('u16', 'end', 'first key after it')]),
     'WeaponOverlayRow': ('player', 'Weapon overlay row: shown while the player body frame equals body_key.',
                          [('u16', 'body_key', 'player frame word & 1FFFh to match'), ('u16', 'overlay_frame', 'overlay sprite frame'),
@@ -80,7 +80,7 @@ STRUCTS = {
                       ('u8', 'power', 'WeaponPower: PlayerAttackPower (x4 while ChargeLevel != 0)'),
                       ('u8', 'flags', 'WeaponFlags: bit 0 throws a projectile; projectile kind = (flags >> 1) & 3'),
                       ('u8', 'launch', 'index into kProjectileLaunches, kNoLaunch for a melee weapon')]),
-    'AltPoseRow': ('player', 'Alt-mode overlay pose row (ds:7B29, 6 bytes).',
+    'GliderPoseRow': ('player', 'Glider overlay pose row (ds:7B29, 6 bytes).',
                    [('u16', 'body_key', 'body frame key'), ('u16', 'overlay_frame', 'overlay frame; >= 79h means AltPitchFrames[AltMomentumStep]'),
                     ('i8', 'dx', 'X = PlayerX + dx (mirror: - dx)'), ('i8', 'dy', 'Y = PlayerY + dy')]),
     'FrameMetrics': ('sprites', 'Sprite frame metrics: the four parallel byte tables at 7190h/7191h/752Ah/752Bh (stride 2).',
@@ -140,8 +140,8 @@ add(kind='handlers', header='player', name='kStateHandlers', labels=['StateHandl
     enum='PlayerStateHandler', doc='player state 0..8 -> handler, normal mode',
     notes='entries 9..31 (46 zero bytes up to AltStateHandlers) are never indexed: states are 0..8')
 add(kind='handlers', header='player', name='kAltStateHandlers', labels=['AltStateHandlers'], ds=0x7D6F, count=9,
-    enum='PlayerStateHandler', doc='player state 0..8 -> handler, alt mode (index + 40h in the shared dispatch)',
-    overrides={8: ('BareReturn', "quirk: entry 8 reads past the table into the text 'LE' (word 454Ch), executed as a bare ret: the alt-mode hurt state does nothing (player.md 2)")},
+    enum='PlayerStateHandler', doc='player state 0..8 -> handler with the glider (index + 40h in the shared dispatch)',
+    overrides={8: ('BareReturn', "quirk: entry 8 reads past the table into the text 'LE' (word 454Ch), executed as a bare ret: the glider's hurt state does nothing (player.md 2)")},
     notes="entry 8 = text 'LE' read as code (BareReturn)")
 add(kind='heap', header='player', name='kPlayerAnimScripts', labels=[],
     entries=[('kPlayerAnimWalkOut', 0x7BA7, 'run script; set directly by LevelTransitionStart, LevelExitNoTally, RunLevelIntroScene'),
@@ -154,9 +154,9 @@ add(kind='refarray', header='player', name='kAnimSeqPtrTable', labels=['AnimSeqP
     doc='anim id 0..27h -> script in kPlayerAnimScripts (kNoPlayerAnim where the word is 0: ids 9..0Fh, 14h..1Fh, 22h)',
     readers=['SetPlayerAnim', 'SetPlayerAnimLocked', 'UpdatePlayerStateIdle'])
 add(kind='array', header='player', name='kJumpArcVelTable', labels=['JumpArcVelTable'], ds=0x79CE, count=9, elem='i16',
-    doc='JumpFrame 0..8 -> PlayerVelY delta (halved in alt mode); later frames use gravity (physics-and-collision.md 4)',
-    notes='the label spans 30 bytes; words 9..14 are the idle-glance windows (kIdleGlanceWindows)')
-add(kind='custom', header='player', name='kIdleGlanceWindows', builder='idle_windows', labels=[],
+    doc='JumpFrame 0..8 -> PlayerVelY delta (halved with the glider); later frames use gravity (physics-and-collision.md 4)',
+    notes='the label spans 30 bytes; words 9..14 are the idle-fidget windows (kIdleFidgetWindows)')
+add(kind='custom', header='player', name='kIdleFidgetWindows', builder='idle_windows', labels=[],
     readers=['UpdatePlayerStateIdle'])
 add(kind='handlers', header='player', name='kProjectileKindHandlers', labels=['ProjectileKindHandlers'], ds=0x79EC, count=4,
     enum='ProjectileKindHandler', doc='projectile kind (WeaponFlags >> 1) & 3 -> per-frame velocity handler',
@@ -167,10 +167,10 @@ add(kind='custom', header='player', name='kWeapons', builder='weapons',
     labels=['WeaponOverlayRows', 'WeaponOverlayTable', 'WeaponRecoveryTime', 'WeaponPower', 'WeaponFlags'],
     readers=['UpdatePlayerStateAttack', 'UpdatePlayerStateCharge'])
 add(kind='array', header='player', name='kAltPitchFrames', labels=['AltPitchFrames'], ds=0x7B1B, count=7, elem='u16',
-    doc='AltMomentumStep 0..6 -> alt-mode overlay frame for pose rows whose frame is >= 79h',
+    doc='AltMomentumStep 0..6 -> glider overlay frame for pose rows whose frame is >= 79h',
     readers=['UpdatePlayerRenderSlot'])
-add(kind='records', header='player', name='kAltPoseTable', labels=[], ds=0x7B29, count=14, struct='AltPoseRow',
-    doc='alt-mode overlay poses by body frame key; the image ends the list with key 0 (ds:7B7D)',
+add(kind='records', header='player', name='kGliderPoseTable', labels=[], ds=0x7B29, count=14, struct='GliderPoseRow',
+    doc='glider overlay poses by body frame key; the image ends the list with key 0 (ds:7B7D)',
     readers=['UpdatePlayerRenderSlot'], notes='unlabeled: follows AltPitchFrames; 14 rows + key word 0')
 
 # ---- physics ------------------------------------------------------------------------------------
@@ -240,12 +240,12 @@ add(kind='records', header='boss', name='kBossJointTable', labels=['BossJointTab
     doc='joint offsets searched by exact (parent, child) frame pair (FindBossJointOffset)', readers=['FindBossJointOffset'],
     notes='quirk: the search has no bound; every pair the 19 ops use is present (bosses.md 2.6)')
 add(kind='records', header='boss', name='kLevel5PartAPoses', labels=['Level5PartAPoses'], ds=0xA485, count=4, inner=2,
-    struct='Level5Pose', doc='part A pose row 0..3 (3 = hit) -> {slot 107, slot 106}', readers=['UpdateLevel5Sequence'])
+    struct='Level5Pose', doc='branch A (the one the hero bounces on) pose row 0..3 (3 = hit) -> {slot 107, slot 106}', readers=['UpdateLevel5Sequence'])
 add(kind='records', header='boss', name='kLevel5PartBPoses', labels=['Level5PartBPoses'], ds=0xA4B5, count=4, inner=2,
-    struct='Level5Pose', doc='part B pose row 0..3 (3 = hit) -> {slot 105, slot 104}', readers=['UpdateLevel5Sequence'])
+    struct='Level5Pose', doc='branch B pose row 0..3 (3 = hit) -> {slot 105, slot 104}', readers=['UpdateLevel5Sequence'])
 add(kind='records', header='boss', name='kLevel5PartCFrames', labels=['Level5PartCFrames'], ds=0xA4E5, count=3,
-    struct='Level5Pose', doc='part C frame 0..2 -> slot 103', readers=['UpdateLevel5Sequence'])
-add(kind='custom', header='boss', name='kLevel5PartAPoseRowFF', builder='l5_row_ff', labels=[],
+    struct='Level5Pose', doc='foliage frame 0..2 -> slot 103', readers=['UpdateLevel5Sequence'])
+add(kind='custom', header='boss', name='kLevel5BranchAPoseRowFF', builder='l5_row_ff', labels=[],
     readers=['UpdateLevel5Sequence'])
 add(kind='custom', header='boss', name='kLevel9Schedule', builder='l9_schedule', labels=['Level9Schedule'],
     readers=['RunLevel9Script'])

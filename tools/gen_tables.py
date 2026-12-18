@@ -578,9 +578,9 @@ def k_records(g, spec):
         lines.append('inline constexpr %s %s = %s;  // %s' % (t, cname, fmt_num(v, t), d))
         if cname == 'kChildFrameRemapEnd':
             need(g.rc.dw(off) == v, 'ChildFrameRemapTable terminator')
-    if spec['name'] == 'kAltPoseTable':
+    if spec['name'] == 'kGliderPoseTable':
         need(g.rc.dw(off) == 0, 'AltPoseTable terminator key')
-        lines.append('inline constexpr u16 kAltPoseTableEnd = 0x0000;  // ds:%04X: the key word that ends the search' % off)
+        lines.append('inline constexpr u16 kGliderPoseTableEnd = 0x0000;  // ds:%04X: the key word that ends the search' % off)
     g.emit(spec['header'], '\n'.join(lines))
     g.cover(spec['labels'], spec['name'])
     size = ssz * n * (inner or 1)
@@ -593,26 +593,26 @@ def k_records(g, spec):
 # ---- custom builders ---------------------------------------------------------------------------
 
 def b_idle_windows(g, spec):
-    g.struct('IdleGlanceWindow')
+    g.struct('IdleFidgetWindow')
     off, wins = 0x79E0, []
     while g.rc.dw(off) <= 0x1FF:
         wins.append((g.rc.dw(off), g.rc.dw(off + 2)))
         off += 4
     need(off == g.rc.sym['DS']['ProjectileKindHandlers'], 'idle windows end at ProjectileKindHandlers')
     lines = comment_block(
-        '(ds:79E0, %d x IdleGlanceWindow): UpdatePlayerStateIdle searches k = SlowTickCount & 1FFh: k < start -> '
-        'standing frame, k < end -> glance animation 11h, else the next window. quirk: the windows are the last six '
+        '(ds:79E0, %d x IdleFidgetWindow): UpdatePlayerStateIdle searches k = SlowTickCount & 1FFh: k < start -> '
+        'standing frame, k < end -> idle fidget animation 11h, else the next window. quirk: the windows are the last six '
         'words of the JumpArcVelTable label, and the search ends on the next pair, ProjectileKindHandlers, whose first '
         'word (a code offset above 1FFh) every key is below: after the last window the result is the standing frame '
         '(timing.md 7, player.md 3).' % len(wins))
-    lines.append('inline constexpr std::array<IdleGlanceWindow, %d> kIdleGlanceWindows = {{' % len(wins))
+    lines.append('inline constexpr std::array<IdleFidgetWindow, %d> kIdleFidgetWindows = {{' % len(wins))
     lines += wrap_items(['{0x%04X, 0x%04X}' % w for w in wins], 3)
     lines.append('}};')
     g.emit('player', '\n'.join(lines))
-    g.row([], 'ds:79E0', 4 * len(wins), 'kIdleGlanceWindows', 'std::array<IdleGlanceWindow, %d>' % len(wins),
+    g.row([], 'ds:79E0', 4 * len(wins), 'kIdleFidgetWindows', 'std::array<IdleFidgetWindow, %d>' % len(wins),
           g.readers(spec, 0x79E0, 0x79EC), 'inside the JumpArcVelTable label (words 9..14)')
-    g.unlabeled.append(('ds:79E0', 4 * len(wins), 'kIdleGlanceWindows', 'idle key windows (literal address in UpdatePlayerStateIdle)'))
-    g.quirks.append(('kIdleGlanceWindows', 'UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator.', 'timing.md 7; player.md 3'))
+    g.unlabeled.append(('ds:79E0', 4 * len(wins), 'kIdleFidgetWindows', 'idle fidget windows (literal address in UpdatePlayerStateIdle)'))
+    g.quirks.append(('kIdleFidgetWindows', 'UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator.', 'timing.md 7; player.md 3'))
 
 
 def b_weapons(g, spec):
@@ -826,7 +826,7 @@ def b_l5_row_ff(g, spec):
             recs.append(r)
         for k in range(2):
             need(rc.dw(off + 6 * k) >= 0x2000, 'row %02Xh slot X is inside a map' % pose)
-        name = 'kLevel5PartAPoseRow%02X' % pose
+        name = 'kLevel5BranchAPoseRow%02X' % pose
         L = comment_block('(ds:%04X, 2 x Level5Pose): quirk: Level5PartAPoses row %02Xh. %s' % (off, pose, what[pose]))
         L.append('inline constexpr std::array<Level5Pose, 2> %s = {{%s}};' % (name, ', '.join(recs)))
         g.emit('boss', '\n'.join(L))
@@ -1256,7 +1256,7 @@ def render_map(g, commit, classes, sizes):
     L += ['', '## Quirk reads', '', 'Reads past a table or into a neighbouring one, emitted as what the reader effectively sees.', '',
           '| Constant | What the reader sees | Spec |', '|---|---|---|']
     extra_quirks = [
-        ('kAltStateHandlers[8]', "alt-mode state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`).", 'player.md 2'),
+        ('kAltStateHandlers[8]', "glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`).", 'player.md 2'),
         ('kProjectileKindHandlers[2..3]', 'kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them.', 'player.c header'),
         ('kSideTileHandlers[3..12], kGroundTileHandlers[7..9]', 'side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables.', 'physics-and-collision.md 7, 8'),
         ('kChildScripts', 'the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there.', 'entities.md 5'),

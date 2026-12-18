@@ -73,7 +73,7 @@ level start. Each later overflow dot takes the next such position; the table has
 them, depending on the level. After that the scan reaches the cave triggers, the proximity
 triggers and the entity list, and the original overwrites its own level data.
 
-Here a dot past the 20 records is dropped (`alloc_debris_record`, `game/objects.cpp`) and the
+Here a dot past the 20 records is dropped (`alloc_rope_dot`, `game/objects.cpp`) and the
 level data is not touched. Differences from the original while seven or more ropes are live:
 foreground tiles whose table entries the original overwrites keep their correct graphic, and
 the level's triggers and entities stay intact however long it lasts. The 20 regular dots, the

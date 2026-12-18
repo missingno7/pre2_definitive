@@ -134,14 +134,14 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     const i16 home_x = creature.x;
     const i16 home_y = creature.y;
     for (u16 remaining = tables::kKillPopupCounts[tier]; remaining != 0; --remaining) {
-        spawn_debris_element(g, popup_frame, child_render_slot(c));
-        const u8 last = s.scratch.last_debris_slot;
+        spawn_score_popup(g, popup_frame, child_render_slot(c));
+        const u8 last = s.scratch.last_popup_slot;
         // quirk: with the pool full this is the previous popup (entities.md 9). Unset and full
         // would write an unused word of the original's data: no effect (STATE_MAP open question 7,
         // unreachable).
         // The widescreen simulation's exhausted popup pool leaves it unset (c/effects.c
         // DestroyObjectWithDebris: no stale reference).
-        if (last != Scratch::kLastDebrisUnset) popup_at(s, last).life -= 4 * remaining;
+        if (last != Scratch::kLastPopupUnset) popup_at(s, last).life -= 4 * remaining;
         creature.y += 7;
         creature.x += 9;
     }
@@ -209,7 +209,7 @@ void update_follower_slots(Sim& g) {
         if (s.slots.header(slot).frame == kSlotFree) continue;
         if (!hit_creature_with_weapon(g, slot)) hit_secret_cells(g, slot);
     }
-    if (s.per_life.player_alt_mode_flag == 0 && s.slots.attack.frame != kSlotFree) {
+    if (s.per_life.has_glider == 0 && s.slots.attack.frame != kSlotFree) {
         const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
         if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }

@@ -103,7 +103,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["action"] = p.current_anim_id < std::size(kActions) ? kActions[p.current_anim_id] : "none";
     ev["air"] = f.airborne_flag == 0 || f.airborne_flag == 2 ? "0" : f.airborne_flag == 1 ? "1" : "above";
     ev["ride"] = num(f.player_on_platform);
-    ev["fly"] = num(f.player_alt_mode_flag);
+    ev["fly"] = num(f.has_glider);
     ev["glide"] = num(f.player_air_flags != 0);   // soaring: speed and pitch instead of actions
     ev["hurt"] = num(p.blink != 0);
     ev["lives"] = num(g.lives);
@@ -125,7 +125,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     mo["view"] = xy(s.camera.camera_col * 16, s.camera.camera_row * 16 + f.fine_scroll);
     hi["timers"] = num(p.blink) + "," + num(f.attack_recovery_timer) + "," + num(f.charge_level) + "," + num(f.enemy_transform_timer) + "," +
                    num(f.landing_block_timer) + "," + num(f.jump_cooldown);
-    hi["flight"] = num(s.session.alt_momentum_step) + "," + num(f.momentum_counter) + "," + num(f.stroke_counter);
+    hi["flight"] = num(s.session.glider_pitch) + "," + num(f.glider_lift) + "," + num(f.glider_run_up);
     for (std::size_t i = 0; i < s.live.effect_sources.size(); ++i) {
         const auto& e = s.live.effect_sources[i];
         if (e.frame != assets::kEffectSourceUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
@@ -244,7 +244,7 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "checkpoint_x") s.level.checkpoint_x = w;
     else if (n == "checkpoint_y") s.level.checkpoint_y = w;
     else if (n == "flying") {   // as the wings item does it: the action is chosen anew
-        s.per_life.player_alt_mode_flag = b;
+        s.per_life.has_glider = b;
         if (b) s.slots.player.current_anim_id = 0xFF;
     } else throw std::runtime_error("unknown setup: " + n);
 }

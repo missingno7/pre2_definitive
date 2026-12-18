@@ -4,8 +4,8 @@
 // The gorilla is five sprites on a skeleton (boss_pose.cpp) around an anchor that moves with a
 // velocity and gravity of its own. A state machine picks what it does each frame (watch, leap,
 // attack, pound, ...) and which animation script runs; the script picks the pose. The player can
-// hurt it only by hitting its weak part; its strike and guard parts hurt the player, and the weak
-// part is a bounce pad when landed on.
+// hurt it only by hitting its head; its strike and guard arms hurt the player, and the head is
+// a bounce pad when landed on.
 #include "game/boss.hpp"
 
 #include <algorithm>
@@ -32,7 +32,7 @@ constexpr int kGaugeSpacing = 5;
 constexpr i16 kGaugeY = 170;
 constexpr u8 kBossMusicSlot = 0x0D;   // resource slot of MONSTER.TRK
 
-constexpr u16 kKeyFrame = 0x0063;     // the key that opens the exit (blues: the lighter)
+constexpr u16 kLighterFrame = 0x0063;  // the lighter, which opens the exit
 
 }  // namespace
 
@@ -66,7 +66,7 @@ void set_gauge_sprites(Sim& g, unsigned count) {
     }
 }
 
-void spawn_defeat_debris(Sim& g) {
+void spawn_defeat_pickups(Sim& g) {
     struct Offset {
         int x, y;
     };
@@ -77,9 +77,9 @@ void spawn_defeat_debris(Sim& g) {
     for (const Offset& o : kFans) {
         sc.effect_origin_x = wrap16(origin_x + o.x);
         sc.effect_origin_y = wrap16(origin_y + o.y);
-        spawn_four_debris_particles(g);
+        spawn_four_pickups(g);
     }
-    sc.effect_frame = kKeyFrame;
+    sc.effect_frame = kLighterFrame;
     spawn_effect_burst(g, 0, 0, 1);
 }
 
@@ -101,7 +101,7 @@ enum GorillaState : u8 {
     kAttacking = 3,    // close combat: hops toward the player, swings, pounds or retreats
     kPounding = 4,     // pounds the ground, shaking the screen
     kStaggered = 5,    // knocked back by a heavy hit
-    kDefeated = 6,     // rising after the killing hit; the debris and the key at the top
+    kDefeated = 6,     // rising after the killing hit; the pickups and the lighter at the top
     kRetreating = 7,   // jumps away from the player
 };
 
@@ -123,7 +123,7 @@ constexpr int kGravity = 16;
 constexpr int kTerminalFallVelY = 224;
 constexpr i16 kLeapVelY = -224;
 
-// Frames of the guard part with the guard raised: a weapon striking it is destroyed.
+// Frames of the guard arm raised: a weapon striking it is destroyed.
 constexpr u16 kGuardRaisedFrameA = 0x019C;
 constexpr u16 kGuardRaisedFrameB = 0x019D;
 
@@ -152,7 +152,7 @@ AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
 // The gorilla's aggression (BossCounter) grows by one, up to 255 (Original: IncrementBossCounter).
 void increment_aggression(Sim& g) { g.st.per_life.boss_counter = sat_inc8(g.st.per_life.boss_counter); }
 
-// A strike or guard part that was drawn last frame and overlaps the player hurts him: one energy
+// A strike or guard arm that was drawn last frame and overlaps the player hurts him: one energy
 // step, a knock-back away from the gorilla, and the gorilla calms down by 4 - BossLevelFactor
 // (Original: ApplyBossPartContact). There is no hurt-countdown test: the part drains every frame
 // it overlaps.
@@ -174,28 +174,28 @@ void part_hurts_player(Sim& g, unsigned slot) {
 }
 
 // The gorilla's touch (Original: CheckPlayerBossContact), with the part slots of the previous
-// frame's pose: the strike and guard parts hurt the player; landing on the weak part bounces him,
+// frame's pose: the strike and guard arms hurt the player; landing on the head bounces him,
 // higher and with a sound while up is held.
 void check_player_contact(Sim& g) {
     if (g.st.per_life.respawn_state != 0) return;
-    part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_part_slot));
-    part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_part_slot));
-    const unsigned weak = boss_part_slot(g.st.boss.boss_weak_part_slot);
-    if (!test_hitbox_overlap(g, kSlotPlayer, weak)) return;
+    part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_arm_slot));
+    part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_arm_slot));
+    const unsigned head = boss_part_slot(g.st.boss.boss_head_slot);
+    if (!test_hitbox_overlap(g, kSlotPlayer, head)) return;
     if (g.st.scratch.landing_flag == 0) return;
     i16 bounce = kBounceVelY;
     if (g.st.input.input_up != 0) {
         bounce = kHighBounceVelY;
-        start_sound_effect(g, boss_detail::kSoundHighBounce, slot_source(g, AudioSourceKind::Boss, weak));
+        start_sound_effect(g, boss_detail::kSoundHighBounce, slot_source(g, AudioSourceKind::Boss, head));
     }
     g.st.slots.player.vel_y = bounce;
 }
 
-// Whether the live weapon in `slot` hits the weak part (Original: CheckHazardHitsBoss). A weapon
+// Whether the live weapon in `slot` hits the head (Original: CheckHazardHitsBoss). A weapon
 // that strikes the raised guard is destroyed and hits nothing.
 bool weapon_hits_gorilla(Sim& g, unsigned slot) {
     if (g.st.slots.header(slot).is_free()) return false;
-    const unsigned guard = boss_part_slot(g.st.boss.boss_guard_part_slot);
+    const unsigned guard = boss_part_slot(g.st.boss.boss_guard_arm_slot);
     const u16 guard_frame = g.st.slots.header(guard).frame & kFrameNumberMask;
     if (guard_frame == kGuardRaisedFrameB || guard_frame == kGuardRaisedFrameA) {
         if (test_hitbox_overlap(g, slot, guard)) {
@@ -203,10 +203,10 @@ bool weapon_hits_gorilla(Sim& g, unsigned slot) {
             return false;
         }
     }
-    return test_hitbox_overlap(g, slot, boss_part_slot(g.st.boss.boss_weak_part_slot));
+    return test_hitbox_overlap(g, slot, boss_part_slot(g.st.boss.boss_head_slot));
 }
 
-// The weapon in `slot` struck the weak part (Original: BossHit). The gorilla loses the attack
+// The weapon in `slot` struck the head (Original: BossHit). The gorilla loses the attack
 // power the player's latest attack set; energy below 0 defeats it (exactly 0 does not).
 void gorilla_hit(Sim& g, unsigned slot) {
     const u16 now = g.st.per_life.sprite_pass_counter;
@@ -216,7 +216,7 @@ void gorilla_hit(Sim& g, unsigned slot) {
     g.st.boss.boss_hit_tick = now;
     start_sound_effect(g, boss_detail::kSoundBossHit, slot_source(g, AudioSourceKind::Record, slot));
     for (BossPartSlot& p : g.st.slots.boss_parts) p.set_flags(p.flags() | kFlagsFlash);
-    g.st.per_life.player_alt_mode_flag = 0;
+    g.st.per_life.has_glider = 0;
     increment_aggression(g);
 
     assets::BossBlock& boss = g.st.live.boss;
@@ -429,13 +429,13 @@ bool run_gorilla_state(Sim& g) {
     case kDefeated:
         w.boss_anim_ptr = tables::kBossAnimDefeatRise;
         if (vel_y < 0) return true;
-        // At the top of the rise: the gorilla bursts into debris and leaves the key. Slot 103
-        // always holds the strike part.
+        // At the top of the rise: the gorilla bursts into pickups and leaves the lighter. Slot 103
+        // always holds the strike arm.
         boss.boss_state = assets::kBossInactive;
         for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
         g.st.scratch.effect_origin_x = g.st.slots.boss_parts[0].x;
         g.st.scratch.effect_origin_y = g.st.slots.boss_parts[0].y;
-        boss_detail::spawn_defeat_debris(g);
+        boss_detail::spawn_defeat_pickups(g);
         return false;
 
     case kRetreating:
@@ -519,7 +519,7 @@ void update_boss_fight(Sim& g) {
     assets::BossBlock& boss = g.st.live.boss;
     BossWorkspace& w = g.st.boss;
 
-    // The gauge shows while the gorilla was drawn last frame (slot 103, its strike part) and is
+    // The gauge shows while the gorilla was drawn last frame (slot 103, its strike arm) and is
     // not defeated.
     const SlotHeader& front = g.st.slots.boss_parts[0];
     const bool shown = !front.is_free() && boss.boss_state != kDefeated && (front.frame & kFrameDrawn);

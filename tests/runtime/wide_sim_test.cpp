@@ -430,20 +430,20 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     for (unsigned n = 0; n < pool_count(s, PoolKind::Particle); ++n) busy += particle_at(s, n).frame != kSlotFree;
     check(busy == pool_count(s, PoolKind::Particle), "%s: %u of the particles taken", tag, busy);
     spawn_effect_burst(g, 0x30, -0x80, 5);   // exhausted: nothing, no trap
-    spawn_drift_particle(g);
+    spawn_drifting_rock(g);
 
     // Pop-ups: exhaustion leaves LastDebrisSlot unset in the variant (no stale pop-up).
-    for (int i = 0; i < 200; ++i) spawn_debris_element(g, 0x50, kSlotPlayer);
+    for (int i = 0; i < 200; ++i) spawn_score_popup(g, 0x50, kSlotPlayer);
     expect_count(PoolKind::Popup, wide ? kWidePopupMax : kPopupSlots, "pop-ups full");
     busy = 0;
     for (unsigned n = 0; n < pool_count(s, PoolKind::Popup); ++n) busy += popup_at(s, n).frame != kSlotFree;
     check(busy == pool_count(s, PoolKind::Popup), "%s: %u of the pop-ups taken", tag, busy);
-    if (wide) check(s.scratch.last_debris_slot == Scratch::kLastDebrisUnset, "wide: LastDebrisSlot after exhaustion %u", s.scratch.last_debris_slot);
+    if (wide) check(s.scratch.last_popup_slot == Scratch::kLastPopupUnset, "wide: LastDebrisSlot after exhaustion %u", s.scratch.last_popup_slot);
 
     // Points: AllocDebrisRecord until nullptr; SpawnDebrisLine on an exhausted pool.
     unsigned points = 0;
     for (int i = 0; i < 400; ++i) {
-        ChainDot* d = objects_detail::alloc_debris_record(g);
+        RopeDot* d = objects_detail::alloc_rope_dot(g);
         if (!d) break;
         d->x = s.slots.player.x;
         d->y = s.slots.player.y;
@@ -451,10 +451,10 @@ void pools_case(const assets::AssetStore& store, u16 width) {
         d->distance = 0;
         ++points;
     }
-    expect_count(PoolKind::Point, wide ? kWidePointMax : kChainDotCount, "points full");
+    expect_count(PoolKind::Point, wide ? kWidePointMax : kRopeDotCount, "points full");
     for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n)
-        check(point_at(s, n).x != kChainDotFree, "%s: point %u free after exhaustion", tag, n);
-    objects_detail::spawn_debris_line(g, s.live.entities.records[0], 0, 0x20);
+        check(point_at(s, n).x != kRopeDotFree, "%s: point %u free after exhaustion", tag, n);
+    objects_detail::spawn_rope_dots(g, s.live.entities.records[0], 0, 0x20);
 
     // The fixed roles do not grow.
     check(!pool_grow(s, PoolKind::DrawList) && !pool_grow(s, PoolKind::Terrain), "%s: a fixed pool grew", tag);
@@ -469,7 +469,7 @@ void pools_case(const assets::AssetStore& store, u16 width) {
 
     // Everything full: the per-frame passes run without a trap and the sprite pass fits the Scene.
     update_burst_particles(g);
-    tick_debris_slots(g);
+    tick_score_popups(g);
     draw_sprite_objects(g);
     const GameplayScene& gs = present_detail::composing(g).game;
     std::set<u32> ids;

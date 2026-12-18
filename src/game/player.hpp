@@ -1,4 +1,4 @@
-// Player: per-frame update, states, physics and tile collision, attacks and projectiles, vehicle
+// Player: per-frame update, states, physics and tile collision, attacks and projectiles, glider
 // mode (recon c/player.c; player.md, physics-and-collision.md).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
 #pragma once
@@ -19,7 +19,7 @@ inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 //
 // The original body runs: hide the player sprite; the F1 / F2 keys; the credits gate (credits
 // screen, waits); the pause (P key, waits); input polling, facing, the state, the move,
-// collision, the vehicle sprite, the timers. The runtime sequences it as:
+// collision, the glider sprite, the timers. The runtime sequences it as:
 //
 //   if (update_player_begin(g)) {
 //       // The credits gate (Original: TryShowCredits): Ctrl+Alt+W held and no other key in the
@@ -37,8 +37,8 @@ inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 bool update_player_begin(Sim& g);
 
 // The rest of the player update: polls the input (input::poll_input_state), turns the player,
-// selects the state from the input and runs its handler (or, flying in vehicle mode, the flight
-// control), moves, collides, places the vehicle sprite and counts down the timers.
+// selects the state from the input and runs its handler (or, flying in glider mode, the flight
+// control), moves, collides, places the glider sprite and counts down the timers.
 void update_player_after_pause(Sim& g);
 
 // Original: UpdatePlayerProjectiles. The four projectile slots: each in flight moves, animates

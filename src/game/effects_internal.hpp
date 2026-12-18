@@ -21,8 +21,8 @@ namespace effects_detail {
 
 // Sound effects started by the effects (audio.md 5 lists every trigger).
 namespace sfx {
-inline constexpr u16 kBomb = 0;            // the bomb and transmute pickups
-inline constexpr u16 kHurt = 1;            // a hazard or an energy-scatter pickup hurts the player
+inline constexpr u16 kBomb = 0;            // the grenade and bomb pickups
+inline constexpr u16 kHurt = 1;            // a hazard or the poison skull hurts the player
 inline constexpr u16 kKill = 2;            // a weapon kills a creature
 inline constexpr u16 kBounce = 3;          // the player bounces on a creature
 inline constexpr u16 kBonus = 4;           // extra life, energy, a bouncing big bonus

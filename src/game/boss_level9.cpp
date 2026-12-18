@@ -42,7 +42,7 @@ constexpr u16 kSparkleFrame = 0x2137;  // drawn bit already set
 void draw_panel(Sim& g, u8 glyph) { record_level9_panel(g, glyph); }
 
 // The four sparkles at the hit window's corner (Original: EmitLevel9Sparkles): a fan of single
-// particles, as the debris of the other bosses.
+// particles, like the pickup fans of the other bosses.
 void emit_sparkles(Sim& g) {
     struct Velocity {
         i16 x, y;
@@ -110,12 +110,12 @@ void run_script(Sim& g) {
         // quirk: the three opcodes advance only the local cursor; Level9ScriptPtr stays on the
         // opcode, so the glyph after it shows again next frame (bosses.md 4.2).
         if (op == kOpDriftParticle) {
-            spawn_drift_particle(g);
+            spawn_drifting_rock(g);
             ++cursor;
             continue;
         }
         if (op == kOpFallingParticle) {
-            spawn_falling_particle(g);
+            spawn_falling_chandelier(g);
             ++cursor;
             continue;
         }

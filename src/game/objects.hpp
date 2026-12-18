@@ -23,18 +23,19 @@ void update_objects(Sim& g);
 void skip_script_to_marker(Sim& g, unsigned child);
 
 // The player loses one energy piece; past the last piece of a heart a heart goes (pieces 5
-// again), and with no heart left trigger_player_respawn_core. Then one hit-burst particle
-// (frame 0x2046) flies up from 48 px above the player, to the left on odd piece counts.
+// again), and with no heart left trigger_player_respawn_core. Then one bone (a burst particle,
+// frame 0x2046) flies up from 48 px above the player, to the left on odd piece counts.
 // Original: DrainPlayerEnergy.
 void drain_player_energy(Sim& g);
 
-// Level 9: the first free burst particle becomes frame 0x1CA at (200, 88), drifting left at a
-// random (NextWindRandom & 0x0F) / 2 px per frame for 132 frames. Pool full: none.
-// Original: SpawnDriftParticle.
-void spawn_drift_particle(Sim& g);
+// Level 9, the minotaur's rock: the first free burst particle becomes frame 0x1CA at (200, 88),
+// drifting left at a random (NextWindRandom & 0x0F) / 2 px per frame for 132 frames. Pool full:
+// none. Original: SpawnDriftParticle.
+void spawn_drifting_rock(Sim& g);
 
-// Level 9: the first free burst particle becomes frame 0x1CB at the top, X = (NextWindRandom &
-// 0x7F) - 16, at rest for 66 frames. Pool full: none. Original: SpawnFallingParticle.
-void spawn_falling_particle(Sim& g);
+// Level 9, a falling chandelier: the first free burst particle becomes frame 0x1CB at the top,
+// X = (NextWindRandom & 0x7F) - 16, at rest for 66 frames. Pool full: none. Original:
+// SpawnFallingParticle.
+void spawn_falling_chandelier(Sim& g);
 
 }  // namespace pre2

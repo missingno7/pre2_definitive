@@ -1,5 +1,5 @@
 // Runtime-only records of the game state: typed references that replace the original DATA
-// pointers, the 116 render slots, and the small pools (chain dots, flies, level-5
+// pointers, the 116 render slots, and the small pools (rope dots, flies, level-5
 // projectiles, boss pose, input log, pristine bank). Layout sources: include/RECORDS.INC,
 // entities.md 4 and 10, effects.md 1 and 5, bosses.md 2-4, input.md 6. docs/STATE_MAP.md maps
 // every original label and record offset to these fields.
@@ -93,7 +93,7 @@ struct SlotHeader {
     friend constexpr bool operator==(const SlotHeader&, const SlotHeader&) = default;
 };
 
-// Slot 0: the player's attack overlay, or the alt-mode pose sprite.
+// Slot 0: the player's attack overlay, or the glider over the body.
 struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
 
 // Slot 1: the player record. blink is PlayerHurtTimer.
@@ -190,7 +190,7 @@ inline constexpr unsigned kGaugeSlots = 8;
 // ---- the true-widescreen simulation's pool extensions (docs/WIDESCREEN_SIMULATION.md) --------
 //
 // pre2_recon c/pools.c: in the optional widescreen simulation the children, burst particles,
-// effect draw list (pickup/source projections), score pop-ups, chain dots (one-pass points) and
+// effect draw list (pickup/source projections), score pop-ups, rope dots (one-pass points) and
 // terrain projections grow past their original capacities up to these maxima. The original
 // records keep their slots and order; the extension records follow them in role order and get
 // render slot numbers 116.. (one block per role, in the order below), so a record's slot number
@@ -285,14 +285,14 @@ struct ScreenSlotBodies {
 
 // ---- chain dots: DebrisRecord ds:7DE6, 20 x 6 (entities.md 10) -----------------------------
 
-struct ChainDot {
+struct RopeDot {
     i16 x = 0;         // +0: anchor X; -1 (FFFFh) = free
     i16 y = 0;         // +2: anchor Y
     u8 angle = 0;      // +4: 256 per turn (DEBRIS_KIND)
     i8 distance = 0;   // +5: px from the anchor (DEBRIS_PHASE)
 };
-inline constexpr std::size_t kChainDotCount = 20;
-inline constexpr i16 kChainDotFree = -1;
+inline constexpr std::size_t kRopeDotCount = 20;
+inline constexpr i16 kRopeDotFree = -1;
 
 // ---- level-5 projectiles: L5Projectile ds:7DAF, 5 x 0Bh (bosses.md 3.2) --------------------
 

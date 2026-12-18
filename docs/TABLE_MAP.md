@@ -40,13 +40,13 @@ Other pointer conversions:
 | AltStateHandlers | ds:7D6F | 18 | `kAltStateHandlers` | `std::array<PlayerStateHandler, 9>` |  | entry 8 = text 'LE' read as code (BareReturn) |
 | (no label) | ds:7B9F..7CDE | 320 | `kPlayerAnimScripts` | `std::array<u16, 160> (heap, PlayerAnimRef)` | AdvancePlayerAnim, ItemTallyPath, LevelExitNoTally, LevelTransitionStart, RunLevelIntroScene, UpdatePlayerStateIdle | unlabeled: follows InputAnimTable (ds:7B9F..7CDE) |
 | AnimSeqPtrTable | ds:7CDF | 80 | `kAnimSeqPtrTable` | `std::array<PlayerAnimRef, 40>` | DetectSbFail, SetPlayerAnim, SetPlayerAnimLocked, ShowMode13PictureFadeIn, ShowWorldMapScrollIn, SkipScriptToMarker, UpdateObjects, UpdatePlayerStateIdle |  |
-| JumpArcVelTable | ds:79CE | 18 | `kJumpArcVelTable` | `std::array<i16, 9>` | UpdatePlayerStateJump | the label spans 30 bytes; words 9..14 are the idle-glance windows (kIdleGlanceWindows) |
-| (no label) | ds:79E0 | 12 | `kIdleGlanceWindows` | `std::array<IdleGlanceWindow, 3>` | UpdatePlayerStateIdle | inside the JumpArcVelTable label (words 9..14) |
+| JumpArcVelTable | ds:79CE | 18 | `kJumpArcVelTable` | `std::array<i16, 9>` | UpdatePlayerStateJump | the label spans 30 bytes; words 9..14 are the idle-fidget windows (kIdleFidgetWindows) |
+| (no label) | ds:79E0 | 12 | `kIdleFidgetWindows` | `std::array<IdleFidgetWindow, 3>` | UpdatePlayerStateIdle | inside the JumpArcVelTable label (words 9..14) |
 | ProjectileKindHandlers | ds:79EC | 8 | `kProjectileKindHandlers` | `std::array<ProjectileKindHandler, 4>` | UpdatePlayerProjectiles | kinds 2 and 3 are data words (player.c header) |
 | WeaponOverlayRows | ds:79F0..7B03 | 276 | `kWeaponOverlayRows, kProjectileScripts, kProjectileLaunches` | `WeaponOverlayRow / u16 / ProjectileLaunch arrays` | UpdatePlayerStateAttack, UpdatePlayerStateCharge | pointer-linked: WeaponOverlayTable pointers -> row ranges; projectile scripts extracted (ProjectileScriptRef) |
 | WeaponOverlayTable, WeaponRecoveryTime, WeaponPower, WeaponFlags | ds:7B04 | 20 | `kWeapons` | `std::array<WeaponRecord, 4>` | UpdatePlayerStateAttack, UpdatePlayerStateCharge | overlay pointer 79F0h/7A32h/7A74h/7ABCh -> (first_row, row_count) |
 | AltPitchFrames | ds:7B1B | 14 | `kAltPitchFrames` | `std::array<u16, 7>` | UpdatePlayerRenderSlot |  |
-| (no label) | ds:7B29 | 84 | `kAltPoseTable` | `std::array<AltPoseRow, 14>` | UpdatePlayerRenderSlot | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
+| (no label) | ds:7B29 | 84 | `kGliderPoseTable` | `std::array<GliderPoseRow, 14>` | UpdatePlayerRenderSlot | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
 | SideTileHandlers | ds:7D95 | 26 | `kSideTileHandlers` | `std::array<TileHandler, 13>` | DispatchSideTileClass24, DispatchSideTileHandler | quirk: classes 3..12 alias the next two tables (physics-and-collision.md 8); shipped maps use 0..2; classes >= 13 read code-offset words of L5Projectile state (not a table) |
 | GroundTileHandlers | ds:7D9B | 20 | `kGroundTileHandlers` | `std::array<TileHandler, 10>` | UpdatePlayerTileContact | quirk: types 7..9 alias CeilingTileHandlers (physics-and-collision.md 7); shipped maps use 0..6; types >= 10 read L5Projectile state |
 | CeilingTileHandlers | ds:7DA9 | 6 | `kCeilingTileHandlers` | `std::array<TileHandler, 3>` | UpdatePlayerTileContact | indices >= 3 read L5Projectile state (mutable; not in shipped data, physics-and-collision.md 9) |
@@ -65,8 +65,8 @@ Other pointer conversions:
 | Level5PartAPoses | ds:A485 | 48 | `kLevel5PartAPoses` | `std::array<std::array<Level5Pose, 2>, 4>` | UpdateLevel5Sequence |  |
 | Level5PartBPoses | ds:A4B5 | 48 | `kLevel5PartBPoses` | `std::array<std::array<Level5Pose, 2>, 4>` | UpdateLevel5Sequence |  |
 | Level5PartCFrames | ds:A4E5 | 18 | `kLevel5PartCFrames` | `std::array<Level5Pose, 3>` | UpdateLevel5Sequence |  |
-| (no label) | ds:B079 | 12 | `kLevel5PartAPoseRowFF` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FFh (inside CodeScanCharTable) |
-| (no label) | ds:B06D | 12 | `kLevel5PartAPoseRowFE` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FEh (inside CodeScanCharTable) |
+| (no label) | ds:B079 | 12 | `kLevel5BranchAPoseRowFF` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FFh (inside CodeScanCharTable) |
+| (no label) | ds:B06D | 12 | `kLevel5BranchAPoseRowFE` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FEh (inside CodeScanCharTable) |
 | Level9Schedule | ds:A4F9 | 28 | `kLevel9Schedule` | `std::array<Level9ScheduleEntry, 7>` | RunLevel9Script | script pointers -> Level9ScriptRef; wrap word FFE8h -> -6 entries |
 | Level9Scripts | ds:A51B..A570 | 86 | `kLevel9Scripts` | `std::array<u8, 86> (heap, Level9ScriptRef)` | RunLevel9Script |  |
 | BonusPointTable | ds:A353 | 34 | `kBonusPointTable` | `std::array<u16, 17>` | ItemTallyPath, SpawnDebrisElement |  |
@@ -126,10 +126,10 @@ Other pointer conversions:
 | Region | Size | C++ constant | What |
 |---|---|---|---|
 | ds:7B9F..7CDE | 320 | `kPlayerAnimScripts` | unlabeled: follows InputAnimTable (ds:7B9F..7CDE) |
-| ds:79E0 | 12 | `kIdleGlanceWindows` | idle key windows (literal address in UpdatePlayerStateIdle) |
-| ds:7B29 | 84 | `kAltPoseTable` | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
-| ds:B079 | 12 | `kLevel5PartAPoseRowFF` | Level5PartAPoses row FFh (read past) |
-| ds:B06D | 12 | `kLevel5PartAPoseRowFE` | Level5PartAPoses row FEh (read past) |
+| ds:79E0 | 12 | `kIdleFidgetWindows` | idle fidget windows (literal address in UpdatePlayerStateIdle) |
+| ds:7B29 | 84 | `kGliderPoseTable` | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
+| ds:B079 | 12 | `kLevel5BranchAPoseRowFF` | Level5PartAPoses row FFh (read past) |
+| ds:B06D | 12 | `kLevel5BranchAPoseRowFE` | Level5PartAPoses row FEh (read past) |
 | ds:2D60..2D89 | 42 | `kWindScripts` | unlabeled: follows LevelScriptTable (ds:2D60..2D89); 2D62h is an unused copy of the level-15 script |
 | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | file name templates LEVEL?.SQZ / BACK?.SQZ |
 | ds:28B0 | 17 | `kPictureAttributePaletteRegs` | unlabeled: the 17 bytes after the PictureSegment word |
@@ -180,14 +180,14 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 
 | Constant | What the reader sees | Spec |
 |---|---|---|
-| `kIdleGlanceWindows` | UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator. | timing.md 7; player.md 3 |
+| `kIdleFidgetWindows` | UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator. | timing.md 7; player.md 3 |
 | `kVScrollStepReadWindow` | UpdateVerticalCamera indexes the step table by the unbounded distance: index >= 132 reads the next table, then JumpArcVelTable, ProjectileKindHandlers and WeaponOverlayRows. Emitted as one explicit window of the 594 constant bytes up to PlayerWeaponType. | camera.md 3.5; unresolved.md R7 |
 | `kFrameWidthAtIndex1FFF, kFrameHeightAtIndex1FFF` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
-| `kLevel5PartAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
-| `kLevel5PartAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
+| `kLevel5BranchAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
+| `kLevel5BranchAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
 | `kBonusItemClass[0x70]` | the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0]. | items-and-scoring.md; MODULE1 comment at StompPopupFrames |
 | `kWarpReverseScan` | reverse warp lookup scans WarpLevelTable without a bound; emitted as the resulting index per level 0Ah..0Fh (0Dh found in LevelMusicSlot, 0Fh at CurrentLevel itself). | level-progression.md; unresolved.md R11 |
-| `kAltStateHandlers[8]` | alt-mode state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
+| `kAltStateHandlers[8]` | glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
 | `kProjectileKindHandlers[2..3]` | kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them. | player.c header |
 | `kSideTileHandlers[3..12], kGroundTileHandlers[7..9]` | side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables. | physics-and-collision.md 7, 8 |
 | `kChildScripts` | the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there. | entities.md 5 |

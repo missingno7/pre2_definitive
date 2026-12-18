@@ -102,7 +102,7 @@ const Scalar kScalars[] = {
     RW8("SpecialItemMask", s.game.special_item_mask),
     RW8("PlayerWeaponType", s.game.player_weapon_type),
     RW8("PlayerAttackPower", s.game.player_attack_power),
-    RW8("AltMomentumStep", s.session.alt_momentum_step),
+    RW8("AltMomentumStep", s.session.glider_pitch),
     RW16("CheckpointX", s.level.checkpoint_x),
     RW16("CheckpointY", s.level.checkpoint_y),
     RW16("ItemTotal", s.game.item_total),
@@ -140,16 +140,16 @@ const Scalar kScalars[] = {
     RW16("EffectFrame", s.scratch.effect_frame),
     RW16("LastEffectTick", s.session.last_effect_tick),
     RO("LastDebrisSlot", 2,
-       s.scratch.last_debris_slot == Scratch::kLastDebrisUnset ? u16{0} : slot_addr(kSlotPopup0 + s.scratch.last_debris_slot)),
+       s.scratch.last_popup_slot == Scratch::kLastPopupUnset ? u16{0} : slot_addr(kSlotPopup0 + s.scratch.last_popup_slot)),
     RW8("ScriptFrameFlags", s.scratch.script_frame_flags),
     RO("PlayerBoxSpawnIndex", 2, static_cast<u16>(2 * s.level.player_box_spawn_index)),
     // the per-life block 6BC4h..6C0Bh
     RW8("FineScroll", s.per_life.fine_scroll),
-    RW8("PlayerAltModeFlag", s.per_life.player_alt_mode_flag),
+    RW8("PlayerAltModeFlag", s.per_life.has_glider),
     RW8("CurrentAnimId", s.slots.player.current_anim_id),
-    RW8("MomentumCounter", s.per_life.momentum_counter),
+    RW8("MomentumCounter", s.per_life.glider_lift),
     RW8("PlayerAirFlags", s.per_life.player_air_flags),
-    RW8("StrokeCounter", s.per_life.stroke_counter),
+    RW8("StrokeCounter", s.per_life.glider_run_up),
     RW8("EnergyPieces", s.per_life.energy_pieces),
     RW16("LastLandY", s.per_life.last_land_y),
     RW8("SpawnSideToggle", s.per_life.spawn_side_toggle),
@@ -209,16 +209,16 @@ const Scalar kScalars[] = {
     RW16("BossPart2X", s.boss.boss_pose[2].x), RW16("BossPart2Y", s.boss.boss_pose[2].y), RW16("BossPart2Frame", s.boss.boss_pose[2].frame),
     RW16("BossPart3X", s.boss.boss_pose[3].x), RW16("BossPart3Y", s.boss.boss_pose[3].y), RW16("BossPart3Frame", s.boss.boss_pose[3].frame),
     RW16("BossPart4X", s.boss.boss_pose[4].x), RW16("BossPart4Y", s.boss.boss_pose[4].y), RW16("BossPart4Frame", s.boss.boss_pose[4].frame),
-    RO("BossStrikePartSlot", 2, boss_part_slot_ptr(s.boss.boss_strike_part_slot)),
-    RO("BossGuardPartSlot", 2, boss_part_slot_ptr(s.boss.boss_guard_part_slot)),
-    RO("BossWeakPartSlot", 2, boss_part_slot_ptr(s.boss.boss_weak_part_slot)),
+    RO("BossStrikePartSlot", 2, boss_part_slot_ptr(s.boss.boss_strike_arm_slot)),
+    RO("BossGuardPartSlot", 2, boss_part_slot_ptr(s.boss.boss_guard_arm_slot)),
+    RO("BossWeakPartSlot", 2, boss_part_slot_ptr(s.boss.boss_head_slot)),
     // level 5 A324h..A32Dh
     RW8("Level5HitRecoil", s.level5.level5_hit_recoil),
     RW8("Level5HitsLeft", s.level5.level5_hits_left),
     RW16("Level5Phase", s.level5.level5_phase),
-    RW8("Level5PartCFrame", s.level5.level5_part_c_frame),
-    RW8("Level5PartBPose", s.level5.level5_part_b_pose),
-    RW8("Level5PartAPose", s.level5.level5_part_a_pose),
+    RW8("Level5PartCFrame", s.level5.level5_foliage_frame),
+    RW8("Level5PartBPose", s.level5.level5_branch_b_pose),
+    RW8("Level5PartAPose", s.level5.level5_branch_a_pose),
     RW8("Level5StepTimer", s.level5.level5_step_timer),
     RW8("Level5StepsLeft", s.level5.level5_steps_left),
     // level 9
@@ -511,8 +511,8 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImag
         d.w8(static_cast<u16>(r + 0x0A), p.drift_step);
     }
     const u16 dots = label_off("DebrisRecord");
-    for (unsigned i = 0; i < kChainDotCount; ++i) {
-        const ChainDot& c = s.life.chain_dots[i];
+    for (unsigned i = 0; i < kRopeDotCount; ++i) {
+        const RopeDot& c = s.life.rope_dots[i];
         const u16 r = static_cast<u16>(dots + 6 * i);
         d.w16(r, c.x);
         d.w16(static_cast<u16>(r + 2), c.y);

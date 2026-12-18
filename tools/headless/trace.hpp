@@ -24,7 +24,7 @@ struct TraceInput {
     std::array<u8, 128> held{};        // the scheduled key set of the tick
     u16 slow_begin = 0;                 // SlowTickCount@begin
     bool dots_valid = false;            // a chain-dot snapshot was taken this tick
-    std::array<ChainDot, kChainDotCount> dots{};
+    std::array<RopeDot, kRopeDotCount> dots{};
     const std::vector<AudioCommand>* audio = nullptr;
 };
 

@@ -28,7 +28,7 @@ inline constexpr u16 kMapWidthPx = 256 * 16;
 inline constexpr i16 kGravity = 9;              // 1/16 pixel per frame, every frame
 inline constexpr i16 kMaxFallSpeed = 256;       // gravity stops adding at this speed
 inline constexpr i16 kGroundFriction = 8;       // speed lost at each bounce on the ground
-inline constexpr int kEnergyScatterHeight = 48; // the bones of lost energy start this far above the feet
+inline constexpr int kBonesHeight = 48; // the bones of lost energy start this far above the feet
 // Pickups on screen (classic): tile columns 0..22 and rows 0..43 from the camera's top-left tile.
 inline constexpr int kPickupWindowCols = 22;
 inline constexpr int kPickupWindowRows = 43;
@@ -58,7 +58,7 @@ std::optional<unsigned> find_free_popup(GameState& s) {
 }  // namespace
 
 // SpawnDebrisElement.
-void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot) {
+void spawn_score_popup(Sim& g, u16 frame, unsigned source_slot) {
     GameState& s = g.st;
     // A score popup adds its value before the pool search: also when no popup can be shown.
     if (frame >= kFirstScoreFrame && frame <= kLastScoreFrame) add_score(s, tables::kBonusPointTable[frame - kFirstScoreFrame]);
@@ -67,7 +67,7 @@ void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot) {
         // quirk: pool full: no popup and LastDebrisSlot keeps the previous one (entities.md 10).
         // The widescreen simulation reports the failure instead (LastDebrisSlot FFh), so
         // kill_creature does not shorten a stale popup.
-        if (s.view.variant) s.scratch.last_debris_slot = Scratch::kLastDebrisUnset;
+        if (s.view.variant) s.scratch.last_popup_slot = Scratch::kLastPopupUnset;
         return;
     }
     const unsigned n = *found;
@@ -80,7 +80,7 @@ void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot) {
     popup.x = source.x;
     popup.y = source.y;
     popup.life = kScorePopupLife;   // the blink is not reset: stale from the previous occupant
-    s.scratch.last_debris_slot = static_cast<u8>(n);
+    s.scratch.last_popup_slot = static_cast<u8>(n);
 
     // A popup over a pickup on screen (a draw-list record) collects that pickup.
     if (s.view.variant) {
@@ -153,7 +153,7 @@ u16 random_pickup_frame(Sim& g) {
 void scatter_player_energy(Sim& g) {
     GameState& s = g.st;
     s.scratch.effect_origin_x = s.slots.player.x;
-    s.scratch.effect_origin_y = wrap16(s.slots.player.y - kEnergyScatterHeight);
+    s.scratch.effect_origin_y = wrap16(s.slots.player.y - kBonesHeight);
     // Six bones per heart plus one per loose piece. The pieces are added to the low byte only (no
     // carry); with at most three hearts and five pieces that is simply the sum.
     const u16 heart_bones = 6 * s.life.energy;
@@ -168,7 +168,7 @@ void scatter_player_energy(Sim& g) {
 }  // namespace effects_detail
 
 // SpawnFourDebrisParticles.
-void spawn_four_debris_particles(Sim& g) {
+void spawn_four_pickups(Sim& g) {
     i16 speed_x = 32;
     i16 speed_y = -160;
     for (int n = 0; n < 4; ++n) {
@@ -290,7 +290,7 @@ void update_burst_particles(Sim& g) {
 // TickDebrisSlots: score popups rise one pixel per frame and are freed when their life is exactly 0
 // (quirk: a life written at or below 0 lasts about 65536 frames; entities.md 10).
 // c/player.c TickDebrisSlots: the pool's current capacity (16 in the classic game).
-void tick_debris_slots(Sim& g) {
+void tick_score_popups(Sim& g) {
     for (unsigned n = 0; n < pool_count(g.st, PoolKind::Popup); ++n) {
         PopupSlot& p = popup_at(g.st, n);
         if (p.frame == kSlotFree) continue;

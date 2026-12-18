@@ -49,8 +49,8 @@ void finish(Sim& g, bool restart, u16 restart_value) {
 }
 
 // Pickup kinds (frame - 0x35, a byte; items-and-scoring.md 3) that come back after a death even
-// when collected: the four weapons (0x0D, 0xB6, 0x2C, 0xE0), the first vehicle kind (0x41), the
-// smart bomb (0xA9) and the transmute (0xAA).
+// when collected: the four weapons (0x0D, 0xB6, 0x2C, 0xE0), the first hang glider type (0x41), the
+// grenade (0xA9) and the bomb (0xAA).
 bool returns_after_death(u16 frame) {
     const u8 kind = static_cast<u8>(frame - 0x35u);
     return kind == 0x0D || kind == 0x2C || kind == 0x41 || kind == 0xA9 || kind == 0xAA || kind == 0xB6 || kind == 0xE0;
@@ -281,7 +281,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             update_objects(g);
             update_player_projectiles(g);
             update_burst_particles(g);
-            tick_debris_slots(g);
+            tick_score_popups(g);
             animate_tiles(g);
             redraw_overlay_tiles(g);
             copy_ring_window_to_page(g);

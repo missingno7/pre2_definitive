@@ -38,7 +38,7 @@ PopupSlot& popup_at(GameState& s, unsigned n);
 unsigned popup_slot_number(unsigned n);
 TerrainSlot& terrain_at(GameState& s, unsigned n);   // terrain projections only (0..15)
 unsigned terrain_slot_number(unsigned n);
-ChainDot& point_at(GameState& s, unsigned n);
+RopeDot& point_at(GameState& s, unsigned n);
 // Read-only views of the same records (presentation readers such as the margin capture).
 const ChildSlot& child_at(const GameState& s, unsigned c);
 const PoolSlot& draw_list_at(const GameState& s, unsigned n);

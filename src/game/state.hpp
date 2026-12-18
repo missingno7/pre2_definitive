@@ -45,7 +45,7 @@ struct Rng {                          // random.md
 struct SessionState {                 // S, never reset (game-state.md 4.3)
     u16 bridge_dip_tile = 0x55AA;     // BridgeDipTile: tile saved under the dipping bridge
     AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image 6688h = phase table 0)
-    u8 alt_momentum_step = 0x03;      // AltMomentumStep
+    u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
     // The word a null record pointer addresses (the original's ds:0000, the last bytes of its
@@ -144,10 +144,10 @@ struct LevelState {
 
 struct PerLifeBlock {
     u8 fine_scroll = 0;
-    u8 player_alt_mode_flag = 0;
-    u8 momentum_counter = 0;
+    u8 has_glider = 0;                // 1 while the hero has the hang glider
+    u8 glider_lift = 0;               // the glider's frames of climb left after take-off
     u8 player_air_flags = 0;
-    u8 stroke_counter = 0;
+    u8 glider_run_up = 0;             // the glider's take-off run: frames at speed
     u8 energy_pieces = 0;
     i16 last_land_y = 0;
     u8 spawn_side_toggle = 0;
@@ -203,9 +203,9 @@ struct LifeState {
     u16 script_frame_counter = 0;     // ScriptFrameCounter
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
     std::array<Fly, kFlyCount> flies{};      // 6EA9h, 55AAh words when free
-    std::array<ChainDot, kChainDotCount> chain_dots{};   // DebrisRecord
+    std::array<RopeDot, kRopeDotCount> rope_dots{};   // DebrisRecord
     // The widescreen simulation's one-pass point records after the 20 originals (pools.hpp).
-    std::array<ChainDot, kWidePointMax - kChainDotCount> wide_chain_dots{};
+    std::array<RopeDot, kWidePointMax - kRopeDotCount> wide_rope_dots{};
     std::array<L5Projectile, kL5ProjectileCount> l5_projectiles{};  // L5Projectile
 };
 
@@ -227,9 +227,9 @@ struct BossWorkspace {
     BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image A427h
     BossAnimRef boss_anim_ptr = kNoBossAnim;                  // image 0000h
     std::array<BossPose, kBossPoseCount> boss_pose{};         // BossPart0..4 X/Y/Frame
-    u8 boss_strike_part_slot = kBossPartUnset;   // render slot number 103..107 (image 0000h)
-    u8 boss_guard_part_slot = kBossPartUnset;
-    u8 boss_weak_part_slot = kBossPartUnset;
+    u8 boss_strike_arm_slot = kBossPartUnset;   // render slot number 103..107 (image 0000h)
+    u8 boss_guard_arm_slot = kBossPartUnset;
+    u8 boss_head_slot = kBossPartUnset;
 };
 
 // ---- L5: level-5 sequence (TryCaveTrigger level 5; bosses.md 3) -------------------------------
@@ -238,9 +238,9 @@ struct Level5State {
     u8 level5_hit_recoil = 0;
     u8 level5_hits_left = 0;
     u16 level5_phase = 0;
-    u8 level5_part_c_frame = 0;
-    u8 level5_part_b_pose = 0;
-    u8 level5_part_a_pose = 0;
+    u8 level5_foliage_frame = 0;
+    u8 level5_branch_b_pose = 0;
+    u8 level5_branch_a_pose = 0;
     u8 level5_step_timer = 0;
     u8 level5_steps_left = 0;
 };
@@ -265,11 +265,11 @@ struct Scratch {
     i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame (burst parameters)
     i16 effect_origin_y = 0;
     u16 effect_frame = 0;
-    u8 last_debris_slot = kLastDebrisUnset;  // LastDebrisSlot: popup 0..15; stale when the pool is full
+    u8 last_popup_slot = kLastPopupUnset;  // LastDebrisSlot: popup 0..15; stale when the pool is full
     u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): bits 13..15 of the last script frame
     std::array<u8, assets::kCellChangeCount> cell_change_marks{};  // CellChangeMarks: flood-fill marks
 
-    static constexpr u8 kLastDebrisUnset = 0xFF;  // image 0000h: no popup allocated yet (STATE_MAP)
+    static constexpr u8 kLastPopupUnset = 0xFF;  // image 0000h: no popup allocated yet (STATE_MAP)
     static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0000h: no child spawned yet (read only after a spawn)
 };
 
@@ -367,8 +367,8 @@ inline void restore_level_block(GameState& s) { s.live = s.level.block_template;
 
 // ResetLevelState: DebrisRecord 78h bytes FFh (every field -1, the angle FFh).
 inline void free_chain_dots(GameState& s) {
-    for (ChainDot& d : s.life.chain_dots) d = ChainDot{kChainDotFree, -1, 0xFF, -1};
-    for (ChainDot& d : s.life.wide_chain_dots) d = ChainDot{kChainDotFree, -1, 0xFF, -1};
+    for (RopeDot& d : s.life.rope_dots) d = RopeDot{kRopeDotFree, -1, 0xFF, -1};
+    for (RopeDot& d : s.life.wide_rope_dots) d = RopeDot{kRopeDotFree, -1, 0xFF, -1};
 }
 
 // ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame FFFFh = free).
