@@ -75,43 +75,6 @@ void control_glider_flight(Sim& g) {
     if (pl.glider_lift < lift_limit) pl.glider_lift += speed_px;   // a byte: wraps
 }
 
-// The frame metrics of a frame word (frame number below the flag bits).
-const tables::FrameMetrics& frame_metrics(u16 frame) {
-    const u16 index = frame_number(frame);
-    if (index >= tables::kFrameMetrics.size()) unreachable_quirk("TestHitboxOverlapInset: frame past the metrics tables");
-    return tables::kFrameMetrics[index];
-}
-
-// Dead code, no caller in the original (Original: TestHitboxOverlapInset). Whether two records'
-// boxes overlap: centres within 64 px across and 70 px down, the lower record's box top (3 px
-// inset) above the upper record's feet, and the leftmost box reaching past the other's left edge
-// by half its width. All differences are 16-bit and signed.
-[[maybe_unused]] bool test_hitbox_overlap_inset(const SlotHeader& a, const SlotHeader& b) {
-    const i16 x_distance = a.x - b.x;
-    if (std::abs(x_distance) >= 64) return false;
-    const i16 y_distance = a.y - b.y;
-    if (std::abs(y_distance) >= 70) return false;
-    const bool a_is_lower = a.y >= b.y;
-    const SlotHeader& lower = a_is_lower ? a : b;
-    const i16 upper_y = a_is_lower ? b.y : a.y;
-    const i16 lower_top = lower.y - (frame_metrics(lower.frame).height - 3);
-    if (lower_top >= upper_y) return false;
-    const i16 a_left = a.x - frame_metrics(a.frame).hot_x;
-    const i16 b_left = b.x - frame_metrics(b.frame).hot_x;
-    const bool a_is_left = b_left >= a_left;
-    const i16 left = a_is_left ? a_left : b_left;
-    const i16 right = a_is_left ? b_left : a_left;
-    const i16 half_width = (a_is_left ? frame_metrics(a.frame) : frame_metrics(b.frame)).width >> 1;
-    const i16 left_reach = left + half_width;
-    return left_reach > right;
-}
-
-// Dead code, no caller (Original: GetFacingFrontX): the X just in front of a record, 12 px to the
-// right, or 10 px to the left when its sprite is mirrored.
-[[maybe_unused]] i16 get_facing_front_x(const SlotHeader& r) {
-    return wrap16(body_mirrored(r) ? r.x - 10 : r.x + 12);
-}
-
 }  // namespace
 
 // Original: the head of UpdatePlayer.

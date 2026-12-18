@@ -131,6 +131,8 @@ DECLARED = {
     'ActivateResourceSlot': 'sound.hpp: activate_resource_slot',
     'KeyboardIsr': 'input.hpp: keyboard_byte',
     'CalibrateJoystick': 'not kept: the reference machine has no joystick (game/input.cpp)',
+    'TestHitboxOverlapInset': 'not kept: no caller in the original (player.c)',
+    'GetFacingFrontX': 'not kept: no caller in the original (player.c)',
     'PollInputState': 'input.hpp: poll_input_state',
 }
 

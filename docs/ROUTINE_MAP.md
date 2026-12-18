@@ -213,7 +213,7 @@ or a callee waits for a frame, a key or a timer.
 | EmitPlayerTrailAt | player.c | player.hpp: emit_dust_at | no |
 | FindFreeProjectileSlot | player.c | private to player.hpp | no |
 | FinishPlayerLanding | player.c | player.hpp: finish_player_landing | no |
-| GetFacingFrontX | player.c | private to player.hpp | no |
+| GetFacingFrontX | player.c | not kept: no caller in the original (player.c) | no |
 | GroundTileLand | player.c | private to player.hpp | no |
 | GroundTileLandTraction1 | player.c | private to player.hpp | no |
 | GroundTileLandTraction2 | player.c | private to player.hpp | no |
@@ -236,7 +236,7 @@ or a callee waits for a frame, a key or a timer.
 | SlopeHeightOffset | player.c | private to player.hpp | no |
 | SpawnFireflyAtPlayer | player.c | private to player.hpp | no |
 | StepPaletteFade | player.c | present.hpp: step_palette_fade | no |
-| TestHitboxOverlapInset | player.c | private to player.hpp | no |
+| TestHitboxOverlapInset | player.c | not kept: no caller in the original (player.c) | no |
 | TickDebrisSlots | player.c | effects.hpp: tick_score_popups | no |
 | TriggerPlayerRespawn | player.c | player.hpp: kill_player (it only calls TriggerPlayerRespawnCore) | no |
 | TriggerPlayerRespawnCore | player.c | player.hpp: kill_player | no |
