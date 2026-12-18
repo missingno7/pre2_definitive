@@ -306,10 +306,10 @@ void hold_modern_camera(Sim& g) {
 // (ScrollFollowGate: cave rooms, boss arenas).
 void update_camera_scroll(Sim& g, bool fixed_step) {
     if (g.st.per_life.scroll_follow_gate != 0) {
-        if (g.st.view.modern.active) hold_modern_camera(g);
+        if (g.st.view.modern_camera()) hold_modern_camera(g);
         return;
     }
-    if (g.st.view.modern.active) {
+    if (g.st.view.modern_camera()) {
         update_modern_camera(g, fixed_step);
         if ((g.st.live.header.level_flags & kLevelFlagForcedDownScroll) != 0) update_vertical_camera(g, fixed_step);
         return;
@@ -321,7 +321,13 @@ void update_camera_scroll(Sim& g, bool fixed_step) {
 }  // namespace
 
 void seed_modern_camera(Sim& g) {
-    if (g.st.view.modern.active) update_modern_camera(g, true);
+    if (g.st.view.modern_camera()) update_modern_camera(g, true);
+}
+
+bool look_with_modern_camera(Sim& g, bool facing_left) {
+    if (!g.st.view.modern_camera()) return false;
+    g.st.view.modern.look = facing_left ? i8{-1} : i8{1};   // the camera step pans
+    return true;
 }
 
 // The level entry's camera, a whole row per step (Original: UpdateCameraFixedStep).

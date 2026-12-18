@@ -105,7 +105,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     s.slots.player.y = (cave.dest >> 8) * 16;
     u8 target_col = cave.camera & 0xFF;
     u8 target_row = cave.camera >> 8;
-    if (s.view.variant) {
+    if (s.view.has_region()) {
         // c/level.c TryCaveTrigger (variant): the arrival region is selected first and its camera
         // column clamped into that region (pre2_view_cave); the row target is clamped to the
         // view's last row. The pan crosses regions, so the camera interval temporarily includes

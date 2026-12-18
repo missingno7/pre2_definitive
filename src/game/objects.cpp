@@ -84,7 +84,7 @@ std::optional<unsigned> alloc_child_record(Sim& g) {
     for (int pass = 0; pass < 2; ++pass) {
         for (unsigned c = from; c < to; ++c) {
             if (child_slot(g, c).is_free()) {
-                if (s.view.variant) pool_note_use(s, PoolKind::Child, c);
+                pool_note_use(s, PoolKind::Child, c);
                 bump_slot_generation(g, child_slot_number(c));
                 return c;
             }
@@ -105,49 +105,40 @@ std::optional<unsigned> alloc_child_record(Sim& g) {
 // level data is left alone; nothing in the simulation reads the dropped dots or that table.
 // Widescreen simulation (c/objects.c AllocDebrisRecord, PRE2_POOL_POINT): the first free point
 // of the current capacity, one doubling (up to 256) when they are all taken, else nullptr (the
-// bounded exhaustion; spawn_rope_dots leaves the rest of its line absent).
+// bounded exhaustion).
 RopeDot* alloc_rope_dot(Sim& g) {
     GameState& s = g.st;
-    if (s.view.variant) {
-        const unsigned count = pool_count(s, PoolKind::Point);
-        for (unsigned i = 0; i < count; ++i) {
+    unsigned from = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        const unsigned to = pool_count(s, PoolKind::Point);
+        for (unsigned i = from; i < to; ++i) {
             if (point_at(s, i).is_free()) {
                 pool_note_use(s, PoolKind::Point, i);
                 return &point_at(s, i);
             }
         }
-        if (pool_grow(s, PoolKind::Point)) {
-            for (unsigned i = count; i < pool_count(s, PoolKind::Point); ++i) {
-                if (point_at(s, i).is_free()) {
-                    pool_note_use(s, PoolKind::Point, i);
-                    return &point_at(s, i);
-                }
-            }
-        }
-        return nullptr;
+        if (pass != 0 || !pool_grow(s, PoolKind::Point)) break;
+        from = to;
     }
-    for (RopeDot& d : s.life.rope_dots)
-        if (d.is_free()) return &d;
     return nullptr;
 }
 
 // Whether a world point lies in the tile window around the camera where spawners may place a
-// creature: the 20 x 11 tile view and 2 tiles beyond each edge, measured from last frame's camera
-// tile (fine scroll ignored). Original: IsInCameraWindow (carry set = outside).
+// creature: the view's tiles (20 x 11) and 2 tiles beyond each edge, measured from last frame's
+// camera tile (fine scroll ignored). Original: IsInCameraWindow (carry set = outside).
 // Widescreen simulation (c/objects.c IsInCameraWindow): the view's own columns and rows with
 // the same margin, and the point must lie in the region's columns (pre2_view_candidate).
 bool is_in_camera_window(Sim& g, i16 x, i16 y) {
     constexpr int kMargin = 2;
-    const ViewState& v = g.st.view;
-    const int last_col = (v.variant ? v.geo.cols : 20) + kMargin;
-    const int last_row = (v.variant ? v.geo.rows : 11) + kMargin;
+    const ViewGeometry& v = g.st.view.geo;
+    const int last_col = v.cols + kMargin;
+    const int last_row = v.rows + kMargin;
     // The tile offsets from the camera wrap at 16 bits, as the original's.
     const i16 col = static_cast<i16>(tile_of(x) - g.st.camera.camera_col);
     if (col < -kMargin || col > last_col) return false;
     const i16 row = static_cast<i16>(tile_of(y) - g.st.camera.camera_row);
     if (row < -kMargin || row > last_row) return false;
-    if (v.variant && !view_candidate(g, x, y)) return false;
-    return true;
+    return view_candidate(g, x, y);
 }
 
 // Advances the spawner's frame timer (saturating at 255) and tells whether its period, counted
@@ -196,7 +187,7 @@ void update_dying_creature(Sim& g, unsigned c) {
 
 // Removes a creature that is off screen and far from the player, judged at the point (x, y).
 // Nothing happens while it is dying or when it was on screen last frame. Far is more than one
-// view width away in X or more than 300 px in Y. A committed creature (state >= kChildCommitted)
+// view width away in X (320 px) or more than 300 px in Y. A committed creature (state >= kChildCommitted)
 // is retired; one still waiting is put back, so that its spawner can place it again.
 // Original: CullChildAt.
 void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
@@ -205,7 +196,7 @@ void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
     if (creature.state == kChildDying) return;
     if (creature.drawn()) return;
     // c/objects.c CullChildAt: the widescreen simulation's horizontal distance is its view width.
-    const u16 far_x = g.st.view.variant ? g.st.view.geo.width_px : kClassicViewWidth;
+    const u16 far_x = g.st.view.geo.width_px;
     if (pixel_distance(x, g.st.slots.player.x) <= far_x && pixel_distance(y, g.st.slots.player.y) <= kFarY) return;
     if (creature.state >= kChildCommitted) {
         retire_creature(g, c);
@@ -233,13 +224,11 @@ void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length)
     constexpr u16 kRopeTop = 24;
     const int spacing = static_cast<i8>(length) >> 2;
     for (int dot = 1; dot <= kRopeDots; ++dot) {
+        // A full pool stays full for the rest of the line (nothing frees a dot in between): the
+        // rest of the line is absent (c/objects.c SpawnDebrisLine; the original's loop goes on
+        // and finds no record either).
         RopeDot* d = alloc_rope_dot(g);
-        if (d == nullptr) {
-            // c/objects.c SpawnDebrisLine: the widescreen simulation's exhausted point pool
-            // leaves the rest of the line absent.
-            if (g.st.view.variant) return;
-            continue;
-        }
+        if (d == nullptr) return;
         d->x = spawner.x;
         d->y = wrap16(spawner.y - kRopeTop);
         d->angle = angle;
@@ -321,7 +310,7 @@ std::optional<unsigned> alloc_particle(Sim& g) {
         if (particle_at(s, n).is_free()) break;
     if (n == count && pool_grow(s, PoolKind::Particle)) n = count;
     if (n >= pool_count(s, PoolKind::Particle)) return std::nullopt;
-    if (s.view.variant) pool_note_use(s, PoolKind::Particle, n);
+    pool_note_use(s, PoolKind::Particle, n);
     return n;
 }
 

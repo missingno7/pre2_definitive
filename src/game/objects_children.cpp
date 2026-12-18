@@ -459,7 +459,7 @@ void update_patroller(Sim& g, unsigned c) {
     if (!creature.drawn() && creature.state != kChildDying) {
         // c/objects.c UpdatePatrolChild: the widescreen simulation widens the reach by the view's
         // extra width; the vertical distance stays.
-        const u16 reach = static_cast<u16>(480 + (g.st.view.variant ? g.st.view.geo.width_px - kClassicViewWidth : 0));
+        const u16 reach = static_cast<u16>(480 + g.st.view.extra_width_px());
         bool far;
         if (pixel_distance(creature.y, g.st.slots.player.y) >= kFarY)
             far = true;

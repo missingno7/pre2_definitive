@@ -194,7 +194,7 @@ inline constexpr i16 kRideMinSpeedY = -16;     // a player rising faster than 1 
 void update_terrain_entities(Sim& g) {
     GameState& s = g.st;
     unsigned shown = 0;   // render slots written from 91
-    const bool variant = s.view.variant;
+    const bool grows = s.view.pools_grow();
     const ViewGeometry& view = s.view.geo;
     s.per_life.player_on_platform = 0;
     for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
@@ -216,17 +216,17 @@ void update_terrain_entities(Sim& g) {
         // with the same 20h pixels beyond them (view_terrain_candidate), and writes its own
         // platform pool (16 records: every platform fits).
         if (screen_x >= view.width_px + kPlatformMarginPx || screen_x <= -kPlatformMarginPx) continue;
-        if (variant && !view_terrain_candidate(g, e.x)) continue;
+        if (!view_terrain_candidate(g, e.x)) continue;
         // quirk: more than 7 visible records go on into slots 98.. (STATE_MAP "Terrain overflow").
-        const unsigned slot = variant ? terrain_slot_number(shown) : kSlotTerrain0 + shown;
+        const unsigned slot = grows ? terrain_slot_number(shown) : kSlotTerrain0 + shown;
         SlotHeader& h = s.slots.header(slot);
         h.x = e.x;   // X is written before the Y test
         const i16 screen_y = e.y - s.camera.camera_row * 16;
         if (screen_y >= view.height_px + kPlatformMarginPx || screen_y <= -kPlatformMarginPx) continue;
-        if (variant) pool_note_use(s, PoolKind::Terrain, shown);
+        pool_note_use(s, PoolKind::Terrain, shown);
         const bool fresh = h.is_free() && e.sprite != kSlotFree;
         bool new_owner = false;
-        if (variant) {
+        if (grows) {
             TerrainSlot& ts = terrain_at(s, shown);
             new_owner = !(ts.link == TerrainRef{k});
             ts.link = TerrainRef{k};
@@ -249,7 +249,7 @@ void update_terrain_entities(Sim& g) {
         h.y -= 2;   // a platform nobody stands on is shown two pixels higher
         ++shown;
     }
-    if (variant) {
+    if (grows) {
         // c/level.c (variant): all sixteen platforms fit; the unused records are freed, no
         // terminator quirk.
         for (; shown < pool_count(s, PoolKind::Terrain); ++shown) {

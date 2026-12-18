@@ -79,6 +79,11 @@ void update_camera_fixed_step(Sim& g);
 // the end of its pan): the controller seeded on its axes. Nothing with the original camera.
 void seed_modern_camera(Sim& g);
 
+// The idle look-around (Original: the look branch of UpdatePlayerStateIdle) with the modern
+// camera: asked of its controller in the direction faced (project's own rule). False, and
+// nothing done, with the original camera, whose look scrolls the view itself.
+bool look_with_modern_camera(Sim& g, bool facing_left);
+
 // UpdateCameraShake: ShakeMagnitude 0 idle, 1 clears ShakeRows, >= 2: on odd SpritePassCounter
 // PlayerY -3 (unless CurrentAnimId 5 or 20h) and magnitude +1; ShakeRows.
 void update_camera_shake(Sim& g);

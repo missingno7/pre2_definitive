@@ -22,7 +22,8 @@ unsigned pool_max_count(PoolKind kind);
 // Doubles the role's capacity up to its maximum; false in the classic simulation or at the
 // maximum (pre2_pool_grow). New extension records are free.
 bool pool_grow(GameState& s, PoolKind kind);
-// Records `index` as handed out (the high-water mark, pre2_pool_note_use).
+// Records `index` as handed out (the high-water mark, pre2_pool_note_use); nothing while the
+// pools do not grow.
 void pool_note_use(GameState& s, PoolKind kind, unsigned index);
 // pre2_pools_reset (ResetRenderSlots): the variant's initial capacities, high-water marks 0.
 void pools_reset(GameState& s);

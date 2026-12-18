@@ -3,6 +3,7 @@
 #include <cstdlib>
 
 #include "core/trap.hpp"
+#include "game/level.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
 #include "game/present.hpp"
@@ -73,12 +74,7 @@ void look_around(Sim& g) {
     set_player_anim_locked(g, kAnimLookAround, kAnimLookAround);
     advance_player_anim(g);
     if ((s.live.header.level_flags & 2) != 0 || s.per_life.scroll_follow_gate != 0) return;
-    if (s.view.modern.active) {
-        // The modern camera (project's own rule): the look-around is asked of its controller, in
-        // the direction faced; the camera step pans.
-        s.view.modern.look = body_mirrored(p) ? i8{-1} : i8{1};
-        return;
-    }
+    if (look_with_modern_camera(g, body_mirrored(p))) return;
     // c/player.c idle look: the view geometry's idle_look_left / right (2 / 17, measured on the
     // original window centred in a wider view). The player's column in the view is compared
     // unsigned, as in the original: left of the view counts as far right.
