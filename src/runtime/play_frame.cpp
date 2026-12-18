@@ -1,6 +1,7 @@
-// MainFrameStep (recon c/game.c) as an explicit machine, with PresentFrame / WaitSoundTicks
-// (c/render.c, c/sound.c), the UpdatePlayer split around TryShowCredits and WaitWhilePaused
-// (c/player.c) and the TryCaveTrigger split around its two wipes (c/level.c). timing.md 4-5.
+// One gameplay frame (original: MainFrameStep, recon c/game.c) as an explicit machine, with the
+// frame pacing (PresentFrame / WaitSoundTicks, c/render.c, c/sound.c), the hero's update split
+// around the credits page and the pause (c/player.c), and the cave entry split around its two
+// wipes (c/level.c). timing.md 4-5.
 #include "core/keys.hpp"
 #include "game/effects.hpp"
 #include "game/level.hpp"
@@ -15,13 +16,12 @@ namespace pre2 {
 
 namespace {
 
-constexpr u16 kFrameTicks = 3;   // WaitSoundTicks: three timer ticks per frame
+constexpr u16 kFrameTicks = 3;   // a gameplay frame is three timer ticks
 
-// |LastFrameTick - TimerTickCount| in 16 bits (sub, jns, neg).
+// The timer ticks since the last frame: the distance of the two 16-bit counters, either way.
 u16 frame_tick_distance(const GameState& s) {
-    u16 ax = static_cast<u16>(s.clocks.last_frame_tick - s.clocks.timer_tick_count);
-    if (ax & 0x8000) ax = neg16(ax);
-    return ax;
+    const int d = static_cast<i16>(s.clocks.last_frame_tick - s.clocks.timer_tick_count);
+    return static_cast<u16>(d < 0 ? -d : d);
 }
 
 SequenceKind sequence_of(NestedKind k) {
@@ -43,19 +43,20 @@ bool frame_wait_over(const GameState& s) { return frame_tick_distance(s) >= kFra
 
 namespace play {
 
-// PresentFrame (MODULE2 cs:44FB): FlipDisplayPage (its scene publication included), then
-// WaitSoundTicks' first instruction.
+// Original: PresentFrame. The page flip (it publishes the picture), then the start of the frame
+// wait.
 void present_frame_begin(Sim& g) {
     flip_display_page(g);
     g.st.per_life.frame_kept_pace = 0;
 }
 
-// WaitSoundTicks (MODULE1 cs:1C6F) after FrameKeptPace = 0: the busy wait on TimerTickCount.
+// Original: WaitSoundTicks, after its first step. Waits until three timer ticks have passed since
+// the last frame (no catching up); FrameKeptPace counts a frame that was exactly on time.
 Pace wait_sound_ticks(Sim& g) {
     GameState& s = g.st;
     const u16 d = frame_tick_distance(s);
     if (d < kFrameTicks) return Pace::Frame;
-    if (d == kFrameTicks) s.per_life.frame_kept_pace = static_cast<u8>(s.per_life.frame_kept_pace + 1);
+    if (d == kFrameTicks) ++s.per_life.frame_kept_pace;
     s.clocks.last_frame_tick = s.clocks.timer_tick_count;
     return Pace::Now;
 }
@@ -82,9 +83,9 @@ void begin_main_frame(Sim& g) {
     f.level_state_ran_sequence = false;
 }
 
-// One MainFrameStep. The waits inside it: TryShowCredits' button wait (Turn), WaitWhilePaused
-// (Turn, timing.md 5 "Pause"), the cave wipes (Retrace, timing.md 7), UpdateLevelState's
-// sequences, and PresentFrame's WaitSoundTicks (Frame, timing.md 4).
+// One gameplay frame. The waits inside it: the credits page's button wait (Turn), the pause
+// (Turn, timing.md 5 "Pause"), the cave wipes (Retrace, timing.md 7), the level-end and death
+// sequences, and the frame wait (Frame, timing.md 4).
 Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
@@ -104,24 +105,24 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_burst_particles(g);
             tick_debris_slots(g);
             update_terrain_entities(g);
-            // UpdatePlayer (cs:5850) with CX = 0 (UpdateTerrainEntities leaves CX = 0).
+            // The start of the hero's update: false when an F1 / F2 hotkey ended it for this
+            // frame (the credits, the pause and the rest are skipped).
             if (!update_player_begin(g)) {
                 f.frame = FramePhase::Contacts;
                 break;
             }
-            // TryShowCredits (cs:2479): CF = 0 when the credits screen ran.
             f.frame = begin_try_show_credits(g) ? FramePhase::Credits : FramePhase::PauseCheck;
             break;
         }
         case FramePhase::Credits: {
             const Pace p = step_try_show_credits(g);
             if (p != Pace::Done) return p;
-            draw_status_bar_background(g);   // jb loc_589A not taken
+            draw_status_bar_background(g);   // the credits page drew over the status bar
             f.frame = FramePhase::PauseCheck;
             break;
         }
         case FramePhase::PauseCheck:
-            // WaitWhilePaused (cs:6294).
+            // Original: WaitWhilePaused. P held: wait for its release, its next press, its release.
             f.frame = pause_key_down(g) ? FramePhase::PauseHeld : FramePhase::AfterPause;
             break;
         case FramePhase::PauseHeld:
@@ -209,7 +210,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
                 e.ax = f.restart_ax;
                 hooks.fire(e);
                 f.frame = FramePhase::Head;
-                return Pace::Done;   // CF = 1: LevelRestart with AX
+                return Pace::Done;   // the level loop restarts with restart_ax
             }
             if (f.level_state_ran_sequence) {
                 FlowEvent e;

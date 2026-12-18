@@ -1,5 +1,7 @@
-// The root of the play flow: ProgramEntry, the LevelRestart loop (restart_to_level), LevelStart and
-// MainFrameLoop (recon c/game.c), with InitSoundDevices' game-visible effects (c/startup.c).
+// The root of the program: the start-up (original: ProgramEntry), the level loop that goes
+// through the front end, the world map or the CASTLE picture to the next level (LevelRestart,
+// recon restart_to_level), the level start (LevelStart) and the gameplay frames (MainFrameLoop);
+// recon c/game.c, with the game-visible effects of InitSoundDevices (c/startup.c).
 //
 // File loads (KEYB.SQZ, ALLFONTS.SQZ, SAMPLE.SQZ, the level files, the pictures) take no logical
 // time here: the decoded files are in SimAssets before the program starts, and what a load does to
@@ -19,19 +21,20 @@ namespace pre2 {
 
 namespace {
 
-constexpr u8 kTitleMusicSlot = 3;
-constexpr u8 kFirstBonusLevel = 0x0A;
-constexpr std::size_t kInputLogSeedBytes = 0x800;
+constexpr u8 kMusicTitle = 3;                     // resource slot of PRESENTA.TRK
+constexpr u8 kFirstBonusLevel = 10;
+constexpr u8 kFirstCastleLevel = 8;               // levels 8 and 9 are expert only
+constexpr std::size_t kInputLogSeedBytes = 2048;
 
-// ProgramEntry: the 800h bytes of KEYB.SQZ to DATA:003Fh (the input log, the end word, then
-// DemoExpertFlag at 083Dh and DemoStartLevel at 083Eh).
+// The demo shipped with the game (KEYB.SQZ): the input log (value and repeat count per entry,
+// then the end word), the difficulty and the level, in its last two bytes.
 void seed_input_log(Sim& g) {
     const std::vector<u8>& seed = g.game_assets().input_log_seed;
-    if (seed.size() < kInputLogSeedBytes) unreachable_quirk("ProgramEntry: KEYB.SQZ shorter than 800h bytes");
+    if (seed.size() < kInputLogSeedBytes) unreachable_quirk("ProgramEntry: KEYB.SQZ shorter than 2048 bytes");
     InputLog& log = g.st.input_log;
     for (std::size_t i = 0; i < kInputLogEntries; ++i) log.entries[i] = InputLogEntry{seed[2 * i], seed[2 * i + 1]};
-    log.demo_expert_flag = seed[0x7FE];
-    log.demo_start_level = seed[0x7FF];
+    log.demo_expert_flag = seed[kInputLogSeedBytes - 2];
+    log.demo_start_level = seed[kInputLogSeedBytes - 1];
 }
 
 // GameConfig::skippable_intro: a fire key (the keyboard group of InputFire) is held. The title
@@ -44,21 +47,20 @@ bool intro_skip_requested(const Sim& g) {
     return (keys[key_index(Key::Enter)] | keys[key_index(Key::Space)] | keys[key_index(Key::Sc74)] | keys[key_index(Key::F11)]) != 0;
 }
 
-// InitSoundDevices (MODULE1, startup.c) in the reference configuration: with sound (no /M) the
-// Sound Blaster is found; SbSetup sets SoundState bit 0 and the device is initialised (the sample
-// bank is the engine's: audio::EngineAssets). The DMA / IRQ / DSP plumbing is not state (STATE_MAP).
-// Without sound only PicMaskSaved is read: no state.
+// Original: InitSoundDevices, in the reference configuration: with sound on, the Sound Blaster is
+// found (SoundState bit 0) and the audio engine is initialised (the sample bank is the engine's:
+// audio::EngineAssets). Without sound nothing the game reads changes.
 void init_sound_devices(Sim& g) {
     if (!g.cfg.sound) return;
-    g.st.audio.sound_state = static_cast<u8>(g.st.audio.sound_state | 1);
-    // id 1: OptionBits 40h (/B) clear, the music path enabled.
+    g.st.audio.sound_state |= 1;
+    // id 1: the music enabled (the original's /B switch not given).
     g.out.audio.push_back(AudioCommand{AudioCommandKind::DeviceInit, 1, AudioSource{}});
 }
 
-// The state RunFrontEnd leaves for a live game started at the armed level / expert flag: its top
-// (DemoPlayback, the log cursor and the replay counters 0), the menu fade's FadeEntryCount = A0h,
-// the menu wait's SlowTickCount = 0 and the exit tail (screens_frontend.cpp exit_tail): the 55AAh log fill, DemoStartLevel, ExpertMode,
-// DemoExpertFlag, VScrollDirtyStepPtr on CpuClass >= 3.
+// The state the front end leaves for a live game started at the armed level and difficulty: its
+// start (no demo, the log cursor and the replay counters 0), the menu fade's entry count, the
+// menu wait's slow-tick count 0, and a game start (screens_frontend.cpp start_game): the log
+// cleared for recording, the level and difficulty, the camera step table on CpuClass >= 3.
 void apply_direct_start(Sim& g) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
@@ -68,9 +70,9 @@ void apply_direct_start(Sim& g) {
     s.input_log.demo_repeat_count = 0;
     s.clocks.slow_tick_count = 0;
     s.clocks.slow_tick_count_high = 0;
-    // The menu picture's ShowMode13PictureFadeIn(0A0h): every later FadeOutPaletteToBlack (world
-    // map, level exit) runs over 160 entries, one retrace per 32.
-    s.frontend.fade_entry_count = 0xA0;
+    // The menu picture's fade in: every later fade to black (world map, level exit) runs over
+    // 160 entries, a retrace per 32.
+    s.frontend.fade_entry_count = 160;
     s.game.current_level = f.direct_level;
     s.frontend.expert_flag = f.direct_expert;
     fill_input_log_marker(s);
@@ -91,10 +93,11 @@ void arm_direct_start(GameState& s, u8 level, bool expert) {
 
 namespace play {
 
-// LevelStart (MODULE1, game.c) head: the level's music, SetLevelVideoMode below level 0Ah, LoadLevel,
-// SetLevelPalette, ResetLevelState, ResetRenderSlots, then EnterLevelView.
-// quirk (unresolved.md M6, game.c fill_render_slots): the rep stosw of FFFFh at ES:4F0Ah before
-// LoadLevel goes through a stale ES and ResetRenderSlots overwrites RenderSlots afterwards: omitted.
+// Original: LevelStart, up to its first wait: the level's music, the video mode set (not for
+// levels 10 and up), the level loaded, its palette, the level state and the render slots reset, then the view entered.
+// quirk (unresolved.md M6, game.c fill_render_slots): the original's fill of the render slots
+// before the load writes elsewhere through a stale segment, and the reset after the load
+// overwrites the slots anyway: omitted.
 void begin_level_start(Sim& g) {
     GameState& s = g.st;
     // c/game.c LevelStart: the widescreen simulation's request is latched here, once per level.
@@ -144,15 +147,15 @@ Pace step_level_start(Sim& g, const FlowHooks& hooks) {
 
 }  // namespace play
 
-// ProgramEntry, then LevelRestart / MainFrameLoop forever.
+// The start-up, then the level loop forever.
 Pace step_program(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
     for (;;) {
         switch (f.program) {
         case ProgramPhase::Entry:
-            // The switch scan, the vectors, ReadClockYear, ProbeCpuClass are configuration
-            // (GameConfig); CheckVgaAdapter finds the VGA and runs SetLevelVideoMode.
+            // The command-line switches, the clock year and the CPU class are configuration
+            // (GameConfig); the VGA is always there, and its check sets the video mode.
             calibrate_joystick(g);
             set_level_video_mode(g);
             seed_input_log(g);
@@ -192,7 +195,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             }
             const Pace p = step_show_titus_screen(g);
             if (p != Pace::Done) return p;
-            activate_resource_slot(g, kTitleMusicSlot);
+            activate_resource_slot(g, kMusicTitle);
             begin_show_present_title(g);
             f.program = ProgramPhase::PresentTitle;
             break;
@@ -205,14 +208,14 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             }
             const Pace p = step_show_present_title(g);
             if (p != Pace::Done) return p;
-            // InitResourceMemory (resource cache placement), FRONT.SQZ and LoadSpriteSheet:
-            // assets, no game state. LevelRestart with AX = DS:NextFreeSegment (nonzero).
+            // The original loads the sprites here (no game state) and enters the level loop
+            // with a non-zero value: the front end.
             f.restart_ax = 1;
             f.program = ProgramPhase::Restart;
             break;
         }
         case ProgramPhase::Restart:
-            // restart_to_level head.
+            // Original: LevelRestart. A non-zero restart value goes through the front end.
             if (f.restart_ax != 0) {
                 begin_fade_out_palette_to_black(g);
                 f.program = ProgramPhase::FadeOut;
@@ -225,7 +228,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             if (p != Pace::Done) return p;
             set_level_video_mode(g);
             new_game_reset(s);
-            activate_resource_slot(g, kTitleMusicSlot);
+            activate_resource_slot(g, kMusicTitle);
             if (f.direct_start) {
                 apply_direct_start(g);
                 FlowEvent e;
@@ -254,7 +257,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         }
         case ProgramPhase::LevelCheck: {
             const u8 level = s.game.current_level;
-            if (level >= 8 && level < kFirstBonusLevel && s.game.expert_mode == 0) {
+            if (level >= kFirstCastleLevel && level < kFirstBonusLevel && s.game.expert_mode == 0) {
                 begin_show_castle_picture(g);
                 f.program = ProgramPhase::Castle;
                 break;
@@ -295,10 +298,10 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             if (p != Pace::Done) return p;
             if (f.frame_restart) {
                 f.frame_restart = false;
-                f.program = ProgramPhase::Restart;   // LevelRestart with UpdateLevelState's AX
+                f.program = ProgramPhase::Restart;   // the level loop, with the frame's restart value
                 break;
             }
-            play::begin_main_frame(g);   // MainFrameLoop: the next MainFrameStep at once
+            play::begin_main_frame(g);   // the next gameplay frame at once
             break;
         }
         }

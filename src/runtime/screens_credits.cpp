@@ -1,4 +1,5 @@
-// The text pages: ShowLateYearCredits and TryShowCredits / ShowCreditsScreen.
+// The two text pages: the late-year page ("MY GAME IS STILL WORKING IN <year>", shown at start-up
+// from 1996 on) and the credits (Ctrl + Alt + W held alone during play).
 // Sources: pre2_recon c/credits.c (ShowLateYearCredits, ShowCreditsScreen, TryShowCredits),
 // c/system.c (SetStartupPalette, PrintAsciiz, PrintDecimalWord, DrawFontChar); assets.md 8,
 // frontend.md 1.
@@ -18,57 +19,64 @@ using namespace screens_detail;
 
 namespace {
 
-// The value ProgramEntry writes over ALLFONTS bytes 3Dh..3Eh (assets.md 8.1): the segment of
-// the ALLFONTS block, which is where KEYB.SQZ was loaded: NextFreeSegment = (B1BCh >> 4) +
-// DATA + 1 with DATA = 1A0Fh in the reference load (the reconstruction's model of the shipped
-// image loaded at PSP 1000h, c/game.c ProgramEntry). Machine-dependent in the original.
+// The word the original program writes into the font data at start-up (ALLFONTS bytes 3Dh..3Eh,
+// assets.md 8.1): the memory segment the font was loaded at, 0x252B in the reference load (the
+// reconstruction's model of the shipped program loaded at PSP 0x1000, c/game.c ProgramEntry). It
+// shows in two glyphs of the text pages. Machine-dependent in the original.
 constexpr u16 kFontSegmentWord = 0x252B;
 
-// TextByteColumn / TextRowOffset and the cells drawn: DrawFontChar's cursor. Platform values
-// in the original (STATE_MAP: not state): they live only between the waits of one routine.
+constexpr u16 kTextPageFirstYear = 1996;
+
+// Where the next character goes: a byte column (8 pixels) and a row offset in bytes (40 per
+// scan line), as the original's text cursor (TextByteColumn, TextRowOffset). It lives only while
+// one page is printed.
 struct TextCursor {
-    u16 column = 0;    // TextByteColumn
-    u16 row = 0;       // TextRowOffset (bytes: 40 per scan line)
+    u16 column = 0;
+    u16 row = 0;
 };
 
-// DrawFontChar: the 8x12 cell at page offset TextRowOffset + TextByteColumn (DisplayPage is
-// the page shown: cells are recorded page-relative), then TextByteColumn + 1.
-void draw_font_char(Sim& g, TextCursor& c, u8 ch) {
+constexpr u16 kBytesPerScanLine = 40;
+constexpr u16 scan_lines(u16 n) { return static_cast<u16>(n * kBytesPerScanLine); }
+
+// Original: DrawFontChar. Records the 8x12 cell at the cursor (relative to the page shown) and
+// moves the cursor one column right; a column past the right edge continues on the next scan line.
+void draw_font_char(Sim& g, TextCursor& c, u8 character) {
     ScreenScene& d = g.st.frontend.display;
     const u16 at = static_cast<u16>(c.row + c.column);
-    c.column = static_cast<u16>(c.column + 1);
-    if (d.text_count >= kMaxScreenTextCells) return;   // the texts use at most 211 cells
+    ++c.column;
+    if (d.text_count >= kMaxScreenTextCells) return;   // the pages use at most 211 cells
     ScreenTextCell& cell = d.text[d.text_count++];
-    cell.ch = ch;
-    cell.x = static_cast<i16>((at % 40) * 8);
-    cell.y = static_cast<i16>(at / 40);
+    cell.ch = character;
+    cell.x = static_cast<i16>((at % kBytesPerScanLine) * 8);
+    cell.y = static_cast<i16>(at / kBytesPerScanLine);
 }
 
-void print_asciiz(Sim& g, TextCursor& c, std::string_view s) {
-    for (char ch : s) draw_font_char(g, c, static_cast<u8>(ch));
+void print(Sim& g, TextCursor& c, std::string_view s) {
+    for (const char character : s) draw_font_char(g, c, static_cast<u8>(character));
 }
 
-// PrintDecimalWord: five positions, leading zeros as spaces except the last digit.
-void print_decimal_word(Sim& g, TextCursor& c, u16 dx) {
-    bool leading_done = false;   // DecimalLeadingZeroFlag
-    u16 bx = 10000;
-    do {
-        u8 al = 0x30;
-        while (dx >= bx) {
-            dx = static_cast<u16>(dx - bx);
-            ++al;
+// Original: PrintDecimalWord. Five positions, leading zeros as spaces except the last digit.
+void print_number(Sim& g, TextCursor& c, u16 value) {
+    bool leading_done = false;
+    for (unsigned place = 10000; place != 0; place /= 10) {
+        unsigned digit = 0;
+        while (value >= place) {
+            value = static_cast<u16>(value - place);
+            ++digit;
         }
-        if (al == 0x30 && bx != 1 && !leading_done) al = 0x20;
-        else leading_done = true;
-        draw_font_char(g, c, al);
-        bx = static_cast<u16>(bx / 10);
-    } while (bx != 0);
+        if (digit == 0 && place != 1 && !leading_done) {
+            draw_font_char(g, c, ' ');
+        } else {
+            leading_done = true;
+            draw_font_char(g, c, static_cast<u8>('0' + digit));
+        }
+    }
 }
 
-// ClearDisplayPage + SetStartupPalette: the start of both text pages.
+// A cleared page in the start-up palette: the start of both pages.
 void start_text_page(Sim& g) {
     clear_display_page(g);
-    set_dac_block_0_15(g, tables::kStartupDacTable.data());   // SetDacBlock0To15IfFlag: OptionVByte 5
+    set_dac_block_0_15(g, tables::kStartupDacTable.data());
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::TextPage;
@@ -76,7 +84,7 @@ void start_text_page(Sim& g) {
     f.transition_kind = 0;
 }
 
-// The page after the closing ClearDisplayPage.
+// The page cleared again at the end.
 void clear_text_page(Sim& g) {
     clear_display_page(g);
     FrontendState& f = g.st.frontend;
@@ -84,96 +92,100 @@ void clear_text_page(Sim& g) {
     f.transition_kind = 0;
 }
 
-// ShowCreditsScreen (cs:24F8h).
+// Original: ShowCreditsScreen.
 void show_credits_screen(Sim& g) {
     const auto& t = tables::kCreditsText;
     start_text_page(g);
-    TextCursor c{1, 0x0140};
-    print_asciiz(g, c, t[0]);
-    c.row = static_cast<u16>(c.row + 0x0230);
-    c.column = 0x0E;
-    print_asciiz(g, c, t[1]);
-    c.row = static_cast<u16>(c.row + 0x0460);
+    TextCursor c{1, scan_lines(8)};
+    print(g, c, t[0]);
+    c.row = static_cast<u16>(c.row + scan_lines(14));
+    c.column = 14;
+    print(g, c, t[1]);
+    c.row = static_cast<u16>(c.row + scan_lines(28));
     c.column = 4;
-    print_asciiz(g, c, t[2]);
-    c.row = static_cast<u16>(c.row + 0x0230);
-    c.column = 0x0B;
-    print_asciiz(g, c, t[3]);
-    c.row = static_cast<u16>(c.row + 0x0460);
+    print(g, c, t[2]);
+    c.row = static_cast<u16>(c.row + scan_lines(14));
+    c.column = 11;
+    print(g, c, t[3]);
+    c.row = static_cast<u16>(c.row + scan_lines(28));
     c.column = 9;
-    print_asciiz(g, c, t[4]);
-    c.row = static_cast<u16>(c.row + 0x0230);
-    c.column = 0x0B;
-    print_asciiz(g, c, t[5]);
-    c.column = 0x0F;
-    c.row = 0x1770;
-    print_asciiz(g, c, t[6]);
+    print(g, c, t[4]);
+    c.row = static_cast<u16>(c.row + scan_lines(14));
+    c.column = 11;
+    print(g, c, t[5]);
+    c.column = 15;
+    c.row = scan_lines(150);
+    print(g, c, t[6]);
     c.column = 2;
-    c.row = 0x1A40;
-    print_asciiz(g, c, t[7]);
-    c.row = static_cast<u16>(c.row + 0x01E0);
+    c.row = scan_lines(168);
+    print(g, c, t[7]);
+    c.row = static_cast<u16>(c.row + scan_lines(12));
     c.column = 0;
-    print_asciiz(g, c, t[8]);
+    print(g, c, t[8]);
 }
+
+enum TextPagePhase : u8 { kTextPageIdle = 0, kTextPageWait };
 
 }  // namespace
 
-// ---- ShowLateYearCredits (cs:2409h) ---------------------------------------------------------------
+// ---- the late-year page ----------------------------------------------------------------------------
 
+// Original: ShowLateYearCredits.
 bool begin_show_late_year_credits(Sim& g) {
-    if (g.cfg.clock_year < 0x07CC) return false;   // before 1996
+    if (g.cfg.clock_year < kTextPageFirstYear) return false;
     const auto& t = tables::kLateYearCreditsText;
     start_text_page(g);
-    TextCursor c{5, 0x0960};
-    print_asciiz(g, c, t[0]);
+    TextCursor c{5, scan_lines(60)};
+    print(g, c, t[0]);
     c.column = 0;
-    c.row = static_cast<u16>(c.row + 0x01E0);
-    print_asciiz(g, c, t[1]);
-    print_decimal_word(g, c, g.cfg.clock_year);
-    print_asciiz(g, c, t[2]);
+    c.row = static_cast<u16>(c.row + scan_lines(12));
+    print(g, c, t[1]);
+    print_number(g, c, g.cfg.clock_year);
+    print(g, c, t[2]);
     c.column = 1;
-    c.row = 0x1680;
-    print_asciiz(g, c, t[3]);
+    c.row = scan_lines(144);
+    print(g, c, t[3]);
     c.column = 3;
-    c.row = static_cast<u16>(c.row + 0x01E0);
-    print_asciiz(g, c, t[4]);
+    c.row = static_cast<u16>(c.row + scan_lines(12));
+    print(g, c, t[4]);
     publish_screen(g);
     begin_wait_for_button_press_release(g);
-    g.st.frontend.late_year_credits.phase = 1;
+    g.st.frontend.late_year_credits.phase = kTextPageWait;
     return true;
 }
 
 Pace step_show_late_year_credits(Sim& g) {
     SequenceMachine& m = g.st.frontend.late_year_credits;
-    if (m.phase != 1) return Pace::Done;
+    if (m.phase != kTextPageWait) return Pace::Done;
     const Pace p = step_wait_for_button_press_release(g);
     if (p != Pace::Done) return p;
     clear_text_page(g);
     publish_screen(g);
-    m.phase = 0;
+    m.phase = kTextPageIdle;
     return Pace::Done;
 }
 
-// ---- TryShowCredits (cs:2479h) ----------------------------------------------------------------------
+// ---- the credits -------------------------------------------------------------------------------------
 
+// Original: TryShowCredits.
 bool begin_try_show_credits(Sim& g) {
-    if (!ctrl_alt_key_gate(g, static_cast<u8>(Key::W))) return false;   // CF = 1
+    if (!ctrl_alt_key_gate(g, Key::W)) return false;
     show_credits_screen(g);
     publish_screen(g);
     begin_wait_for_button_press_release(g);
-    g.st.frontend.credits.phase = 1;
+    g.st.frontend.credits.phase = kTextPageWait;
     return true;
 }
 
 Pace step_try_show_credits(Sim& g) {
     SequenceMachine& m = g.st.frontend.credits;
-    if (m.phase != 1) return Pace::Done;
+    if (m.phase != kTextPageWait) return Pace::Done;
     const Pace p = step_wait_for_button_press_release(g);
     if (p != Pace::Done) return p;
     clear_text_page(g);
     set_level_palette(g);
     publish_screen(g);
-    m.phase = 0;
+    m.phase = kTextPageIdle;
     return Pace::Done;
 }
 
