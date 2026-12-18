@@ -52,12 +52,13 @@ void interpolate(const Scene& a, const Scene& b, double alpha, Pose& out) {
             }
         }
         if (!from) continue;
-        const double dx = s.world_x - from->world_x, dy = s.world_y - from->world_y;
-        if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= kTeleportDistance * kTeleportDistance)
-            out.positions.push_back(SpritePosition{s.id, from->world_x + dx * alpha, from->world_y + dy * alpha});
+        const double move_x = s.world_x - from->world_x, move_y = s.world_y - from->world_y;
+        if ((move_x != 0 || move_y != 0) && move_x * move_x + move_y * move_y <= kTeleportDistance * kTeleportDistance)
+            out.positions.push_back(SpritePosition{s.id, from->world_x + move_x * alpha, from->world_y + move_y * alpha});
     }
     // The overlay's record position follows the player's animation pose; interpolated on its own
-    // it would slide against him. It keeps its place relative to the player of the view shown.
+    // it would slide against the player. It keeps its place relative to the player of the view
+    // shown.
     const SpritePosition* moved = player ? position_of(out.positions, player->id) : nullptr;
     if (!moved) return;
     const double px = moved->x - player->world_x, py = moved->y - player->world_y;

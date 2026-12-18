@@ -68,14 +68,7 @@ constexpr OverlayRow kControls[] = {
 constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Window", "Gameplay", "Audio", "Controls"};
 
 // Colours.
-constexpr u32 kDim = argb(0x000000, 150);
-constexpr u32 kPanel = argb(0x1C2230, 240);
-constexpr u32 kBorder = argb(0x8090B0);
-constexpr u32 kTitle = argb(0xFFE080);
-constexpr u32 kText = argb(0xE8E8E8);
-constexpr u32 kMuted = argb(0x8890A0);
-constexpr u32 kValue = argb(0x90D0FF);
-constexpr u32 kSelected = argb(0x3A4A70);
+using namespace dialog_colour;
 constexpr u32 kTabOn = argb(0x4A5A88);
 constexpr u32 kWarn = argb(0xFF9070);
 
@@ -350,18 +343,18 @@ void PauseMenu::draw(UiCanvas& c, bool touch) {
     static constexpr const char* kNames[kMaxItems] = {"Resume", "Continue from a level", "Settings", "Quit"};
     int bw = 8 * 12;
     for (int i = 0; i < count_; ++i) bw = std::max(bw, UiCanvas::text_width(kNames[static_cast<int>(shown_[i])]) + 16);
-    const int bh = touch ? 26 : 16, gap = touch ? 8 : 4;
-    const int ph = 20 + count_ * (bh + gap) + 6, pw = bw + 32;
+    const int button_h = touch ? 26 : 16, gap = touch ? 8 : 4;
+    const int ph = 20 + count_ * (button_h + gap) + 6, pw = bw + 32;
     const Rect panel{(c.width() - pw) / 2, (c.height() - ph) / 2, pw, ph};
     c.fill(panel, kPanel);
     c.frame(panel, kBorder);
     c.text(panel.x + (pw - UiCanvas::text_width("PAUSED")) / 2, panel.y + 6, "PAUSED", kTitle);
     for (int i = 0; i < count_; ++i) {
         const char* name = kNames[static_cast<int>(shown_[i])];
-        items_[i] = {panel.x + 16, panel.y + 20 + i * (bh + gap), bw, bh};
+        items_[i] = {panel.x + 16, panel.y + 20 + i * (button_h + gap), bw, button_h};
         if (i == item_) c.fill(items_[i], kSelected);
         c.frame(items_[i], kBorder);
-        c.text(items_[i].x + (bw - UiCanvas::text_width(name)) / 2, items_[i].y + (bh - 8) / 2, name, kText);
+        c.text(items_[i].x + (bw - UiCanvas::text_width(name)) / 2, items_[i].y + (button_h - 8) / 2, name, kText);
     }
 }
 

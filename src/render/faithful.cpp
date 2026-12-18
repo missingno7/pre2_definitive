@@ -1,13 +1,14 @@
 // Port of pre2_recon native/enh_render.c (commit 314aa21537ec5cef08722405405d7ef663025fdd): the
 // semantic gameplay renderer that equals the faithful picture at 320x200 (22,842 gameplay
 // frames, 0 differing pixels in the reconstruction's tests). Same algorithm, constants and
-// quirks: the sprite pass is the original's byte-mask blitter (blink clear, flash, shifted carry
-// fringe, clipped-flash clear + four white passes, mirrored traversal, 16-bit source wrap),
-// foreground tiles ignore ShakeRows, dots OR colours. Differences: input is the native Scene;
-// the destructive transition pages (iris, staggered blocks, column reveal) are regenerated from
-// the Scene's transition data instead of the capture's retained interval sets (the iris span
-// walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); a presentation camera
-// with a fraction, placed by one rounding (faithful.hpp present_round, raster_camera).
+// quirks: the sprite pass is the original's byte-mask blitter (render/blit.hpp: blink clear,
+// flash, shifted carry fringe, clipped-flash clear + four white passes, mirrored traversal,
+// 16-bit source wrap), foreground tiles ignore ShakeRows, dots OR colours. Differences: input is
+// the native Scene; the destructive transition pages (iris, staggered blocks, column reveal) are
+// regenerated from the Scene's transition data instead of the capture's retained interval sets
+// (the iris span walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); a
+// presentation camera with a fraction, placed by one rounding (faithful.hpp present_round,
+// raster_camera).
 #include "render/faithful.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include <cstring>
 #include <vector>
 
+#include "render/blit.hpp"
 #include "render/regions.hpp"
 #include "render/screens.hpp"
 
@@ -24,7 +26,7 @@ namespace {
 
 constexpr int kPlayRows = kViewHeight;   // 176
 
-// SineTable / CosineTable (MODULE1 DATA ds:6F90 / ds:7090), the 65 entries RunIrisClose reads.
+// SineTable / CosineTable: the 65 entries of a quarter circle (radius 64) RunIrisClose reads.
 constexpr u8 kIrisSine[65] = {
     0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x09, 0x0A, 0x0C, 0x0E, 0x0F, 0x11, 0x12, 0x14, 0x15, 0x17,
     0x18, 0x19, 0x1B, 0x1C, 0x1E, 0x1F, 0x20, 0x22, 0x23, 0x24, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2C,
@@ -40,183 +42,34 @@ constexpr u8 kIrisCosine[65] = {
 
 // Levels whose 320x200 backdrop joins seamlessly at its left/right edges (enh_capture_level's
 // audited table): they repeat with period 320 beyond the original aperture.
-constexpr bool kSeamlessBackdrop[16] = {true, true, true, false, false, false, false, true,
+constexpr bool kSeamlessBackdrop[assets::kLevelCount] = {true, true, true, false, false, false, false, true,
                                         true, true, false, false, false, false, true, false};
-
-// ALLFONTS.SQZ offsets of the HUD art (c/level.c HUD_STRIP_SRC, HUD_BONUS_SRC, HUD_GLYPH_BASE,
-// HUD_DIGIT_BASE).
-constexpr unsigned kHudStripAt = 0x7B0, kHudBonusAt = 0x7D1, kHudGlyphAt = 0x1610, kHudDigitAt = 0x1C70;
-
-int divfloor(int x, int d) { return x >= 0 ? x / d : -((-x + d - 1) / d); }
-u8 reverse8(u8 b) {
-    b = static_cast<u8>((b >> 4) | (b << 4));
-    b = static_cast<u8>(((b & 0xCC) >> 2) | ((b & 0x33) << 2));
-    return static_cast<u8>(((b & 0xAA) >> 1) | ((b & 0x55) << 1));
-}
-u8 rotate8(u8 b, unsigned n) { return static_cast<u8>((b >> n) | (b << ((8 - n) & 7))); }
-
-// The image being drawn: `width` x 200 indices.
-struct Canvas {
-    u8* px;
-    int width;
-    int height;
-    u8& at(int x, int y) { return px[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)]; }
-    void fill_rows(int y0, int y1, int x0, int x1) {
-        y0 = std::max(y0, 0);
-        y1 = std::min(y1, height);
-        x0 = std::max(x0, 0);
-        x1 = std::min(x1, width);
-        for (int y = y0; y < y1; ++y)
-            for (int x = x0; x < x1; ++x) at(x, y) = 0;
-    }
-};
-
-// ---- sprites (enh_render.c bits / pass / sprite) -------------------------------------------------
-
-struct Cel {
-    const SpriteSource* source;
-    std::size_t frame;
-    int w, h, row;
-    u8 byte(u16 off) const { return source->byte(frame, off); }
-};
-
-// One mask byte at byte column bx: clear ANDs out `colour`, otherwise ORs it in.
-void bits(Canvas& im, int w, int h, int bx, int y, u8 mask, u8 colour, bool clear) {
-    if (y < 0 || y >= h) return;
-    for (int i = 0; i < 8; ++i) {
-        if (!(mask & (0x80 >> i)) || bx + i < 0 || bx + i >= w) continue;
-        u8& p = im.at(bx + i, y);
-        p = clear ? static_cast<u8>(p & ~colour) : static_cast<u8>(p | colour);
-    }
-}
-
-u16 advance(u16 src, bool mirror, int n) { return static_cast<u16>(src + (mirror ? -n : n)); }
-
-// One mask/colour pass over the visible rows (DrawSpriteStraight / DrawSpriteMirrored).
-u16 pass(const Cel& c, u16 src, bool mirror, int xs, int bx, int top, int vis, int rows, int left, int right,
-         bool clip, bool clear, u8 colour, Canvas& im, int w, int h) {
-    const u8 ch = static_cast<u8>(0xFFu << xs), low = static_cast<u8>(~ch);
-    for (int y = 0; y < rows; ++y) {
-        int d = bx, n = vis;
-        u8 carry = 0, b = 0;
-        if (!clip && !xs) {
-            for (int x = 0; x < vis; ++x) {
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                bits(im, w, h, d, top + y, mirror ? reverse8(b) : b, colour, clear);
-                d += 8;
-            }
-        } else {
-            if (clip && left) {
-                src = advance(src, mirror, left - 1);
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                if (mirror) b = reverse8(b);
-                carry = static_cast<u8>(b & low);
-            } else {
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                if (mirror) b = reverse8(b);
-                bits(im, w, h, d, top + y, rotate8(static_cast<u8>(b & ch), static_cast<unsigned>(xs)), colour, clear);
-                d += 8;
-                carry = static_cast<u8>(b & low);
-                --n;
-            }
-            while (n-- > 0) {
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                if (mirror) b = reverse8(b);
-                bits(im, w, h, d, top + y, rotate8(static_cast<u8>((b & ch) | carry), static_cast<unsigned>(xs)), colour, clear);
-                d += 8;
-                carry = static_cast<u8>(b & low);
-            }
-            // Right clipping suppresses the carry write; a left-only clip keeps it.
-            bits(im, w, h, d, top + y, clip && !left ? u8{0} : rotate8(carry, static_cast<unsigned>(xs)), colour, clear);
-        }
-        if (mirror) src = static_cast<u16>(src + (clip ? c.row + c.row - right : 2 * vis));
-        else if (clip) src = static_cast<u16>(src + right);
-    }
-    return src;
-}
-
-// draw_object's clipping and the pass sequence for one sprite with its top-left at (x, y);
-// w x h is the drawable area (the play field rows).
-void draw_sprite(const SceneSprite& s, const Cel& c, int x, int y, int w, int h, Canvas& im) {
-    if (!c.row || !c.h || x >= w || x + c.w < 0 || y >= h || y + c.h <= 0) return;
-    int rows = c.h, skip = 0, src = 0, vis = c.row, left = 0, right = 0;
-    const int rb = c.row;
-    bool clip = false;
-    if (y < 0) {
-        rows += y;
-        src = -y * rb;
-        skip = src;
-        y = 0;
-    }
-    if (y + rows > h) {
-        skip += (y + rows - h) * rb;
-        rows = h - y;
-    }
-    int bx = divfloor(x, 8) * 8;
-    const int xs = x - bx;
-    if (x < 0) {
-        left = -divfloor(x, 8);
-        vis -= left;
-        clip = true;
-        bx = 0;
-    } else if (bx / 8 + vis >= (w + 7) / 8) {   // equality at the right byte edge selects clipping
-        right = bx / 8 + vis - (w + 7) / 8;
-        vis -= right;
-        clip = true;
-    }
-    if (vis < 0 || rows <= 0) return;   // a left clip can leave zero whole bytes and still draw the carry
-    if (s.mirror) src += rb - 1;
-    u16 at = static_cast<u16>(src);
-    const int mode = static_cast<int>(s.pass);
-    if (mode != 2 || clip) at = pass(c, at, s.mirror, xs, bx, y, vis, rows, left, right, clip, true, 15, im, w, h);
-    if (mode) {
-        if (mode == 2) at = static_cast<u16>(at - skip);
-        const int passes = mode == 2 && !clip ? 1 : 4;
-        for (int p = 0; p < passes; ++p) {
-            at = static_cast<u16>(at + skip);
-            at = pass(c, at, s.mirror, xs, bx, y, vis, rows, left, right, clip, false,
-                      mode == 2 ? u8{15} : static_cast<u8>(1u << p), im, w, h);
-        }
-    }
-}
-
-bool cel_for(const RenderAssets& a, u16 frame, Cel& out) {
-    if (!a.sprites || frame >= a.sprites->frame_count()) return false;
-    out.source = a.sprites;
-    out.frame = frame;
-    out.w = a.sprites->width(frame);
-    out.h = a.sprites->height(frame);
-    out.row = a.sprites->row_bytes(frame);
-    return true;
-}
 
 // ---- backdrop, tiles, foreground --------------------------------------------------------------
 
 u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, BackdropPolicy mode) {
+    constexpr int kWidth = kScreenWidth, kHeight = kScreenHeight;   // the BACKn picture
     const assets::IndexedImage& b = level.backdrop;
-    if (y < 0 || y >= 200 || b.width != 320 || b.height < 200) return 0;
-    int sx = x - (w - 320) / 2;
+    if (y < 0 || y >= kHeight || b.width != kWidth || b.height < kHeight) return 0;
+    int sx = x - (w - kWidth) / 2;
     const int id = level.info.id;
-    if (id >= 0 && id < 16 && kSeamlessBackdrop[id]) {
-        sx %= 320;
-        if (sx < 0) sx += 320;
+    if (id >= 0 && id < assets::kLevelCount && kSeamlessBackdrop[id]) {
+        sx %= kWidth;
+        if (sx < 0) sx += kWidth;
     } else if (mode == BackdropPolicy::Stretch) {
-        sx = static_cast<int>(static_cast<i64>(x) * 320 / w);
+        sx = static_cast<int>(static_cast<i64>(x) * kWidth / w);
     } else if (mode == BackdropPolicy::Mirror) {
-        sx %= 640;
-        if (sx < 0) sx += 640;
-        if (sx >= 320) sx = 639 - sx;
+        sx %= 2 * kWidth;
+        if (sx < 0) sx += 2 * kWidth;
+        if (sx >= kWidth) sx = 2 * kWidth - 1 - sx;
     }
-    if (sx < 0 || sx >= 320) return 0;
+    if (sx < 0 || sx >= kWidth) return 0;
     return b.at(sx, y);
 }
 
 const assets::Tile16* front_graphic(const RenderAssets& a, u8 tile) {
-    // DrawForegroundTile: the graphic offset is TileForegroundGraphic << 7 in a 16-bit register.
+    // DrawForegroundTile addresses the graphic at TileForegroundGraphic << 7 in 16 bits: only the
+    // low nine bits of the number count.
     const unsigned g = static_cast<unsigned>(a.level->file.tile_props.foreground_graphic[tile]) & 0x1FFu;
     const auto& tiles = a.game->front_tiles.tiles;
     return g < tiles.size() ? &tiles[g] : nullptr;
@@ -228,13 +81,13 @@ struct ExcludeRect {
     bool active;
     int x0, y0, x1, y1;
 };
-void front_tile(const assets::Tile16* g, int ox, int oy, int w, int h, Canvas& im, const ExcludeRect& exclude, int cx, int cy) {
+void front_tile(const assets::Tile16* g, int ox, int oy, int w, int h, Canvas& im, const ExcludeRect& exclude, int raster_x, int raster_y) {
     if (!g) return;
     for (int y = 0; y < 16; ++y) {
         for (int x = 0; x < 16; ++x) {
             const int px = ox + x, py = oy + y;
             if (px < 0 || px >= w || py < 0 || py >= h) continue;
-            if (exclude.active && px + cx >= exclude.x0 && px + cx < exclude.x1 && py + cy >= exclude.y0 && py + cy < exclude.y1) continue;
+            if (exclude.active && px + raster_x >= exclude.x0 && px + raster_x < exclude.x1 && py + raster_y >= exclude.y0 && py + raster_y < exclude.y1) continue;
             const u8 c = g->pixels[static_cast<std::size_t>(y * 16 + x)];
             if (c) im.at(px, py) = c;
         }
@@ -261,38 +114,6 @@ void front_tile_linear(const assets::Tile16* g, int ox, int oy, int h, Canvas& i
 }
 
 // ---- HUD art ----------------------------------------------------------------------------------
-
-// Pixel (x, y) of an opaque HUD art draw, relative to its origin (enh_render.c hud_pixel).
-u8 hud_pixel(const RenderAssets& a, HudArt art, u8 index, int x, int y) {
-    if (art == HudArt::Clear || x < 0 || y < 0) return 0;
-    unsigned at = 0, stride = 0, rows = 0;
-    bool sprite = false;
-    std::size_t frame = 0;
-    switch (art) {
-    case HudArt::Background: at = kHudStripAt; stride = 40; rows = 23; break;
-    case HudArt::BonusBox: at = kHudBonusAt; stride = 40; rows = 23; break;
-    case HudArt::Glyph: at = kHudGlyphAt + index * 96u; stride = 2; rows = 12; break;
-    case HudArt::Digit: at = kHudDigitAt + index * 88u; stride = 2; rows = 11; break;
-    case HudArt::SpriteGlyph:
-        // BlitHudSpriteGlyph: frame F1h + (i8)index, its colour planes from byte 16h on.
-        frame = static_cast<u16>(0xF1 + static_cast<i8>(index));
-        if (!a.sprites || frame >= a.sprites->frame_count()) return 0;
-        sprite = true;
-        at = 22;
-        stride = 2;
-        rows = 11;
-        break;
-    case HudArt::Clear: return 0;
-    }
-    const std::vector<u8>& raw = a.game->font.raw;
-    u8 c = 0;
-    for (unsigned p = 0; p < 4; ++p) {
-        const u16 off = static_cast<u16>(at + p * stride * rows + static_cast<unsigned>(y) * stride + static_cast<unsigned>(x) / 8);
-        const u8 b = sprite ? a.sprites->byte(frame, off) : (off < raw.size() ? raw[off] : u8{0});
-        c = static_cast<u8>(c | (((b >> (7 - x % 8)) & 1) << p));
-    }
-    return c;
-}
 
 // Where a field's 320 columns go in a `w`-wide output (enh_render.c hud / hud_field_offset).
 int hud_offset(HudLayout layout, HudField field, int w) {
@@ -369,7 +190,7 @@ void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, int oy, C
 // The world-to-screen transform of one picture.
 struct View {
     double cam_x = 0, cam_y = 0;   // the camera anchors are placed against
-    int cx = 0, cy = 0;            // the tile raster's camera (gameplay_raster): world pixel at the play field's top-left
+    int raster_x = 0, raster_y = 0;  // the tile raster's camera (gameplay_raster): world pixel at the play field's top-left
     int w = 0, ph = 0;             // output width, play field rows
     bool interpolating = false;    // GameplayRenderOptions::interpolating
 };
@@ -377,8 +198,8 @@ struct View {
 View make_view(const GameplayScene& g, const GameplayRenderOptions& o, int w, int ph) {
     View v;
     const RasterOrigin r = gameplay_raster(g, o);
-    v.cx = r.x;
-    v.cy = r.y;
+    v.raster_x = r.x;
+    v.raster_y = r.y;
     v.cam_x = o.camera_set ? o.camera_x : r.x;
     v.cam_y = o.camera_set ? o.camera_y : r.y;
     v.w = w;
@@ -389,8 +210,8 @@ View make_view(const GameplayScene& g, const GameplayRenderOptions& o, int w, in
 
 // The points plotted before sprite `before` (== the regular sprite count: after the foreground).
 // Particles and flies are world points: their window coordinates move by the original
-// image's place (dx, dy).
-void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, const View& v, Canvas& im) {
+// image's place (image_x, image_y).
+void draw_dots(const GameplayScene& g, std::size_t before, int image_x, int image_y, const View& v, Canvas& im) {
     const int w = v.w, h = v.ph;
     for (const SceneDot& d : g.dots) {
         if (d.before_sprite != before) continue;
@@ -402,15 +223,16 @@ void draw_dots(const GameplayScene& g, std::size_t before, int dx, int dy, const
         for (int k = 0; k < repeat; ++k) {
             const int sx = d.x + k * kViewWidth;
             if (k > 0 && sx >= g.view_width) break;
-            const int x = sx + dx, y = d.y + dy;
+            const int x = sx + image_x, y = d.y + image_y;
             if (x >= 0 && x < w && y >= 0 && y < h) im.at(x, y) = static_cast<u8>(im.at(x, y) | d.or_colour);
         }
     }
 }
 
-// Tiles and backdrop of the play field for raster camera (cx, cy) (enh_render's raster). The
-// shake moves the world and the screen-fixed backdrop down by shake_rows, with the top rows black.
-void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, int w, int ph, BackdropPolicy policy, Canvas& im) {
+// Tiles and backdrop of the play field for the raster camera (raster_x, raster_y) (enh_render's
+// raster). The shake moves the world and the screen-fixed backdrop down by shake_rows, with the
+// top rows black.
+void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int raster_y, int w, int ph, BackdropPolicy policy, Canvas& im) {
     const int shake = g.shake_rows;
     const assets::LevelAssets& level = *a.level;
     const assets::LevelTiles& tiles = level.tiles;
@@ -422,8 +244,8 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
     for (int y = 0; y < ph; ++y) {
         for (int x = 0; x < w; ++x) {
             u8 c = backdrop(level, x, y - shake, w, policy);
-            const int wx = cx + x, wy = cy + y - shake;
-            const int col = divfloor(wx, 16), row = divfloor(wy, 16);
+            const int wx = raster_x + x, wy = raster_y + y - shake;
+            const int col = floor_div(wx, 16), row = floor_div(wy, 16);
             const int pc = col - cam_col, pr = row - cam_row;
             const bool painted = pc >= 0 && pc < kPaintColumns && pr >= 0 && pr < kPaintRows &&
                                  g.paints[static_cast<std::size_t>(pr * kPaintColumns + pc)].valid;
@@ -443,9 +265,9 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int cx, int cy, i
                         // presentation camera differs from the simulation camera. The patch was
                         // sampled for the ring's tile camera (CameraCol * 16), which the modern
                         // camera's fine X leaves behind.
-                        const int bx = p.backdrop_x + wx - col * 16 + cam_col * 16 - cx;
-                        const int by = p.backdrop_y + wy - row * 16 + g.camera_y - cy;
-                        c = backdrop(level, bx, by, w, policy);
+                        const int patch_x = p.backdrop_x + wx - col * 16 + cam_col * 16 - raster_x;
+                        const int patch_y = p.backdrop_y + wy - row * 16 + g.camera_y - raster_y;
+                        c = backdrop(level, patch_x, patch_y, w, policy);
                     }
                 }
                 const u8 pixel = tiles.graphic[t].pixels[static_cast<std::size_t>((wy - row * 16) * 16 + wx - col * 16)];
@@ -479,14 +301,14 @@ SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& 
     }
     const int hot_x = s.screen_x - (s.world_x - g.camera_x);
     const int hot_y = s.screen_y - (s.world_y - g.camera_y);
-    double ax = s.world_x, ay = s.world_y;
+    double anchor_wx = s.world_x, anchor_wy = s.world_y;
     if (const SpritePosition* q = position_of(positions, s.id)) {
-        ax = q->x;
-        ay = q->y;
+        anchor_wx = q->x;
+        anchor_wy = q->y;
         p.moved = true;
     }
-    p.anchor_x = present_round(ax - v.cam_x);
-    p.anchor_y = present_round(ay - v.cam_y);
+    p.anchor_x = present_round(anchor_wx - v.cam_x);
+    p.anchor_y = present_round(anchor_wy - v.cam_y);
     p.x = p.anchor_x + hot_x;
     p.y = p.anchor_y + hot_y;
     return p;
@@ -495,8 +317,8 @@ SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& 
 // Sprites with their dots, foreground, trailing dots: enh_render's passes after the raster.
 // A sprite with a presentation position moves by its anchor's displacement.
 void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, std::span<const SpritePosition> positions, Canvas& im) {
-    const int w = v.w, ph = v.ph, cx = v.cx, cy = v.cy;
-    const int dx = g.camera_x - cx, dy = g.camera_y - cy;
+    const int w = v.w, ph = v.ph, raster_x = v.raster_x, raster_y = v.raster_y;
+    const int image_x = g.camera_x - raster_x, image_y = g.camera_y - raster_y;
     std::size_t regular = g.sprites.size();
     while (regular && g.sprites[regular - 1].margin_only) --regular;
     // Appended margin sources are a rear pass; the original order and dot indices stay intact.
@@ -504,7 +326,7 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
     for (int rear = 0; rear < 2; ++rear) {
         const std::size_t begin = rear ? 0 : regular, end = rear ? regular : g.sprites.size();
         for (std::size_t i = begin; i < end; ++i) {
-            if (rear) draw_dots(g, i, dx, dy, v, im);
+            if (rear) draw_dots(g, i, image_x, image_y, v, im);
             const SceneSprite& s = g.sprites[i];
             Cel cel{};
             if (!cel_for(a, s.frame, cel)) continue;
@@ -517,8 +339,8 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
             }
             // Keep the simulation window's pixels (including a byte-shift carry at its edges):
             // only pixels beyond it belong to this rear pass.
-            const int x0 = std::max(dx, 0), x1 = std::min(dx + int{g.view_width}, w);
-            const int y0 = std::max(dy, 0), y1 = std::min(dy + int{g.view_height}, ph);
+            const int x0 = std::max(image_x, 0), x1 = std::min(image_x + int{g.view_width}, w);
+            const int y0 = std::max(image_y, 0), y1 = std::min(image_y + int{g.view_height}, ph);
             const bool window = x0 < x1 && y0 < y1;
             if (window) {
                 saved.resize(static_cast<std::size_t>((x1 - x0) * (y1 - y0)));
@@ -557,15 +379,15 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
             if (s.screen_space) continue;
             // The world anchor of the presented place (the record position when not moved).
             const SpritePlacement p = place(g, s, v, positions);
-            const int ix = p.anchor_x + cx, iy = p.anchor_y + cy;
+            const int ix = p.anchor_x + raster_x, iy = p.anchor_y + raster_y;
             const ExcludeRect& keep = regenerate_all && !s.margin_only ? none : window;
-            const int col = divfloor(ix, 16), row = divfloor(iy, 16);
+            const int col = floor_div(ix, 16), row = floor_div(iy, 16);
             for (int r = row - 3; r <= row - ((iy % 16) == 0 ? 1 : 0); ++r) {
                 for (int c = col - 2; c <= col + 1; ++c) {
                     if (r < 0 || r >= g.map->rows || c < 0 || c >= last_column) continue;
                     const u8 t = g.map->at(c, r);
                     if (a.level->file.tile_props.flags[t] & assets::kTileFlagForeground)
-                        front_tile(front_graphic(a, t), c * 16 - cx, r * 16 - cy, w, ph, im, keep, cx, cy);
+                        front_tile(front_graphic(a, t), c * 16 - raster_x, r * 16 - raster_y, w, ph, im, keep, raster_x, raster_y);
                 }
             }
         }
@@ -573,32 +395,32 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
     if (a.game && !regenerate_all) {
         const ExcludeRect none{false, 0, 0, 0, 0};
         // The original image itself (320 columns at the simulation camera): its linear layout.
-        const bool original = w == kScreenWidth && cx == g.camera_x && cy == g.camera_y && (g.camera_x & 15) == 0;
+        const bool original = w == kScreenWidth && raster_x == g.camera_x && raster_y == g.camera_y && (g.camera_x & 15) == 0;
         for (const ForegroundTile& f : g.foreground) {
-            if (original) front_tile_linear(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, ph, im);
-            else front_tile(front_graphic(a, f.tile), f.column * 16 - cx, f.row * 16 - cy, w, ph, im, none, cx, cy);
+            if (original) front_tile_linear(front_graphic(a, f.tile), f.column * 16 - raster_x, f.row * 16 - raster_y, ph, im);
+            else front_tile(front_graphic(a, f.tile), f.column * 16 - raster_x, f.row * 16 - raster_y, w, ph, im, none, raster_x, raster_y);
         }
     }
-    draw_dots(g, regular, dx, dy, v, im);
+    draw_dots(g, regular, image_x, image_y, v, im);
 }
 
 // ---- destructive transitions --------------------------------------------------------------------
 
-// Where the original image's cleared runs go in the output. The original image sits at (dx, dy)
-// in the play field; a run that reaches an edge of the original 320 columns extends to the edge
+// Where the original image's cleared runs go in the output. The original image sits at
+// (image_x, image_y) in the play field; a run that reaches an edge of the original 320 columns extends to the edge
 // of the output (presenter.c "an interval reaching an original edge extends to the view edge").
 // HUD rows are only written when the strip is in its original place (320 columns); otherwise
 // the HUD is cut by the iris circle instead.
 struct SpanTarget {
     Canvas& im;
-    int dx, dy;
+    int image_x, image_y;
     bool world_hud_rows;   // HudLayout::None: rows 176..199 are play field
     void clear(int row, int x0, int x1) const {
         const bool world = row < kHudTop || world_hud_rows;
         if (!world && im.width != kScreenWidth) return;
-        const int y = world ? row + dy : row;
-        const int left = x0 == 0 ? 0 : x0 + (world ? dx : 0);
-        const int right = x1 == kScreenWidth ? im.width : x1 + (world ? dx : 0);
+        const int y = world ? row + image_y : row;
+        const int left = x0 == 0 ? 0 : x0 + (world ? image_x : 0);
+        const int right = x1 == kScreenWidth ? im.width : x1 + (world ? image_x : 0);
         im.fill_rows(y, y + 1, left, right);
     }
 };
@@ -614,10 +436,10 @@ void clear_linear(const SpanTarget& out, unsigned at, unsigned end) {
     }
 }
 
-// BlackoutSpan (MODULE2 cs:32DE; c/render.c): the head/run/tail byte arithmetic, including the
-// unaligned head's over-clear and the run decrement on the aligned head path.
+// BlackoutSpan (c/render.c): the head/run/tail byte arithmetic, including the unaligned head's
+// over-clear and the run decrement on the aligned head path.
 void blackout_span(const SpanTarget& out, u16 x, u16 width, u16 y) {
-    if (x >= 0x140 || width > 0x140 || y >= 0xC8) return;
+    if (x >= kScreenWidth || width > kScreenWidth || y >= kScreenHeight) return;
     unsigned at = y * 320u + (x / 8u) * 8u;
     unsigned w = width;
     if ((x & 7) || w >= 8) {
@@ -633,39 +455,41 @@ void blackout_span(const SpanTarget& out, u16 x, u16 width, u16 y) {
     if (w & 7) clear_linear(out, at, at + (w & 7));
 }
 
-// One frame of RunIrisClose's blackout (MODULE2 cs:31F4; c/render.c): the 65-point quarter
-// circle walk, then the scan from the bottom row with its four mirrored spans per row.
+// One frame of RunIrisClose's blackout (c/render.c): the 65-point quarter circle walk, then the
+// scan from the bottom row with its four mirrored spans per row.
 void iris_pass(const SpanTarget& out, const Transition& t, const IrisPass& p) {
-    const u8 r = static_cast<u8>(p.radius);
-    const u16 cx = static_cast<u16>(t.centre_x), cy = static_cast<u16>(t.centre_y), bottom = t.iris_bottom_row;
-    u16 xs[65] = {}, ys[65] = {};
+    const u8 radius = static_cast<u8>(p.radius);
+    const u16 centre_x = static_cast<u16>(t.centre_x), centre_y = static_cast<u16>(t.centre_y), bottom = t.iris_bottom_row;
+    // The walk keeps a point only when its row is above the last kept one and the bottom row.
+    constexpr u16 kBelowEveryRow = 2000;
+    u16 walk_x[65] = {}, walk_y[65] = {};
     int count = 0;
-    u16 prev = 0x7D0;
+    u16 last_y = kBelowEveryRow;
     for (int a = 0; a <= 64; ++a) {
-        // mul byte ptr IrisRadius (unsigned 8x8), sar ax, 6, add the centre (16-bit words).
-        const u16 yy = static_cast<u16>((static_cast<i16>(kIrisCosine[a] * r) >> 6) + cy);
-        if (static_cast<i16>(yy) < static_cast<i16>(prev) && static_cast<i16>(yy) < static_cast<i16>(bottom)) {
-            prev = yy;
-            ys[count] = yy;
-            xs[count] = static_cast<u16>((static_cast<i16>(kIrisSine[a] * r) >> 6) + cx);
+        // An unsigned 8x8 product, shifted arithmetically by 6, plus the centre in 16 bits.
+        const u16 y = static_cast<u16>((static_cast<i16>(kIrisCosine[a] * radius) >> 6) + centre_y);
+        if (static_cast<i16>(y) < static_cast<i16>(last_y) && static_cast<i16>(y) < static_cast<i16>(bottom)) {
+            last_y = y;
+            walk_y[count] = y;
+            walk_x[count] = static_cast<u16>((static_cast<i16>(kIrisSine[a] * radius) >> 6) + centre_x);
             ++count;
         }
     }
     int remaining = count, n = 0;
-    u16 span_x = cx, row = bottom;
+    u16 span_x = centre_x, row = bottom;
     for (;;) {
-        const u16 point = n < count ? ys[n] : p.stale_row;
+        const u16 point = n < count ? walk_y[n] : p.stale_row;
         if (point == row) {
             if (--remaining < 0) break;
-            span_x = xs[n++];
+            span_x = walk_x[n++];
         }
-        const u16 w = static_cast<u16>(0x140 - span_x);
-        blackout_span(out, span_x, w, row);
-        const u16 mirror = static_cast<u16>((cy << 1) - row);
-        blackout_span(out, span_x, w, mirror);
-        const u16 w2 = static_cast<u16>((cx << 1) - span_x);
-        blackout_span(out, 0, w2, mirror);
-        blackout_span(out, 0, w2, row);
+        const u16 right_width = static_cast<u16>(kScreenWidth - span_x);
+        blackout_span(out, span_x, right_width, row);
+        const u16 mirror = static_cast<u16>((centre_y << 1) - row);
+        blackout_span(out, span_x, right_width, mirror);
+        const u16 left_width = static_cast<u16>((centre_x << 1) - span_x);
+        blackout_span(out, 0, left_width, mirror);
+        blackout_span(out, 0, left_width, row);
         row = static_cast<u16>(row - 1);
         if (row == 0) break;
     }
@@ -678,11 +502,11 @@ void cut_circle(Canvas& im, double ix, double iy, double radius, int y0, int y1)
             if ((x - ix) * (x - ix) + (y - iy) * (y - iy) > radius * radius) im.at(x, y) = 0;
 }
 
-void draw_iris_sprites(const Transition& t, const RenderAssets& a, int dx, int dy, int ph, Canvas& im) {
+void draw_iris_sprites(const Transition& t, const RenderAssets& a, int image_x, int image_y, int ph, Canvas& im) {
     for (const SceneSprite& s : t.iris_sprites) {
         Cel cel{};
         if (cel_for(a, s.frame, cel))
-            draw_sprite(s, cel, s.screen_x + (s.screen_space ? 0 : dx), s.screen_y + (s.screen_space ? 0 : dy), im.width, ph, im);
+            draw_sprite(s, cel, s.screen_x + (s.screen_space ? 0 : image_x), s.screen_y + (s.screen_space ? 0 : image_y), im.width, ph, im);
     }
 }
 
@@ -690,15 +514,15 @@ void draw_iris_sprites(const Transition& t, const RenderAssets& a, int dx, int d
 // wipes are screen effects, spread over the play field's own rows.
 int original_row(int y, int ph) { return static_cast<int>(static_cast<i64>(y) * kPlayRows / ph); }
 
-// (dx, dy): the original image's place in the output, its own shake included.
-void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayRenderOptions& o, int dx, int dy, int ph, Canvas& im) {
+// (image_x, image_y): the original image's place in the output, its own shake included.
+void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayRenderOptions& o, int image_x, int image_y, int ph, Canvas& im) {
     const Transition& t = scene.transition;
     const int w = im.width;
     if (o.transition == TransitionDraw::Off) return;
     if (o.transition == TransitionDraw::Circle) {
         if (t.kind != TransitionKind::Iris) return;
-        cut_circle(im, dx + t.centre_x, dy + t.centre_y, o.transition_value, 0, im.height);
-        draw_iris_sprites(t, a, dx, dy, ph, im);
+        cut_circle(im, image_x + t.centre_x, image_y + t.centre_y, o.transition_value, 0, im.height);
+        draw_iris_sprites(t, a, image_x, image_y, ph, im);
         return;
     }
     if (o.transition == TransitionDraw::Curtain) {
@@ -715,36 +539,36 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
     }
     switch (t.kind) {
     case TransitionKind::Iris: {
-        const double ix = dx + t.centre_x, iy = dy + t.centre_y;
-        const SpanTarget target{im, dx, dy, o.hud == HudLayout::None};
+        const double ix = image_x + t.centre_x, iy = image_y + t.centre_y;
+        const SpanTarget target{im, image_x, image_y, o.hud == HudLayout::None};
         for (const IrisPass& p : t.iris_passes) iris_pass(target, t, p);
-        if (w != kScreenWidth || dx != 0 || dy != 0) {
+        if (w != kScreenWidth || image_x != 0 || image_y != 0) {
             // Beyond the original image the spans say nothing until they reach an edge: the
             // columns beside it and the play-field rows above and below it follow the published
             // circle (as the smoothed steps do), and so does a moved HUD, which cannot take the
             // original's spans.
-            const int top = dy, bottom = dy + (o.hud == HudLayout::None ? kScreenHeight : kPlayRows);
+            const int top = image_y, bottom = image_y + (o.hud == HudLayout::None ? kScreenHeight : kPlayRows);
             const double r2 = static_cast<double>(t.radius) * t.radius;
             for (int y = 0; y < ph; ++y)
                 for (int x = 0; x < w; ++x)
-                    if ((x < dx || x >= dx + kScreenWidth || y < top || y >= bottom) && (x - ix) * (x - ix) + (y - iy) * (y - iy) > r2) im.at(x, y) = 0;
+                    if ((x < image_x || x >= image_x + kScreenWidth || y < top || y >= bottom) && (x - ix) * (x - ix) + (y - iy) * (y - iy) > r2) im.at(x, y) = 0;
             if (o.hud != HudLayout::None && w != kScreenWidth) cut_circle(im, ix, iy, t.radius, kHudTop, kScreenHeight);
         }
-        draw_iris_sprites(t, a, dx, dy, ph, im);
+        draw_iris_sprites(t, a, image_x, image_y, ph, im);
         break;
     }
     case TransitionKind::StaggeredBlocks: {
-        // ClearStaggeredBlocks (MODULE2 cs:30C6): band k = rows 10k..10k+9 and 166-10k..175-10k,
+        // ClearStaggeredBlocks: band k = rows 10k..10k+9 and 166-10k..175-10k,
         // whole rows of the output where the original image lies.
         const int steps = std::min<int>(t.step, 9);
         for (int k = 0; k < steps; ++k) {
-            im.fill_rows(std::max(10 * k + dy, 0), std::min(10 * k + 10 + dy, kPlayRows), 0, w);
-            im.fill_rows(std::max(166 - 10 * k + dy, 0), std::min(176 - 10 * k + dy, kPlayRows), 0, w);
+            im.fill_rows(std::max(10 * k + image_y, 0), std::min(10 * k + 10 + image_y, kPlayRows), 0, w);
+            im.fill_rows(std::max(166 - 10 * k + image_y, 0), std::min(176 - 10 * k + image_y, kPlayRows), 0, w);
         }
         break;
     }
     case TransitionKind::ColumnReveal: {
-        // RevealLevelColumns (MODULE2 cs:309B): step k copied columns 10-k and 10+k; column 0
+        // RevealLevelColumns: step k copied columns 10-k and 10+k; column 0
         // is never copied. Wider outputs map x to the original column floor(x * 20 / width);
         // the whole play field's rows.
         const int steps = std::min<int>(t.step, 10);
@@ -796,16 +620,16 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     const int ph = options.hud == HudLayout::None ? kScreenHeight : kPlayRows;
     // The presentation camera, its raster, and the original image's place in the output.
     const View v = make_view(g, options, w, ph);
-    const int dx = g.camera_x - v.cx;
-    const int dy = g.camera_y - v.cy;
+    const int image_x = g.camera_x - v.raster_x;
+    const int image_y = g.camera_y - v.raster_y;
     if (g.world_valid()) {
-        draw_tiles(g, assets, v.cx, v.cy, w, ph, options.backdrop, im);
+        draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, options.backdrop, im);
     } else {
-        draw_panel(g, assets, dx, dy, im);
+        draw_panel(g, assets, image_x, image_y, im);
     }
     draw_objects(g, assets, v, options.positions, im);
     if (options.hud != HudLayout::None) draw_hud(g.hud, assets, kHudTop, options.hud, im);
-    apply_transition(scene, assets, options, dx, dy, ph, im);
+    apply_transition(scene, assets, options, image_x, image_y, ph, im);
 }
 
 void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out) {

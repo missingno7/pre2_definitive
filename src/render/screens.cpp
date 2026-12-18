@@ -8,14 +8,13 @@
 //   GameOver      the strip of FineScroll (200 black rows above the GAMEOVER picture), the
 //                 sprite pass (rows 0..175), the page's HUD (rows 176..199);
 //   IntroPicture  the 640x415 picture on a 640x480 cleared screen.
-// The sprite blitter and the HUD art lookup are copies of render/faithful.cpp's (anonymous
-// there; same algorithm, constants and quirks: the original's byte-mask blitter of
-// DrawSpriteObjects and the HUD art offsets of c/level.c). A shared render/blit.hpp would remove
-// the copy (reported).
+// The sprite blitter and the HUD art are the gameplay renderer's (render/blit.hpp).
 #include "render/screens.hpp"
 
 #include <algorithm>
 #include <vector>
+
+#include "render/blit.hpp"
 
 namespace pre2::render {
 
@@ -24,143 +23,6 @@ namespace {
 constexpr int kWidth = kScreenWidth;      // 320
 constexpr int kHeight = kScreenHeight;    // 200
 constexpr int kPlayRows = kViewHeight;    // 176: the sprite window
-
-// ALLFONTS.SQZ offsets of the HUD art (c/level.c HUD_STRIP_SRC, HUD_BONUS_SRC, HUD_GLYPH_BASE,
-// HUD_DIGIT_BASE).
-constexpr unsigned kHudStripAt = 0x7B0, kHudBonusAt = 0x7D1, kHudGlyphAt = 0x1610, kHudDigitAt = 0x1C70;
-
-struct Canvas {
-    u8* px;
-    int width;
-    int height;
-    u8& at(int x, int y) { return px[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)]; }
-};
-
-int divfloor(int x, int d) { return x >= 0 ? x / d : -((-x + d - 1) / d); }
-u8 reverse8(u8 b) {
-    b = static_cast<u8>((b >> 4) | (b << 4));
-    b = static_cast<u8>(((b & 0xCC) >> 2) | ((b & 0x33) << 2));
-    return static_cast<u8>(((b & 0xAA) >> 1) | ((b & 0x55) << 1));
-}
-u8 rotate8(u8 b, unsigned n) { return static_cast<u8>((b >> n) | (b << ((8 - n) & 7))); }
-
-// ---- sprites (copy of render/faithful.cpp: enh_render.c bits / pass / sprite) -----------------------
-
-struct Cel {
-    const SpriteSource* source;
-    std::size_t frame;
-    int w, h, row;
-    u8 byte(u16 off) const { return source->byte(frame, off); }
-};
-
-void bits(Canvas& im, int w, int h, int bx, int y, u8 mask, u8 colour, bool clear) {
-    if (y < 0 || y >= h) return;
-    for (int i = 0; i < 8; ++i) {
-        if (!(mask & (0x80 >> i)) || bx + i < 0 || bx + i >= w) continue;
-        u8& p = im.at(bx + i, y);
-        p = clear ? static_cast<u8>(p & ~colour) : static_cast<u8>(p | colour);
-    }
-}
-
-u16 advance(u16 src, bool mirror, int n) { return static_cast<u16>(src + (mirror ? -n : n)); }
-
-u16 pass(const Cel& c, u16 src, bool mirror, int xs, int bx, int top, int vis, int rows, int left, int right,
-         bool clip, bool clear, u8 colour, Canvas& im, int w, int h) {
-    const u8 ch = static_cast<u8>(0xFFu << xs), low = static_cast<u8>(~ch);
-    for (int y = 0; y < rows; ++y) {
-        int d = bx, n = vis;
-        u8 carry = 0, b = 0;
-        if (!clip && !xs) {
-            for (int x = 0; x < vis; ++x) {
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                bits(im, w, h, d, top + y, mirror ? reverse8(b) : b, colour, clear);
-                d += 8;
-            }
-        } else {
-            if (clip && left) {
-                src = advance(src, mirror, left - 1);
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                if (mirror) b = reverse8(b);
-                carry = static_cast<u8>(b & low);
-            } else {
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                if (mirror) b = reverse8(b);
-                bits(im, w, h, d, top + y, rotate8(static_cast<u8>(b & ch), static_cast<unsigned>(xs)), colour, clear);
-                d += 8;
-                carry = static_cast<u8>(b & low);
-                --n;
-            }
-            while (n-- > 0) {
-                b = c.byte(src);
-                src = advance(src, mirror, 1);
-                if (mirror) b = reverse8(b);
-                bits(im, w, h, d, top + y, rotate8(static_cast<u8>((b & ch) | carry), static_cast<unsigned>(xs)), colour, clear);
-                d += 8;
-                carry = static_cast<u8>(b & low);
-            }
-            bits(im, w, h, d, top + y, clip && !left ? u8{0} : rotate8(carry, static_cast<unsigned>(xs)), colour, clear);
-        }
-        if (mirror) src = static_cast<u16>(src + (clip ? c.row + c.row - right : 2 * vis));
-        else if (clip) src = static_cast<u16>(src + right);
-    }
-    return src;
-}
-
-void draw_sprite(const SceneSprite& s, const Cel& c, int x, int y, int w, int h, Canvas& im) {
-    if (!c.row || !c.h || x >= w || x + c.w < 0 || y >= h || y + c.h <= 0) return;
-    int rows = c.h, skip = 0, src = 0, vis = c.row, left = 0, right = 0;
-    const int rb = c.row;
-    bool clip = false;
-    if (y < 0) {
-        rows += y;
-        src = -y * rb;
-        skip = src;
-        y = 0;
-    }
-    if (y + rows > h) {
-        skip += (y + rows - h) * rb;
-        rows = h - y;
-    }
-    int bx = divfloor(x, 8) * 8;
-    const int xs = x - bx;
-    if (x < 0) {
-        left = -divfloor(x, 8);
-        vis -= left;
-        clip = true;
-        bx = 0;
-    } else if (bx / 8 + vis >= (w + 7) / 8) {
-        right = bx / 8 + vis - (w + 7) / 8;
-        vis -= right;
-        clip = true;
-    }
-    if (vis < 0 || rows <= 0) return;
-    if (s.mirror) src += rb - 1;
-    u16 at = static_cast<u16>(src);
-    const int mode = static_cast<int>(s.pass);
-    if (mode != 2 || clip) at = pass(c, at, s.mirror, xs, bx, y, vis, rows, left, right, clip, true, 15, im, w, h);
-    if (mode) {
-        if (mode == 2) at = static_cast<u16>(at - skip);
-        const int passes = mode == 2 && !clip ? 1 : 4;
-        for (int p = 0; p < passes; ++p) {
-            at = static_cast<u16>(at + skip);
-            at = pass(c, at, s.mirror, xs, bx, y, vis, rows, left, right, clip, false,
-                      mode == 2 ? u8{15} : static_cast<u8>(1u << p), im, w, h);
-        }
-    }
-}
-
-bool cel_for(const RenderAssets& a, u16 frame, Cel& out) {
-    if (!a.sprites || frame >= a.sprites->frame_count()) return false;
-    out.source = a.sprites;
-    out.frame = frame;
-    out.w = a.sprites->width(frame);
-    out.h = a.sprites->height(frame);
-    out.row = a.sprites->row_bytes(frame);
-    return true;
-}
 
 // The sprite pass of the shown image record, in list order, inside the 320x176 window.
 void draw_sprite_pass(const Scene& scene, const RenderAssets& a, Canvas& im) {
@@ -172,37 +34,7 @@ void draw_sprite_pass(const Scene& scene, const RenderAssets& a, Canvas& im) {
     }
 }
 
-// ---- HUD art (copy of render/faithful.cpp hud_pixel / draw_hud) ----------------------------------
-
-u8 hud_pixel(const RenderAssets& a, HudArt art, u8 index, int x, int y) {
-    if (art == HudArt::Clear || x < 0 || y < 0) return 0;
-    unsigned at = 0, stride = 0, rows = 0;
-    bool sprite = false;
-    std::size_t frame = 0;
-    switch (art) {
-    case HudArt::Background: at = kHudStripAt; stride = 40; rows = 23; break;
-    case HudArt::BonusBox: at = kHudBonusAt; stride = 40; rows = 23; break;
-    case HudArt::Glyph: at = kHudGlyphAt + index * 96u; stride = 2; rows = 12; break;
-    case HudArt::Digit: at = kHudDigitAt + index * 88u; stride = 2; rows = 11; break;
-    case HudArt::SpriteGlyph:
-        frame = static_cast<u16>(0xF1 + static_cast<i8>(index));
-        if (!a.sprites || frame >= a.sprites->frame_count()) return 0;
-        sprite = true;
-        at = 22;
-        stride = 2;
-        rows = 11;
-        break;
-    case HudArt::Clear: return 0;
-    }
-    const std::vector<u8>& raw = a.game->font.raw;
-    u8 c = 0;
-    for (unsigned p = 0; p < 4; ++p) {
-        const u16 off = static_cast<u16>(at + p * stride * rows + static_cast<unsigned>(y) * stride + static_cast<unsigned>(x) / 8);
-        const u8 b = sprite ? a.sprites->byte(frame, off) : (off < raw.size() ? raw[off] : u8{0});
-        c = static_cast<u8>(c | (((b >> (7 - x % 8)) & 1) << p));
-    }
-    return c;
-}
+// ---- HUD ------------------------------------------------------------------------------------
 
 void draw_hud(const HudStrip& hud, const RenderAssets& a, Canvas& im) {
     for (int y = kHudTop; y < kHudTop + kHudHeight; ++y)
@@ -244,22 +76,29 @@ void copy_picture_rows(const assets::IndexedImage* img, int y0, int y1, Canvas& 
         for (int x = 0; x < w; ++x) im.at(x, y) = img->at(x, y);
 }
 
-// DrawFontChar of one cell: g = c - 30h, 2 less again above 9 (8-bit); 30h bytes per glyph: 4
-// planes x 12 rows. Bytes past the font read 0 (no printed character reaches them).
-void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& raw, u16 segment_word, Canvas& im) {
-    u8 g = static_cast<u8>(cell.ch - 0x30);
-    if (g > 9) g = static_cast<u8>(g - 2);
-    const u16 si = static_cast<u16>(g * 0x30u);
-    for (int row = 0; row < 12; ++row) {
+// DrawFontChar of one cell. The glyph number is the character code minus '0', two less again
+// above '9' (8-bit arithmetic: the font has no glyphs for ':'..'@'); each glyph is 4 planes x 12
+// rows of one byte. Bytes past the font read 0 (no printed character reaches them).
+constexpr int kFontGlyphRows = 12;
+constexpr unsigned kFontGlyphBytes = 4 * kFontGlyphRows;
+// quirk (assets.md 8.1): the font segment's word replaces the two ALLFONTS bytes at 3Dh..3Eh
+// (glyph '1', plane 1, rows 1 and 2), low byte first.
+constexpr u16 kFontSegmentWordAt = 0x3D;
+
+void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 segment_word, Canvas& im) {
+    u8 glyph = static_cast<u8>(cell.ch - '0');
+    if (glyph > 9) glyph = static_cast<u8>(glyph - 2);
+    const u16 glyph_at = static_cast<u16>(glyph * kFontGlyphBytes);
+    for (int row = 0; row < kFontGlyphRows; ++row) {
         const int y = cell.y + row;
         if (y < 0 || y >= im.height) continue;
         u8 planes[4] = {0, 0, 0, 0};
-        if (cell.ch != 0x20) {   // a space clears the cell
+        if (cell.ch != ' ') {   // a space clears the cell
             for (unsigned p = 0; p < 4; ++p) {
-                const u16 off = static_cast<u16>(si + p * 12u + static_cast<unsigned>(row));
-                u8 b = off < raw.size() ? raw[off] : u8{0};
-                if (off == 0x3D) b = lo8(segment_word);   // quirk: assets.md 8.1
-                if (off == 0x3E) b = hi8(segment_word);
+                const u16 at = static_cast<u16>(glyph_at + p * kFontGlyphRows + static_cast<unsigned>(row));
+                u8 b = at < font.size() ? font[at] : u8{0};
+                if (at == kFontSegmentWordAt) b = static_cast<u8>(segment_word & 0xFF);
+                if (at == kFontSegmentWordAt + 1) b = static_cast<u8>(segment_word >> 8);
                 planes[p] = b;
             }
         }
@@ -288,7 +127,7 @@ void draw_game_over_strip(const ScreenScene& sc, const assets::GameAssets& a, Ca
     const assets::IndexedImage& pic = a.game_over.image;
     for (int r = 0; r < kPlayRows; ++r) {
         const int s = sc.fine_scroll + r;
-        if (s < 200 || s - 200 >= pic.height) continue;   // the cleared block at 3F40h
+        if (s < 200 || s - 200 >= pic.height) continue;   // the cleared block above the picture
         for (int x = 0; x < std::min(pic.width, kWidth); ++x) im.at(x, r) = pic.at(x, s - 200);
     }
 }

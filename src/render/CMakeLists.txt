@@ -3,6 +3,7 @@
 add_library(pre2-render STATIC
     frame.cpp
     assets.cpp
+    blit.cpp
     faithful.cpp
     screens.cpp
     regions.cpp

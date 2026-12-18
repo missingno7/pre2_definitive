@@ -7,15 +7,8 @@ namespace pre2::app {
 
 namespace {
 
-// The colours of the other dialogs (app/overlay.cpp), and dim ones for locked cells.
-constexpr u32 kDim = argb(0x000000, 150);
-constexpr u32 kPanel = argb(0x1C2230, 240);
-constexpr u32 kBorder = argb(0x8090B0);
-constexpr u32 kTitle = argb(0xFFE080);
-constexpr u32 kText = argb(0xE8E8E8);
-constexpr u32 kMuted = argb(0x8890A0);
-constexpr u32 kValue = argb(0x90D0FF);
-constexpr u32 kSelected = argb(0x3A4A70);
+// The colours of the other dialogs, and dim ones for locked cells.
+using namespace dialog_colour;
 constexpr u32 kLockedFill = argb(0x242A36);
 constexpr u32 kLockedLine = argb(0x3A4150);
 constexpr u32 kLockedText = argb(0x505868);
@@ -121,7 +114,7 @@ void LevelSelect::draw(UiCanvas& c, bool touch) {
     const int px = panel_.x, py = panel_.y;
     c.fill(panel_, kPanel);
     c.frame(panel_, kBorder);
-    const auto centred = [&](int cx, int y, const std::string& s, u32 color) { c.text(cx - UiCanvas::text_width(s) / 2, y, s, color); };
+    const auto centred = [&](int centre_x, int y, const std::string& s, u32 color) { c.text(centre_x - UiCanvas::text_width(s) / 2, y, s, color); };
     centred(px + pw / 2, py + 7, "CONTINUE", kTitle);
 
     const int gap = 12;

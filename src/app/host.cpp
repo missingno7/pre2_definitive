@@ -15,6 +15,10 @@ namespace pre2::app {
 
 namespace {
 
+// The hidden cheat (passwords.md 6): three rejected codes after which the code screen takes the
+// next code as a code index + 1.
+constexpr u16 kCheatCodes[3] = {0xDEAD, 0xC0DE, 0xF00D};
+
 // Every code the game accepts (index 0..12h: beginner level, expert level + 0Ah), from the
 // game's own ComputePasswordCode with the session's configuration.
 std::array<u16, 19> accepted_codes(const GameConfig& cfg) {
@@ -434,7 +438,7 @@ void Host::record_progress() {
 // Every stage but expert level 10 has a code of its own (index 0..12h). Expert level 10 (index
 // 13h) is started the only way the original allows without playing there: the three codes DEAD,
 // C0DE, F00D, each rejected, make the screen take 00NN as index NN - 1; 0014 is index 13h
-// (loc_9A27's history test).
+// (the code screen's history test, runtime/screens_map.cpp cheat_history_matches).
 
 void Host::start_macro(int level, bool expert) {
     if (macro_ != MacroPhase::Idle || !menu_picture_) return;
@@ -445,7 +449,7 @@ void Host::start_macro(int level, bool expert) {
         macro_sequence_ = {macro_codes_[index], 0, 0, 0};
         macro_sequence_count_ = 1;
     } else {
-        macro_sequence_ = {0xDEAD, 0xC0DE, 0xF00D, static_cast<u16>(index + 1)};
+        macro_sequence_ = {kCheatCodes[0], kCheatCodes[1], kCheatCodes[2], static_cast<u16>(index + 1)};
         macro_sequence_count_ = 4;
         // The three must be rejected: with a configuration that accepts one of them as a level's
         // code there is no way to this level from the code screen.

@@ -6,7 +6,7 @@
 namespace pre2::app {
 
 namespace {
-bool in_circle(float x, float y, float cx, float cy, float r) { return std::hypot(x - cx, y - cy) <= r; }
+bool in_circle(float x, float y, float centre_x, float centre_y, float r) { return std::hypot(x - centre_x, y - centre_y) <= r; }
 }  // namespace
 
 TouchLayout touch_layout(float w, float h) {
@@ -152,14 +152,14 @@ void TouchControls::update_knob() {
         return;
     }
     const Finger& f = fingers_[static_cast<std::size_t>(stick_)];
-    float dx = f.x - base_x_, dy = f.y - base_y_;
-    const float dist = std::hypot(dx, dy), r = layout_.stick_radius;
+    float reach_x = f.x - base_x_, reach_y = f.y - base_y_;
+    const float dist = std::hypot(reach_x, reach_y), r = layout_.stick_radius;
     if (dist > r && dist > 0) {   // the knob stays on the ring
-        dx *= r / dist;
-        dy *= r / dist;
+        reach_x *= r / dist;
+        reach_y *= r / dist;
     }
-    knob_x_ = base_x_ + dx;
-    knob_y_ = base_y_ + dy;
+    knob_x_ = base_x_ + reach_x;
+    knob_y_ = base_y_ + reach_y;
 }
 
 TouchKeys TouchControls::poll() {
@@ -168,13 +168,13 @@ TouchKeys TouchControls::poll() {
     jump_tap_ = bash_tap_ = false;
     if (stick_ >= 0) {
         const float r = layout_.stick_radius;
-        const float dx = knob_x_ - base_x_, dy = knob_y_ - base_y_;
-        if (std::hypot(dx, dy) >= kDeadZone * r) {
+        const float tilt_x = knob_x_ - base_x_, tilt_y = knob_y_ - base_y_;
+        if (std::hypot(tilt_x, tilt_y) >= kDeadZone * r) {
             const float t = kThreshold * r;
-            if (dx <= -t) k.left = true;
-            else if (dx >= t) k.right = true;
-            if (dy >= t) k.down = true;
-            else if (dy <= -t && bash) k.up = true;   // an upward bash; walking up a slope never jumps
+            if (tilt_x <= -t) k.left = true;
+            else if (tilt_x >= t) k.right = true;
+            if (tilt_y >= t) k.down = true;
+            else if (tilt_y <= -t && bash) k.up = true;   // an upward bash; walking up a slope never jumps
         }
     }
     if (jump) {

@@ -14,6 +14,8 @@ namespace pre2::render {
 namespace {
 
 constexpr u32 kBlack = 0xFF000000u;
+// The MODE / ENTER CODE text is drawn in colour bits 2-3 over the background's bits 0-1.
+constexpr u8 kRingTextBits = 0x0C;
 static_assert(kMaxPresentWidth <= kMaxSceneWidth, "margin sources are recorded for presentations up to kMaxSceneWidth");
 
 // presenter.c fraction: the position of t in [a, b], 0 when the interval is empty.
@@ -113,44 +115,45 @@ void black_frame(int w, int h, RgbFrame& out) {
     out.pixel_aspect = pixel_aspect(kScreenWidth, kScreenHeight);
 }
 
-// presenter.c scroll_steps: a map scroll between two endpoint images, sampled bilinearly in RGB,
-// only when the whole overlap of the displayed columns [0, vw) is an exact translation and the
-// palettes agree; new edge pixels come from the newer endpoint. False: keep the endpoint.
-bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int dx, int dy, double t, int vw, int ox, RgbFrame& out) {
+// presenter.c scroll_steps: a map scroll between two endpoint images (`b` is `a` moved by
+// (-shift_x, -shift_y)), sampled bilinearly in RGB, only when the whole overlap of the displayed
+// columns [0, vw) is an exact translation and the palettes agree; new edge pixels come from the
+// newer endpoint. False: keep the endpoint.
+bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int shift_x, int shift_y, double t, int vw, int ox, RgbFrame& out) {
     const int w = std::min(vw, a.width), h = a.height;
-    if (a.width != b.width || a.height != b.height || (!dx && !dy) || std::abs(dx) >= w || std::abs(dy) >= h || a.palette != b.palette ||
+    if (a.width != b.width || a.height != b.height || (!shift_x && !shift_y) || std::abs(shift_x) >= w || std::abs(shift_y) >= h || a.palette != b.palette ||
         a.blank || b.blank)
         return false;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            const int sx = x + dx, sy = y + dy;
+            const int sx = x + shift_x, sy = y + shift_y;
             if (sx >= 0 && sx < w && sy >= 0 && sy < h && a.at(sx, sy) != b.at(x, y)) return false;
         }
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            const double sx = x + dx * t, sy = y + dy * t;
+            const double sx = x + shift_x * t, sy = y + shift_y * t;
             const int ix = static_cast<int>(std::floor(sx)), iy = static_cast<int>(std::floor(sy));
             const double fx = sx - ix, fy = sy - iy;
-            double ch[3] = {0, 0, 0};
+            double sum[3] = {0, 0, 0};
             for (int yy = 0; yy < 2; ++yy)
                 for (int xx = 0; xx < 2; ++xx) {
                     int px = ix + xx, py = iy + yy;
                     const IndexedFrame* f = &a;
                     if (px < 0 || px >= w || py < 0 || py >= h) {
-                        px -= dx;
-                        py -= dy;
+                        px -= shift_x;
+                        py -= shift_y;
                         f = &b;
                     }
                     px = std::clamp(px, 0, w - 1);
                     py = std::clamp(py, 0, h - 1);
                     const assets::Rgb6 c = f->palette[f->at(px, py)];
                     const double k = (xx ? fx : 1 - fx) * (yy ? fy : 1 - fy);
-                    ch[0] += expand6(c.r) * k;
-                    ch[1] += expand6(c.g) * k;
-                    ch[2] += expand6(c.b) * k;
+                    sum[0] += expand6(c.r) * k;
+                    sum[1] += expand6(c.g) * k;
+                    sum[2] += expand6(c.b) * k;
                 }
             out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width) + static_cast<std::size_t>(x + ox)] =
-                kBlack | static_cast<u32>(ch[0] + 0.5) << 16 | static_cast<u32>(ch[1] + 0.5) << 8 | static_cast<u32>(ch[2] + 0.5);
+                kBlack | static_cast<u32>(sum[0] + 0.5) << 16 | static_cast<u32>(sum[1] + 0.5) << 8 | static_cast<u32>(sum[2] + 0.5);
         }
     return true;
 }
@@ -455,8 +458,8 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
             out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];
 
     if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll && wide_ring) {
-        // The window moved along the ring by dx + 320 * dy pixels (dx is a few pixels, so the
-        // split is unique). The world map is one layer and moves as a whole; on the MODE and
+        // The window moved along the ring by shift_x + 320 * shift_y pixels (shift_x is a few
+        // pixels, so the split is unique). The world map is one layer and moves as a whole; on the MODE and
         // ENTER CODE screens only the background moves and the text stays where it is.
         const bool map = f.screen.ring.screen == RingScreen::WorldMap;
         const RingLayers layers = map ? RingLayers::All : RingLayers::Background;
@@ -465,22 +468,22 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
         int d = (ring_origin(next->scene) - ring_origin(f)) % span;
         if (d < -span / 2) d += span;
         if (d >= span / 2) d -= span;
-        const int dy = static_cast<int>(std::lround(d / 320.0)), dx = d - 320 * dy;
+        const int shift_y = static_cast<int>(std::lround(d / 320.0)), shift_x = d - 320 * shift_y;
         if (map) {
-            scroll_steps(frame_, next_frame_, dx, dy, step_t, frame_.width, 0, out);
+            scroll_steps(frame_, next_frame_, shift_x, shift_y, step_t, frame_.width, 0, out);
         } else if (render_ring_wide(f, assets_for(f), s.width, layers, layer_) &&
-                   scroll_steps(layer_, next_frame_, dx, dy, step_t, layer_.width, 0, out)) {
+                   scroll_steps(layer_, next_frame_, shift_x, shift_y, step_t, layer_.width, 0, out)) {
             for (int y = 0; y < frame_.height; ++y)
                 for (int x = 0; x < frame_.width; ++x)
-                    if (const u8 c = frame_.at(x, y); (c & 0x0C) != 0)
+                    if (const u8 c = frame_.at(x, y); (c & kRingTextBits) != 0)
                         out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)] = lut[c];
         }
     } else if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
         render_faithful(next->scene, assets_for(next->scene), next_frame_);
-        const int dx = next->scene.transition.centre_x - f.transition.centre_x;
-        const int dy = next->scene.transition.centre_y - f.transition.centre_y;
+        const int shift_x = next->scene.transition.centre_x - f.transition.centre_x;
+        const int shift_y = next->scene.transition.centre_y - f.transition.centre_y;
         const int vw = f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Ring ? f.screen.ring.visible_width : frame_.width;
-        scroll_steps(frame_, next_frame_, dx, dy, step_t, vw, ox, out);
+        scroll_steps(frame_, next_frame_, shift_x, shift_y, step_t, vw, ox, out);
     }
 }
 

@@ -37,7 +37,7 @@ inline constexpr std::array<const char*, kSongSlots> kSongFiles = {
     nullptr, nullptr, "MONSTER.TRK", "FINAL.TRK",
     "BRAVO.TRK", "KOOL.TRK", "BOULA.TRK"};
 
-// Length in bytes of each sound effect in the converted bank (DS:100Bh of the original).
+// Length in bytes of each sound effect in the converted bank (the original's effect length table).
 inline constexpr std::array<u16, kSfxCount> kSfxLengths = {
     0x188e, 0x1c80, 0x235e, 0x19e6, 0x0ab2, 0x0912, 0x0000, 0x35d2, 0x06c4, 0x1c86, 0x0e2e};
 
