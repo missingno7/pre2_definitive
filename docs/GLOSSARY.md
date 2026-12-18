@@ -62,7 +62,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | . kind 1 passive: spider web (13Dh) | | | |
 | . kinds 2, 3, 4: spider on a thread (13Eh), small spider that grows as it comes down (16Eh..171h), swinging spider (13Eh) | | | |
 | . kinds 5, 6, 7: bee (14Bh); kind 6 also the bat (1C5h, level 8), kind 7 the pterodactyl (192h, level 2) | | | |
-| . kind 8 hopper: frog (159h), green dinosaur (15Dh), sabre-tooth cat (18Ch), brown blob (155h), eyes on a stalk (156h) | | | |
+| . kind 8 hopper: frog (159h), green dinosaur (15Dh), sabre-tooth cat (18Ch), and two small hoppers whose species nobody knows (blues names no species, the owner isn't sure): the hopping blob (155h, a brown blob with eyes) and the hopping eye stalk (156h) | | | |
 | . kind 9 patroller: bear (139h), dragonfly (14Fh), caveman (163h), vulture (17Eh), penguin (1B9h, level 6) | | | |
 | . kind 10 charger, rises out of the ground: bear (17Dh, a mound first), snake (172h), shelled dinosaur (182h) | | | |
 | . kind 11 ambusher: flying squirrel (167h) | | | |
