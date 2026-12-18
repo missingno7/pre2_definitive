@@ -25,7 +25,7 @@ bool eq(const TilePaint& a, const TilePaint& b) {
     return a.valid == b.valid && a.tile == b.tile && a.tile_class == b.tile_class && a.backdrop_x == b.backdrop_x && a.backdrop_y == b.backdrop_y;
 }
 bool eq(const IrisPass& a, const IrisPass& b) { return a.radius == b.radius && a.stale_row == b.stale_row; }
-bool eq(const ScreenTextCell& a, const ScreenTextCell& b) { return a.ch == b.ch && a.x == b.x && a.y == b.y; }
+bool eq(const ScreenTextCell& a, const ScreenTextCell& b) { return a.character == b.character && a.x == b.x && a.y == b.y; }
 
 template <class List>
 bool eq_list(const List& a, const List& b) {

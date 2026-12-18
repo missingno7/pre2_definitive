@@ -207,10 +207,10 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             if (f.frame_restart) {
                 FlowEvent e;
                 e.kind = FlowEventKind::LevelEnd;
-                e.ax = f.restart_ax;
+                e.restart_value = f.restart_value;
                 hooks.fire(e);
                 f.frame = FramePhase::Head;
-                return Pace::Done;   // the level loop restarts with restart_ax
+                return Pace::Done;   // the level loop restarts with restart_value
             }
             if (f.level_state_ran_sequence) {
                 FlowEvent e;

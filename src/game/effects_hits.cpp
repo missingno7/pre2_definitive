@@ -30,7 +30,7 @@ struct HitMetrics {
     u16 hot_x;    // FrameHotX: the sprite's anchor, in pixels from its left edge
 };
 
-// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 1FFFh) for the
+// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 0x1FFF) for the
 // frame words a hitbox test can see.
 HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
     const u16 i = frame_word & kFrameNumberMask;
@@ -39,16 +39,16 @@ HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
         return {m.width, m.height, m.hot_x};
     }
     if (i == 0x1FFF) {
-        // quirk: a freed slot (frame word FFFFh) reads far past the tables (bosses.md 3.3):
+        // quirk: a freed slot (frame word 0xFFFF) reads far past the tables (bosses.md 3.3):
         // width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ.
         const auto& raw = g.game_assets().font.raw;
         if (raw.size() <= tables::kFrameHotXAtIndex1FFFFontSheetOffset)
-            unreachable_quirk("effects: ALLFONTS.SQZ shorter than the frame-1FFFh hot_x read");
+            unreachable_quirk("effects: ALLFONTS.SQZ shorter than the frame-0x1FFF hot_x read");
         return {tables::kFrameWidthAtIndex1FFF, tables::kFrameHeightAtIndex1FFF,
                 raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset]};
     }
     if (i == 0x1651) {
-        // quirk: the player frame of the PlayerAnimPtr 0000h step (STATE_MAP open question 1)
+        // quirk: the player frame of the PlayerAnimPtr 0x0000 step (STATE_MAP open question 1)
         // reads the level template: width and height from secret cell 51's saved tile and
         // counter, hot_x from the low byte of platform 2's Y.
         const assets::LevelBlock& t = g.st.level.block_template;
@@ -97,7 +97,7 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b) {
         if (falling_fast || shallow) {
             s.scratch.landing_flag = 1;
             // LandingDepth is a word in the original; the depth is at most the frame height.
-            if (depth > 0xFF) unreachable_quirk("effects: landing depth above FFh (coordinates near 8000h)");
+            if (depth > 0xFF) unreachable_quirk("effects: landing depth above FFh (coordinates near 0x8000)");
             s.scratch.landing_depth = static_cast<u8>(depth);
         }
     }

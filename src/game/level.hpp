@@ -35,7 +35,7 @@ void load_level(Sim& g, u8 level);
 void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset);
 
 // ResetLevelState: game-state.md 2 in order: reset_life_block, restore_level_block,
-// SubAnimKey 0, PrevCameraCol 55AAh (present state), PopupRingHead = trail 0, reset_render_slots,
+// SubAnimKey 0, PrevCameraCol 0x55AA (present state), PopupRingHead = trail 0, reset_render_slots,
 // SetLevelPalette (present set_level_palette), FlakeTable (512 NextWindRandom draws),
 // reset_flies, the rising blocks back in place, free_chain_dots, free_l5_projectiles,
 // Energy 3, Level9ScriptPtr = kLevel9NotStarted, ScriptPointer = kLevelWindScript[CurrentLevel],
@@ -48,7 +48,7 @@ void reset_render_slots(Sim& g);
 
 // ---- per-frame updates (MainFrameStep order) ---------------------------------------------------
 
-// UpdatePopupRing: the five trail sprites backwards from PopupRingHead: frame & 1FFFh (also on
+// UpdatePopupRing: the five trail sprites backwards from PopupRingHead: frame & 0x1FFF (also on
 // free slots: quirk), +1, Y -1, freed after frame 39h.
 void update_popup_ring(Sim& g);
 
@@ -62,12 +62,12 @@ void update_terrain_entities(Sim& g);
 // redrawn (present redraw_tile_if_visible).
 void update_proximity_triggers(Sim& g);
 
-// UpdateCameraFollow (cs:5643): CameraFixedStep 0, then UpdateCameraScroll (table-driven
-// vertical steps, horizontal follow; scrolls through present scroll_view_*).
+// UpdateCameraFollow: CameraFixedStep 0, then UpdateCameraScroll (table-driven vertical steps,
+// horizontal follow; scrolls through present scroll_view_*).
 void update_camera_follow(Sim& g);
 
-// UpdateCameraFixedStep (cs:5634): UpdateCameraScroll with CameraFixedStep 1 (vertical steps
-// 10h, no forced down-scroll). Called by present enter_level_view until the pan is done.
+// UpdateCameraFixedStep: UpdateCameraScroll with CameraFixedStep 1 (vertical steps 10h, no
+// forced down-scroll). Called by present enter_level_view until the pan is done.
 //
 // With the modern camera (view.hpp ModernCamera; project's own rule) UpdateCameraScroll keeps its
 // head (nothing while ScrollFollowGate is set) and moves the camera towards the controller's
@@ -79,8 +79,8 @@ void update_camera_fixed_step(Sim& g);
 // the end of its pan): the controller seeded on its axes. Nothing with the original camera.
 void seed_modern_camera(Sim& g);
 
-// UpdateCameraShake (cs:4C30): ShakeMagnitude 0 idle, 1 clears ShakeRows, >= 2: on odd
-// SpritePassCounter PlayerY -3 (unless CurrentAnimId 5 or 20h) and magnitude +1; ShakeRows.
+// UpdateCameraShake: ShakeMagnitude 0 idle, 1 clears ShakeRows, >= 2: on odd SpritePassCounter
+// PlayerY -3 (unless CurrentAnimId 5 or 20h) and magnitude +1; ShakeRows.
 void update_camera_shake(Sim& g);
 
 // ApplyCollectionRewards (in player.c): all five BONUS letters drop the fridge above the player
@@ -90,7 +90,7 @@ void apply_collection_rewards(Sim& g);
 
 // UpdateHud head (in level.c): the extra life every 25000 points. Called by present update_hud
 // after its RespawnState gate. Blocks = Score / 25000; for each new block increment_player_lives,
-// then one popup E3h at the player (effects spawn_score_popup). A quotient above FFFFh
+// then one popup E3h at the player (effects spawn_score_popup). A quotient above 0xFFFF
 // (score >= 1638400000) is the original's divide fault: trap.
 void award_extra_lives(Sim& g);
 

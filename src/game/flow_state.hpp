@@ -24,7 +24,7 @@ enum class ProgramPhase : u8 {
     LateYearCredits,  // in ShowLateYearCredits
     Titus,            // in ShowTitusScreen
     PresentTitle,     // in ShowPresentTitle
-    Restart,          // restart_to_level loop head (restart_ax)
+    Restart,          // restart_to_level loop head (restart_value)
     FadeOut,          // LevelRestart AX != 0: in FadeOutPaletteToBlack
     FrontEnd,         // in RunFrontEnd
     LevelCheck,       // after the front end: castle gate, world map, LevelStart
@@ -116,7 +116,7 @@ inline constexpr std::size_t kIrisPointCount = 70;   // IrisPointX / IrisPointY:
 struct PlayFlowState {
     // ---- root ----------------------------------------------------------------------------
     ProgramPhase program = ProgramPhase::Entry;
-    u16 restart_ax = 0;              // LevelRestart's AX (0 = enter CurrentLevel, else front end)
+    u16 restart_value = 0;           // LevelRestart's argument: 0 = enter CurrentLevel, else front end
     // Verification direct start (Game::Options): replaces the start-up screens and one
     // RunFrontEnd by the state a live game start leaves (play_program.cpp).
     bool direct_start = false;
@@ -135,16 +135,16 @@ struct PlayFlowState {
     // ---- ClearStaggeredBlocks / RevealLevelColumns ---------------------------------------
     WipeKind wipe = WipeKind::None;
     WipePhase wipe_phase = WipePhase::Step;
-    // WipeColumnBase (cs:3052) / WipeColumnOffset (cs:3050). ClearStaggeredBlocks keeps the
-    // base relative to DisplayPage here (the page offset is presentation; only the band number
-    // matters); RevealLevelColumns uses the original values (column byte offsets).
+    // WipeColumnBase / WipeColumnOffset. ClearStaggeredBlocks keeps the base relative to
+    // DisplayPage here (the page offset is presentation; only the band number matters);
+    // RevealLevelColumns uses the original values (column byte offsets).
     u16 wipe_column_base = 0;
     u16 wipe_column_offset = 0;
 
     // ---- EnterLevelView --------------------------------------------------------------------
     EnterViewPhase enter_view = EnterViewPhase::Clear;
 
-    // ---- RunIrisClose workspace (ds:2DC0..2DD2, 6A88, 6B14; image values 0) ---------------
+    // ---- RunIrisClose workspace (image values 0) -------------------------------------------
     IrisPhase iris = IrisPhase::Start;
     u16 iris_speed = 0;
     u16 iris_speed_counter = 0;
@@ -169,7 +169,6 @@ struct PlayFlowState {
 
     // ---- UpdateLevelState ------------------------------------------------------------------
     LevelStatePhase level_state = LevelStatePhase::Head;
-    u16 level_state_ax = 0;          // AX of the routine (1 at loc_4C99, 0 on the exit paths)
 
     // ---- LevelTransitionStart / ItemTallyPath / LevelExitNoTally --------------------------
     ExitPhase exit = ExitPhase::Start;

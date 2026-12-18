@@ -332,7 +332,7 @@ void build_effect_draw_list(Sim& g) {
     }
     // Classic: the window tests compare unsigned below (a tile left of or above the camera is
     // out) and the 16-bit difference signed above. quirk: a pickup left of the map (a negative
-    // tile, a word above 8000h) passes both column tests.
+    // tile, a word above 0x8000) passes both column tests.
     unsigned out = 0;
     for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
         assets::EffectSource& pickup = s.live.effect_sources[k];

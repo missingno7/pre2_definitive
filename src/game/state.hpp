@@ -27,8 +27,8 @@ namespace pre2 {
 // ---- S: session (never reset by gameplay) ---------------------------------------------------
 
 struct Clocks {                       // timing.md; S
-    u16 timer_tick_count = 0;         // TimerTickCount (cs:1D67): INT 8 ticks, +1 per tick
-    u8 slow_tick_divider = 0;         // SlowTickDivider (cs:1D6B)
+    u16 timer_tick_count = 0;         // TimerTickCount: INT 8 ticks, +1 per tick
+    u8 slow_tick_divider = 0;         // SlowTickDivider
     u16 last_frame_tick = 0;          // LastFrameTick: TimerTickCount at the last frame present
     u16 slow_tick_count = 0;          // SlowTickCount
     u16 slow_tick_count_high = 0;     // SlowTickCountHigh
@@ -44,12 +44,12 @@ struct Rng {                          // random.md
 
 struct SessionState {                 // S, never reset (game-state.md 4.3)
     u16 bridge_dip_tile = 0x55AA;     // BridgeDipTile: tile saved under the dipping bridge
-    AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image 6688h = phase table 0)
+    AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image: phase table 0)
     u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
-    // The word a null record pointer addresses (the original's ds:0000, the last bytes of its
-    // code segment: 5651h, followed by 5756h). Read as a script word through a null PlayerAnimPtr
+    // The word a null record pointer addresses (the start of the original's data, the last bytes
+    // of its code segment: 0x5651, followed by 0x5756). Read as a script word through a null PlayerAnimPtr
     // and as the X of the record CeilingPushPtr (never set) points at; CeilingTileHeadBump can
     // move it by 16 (physics-and-collision.md 9; STATE_MAP "Open questions" 1).
     u16 null_record_x = 0x5651;
@@ -82,12 +82,12 @@ struct InputState {
     Joystick joystick{};
 };
 
-// ---- G*: the input log (003Fh..083Eh, seeded from KEYB.SQZ; input.md 6) -----------------------
+// ---- G*: the input log (seeded from KEYB.SQZ; input.md 6) ------------------------------------
 
 struct InputLog {
     std::array<InputLogEntry, kInputLogEntries> entries{};  // InputLog/InputLogCounts; [1022] = end word
-    u8 demo_expert_flag = 0;          // DemoExpertFlag (083Dh)
-    u8 demo_start_level = 0;          // DemoStartLevel (083Eh)
+    u8 demo_expert_flag = 0;          // DemoExpertFlag
+    u8 demo_start_level = 0;          // DemoStartLevel
     u16 input_log_cursor = 0;         // InputLogCursor: byte offset (entry * 2), records below 7FCh
     u8 demo_playback = 0;             // DemoPlayback (G)
     u8 demo_input_value = 0;          // DemoInputValue (G)
@@ -122,12 +122,12 @@ struct LevelState {
     u8 loaded_level = 0xFF;                           // level id whose files LoadLevel used (FFh: none);
                                                       // CurrentLevel moves ahead of it at an exit
     assets::LevelTileTables tables{};                 // 7E5E..815D
-    assets::LevelBlock block_template{};              // LevelTemplate (9203h): restore source
+    assets::LevelBlock block_template{};              // LevelTemplate: restore source
     std::array<u8, kMapBytes> map{};                  // the level map (LevelSegment); rows >= map_rows read stale/0
     u8 map_rows = 0;                                  // MapRows
     std::array<u8, assets::kTileIdCount> tile_class_table{};  // TileClassTable: ClassifyTileCache
     std::array<std::array<u8, assets::kTileIdCount>, kAnimPhaseCount> anim_phase_tables{};  // AnimPhase0..2Table
-    std::array<u8, assets::kTileIdCount> anim_tile_flags{};   // AnimTileFlags (6988h; AnimTileFlagsTail = [1..])
+    std::array<u8, assets::kTileIdCount> anim_tile_flags{};   // AnimTileFlags (AnimTileFlagsTail = [1..])
     std::array<PristineBlock, kPristineBlockCount> pristine_bank{};  // SavePristineTriggerRows
     u8 pristine_block_count = 0;
     u16 secret_cell_total = 0;                        // SecretCellTotal..LevelItemsCollected (collect totals)
@@ -139,7 +139,7 @@ struct LevelState {
     u8 player_box_spawn_index = 0;                    // PlayerBoxSpawnIndex: entry 0..7 of PlayerBoxSpawnOffsets
 };
 
-// ---- F: the per-life block 6BC4h..6C0Bh (all 0 after ResetLevelState; game-state.md 4.2) ------
+// ---- F: the per-life block (all 0 after ResetLevelState; game-state.md 4.2) -------------------
 // Field order is the original order. Unlabelled, unread bytes of the block are not kept.
 
 struct PerLifeBlock {
@@ -191,18 +191,18 @@ struct PerLifeBlock {
     u8 boss_counter = 0;
     i16 boss_vel_x = 0;
     i16 boss_vel_y = 0;
-    BossAnimRef boss_anim_latch = kNoBossAnim;   // 0000h after the reset
+    BossAnimRef boss_anim_latch = kNoBossAnim;   // 0x0000 after the reset
 };
 
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
 
 struct LifeState {
     u8 energy = 0;                    // Energy (3 after ResetLevelState)
-    u8 popup_ring_head = 0;           // PopupRingHead: trail slot 0..4 (4F76h = slot 6 = trail 0)
+    u8 popup_ring_head = 0;           // PopupRingHead: trail slot 0..4 (render slot 6 = trail 0)
     WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
     u16 script_frame_counter = 0;     // ScriptFrameCounter
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
-    std::array<Fly, kFlyCount> flies{};      // 6EA9h, 55AAh words when free
+    std::array<Fly, kFlyCount> flies{};      // 0x55AA words when free
     std::array<RopeDot, kRopeDotCount> rope_dots{};   // DebrisRecord
     // The widescreen simulation's one-pass point records after the 20 originals (pools.hpp).
     std::array<RopeDot, kWidePointMax - kRopeDotCount> wide_rope_dots{};
@@ -224,10 +224,10 @@ struct BossWorkspace {
     u8 boss_mirrored = 0;
     u16 boss_dist_x = 0;
     u16 boss_hit_tick = 0;
-    BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image A427h
-    BossAnimRef boss_anim_ptr = kNoBossAnim;                  // image 0000h
+    BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image: kBossAnimDormant
+    BossAnimRef boss_anim_ptr = kNoBossAnim;                  // image 0x0000
     std::array<BossPose, kBossPoseCount> boss_pose{};         // BossPart0..4 X/Y/Frame
-    u8 boss_strike_arm_slot = kBossPartUnset;   // render slot number 103..107 (image 0000h)
+    u8 boss_strike_arm_slot = kBossPartUnset;   // render slot number 103..107 (image 0x0000)
     u8 boss_guard_arm_slot = kBossPartUnset;
     u8 boss_head_slot = kBossPartUnset;
 };
@@ -248,10 +248,10 @@ struct Level5State {
 // ---- F*: level-9 script workspace (bosses.md 4) ---------------------------------------------
 
 struct Level9State {
-    Level9ScheduleRef level9_schedule_cursor{};               // image A4F9h = entry 0
+    Level9ScheduleRef level9_schedule_cursor{};               // image: entry 0
     u8 level9_repeats_left = 0;
     u8 level9_hit_cycle = 0;
-    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // image A51Bh; FFFFh after the reset
+    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // image: kLevel9ScriptIdle; 0xFFFF after the reset
     u16 level9_boss_energy = 0;       // byte decrement on the low byte
 };
 
@@ -269,8 +269,8 @@ struct Scratch {
     u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): bits 13..15 of the last script frame
     std::array<u8, assets::kCellChangeCount> cell_change_marks{};  // CellChangeMarks: flood-fill marks
 
-    static constexpr u8 kLastPopupUnset = 0xFF;  // image 0000h: no popup allocated yet (STATE_MAP)
-    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0000h: no child spawned yet (read only after a spawn)
+    static constexpr u8 kLastPopupUnset = 0xFF;  // image 0x0000: no popup allocated yet (STATE_MAP)
+    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no child spawned yet (read only after a spawn)
 };
 
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------
@@ -279,7 +279,7 @@ struct Scratch {
 
 struct RespawnSnapshot {
     std::array<u16, assets::kEffectSourceCount> source_frames{};   // effect source +4 words
-    std::array<u8, assets::kCellChangeCount> cell_live{};          // 1 = cell word != FFFFh
+    std::array<u8, assets::kCellChangeCount> cell_live{};          // 1 = cell word != 0xFFFF
 };
 
 // ---- presentation state the simulation drives (DAC) ------------------------------------------
@@ -297,7 +297,7 @@ struct AudioState {
     // 08h = pinned; bits 02h/04h (cache location) are platform and ignored. Image values.
     std::array<u8, kResourceSlotCount> resource_flags = {0x00, 0x02, 0x02, 0x00, 0x00, 0x08, 0x0A, 0x08, 0x08,
                                                          0x00, 0x00, 0x08, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00};
-    u8 sound_state = 0;               // SoundState (cs:1D6E): bit 0 output on (F3), bit 1 module started
+    u8 sound_state = 0;               // SoundState: bit 0 output on (F3), bit 1 module started
 };
 
 // ---- the whole state -------------------------------------------------------------------------
@@ -341,10 +341,10 @@ struct GameState {
 
 // ---- reset helpers (game-state.md 2; pure data) -----------------------------------------------
 
-// ResetLevelState step 1: 6BC4h..6C0Bh = 0.
+// ResetLevelState step 1: the per-life block = 0.
 inline void reset_life_block(GameState& s) { s.per_life = PerLifeBlock{}; }
 
-// ResetRenderSlots: slots 1..115 all 0, then every frame word FFFFh and blink 0, then
+// ResetRenderSlots: slots 1..115 all 0, then every frame word 0xFFFF and blink 0, then
 // PlayerX/Y = LevelStartX/Y. Slot 0 keeps x, y (and its body, which it does not have).
 inline void reset_render_slots(GameState& s) {
     const SlotHeader keep0 = s.slots.attack;
@@ -357,12 +357,12 @@ inline void reset_render_slots(GameState& s) {
         h.frame = kSlotFree;
         h.blink = 0;
     }
-    s.slots.player.anim_ptr = tables::kNoPlayerAnim;   // PlayerAnimPtr 0000h
+    s.slots.player.anim_ptr = tables::kNoPlayerAnim;   // PlayerAnimPtr 0x0000
     s.slots.player.x = s.live.header.level_start_x;
     s.slots.player.y = s.live.header.level_start_y;
 }
 
-// ResetLevelState step 2: template 9203h -> 815Eh.
+// ResetLevelState step 2: the template -> the live block.
 inline void restore_level_block(GameState& s) { s.live = s.level.block_template; }
 
 // ResetLevelState: DebrisRecord 78h bytes FFh (every field -1, the angle FFh).
@@ -371,18 +371,18 @@ inline void free_chain_dots(GameState& s) {
     for (RopeDot& d : s.life.wide_rope_dots) d = RopeDot{kRopeDotFree, -1, 0xFF, -1};
 }
 
-// ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame FFFFh = free).
+// ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame 0xFFFF = free).
 inline void free_l5_projectiles(GameState& s) {
     for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, 0xFFFF, -1, -1, -1};
 }
 
-// ResetLevelState: flies 50h words 55AAh, so each byte field holds AAh (-56h) or 55h.
+// ResetLevelState: flies 50h words 0x55AA, so each byte field holds AAh (-56h) or 55h.
 inline void reset_flies(GameState& s) {
     for (Fly& f : s.life.flies) f = Fly{kFlyFree, kFlyFree, -0x56, 0x55, -0x56, 0x55};
 }
 
 // The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,
-// PopupRingHead = trail 0, Energy = 3, Level9ScriptPtr = FFFFh, ScriptPointer =
+// PopupRingHead = trail 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
 // LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
 inline void reset_level_scalars(GameState& s) {
     s.slots.player.sub_anim_key = 0;
@@ -414,15 +414,15 @@ inline void new_game_reset(GameState& s) {
     s.game.special_item_mask = 0;
 }
 
-// ResetItemTally with ES = DATA: 6C12h..6C82h = 0, ItemTotal = 0. With ES = A000h (the exit
-// path) only ItemTotal is cleared: pass clear_counts = false.
+// ResetItemTally into the game's data: the item tally counts = 0, ItemTotal = 0. Into the video
+// memory (the exit path) only ItemTotal is cleared: pass clear_counts = false.
 inline void reset_item_tally(GameState& s, bool clear_counts = true) {
     if (clear_counts) s.game.item_tally_counts.fill(0);
     s.game.item_total = 0;
 }
 
 // GameOverPath: PlayerFrameWord = 0Dh, CurrentLevel = 0, Score = 0, ExtraLifeBlocks = 0,
-// then ResetItemTally (ES = DATA).
+// then ResetItemTally (into the game's data).
 inline void game_over_path_reset(GameState& s) {
     s.slots.player.frame = 0x000D;
     s.game.current_level = 0;
@@ -432,7 +432,7 @@ inline void game_over_path_reset(GameState& s) {
     reset_item_tally(s);
 }
 
-// RunFrontEnd live-game exit: 003Fh..083Eh = 55AAh words, then DemoStartLevel = CurrentLevel
+// RunFrontEnd live-game exit: the whole input log = 0x55AA words, then DemoStartLevel = CurrentLevel
 // and DemoExpertFlag = ExpertFlag (the caller writes those two).
 inline void fill_input_log_marker(GameState& s) {
     for (InputLogEntry& e : s.input_log.entries) e = InputLogEntry{0xAA, 0x55};
@@ -440,7 +440,7 @@ inline void fill_input_log_marker(GameState& s) {
     s.input_log.demo_start_level = 0x55;
 }
 
-// TryCaveTrigger level 5: 69h bytes FFh at 5570h = slots 91..95 whole, slot 96 bytes +0..+0Eh
+// TryCaveTrigger level 5: 69h bytes FFh at render slot 91 = slots 91..95 whole, slot 96 bytes +0..+0Eh
 // (x, y, frame, link; its blink at +11h is kept).
 inline void level5_fill_terrain_slots(GameState& s) {
     for (unsigned i = 0; i < 5; ++i) {

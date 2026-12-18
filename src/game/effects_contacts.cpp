@@ -375,7 +375,7 @@ struct PickupContact {
         }
         if (type == pickup::kSkull || type == pickup::kSkull2) return skull();
         if (type == pickup::kGrenade) {
-            // Every target creature dies; the killer is this record (frame FFFFh: it "faces left").
+            // Every target creature dies; the killer is this record (frame 0xFFFF: it "faces left").
             sound(sfx::kBomb);
             each_target_creature([&](unsigned c, ChildSlot&) { kill_creature(g, c, slot); });
             s.per_life.shake_magnitude = kShakeBomb;

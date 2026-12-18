@@ -8,22 +8,22 @@
 namespace pre2 {
 
 struct GameConfig {
-    // ClockYear (ds:0037), from ReadClockYear (RTC year). Gates the late-year screens
-    // (ShowLateYearCredits from 1996, the keyed intro picture; input.md 6 "Late-year date bug").
-    // Reference: 1995 (the date of the verification oracle: 1995-06-01), so neither screen appears.
-    // The image value 07BCh (1980) is what the original keeps when the RTC read fails.
+    // ClockYear, from ReadClockYear (RTC year). Gates the late-year screens (ShowLateYearCredits
+    // from 1996, the keyed intro picture; input.md 6 "Late-year date bug"). Reference: 1995 (the
+    // date of the verification oracle: 1995-06-01), so neither screen appears. The image value
+    // 0x07BC (1980) is what the original keeps when the RTC read fails.
     u16 clock_year = 1995;
 
-    // CpuClass (cs:0005), from the CPU test: password rotation (passwords.md), the world-map
-    // wave (frontend.md), VScrollDirtyStepPtr = VScrollStepTable at game start when >= 3
-    // (camera.md 3.5). Reference 3 (unresolved.md M1).
+    // CpuClass, from the CPU test: password rotation (passwords.md), the world-map wave
+    // (frontend.md), VScrollDirtyStepPtr = VScrollStepTable at game start when >= 3 (camera.md
+    // 3.5). Reference 3 (unresolved.md M1).
     u8 cpu_class = 3;
 
-    // BiosSeed (ds:A333): the BIOS-ROM hash used by ComputePasswordCode. Reference 0020h
-    // (unresolved.md M1); BiosSeedReady (A335) is not state: the seed is this constant.
+    // BiosSeed: the BIOS-ROM hash used by ComputePasswordCode. Reference 0x0020
+    // (unresolved.md M1); BiosSeedReady is not state: the seed is this constant.
     u16 password_seed = 0x0020;
 
-    // OptionBits bit 01h (cs:0003, default set; /F clears): palette fades of the picture screens
+    // OptionBits bit 01h (default set; /F clears): palette fades of the picture screens
     // (ShowMode13PictureFadeIn, FadeOutPaletteToBlack). Presentation only (game-loop.md 3.1).
     bool fades = true;
 
@@ -31,7 +31,7 @@ struct GameConfig {
     // Presentation only.
     bool foreground_tiles = true;
 
-    // SoundEnabledFlag (cs:0002, default FFh; /M = 0): no sound device, music or effects.
+    // SoundEnabledFlag (default FFh; /M = 0): no sound device, music or effects.
     bool sound = true;
 
     // ---- presentation records (no effect on the simulation) ----
@@ -72,17 +72,17 @@ struct GameConfig {
     bool skippable_intro = false;
 };
 
-// ReadClockYear (cs:23D4h): the RTC's four BCD year digits decoded with an 8-bit add, so a carry
-// out of the low byte is lost (2048 and 2049 give 1792 and 1793); a result of 2067 or more is not
-// stored and ClockYear keeps its image value, 1980. `year` is the calendar year (0..9999).
+// ReadClockYear: the RTC's four BCD year digits decoded with an 8-bit add, so a carry out of the
+// low byte is lost (2048 and 2049 give 1792 and 1793); a result of 2067 or more is not stored and
+// ClockYear keeps its image value, 1980. `year` is the calendar year (0..9999).
 constexpr u16 read_clock_year(unsigned year) {
     const unsigned digits[4] = {year / 1000u % 10u, year / 100u % 10u, year / 10u % 10u, year % 10u};
-    u16 ax = 0;
+    u16 decoded = 0;
     for (unsigned d : digits) {
-        ax = static_cast<u16>(ax * 10u);
-        ax = static_cast<u16>((ax & 0xFF00u) | ((ax + d) & 0x00FFu));
+        decoded = static_cast<u16>(decoded * 10u);
+        decoded = static_cast<u16>((decoded & 0xFF00u) | ((decoded + d) & 0x00FFu));
     }
-    return ax < 0x0813 ? ax : u16{0x07BC};
+    return decoded < 0x0813 ? decoded : u16{0x07BC};
 }
 
 }  // namespace pre2

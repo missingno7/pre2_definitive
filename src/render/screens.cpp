@@ -86,14 +86,14 @@ constexpr unsigned kFontGlyphBytes = 4 * kFontGlyphRows;
 constexpr u16 kFontSegmentWordAt = 0x3D;
 
 void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 segment_word, Canvas& im) {
-    u8 glyph = static_cast<u8>(cell.ch - '0');
+    u8 glyph = static_cast<u8>(cell.character - '0');
     if (glyph > 9) glyph = static_cast<u8>(glyph - 2);
     const u16 glyph_at = static_cast<u16>(glyph * kFontGlyphBytes);
     for (int row = 0; row < kFontGlyphRows; ++row) {
         const int y = cell.y + row;
         if (y < 0 || y >= im.height) continue;
         u8 planes[4] = {0, 0, 0, 0};
-        if (cell.ch != ' ') {   // a space clears the cell
+        if (cell.character != ' ') {   // a space clears the cell
             for (unsigned p = 0; p < 4; ++p) {
                 const u16 at = static_cast<u16>(glyph_at + p * kFontGlyphRows + static_cast<unsigned>(row));
                 u8 b = at < font.size() ? font[at] : u8{0};

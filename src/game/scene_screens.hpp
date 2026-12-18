@@ -32,7 +32,7 @@ namespace pre2 {
 // ShowWorldMapScrollIn and RunCallbackMapScreen program the CRTC so that only the first 8 KiB
 // of each plane are displayed, as a ring (address bit 13 is not used): the screens scroll by
 // moving the start address through the ring and copy the edges into it. The ring is kept as
-// 65536 pixels: ring byte address a (0..1FFFh) holds pixels 8a..8a+7, left to right, each a
+// 65536 pixels: ring byte address a (0..0x1FFF) holds pixels 8a..8a+7, left to right, each a
 // colour 0..15 (the four plane bits). Rows are 40 bytes = 320 pixels; a 200-row window starting
 // at byte s with pel pan p shows, at screen pixel (x, y), ring pixel (8s + 320y + p + x) mod
 // 65536. Only `visible_width` = 312 columns are displayed (CRTC horizontal display end 26h);
@@ -48,13 +48,13 @@ enum class RingScreen : u8 {
 };
 
 // The periods of the MODE / ENTER CODE background (RunCallbackMapScreen's copies: a byte column
-// 40 bytes back, a row 1F18h bytes = 199 rows on).
+// 40 bytes back, a row 0x1F18 bytes = 199 rows on).
 inline constexpr int kMotifPeriodX = 320;
 inline constexpr int kMotifPeriodY = 199;
 
 struct RingView {
     std::shared_ptr<const DisplayRingPixels> pixels;   // the ring as displayed (null: all colour 0)
-    u16 start = 0;              // CRTC start address in bytes (0..1FFFh)
+    u16 start = 0;              // CRTC start address in bytes (0..0x1FFF)
     u8 pel = 0;                 // pel panning 0..7
     u16 visible_width = 312;
     // Semantic values of the frame (for presentations that redraw the screen their own way).
@@ -83,7 +83,7 @@ struct RingView {
 // clears the cell) with the cell's top-left. A cell is 8x12 and every character overwrites all
 // of it (all four planes), so cells are drawn in list order over a cleared page.
 struct ScreenTextCell {
-    u8 ch = 0x20;
+    u8 character = 0x20;
     i16 x = 0;
     i16 y = 0;
 };

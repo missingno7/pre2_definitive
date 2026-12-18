@@ -316,7 +316,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             reset_item_tally(s, false);
             level_finish(g);
             f.frame_restart = true;
-            f.restart_ax = 0;
+            f.restart_value = 0;
             f.exit = ExitPhase::Start;
             return Pace::Done;
         }
@@ -324,7 +324,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             const Pace w = step_game_over_path(g, hooks);
             if (w != Pace::Done) return w;
             f.frame_restart = true;
-            f.restart_ax = 1;
+            f.restart_value = 1;
             f.exit = ExitPhase::Start;
             return Pace::Done;
         }

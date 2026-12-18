@@ -32,7 +32,7 @@ void update_popup_ring(Sim& g) {
     for (unsigned n = 0; n < kTrailSlots; ++n) {
         TrailSlot& t = s.slots.trail[k];
         // quirk: the original masks the frame before its free test, so the test never holds and
-        // a free slot is processed too: its Y drops and its frame (FFFFh -> 2000h) stays FFFFh.
+        // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
         const u16 next = (t.frame & kFrameNumberMask) + 1;
         --t.y;
         const u16 frame = next >= kTrailEndFrame ? kSlotFree : next;
@@ -60,7 +60,7 @@ void award_extra_lives(Sim& g) {
     GameState& s = g.st;
     const u32 score = static_cast<u32>(s.game.score_high) << 16 | s.game.score_low;
     const u32 blocks = score / kPointsPerExtraLife;
-    if (blocks > 0xFFFFu) unreachable_quirk("UpdateHud: score / 25000 above FFFFh (DIV fault)");
+    if (blocks > 0xFFFFu) unreachable_quirk("UpdateHud: score / 25000 above 0xFFFF (DIV fault)");
     const u16 new_blocks = static_cast<u16>(blocks) - s.game.extra_life_blocks;
     if (new_blocks == 0) return;
     s.game.extra_life_blocks += new_blocks;

@@ -33,29 +33,29 @@ inline constexpr std::size_t kRingRows = kPaintRows;         // 12
 
 struct PresentState {
     // ---- original variables -------------------------------------------------------------------
-    // RingTileOffset (2DBAh) is not kept: every writer computes it from the current ColumnRing /
-    // RowRing (ComputeRingTileOffset: 3F40h + 2 * ColumnRing + 640 * RowRing), so a ring position is
+    // RingTileOffset is not kept: every writer computes it from the current ColumnRing / RowRing
+    // (ComputeRingTileOffset: the ring start + 2 * ColumnRing + 640 * RowRing), so a ring position is
     // always (RowRing + r) mod 12, (ColumnRing + c) mod 20.
-    u16 column_ring = 0;             // ColumnRing (2DE8): ring column of view column 0, 0..19
-    u16 row_ring = 0;                // RowRing (2DEA): ring row of view row 0, 0..11
-    u16 prev_camera_col = 0;         // PrevCameraCol (2DE0): 55AAh / AA55h = full redraw request
-    u16 prev_camera_row = 0;         // PrevCameraRow (2DE2)
-    u8 visible_tile_flags = 0;       // VisibleTileFlags (2DF2): OR of TileFlagsTable over the view
-    u8 scroll_anim_counter = 0;      // ScrollAnimCounter (2DF5): vertical scroll steps since the last redraw
-    u16 backdrop_cursor = 0;         // BackdropCursor (2DF6) relative to the backdrop at 7E80h
-    u16 shake_offset_bytes = 0;      // ShakeOffsetBytes (cs:3A25): 40 * low byte of ShakeRows
+    u16 column_ring = 0;             // ColumnRing: ring column of view column 0, 0..19
+    u16 row_ring = 0;                // RowRing: ring row of view row 0, 0..11
+    u16 prev_camera_col = 0;         // PrevCameraCol: 0x55AA / 0xAA55 = full redraw request
+    u16 prev_camera_row = 0;         // PrevCameraRow
+    u8 visible_tile_flags = 0;       // VisibleTileFlags: OR of TileFlagsTable over the view
+    u8 scroll_anim_counter = 0;      // ScrollAnimCounter: vertical scroll steps since the last redraw
+    u16 backdrop_cursor = 0;         // BackdropCursor, relative to the backdrop
+    u16 shake_offset_bytes = 0;      // ShakeOffsetBytes: 40 * low byte of ShakeRows
     u16 hud_cache_score_low = 0;     // HudCacheScoreLow..HudCacheBonus (6CA0..6CA6): last drawn values
     u16 hud_cache_score_high = 0;
     u8 hud_cache_lives = 0;
     u8 hud_cache_energy = 0;
     u8 hud_cache_bonus = 0;
-    u8 hud_dirty_count = 0;          // HudDirtyCount (cs:45AE)
+    u8 hud_dirty_count = 0;          // HudDirtyCount
 
     // ---- bookkeeping for the Scene ------------------------------------------------------------
     // The tile ring as painted, indexed [ring_row * 20 + ring_col] like the original's VRAM ring.
     std::array<TilePaint, kRingColumns * kRingRows> ring{};
     // The two pages. composing = the DrawPage record; the other one is on screen (DisplayPage).
-    // SetLevelVideoMode makes image 1 (page 2000h) the composing one.
+    // SetLevelVideoMode makes image 1 (page 0x2000) the composing one.
     std::array<PresentImage, 2> images{};
     u8 composing = 1;
     // The camera cut each image carries into its next World image (CopyRingWindowToPage).

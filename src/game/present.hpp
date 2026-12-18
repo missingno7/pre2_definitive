@@ -20,63 +20,63 @@ struct Sim;
 
 // ---- random generators ---------------------------------------------------------------------------
 
-// NextWindRandom (cs:39DF): WindRandWord += WindRandA; WindRandA += 3 + hi8(word); WindRandB =
+// NextWindRandom: WindRandWord += WindRandA; WindRandA += 3 + hi8(word); WindRandB =
 // 2 * (B + C) + A; WindRandC ^= A ^ B. Returns the new WindRandB.
 u8 next_wind_random(Sim& g);
 
-// StepRandomSeed (cs:26CF): RandomSeed = ror3(RandomSeed + 9248h). Returns the new seed.
+// StepRandomSeed: RandomSeed = ror3(RandomSeed + 0x9248). Returns the new seed.
 u16 step_random_seed(Sim& g);
 
 // ---- the frame's drawing pass (MainFrameStep order) ----------------------------------------------
 
-// AnimateTiles (cs:3668): tile-animation phase (AnimTickCounter: every 4 ticks, 2 when SnowWind
+// AnimateTiles: tile-animation phase (AnimTickCounter: every 4 ticks, 2 when SnowWind
 // >= 14h; AnimRemapPtr cycles the three phase tables) and the repaint of animated tiles in view.
 void animate_tiles(Sim& g);
 
-// RedrawOverlayTiles (cs:35A1): repaint the overlay tiles (TileClassTable >= 1) of the 20x12
+// RedrawOverlayTiles: repaint the overlay tiles (TileClassTable >= 1) of the 20x12
 // window when ScrollAnimCounter is set, or the camera cell changed and GridDirtyFlag is set.
 void redraw_overlay_tiles(Sim& g);
 
-// CopyRingWindowToPage (cs:3A27): the composed play-field image from the ring, scrolled by
+// CopyRingWindowToPage: the composed play-field image from the ring, scrolled by
 // FineScroll / RowRing and shifted by ShakeRows.
 void copy_ring_window_to_page(Sim& g);
 
-// UpdateEffectParticles (cs:4B8E): the 20 rope dots: plotted (XOR) inside the view, then freed.
+// UpdateEffectParticles: the 20 rope dots: plotted (XOR) inside the view, then freed.
 void update_effect_particles(Sim& g);
 
-// DrawSpriteObjects (cs:26FA): slots 115..0: visibility, drawn bit 2000h, flash 4000h consumed,
+// DrawSpriteObjects: slots 115..0: visibility, drawn bit 0x2000, flash 0x4000 consumed,
 // blink countdown; SpritePassCounter +1. Records the sprites into the composing Scene image.
 void draw_sprite_objects(Sim& g);
 
-// DrawForegroundOverSprites (cs:3721): foreground tiles (TileFlagsTable 40h) around each slot
+// DrawForegroundOverSprites: foreground tiles (TileFlagsTable 40h) around each slot
 // with the drawn bit; gated by cfg.foreground_tiles and VisibleTileFlags 40h.
 void draw_foreground_over_sprites(Sim& g);
 
-// UpdateFireflies (cs:54AB): move and plot the 20 flies (wind, RandomSeed, flee bits).
+// UpdateFireflies: move and plot the 20 flies (wind, RandomSeed, flee bits).
 void update_flies(Sim& g);
 
-// UpdateWindAndFlakes (cs:3922): wind script step every 4th frame (ScriptPointer,
+// UpdateWindAndFlakes: wind script step every 4th frame (ScriptPointer,
 // ScriptFrameCounter, SnowWind), then move and plot the flakes while SnowWind != 0.
 void update_wind_and_flakes(Sim& g);
 
-// UpdateHud (cs:45AF): returns at once while RespawnState != 0; level award_extra_lives; then the
+// UpdateHud: returns at once while RespawnState != 0; level award_extra_lives; then the
 // lives / score / energy / BONUS fields against the HUD caches and the strip copy when dirty.
 void update_hud(Sim& g);
 
-// StepPaletteFade (cs:6772, in player.c): one step of the 16-colour DAC fade (FadeOutActive /
+// StepPaletteFade (in player.c): one step of the 16-colour DAC fade (FadeOutActive /
 // FadeInActive, PaletteFadeStep) between the level palette and the dark palette; both flags
 // cleared when no component moved. Writes video.dac.
 void step_palette_fade(Sim& g);
 
 // ---- tile grid edits called by the simulation -------------------------------------------------
 
-// ScrollViewUp (cs:3363) / ScrollViewDown (cs:33AD): one step of `fine_step` scanlines:
+// ScrollViewUp / ScrollViewDown: one step of `fine_step` scanlines:
 // FineScroll, CameraRow, the ring row and the edge row load. Return the CF (true = at the limit,
 // nothing moved).
 bool scroll_view_up(Sim& g, u8 fine_step);
 bool scroll_view_down(Sim& g, u8 fine_step);
 
-// ScrollViewLeft (cs:3414) / ScrollViewRight (cs:3435): one tile column: CameraCol, the ring
+// ScrollViewLeft / ScrollViewRight: one tile column: CameraCol, the ring
 // column and the edge column load. Return the CF (true = at the limit).
 bool scroll_view_left(Sim& g);
 bool scroll_view_right(Sim& g);
@@ -88,43 +88,43 @@ bool scroll_view_right(Sim& g);
 u16 scroll_down_limit_row(const Sim& g);
 u16 scroll_right_limit_col(const Sim& g);
 
-// RedrawTileIfVisible (cs:653D, in player.c): paint `tile` at map cell `cell` (row << 8 | col)
+// RedrawTileIfVisible (in player.c): paint `tile` at map cell `cell` (row << 8 | col)
 // into the ring when the cell is within 14h columns / 0Ch rows of the camera; then
 // AnimVisibleFlag = 1. Returns the CF (true = outside, nothing drawn).
 bool redraw_tile_if_visible(Sim& g, u8 tile, u16 cell);
 
-// BlitTileToRing (cs:3B77): paint `tile` into the ring position of map cell `cell` (ring row =
+// BlitTileToRing: paint `tile` into the ring position of map cell `cell` (ring row =
 // row mod 12, column = col mod 20). The caller has done the visibility test (effects cell
 // changes: cell_change_apply).
 void blit_tile_to_ring(Sim& g, u8 tile, u16 cell);
 
 // ---- whole-view paints and page handling called by the runtime --------------------------------
 
-// EnterLevelView body (cs:3AF2, between its ClearStaggeredBlocks and RevealLevelColumns calls):
+// EnterLevelView body (between its ClearStaggeredBlocks and RevealLevelColumns calls):
 // CameraCol/Row 0, ring origin 0, the 20x12 ring from the map, level update_camera_fixed_step
 // until VScrollActive and HScrollDir are 0, the entry pan right (10 columns when the player is
 // far right, unless LevelFlags bit 1 or the modern camera, which the fixed step has placed
-// already), GridDirtyFlag 1, PrevCameraCol 55AAh, RedrawOverlayTiles,
+// already), GridDirtyFlag 1, PrevCameraCol 0x55AA, RedrawOverlayTiles,
 // CopyRingWindowToPage. The runtime runs ClearStaggeredBlocks (FineScroll = 0) before it and
 // RevealLevelColumns after it.
 void enter_level_view(Sim& g);
 
-// DrawStatusBarBackground (cs:454E): the HUD strip art on both images; the HUD caches are
+// DrawStatusBarBackground: the HUD strip art on both images; the HUD caches are
 // invalidated so update_hud redraws every field.
 void draw_status_bar_background(Sim& g);
 
-// SetLevelPalette (cs:0BA0, in system.c): DAC 0..15 = LevelPaletteBank block of CurrentLevel.
+// SetLevelPalette (in system.c): DAC 0..15 = LevelPaletteBank block of CurrentLevel.
 void set_level_palette(Sim& g);
 
-// RenderTallyPanel (cs:51A3) / RenderTallyPercent (cs:5139): the exit-tally panel text and
+// RenderTallyPanel / RenderTallyPercent: the exit-tally panel text and
 // numbers (score; collected percentage) into the composing image.
 void render_tally_panel(Sim& g);
 void render_tally_percent(Sim& g);
 
-// ClearDrawPage (cs:520C): clear the composing image (tally loops).
+// ClearDrawPage: clear the composing image (tally loops).
 void clear_draw_page(Sim& g);
 
-// FlipDisplayPage (cs:4509): swap DisplayPage / DrawPage and the composing / shown Scene image
+// FlipDisplayPage: swap DisplayPage / DrawPage and the composing / shown Scene image
 // records; publish the shown record (game/scene.hpp). PresentFrame's flip.
 void flip_display_page(Sim& g);
 
@@ -133,20 +133,20 @@ void flip_display_page(Sim& g);
 // runtime's own set_dac_block_0_15 with kStartupDacTable.)
 void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block);
 
-// SetLevelVideoMode (cs:447D, render.c; its state effects): mode 0Dh (the BIOS default DAC: entries
+// SetLevelVideoMode (render.c; its state effects): mode 0Dh (the BIOS default DAC: entries
 // 0..63 the CGA-compatible set, 64..255 zero; display memory cleared; video output on), DisplayPage
-// 0 / DrawPage 2000h (image 1 composing), both image records empty Cleared images (hud.reset(),
+// 0 / DrawPage 0x2000 (image 1 composing), both image records empty Cleared images (hud.reset(),
 // no transition), DAC 0..15 = the LevelPaletteBank block of CurrentLevel. Does not publish.
 void set_level_video_mode(Sim& g);
 
-// ClearDisplayPage (cs:314A, render.c): the shown image record becomes an empty Cleared image
+// ClearDisplayPage (render.c): the shown image record becomes an empty Cleared image
 // (hud.reset(), no transition). Does not publish (only the credits screens use it).
 void clear_display_page(Sim& g);
 
 // ---- Scene bookkeeping (game/scene.hpp recording contract) ------------------------------------
 
 // Identity rules (a), (b), (c): render slot `slot` (0..115) gets a new generation (handed out,
-// freed, owner changed, frame word FFFFh <-> a frame).
+// freed, owner changed, frame word 0xFFFF <-> a frame).
 void bump_slot_generation(Sim& g, unsigned slot);
 
 // Identity rule (d): every render slot gets a new generation (ResetRenderSlots, LoadLevel).
@@ -168,9 +168,9 @@ void note_level_loaded(Sim& g);
 // One MainFrameLoop iteration begins (Scene::sim_frame).
 void note_main_frame(Sim& g);
 
-// DrawLevel9Panel (cs:6C0D, objects.c), its picture: ring cells row r = 0..6, column 12 + c
+// DrawLevel9Panel (objects.c), its picture: ring cells row r = 0..6, column 12 + c
 // (c = 0..5) = {valid, map tile at row r, column 14h + 6 * glyph + c, class 0}. The original
-// copies the tiles to the fixed ring offset 3F58h through the latches (no class, no backdrop),
+// copies the tiles to a fixed place in the ring through the latches (no class, no backdrop),
 // so the panel stays in the ring until a later tile draw repaints those cells.
 void record_level9_panel(Sim& g, u8 glyph);
 

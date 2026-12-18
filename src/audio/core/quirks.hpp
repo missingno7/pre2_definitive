@@ -74,7 +74,7 @@ void store_loop_end_at_instrument_index(State& s, u16 instrument, u16 loop_end);
 u8 pattern_count_of(const State& s, u8 song_length);
 
 // The effect bank offset and length of effect `id`. Original: StartSoundEffect indexes the
-// 11-entry effect table with id * 4, unchecked and wrapping at 16 bits (id 4001h is effect 1).
+// 11-entry effect table with id * 4, unchecked and wrapping at 16 bits (id 0x4001 is effect 1).
 // Past the table it reads the original's data segment, and the length is read after the
 // position has been stored, so an id that indexes the effect voice itself reads the new
 // position. The game only sends 0..10.

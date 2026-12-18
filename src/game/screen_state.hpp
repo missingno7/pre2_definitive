@@ -3,8 +3,8 @@
 // intro pictures. STATE_MAP.md rows "FrontendState" list the original labels that live here.
 //
 // Two kinds of fields:
-//   - the original's variables (ExpertFlag, the map-screen block ds:B199..B1BB, the cs: fade
-//     bytes FadeEntryCount / FadeEntryIndex), under their own names, with the image values;
+//   - the original's variables (ExpertFlag, the map-screen block, the fade bytes FadeEntryCount /
+//     FadeEntryIndex), under their own names, with the image values;
 //   - the state machines of runtime/screens.hpp: each blocking routine has a struct with its
 //     phase and the locals that live across a wait. A child routine has its own struct, so a
 //     parent and its child never share a phase field. The machines are strictly nested (the
@@ -22,25 +22,25 @@
 
 namespace pre2 {
 
-// FrameCallback (ds:B1AE): the per-frame routine of RunCallbackMapScreen (the original stores
+// FrameCallback: the per-frame routine of RunCallbackMapScreen (the original stores
 // the CS offset of UpdateModeSelectFrame / UpdateCodeEntryFrame).
 enum class MapScreenCallback : u8 { ModeSelect, CodeEntry };
 
-// FadeOutPaletteToBlack (cs:9286 area, MODULE3).
+// FadeOutPaletteToBlack (MODULE3).
 struct FadeOutMachine {
     u8 phase = 0;               // 0 idle / done, 1 running
-    u16 bp = 0;                 // BP: OR of (red << 8) | result over the pass
+    u16 lit_in_pass = 0;        // OR of (red << 8) | result over the pass: 0 = all black
     bool waited = false;        // the retrace wait of the current 32-entry group is over
     u16 pass = 0;               // completed passes (presentation)
 };
 
-// fade_in_passes (loc_91CF): ShowMode13PictureFadeIn and ShowPlanarPicture.
+// fade_in_passes, of ShowMode13PictureFadeIn and ShowPlanarPicture.
 struct FadeInMachine {
     u8 phase = 0;               // 0 idle / done, 1 running
     std::array<assets::Rgb6, 256> target{};   // the palette at pal:0 (entries past the file's: 0)
-    u8 bl = 0;                  // BX as left by the last entry read (green, blue)
-    u8 bh = 0;
-    u16 bp = 0;                 // components moved in the pass
+    u8 last_green = 0;          // the green and blue of the last entry read (before its step)
+    u8 last_blue = 0;
+    u16 moved_in_pass = 0;      // components moved in the pass
     bool waited = false;
     u16 pass = 0;
 };
@@ -50,11 +50,11 @@ struct ButtonWaitMachine {
     u8 phase = 0;               // 0 first poll pending, 1 wait for press, 2 wait for release, 3 done
 };
 
-// ShowMode13PictureFadeIn (MODULE3 loc_9190 area).
+// ShowMode13PictureFadeIn (MODULE3).
 struct Mode13PictureMachine {
     u8 phase = 0;
     ScreenPicture picture = ScreenPicture::None;
-    u16 bx = 0;                 // BX in / out (the PRESENT morph starts its counter from BL)
+    u8 fade_last_green = 0;     // the last green the fade read: the PRESENT morph's first count
 };
 
 // ShowPlanarPicture (MENU2).
@@ -74,17 +74,17 @@ struct TitusMachine {
 struct PresentMachine {
     u8 phase = 0;
     u16 k = 0;                  // component 0..2FFh of the pass
-    u8 bl = 0;                  // the 82-write retrace counter (continuous across passes)
-    u16 bp = 0;                 // components snapped in the pass
+    u8 writes_since_retrace = 0;   // the 82-write retrace counter (continuous across passes)
+    u16 snapped_in_pass = 0;    // components snapped in the pass
     u16 pass = 0;
 };
 
-// RunCallbackMapScreen (cs:96D5).
+// RunCallbackMapScreen.
 struct MapScreenMachine {
     u8 phase = 0;
 };
 
-// ShowWorldMapScrollIn (cs:9520).
+// ShowWorldMapScrollIn.
 struct WorldMapMachine {
     u8 phase = 0;
     u8 hold = 0;                // CX of the hold loop (46h down)
@@ -93,18 +93,18 @@ struct WorldMapMachine {
     u8 marker_level = 0;        // CurrentLevel at the stamp
 };
 
-// RunLevelIntroScene (cs:8F2D).
+// RunLevelIntroScene.
 struct IntroSceneMachine {
     u8 phase = 0;
-    u16 bp = 0;                 // walk-in frame counter
+    u16 run_frames = 0;         // frames of the run to the right
 };
 
-// RunGameOverScreen (cs:9B23).
+// RunGameOverScreen.
 struct GameOverMachine {
     u8 phase = 0;
 };
 
-// RunFrontEnd (cs:8E45).
+// RunFrontEnd.
 struct FrontEndMachine {
     u8 phase = 0;
 };
@@ -116,32 +116,32 @@ struct SequenceMachine {
 
 struct FrontendState {
     // ---- original variables ----------------------------------------------------------------
-    u8 expert_flag = 0;                 // ExpertFlag (ds:B197), image 0, persists between visits
-    u16 prev_map_scroll_x = 0;          // PrevMapScrollX (B199)
-    u16 prev_map_scroll_y = 0;          // PrevMapScrollY (B19B)
-    u16 map_scroll_x = 0;               // MapScrollX (B19D)
-    u16 map_scroll_y = 0;               // MapScrollY (B19F)
-    u16 screen_start_offset = 0;        // ScreenStartOffset (B1A1): CRTC start in the ring
-    u16 prev_screen_start_offset = 0;   // PrevScreenStartOffset (B1A3)
-    u8 wave_phase = 0;                  // WavePhase (B1A5)
-    u16 text_cursor_offset = 0;         // TextCursorOffset (B1A6)
-    u16 code_input_count = 0;           // CodeInputCount (B1A8)
-    u8 code_entry_state = 0;            // CodeEntryState (B1AA): 0 input, 1 wrong, 2 done
-    u8 text_advance = 0;                // TextAdvance (B1AB)
-    u16 text_font_bank = 0;             // TextFontBank (B1AC): (old MapScrollX & 7) * 1080h
-    MapScreenCallback frame_callback = MapScreenCallback::ModeSelect;   // FrameCallback (B1AE)
-    u16 code_error_timer = 0;           // CodeErrorTimer (B1B0)
-    u8 screen_exit_requested = 0;       // ScreenExitRequested (B1B2)
+    u8 expert_flag = 0;                 // ExpertFlag, image 0, persists between visits
+    u16 prev_map_scroll_x = 0;          // PrevMapScrollX
+    u16 prev_map_scroll_y = 0;          // PrevMapScrollY
+    u16 map_scroll_x = 0;               // MapScrollX
+    u16 map_scroll_y = 0;               // MapScrollY
+    u16 screen_start_offset = 0;        // ScreenStartOffset: CRTC start in the ring
+    u16 prev_screen_start_offset = 0;   // PrevScreenStartOffset
+    u8 wave_phase = 0;                  // WavePhase
+    u16 text_cursor_offset = 0;         // TextCursorOffset
+    u16 code_input_count = 0;           // CodeInputCount
+    u8 code_entry_state = 0;            // CodeEntryState: 0 input, 1 wrong, 2 done
+    u8 text_advance = 0;                // TextAdvance
+    u16 text_font_bank = 0;             // TextFontBank: (old MapScrollX & 7) * 0x1080
+    MapScreenCallback frame_callback = MapScreenCallback::ModeSelect;   // FrameCallback
+    u16 code_error_timer = 0;           // CodeErrorTimer
+    u8 screen_exit_requested = 0;       // ScreenExitRequested
     // CodeHistory0..2, CodeValue (B1B3..B1BA): beyond the program file, never initialised by
     // the original; the reference load leaves zero (passwords.md 5).
     u16 code_history0 = 0;
     u16 code_history1 = 0;
     u16 code_history2 = 0;
     u16 code_value = 0;
-    u8 screen_first_frame = 0;          // ScreenFirstFrame (B1BB)
-    std::array<u8, 4> code_box{{'[', '[', '[', '['}};   // ds:B170, the ENTER CODE boxes
-    u8 fade_entry_count = 0;            // FadeEntryCount (cs:9153), image 0
-    u8 fade_entry_index = 0;            // FadeEntryIndex (cs:9154)
+    u8 screen_first_frame = 0;          // ScreenFirstFrame
+    std::array<u8, 4> code_box{{'[', '[', '[', '['}};   // the ENTER CODE boxes
+    u8 fade_entry_count = 0;            // FadeEntryCount, image 0
+    u8 fade_entry_index = 0;            // FadeEntryIndex
 
     // ---- the video state the screens program ---------------------------------------------------
     bool video_disabled = false;        // DisableVideoOutput in force (attribute PAS clear)
