@@ -15,7 +15,7 @@ namespace pre2 {
 struct Sim;
 
 // The bones a hit throws out (a creature killed by a weapon, the player's lost energy): frame 46h,
-// the first of the four spinning bone frames, with the drawn bit set (frame word 2046h).
+// the first of the four spinning bone frames, with the drawn bit set.
 inline constexpr u16 kBonesFrame = 0x46;
 inline constexpr u16 kBonesBurstFrame = kFrameDrawn | kBonesFrame;
 
@@ -41,8 +41,8 @@ void update_burst_particles(Sim& g);
 // at life 0.
 void tick_score_popups(Sim& g);
 
-// How a hitbox test reaches across (the original's FollowerOverlapMode, 1 while the weapons are
-// tested): a body contact with half the width of the box further left, and it also tells whether
+// How far a hitbox check reaches (the original's FollowerOverlapMode, 1 while the weapons are
+// checked): a body contact with half the width of the box further left, and it also tells whether
 // the upper sprite lands on the lower one; a weapon with the full width, and no landing.
 enum class Reach : u8 { Body, Weapon };
 

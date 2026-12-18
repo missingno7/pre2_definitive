@@ -32,8 +32,8 @@ inline constexpr std::size_t kRingColumns = kPaintColumns;   // 20
 inline constexpr std::size_t kRingRows = kPaintRows;         // 12
 
 // PrevCameraCol values that match no camera column, so that the next tile pass redraws the whole
-// view and the overlay. The original writes 55AAh, except LoadLevel, which writes AA55h; the trace
-// observes the word, so both are kept.
+// view and the overlay. LoadLevel writes the second, everything else the first; the trace observes
+// the word, so both are kept.
 inline constexpr u16 kRedrawRequest = 0x55AA;
 inline constexpr u16 kRedrawRequestAtLoad = 0xAA55;
 

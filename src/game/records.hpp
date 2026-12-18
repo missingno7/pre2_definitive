@@ -351,7 +351,7 @@ struct Fly {
     constexpr bool is_free() const;
 };
 inline constexpr std::size_t kFlyCount = 20;
-inline constexpr i16 kFlyFree = 0x55AA;   // the X of a free fly (ResetLevelState's 55AAh fill)
+inline constexpr i16 kFlyFree = 0x55AA;   // the X of a free fly (ResetLevelState's fill)
 constexpr bool Fly::is_free() const { return x == kFlyFree; }
 
 inline constexpr std::size_t kFlakeCount = 256;   // FlakeTable, words
