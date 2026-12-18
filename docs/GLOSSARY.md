@@ -93,7 +93,11 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | rising block that slides up when the hero nears | `rising_block` | proximity trigger | |
 | hidden passage entered by crouching | `cave` | cave trigger | |
 | checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
-| exit, warp to another level | `exit`, `warp` | level end mode | |
+| exit, warp to another level | `exit`, `warp` (`LevelEnd::Exit`, `LevelEnd::Warp`) | level end mode | |
+| the levels the rules single out: the gorilla (2, and its second part 13), the night forest (3), the tower with the tree (5), the snow level (6, and its second part 15), the ice cave (7), the gorilla's castle (8, expert only like 9), the minotaur (9), the final run (14); 10..15 are not on the world map | `kLevelGorilla`, `kLevelGorillaPart2`, `kLevelNightForest`, `kLevelTower`, `kLevelSnow`, `kLevelSnowPart2`, `kLevelIceCave`, `kLevelCastleGorilla`, `kLevelMinotaur`, `kLevelFinalRun`, `on_world_map` (game/levels.hpp) | level numbers | |
+| what a level's header asks of the camera: a close vertical follow of a standing hero (and no bounce on a hard landing), no horizontal follow, a view that sinks | `LevelFlags`: `close_vertical_follow`, `hard_landings_bounce`, `follows_horizontally`, `view_sinks` | LevelFlags bits 0, 1, 2 | |
+| how a life or the level ends: the game over, the ending, the respawn after a lost life | `GameEnd`, `LevelEnd`, `RespawnCountdown` (`LifeOutcome`) | EndSignal, LevelEndMode, RespawnState | |
+| what the hero's feet found: in the air, landed, above the map | `GroundContact` | AirborneFlag | |
 | lighter: the item that opens the level exit (frame 63h; the player needs it to leave a level) | `lighter` | key | lighter |
 | rope dots: the thread a spider hangs from | `rope_dots` | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
 | flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
@@ -107,6 +111,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
+| how provoked the gorilla is (the hero's swings nearby raise it, time calms it; high, it attacks) | `aggression` (`BossWorkspace::fight`) | BossCounter | |
 | its parts (the body is the gorilla's chest and shoulders) | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
 | the tree (level 5) | `tree` | level 5 tree, Level5Phase | `boss_level5` |
 | its parts: two branches ending in a knot (A 1A4h..1A9h, the one the hero bounces on; B 1AAh..1AFh) and its foliage (C 1B0h..1B2h) | `branch_a`, `branch_b`, `foliage` | parts A, B, C | |

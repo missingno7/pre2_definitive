@@ -169,6 +169,28 @@ went, the frame metrics' two copies became one, and the planar tile graphics hav
 moved. These batches moved code more than they removed it: the reads past tables are in one
 file, and the joystick (about 90 lines) went.
 
+### After batch 6b (state types, signals, levels by name; e80d69b)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 0 | 1 | 1 |
+| assets | 2655 | 0 | 6 | 28 | 140 | 0 | 1 | 0 |
+| game | 13501 | 7 | 22 | 364 | 349 | 2 | 0 | 76 |
+| audio | 2667 | 0 | 3 | 121 | 563 | 2 | 0 | 0 |
+| runtime | 4603 | 0 | 1 | 114 | 67 | 0 | 0 | 9 |
+| render | 2614 | 0 | 0 | 55 | 316 | 0 | 0 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 0 | 0 |
+| **src** | 34658 | 16 | 50 | 727 | 2636 | 4 | 2 | 86 |
+
+Against batches 4 and 5 (asmcmt with the recounted pattern, 2 before and after): narrowing casts
+733 -> 727 (runtime 123 -> 114: the iris centre and the intro hop are signed), traps 87 -> 86 (the
+level segment's), helpers 48 -> 50 (the tile index's lo8/hi8, written again). Hex 2,631 -> 2,636:
+the new enums give their original byte values (`GameEnd::Ending = 0xFF`) on purpose. Lines
++318: the state types and their comments, the per-state and per-stage functions, the level
+names, role_of.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
@@ -427,8 +449,8 @@ handling, the three inverted predicates, input, saves and settings (untouched), 
 edges are equal for every value the shipped game produces but rest on an invariant:
 
 1. `level_load.cpp:121`: a level whose tile graphics outlast its backdrop now stops the program
-   where it used to load (a modded level). **To fix in batch 6b:** write the bytes that outlast
-   the backdrop instead of trapping.
+   where it used to load (a modded level). **Fixed in batch 6b:** the fill writes them again
+   (`game_level_segment`).
 2. `player_internal.hpp:24`: `facing < 0` where the original tests bit 7; every writer stores
    -1, 0 or 1.
 3. `screens_common.cpp:270`: the morph's `|target - value| < 2` differs from the 8-bit wrapped
@@ -450,6 +472,81 @@ present.hpp's routines returning `true` on failure (the carry flag) and describe
 original's labels; state grouped by reset time, the gorilla's split three ways, game state typed
 in the asset layer; input bytes that hold FFh from the keyboard and 1 from the demo; register names
 in comments, field offsets on every record field, dead code. Its ten proposals are batch 6.
+
+### Batch 6b: the state's types, the ends of a life, the levels by name
+
+From the readability review: state grouped by what it belongs to, signals and flags with names,
+the level numbers named, two long routines split. Ten commits (07fd277..e80d69b).
+
+- **LevelFlags** (assets/level_records.hpp) names its three bits from their uses: bit 0 the close
+  vertical follow of a standing hero (camera.cpp; the same bit stops a hard landing from
+  bouncing), bit 1 no horizontal follow, bit 2 the sinking view (the camera keeps sinking, and a
+  hero above the view is out of it); `descent_over()` and `end_descent()` are the tower's
+  `& FEh` and `&= 1`. The raw masks in six files and the renderer's copy are gone.
+- **The levels by name** (game/levels.hpp), from their use and the pictures: the gorilla (2, its
+  second part 13), the night forest (3), the tower (5), the snow level (6, its second part 15),
+  the ice cave (7), the gorilla's castle (8, the first expert-only level), the minotaur (9), the
+  final run (14); `on_world_map` replaces the two private `kFirstBonusLevel`s.
+- **PerLifeBlock** is grouped by subsystem (PlayerLife, CameraFollow, ScreenShake, Lights,
+  BonusReward, LifeOutcome, FrameClock, WorldLife); the gorilla's BossCounter, BossVelX/Y and
+  BossAnimLatch are `BossWorkspace::fight` (aggression, vel_x/y, anim_latch). `reset_life_block`
+  resets both at the moment ResetLevelState clears the block.
+- **The ends of a life and a level**: `GameEnd` (EndSignal: GameOver 01h, Ending FFh), `LevelEnd`
+  (LevelEndMode: Exit 01h, Warp FFh; UpdateLevelState takes any value above Exit as a warp, and
+  still does), `RespawnCountdown` (RespawnState: start at 2, tick, due at 1; F1's step wraps 0 to
+  FFh as the original's `dec`). `GroundContact` (AirborneFlag; SetPlayerAirborne keeps its OR, so
+  a hero who lands and is lifted in the same pass still holds 03h), `FollowDir` (HScrollDir).
+- **bool** where only the truth is read: `has_glider`, `on_platform`, the lights' three flags,
+  `BonusReward::complete`. The game writes 0 and 1 only, and the verification pokes only 1.
+- **Input**: the six inputs are `bool` with an `InputSource` set by each poll; `held_byte()` gives
+  the original's byte (FFh from the key table, 01h from the demo log) for the trace and for the
+  per-life `horizontal_input_held` / `vertical_input_held`, which stay bytes because the source
+  can change between the poll that wrote them and the trace that prints them (a demo's last frame,
+  then the front end, with no per-life reset in between). Nothing pokes the inputs; their trace
+  labels became read-only.
+- **The gorilla**: `run_gorilla_state` is one function per state over a `GorillaFrame` (the values
+  the dispatch reads as the frame begins). **The level exit**: `step_level_exit` is one function
+  per stage. **F1/F2** are `life_keys_end_frame` (input.cpp), called by the frame loop right
+  after `update_player_begin` hides the sprite: the same tick and order.
+- **role_of(slot)** (records.hpp): one decoder of a slot's role and index, the widescreen
+  extension included, used by `RenderSlots::header`, the presenter's `slot_object`,
+  `pool_record` and `is_draw_list_slot`.
+- **The level segment** holds TileIndexTable and the planar file graphics again (review finding 1
+  below): a level whose graphics outlast the backdrop loads as before batch 4 instead of
+  stopping. `game_level_segment` synthesises one (1,280 graphic bytes past the backdrop) and
+  compares the whole segment with the fill before batch 4.
+- **Leftovers**: `level_start_x/y`, `Level5Pose` x/y (tables_spec.py, regenerated), the intro's
+  `hop_vel`, the orbiters' `dy`, the iris centre are signed; `popup_ring_head` is
+  `dust_trail_head` (the trail ring is the dust the hero kicks up); STATE_MAP and ROUTINE_MAP are
+  regenerated.
+
+Looked at and left:
+
+- **`GameState::live` stays an `assets::LevelBlock`.** The game changes the loaded records in
+  place: a spawner's timer, its retirement, its parameters, its flags (busy and climbing are set
+  and cleared, kEntFall is cleared, and placement replaces the loaded flags wholesale), the
+  triggers, the cell changes, the gorilla's record; the template restores all of it at every
+  life, and the trace prints the records in the original layout. The loaded bytes are the
+  block's first state, not a part of it that stays, so there is nothing to separate; state.hpp
+  says so.
+- **`glider_pitch` (AltMomentumStep) is never reset, as in the original.** The reference writes
+  it in three places only (c/player.c:178 and :187, the climb and the dive; c/level.c:317,
+  UpdatePlayerRenderSlot's return to level flight), none of them a reset; its image byte is 03h
+  and game-state.md 4.3 lists it among the variables outside every reset. The code does the same.
+- Register-named state: none is left (the screens' fades and pictures, FlowEvent and the flow
+  state were renamed before this batch); tools/headless/main.cpp prints `levelend ax=%04X`, the
+  reference trace's marker text, which the comparison reads.
+- Duplicates the review listed were gone already: `child_render_slot`/`owner_of`, the hit-burst
+  frame (`kBonesBurstFrame`, once), the slope rule (`surface_depth`, shared).
+- Not renamed here (routine names are batch 6a's): `update_popup_ring`, which advances the dust
+  trail.
+
+Verification. Gate after each commit (sample 20: 564 scenarios, 0 not equal, anywhere 33 equal
+and 1 known; ctest 57 of 57, 58 with the new test), and the two probes of batch 5 (simulation and
+modes) with the output of wide_sim (sim 480/640, pools, geometry, regions, progression 480/640),
+cave_edge, modern_camera and scene_coverage, equal to the baseline (9d7bc80) after every commit.
+At the end: FULLSWEEP; render_fades FADES; pictures PICS, frames FRAMES; MSVC 2022 (19.44) /W4
+/WX clean (every target but the SDL app).
 
 ## Historical dependencies kept
 
@@ -476,7 +573,8 @@ What of the original machine is still modelled after batches 4 and 5, where, and
 - **The level segment** (`level_load.cpp`, `LevelState::map`): the map, the backdrop decoded over
   the rest and the state block's tail where it survives, because a read below the map's last row
   sees them (and the row above the map is the segment's end: DEVIATIONS "Cells above the map").
-  The planar tile graphics are no longer written (batch 4).
+  TileIndexTable and the planar tile graphics are written too (batch 6b; the backdrop covers
+  them in every shipped level).
 - **Reads past tables** (`game/original_layout.hpp`): each named, bounded and documented there.
 - **The sound core's data segment** (`src/audio/core`): the PCM must stay bit-identical and its
   quirks depend on the layout (`audio/core/quirks.hpp`). Not touched by these batches.
@@ -485,13 +583,9 @@ What of the original machine is still modelled after batches 4 and 5, where, and
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
 
-- **Left by batch 2** (signed fields): `level_start_x/y` (assets/level_records.hpp:41) and the
-  generated `Level5Pose` x/y (game/tables/boss.hpp:106) are still `u16` though they hold
-  positions; `IntroSpriteBody::facing/hop_vel` and `GameOverItemBody::dy` (game/screen_state.hpp)
-  and `iris_center_x/y` (game/flow_state.hpp:152) likewise. tools/state_map/gen_state_map.py still
-  gives the retyped fields as `u16` (PlayerX, PlayerVelX, PlayerFacing "1 or FFFFh", ShakeRows,
-  PlatformDeltaX/Y, LastLandY, VScrollTargetRow, the boss slots...), so STATE_MAP.md shows the old
-  types. `PlayerSlot::vel_x_high()/vel_y_high()` have no reader in code (records.hpp:109).
+- **Left by batch 2** (signed fields): done in batch 6b (`level_start_x/y`, `Level5Pose` x/y,
+  `hop_vel`, `GameOverItemBody::dy`, `iris_center_x/y`; STATE_MAP regenerated). Still:
+  `PlayerSlot::vel_x_high()/vel_y_high()` have no reader in code (records.hpp:109).
   `KindWanderer::replan` became `i8` too (its one test is signed).
 - **Written, never read** (remove once the trace writer stops printing them):
   `vertical_input_held`, `unused_countdown`, `state_frame_counter`. Recomputed before every use, so
@@ -510,9 +604,8 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - `fine_scroll` is read signed by the rope dots and unsigned elsewhere (differs only at >= 128,
   inside `scroll_view_up`). `level5_phase` and `level9_boss_energy` must stay 16-bit (only their
   low byte is changed).
-- **Register-named state** in `game/screen_state.hpp` (FadeIn `bl/bh/bp`, FadeOut `bp`, Present
-  `bl/bp`, Mode13Picture `bx`, IntroScene `bp`), `FlowEvent::ax` (and tools/headless/main.cpp:425),
-  `PlayFlowState::restart_ax`, `cell.ch`.
+- **Register-named state**: none left (batch 6b checked); tools/headless/main.cpp:425 keeps the
+  reference trace's marker text `levelend ax=`.
 - **present.hpp** still carries 35 `cs:` addresses in its comments; its routines have callers in
   every module, so no area agent owned it.
 - **Kept only for the trace** (batch 3): the scratch words `effect_origin_x/y`, `effect_frame`,
@@ -522,20 +615,15 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   printing them. (`shake_offset_bytes` and `hud_dirty_count`: done in batch 5.)
 - **Pickup 2Ch** is the axe and also `kLastBonusLetterRange` (pickups.hpp): the weapon test comes
   first, so the bonus-letter range really ends at 2Bh.
-- **Names the sprites settled** (docs/GLOSSARY.md): the exit item is a lighter (code: `key`); the
-  end-of-level props are a pot (62h, code `kPropLid`) on a stove (64h, code `kPropPot`) with its
-  flame; the gorilla's parts are its body, head, guarding arm and striking arm (code `kMiddlePart`,
-  `kWeakPart`, `kGuardPart`, `kStrikePart`). To rename in the next batch that touches them.
+- **Names the sprites settled** (docs/GLOSSARY.md): applied (the naming pass): the lighter, the
+  pot on the stove, the gorilla's body, head, guard arm and strike arm.
 - **Reconstruction errors found:** frontend.md:217 masks the script with 1Fh, the code uses 1FFFh;
   c/level.c:597 says the death bounce moves away from the view centre, it moves toward it.
 - **The vertical scroll step** reads past its table for distances >= 132 (fine into coarse, coarse
   into JumpArcVelTable) and before it for negative ones (the pointer's own bytes, then frame
   hot-spot pairs). Only those two pointer bytes depend on the address 78C6h (batch 4).
-- **Apply the glossary in code** (next naming pass): `vehicle` -> `glider`, `kAnimGlance` ->
-  `kAnimIdleFidget`, `key` -> `lighter`, `kPropLid`/`kPropPot` -> pot/stove, `kMiddlePart`/`kWeakPart`/
-  `kGuardPart`/`kStrikePart` -> body/head/guard arm/strike arm, tree parts A/B/C -> branches and
-  foliage, the pickup types by their sprites (skull, grenade, bomb, light switch, water tap,
-  utensils), the weapons club/hammer/axe/double axe.
+- **Apply the glossary in code**: done by the naming pass; batch 6b added `dust_trail_head`
+  (the routine `update_popup_ring` keeps its name: batch 6a's).
 - **Open: frame E5h.** The last hit of a breakable secret wall throws four particles of frame E5h
   (effects_cells.cpp:158; recon items-and-scoring.md 2 calls E5h "rock debris"), but sprite E5h is
   the word "EXTRA!". Either the wall really throws EXTRA! signs or the frame word means something
@@ -549,18 +637,14 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   also means "dies keeping its terrain response" for kinds that cannot climb. Scratch that is a
   local: `script_frame_flags`, `last_spawned_child`. Duplicates: `child_render_slot`/`owner_of`
   copied in effects_internal.hpp; the hit-burst frame word 2046h twice; the slope-height rule in
-  player_collision.cpp and `child_slope_offset`. (The modern-mode branches: done in batch 5.)
+  player_collision.cpp and `child_slope_offset`. (The duplicates: gone, checked in batch 6b; the
+  modern-mode branches: done in batch 5.)
 - **Flies, not fireflies** (59abec0): blues calls them flies (`fly_t`); the owner agreed. Blues
   removes the flies when the water tap is taken; the original only makes them flee for a while.
 - **Copies left:** the PNG writer and crc32 in src/shell/png.cpp, tools/headless/png.hpp, three
   probes and tests/render/fade_test.cpp; `ScreenTextCell::ch` (scene_screens.hpp:86) should be
   `character`. The screens.cpp blitter copy is gone (batch 2a).
-- **STATE_MAP shows the old types** of the fields batch 2b retyped (tools/state_map/gen_state_map.py
-  119-194: PlayerFacing "1 or FFFFh", ShakeRows, PlatformDeltaX/Y, LastLandY, VScrollTargetRow,
-  CheckpointX/Y, the boss block); regenerate. `PlayerSlot::vel_x_high()/vel_y_high()` are used only
-  by that generator. Still u16 though they hold positions: `LevelHeader::level_start_x/y`, the
-  generated `Level5Pose` x/y, `IntroSpriteBody::facing/hop_vel`, `GameOverItemBody::dy`,
-  `iris_center_x/y`.
+- **STATE_MAP shows the old types**: regenerated in batch 6b.
 - **Still bare after the naming pass:** `returns_after_death` (play_level_state.cpp:53) repeats
   pickup types as numbers that `pickup::` names; effects_contacts.cpp:335 maps pickup type to weapon
   0..3 with literals (the `kWeapon*` constants are private to the player module); the behaviour
