@@ -29,19 +29,16 @@ constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
 // list record's pickup (effect source), a terrain slot's platform (terrain entity) (the widescreen simulation's
 // extension records of those roles included).
 u32 slot_object(const GameState& s, unsigned slot) {
-    const ChildSlot* child = nullptr;
-    if (slot >= kSlotChild0 && slot < kSlotChild0 + kChildSlots) child = &s.slots.children[slot - kSlotChild0];
-    else if (slot >= kSlotWideChild0 && slot < kSlotWideParticle0) child = &s.slots.wide.children[slot - kSlotWideChild0];
-    if (child) return world_object(WorldObjectKind::Entity, child->owner.index);
-    const PoolSlot* listed = nullptr;
-    if (slot >= kSlotDrawList0 && slot < kSlotDrawList0 + kDrawListSlots) listed = &s.slots.pool[slot - kSlotPool0];
-    else if (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0) listed = &s.slots.wide.draw_list[slot - kSlotWideDrawList0];
-    if (listed) return listed->link.index == SourceRef::kNone ? 0 : world_object(WorldObjectKind::EffectSource, listed->link.index);
-    if (slot >= kSlotTerrain0 && slot < kSlotTerrain0 + kTerrainDrawSlots)
-        return world_object(WorldObjectKind::Terrain, s.slots.terrain[slot - kSlotTerrain0].link.index);
-    if (slot >= kSlotWideTerrain0 && slot < kWideSlotCount)
-        return world_object(WorldObjectKind::Terrain, s.slots.wide.terrain[slot - kSlotWideTerrain0].link.index);
-    return 0;
+    const auto [role, i] = role_of(slot);
+    switch (role) {
+    case SlotRole::Child: return world_object(WorldObjectKind::Entity, child_at(s, i).owner.index);
+    case SlotRole::DrawList: {
+        const SourceRef link = draw_list_at(s, i).link;
+        return link.index == SourceRef::kNone ? 0 : world_object(WorldObjectKind::EffectSource, link.index);
+    }
+    case SlotRole::Terrain: return world_object(WorldObjectKind::Terrain, terrain_at(s, i).link.index);
+    default: return 0;
+    }
 }
 
 // draw_object (sprites.c): one render slot of the pass. Clears the drawn bit and ticks the blink

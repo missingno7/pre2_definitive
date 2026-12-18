@@ -136,14 +136,12 @@ unsigned render_slot(const GameState& s, unsigned index) {
 }
 
 PoolSlot* pool_record(GameState& s, unsigned slot) {
-    if (slot >= kSlotPool0 && slot < kSlotPopup0) return &s.slots.pool[slot - kSlotPool0];
-    if (slot >= kSlotWideParticle0 && slot < kSlotWideDrawList0) return &s.slots.wide.particles[slot - kSlotWideParticle0];
-    if (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0) return &s.slots.wide.draw_list[slot - kSlotWideDrawList0];
+    const auto [role, i] = role_of(slot);
+    if (role == SlotRole::Particle) return &particle_at(s, i);
+    if (role == SlotRole::DrawList) return &draw_list_at(s, i);
     return nullptr;
 }
 
-bool is_draw_list_slot(unsigned slot) {
-    return (slot >= kSlotDrawList0 && slot < kSlotPopup0) || (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0);
-}
+bool is_draw_list_slot(unsigned slot) { return role_of(slot).role == SlotRole::DrawList; }
 
 }  // namespace pre2

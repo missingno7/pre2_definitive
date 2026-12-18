@@ -236,6 +236,40 @@ inline constexpr unsigned kSlotWidePopup0 = kSlotWideDrawList0 + (kWideDrawListM
 inline constexpr unsigned kSlotWideTerrain0 = kSlotWidePopup0 + (kWidePopupMax - kPopupSlots);            // 618
 inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax - kTerrainDrawSlots);     // 627
 
+// What a render slot holds. The widescreen extension slots (116..626) continue the roles of the
+// growable pools.
+enum class SlotRole : u8 { Attack, Player, Projectile, Trail, Child, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
+
+// A render slot's role and its record's index among that role's records: the original records
+// first, the widescreen extension's after them (slot 116 holds child 12). The inverse of
+// pools.hpp's *_slot_number.
+struct SlotPlace {
+    SlotRole role;
+    unsigned index;
+};
+
+constexpr SlotPlace role_of(unsigned slot) {
+    if (slot >= kSlotCount) {
+        if (slot < kSlotWideParticle0) return {SlotRole::Child, kChildSlots + (slot - kSlotWideChild0)};
+        if (slot < kSlotWideDrawList0) return {SlotRole::Particle, kParticleSlots + (slot - kSlotWideParticle0)};
+        if (slot < kSlotWidePopup0) return {SlotRole::DrawList, kDrawListSlots + (slot - kSlotWideDrawList0)};
+        if (slot < kSlotWideTerrain0) return {SlotRole::Popup, kPopupSlots + (slot - kSlotWidePopup0)};
+        return {SlotRole::Terrain, kTerrainDrawSlots + (slot - kSlotWideTerrain0)};
+    }
+    if (slot == kSlotAttack) return {SlotRole::Attack, 0};
+    if (slot == kSlotPlayer) return {SlotRole::Player, 0};
+    if (slot < kSlotTrail0) return {SlotRole::Projectile, slot - kSlotProjectile0};
+    if (slot < kSlotChild0) return {SlotRole::Trail, slot - kSlotTrail0};
+    if (slot < kSlotPool0) return {SlotRole::Child, slot - kSlotChild0};
+    if (slot < kSlotDrawList0) return {SlotRole::Particle, slot - kSlotPool0};
+    if (slot < kSlotPopup0) return {SlotRole::DrawList, slot - kSlotDrawList0};
+    if (slot < kSlotTerrain0) return {SlotRole::Popup, slot - kSlotPopup0};
+    if (slot < kSlotL5Mirror0) return {SlotRole::Terrain, slot - kSlotTerrain0};
+    if (slot < kSlotBossPart0) return {SlotRole::L5Mirror, slot - kSlotL5Mirror0};
+    if (slot < kSlotGauge0) return {SlotRole::BossPart, slot - kSlotBossPart0};
+    return {SlotRole::Gauge, slot - kSlotGauge0};
+}
+
 struct WideSlots {
     std::array<ChildSlot, kWideChildMax - kChildSlots> children{};
     std::array<PoolSlot, kWideParticleMax - kParticleSlots> particles{};
@@ -265,23 +299,22 @@ struct RenderSlots {
     // generic walks (DrawSpriteObjects, visibility, hitbox tests on mixed groups, whole-table
     // fills).
     SlotHeader& header(unsigned slot) {
-        if (slot >= kSlotCount) {
-            if (slot < kSlotWideParticle0) return wide.children[slot - kSlotWideChild0];
-            if (slot < kSlotWideDrawList0) return wide.particles[slot - kSlotWideParticle0];
-            if (slot < kSlotWidePopup0) return wide.draw_list[slot - kSlotWideDrawList0];
-            if (slot < kSlotWideTerrain0) return wide.popups[slot - kSlotWidePopup0];
-            return wide.terrain[slot - kSlotWideTerrain0];
+        const auto [role, i] = role_of(slot);
+        switch (role) {
+        case SlotRole::Attack: return attack;
+        case SlotRole::Player: return player;
+        case SlotRole::Projectile: return projectiles[i];
+        case SlotRole::Trail: return trail[i];
+        case SlotRole::Child: return i < kChildSlots ? children[i] : wide.children[i - kChildSlots];
+        case SlotRole::Particle: return i < kParticleSlots ? particle(i) : wide.particles[i - kParticleSlots];
+        case SlotRole::DrawList: return i < kDrawListSlots ? draw_list(i) : wide.draw_list[i - kDrawListSlots];
+        case SlotRole::Popup: return i < kPopupSlots ? popups[i] : wide.popups[i - kPopupSlots];
+        case SlotRole::Terrain: return i < kTerrainDrawSlots ? terrain[i] : wide.terrain[i - kTerrainDrawSlots];
+        case SlotRole::L5Mirror: return l5_mirror(i);
+        case SlotRole::BossPart: return boss_parts[i];
+        case SlotRole::Gauge: break;
         }
-        if (slot == kSlotAttack) return attack;
-        if (slot == kSlotPlayer) return player;
-        if (slot < kSlotTrail0) return projectiles[slot - kSlotProjectile0];
-        if (slot < kSlotChild0) return trail[slot - kSlotTrail0];
-        if (slot < kSlotPool0) return children[slot - kSlotChild0];
-        if (slot < kSlotPopup0) return pool[slot - kSlotPool0];
-        if (slot < kSlotTerrain0) return popups[slot - kSlotPopup0];
-        if (slot < kSlotBossPart0) return terrain[slot - kSlotTerrain0];
-        if (slot < kSlotGauge0) return boss_parts[slot - kSlotBossPart0];
-        return gauge[slot - kSlotGauge0];
+        return gauge[i];
     }
     const SlotHeader& header(unsigned slot) const { return const_cast<RenderSlots*>(this)->header(slot); }
 };
