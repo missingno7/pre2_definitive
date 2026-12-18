@@ -10,16 +10,16 @@
 
 namespace pre2::tables {
 
-// Player state handlers (StateHandlers / AltStateHandlers targets).
+// Player state handlers (StateHandlers / AltStateHandlers targets; Alt = the glider).
 enum class PlayerStateHandler : u8 {
-    UpdatePlayerStateIdle,
-    UpdatePlayerStateRun,
-    UpdatePlayerStateJump,
-    UpdatePlayerStateAttack,
-    UpdatePlayerStateCharge,
-    UpdatePlayerStateCrouch,
-    UpdatePlayerStateHurt,
-    UpdatePlayerAltStateBounce,
+    Idle,  // Original: UpdatePlayerStateIdle
+    Run,  // Original: UpdatePlayerStateRun
+    Jump,  // Original: UpdatePlayerStateJump
+    Attack,  // Original: UpdatePlayerStateAttack
+    Charge,  // Original: UpdatePlayerStateCharge
+    Crouch,  // Original: UpdatePlayerStateCrouch
+    Hurt,  // Original: UpdatePlayerStateHurt
+    GliderUp,  // Original: UpdatePlayerAltStateBounce
     // quirk: entry 8 reads past the table into the text 'LE' (word 454Ch), executed as a bare ret:
     // the glider's hurt state does nothing (player.md 2)
     BareReturn,
@@ -27,8 +27,8 @@ enum class PlayerStateHandler : u8 {
 
 // Projectile kind handlers (ProjectileKindHandlers targets).
 enum class ProjectileKindHandler : u8 {
-    ApplyProjectileHeavy,
-    ApplyProjectileLight,
+    Falls,  // Original: ApplyProjectileHeavy
+    Rises,  // Original: ApplyProjectileLight
     // quirk: kind 2 reads past the table into WeaponOverlayRows (data word 0022h); no shipped
     // weapon has it
     Invalid_0022,
@@ -182,7 +182,7 @@ inline constexpr std::array<WeaponRecord, 4> kWeapons = {{
 
 // AltPitchFrames (ds:7B1B, 7 x u16): AltMomentumStep 0..6 -> glider overlay frame for pose rows
 // whose frame is >= 79h
-inline constexpr std::array<u16, 7> kAltPitchFrames = {
+inline constexpr std::array<u16, 7> kGliderPitchFrames = {
     0x007C, 0x007B, 0x007A, 0x0079, 0x007D, 0x007E, 0x007F,
 };
 
@@ -210,36 +210,36 @@ inline constexpr u16 kGliderPoseTableEnd = 0x0000;  // ds:7B7D: the key word tha
 // StateHandlers (ds:7D2F, 9 x code offset -> PlayerStateHandler): player state 0..8 -> handler,
 // normal mode
 inline constexpr std::array<PlayerStateHandler, 9> kStateHandlers = {
-    PlayerStateHandler::UpdatePlayerStateIdle,  // 0
-    PlayerStateHandler::UpdatePlayerStateRun,  // 1
-    PlayerStateHandler::UpdatePlayerStateJump,  // 2
-    PlayerStateHandler::UpdatePlayerStateAttack,  // 3
-    PlayerStateHandler::UpdatePlayerStateCharge,  // 4
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 5
-    PlayerStateHandler::UpdatePlayerStateAttack,  // 6
-    PlayerStateHandler::UpdatePlayerStateAttack,  // 7
-    PlayerStateHandler::UpdatePlayerStateHurt,  // 8
+    PlayerStateHandler::Idle,  // 0
+    PlayerStateHandler::Run,  // 1
+    PlayerStateHandler::Jump,  // 2
+    PlayerStateHandler::Attack,  // 3
+    PlayerStateHandler::Charge,  // 4
+    PlayerStateHandler::Crouch,  // 5
+    PlayerStateHandler::Attack,  // 6
+    PlayerStateHandler::Attack,  // 7
+    PlayerStateHandler::Hurt,  // 8
 };
 
 // AltStateHandlers (ds:7D6F, 9 x code offset -> PlayerStateHandler): player state 0..8 -> handler
 // with the glider (index + 40h in the shared dispatch)
-inline constexpr std::array<PlayerStateHandler, 9> kAltStateHandlers = {
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 0
-    PlayerStateHandler::UpdatePlayerStateRun,  // 1
-    PlayerStateHandler::UpdatePlayerAltStateBounce,  // 2
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 3
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 4
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 5
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 6
-    PlayerStateHandler::UpdatePlayerStateCrouch,  // 7
+inline constexpr std::array<PlayerStateHandler, 9> kGliderStateHandlers = {
+    PlayerStateHandler::Crouch,  // 0
+    PlayerStateHandler::Run,  // 1
+    PlayerStateHandler::GliderUp,  // 2
+    PlayerStateHandler::Crouch,  // 3
+    PlayerStateHandler::Crouch,  // 4
+    PlayerStateHandler::Crouch,  // 5
+    PlayerStateHandler::Crouch,  // 6
+    PlayerStateHandler::Crouch,  // 7
     PlayerStateHandler::BareReturn,  // 8
 };
 
 // ProjectileKindHandlers (ds:79EC, 4 x code offset -> ProjectileKindHandler): projectile kind
 // (WeaponFlags >> 1) & 3 -> per-frame velocity handler
 inline constexpr std::array<ProjectileKindHandler, 4> kProjectileKindHandlers = {
-    ProjectileKindHandler::ApplyProjectileHeavy,  // 0
-    ProjectileKindHandler::ApplyProjectileLight,  // 1
+    ProjectileKindHandler::Falls,  // 0
+    ProjectileKindHandler::Rises,  // 1
     ProjectileKindHandler::Invalid_0022,  // 2
     ProjectileKindHandler::Invalid_003A,  // 3
 };

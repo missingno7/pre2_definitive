@@ -263,14 +263,14 @@ void update_player_state_hurt(Sim& g, u8 script) {
 // Original: the state handler call of UpdatePlayer (StateHandlers / AltStateHandlers).
 void dispatch_player_state(Sim& g, PlayerStateHandler handler, u8 key, u8 script) {
     switch (handler) {
-    case PlayerStateHandler::UpdatePlayerStateIdle: update_player_state_idle(g, script); return;
-    case PlayerStateHandler::UpdatePlayerStateRun: update_player_state_run(g, key, script); return;
-    case PlayerStateHandler::UpdatePlayerStateJump: update_player_state_jump(g, script); return;
-    case PlayerStateHandler::UpdatePlayerStateAttack: update_player_state_attack(g, key, script); return;
-    case PlayerStateHandler::UpdatePlayerStateCharge: update_player_state_charge(g, script); return;
-    case PlayerStateHandler::UpdatePlayerStateCrouch: update_player_state_crouch(g, key, script); return;
-    case PlayerStateHandler::UpdatePlayerStateHurt: update_player_state_hurt(g, script); return;
-    case PlayerStateHandler::UpdatePlayerAltStateBounce: update_player_glider_up(g); return;
+    case PlayerStateHandler::Idle: update_player_state_idle(g, script); return;
+    case PlayerStateHandler::Run: update_player_state_run(g, key, script); return;
+    case PlayerStateHandler::Jump: update_player_state_jump(g, script); return;
+    case PlayerStateHandler::Attack: update_player_state_attack(g, key, script); return;
+    case PlayerStateHandler::Charge: update_player_state_charge(g, script); return;
+    case PlayerStateHandler::Crouch: update_player_state_crouch(g, key, script); return;
+    case PlayerStateHandler::Hurt: update_player_state_hurt(g, script); return;
+    case PlayerStateHandler::GliderUp: update_player_glider_up(g); return;
     case PlayerStateHandler::BareReturn:
         // quirk: the glider's hurt state has no handler (its table entry is a bare return):
         // nothing happens (player.md 2)

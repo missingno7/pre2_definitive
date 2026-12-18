@@ -103,47 +103,47 @@ inline constexpr std::array<BossJoint, 46> kBossJointTable = {{
 }};
 
 // Level-5 tree part placement {X, Y, frame} (6 bytes).
-struct Level5Pose {
+struct TreePose {
     u16 x;
     u16 y;
     u16 frame;  // FFFFh = hidden
 };
 
-// Level5PartAPoses (ds:A485, 4 x 2 x Level5Pose): branch A (the one the hero bounces on) pose row
+// Level5PartAPoses (ds:A485, 4 x 2 x TreePose): branch A (the one the hero bounces on) pose row
 // 0..3 (3 = hit) -> {slot 107, slot 106}
-inline constexpr std::array<std::array<Level5Pose, 2>, 4> kLevel5PartAPoses = {{
+inline constexpr std::array<std::array<TreePose, 2>, 4> kTreeBranchAPoses = {{
     {{{0x03A9, 0x07D4, 0x01A4}, {0x03D1, 0x07B9, 0x01A5}}},
     {{{0x03A2, 0x07A6, 0x01A6}, {0x03B4, 0x079F, 0x01A7}}},
     {{{0x0396, 0x078A, 0x01A8}, {0x03B6, 0x079C, 0x01A9}}},
     {{{0x03E0, 0x0795, 0x01B6}, {0x0000, 0x0000, 0xFFFF}}},
 }};
 
-// Level5PartBPoses (ds:A4B5, 4 x 2 x Level5Pose): branch B pose row 0..3 (3 = hit) -> {slot 105,
-// slot 104}
-inline constexpr std::array<std::array<Level5Pose, 2>, 4> kLevel5PartBPoses = {{
+// Level5PartBPoses (ds:A4B5, 4 x 2 x TreePose): branch B pose row 0..3 (3 = hit) -> {slot 105, slot
+// 104}
+inline constexpr std::array<std::array<TreePose, 2>, 4> kTreeBranchBPoses = {{
     {{{0x03D5, 0x07C1, 0x01AA}, {0x03FA, 0x07B6, 0x01AB}}},
     {{{0x03E8, 0x07A8, 0x01AC}, {0x03FF, 0x0788, 0x01AD}}},
     {{{0x03D9, 0x079B, 0x01AE}, {0x03FF, 0x07A8, 0x01AF}}},
     {{{0x0405, 0x07A9, 0x01B7}, {0x0000, 0x0000, 0xFFFF}}},
 }};
 
-// Level5PartCFrames (ds:A4E5, 3 x Level5Pose): foliage frame 0..2 -> slot 103
-inline constexpr std::array<Level5Pose, 3> kLevel5PartCFrames = {{
+// Level5PartCFrames (ds:A4E5, 3 x TreePose): foliage frame 0..2 -> slot 103
+inline constexpr std::array<TreePose, 3> kTreeFoliageFrames = {{
     {0x03E3, 0x0773, 0x01B0}, {0x03E4, 0x0771, 0x01B1},
     {0x03E4, 0x0773, 0x01B2},
 }};
 
-// (ds:B079, 2 x Level5Pose): quirk: Level5PartAPoses row FFh. After a phase-2 hit at pose 0
+// (ds:B079, 2 x TreePose): quirk: Level5PartAPoses row FFh. After a phase-2 hit at pose 0
 // Level5PartAPose becomes FFh and UpdateLevel5Sequence reads row FFh (8-bit mul: FFh * 0Ch = 0BF4h)
 // from the CodeScanCharTable text: slots 107/106 move off the map until the next step wraps the
 // pose (bosses.md 3.3).
-inline constexpr std::array<Level5Pose, 2> kLevel5BranchAPoseRowFF = {{{0x452D, 0x2D2D, 0x2D2D}, {0x2D2D, 0x2D2D, 0x2D2D}}};
+inline constexpr std::array<TreePose, 2> kTreeBranchAPoseRowFF = {{{0x452D, 0x2D2D, 0x2D2D}, {0x2D2D, 0x2D2D, 0x2D2D}}};
 
-// (ds:B06D, 2 x Level5Pose): quirk: Level5PartAPoses row FEh. A second phase-2 hit on the frame the
+// (ds:B06D, 2 x TreePose): quirk: Level5PartAPoses row FEh. A second phase-2 hit on the frame the
 // pose becomes FFh (the parts are still placed from row 0 on that frame) takes it to FEh six frames
 // later (FEh * 0Ch = 0BE8h), again in the CodeScanCharTable text. Both rows stand off the map,
 // where no weapon reaches the target, so FEh is the lowest pose.
-inline constexpr std::array<Level5Pose, 2> kLevel5BranchAPoseRowFE = {{{0x3534, 0x3736, 0x3938}, {0x2D30, 0x2D2D, 0x412D}}};
+inline constexpr std::array<TreePose, 2> kTreeBranchAPoseRowFE = {{{0x3534, 0x3736, 0x3938}, {0x2D30, 0x2D2D, 0x412D}}};
 
 // Level-9 schedule entry {script, repeat count} (4 bytes).
 struct Level9ScheduleEntry {

@@ -616,22 +616,22 @@ void update_roller(Sim& g, unsigned c) {
 }  // namespace
 
 // The behaviour of a creature's kind (ChildHandlerTable).
-void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c, u8 script_events) {
-    using tables::ChildHandler;
+void run_child_handler(Sim& g, tables::CreatureHandler handler, unsigned c, u8 script_events) {
+    using tables::CreatureHandler;
     switch (handler) {
-    case ChildHandler::UpdateGroundChild: update_dropper(g, c); return;
-    case ChildHandler::CullChildOnly: update_passive_creature(g, c); return;
-    case ChildHandler::UpdateBobChild: update_rope_bob(g, c); return;
-    case ChildHandler::UpdateWalkerChild: update_rope_walker(g, c); return;
-    case ChildHandler::UpdateOrbitChild: update_pendulum(g, c); return;
-    case ChildHandler::UpdatePounceChild: update_pouncer(g, c); return;
-    case ChildHandler::UpdateWanderingChild: update_wanderer(g, c); return;
-    case ChildHandler::UpdateLeaperChild: update_diver(g, c); return;
-    case ChildHandler::UpdateHopChild: update_hopper(g, c); return;
-    case ChildHandler::UpdatePatrolChild: update_patroller(g, c); return;
-    case ChildHandler::UpdateChargerChild: update_charger(g, c, script_events); return;
-    case ChildHandler::UpdateLeapChild: update_ambusher(g, c, script_events); return;
-    case ChildHandler::UpdateLaunchedChild: update_roller(g, c); return;
+    case CreatureHandler::Dropper: update_dropper(g, c); return;
+    case CreatureHandler::Passive: update_passive_creature(g, c); return;
+    case CreatureHandler::RopeBob: update_rope_bob(g, c); return;
+    case CreatureHandler::RopeWalker: update_rope_walker(g, c); return;
+    case CreatureHandler::Pendulum: update_pendulum(g, c); return;
+    case CreatureHandler::Pouncer: update_pouncer(g, c); return;
+    case CreatureHandler::Wanderer: update_wanderer(g, c); return;
+    case CreatureHandler::Diver: update_diver(g, c); return;
+    case CreatureHandler::Hopper: update_hopper(g, c); return;
+    case CreatureHandler::Patroller: update_patroller(g, c); return;
+    case CreatureHandler::Charger: update_charger(g, c, script_events); return;
+    case CreatureHandler::Ambusher: update_ambusher(g, c, script_events); return;
+    case CreatureHandler::Roller: update_roller(g, c); return;
     }
     unreachable_quirk("objects: unknown child handler");
 }

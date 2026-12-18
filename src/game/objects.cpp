@@ -21,7 +21,7 @@ namespace objects_detail {
 
 namespace {
 
-// Animation scripts (kChildScripts, entities.md 5) are sequences of 16-bit words:
+// Animation scripts (kCreatureScripts, entities.md 5) are sequences of 16-bit words:
 // - a negative word is a jump: a relative offset in bytes (two per word); the walk follows it;
 // - any other word is a frame command: bits 0..12 the frame number minus kScriptFrameBase,
 //   bits 13..15 event flags that the event-driven creatures (kinds 10 and 11) wait for.
@@ -36,9 +36,9 @@ constexpr u16 kRemapFrameBase = 0x35;       // the transformed frames are number
 }  // namespace
 
 u16 child_script_word(int index) {
-    if (index < 0 || static_cast<std::size_t>(index) >= tables::kChildScripts.size())
+    if (index < 0 || static_cast<std::size_t>(index) >= tables::kCreatureScripts.size())
         unreachable_quirk("objects: child script walk left ChildScriptTable (entities.md 5)");
-    return tables::kChildScripts[static_cast<std::size_t>(index)];
+    return tables::kCreatureScripts[static_cast<std::size_t>(index)];
 }
 
 // The surface height of ground tile `tile` under creature c, in pixels below the cell top
@@ -358,7 +358,7 @@ namespace {
 // step 6), or none when the frame has no transformed form. The ranges ascend; the terminator's
 // low word 0xFFFF lies above every frame, so running off the 16 ranges means "not remapped".
 std::optional<u16> transformed_frame(u16 frame) {
-    for (const tables::FrameRemapRange& r : tables::kChildFrameRemapTable) {
+    for (const tables::FrameRemapRange& r : tables::kTransformFrameRemap) {
         if (frame < r.low) break;
         if (frame <= r.high) return static_cast<u16>(r.replacement + kRemapFrameBase);
     }
@@ -411,13 +411,13 @@ void update_creature(Sim& g, unsigned c) {
     // The original indexes its handler table with the kind byte doubled in 8 bits, so kinds
     // 0x80..0xFF behave as kind & 0x7F.
     const unsigned kind = spawner_of(g.st, c).kind & assets::kEntityKindMask;
-    if (kind >= tables::kChildHandlerTable.size())
+    if (kind >= tables::kCreatureHandlers.size())
         unreachable_quirk("objects: child of an entity kind above 12 (ChildHandlerTable overrun, entities.md 5)");
-    run_child_handler(g, tables::kChildHandlerTable[kind], c, step.events);
+    run_child_handler(g, tables::kCreatureHandlers[kind], c, step.events);
 }
 
 // The script of creature c, which spawner `e` just placed: the `0x7D01, kind` section is searched
-// from kChildScriptSearchStart, then the first word equal to the spawner's sprite minus
+// from kCreatureScriptSearchStart, then the first word equal to the spawner's sprite minus
 // kScriptFrameBase (the entry's key and first frame).
 // quirk: both searches are unbounded and the first match wins, even inside another entry
 // (entities.md 5). Leaving the scripts is the original's scan through foreign data (the recon's
@@ -425,7 +425,7 @@ void update_creature(Sim& g, unsigned c) {
 void set_spawned_child_script(Sim& g, unsigned c, const assets::Entity& e) {
     const u16 key = static_cast<u16>(e.sprite - kScriptFrameBase);
     const u16 kind = e.kind & assets::kEntityKindMask;
-    int index = tables::kChildScriptSearchStart.index;
+    int index = tables::kCreatureScriptSearchStart.index;
     while (!(child_script_word(index) == kScriptSectionMarker && child_script_word(index + 1) == kind)) ++index;
     index += 2;
     while (child_script_word(index) != key) ++index;
@@ -461,9 +461,9 @@ void update_objects(Sim& g) {
                             (s.game.expert_mode == 1 || !(spawner.kind & assets::kEntityExpertOnly));
         if (active) {
             const unsigned kind = spawner.kind & assets::kEntityKindMask;
-            if (kind >= tables::kEntityHandlerTable.size())
+            if (kind >= tables::kSpawnerHandlers.size())
                 unreachable_quirk("objects: entity kind above 12 (EntityHandlerTable overrun, entities.md 5)");
-            if (const std::optional<unsigned> placed = run_entity_handler(g, tables::kEntityHandlerTable[kind], EntityRef{i}))
+            if (const std::optional<unsigned> placed = run_entity_handler(g, tables::kSpawnerHandlers[kind], EntityRef{i}))
                 set_spawned_child_script(g, *placed, spawner);
         }
         // quirk: a stride of 0 makes the original process this record forever (entities.md 3).

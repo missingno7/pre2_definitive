@@ -223,19 +223,19 @@ Placed spawn_roller(Sim& g, EntityRef ref) {
 }  // namespace
 
 // The spawner of a kind (EntityHandlerTable): the creature it placed, if any.
-std::optional<unsigned> run_entity_handler(Sim& g, tables::EntityHandler handler, EntityRef e) {
-    using tables::EntityHandler;
+std::optional<unsigned> run_entity_handler(Sim& g, tables::SpawnerHandler handler, EntityRef e) {
+    using tables::SpawnerHandler;
     switch (handler) {
-    case EntityHandler::SpawnDropOverPlayer: return spawn_dropper(g, e);
-    case EntityHandler::SpawnChildWhenVisible: return spawn_when_visible(g, e);
-    case EntityHandler::SpawnFixedChild: return spawn_when_visible_with_flags(g, e, kFlagsOneShot);
-    case EntityHandler::SpawnChildLatchState37: return spawn_when_visible_with_flags(g, e, kFlagsHidden);
-    case EntityHandler::SpawnChildResetCounters: return spawn_pendulum(g, e);
-    case EntityHandler::SpawnChildLatched: return spawn_when_visible_with_flags(g, e, kFlagsOneShot);
-    case EntityHandler::SpawnChildWithFlags: return spawn_patroller(g, e);
-    case EntityHandler::SpawnChildOnPlayerBox: return spawn_charger(g, e);
-    case EntityHandler::SpawnChildRandomY: return spawn_ambusher(g, e);
-    case EntityHandler::SpawnChildOnApproach: return spawn_roller(g, e);
+    case SpawnerHandler::Dropper: return spawn_dropper(g, e);
+    case SpawnerHandler::Passive: return spawn_when_visible(g, e);
+    case SpawnerHandler::RopeBob: return spawn_when_visible_with_flags(g, e, kFlagsOneShot);
+    case SpawnerHandler::RopeWalker: return spawn_when_visible_with_flags(g, e, kFlagsHidden);
+    case SpawnerHandler::Pendulum: return spawn_pendulum(g, e);
+    case SpawnerHandler::OneShot: return spawn_when_visible_with_flags(g, e, kFlagsOneShot);
+    case SpawnerHandler::Patroller: return spawn_patroller(g, e);
+    case SpawnerHandler::Charger: return spawn_charger(g, e);
+    case SpawnerHandler::Ambusher: return spawn_ambusher(g, e);
+    case SpawnerHandler::Roller: return spawn_roller(g, e);
     }
     unreachable_quirk("objects: unknown entity handler");
 }

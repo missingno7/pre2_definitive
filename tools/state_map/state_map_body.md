@@ -114,7 +114,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 |---|---|---|---|---|
 | `slots.player.anim_ptr` (PlayerAnimPtr) | `tables::PlayerAnimRef` | into ds:7B9F..7CDE | (p - 7B9Fh) / 2 | 0000h -> `tables::kNoPlayerAnim` (FFFFh), left by ResetRenderSlots; see open question 1 |
 | `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | `kNoProjectileScript` = 0000h (ResetRenderSlots; the tally and game-over screen reuse slots 2..5 without writing it) |
-| `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::ChildScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kChildScriptSearchStart` (A871h); intro `kIntroSceneChildScript` |
+| `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
 | `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `per_life.boss_anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |

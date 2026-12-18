@@ -103,8 +103,8 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
         unreachable_quirk("projectile kind past ProjectileKindHandlers");
     }
     switch (tables::kProjectileKindHandlers[ps.kind]) {
-    case ProjectileKindHandler::ApplyProjectileHeavy: apply_projectile_heavy(ps); return;
-    case ProjectileKindHandler::ApplyProjectileLight: apply_projectile_light(ps); return;
+    case ProjectileKindHandler::Falls: apply_projectile_heavy(ps); return;
+    case ProjectileKindHandler::Rises: apply_projectile_light(ps); return;
     case ProjectileKindHandler::Invalid_0022:
         // quirk: kind 2 calls the data word 0x0022 (inside WeaponOverlayRows); no shipped weapon
         // has kind 2 (WeaponFlags 01h / 03h give kinds 0 / 1)

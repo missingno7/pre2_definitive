@@ -74,7 +74,7 @@ inline bool faces_left(const ChildSlot& creature) { return creature.faces_left()
 // `speed`, negated when `left` holds (-32768 stays itself, as in 16 bits).
 inline i16 directed(i16 speed, bool left) { return left ? wrap16(-speed) : speed; }
 
-// Word `index` of kChildScripts. The original walks the scripts without a bound; leaving them is
+// Word `index` of kCreatureScripts. The original walks the scripts without a bound; leaving them is
 // a read of memory that is not a script (entities.md 5): trapped.
 u16 child_script_word(int index);
 
@@ -98,10 +98,10 @@ void face_player(Sim& g, unsigned c);
 // ---- terrain response and creature behaviour (objects_children.cpp) ------------------------------
 void update_object_terrain(Sim& g, unsigned c);
 // `script_events`: the events of the frame its script just played (kinds 10 and 11 wait for one).
-void run_child_handler(Sim& g, tables::ChildHandler handler, unsigned c, u8 script_events);
+void run_child_handler(Sim& g, tables::CreatureHandler handler, unsigned c, u8 script_events);
 
 // ---- spawners (objects_spawn.cpp); the creature placed, if any -----------------------------------
-std::optional<unsigned> run_entity_handler(Sim& g, tables::EntityHandler handler, EntityRef e);
+std::optional<unsigned> run_entity_handler(Sim& g, tables::SpawnerHandler handler, EntityRef e);
 
 }  // namespace objects_detail
 }  // namespace pre2

@@ -19,7 +19,7 @@ struct Sim;
 void update_objects(Sim& g);
 
 // Creature `child` (0..11, render slot 11 + child): its script jumps to its death animation
-// (past the next 0x7D00 word of kChildScripts). Original: SkipScriptToMarker.
+// (past the next 0x7D00 word of kCreatureScripts). Original: SkipScriptToMarker.
 void skip_script_to_marker(Sim& g, unsigned child);
 
 // The player loses one energy piece; past the last piece of a heart a heart goes (pieces 5

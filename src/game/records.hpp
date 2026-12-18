@@ -24,7 +24,7 @@ namespace pre2 {
 // conversion, range and sentinel of every pointer-valued field.
 
 using tables::BossAnimRef;          // kBossAnimScripts, byte index
-using tables::ChildScriptRef;       // kChildScripts, word index
+using tables::CreatureScriptRef;       // kCreatureScripts, word index
 using tables::GameOverPathRef;      // kGameOverOrbitPaths, word index
 using tables::Level9ScriptRef;      // kLevel9Scripts, byte index
 using tables::PlayerAnimRef;        // kPlayerAnimScripts, word index
@@ -154,7 +154,7 @@ struct ChildSlot : SlotHeader {
     EntityRef owner{};          // +6: no sentinel; valid while the slot is live
     i16 vel_x = 0;              // +8: 1/16 px per frame; -1 = face left, no X step (kFaceLeft)
     i16 vel_y = 0;              // +0Ah: 1/16 px per frame, + = down
-    ChildScriptRef script{};    // +0Ch
+    CreatureScriptRef script{};    // +0Ch
     u8 state = 0;               // +0Eh: FFh dying; >= 0Ah committed
     u8 hit_points = 0;          // +0Fh
     u8 hit_counter = 0;         // +10h: bits 0..1 stomps, 2..5 pogo bounces
@@ -296,7 +296,7 @@ struct RenderSlots {
 struct IntroSpriteBody {        // slots 2..9 in RunLevelIntroScene (RenderSlot2Owner..State)
     u16 owner = 0;              // +6: written 0, not read
     bool faces_left = false;    // +9: the word 0 or -1; bit 7 of its byte mirrors the frame
-    ChildScriptRef script{};    // +0Ch: kIntroSceneChildScript at setup (StepSpriteAnimation)
+    CreatureScriptRef script{};    // +0Ch: kIntroSceneCreatureScript at setup (StepSpriteAnimation)
     u16 hop_vel = 0;            // +0Eh: walk-off hop velocity (word)
 };
 struct GameOverItemBody {       // slots 31..33 (pool 8..10) in RunGameOverScreen

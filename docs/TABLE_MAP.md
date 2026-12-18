@@ -13,7 +13,7 @@ immediate inside the table (automatic scan of `src/*.ASM`) plus readers listed i
 |---|---|---|---|---|---|
 | `PlayerAnimRef` | `kPlayerAnimScripts` | ds:7B9F..7CDE | 7B9Fh | word (u16) | AnimSeqPtrTable entries, PlayerAnimPtr (state), literal 7BA7h/7C6Bh/7CAFh |
 | `ProjectileScriptRef` | `kProjectileScripts` | ds:79F0..7B03 (extracted scripts) | script start | word (u16) | projectile slot +0Ch (state), the script word after VelX/VelY |
-| `ChildScriptRef` | `kChildScripts` | ds:A863..ACB6 | A863h | word (u16) | child slot +0Ch, RenderSlot2Script (state); UpdateObjects search base A86Fh+2; literal AB4Bh |
+| `CreatureScriptRef` | `kCreatureScripts` | ds:A863..ACB6 | A863h | word (u16) | child slot +0Ch, RenderSlot2Script (state); UpdateObjects search base A86Fh+2; literal AB4Bh |
 | `GameOverPathRef` | `kGameOverOrbitPaths` | ds:B020..B067 | B020h | word (u16) | game-over slot +0Ch (state); literal B020h/B032h/B054h |
 | `WindScriptRef` | `kWindScripts` | ds:2D60..2D89 | 2D60h | word (u16) | LevelScriptTable entries, ScriptPointer (state) |
 | `BossAnimRef` | `kBossAnimScripts` | ds:A427..A484 | A427h | byte (u8) | BossAnimCursor/BossAnimPtr/BossAnimLatch (state; image A427h); literal A427h..A480h |
@@ -37,7 +37,7 @@ Other pointer conversions:
 | BitReverseTable | cs:2F34 | 256 | `kBitReverseTable` | `std::array<u8, 256>` |  | code segment (MODULE2); equals reverse8(i) |
 | InputAnimTable | ds:7B7F | 32 | `kInputAnimTable` | `std::array<u8, 32>` | UpdatePlayer |  |
 | StateHandlers | ds:7D2F | 18 | `kStateHandlers` | `std::array<PlayerStateHandler, 9>` | UpdatePlayer | entries 9..31 (46 zero bytes up to AltStateHandlers) are never indexed: states are 0..8 |
-| AltStateHandlers | ds:7D6F | 18 | `kAltStateHandlers` | `std::array<PlayerStateHandler, 9>` |  | entry 8 = text 'LE' read as code (BareReturn) |
+| AltStateHandlers | ds:7D6F | 18 | `kGliderStateHandlers` | `std::array<PlayerStateHandler, 9>` |  | entry 8 = text 'LE' read as code (BareReturn) |
 | (no label) | ds:7B9F..7CDE | 320 | `kPlayerAnimScripts` | `std::array<u16, 160> (heap, PlayerAnimRef)` | AdvancePlayerAnim, ItemTallyPath, LevelExitNoTally, LevelTransitionStart, RunLevelIntroScene, UpdatePlayerStateIdle | unlabeled: follows InputAnimTable (ds:7B9F..7CDE) |
 | AnimSeqPtrTable | ds:7CDF | 80 | `kAnimSeqPtrTable` | `std::array<PlayerAnimRef, 40>` | DetectSbFail, SetPlayerAnim, SetPlayerAnimLocked, ShowMode13PictureFadeIn, ShowWorldMapScrollIn, SkipScriptToMarker, UpdateObjects, UpdatePlayerStateIdle |  |
 | JumpArcVelTable | ds:79CE | 18 | `kJumpArcVelTable` | `std::array<i16, 9>` | UpdatePlayerStateJump | the label spans 30 bytes; words 9..14 are the idle-fidget windows (kIdleFidgetWindows) |
@@ -45,7 +45,7 @@ Other pointer conversions:
 | ProjectileKindHandlers | ds:79EC | 8 | `kProjectileKindHandlers` | `std::array<ProjectileKindHandler, 4>` | UpdatePlayerProjectiles | kinds 2 and 3 are data words (player.c header) |
 | WeaponOverlayRows | ds:79F0..7B03 | 276 | `kWeaponOverlayRows, kProjectileScripts, kProjectileLaunches` | `WeaponOverlayRow / u16 / ProjectileLaunch arrays` | UpdatePlayerStateAttack, UpdatePlayerStateCharge | pointer-linked: WeaponOverlayTable pointers -> row ranges; projectile scripts extracted (ProjectileScriptRef) |
 | WeaponOverlayTable, WeaponRecoveryTime, WeaponPower, WeaponFlags | ds:7B04 | 20 | `kWeapons` | `std::array<WeaponRecord, 4>` | UpdatePlayerStateAttack, UpdatePlayerStateCharge | overlay pointer 79F0h/7A32h/7A74h/7ABCh -> (first_row, row_count) |
-| AltPitchFrames | ds:7B1B | 14 | `kAltPitchFrames` | `std::array<u16, 7>` | UpdatePlayerRenderSlot |  |
+| AltPitchFrames | ds:7B1B | 14 | `kGliderPitchFrames` | `std::array<u16, 7>` | UpdatePlayerRenderSlot |  |
 | (no label) | ds:7B29 | 84 | `kGliderPoseTable` | `std::array<GliderPoseRow, 14>` | UpdatePlayerRenderSlot | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
 | SideTileHandlers | ds:7D95 | 26 | `kSideTileHandlers` | `std::array<TileHandler, 13>` | DispatchSideTileClass24, DispatchSideTileHandler | quirk: classes 3..12 alias the next two tables (physics-and-collision.md 8); shipped maps use 0..2; classes >= 13 read code-offset words of L5Projectile state (not a table) |
 | GroundTileHandlers | ds:7D9B | 20 | `kGroundTileHandlers` | `std::array<TileHandler, 10>` | UpdatePlayerTileContact | quirk: types 7..9 alias CeilingTileHandlers (physics-and-collision.md 7); shipped maps use 0..6; types >= 10 read L5Projectile state |
@@ -54,19 +54,19 @@ Other pointer conversions:
 | VScrollCoarseStepTable | ds:794A | 132 | `kVScrollCoarseStepTable` | `std::array<u8, 132>` | UpdateVerticalCamera |  |
 | (no label) | ds:78C6..7B17 | 594 | `kVScrollStepReadWindow` | `std::array<u8, 594>` | UpdateVerticalCamera | quirk read window (R7) |
 | FrameWidths, FrameHeights, FrameHotX, FrameHotY, MapMarkerFrameSize | ds:7190, ds:752A | 1844 | `kFrameMetrics` | `std::array<FrameMetrics, 460>` | BuildFrameOffsets, DrawSpriteObjects, LandPlayerOnGround, LoadSpriteSheet, MoveSpriteDataUp, ShowWorldMapScrollIn, SpriteObjectLoop, TestHitboxOverlap, TestHitboxOverlapInset, TryLandOnTerrainEntity, UpdatePlayerCollision, UpdatePlayerTileContact | two interleaved byte-pair tables merged; FrameHotY emitted as transformed by LoadSpriteSheet; MapMarkerFrameSize = kFrameMetrics[457] |
-| ChildHandlerTable | cs:6AA9 | 26 | `kChildHandlerTable` | `std::array<ChildHandler, 13>` | UpdateObjects | code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5) |
-| EntityHandlerTable | cs:6AC3 | 26 | `kEntityHandlerTable` | `std::array<EntityHandler, 13>` | UpdateObjects | code segment (MODULE3) |
-| ChildFrameRemapTable | ds:A801 | 96 | `kChildFrameRemapTable` | `std::array<FrameRemapRange, 16>` | UpdateObjects | 16 ranges + terminator low word FFFFh; the bytes after it (A863h..A870h) are a script, in kChildScripts |
-| ChildScriptTable | ds:A863..ACB6 | 1108 | `kChildScripts` | `std::array<u16, 554> (heap, ChildScriptRef)` | ClassifyTileCache, ComputePasswordCode, RunLevelIntroScene, ScriptStepBack, ScriptStepForward, SkipScriptToMarker, StepSpriteAnimation, UpdateObjects | quirk: the key search has no bound and the first equal word wins (entities.md 5) |
+| ChildHandlerTable | cs:6AA9 | 26 | `kCreatureHandlers` | `std::array<CreatureHandler, 13>` | UpdateObjects | code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5) |
+| EntityHandlerTable | cs:6AC3 | 26 | `kSpawnerHandlers` | `std::array<SpawnerHandler, 13>` | UpdateObjects | code segment (MODULE3) |
+| ChildFrameRemapTable | ds:A801 | 96 | `kTransformFrameRemap` | `std::array<FrameRemapRange, 16>` | UpdateObjects | 16 ranges + terminator low word FFFFh; the bytes after it (A863h..A870h) are a script, in kCreatureScripts |
+| ChildScriptTable | ds:A863..ACB6 | 1108 | `kCreatureScripts` | `std::array<u16, 554> (heap, CreatureScriptRef)` | ClassifyTileCache, ComputePasswordCode, RunLevelIntroScene, ScriptStepBack, ScriptStepForward, SkipScriptToMarker, StepSpriteAnimation, UpdateObjects | quirk: the key search has no bound and the first equal word wins (entities.md 5) |
 | PlayerBoxSpawnOffsets | ds:A343 | 16 | `kPlayerBoxSpawnOffsets` | `std::array<i16, 8>` | SpawnChildOnPlayerBox |  |
 | BossAnimScripts | ds:A427..A484 | 94 | `kBossAnimScripts` | `std::array<u8, 94> (heap, BossAnimRef)` | UpdateBossFight | BossAnimCursor / BossAnimPtr / BossAnimLatch hold BossAnimRef values (state) |
 | BossOpTable | ds:A571 | 380 | `kBossOpTable` | `std::array<BossOp, 19>` | ComputeBossPose, PlaceBossParts, UpdateBossFight | part pointers (A403h + 6k, state records) -> part index k |
 | BossJointTable | ds:A6ED | 276 | `kBossJointTable` | `std::array<BossJoint, 46>` | FindBossJointOffset | quirk: the search has no bound; every pair the 19 ops use is present (bosses.md 2.6) |
-| Level5PartAPoses | ds:A485 | 48 | `kLevel5PartAPoses` | `std::array<std::array<Level5Pose, 2>, 4>` | UpdateLevel5Sequence |  |
-| Level5PartBPoses | ds:A4B5 | 48 | `kLevel5PartBPoses` | `std::array<std::array<Level5Pose, 2>, 4>` | UpdateLevel5Sequence |  |
-| Level5PartCFrames | ds:A4E5 | 18 | `kLevel5PartCFrames` | `std::array<Level5Pose, 3>` | UpdateLevel5Sequence |  |
-| (no label) | ds:B079 | 12 | `kLevel5BranchAPoseRowFF` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FFh (inside CodeScanCharTable) |
-| (no label) | ds:B06D | 12 | `kLevel5BranchAPoseRowFE` | `std::array<Level5Pose, 2>` | UpdateLevel5Sequence | quirk read of row FEh (inside CodeScanCharTable) |
+| Level5PartAPoses | ds:A485 | 48 | `kTreeBranchAPoses` | `std::array<std::array<TreePose, 2>, 4>` | UpdateLevel5Sequence |  |
+| Level5PartBPoses | ds:A4B5 | 48 | `kTreeBranchBPoses` | `std::array<std::array<TreePose, 2>, 4>` | UpdateLevel5Sequence |  |
+| Level5PartCFrames | ds:A4E5 | 18 | `kTreeFoliageFrames` | `std::array<TreePose, 3>` | UpdateLevel5Sequence |  |
+| (no label) | ds:B079 | 12 | `kTreeBranchAPoseRowFF` | `std::array<TreePose, 2>` | UpdateLevel5Sequence | quirk read of row FFh (inside CodeScanCharTable) |
+| (no label) | ds:B06D | 12 | `kTreeBranchAPoseRowFE` | `std::array<TreePose, 2>` | UpdateLevel5Sequence | quirk read of row FEh (inside CodeScanCharTable) |
 | Level9Schedule | ds:A4F9 | 28 | `kLevel9Schedule` | `std::array<Level9ScheduleEntry, 7>` | RunLevel9Script | script pointers -> Level9ScriptRef; wrap word FFE8h -> -6 entries |
 | Level9Scripts | ds:A51B..A570 | 86 | `kLevel9Scripts` | `std::array<u8, 86> (heap, Level9ScriptRef)` | RunLevel9Script |  |
 | BonusPointTable | ds:A353 | 34 | `kBonusPointTable` | `std::array<u16, 17>` | ItemTallyPath, SpawnDebrisElement |  |
@@ -128,8 +128,8 @@ Other pointer conversions:
 | ds:7B9F..7CDE | 320 | `kPlayerAnimScripts` | unlabeled: follows InputAnimTable (ds:7B9F..7CDE) |
 | ds:79E0 | 12 | `kIdleFidgetWindows` | idle fidget windows (literal address in UpdatePlayerStateIdle) |
 | ds:7B29 | 84 | `kGliderPoseTable` | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
-| ds:B079 | 12 | `kLevel5BranchAPoseRowFF` | Level5PartAPoses row FFh (read past) |
-| ds:B06D | 12 | `kLevel5BranchAPoseRowFE` | Level5PartAPoses row FEh (read past) |
+| ds:B079 | 12 | `kTreeBranchAPoseRowFF` | Level5PartAPoses row FFh (read past) |
+| ds:B06D | 12 | `kTreeBranchAPoseRowFE` | Level5PartAPoses row FEh (read past) |
 | ds:2D60..2D89 | 42 | `kWindScripts` | unlabeled: follows LevelScriptTable (ds:2D60..2D89); 2D62h is an unused copy of the level-15 script |
 | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | file name templates LEVEL?.SQZ / BACK?.SQZ |
 | ds:28B0 | 17 | `kPictureAttributePaletteRegs` | unlabeled: the 17 bytes after the PictureSegment word |
@@ -170,8 +170,8 @@ Other pointer conversions:
 | Label | Segment:offset | Size | C++ constant | Notes |
 |---|---|---|---|---|
 | BitReverseTable | cs:2F34 | 256 | `kBitReverseTable` | code segment (MODULE2); equals reverse8(i) |
-| ChildHandlerTable | cs:6AA9 | 26 | `kChildHandlerTable` | code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5) |
-| EntityHandlerTable | cs:6AC3 | 26 | `kEntityHandlerTable` | code segment (MODULE3) |
+| ChildHandlerTable | cs:6AA9 | 26 | `kCreatureHandlers` | code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5) |
+| EntityHandlerTable | cs:6AC3 | 26 | `kSpawnerHandlers` | code segment (MODULE3) |
 | (all other CS labels) | | | - | code-segment variables (sprite blitter scratch, sound/driver state, options): state or platform, not tables |
 
 ## Quirk reads
@@ -183,14 +183,14 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 | `kIdleFidgetWindows` | UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator. | timing.md 7; player.md 3 |
 | `kVScrollStepReadWindow` | UpdateVerticalCamera indexes the step table by the unbounded distance: index >= 132 reads the next table, then JumpArcVelTable, ProjectileKindHandlers and WeaponOverlayRows. Emitted as one explicit window of the 594 constant bytes up to PlayerWeaponType. | camera.md 3.5; unresolved.md R7 |
 | `kFrameWidthAtIndex1FFF, kFrameHeightAtIndex1FFF` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
-| `kLevel5BranchAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
-| `kLevel5BranchAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
+| `kTreeBranchAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
+| `kTreeBranchAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
 | `kBonusItemClass[0x70]` | the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0]. | items-and-scoring.md; MODULE1 comment at StompPopupFrames |
 | `kWarpReverseScan` | reverse warp lookup scans WarpLevelTable without a bound; emitted as the resulting index per level 0Ah..0Fh (0Dh found in LevelMusicSlot, 0Fh at CurrentLevel itself). | level-progression.md; unresolved.md R11 |
-| `kAltStateHandlers[8]` | glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
+| `kGliderStateHandlers[8]` | glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
 | `kProjectileKindHandlers[2..3]` | kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them. | player.c header |
 | `kSideTileHandlers[3..12], kGroundTileHandlers[7..9]` | side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables. | physics-and-collision.md 7, 8 |
-| `kChildScripts` | the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there. | entities.md 5 |
+| `kCreatureScripts` | the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there. | entities.md 5 |
 | `kBossJointTable` | FindBossJointOffset has no bound; every pair used is present. | bosses.md 2.6 |
 | `kKillPopupCounts` | indices 6..7 would read BossStateTimer (state); unreachable. | MODULE1 comment |
 | `kStompPopupFrames[0]` | never read as a pop-up frame; its low byte is kBonusItemClass[70h]. | MODULE1 comment |
@@ -586,11 +586,11 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | PlayerWeaponType | 7B18 | 1 | G | state: see STATE_MAP |
 | PlayerAttackPower | 7B19 | 1 | G | state: see STATE_MAP |
 | AltMomentumStep | 7B1A | 1 | S (never reset) | state: see STATE_MAP |
-| AltPitchFrames | 7B1B | 100 | C | emitted: kAltPitchFrames |
+| AltPitchFrames | 7B1B | 100 | C | emitted: kGliderPitchFrames |
 | InputAnimTable | 7B7F | 352 | C | emitted: kInputAnimTable |
 | AnimSeqPtrTable | 7CDF | 80 | C | emitted: kAnimSeqPtrTable |
 | StateHandlers | 7D2F | 64 | C | emitted: kStateHandlers |
-| AltStateHandlers | 7D6F | 38 | C | emitted: kAltStateHandlers |
+| AltStateHandlers | 7D6F | 38 | C | emitted: kGliderStateHandlers |
 | SideTileHandlers | 7D95 | 6 | C | emitted: kSideTileHandlers |
 | GroundTileHandlers | 7D9B | 14 | C | emitted: kGroundTileHandlers |
 | CeilingTileHandlers | 7DA9 | 6 | C | emitted: kCeilingTileHandlers |
@@ -676,9 +676,9 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | BossGuardPartSlot | A423 | 2 | L* | state: see STATE_MAP |
 | BossWeakPartSlot | A425 | 2 | L* | state: see STATE_MAP |
 | BossAnimScripts | A427 | 94 | - | emitted: kBossAnimScripts |
-| Level5PartAPoses | A485 | 48 | - | emitted: kLevel5PartAPoses |
-| Level5PartBPoses | A4B5 | 48 | - | emitted: kLevel5PartBPoses |
-| Level5PartCFrames | A4E5 | 18 | - | emitted: kLevel5PartCFrames |
+| Level5PartAPoses | A485 | 48 | - | emitted: kTreeBranchAPoses |
+| Level5PartBPoses | A4B5 | 48 | - | emitted: kTreeBranchBPoses |
+| Level5PartCFrames | A4E5 | 18 | - | emitted: kTreeFoliageFrames |
 | Level9ScheduleCursor | A4F7 | 2 | F* | state: see STATE_MAP |
 | Level9Schedule | A4F9 | 28 | - | emitted: kLevel9Schedule |
 | Level9RepeatsLeft | A515 | 1 | F* | state: see STATE_MAP |
@@ -688,8 +688,8 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | Level9Scripts | A51B | 86 | - | emitted: kLevel9Scripts |
 | BossOpTable | A571 | 380 | - | emitted: kBossOpTable |
 | BossJointTable | A6ED | 276 | - | emitted: kBossJointTable |
-| ChildFrameRemapTable | A801 | 112 | - | emitted: kChildFrameRemapTable |
-| ChildScriptTable | A871 | 1094 | - | emitted: kChildScripts |
+| ChildFrameRemapTable | A801 | 112 | - | emitted: kTransformFrameRemap |
+| ChildScriptTable | A871 | 1094 | - | emitted: kCreatureScripts |
 | DarkPalette | ACB7 | 48 | - | emitted: kDarkPalette |
 | PresentMorphPalette | ACE7 | 769 | - | emitted: kPresentMorphPalette |
 | GameOverPalette | AFE8 | 48 | - | emitted: kGameOverPalette |

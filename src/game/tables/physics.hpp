@@ -11,59 +11,59 @@ namespace pre2::tables {
 
 // Tile contact handlers (SideTileHandlers, GroundTileHandlers, CeilingTileHandlers targets).
 enum class TileHandler : u8 {
-    SideTileWallImpactHandler,
-    SideTileBlockStop,
-    TriggerPlayerRespawn,
-    GroundTileSnapOrFall,
-    GroundTileLand,
-    GroundTileLandTraction1,
-    GroundTileLandTraction2,
-    GroundTileLandTraction3,
-    GroundTileReleaseLand,
-    CeilingTileNone,
-    CeilingTileHeadBump,
+    OpenSide,  // Original: SideTileWallImpactHandler
+    Wall,  // Original: SideTileBlockStop
+    Deadly,  // Original: TriggerPlayerRespawn
+    NoGround,  // Original: GroundTileSnapOrFall
+    Ground,  // Original: GroundTileLand
+    Slippery1,  // Original: GroundTileLandTraction1
+    Slippery2,  // Original: GroundTileLandTraction2
+    Slippery3,  // Original: GroundTileLandTraction3
+    DropThroughFloor,  // Original: GroundTileReleaseLand
+    NoCeiling,  // Original: CeilingTileNone
+    LowCeiling,  // Original: CeilingTileHeadBump
 };
 
 // SideTileHandlers (ds:7D95, 13 x code offset -> TileHandler): SideTileClassTable class -> handler;
 // the table has 3 entries (0 wall impact, 1 wall, 2 deadly) and classes 3..12 read
 // GroundTileHandlers and CeilingTileHandlers behind it
 inline constexpr std::array<TileHandler, 13> kSideTileHandlers = {
-    TileHandler::SideTileWallImpactHandler,  // 0
-    TileHandler::SideTileBlockStop,  // 1
-    TileHandler::TriggerPlayerRespawn,  // 2
-    TileHandler::GroundTileSnapOrFall,  // 3
-    TileHandler::GroundTileLand,  // 4
-    TileHandler::GroundTileLandTraction1,  // 5
-    TileHandler::GroundTileLandTraction2,  // 6
-    TileHandler::GroundTileLandTraction3,  // 7
-    TileHandler::GroundTileReleaseLand,  // 8
-    TileHandler::TriggerPlayerRespawn,  // 9
-    TileHandler::CeilingTileNone,  // 10
-    TileHandler::CeilingTileHeadBump,  // 11
-    TileHandler::TriggerPlayerRespawn,  // 12
+    TileHandler::OpenSide,  // 0
+    TileHandler::Wall,  // 1
+    TileHandler::Deadly,  // 2
+    TileHandler::NoGround,  // 3
+    TileHandler::Ground,  // 4
+    TileHandler::Slippery1,  // 5
+    TileHandler::Slippery2,  // 6
+    TileHandler::Slippery3,  // 7
+    TileHandler::DropThroughFloor,  // 8
+    TileHandler::Deadly,  // 9
+    TileHandler::NoCeiling,  // 10
+    TileHandler::LowCeiling,  // 11
+    TileHandler::Deadly,  // 12
 };
 
 // GroundTileHandlers (ds:7D9B, 10 x code offset -> TileHandler): GroundTypeTable type -> handler;
 // the table has 7 entries and types 7..9 read CeilingTileHandlers behind it
 inline constexpr std::array<TileHandler, 10> kGroundTileHandlers = {
-    TileHandler::GroundTileSnapOrFall,  // 0
-    TileHandler::GroundTileLand,  // 1
-    TileHandler::GroundTileLandTraction1,  // 2
-    TileHandler::GroundTileLandTraction2,  // 3
-    TileHandler::GroundTileLandTraction3,  // 4
-    TileHandler::GroundTileReleaseLand,  // 5
-    TileHandler::TriggerPlayerRespawn,  // 6
-    TileHandler::CeilingTileNone,  // 7
-    TileHandler::CeilingTileHeadBump,  // 8
-    TileHandler::TriggerPlayerRespawn,  // 9
+    TileHandler::NoGround,  // 0
+    TileHandler::Ground,  // 1
+    TileHandler::Slippery1,  // 2
+    TileHandler::Slippery2,  // 3
+    TileHandler::Slippery3,  // 4
+    TileHandler::DropThroughFloor,  // 5
+    TileHandler::Deadly,  // 6
+    TileHandler::NoCeiling,  // 7
+    TileHandler::LowCeiling,  // 8
+    TileHandler::Deadly,  // 9
 };
 
 // CeilingTileHandlers (ds:7DA9, 3 x code offset -> TileHandler): TileFlagsTable & 0Fh ->
 // head-contact handler
 inline constexpr std::array<TileHandler, 3> kCeilingTileHandlers = {
-    TileHandler::CeilingTileNone,  // 0
-    TileHandler::CeilingTileHeadBump,  // 1
-    TileHandler::TriggerPlayerRespawn,  // 2
+    TileHandler::NoCeiling,  // 0
+    TileHandler::LowCeiling,  // 1
+    TileHandler::Deadly,  // 2
 };
 
 }  // namespace pre2::tables

@@ -37,7 +37,7 @@ constexpr u16 kGliderBodySlow = 0x32;
 constexpr u16 kGliderBodyLowPitch = 0x33;
 
 // Glider sprite poses (tables::kGliderPoseTable): an overlay frame from here up stands for the
-// frame of the current pitch (tables::kAltPitchFrames). Below it, the standing and run-up pose
+// frame of the current pitch (tables::kGliderPitchFrames). Below it, the standing and run-up pose
 // shows the next frame once the run-up is longer than the take-off run-up.
 constexpr u16 kPitchPoseFrame = 0x79;
 
@@ -180,7 +180,7 @@ void update_player_after_pause(Sim& g) {
             control_glider_flight(g);
         } else {
             if (p.vel_y > kGliderFlightFallSpeed) pl.player_air_flags = kFlying;
-            dispatch_player_state(g, tables::kAltStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
+            dispatch_player_state(g, tables::kGliderStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
         }
     }
 
@@ -236,8 +236,8 @@ void update_player_render_slot(Sim& g) {
         i16 offset_x = pose.dx;
         u16 frame = pose.overlay_frame;
         if (frame >= kPitchPoseFrame) {
-            if (pitch >= tables::kAltPitchFrames.size()) unreachable_quirk("AltMomentumStep past AltPitchFrames");
-            frame = tables::kAltPitchFrames[pitch];
+            if (pitch >= tables::kGliderPitchFrames.size()) unreachable_quirk("glider pitch past kGliderPitchFrames");
+            frame = tables::kGliderPitchFrames[pitch];
         }
         if (mirrored) {
             frame |= kFrameMirror;

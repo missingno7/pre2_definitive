@@ -42,7 +42,7 @@ constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
 void step_sprite_animation(Sim& g, unsigned slot) {
     IntroSpriteBody& body = g.st.screens.intro[slot - kCreatureSlot0];
     const ScriptWord step = read_script_step(body.script.index, FollowJumps::One,
-                                             [](int i) { return tables::kChildScripts[static_cast<std::size_t>(i)]; });
+                                             [](int i) { return tables::kCreatureScripts[static_cast<std::size_t>(i)]; });
     u16 frame = static_cast<u16>(frame_number(step.word) + kCreatureFrameBase);
     if (body.faces_left) frame |= kFrameMirror;
     set_slot_frame(g, slot, frame);
@@ -92,7 +92,7 @@ void begin_run_level_intro_scene(Sim& g) {
     creature.y = kGroundY;
     s.screens.intro[0].faces_left = false;
     s.screens.intro[0].owner = 0;
-    s.screens.intro[0].script = tables::kIntroSceneChildScript;
+    s.screens.intro[0].script = tables::kIntroSceneCreatureScript;
     s.per_life.has_glider = 0;
     s.frontend.intro_scene.run_frames = 0;
     s.frontend.intro_scene.phase = kSceneRunRight;

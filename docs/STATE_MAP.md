@@ -272,7 +272,7 @@ Conventions:
 | RenderSlot2Frame | 4F32 | F | `s.slots.projectiles[0].frame` | `u16` |  |
 | RenderSlot2Owner | 4F34 | F | `s.screens.intro[0].owner` | `u16` | X: intro scene body (Render slot aliasing) |
 | RenderSlot2Facing | 4F37 | F | `s.screens.intro[0].faces_left` | `bool` | X; the word 0 or -1 (true) |
-| RenderSlot2Script | 4F3A | F | `s.screens.intro[0].script` | `ChildScriptRef` | X; kIntroSceneChildScript |
+| RenderSlot2Script | 4F3A | F | `s.screens.intro[0].script` | `CreatureScriptRef` | X; kIntroSceneCreatureScript |
 | RenderSlot2State | 4F3C | F | `s.screens.intro[0].hop_vel` | `u16` | X; +0Eh hop velocity |
 | RenderSlot3X | 4F40 | F | `s.slots.projectiles[1].x` | `i16` | slot 3 |
 | RenderSlot3Y | 4F42 | F | `s.slots.projectiles[1].y` | `i16` |  |
@@ -412,11 +412,11 @@ Conventions:
 | PlayerWeaponType | 7B18 | G | `s.game.player_weapon_type` | `u8` | image 3, new game 0 |
 | PlayerAttackPower | 7B19 | G | `s.game.player_attack_power` | `u8` | image 0, new game 14h |
 | AltMomentumStep | 7B1A | S (never reset) | `s.session.glider_pitch` | `u8` | image 3 |
-| AltPitchFrames | 7B1B | C | table -> see TABLE_MAP |  | emitted: kAltPitchFrames |
+| AltPitchFrames | 7B1B | C | table -> see TABLE_MAP |  | emitted: kGliderPitchFrames |
 | InputAnimTable | 7B7F | C | table -> see TABLE_MAP |  | emitted: kInputAnimTable |
 | AnimSeqPtrTable | 7CDF | C | table -> see TABLE_MAP |  | emitted: kAnimSeqPtrTable |
 | StateHandlers | 7D2F | C | table -> see TABLE_MAP |  | emitted: kStateHandlers |
-| AltStateHandlers | 7D6F | C | table -> see TABLE_MAP |  | emitted: kAltStateHandlers |
+| AltStateHandlers | 7D6F | C | table -> see TABLE_MAP |  | emitted: kGliderStateHandlers |
 | SideTileHandlers | 7D95 | C | table -> see TABLE_MAP |  | emitted: kSideTileHandlers |
 | GroundTileHandlers | 7D9B | C | table -> see TABLE_MAP |  | emitted: kGroundTileHandlers |
 | CeilingTileHandlers | 7DA9 | C | table -> see TABLE_MAP |  | emitted: kCeilingTileHandlers |
@@ -502,9 +502,9 @@ Conventions:
 | BossGuardPartSlot | A423 | L* | `s.boss.boss_guard_arm_slot` | `u8` | render slot number; see Pointer-valued fields |
 | BossWeakPartSlot | A425 | L* | `s.boss.boss_head_slot` | `u8` | render slot number; see Pointer-valued fields |
 | BossAnimScripts | A427 | - | table -> see TABLE_MAP |  | emitted: kBossAnimScripts |
-| Level5PartAPoses | A485 | - | table -> see TABLE_MAP |  | emitted: kLevel5PartAPoses |
-| Level5PartBPoses | A4B5 | - | table -> see TABLE_MAP |  | emitted: kLevel5PartBPoses |
-| Level5PartCFrames | A4E5 | - | table -> see TABLE_MAP |  | emitted: kLevel5PartCFrames |
+| Level5PartAPoses | A485 | - | table -> see TABLE_MAP |  | emitted: kTreeBranchAPoses |
+| Level5PartBPoses | A4B5 | - | table -> see TABLE_MAP |  | emitted: kTreeBranchBPoses |
+| Level5PartCFrames | A4E5 | - | table -> see TABLE_MAP |  | emitted: kTreeFoliageFrames |
 | Level9ScheduleCursor | A4F7 | F* | `s.level9.level9_schedule_cursor` | `Level9ScheduleRef` | F* |
 | Level9Schedule | A4F9 | - | table -> see TABLE_MAP |  | emitted: kLevel9Schedule |
 | Level9RepeatsLeft | A515 | F* | `s.level9.level9_repeats_left` | `u8` | F* |
@@ -514,8 +514,8 @@ Conventions:
 | Level9Scripts | A51B | - | table -> see TABLE_MAP |  | emitted: kLevel9Scripts |
 | BossOpTable | A571 | - | table -> see TABLE_MAP |  | emitted: kBossOpTable |
 | BossJointTable | A6ED | - | table -> see TABLE_MAP |  | emitted: kBossJointTable |
-| ChildFrameRemapTable | A801 | - | table -> see TABLE_MAP |  | emitted: kChildFrameRemapTable |
-| ChildScriptTable | A871 | - | table -> see TABLE_MAP |  | emitted: kChildScripts |
+| ChildFrameRemapTable | A801 | - | table -> see TABLE_MAP |  | emitted: kTransformFrameRemap |
+| ChildScriptTable | A871 | - | table -> see TABLE_MAP |  | emitted: kCreatureScripts |
 | DarkPalette | ACB7 | - | table -> see TABLE_MAP |  | emitted: kDarkPalette |
 | PresentMorphPalette | ACE7 | - | table -> see TABLE_MAP |  | emitted: kPresentMorphPalette |
 | GameOverPalette | AFE8 | - | table -> see TABLE_MAP |  | emitted: kGameOverPalette |
@@ -637,7 +637,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 |---|---|---|---|---|
 | `slots.player.anim_ptr` (PlayerAnimPtr) | `tables::PlayerAnimRef` | into ds:7B9F..7CDE | (p - 7B9Fh) / 2 | 0000h -> `tables::kNoPlayerAnim` (FFFFh), left by ResetRenderSlots; see open question 1 |
 | `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | `kNoProjectileScript` = 0000h (ResetRenderSlots; the tally and game-over screen reuse slots 2..5 without writing it) |
-| `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::ChildScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kChildScriptSearchStart` (A871h); intro `kIntroSceneChildScript` |
+| `ChildSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
 | `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `per_life.boss_anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |

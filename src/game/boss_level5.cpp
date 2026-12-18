@@ -79,21 +79,21 @@ void update_leaves(Sim& g) {
     }
 }
 
-void place_part(Sim& g, unsigned slot, const tables::Level5Pose& pose) {
+void place_part(Sim& g, unsigned slot, const tables::TreePose& pose) {
     SlotHeader& h = g.st.slots.header(slot);
     h.x = pose.x;
     h.y = pose.y;
 }
 
 // Branch A's pose row (8-bit row offset in the original).
-const std::array<tables::Level5Pose, 2>& branch_a_row(u8 pose) {
+const std::array<tables::TreePose, 2>& branch_a_row(u8 pose) {
     // quirk: row FFh after a phase-2 hit at pose 0 reads the scan-code text (bosses.md 3.3); a
     // second hit on the frame the pose becomes FFh takes it to FEh. Both rows place the parts off
     // the map, out of reach of any weapon, so the pose cannot go lower.
-    if (pose == 0xFF) return tables::kLevel5BranchAPoseRowFF;
-    if (pose == 0xFE) return tables::kLevel5BranchAPoseRowFE;
-    if (pose >= tables::kLevel5PartAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
-    return tables::kLevel5PartAPoses[pose];
+    if (pose == 0xFF) return tables::kTreeBranchAPoseRowFF;
+    if (pose == 0xFE) return tables::kTreeBranchAPoseRowFE;
+    if (pose >= tables::kTreeBranchAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
+    return tables::kTreeBranchAPoses[pose];
 }
 
 // The parts in this frame's poses: branch B until phase 2, branch A always, the foliage in phase 0.
@@ -102,9 +102,9 @@ void place_parts(Sim& g) {
     u16 b1_frame = kSlotFree;
     u16 b2_frame = kSlotFree;
     if (l5.level5_phase < kLastPhase) {
-        if (l5.level5_branch_b_pose >= tables::kLevel5PartBPoses.size())
+        if (l5.level5_branch_b_pose >= tables::kTreeBranchBPoses.size())
             unreachable_quirk("Level5PartBPose outside 0..3");
-        const auto& row = tables::kLevel5PartBPoses[l5.level5_branch_b_pose];
+        const auto& row = tables::kTreeBranchBPoses[l5.level5_branch_b_pose];
         place_part(g, kSlotBranchB1, row[0]);
         b1_frame = row[0].frame;
         place_part(g, kSlotBranchB2, row[1]);
@@ -119,8 +119,8 @@ void place_parts(Sim& g) {
     place_part(g, kSlotBranchA2, a_row[1]);
     set_slot_frame(g, kSlotBranchA2, a_row[1].frame);
 
-    if (l5.level5_foliage_frame >= tables::kLevel5PartCFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
-    const tables::Level5Pose& c = tables::kLevel5PartCFrames[l5.level5_foliage_frame];
+    if (l5.level5_foliage_frame >= tables::kTreeFoliageFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
+    const tables::TreePose& c = tables::kTreeFoliageFrames[l5.level5_foliage_frame];
     place_part(g, kSlotFoliage, c);
     set_slot_frame(g, kSlotFoliage, l5.level5_phase == 0 ? c.frame : kSlotFree);
 }

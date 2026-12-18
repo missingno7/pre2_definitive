@@ -26,7 +26,7 @@ u16 projectile_script_ptr(tables::ProjectileScriptRef r) {
     if (r == kNoProjectileScript) return 0x0000;
     return r.index < 5 ? static_cast<u16>(0x7AB2 + 2 * r.index) : static_cast<u16>(0x7AFA + 2 * (r.index - 5));
 }
-u16 child_script_ptr(tables::ChildScriptRef r) { return static_cast<u16>(0xA863 + 2 * r.index); }
+u16 child_script_ptr(tables::CreatureScriptRef r) { return static_cast<u16>(0xA863 + 2 * r.index); }
 u16 game_over_path_ptr(tables::GameOverPathRef r) { return static_cast<u16>(0xB020 + 2 * r.index); }
 u16 wind_script_ptr(tables::WindScriptRef r) { return static_cast<u16>(0x2D60 + 2 * r.index); }
 u16 boss_anim_ptr(tables::BossAnimRef r) {
