@@ -47,15 +47,6 @@ inline constexpr u8 kGliderTakeOffLift = 24;
 // the club, the axe and the double axe are thrown.
 inline constexpr u8 kWeaponClub = 0, kWeaponHammer = 1, kWeaponAxe = 2, kWeaponDoubleAxe = 3;
 
-// The word at the very start of the original's data segment (image value 0x5651; STATE_MAP.md
-// open question 1). Two original pointers that are never set point at it: an unset player
-// animation script reads it as a frame word, and the head bump's ceiling-push record reads it as
-// its X and may move it by 16 px. Session state, never reset.
-inline u16& null_record_x(Sim& g) { return g.st.session.null_record_x; }
-
-// The next word of that data (image 0x5756): the ceiling-push record's Y. Nothing writes it.
-inline constexpr u16 kNullRecordY = 0x5756;
-
 // The player sprite (slot 0): the swung club, or the hang glider drawn over the body.
 // update_player_begin hides it and the attack or glider code shows it again later in the same
 // update, every frame, so the hidden state between the two writes is never drawn. The identity of
@@ -69,10 +60,6 @@ inline void set_player_sprite(Sim& g, u16 frame) { g.st.slots.attack.frame = fra
 void set_player_anim(Sim& g, u8 key, u8 script);          // SetPlayerAnim (keyed by CurrentAnimId)
 void set_player_anim_locked(Sim& g, u8 key, u8 script);   // SetPlayerAnimLocked (keyed by SubAnimKey)
 void show_first_frame_of_script(Sim& g, u8 script);       // IdleAnimFromDispatch
-// The low byte of the animation cursor as the original stored it (a data address): read by the
-// attack tail for the hammer (STATE_MAP.md open question 2).
-u8 player_anim_cursor_low_byte(const Sim& g);
-
 // ---- physics and small helpers (player_states.cpp) -------------------------------------------
 
 void apply_player_acceleration(Sim& g, i16 speed_limit);
@@ -96,10 +83,6 @@ void update_player_state_attack(Sim& g, u8 key, u8 script);
 // ---- collision (player_collision.cpp) --------------------------------------------------------
 
 void update_player_collision(Sim& g);
-// The height of a body frame as the original reads it from its frame-height table, including the
-// one reachable read past the table's end.
-u8 frame_height_as_read(const Sim& g, u16 frame);
-
 // ---- render slot (player.cpp) ----------------------------------------------------------------
 
 void update_player_render_slot(Sim& g);

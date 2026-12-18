@@ -13,6 +13,7 @@
 #include "game/follow_camera.hpp"
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
+#include "game/original_layout.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/camera.hpp"
@@ -41,44 +42,13 @@ u16 band_floor_y(u16 band_top_row) { return static_cast<u16>((band_top_row + 11)
 // VScrollDirtyStepPtr): a pixel distance to the target row gives the step of this frame's
 // scroll. The fine table is used while no overlay tile is in view; the coarse one (bigger steps,
 // fewer overlay redraws) with overlay tiles on a slow CPU, or in the attract demos before the
-// first game (camera.md 3.5).
-//
-// The original indexes the table with the 16-bit distance and no bound, so this models the
-// bytes around the table in the original's data segment. The table starts at offset 78C6h
-// there; VScrollDirtyStepPtr holds that offset plus the start index of the table it names.
-// quirk: an index past the 132-byte table reads on through the constant bytes after it: from
-// the fine table into the coarse one, from the coarse one into the jump arc table and the
-// weapon records (camera.md 3.5, R7, tables::kVScrollStepReadWindow); further on it would read
-// game state: not modelled. Reached when the player is far from the target row: a down
-// distance up to 143 px when falling fast past row 11, an unbounded up distance while the
-// player is far above the view.
-// quirk: a negative distance wraps the 16-bit offset to the bytes before the table. Reached on
-// the "up" path when the band pulls the camera up while the player is below the target row
-// (e.g. -5). Counted back from the table: the two bytes of VScrollDirtyStepPtr itself, the zero
-// word that ends the frame hot-spot tables, then those 460 (hot_x, hot_y) byte pairs from the
-// last frame down (hot_y as the sprite loader rewrote it).
-constexpr u16 kVScrollStepTableOffset = 0x78C6;
-
+// first game (camera.md 3.5). The distance is not bounded: past the table (and before it, for a
+// negative distance) the step is read from the original's neighbouring data
+// (vertical_scroll_step_as_read, original_layout.hpp).
 u8 vertical_scroll_step(const Sim& g, u16 distance) {
     const u16 table_start =
         g.st.camera.grid_dirty_flag == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_dirty_step_ptr.index;
-    const u16 index = static_cast<u16>(table_start + distance);
-    if (index < tables::kVScrollStepReadWindow.size()) return tables::kVScrollStepReadWindow[index];
-    const unsigned bytes_before = 0x10000u - index;   // 1 = the byte just before the table
-    constexpr unsigned kPointerBytes = 2, kTerminatorBytes = 2;
-    const unsigned hot_bytes = 2 * static_cast<unsigned>(tables::kFrameMetrics.size());
-    if (bytes_before <= kPointerBytes) {
-        // VScrollDirtyStepPtr, little-endian: its low byte comes first.
-        const u16 pointer = static_cast<u16>(kVScrollStepTableOffset + g.st.session.vscroll_dirty_step_ptr.index);
-        return bytes_before == 2 ? lo8(pointer) : hi8(pointer);
-    }
-    if (bytes_before <= kPointerBytes + kTerminatorBytes) return 0;
-    if (bytes_before <= kPointerBytes + kTerminatorBytes + hot_bytes) {
-        const unsigned offset = hot_bytes - (bytes_before - kPointerBytes - kTerminatorBytes);
-        const tables::FrameMetrics& m = tables::kFrameMetrics[offset / 2];
-        return (offset & 1) != 0 ? m.hot_y : m.hot_x;
-    }
-    unreachable_quirk("UpdateVerticalCamera: step index past the constant read window");
+    return vertical_scroll_step_as_read(g, static_cast<u16>(table_start + distance));
 }
 
 // The vertical dead zone: the player's row in the view at or beyond `low_edge` (or `high_edge`)

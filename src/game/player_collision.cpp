@@ -9,6 +9,7 @@
 
 #include "core/trap.hpp"
 #include "game/player.hpp"
+#include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
 #include "game/present.hpp"
 #include "game/tables/sprites.hpp"
@@ -43,14 +44,6 @@ bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, map_at(g, 
 
 // Neighbouring cells; wrapping at 16 bits.
 u16 cell_beside(u16 cell, int columns) { return static_cast<u16>(cell + columns); }
-
-// TileFlagsTable[id] for an id of the bridge walk-back, which counts down in 16 bits. quirk: below
-// tile 0 the id wraps to 0xFFFF.. and reads the end of GroundTypeTable, the bytes before the table.
-u8 tile_flags_wide(const Sim& g, u16 id) {
-    if (id < 0x100) return g.st.level.tables.tile_flags_table[id];
-    if (id >= 0xFF00) return g.st.level.tables.ground_type_table[id & 0xFF];
-    unreachable_quirk("TileFlagsTable read far outside the table");
-}
 
 void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height);
 
@@ -319,35 +312,6 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
 }
 
 }  // namespace
-
-// The frame-height table read as the original reads it (FrameHeights[frame number]).
-u8 frame_height_as_read(const Sim& g, u16 frame) {
-    const u16 index = frame_number(frame);
-    if (index < tables::kFrameMetrics.size()) return tables::kFrameMetrics[index].height;
-    // quirk: past the table the read lands in later data of the original. The unset animation
-    // cursor's frame 0x1651 (STATE_MAP.md open question 1) reads byte +2 of cell-change record 51
-    // of the level template. Any frame whose height byte falls in the template's cell-change
-    // records is read there; others are not reachable. The addresses below place the table and
-    // the template in the original's data to find which byte that is.
-    constexpr u32 kFrameHeightsAddress = 0x7191;
-    constexpr u32 kTemplateAddress = 0x9203;
-    constexpr u32 kCellChangesInBlock = 0x8C8D - 0x815E;   // offset of the records in a level block
-    constexpr u32 kTemplateCellChanges = kTemplateAddress + kCellChangesInBlock;
-    constexpr u32 kCellChangeBytes = 5;
-    const u32 address = kFrameHeightsAddress + 2u * index;
-    if (address >= kTemplateCellChanges && address < kTemplateCellChanges + kCellChangeBytes * assets::kCellChangeCount) {
-        const u32 offset = address - kTemplateCellChanges;
-        const assets::CellChange& c = g.st.level.block_template.cell_changes[offset / kCellChangeBytes];
-        switch (offset % kCellChangeBytes) {
-        case 0: return c.camouflage_tile;
-        case 1: return c.saved_tile;
-        case 2: return c.timer_flags;
-        case 3: return lo8(c.cell);
-        default: return hi8(c.cell);
-        }
-    }
-    unreachable_quirk("FrameHeights read past the table outside the template cell-change records");
-}
 
 // Original: UpdatePlayerCollision. The out-of-view death, the ground and head contact, the
 // airborne tail and the side scan (walls at the foot row, deadly tiles above it up to the body's

@@ -13,6 +13,7 @@
 #include "assets/types.hpp"
 #include "core/int.hpp"
 #include "game/flow_state.hpp"
+#include "game/original_layout.hpp"
 #include "game/present_state.hpp"
 #include "game/records.hpp"
 #include "game/screen_state.hpp"
@@ -51,11 +52,9 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
     u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
-    // The word a null record pointer addresses (the start of the original's data, the last bytes
-    // of its code segment: 0x5651, followed by 0x5756). Read as a script word through a null PlayerAnimPtr
-    // and as the X of the record CeilingPushPtr (never set) points at; CeilingTileHeadBump can
-    // move it by 16 (physics-and-collision.md 9; STATE_MAP "Open questions" 1).
-    u16 null_record_x = 0x5651;
+    // The word a null record pointer addresses (original_layout.hpp): the unset animation
+    // cursor's frame word and the ceiling push record's X, which CeilingTileHeadBump can move.
+    u16 null_record_x = kNullRecordImageX;
 };
 
 // ---- T: input (KeyboardIsr / PollInputState; input.md 2-5) ----------------------------------

@@ -55,7 +55,7 @@ tables"): not state.
 | Original | C++ expression | Type | Notes |
 |---|---|---|---|
 | level map (LevelSegment, row-major 256 columns) | `s.level.map[row << 8 \| col]` | `u8[65536]` | the whole 64K segment: unguarded reads past MapRows read the backdrop LoadLevel decodes there (open question 3) |
-| the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (player) |
+| the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (game/original_layout.hpp) |
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
 | flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |

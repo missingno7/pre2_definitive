@@ -9,6 +9,7 @@
 #include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/objects.hpp"
+#include "game/original_layout.hpp"
 #include "game/sound.hpp"
 #include "game/tables/items.hpp"
 #include "game/tables/sprites.hpp"
@@ -25,37 +26,18 @@ inline constexpr i16 kLandingFallSpeed = 128;   // a player falling this fast la
 inline constexpr u16 kMaxKnockbackPower = 25;
 inline constexpr i16 kClubBounceSpeed = -80;    // the player's rebound when the club hits something
 
+// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 1FFFh): the
+// tables, or past them what the original reads there (frame_metrics_as_read).
 struct HitMetrics {
     u16 width;    // FrameWidths
     u16 height;   // FrameHeights
     u16 hot_x;    // FrameHotX: the sprite's anchor, in pixels from its left edge
 };
 
-// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 0x1FFF) for the
-// frame words a hitbox test can see.
 HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
-    const u16 i = frame_number(frame_word);
-    if (i < tables::kFrameCount) {
-        const tables::FrameMetrics& m = tables::kFrameMetrics[i];
-        return {m.width, m.height, m.hot_x};
-    }
-    if (i == 0x1FFF) {
-        // quirk: a freed slot (frame word 0xFFFF) reads far past the tables (bosses.md 3.3):
-        // width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ.
-        const auto& raw = g.game_assets().font.raw;
-        if (raw.size() <= tables::kFrameHotXAtIndex1FFFFontSheetOffset)
-            unreachable_quirk("effects: ALLFONTS.SQZ shorter than the frame-0x1FFF hot_x read");
-        return {tables::kFrameWidthAtIndex1FFF, tables::kFrameHeightAtIndex1FFF,
-                raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset]};
-    }
-    if (i == 0x1651) {
-        // quirk: the player frame of the PlayerAnimPtr 0x0000 step (STATE_MAP open question 1)
-        // reads the level template: width and height from secret cell 51's saved tile and
-        // counter, hot_x from the low byte of platform 2's Y.
-        const assets::LevelBlock& t = g.st.level.block_template;
-        return {t.cell_changes[51].saved_tile, t.cell_changes[51].timer_flags, lo8(as_unsigned(t.terrain_entities[2].y))};
-    }
-    unreachable_quirk("effects: hitbox test on a frame outside the frame tables");
+    const FrameMetricsAsRead m = frame_metrics_as_read(g, frame_number(frame_word));
+    if (!m.size_known) unreachable_quirk("effects: hitbox test on a frame outside the frame tables");
+    return {m.width, m.height, m.hot_x};
 }
 
 // The distance of two coordinates; the difference wraps at 16 bits.

@@ -7,6 +7,7 @@
 // release frame), which the step reports in per_life.frame_flags_raw.
 #include "core/trap.hpp"
 #include "game/player.hpp"
+#include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
 #include "game/script.hpp"
 
@@ -100,16 +101,6 @@ void show_first_frame_of_script(Sim& g, u8 script) {
     const u16 word = (start == kNoPlayerAnim) ? null_record_x(g) : script_word(start.index);
     p.frame = word | mirror_bit(faces_left(p));
     p.sub_anim_key = 0;
-}
-
-// The cursor's low byte as the original program held it: a data address, the scripts starting
-// at 0x7B9F, or 0 / 2 for the unset cursor and the one after it.
-u8 player_anim_cursor_low_byte(const Sim& g) {
-    constexpr u16 kScriptsAddress = 0x7B9F;
-    const PlayerAnimRef cursor = g.st.slots.player.anim_ptr;
-    if (cursor == kNoPlayerAnim) return 0x00;
-    if (cursor == kPlayerAnimPastNullRecord) return 0x02;
-    return lo8(static_cast<u16>(kScriptsAddress + 2 * cursor.index));
 }
 
 }  // namespace pre2
