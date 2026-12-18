@@ -29,6 +29,12 @@ pre2_warnings(audio_damaged_module_test)
 add_test(NAME audio_damaged_module COMMAND audio_damaged_module_test)
 set_tests_properties(audio_damaged_module PROPERTIES TIMEOUT 120)
 
+# The faithful core's quirks against the original's memory layout: needs no game files.
+add_executable(audio_faithful_quirks_test faithful_quirks_test.cpp)
+target_link_libraries(audio_faithful_quirks_test PRIVATE pre2-audio)
+pre2_warnings(audio_faithful_quirks_test)
+add_test(NAME audio_faithful_quirks COMMAND audio_faithful_quirks_test)
+
 if(PRE2_GAME_DATA)
     add_executable(audio_enhanced_sequencer_test enhanced_sequencer_test.cpp)
     target_link_libraries(audio_enhanced_sequencer_test PRIVATE audio_test_util)
