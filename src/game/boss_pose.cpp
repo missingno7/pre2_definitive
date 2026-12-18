@@ -1,5 +1,10 @@
-// The boss skeleton: FindBossJointOffset, ComputeBossPose, PlaceBossParts (recon c/effects.c,
-// MODULE3 cs:93B2..94DB; bosses.md 2.5, 2.6).
+// The gorilla's skeleton (bosses.md 2.5, 2.6; recon c/effects.c FindBossJointOffset,
+// ComputeBossPose, PlaceBossParts).
+//
+// Five parts: the anchor (at the gorilla's position, its feet), the middle part attached to the
+// anchor, and the weak, guard and strike parts attached to the middle part. An animation op
+// names a frame for each part; the joint table gives each (parent frame, child frame) pair its
+// offset.
 #include "core/trap.hpp"
 #include "game/boss_internal.hpp"
 #include "game/sim.hpp"
@@ -8,52 +13,57 @@
 namespace pre2 {
 namespace {
 
-// FindBossJointOffset (cs:94DC): the joint of the exact (parent, child) frame pair. The original
-// scans without a bound: a missing pair never returns (every pair of the 19 ops is present).
-const tables::BossJoint& find_boss_joint_offset(u16 parent_frame, u16 child_frame) {
+// The parts, as indexed in BossWorkspace::boss_pose and tables::BossOp (P0..P4).
+enum BossPart : unsigned {
+    kAnchor = 0,
+    kMiddlePart = 1,   // P1, the part the other three hang from (name to confirm)
+    kWeakPart = 2,     // the only part a weapon can hurt; a bounce pad for the player
+    kGuardPart = 3,    // destroys weapons while raised; hurts the player
+    kStrikePart = 4,   // hurts the player
+};
+
+// The joint of the exact (parent, child) frame pair, mirror bits included (Original:
+// FindBossJointOffset). The original scans without a bound: a missing pair never returns (every
+// pair of the 19 ops is present).
+const tables::BossJoint& find_joint(u16 parent_frame, u16 child_frame) {
     for (const tables::BossJoint& j : tables::kBossJointTable) {
         if (j.parent_frame == parent_frame && j.child_frame == child_frame) return j;
     }
     unreachable_quirk("FindBossJointOffset: frame pair not in BossJointTable (endless scan)");
 }
 
-// lo_signed: cbw of the joint's X byte, negated when BossMirrored.
-u16 lo_signed(const Sim& g, const tables::BossJoint& j) {
-    u16 v = sx8(static_cast<u8>(j.dx));
-    if (g.st.boss.boss_mirrored != 0) v = neg16(v);
-    return v;
+// Places `child` (its frame already set) on `parent`; the X offset is mirrored with the gorilla.
+void attach(BossPose& child, const BossPose& parent, bool mirrored) {
+    const tables::BossJoint& joint = find_joint(parent.frame, child.frame);
+    const int offset_x = mirrored ? -joint.dx : joint.dx;
+    child.x = static_cast<u16>(parent.x + offset_x);
+    child.y = static_cast<u16>(parent.y + joint.dy);
 }
 
-// hi_signed: cbw of the joint's Y byte.
-u16 hi_signed(const tables::BossJoint& j) { return sx8(static_cast<u8>(j.dy)); }
-
-// ComputeBossPose (cs:93F6): P1 from P0, P2..P4 from P1 (joint dx negated when mirrored), the
-// 'lowered' adjustment of BossOpByte bit 6, then the mirror bit of every frame toggled.
-void compute_boss_pose(Sim& g, const tables::BossOp& op) {
+// The five parts of `op` from the anchor's position (Original: ComputeBossPose).
+void compute_pose(Sim& g, const tables::BossOp& op) {
     auto& pose = g.st.boss.boss_pose;
+    const bool mirrored = g.st.boss.boss_mirrored != 0;
 
-    pose[0].frame = op.frames[0];
-    pose[1].frame = op.frames[1];
-    const tables::BossJoint& j1 = find_boss_joint_offset(pose[0].frame, op.frames[1]);
-    pose[1].x = w16(lo_signed(g, j1) + pose[0].x);
-    pose[1].y = w16(hi_signed(j1) + pose[0].y);
-
-    for (unsigned k = 2; k < kBossPoseCount; ++k) {
-        pose[k].frame = op.frames[k];
-        const tables::BossJoint& j = find_boss_joint_offset(pose[1].frame, op.frames[k]);
-        pose[k].x = w16(lo_signed(g, j) + pose[1].x);
-        pose[k].y = w16(hi_signed(j) + pose[1].y);
+    pose[kAnchor].frame = op.frames[kAnchor];
+    pose[kMiddlePart].frame = op.frames[kMiddlePart];
+    attach(pose[kMiddlePart], pose[kAnchor], mirrored);
+    for (unsigned part = kWeakPart; part < kBossPoseCount; ++part) {
+        pose[part].frame = op.frames[part];
+        attach(pose[part], pose[kMiddlePart], mirrored);
     }
 
-    if (g.st.boss.boss_op_byte & 0x40) {
-        pose[1].y = w16(pose[1].y + 2);
-        pose[2].y = w16(pose[2].y + 1);
-        pose[4].y = w16(pose[4].y + 1);
-        pose[3].y = w16(pose[3].y + 1);
+    // The lowered variant: the middle part 2 px lower, the parts on it 1 px (they were placed
+    // from it before it moved).
+    if (g.st.boss.boss_op_byte & boss_detail::kLoweredPose) {
+        pose[kMiddlePart].y = static_cast<u16>(pose[kMiddlePart].y + 2);
+        for (unsigned part = kWeakPart; part < kBossPoseCount; ++part)
+            pose[part].y = static_cast<u16>(pose[part].y + 1);
     }
-    if (g.st.boss.boss_mirrored != 0) {
-        // BossPartNFrameHi ^= 80h: the high byte of each frame word.
-        for (BossPose& p : pose) p.frame = w16(p.frame ^ kFrameMirror);
+    // Mirrored (the player is to the right): every frame's mirror bit toggles, so the table's
+    // pre-mirrored frames turn the other way.
+    if (mirrored) {
+        for (BossPose& p : pose) p.frame = static_cast<u16>(p.frame ^ kFrameMirror);
     }
 }
 
@@ -61,18 +71,18 @@ void compute_boss_pose(Sim& g, const tables::BossOp& op) {
 
 namespace boss_detail {
 
-// PlaceBossParts (cs:93B2): op `op` of BossOpTable (A571h + 14h * op).
 void place_boss_parts(Sim& g, u8 op) {
     if (op >= tables::kBossOpTable.size()) unreachable_quirk("PlaceBossParts: op past BossOpTable");
     const tables::BossOp& entry = tables::kBossOpTable[op];
-    compute_boss_pose(g, entry);
+    compute_pose(g, entry);
+    BossWorkspace& w = g.st.boss;
     for (unsigned n = 0; n < kBossPartSlots; ++n) {
         const unsigned slot = kSlotBossPart0 + n;
-        const u8 part = entry.slot_part[n];
-        if (part == 3) g.st.boss.boss_guard_part_slot = static_cast<u8>(slot);   // A415h
-        if (part == 4) g.st.boss.boss_strike_part_slot = static_cast<u8>(slot);  // A41Bh
-        if (part == 2) g.st.boss.boss_weak_part_slot = static_cast<u8>(slot);    // A40Fh
-        const BossPose& p = g.st.boss.boss_pose[part];
+        const unsigned part = entry.slot_part[n];
+        if (part == kGuardPart) w.boss_guard_part_slot = static_cast<u8>(slot);
+        if (part == kStrikePart) w.boss_strike_part_slot = static_cast<u8>(slot);
+        if (part == kWeakPart) w.boss_weak_part_slot = static_cast<u8>(slot);
+        const BossPose& p = w.boss_pose[part];
         BossPartSlot& s = g.st.slots.boss_parts[n];
         s.x = p.x;
         s.y = p.y;

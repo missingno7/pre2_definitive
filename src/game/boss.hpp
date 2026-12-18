@@ -1,25 +1,22 @@
-// Boss fight, level-5 sequence and level-9 script (recon c/objects.c cs:6ADD..757A and
-// cs:8182..81B4, c/effects.c ComputeBossPose / PlaceBossParts / FindBossJointOffset; bosses.md).
-// All three entries are called by objects::update_objects only.
+// The three bosses (bosses.md): the gorilla of levels 2 and 8, the tree of level 5 and the
+// minotaur of level 9. objects::update_objects calls each once per frame on its levels.
 #pragma once
 
 namespace pre2 {
 
 struct Sim;
 
-// UpdateBossFight (cs:70D7): gauge sprites (SetGaugeSprites: a nonzero count calls
-// sound activate_resource_slot(g, 0Dh) every frame; it acts once, the slot then being active),
-// movement and tile clamp, the state machine over
-// live.boss.boss_state, the animation op (PlaceBossParts: boss_pose and render slots 103..107,
-// Boss*PartSlot) and CheckBossHits. Called while BossState != FFh.
+// The gorilla (Original: UpdateBossFight), while BossState is not kBossInactive: its gauge,
+// motion, state machine, animation, pose in render slots 103..107, and the player's weapon hits.
 void update_boss_fight(Sim& g);
 
-// UpdateLevel5Sequence (cs:6D34): the five L5 projectiles and their mirrors in slots 98..102,
-// the phase timers, the part poses in slots 103..107 and the hit tests against the player.
+// The tree (Original: UpdateLevel5Sequence): its gauge, the five falling leaves (mirrored in
+// render slots 98..102), the parts' poses in slots 103..107, the contacts with the player and the
+// weapon hits.
 void update_level5_sequence(Sim& g);
 
-// RunLevel9Script (cs:6ADD): one command group of the level-9 bytecode (Level9ScriptPtr,
-// Level9Schedule), the panel and sparkles, the hit window against thrown weapons.
+// The minotaur (Original: RunLevel9Script): one frame of its panel script and schedule, its gauge,
+// the hazards the script drops and the weapon hits on its window.
 void run_level9_script(Sim& g);
 
 }  // namespace pre2
