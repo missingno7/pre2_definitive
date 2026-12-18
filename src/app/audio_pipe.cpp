@@ -92,9 +92,9 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
         }
     }
 
-    const auto ch = static_cast<std::size_t>(config_.channels);
-    out.reserve((pad + mono_.size()) * ch);
-    out.assign(pad * ch, 0.0f);
+    const auto channels = static_cast<std::size_t>(config_.channels);
+    out.reserve((pad + mono_.size()) * channels);
+    out.assign(pad * channels, 0.0f);
     stats_.silence_inserted += pad;
     float prev = pad > 0 ? 0.0f : (have_last_ ? last_ : 0.0f);
     std::size_t emitted = pad;
@@ -104,7 +104,7 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
             ++stats_.silence_dropped;
             continue;
         }
-        for (std::size_t c = 0; c < ch; ++c) out.push_back(x);
+        for (std::size_t c = 0; c < channels; ++c) out.push_back(x);
         prev = x;
         ++emitted;
     }

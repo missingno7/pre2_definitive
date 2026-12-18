@@ -86,9 +86,9 @@ void EnhancedPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<
         }
     }
 
-    const auto ch = static_cast<std::size_t>(config_.channels);
-    out.reserve((pad + produced) * ch);
-    out.assign(pad * ch, 0.0f);
+    const auto channels = static_cast<std::size_t>(config_.channels);
+    out.reserve((pad + produced) * channels);
+    out.assign(pad * channels, 0.0f);
     stats_.silence_inserted += pad;
     float prev[2] = {0.0f, 0.0f};
     if (pad == 0 && have_last_) {
@@ -103,12 +103,12 @@ void EnhancedPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<
             ++stats_.silence_dropped;
             continue;
         }
-        if (ch == 1) {
+        if (channels == 1) {
             out.push_back(0.5f * (l + r));
         } else {
             out.push_back(l);
             out.push_back(r);
-            for (std::size_t c = 2; c < ch; ++c) out.push_back(0.0f);
+            for (std::size_t c = 2; c < channels; ++c) out.push_back(0.0f);
         }
         prev[0] = l;
         prev[1] = r;

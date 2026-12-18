@@ -193,12 +193,12 @@ void GameSession::pump_audio(std::size_t device_queued_frames, std::vector<float
     clear_device = using_enhanced_ ? clear_enhanced : clear_faithful;
     out = now_out;
     if (fade_left_ > 0) {
-        const auto ch = static_cast<std::size_t>(std::max(channels_, 1));
-        const std::size_t frames = out.size() / ch;
+        const auto channels = static_cast<std::size_t>(std::max(channels_, 1));
+        const std::size_t frames = out.size() / channels;
         for (std::size_t f = 0; f < frames && fade_left_ > 0; ++f, --fade_left_) {
             const float t = static_cast<float>(fade_total_ - fade_left_ + 1) / static_cast<float>(fade_total_);   // weight of the new path
-            for (std::size_t c = 0; c < ch; ++c) {
-                const std::size_t i = f * ch + c;
+            for (std::size_t c = 0; c < channels; ++c) {
+                const std::size_t i = f * channels + c;
                 const float o = i < old_out.size() ? old_out[i] : 0.0f;
                 out[i] = out[i] * t + o * (1.0f - t);
             }
