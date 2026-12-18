@@ -1,8 +1,10 @@
-// RunFrontEnd (MODULE3 cs:8E45) and RunLevelIntroScene (cs:8F2D).
+// The front end (original: RunFrontEnd): the menu picture and its keys, the MODE and ENTER CODE
+// screens, and the attract path after an idle menu (the MENU2 picture, the attract scene, then the
+// demo). Also the attract scene itself (original: RunLevelIntroScene).
 // Sources: pre2_recon c/screens.c (RunFrontEnd, front_end_loop, enter_code_tail,
-// level_start_tail, loc_8EFD, loc_8F29, RunLevelIntroScene, StepSpriteAnimation,
-// RestoreBackdropToDrawPage), src/MODULE3.ASM; frontend.md 3, timing.md 7 (menu: unpaced busy
-// loop with the 10Eh slow-tick timeout; intro walk: F).
+// level_start_tail, RunLevelIntroScene, StepSpriteAnimation, RestoreBackdropToDrawPage);
+// frontend.md 3, timing.md 7 (menu: a busy loop with the slow-tick timeout; the attract scene:
+// one gameplay frame per step).
 #include "core/keys.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
@@ -16,40 +18,50 @@
 namespace pre2 {
 
 using namespace screens_detail;
+using play::set_slot_frame;
 
-// ---- RunLevelIntroScene -----------------------------------------------------------------------------
+// ---- the attract scene -------------------------------------------------------------------------------
+//
+// The hero runs right across the MENU2 picture with a creature at his heels; once he is off the
+// screen he comes back running left, and three creatures hop away ahead of him.
 
 namespace {
 
-constexpr unsigned kIntroSlot0 = 2;   // render slots 2..9 (RenderSlot2*)
+enum AttractScenePhase : u8 { kSceneIdle = 0, kSceneRunRight, kSceneRunRightPresent, kSceneRunLeft, kSceneRunLeftPresent };
 
-// StepSpriteAnimation (cs:92CB area): one step of the render slot's child script (slots 2..9 in
-// the intro): a negative word is a relative jump; frame = (word & 1FFFh) + 138h with the mirror
-// bit from bit 7 of the facing byte (+9).
+constexpr unsigned kCreatureSlot0 = 2;     // render slots 2..9; the scene moves 2..4
+constexpr unsigned kCreatureSlots = 8;
+constexpr unsigned kHoppingCreatures = 3;
+constexpr u16 kGroundY = 169;              // feet of the hero and the creatures
+constexpr u16 kCreatureStartX = 48;
+constexpr u16 kCreatureFrameBase = 0x138;  // the scene's sprite frames follow from here
+constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
+
+// Original: StepSpriteAnimation. One step of a creature's animation script: a negative word is a
+// jump back (in bytes); otherwise the word is the frame, mirrored when the creature faces left.
 void step_sprite_animation(Sim& g, unsigned slot) {
-    IntroSpriteBody& body = g.st.screens.intro[slot - kIntroSlot0];
-    u16 idx = body.script.index;
-    u16 ax = tables::kChildScripts[idx];
-    if (ax & 0x8000) {
-        idx = static_cast<u16>(idx + static_cast<i16>(ax) / 2);
-        ax = tables::kChildScripts[idx];
+    IntroSpriteBody& body = g.st.screens.intro[slot - kCreatureSlot0];
+    u16 position = body.script.index;
+    u16 word = tables::kChildScripts[position];
+    if (word & 0x8000) {
+        position = static_cast<u16>(position + static_cast<i16>(word) / 2);
+        word = tables::kChildScripts[position];
     }
-    const u16 frame = static_cast<u16>((ax & 0x1FFF) + 0x138);
-    const u8 dh = static_cast<u8>(lo8(body.facing) & 0x80);
-    set_slot_frame(g, slot, with_hi8(frame, static_cast<u8>(hi8(frame) | dh)));
-    body.script.index = static_cast<u16>(idx + 1);
+    u16 frame = static_cast<u16>((word & kFrameNumberMask) + kCreatureFrameBase);
+    if (body.facing & 0x80) frame |= kFrameMirror;
+    set_slot_frame(g, slot, frame);
+    body.script.index = static_cast<u16>(position + 1);
 }
 
-// RestoreBackdropToDrawPage + DrawSpriteObjects + PresentFrame (FlipDisplayPage, then the frame
-// wait: WaitSoundTicks, which the caller's next phase runs through play::wait_sound_ticks until it
-// releases, recon c/screens.c walk_in_frame / loc_9002). The backdrop (MENU2, saved from page 0 at 3F40h) is copied over all 200 rows of the
-// draw page; the sprite pass draws into rows 0..175. quirk: RestoreBackdropToDrawPage leaves DS
-// = A000h, so PresentFrame's FrameKeptPace compare reads video memory (loads the latches); its
-// branches are identical, so nothing visible follows.
-Pace present_intro_frame(Sim& g) {
+// One frame of the scene: the MENU2 picture restored over the whole draw page, the sprites over
+// rows 0..175, the page flip, then the frame wait (the caller's next phase runs it through
+// play::wait_sound_ticks until it releases).
+// quirk: the original leaves its data segment pointing at video memory here, so the frame wait's
+// first test reads video memory; both of its branches are identical, so nothing follows from it.
+Pace present_attract_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;                     // WaitSoundTicks' first instruction
+    g.st.per_life.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::IntroScene;
@@ -65,8 +77,7 @@ namespace screens_detail {
 
 void begin_run_level_intro_scene(Sim& g) {
     GameState& s = g.st;
-    // Backdrop save: VRAM 0..1F3Fh of each plane (page 0 = the MENU2 picture ShowPlanarPicture
-    // drew) to 3F40h: the IntroScene display restores it every frame.
+    // The MENU2 picture on screen is saved as the backdrop every frame restores.
     s.per_life.fade_out_active = 0;
     s.per_life.fade_in_active = 1;
     s.per_life.palette_fade_step = 0;
@@ -75,89 +86,88 @@ void begin_run_level_intro_scene(Sim& g) {
     s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
     s.slots.player.x = 0;
-    s.slots.player.y = 0xA9;
+    s.slots.player.y = kGroundY;
     s.slots.player.facing = 0;
     s.slots.player.vel_x = 0;
     s.slots.player.anim_ptr = tables::kPlayerAnimWalkOut;
-    SlotHeader& chaser = s.slots.header(kIntroSlot0);
-    bump_slot_generation(g, kIntroSlot0);                  // the record becomes the chaser
-    chaser.x = 0x30;
-    chaser.y = 0xA9;
+    SlotHeader& creature = s.slots.header(kCreatureSlot0);
+    bump_slot_generation(g, kCreatureSlot0);   // the slot now shows the creature
+    creature.x = kCreatureStartX;
+    creature.y = kGroundY;
     s.screens.intro[0].facing = 0;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneChildScript;
     s.per_life.player_alt_mode_flag = 0;
-    s.frontend.intro_scene.bp = 0;
-    s.frontend.intro_scene.phase = 1;
+    s.frontend.intro_scene.bp = 0;   // frames of the run to the right
+    s.frontend.intro_scene.phase = kSceneRunRight;
 }
 
 Pace step_run_level_intro_scene(Sim& g) {
     GameState& s = g.st;
     IntroSceneMachine& m = s.frontend.intro_scene;
+    PlayerSlot& hero = s.slots.player;
     for (;;) {
         switch (m.phase) {
-        case 1:
-            // loc_8F96: one walk-in frame.
-            m.bp = static_cast<u16>(m.bp + 1);
+        case kSceneRunRight:
+            ++m.bp;
             advance_player_anim(g);
-            step_sprite_animation(g, kIntroSlot0);
-            m.phase = 2;
-            return present_intro_frame(g);
-        case 2: {
+            step_sprite_animation(g, kCreatureSlot0);
+            m.phase = kSceneRunRightPresent;
+            return present_attract_frame(g);
+        case kSceneRunRightPresent: {
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
-            s.slots.player.x = static_cast<u16>(s.slots.player.x + 5);
-            const u16 ax = (m.bp & 3) == 0 ? 4 : 5;
-            SlotHeader& chaser = s.slots.header(kIntroSlot0);
-            chaser.x = static_cast<u16>(chaser.x + ax);
-            // Repeats while DrawSpriteObjects drew the player (frame bit 2000h): until it leaves.
-            if (s.slots.player.frame & kFrameDrawn) {
-                m.phase = 1;
+            hero.x = static_cast<u16>(hero.x + 5);
+            SlotHeader& creature = s.slots.header(kCreatureSlot0);
+            creature.x = static_cast<u16>(creature.x + (m.bp % 4 == 0 ? 4 : 5));   // falls behind a little
+            // Until the hero is no longer drawn: off the right edge.
+            if (hero.frame & kFrameDrawn) {
+                m.phase = kSceneRunRight;
                 break;
             }
-            // Group set-up: the chaser turns; slot 2 (header and body) copied over slots 3..9
-            // (overlapping forward movsw of 63 words: the same record repeated); slots 2..4 placed
-            // behind the player.
+            // The hero turns; the creature faces left too and is copied into slots 3..9 (the
+            // original's overlapping forward copy repeats the one record); three of them start
+            // ahead of the hero, each 30 pixels further and 3 higher.
             s.screens.intro[0].facing = 0xFFFF;
             s.screens.intro[0].hop_vel = 0;
-            s.slots.player.facing = 0xFFFF;
-            const SlotHeader head = s.slots.header(kIntroSlot0);
-            for (unsigned k = 1; k < 8; ++k) {
-                s.slots.header(kIntroSlot0 + k) = head;
-                bump_slot_generation(g, kIntroSlot0 + k);  // a new walker in the slot
+            hero.facing = 0xFFFF;
+            const SlotHeader first = s.slots.header(kCreatureSlot0);
+            for (unsigned k = 1; k < kCreatureSlots; ++k) {
+                s.slots.header(kCreatureSlot0 + k) = first;
+                bump_slot_generation(g, kCreatureSlot0 + k);   // a new creature in the slot
                 s.screens.intro[k] = s.screens.intro[0];
             }
-            u16 x = s.slots.player.x, y = s.slots.player.y;
-            for (unsigned k = 0; k < 3; ++k) {
-                x = static_cast<u16>(x + 0x1E);
+            u16 x = hero.x, y = hero.y;
+            for (unsigned k = 0; k < kHoppingCreatures; ++k) {
+                x = static_cast<u16>(x + 30);
                 y = static_cast<u16>(y - 3);
-                s.slots.header(kIntroSlot0 + k).x = x;
-                s.slots.header(kIntroSlot0 + k).y = y;
+                s.slots.header(kCreatureSlot0 + k).x = x;
+                s.slots.header(kCreatureSlot0 + k).y = y;
             }
-            m.phase = 3;
+            m.phase = kSceneRunLeft;
             break;
         }
-        case 3:
-            // loc_9002: one walk-off frame.
+        case kSceneRunLeft:
             advance_player_anim(g);
-            for (unsigned k = 0; k < 3; ++k) {
-                SlotHeader& h = s.slots.header(kIntroSlot0 + k);
+            for (unsigned k = 0; k < kHoppingCreatures; ++k) {
+                SlotHeader& h = s.slots.header(kCreatureSlot0 + k);
                 IntroSpriteBody& b = s.screens.intro[k];
                 h.x = static_cast<u16>(h.x - 5);
-                step_sprite_animation(g, kIntroSlot0 + k);
-                if (h.y > 0xA9) b.hop_vel = static_cast<u16>(-b.hop_vel);
-                b.hop_vel = static_cast<u16>(b.hop_vel + 8);
-                h.y = static_cast<u16>(h.y + static_cast<u16>(static_cast<i16>(b.hop_vel) >> 4));
+                step_sprite_animation(g, kCreatureSlot0 + k);
+                // A hop: below the ground the vertical speed turns over, gravity pulls.
+                if (h.y > kGroundY) b.hop_vel = static_cast<u16>(-b.hop_vel);
+                b.hop_vel = static_cast<u16>(b.hop_vel + kHopGravity);
+                h.y = static_cast<u16>(h.y + (static_cast<i16>(b.hop_vel) >> 4));
             }
-            m.phase = 4;
-            return present_intro_frame(g);
-        case 4:
+            m.phase = kSceneRunLeftPresent;
+            return present_attract_frame(g);
+        case kSceneRunLeftPresent:
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
-            s.slots.player.x = static_cast<u16>(s.slots.player.x - 7);
-            if (static_cast<i16>(s.slots.player.x) >= 0) {
-                m.phase = 3;
+            hero.x = static_cast<u16>(hero.x - 7);
+            if (static_cast<i16>(hero.x) >= 0) {   // until the hero is off the left edge
+                m.phase = kSceneRunLeft;
                 break;
             }
-            m.phase = 0;
+            m.phase = kSceneIdle;
             return Pace::Done;
         default: return Pace::Done;
         }
@@ -166,29 +176,35 @@ Pace step_run_level_intro_scene(Sim& g) {
 
 }  // namespace screens_detail
 
-// ---- RunFrontEnd ------------------------------------------------------------------------------------
+// ---- the front end -----------------------------------------------------------------------------------
 
 namespace {
 
 enum FrontEndPhase : u8 {
-    kFeTop = 1,          // restart point (also of a cancelled ENTER CODE)
-    kFeMenuPicture,      // ShowMode13PictureFadeIn(A0h), MENU
-    kFeMenuWait,         // loc_8E7B
-    kFeModeScreen,       // RunCallbackMapScreen(UpdateModeSelectFrame)
-    kFeCodeScreen,       // RunCallbackMapScreen(UpdateCodeEntryFrame)
-    kFeExitFade,         // loc_8EFD's fade
-    kFeAttractFade,      // the fade before MENU2
-    kFeAttractPicture,   // ShowPlanarPicture(MENU2)
-    kFeIntroScene,       // RunLevelIntroScene
-    kFeIntroFade,        // level_start_tail's fade
-    kFeFinalFade,        // loc_8F29
+    kFrontEndIdle = 0,
+    kFrontEndTop,            // the restart point (also after a cancelled ENTER CODE)
+    kFrontEndMenuPicture,    // the MENU picture fades in
+    kFrontEndMenuWait,       // the menu waits for a key or the idle timeout
+    kFrontEndModeScreen,
+    kFrontEndCodeScreen,
+    kFrontEndStartFade,      // a game starts: fade out
+    kFrontEndAttractFade,    // the idle timeout: fade out before MENU2
+    kFrontEndAttractPicture,
+    kFrontEndAttractScene,
+    kFrontEndDemoFade,
+    kFrontEndDemoFinalFade,
 };
+
+constexpr u8 kMenuFadeEntries = 160;
+constexpr u16 kMenuIdleSlowTicks = 270;   // about 15 seconds
+constexpr u8 kNoLevelChosen = 0xFF;       // ENTER CODE: still negative after a cancel
 
 bool key_down(const Sim& g, Key k) { return g.st.input.key_down_table[key_index(k)] != 0; }
 
-// loc_8EFD: the live-game exit tail up to its fade: the 55AAh fill of the input log, the level and
-// expert flag of the game, VScrollDirtyStepPtr on CpuClass >= 3.
-void exit_tail(Sim& g) {
+// A live game starts: the demo log is cleared for a new recording (the 0x55AA fill), the level and
+// difficulty chosen become the game's and the log's; on the faster CPU classes the camera's fine
+// vertical step table is selected. Then the fade out.
+void start_game(Sim& g) {
     GameState& s = g.st;
     fill_input_log_marker(s);
     s.input_log.demo_start_level = s.game.current_level;
@@ -198,125 +214,126 @@ void exit_tail(Sim& g) {
     begin_fade_out_palette_to_black(g);
 }
 
+void open_map_screen(Sim& g, MapScreenCallback screen) {
+    level_video_mode(g);
+    begin_run_callback_map_screen(g, screen);
+}
+
 }  // namespace
 
-void begin_run_front_end(Sim& g) { g.st.frontend.front_end.phase = kFeTop; }
+void begin_run_front_end(Sim& g) { g.st.frontend.front_end.phase = kFrontEndTop; }
 
 Pace step_run_front_end(Sim& g) {
     GameState& s = g.st;
     FrontEndMachine& m = s.frontend.front_end;
     for (;;) {
         switch (m.phase) {
-        case kFeTop:
+        case kFrontEndTop:
             s.input_log.demo_playback = 0;
             s.input_log.input_log_cursor = 0;
             s.input_log.demo_input_value = 0;
             s.input_log.demo_repeat_count = 0;
-            // PageInResource(8): MENU.SQZ into LevelSegment.
-            begin_show_mode13_picture_fade_in(g, 0xA0, ScreenPicture::Menu, 0);
-            m.phase = kFeMenuPicture;
+            begin_show_mode13_picture_fade_in(g, kMenuFadeEntries, ScreenPicture::Menu);
+            m.phase = kFrontEndMenuPicture;
             break;
-        case kFeMenuPicture: {
+        case kFrontEndMenuPicture: {
             const Pace p = step_show_mode13_picture_fade_in(g);
             if (p != Pace::Done) return p;
             s.clocks.slow_tick_count = 0;
             s.clocks.slow_tick_count_high = 0;
-            m.phase = kFeMenuWait;
+            m.phase = kFrontEndMenuWait;
             break;
         }
-        case kFeMenuWait:
-            // loc_8E7B: key levels (no PollInputState), then the timeout; one turn per pass.
+        case kFrontEndMenuWait:
+            // Keys are read as held (no input poll); one turn per pass.
             if (key_down(g, Key::N1)) {
                 s.game.current_level = 0;
-                level_video_mode(g);
-                begin_run_callback_map_screen(g, MapScreenCallback::ModeSelect);
-                m.phase = kFeModeScreen;
+                open_map_screen(g, MapScreenCallback::ModeSelect);
+                m.phase = kFrontEndModeScreen;
                 break;
             }
             if (key_down(g, Key::N2)) {
                 s.game.current_level = 0;
                 level_video_mode(g);
-                s.game.current_level = 0xFF;
+                s.game.current_level = kNoLevelChosen;
                 begin_run_callback_map_screen(g, MapScreenCallback::CodeEntry);
-                m.phase = kFeCodeScreen;
+                m.phase = kFrontEndCodeScreen;
                 break;
             }
             if (key_down(g, Key::Space) || key_down(g, Key::Enter)) {
                 s.game.current_level = 0;
-                level_video_mode(g);
-                begin_run_callback_map_screen(g, MapScreenCallback::ModeSelect);
-                m.phase = kFeModeScreen;
+                open_map_screen(g, MapScreenCallback::ModeSelect);
+                m.phase = kFrontEndModeScreen;
                 break;
             }
-            if (s.clocks.slow_tick_count >= 0x10E) {
+            if (s.clocks.slow_tick_count >= kMenuIdleSlowTicks) {
                 begin_fade_out_palette_to_black(g);
-                m.phase = kFeAttractFade;
+                m.phase = kFrontEndAttractFade;
                 break;
             }
             return Pace::Turn;
-        case kFeModeScreen: {
+        case kFrontEndModeScreen: {
             const Pace p = step_run_callback_map_screen(g);
             if (p != Pace::Done) return p;
             s.game.current_level = 0;
-            exit_tail(g);
-            m.phase = kFeExitFade;
+            start_game(g);
+            m.phase = kFrontEndStartFade;
             break;
         }
-        case kFeCodeScreen: {
+        case kFrontEndCodeScreen: {
             const Pace p = step_run_callback_map_screen(g);
             if (p != Pace::Done) return p;
-            if (static_cast<i8>(s.game.current_level) < 0) {   // cancelled: RunFrontEnd again
-                m.phase = kFeTop;
+            if (static_cast<i8>(s.game.current_level) < 0) {   // cancelled: the front end again
+                m.phase = kFrontEndTop;
                 break;
             }
-            exit_tail(g);
-            m.phase = kFeExitFade;
+            start_game(g);
+            m.phase = kFrontEndStartFade;
             break;
         }
-        case kFeExitFade: {
+        case kFrontEndStartFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            m.phase = 0;
+            m.phase = kFrontEndIdle;
             return Pace::Done;
         }
-        case kFeAttractFade: {
+        case kFrontEndAttractFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            // PageInResource(0Ch): MENU2.SQZ.
             begin_show_planar_picture(g);
-            m.phase = kFeAttractPicture;
+            m.phase = kFrontEndAttractPicture;
             break;
         }
-        case kFeAttractPicture: {
+        case kFrontEndAttractPicture: {
             const Pace p = step_show_planar_picture(g);
             if (p != Pace::Done) return p;
             begin_run_level_intro_scene(g);
-            m.phase = kFeIntroScene;
+            m.phase = kFrontEndAttractScene;
             break;
         }
-        case kFeIntroScene: {
+        case kFrontEndAttractScene: {
             const Pace p = step_run_level_intro_scene(g);
             if (p != Pace::Done) return p;
             begin_fade_out_palette_to_black(g);
-            m.phase = kFeIntroFade;
+            m.phase = kFrontEndDemoFade;
             break;
         }
-        case kFeIntroFade: {
+        case kFrontEndDemoFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            // The attract demo: DemoPlayback = 1, the level and expert flag of the log
-            // (DATA[083Eh], DATA[083Dh]); VScrollDirtyStepPtr is not set on this path.
+            // The demo: playback of the input log, at the level and difficulty it was recorded
+            // with. Unlike a live start, the camera step table is left as it is.
             s.input_log.demo_playback = 1;
             s.game.current_level = s.input_log.demo_start_level;
             s.game.expert_mode = s.input_log.demo_expert_flag;
-            begin_fade_out_palette_to_black(g);   // loc_8F29
-            m.phase = kFeFinalFade;
+            begin_fade_out_palette_to_black(g);   // a second fade, over a black palette
+            m.phase = kFrontEndDemoFinalFade;
             break;
         }
-        case kFeFinalFade: {
+        case kFrontEndDemoFinalFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            m.phase = 0;
+            m.phase = kFrontEndIdle;
             return Pace::Done;
         }
         default: return Pace::Done;

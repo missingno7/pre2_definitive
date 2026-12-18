@@ -1,10 +1,10 @@
-// Shared parts of the screens: publication, the BIOS mode sets the screens make, the palette fades
-// (FadeOutPaletteToBlack, fade_in_passes), ShowMode13PictureFadeIn, ShowPlanarPicture and
-// WaitForButtonPressRelease.
+// Shared parts of the screens: publication, the video mode sets the screens make, the palette
+// fades (fade to black, fade in toward a picture's palette), the full-screen picture with a fade
+// in, the MENU2 picture and the wait for a button press.
 // Sources: pre2_recon c/screens.c (ShowMode13PictureFadeIn, fade_in_passes, ShowPlanarPicture,
-// FadeOutPaletteToBlack), c/system.c (WaitForButtonPressRelease), c/vga_bios.c (mode-set DAC),
-// c/render.c (EnableVideoOutput / DisableVideoOutput); frontend.md 2.5, assets.md 6.3-6.5,
-// timing.md 7.
+// FadeOutPaletteToBlack), c/system.c (WaitForButtonPressRelease), c/vga_bios.c (the palette a
+// mode set loads), c/render.c (EnableVideoOutput / DisableVideoOutput); frontend.md 2.5,
+// assets.md 6.3-6.5, timing.md 7.
 #include <algorithm>
 #include <memory>
 
@@ -22,32 +22,41 @@ namespace screens_detail {
 
 namespace {
 
-// OptionVByte (cs:0007): 5 after CheckVgaAdapter found a VGA. The VGA is a platform fact of this
-// program (ProbeVideoMemory succeeds natively), so the value is the constant 5.
-constexpr u8 kOptionVByte = 5;
+// The palette fades step through the palette entry by entry and wait for a display retrace at
+// the start of every group of 32 entries.
+constexpr unsigned kFadeEntriesPerRetrace = 32;
+constexpr u8 kFadeInStep = 2;               // per component and pass
+constexpr u8 kFadeInLimit = 63 - kFadeInStep;   // a component above this does not move
+constexpr u8 kFadeOutStep = 4;
+// With fades disabled the fade in writes this many entries at once.
+constexpr unsigned kInstantFadeEntries = 160;
 
-// The DAC component c (0 red, 1 green, 2 blue) of entry i.
-u8& dac_component(Sim& g, unsigned i, unsigned c) {
-    assets::Rgb6& e = g.st.video.dac[i];
-    return c == 0 ? e.r : c == 1 ? e.g : e.b;
-}
+// The ShowPresentTitle palette morph: 768 components, a retrace after every 82 writes.
+constexpr unsigned kMorphComponents = 3 * 256;
+constexpr unsigned kMorphWritesPerRetrace = 82;
 
-// c/vga_bios.c dac_cga / dac_ega / dac_vga256: the DAC a BIOS mode set loads.
+u8& component(assets::Rgb6& c, unsigned k) { return k == 0 ? c.r : k == 1 ? c.g : c.b; }
+u8 component(const assets::Rgb6& c, unsigned k) { return k == 0 ? c.r : k == 1 ? c.g : c.b; }
+
+// The palettes a BIOS mode set loads (c/vga_bios.c dac_cga / dac_ega / dac_vga256). The 6-bit
+// intensities 2Ah and 15h are the two levels of the CGA / EGA colours.
+constexpr u8 kFull = 0x2A, kHalf = 0x15;
+
 assets::Rgb6 dac_cga(unsigned i) {
-    const unsigned hi = (i >> 4) & 1;
-    assets::Rgb6 c{static_cast<u8>(((i >> 2) & 1) * 0x2A + hi * 0x15), static_cast<u8>(((i >> 1) & 1) * 0x2A + hi * 0x15),
-                   static_cast<u8>((i & 1) * 0x2A + hi * 0x15)};
-    if ((i & 0x17) == 0x06) c.g = 0x15;   // brown
+    const unsigned bright = (i >> 4) & 1;
+    assets::Rgb6 c{static_cast<u8>(((i >> 2) & 1) * kFull + bright * kHalf), static_cast<u8>(((i >> 1) & 1) * kFull + bright * kHalf),
+                   static_cast<u8>((i & 1) * kFull + bright * kHalf)};
+    if ((i & 0x17) == 0x06) c.g = kHalf;   // brown
     return c;
 }
 assets::Rgb6 dac_ega(unsigned i) {
-    return assets::Rgb6{static_cast<u8>(((i >> 2) & 1) * 0x2A + ((i >> 5) & 1) * 0x15),
-                        static_cast<u8>(((i >> 1) & 1) * 0x2A + ((i >> 4) & 1) * 0x15),
-                        static_cast<u8>((i & 1) * 0x2A + ((i >> 3) & 1) * 0x15)};
+    return assets::Rgb6{static_cast<u8>(((i >> 2) & 1) * kFull + ((i >> 5) & 1) * kHalf),
+                        static_cast<u8>(((i >> 1) & 1) * kFull + ((i >> 4) & 1) * kHalf),
+                        static_cast<u8>((i & 1) * kFull + ((i >> 3) & 1) * kHalf)};
 }
-// Mode 13h: the 16 CGA colours, 16 greys, 216 hue-wheel entries, black. Entries 32..247 follow
-// the documented structure (c/vga_bios.c): never visible, ShowMode13PictureFadeIn zeroes the
-// whole DAC one retrace after the mode set, while the screen is still colour 0.
+// 256 colours: the 16 CGA colours, 16 greys, 216 hue-wheel entries, black. Entries 32..247 follow
+// the documented structure (c/vga_bios.c): never visible, the picture fade in zeroes the whole
+// palette one retrace after the mode set, while the screen is still colour 0.
 assets::Rgb6 dac_vga256(unsigned i) {
     static constexpr u8 kGrey[16] = {0x00, 0x05, 0x08, 0x0B, 0x0E, 0x11, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28, 0x2D, 0x32, 0x38, 0x3F};
     if (i < 16) return dac_cga(((i & 8) << 1) | (i & 7));
@@ -102,14 +111,22 @@ void set_fade_transition(Sim& g, TransitionPhase phase, u16 step) {
     f.transition_step = step;
 }
 
-// fade_in_passes (loc_91CF) over `target`, BX = bx in.
-void begin_fade_in_passes(Sim& g, const std::array<assets::Rgb6, 256>& target, u16 bx) {
+// ---- fade in ------------------------------------------------------------------------------------
+//
+// Original: fade_in_passes. Passes over the first FadeEntryCount entries: each component below
+// its target moves up by 2 (never clamped: assets.md 6.3); the fade ends after a pass that moved
+// nothing. Besides the palette, the fade leaves the green and blue it last read behind (the
+// original's BX), and the PRESENT title's morph starts its retrace counter from that green.
+
+enum FadePhase : u8 { kFadeIdle = 0, kFadeRunning = 1 };
+
+void begin_fade_in_passes(Sim& g, const std::array<assets::Rgb6, 256>& target) {
     FadeInMachine& m = g.st.frontend.fade_in;
-    m.phase = 1;
+    m.phase = kFadeRunning;
     m.target = target;
-    m.bl = lo8(bx);
-    m.bh = hi8(bx);
-    m.bp = 0;
+    m.bl = 0;   // the green and blue last read: none yet
+    m.bh = 0;
+    m.bp = 0;   // components moved in this pass
     m.waited = false;
     m.pass = 0;
     g.st.frontend.fade_entry_index = 0;
@@ -119,43 +136,41 @@ void begin_fade_in_passes(Sim& g, const std::array<assets::Rgb6, 256>& target, u
 Pace step_fade_in_passes(Sim& g) {
     FrontendState& f = g.st.frontend;
     FadeInMachine& m = f.fade_in;
-    if (m.phase == 0) return Pace::Done;
+    if (m.phase == kFadeIdle) return Pace::Done;
     for (;;) {
-        // loc_91D9: one entry; a retrace wait at the start of every 32 entries (entry 0 included).
-        if ((f.fade_entry_index & 0x1F) == 0 && !m.waited) {
+        if (f.fade_entry_index % kFadeEntriesPerRetrace == 0 && !m.waited) {
             m.waited = true;
             publish_palette(g);
             return Pace::Retrace;
         }
         m.waited = false;
         if (!g.cfg.fades) {
-            // loc_925E: OptionBits bit 0 clear: 1E0h bytes (160 entries) written at once; BX as
-            // it came in. FadeEntryCount is ignored.
-            for (unsigned i = 0; i < 160; ++i) g.st.video.dac[i] = m.target[i];
-            g.out.palette_cut = true;   // fades disabled: the picture's palette at once
-            m.phase = 0;
+            // Fades disabled: 160 entries at once, whatever the entry count; nothing read.
+            for (unsigned i = 0; i < kInstantFadeEntries; ++i) g.st.video.dac[i] = m.target[i];
+            g.out.palette_cut = true;
+            m.phase = kFadeIdle;
             f.transition_kind = 0;
             publish_palette(g);
             return Pace::Done;
         }
-        const unsigned idx = f.fade_entry_index;
-        m.bl = g.st.video.dac[idx].g;   // BL, BH: green and blue as read (before the step)
-        m.bh = g.st.video.dac[idx].b;
-        const assets::Rgb6 t = m.target[idx];
-        const u8 tc[3] = {t.r, t.g, t.b};
+        const unsigned entry = f.fade_entry_index;
+        assets::Rgb6& colour = g.st.video.dac[entry];
+        m.bl = colour.g;   // as read, before the step
+        m.bh = colour.b;
+        const assets::Rgb6 target = m.target[entry];
         for (unsigned c = 0; c < 3; ++c) {
-            u8& v = dac_component(g, idx, c);
-            if (tc[c] > v && v <= 0x3D) {   // +2 toward the target, never clamped (assets.md 6.3)
-                v = static_cast<u8>(v + 2);
+            u8& v = component(colour, c);
+            if (component(target, c) > v && v <= kFadeInLimit) {
+                v += kFadeInStep;
                 ++m.bp;
             }
         }
-        f.fade_entry_index = static_cast<u8>(f.fade_entry_index + 1);
+        ++f.fade_entry_index;
         if (f.fade_entry_index < f.fade_entry_count) continue;
-        // End of a pass.
+        // The end of a pass.
         ++m.pass;
         if (m.bp == 0) {
-            m.phase = 0;
+            m.phase = kFadeIdle;
             f.transition_kind = 0;
             publish_palette(g);
             return Pace::Done;
@@ -166,85 +181,70 @@ Pace step_fade_in_passes(Sim& g) {
     }
 }
 
-u16 fade_in_result(const Sim& g) {
-    const FadeInMachine& m = g.st.frontend.fade_in;
-    return make16(m.bl, m.bh);
-}
-
 // Presentation only: the next change of every entry of the retrace-paced fade in progress, by the
-// rules of the routines above and of the PRESENT morph, from their current state (they publish
-// at the start of every 32-entry group, i.e. once per retrace; the group at FadeEntryIndex is
+// rules of the fades here and of the PRESENT morph, from their current state (they publish at the
+// start of every group of 32 entries, i.e. once per retrace; the group at FadeEntryIndex is
 // processed at the next retrace and published with it).
 std::shared_ptr<const PaletteAhead> fade_ahead(const Sim& g) {
     const FrontendState& f = g.st.frontend;
     const auto& dac = g.st.video.dac;
     enum class Rule { None, In, Out, Morph } rule = Rule::None;
-    if (f.fade_in.phase != 0) rule = g.cfg.fades ? Rule::In : Rule::None;   // fades off: a snap, a cut
-    else if (f.fade_out.phase != 0) rule = Rule::Out;
-    else if (f.present.phase == 2) rule = Rule::Morph;
+    if (f.fade_in.phase != kFadeIdle) rule = g.cfg.fades ? Rule::In : Rule::None;   // fades off: a snap, a cut
+    else if (f.fade_out.phase != kFadeIdle) rule = Rule::Out;
+    else if (f.present.phase == 2) rule = Rule::Morph;   // the morph phase of ShowPresentTitle
     if (rule == Rule::None) return nullptr;
 
     auto ahead = std::make_shared<PaletteAhead>();
     ahead->next = dac;
     bool any = false;
-    const auto comp = [](const assets::Rgb6& c, unsigned k) { return k == 0 ? c.r : k == 1 ? c.g : c.b; };
-    const auto set = [](assets::Rgb6& c, unsigned k, u8 v) { (k == 0 ? c.r : k == 1 ? c.g : c.b) = v; };
+    const auto set = [](assets::Rgb6& c, unsigned k, u8 v) { component(c, k) = v; };
     if (rule == Rule::In || rule == Rule::Out) {
-        const unsigned count = f.fade_entry_count, groups = (count + 31) / 32, g0 = f.fade_entry_index / 32;
+        const unsigned count = f.fade_entry_count;
+        const unsigned groups = (count + kFadeEntriesPerRetrace - 1) / kFadeEntriesPerRetrace;
+        const unsigned next_group = f.fade_entry_index / kFadeEntriesPerRetrace;
         for (unsigned e = 0; e < count && e < 256; ++e) {
             assets::Rgb6 n = dac[e];
             for (unsigned c = 0; c < 3; ++c) {
-                const u8 v = comp(dac[e], c);
+                const u8 v = component(dac[e], c);
                 if (rule == Rule::In) {
-                    if (comp(f.fade_in.target[e], c) > v && v <= 0x3D) set(n, c, static_cast<u8>(v + 2));
+                    if (component(f.fade_in.target[e], c) > v && v <= kFadeInLimit) set(n, c, static_cast<u8>(v + kFadeInStep));
                 } else {
-                    set(n, c, v > 4 ? static_cast<u8>(v - 4) : u8{0});
+                    set(n, c, v > kFadeOutStep ? static_cast<u8>(v - kFadeOutStep) : u8{0});
                 }
             }
             if (n.r == dac[e].r && n.g == dac[e].g && n.b == dac[e].b) continue;
-            const unsigned grp = e / 32;
+            const unsigned group = e / kFadeEntriesPerRetrace;
             ahead->next[e] = n;
-            ahead->retraces[e] = static_cast<u16>(grp >= g0 ? grp - g0 + 1 : groups - g0 + grp + 1);
+            ahead->retraces[e] = static_cast<u16>(group >= next_group ? group - next_group + 1 : groups - next_group + group + 1);
             any = true;
         }
     } else {
-        // loc_90DE: 300h components, an 82-write counter that continues across passes; a pass
-        // that snapped nothing ends the morph.
+        // The morph: 768 components, a write counter that continues across passes; a pass that
+        // snapped nothing ends it.
         const PresentMachine& m = f.present;
-        const unsigned first = m.bl >= 0x51 ? 1u : 0x52u - m.bl;   // writes until the next publication
+        const unsigned writes_to_publication = m.bl + 1u >= kMorphWritesPerRetrace ? 1u : kMorphWritesPerRetrace - m.bl;
         const auto step = [&](unsigned k, u8& out) {
             const tables::Rgb6 te = tables::kPresentMorphPalette[k / 3];
-            const u8 target = k % 3 == 0 ? te.r : k % 3 == 1 ? te.g : te.b;
-            const u8 cur = comp(dac[k / 3], k % 3);
-            const u8 d = static_cast<u8>(target - cur);
-            out = cur;
-            bool snap = false;
-            if (d != 0) {
-                const u8 ad = (d & 0x80) ? static_cast<u8>(-d) : d;
-                if (ad < 2) {
-                    out = target;
-                    snap = true;
-                } else {
-                    out = static_cast<u8>(target > cur ? cur + 2 : cur - 2);
-                }
-            }
-            return snap;
+            out = component(dac[k / 3], k % 3);
+            return step_morph_component(k % 3 == 0 ? te.r : k % 3 == 1 ? te.g : te.b, out);
         };
         bool pass_snaps = m.bp != 0;
-        for (unsigned k = m.k; k < 0x300 && !pass_snaps; ++k) {
+        for (unsigned k = m.k; k < kMorphComponents && !pass_snaps; ++k) {
             u8 o;
             pass_snaps = step(k, o);
         }
         // The publication (1 = the next one) and the value of every component that will change.
         std::array<std::array<unsigned, 3>, 256> pub{};
         std::array<std::array<u8, 3>, 256> value{};
-        for (unsigned k = 0; k < 0x300; ++k) {
+        for (unsigned k = 0; k < kMorphComponents; ++k) {
             if (k < m.k && !pass_snaps) continue;   // the morph ends before the next pass
             u8 o;
             step(k, o);
-            if (o == comp(dac[k / 3], k % 3)) continue;
-            const unsigned writes = (k + 0x300 - m.k) % 0x300 + 1;
-            pub[k / 3][k % 3] = writes <= first ? 1 : 1 + (writes - first + 81) / 82;
+            if (o == component(dac[k / 3], k % 3)) continue;
+            const unsigned writes = (k + kMorphComponents - m.k) % kMorphComponents + 1;
+            pub[k / 3][k % 3] = writes <= writes_to_publication
+                                    ? 1
+                                    : 1 + (writes - writes_to_publication + kMorphWritesPerRetrace - 1) / kMorphWritesPerRetrace;
             value[k / 3][k % 3] = o;
         }
         // An entry's next change is the earliest publication that changes any of its components
@@ -267,6 +267,18 @@ std::shared_ptr<const PaletteAhead> fade_ahead(const Sim& g) {
 
 }  // namespace
 
+bool step_morph_component(u8 target, u8& value) {
+    if (target == value) return false;
+    // The components are 6-bit, so the 8-bit difference of the original is the plain distance.
+    const int distance = target > value ? target - value : value - target;
+    if (distance < 2) {
+        value = target;
+        return true;
+    }
+    value = static_cast<u8>(target > value ? value + 2 : value - 2);
+    return false;
+}
+
 void publish_screen(Sim& g) {
     const FrontendState& f = g.st.frontend;
     Scene& s = g.out.scene;
@@ -280,8 +292,8 @@ void publish_screen(Sim& g) {
     if (f.display.kind == ScreenKind::Ring) {
         s.screen.ring.pixels = std::make_shared<const DisplayRingPixels>(f.ring);
         s.transition.kind = TransitionKind::MapScroll;
-        s.transition.centre_x = static_cast<i16>(f.display.ring.scroll_x);
-        s.transition.centre_y = static_cast<i16>(f.display.ring.scroll_y);
+        s.transition.centre_x = f.display.ring.scroll_x;
+        s.transition.centre_y = f.display.ring.scroll_y;
     }
     if (f.transition_kind != 0) {
         s.transition.kind = static_cast<TransitionKind>(f.transition_kind);
@@ -305,32 +317,25 @@ void set_dac_block_0_15(Sim& g, const tables::Rgb6* block) {
     g.out.palette_cut = true;
 }
 
-void bios_mode_set(Sim& g, u8 mode) {
+void bios_mode_set(Sim& g, VideoMode mode) {
     FrontendState& f = g.st.frontend;
     for (unsigned i = 0; i < 256; ++i) {
-        if (mode == 0x13) g.st.video.dac[i] = dac_vga256(i);
-        else if (mode == 0x0D) g.st.video.dac[i] = i < 64 ? dac_cga(i) : assets::Rgb6{};
+        if (mode == VideoMode::Colours256) g.st.video.dac[i] = dac_vga256(i);
         else g.st.video.dac[i] = i < 64 ? dac_ega(i) : assets::Rgb6{};
     }
     g.out.palette_cut = true;
-    f.video_disabled = false;   // the mode set programs the attribute controller with PAS set
+    f.video_disabled = false;   // a mode set turns the video output on
     f.pel_pan = 0;
     f.display = ScreenScene{};
-    if (mode == 0x12) {
+    if (mode == VideoMode::HighRes16) {
         f.display.width = 640;
         f.display.height = 480;
     }
     f.transition_kind = 0;
 }
 
-void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
-    u16& w = g.st.slots.header(slot).frame;
-    if ((w == 0xFFFF) != (frame == 0xFFFF)) bump_slot_generation(g, slot);
-    w = frame;
-}
-
-// set_level_video_mode sets the DAC, the image records, video on and pel pan 0; the screen
-// display record becomes the Black page mode 0Dh shows.
+// set_level_video_mode sets the palette, the image records, video on and pel pan 0; the screen
+// shows the black page of the 16-colour mode.
 void level_video_mode(Sim& g) {
     set_level_video_mode(g);
     FrontendState& f = g.st.frontend;
@@ -338,91 +343,97 @@ void level_video_mode(Sim& g) {
     f.transition_kind = 0;
 }
 
-// ---- ShowMode13PictureFadeIn -------------------------------------------------------------------
+// ---- a full-screen picture with a fade in --------------------------------------------------------
 
-void begin_show_mode13_picture_fade_in(Sim& g, u8 count, ScreenPicture picture, u16 bx) {
+enum PictureFadeInPhase : u8 {
+    kPictureIdle = 0,
+    kPictureModeSet,     // the mode set is on screen; wait a retrace
+    kPictureShown,       // the palette black, the picture drawn; wait a retrace
+    kPictureStartFade,
+    kPictureFadeIn,
+};
+
+void begin_show_mode13_picture_fade_in(Sim& g, u8 entry_count, ScreenPicture picture) {
     FrontendState& f = g.st.frontend;
-    f.fade_entry_count = count;
-    bios_mode_set(g, 0x13);
+    f.fade_entry_count = entry_count;
+    bios_mode_set(g, VideoMode::Colours256);
     f.mode13.picture = picture;
-    f.mode13.bx = bx;
-    f.mode13.phase = 1;
+    f.mode13.bx = 0;
+    f.mode13.phase = kPictureModeSet;
 }
 
 Pace step_show_mode13_picture_fade_in(Sim& g) {
     FrontendState& f = g.st.frontend;
     Mode13PictureMachine& m = f.mode13;
     switch (m.phase) {
-    case 1:
-        // WaitVerticalRetrace after the mode set (the screen: cleared memory, BIOS DAC).
+    case kPictureModeSet:
         publish_screen(g);
-        m.phase = 2;
+        m.phase = kPictureShown;
         return Pace::Retrace;
-    case 2: {
-        // DAC all zero, then the 64000-byte picture (SetPictureCopyPointers); WaitVerticalRetrace.
+    case kPictureShown:
         g.st.video.dac.fill(assets::Rgb6{});
         g.out.palette_cut = true;
         show_picture(g, m.picture);
         publish_screen(g);
-        m.phase = 3;
+        m.phase = kPictureStartFade;
         return Pace::Retrace;
-    }
-    case 3: {
-        f.video_disabled = false;   // EnableVideoOutput
+    case kPictureStartFade: {
+        f.video_disabled = false;
         std::array<assets::Rgb6, 256> target{};
         const assets::Palette& pal = picture_of(g, m.picture).palette;
         std::copy_n(pal.begin(), std::min<std::size_t>(pal.size(), target.size()), target.begin());
-        begin_fade_in_passes(g, target, m.bx);
-        m.phase = 4;
+        begin_fade_in_passes(g, target);
+        m.phase = kPictureFadeIn;
         [[fallthrough]];
     }
-    case 4: {
+    case kPictureFadeIn: {
         const Pace p = step_fade_in_passes(g);
         if (p != Pace::Done) return p;
-        m.bx = fade_in_result(g);
-        m.phase = 0;
+        const FadeInMachine& fade = f.fade_in;
+        m.bx = static_cast<u16>(fade.bl | (fade.bh << 8));   // the green and blue the fade last read
+        m.phase = kPictureIdle;
         return Pace::Done;
     }
     default: return Pace::Done;
     }
 }
 
-u16 mode13_picture_result(const Sim& g) { return g.st.frontend.mode13.bx; }
+u8 mode13_picture_last_green(const Sim& g) { return static_cast<u8>(g.st.frontend.mode13.bx); }
 
-// ---- ShowPlanarPicture (MENU2) --------------------------------------------------------------------
+// ---- the MENU2 picture ---------------------------------------------------------------------------
+
+enum PlanarPicturePhase : u8 { kPlanarIdle = 0, kPlanarModeSet, kPlanarShow, kPlanarFadeIn };
 
 void begin_show_planar_picture(Sim& g) {
     level_video_mode(g);
-    g.st.frontend.planar.phase = 1;
+    g.st.frontend.planar.phase = kPlanarModeSet;
 }
 
 Pace step_show_planar_picture(Sim& g) {
     FrontendState& f = g.st.frontend;
     PlanarPictureMachine& m = f.planar;
     switch (m.phase) {
-    case 1:
-        // WaitVerticalRetrace after SetLevelVideoMode.
+    case kPlanarModeSet:
         publish_screen(g);
-        m.phase = 2;
+        m.phase = kPlanarShow;
         return Pace::Retrace;
-    case 2: {
-        // DAC all zero; four planes of 8000 bytes; the palette at offset 7D00h is the target,
-        // 7D30h..7FFFh zeroed (entries 16..255 of the target are 0); fade_in_passes with BX = 0
-        // and the stale FadeEntryCount.
+    case kPlanarShow: {
+        // The palette black, the four planes drawn; the fade in toward the picture's 16 colours
+        // (the rest of the target is black) over the entry count the last fade left.
         g.st.video.dac.fill(assets::Rgb6{});
         g.out.palette_cut = true;
         show_picture(g, ScreenPicture::Menu2);
         std::array<assets::Rgb6, 256> target{};
         const assets::Palette& pal = g.game_assets().menu2.palette;
         std::copy_n(pal.begin(), std::min<std::size_t>(pal.size(), 16), target.begin());
-        begin_fade_in_passes(g, target, 0);
-        m.phase = 3;
+        begin_fade_in_passes(g, target);
+        m.phase = kPlanarFadeIn;
         [[fallthrough]];
     }
-    case 3: {
+    case kPlanarFadeIn: {
         const Pace p = step_fade_in_passes(g);
         if (p != Pace::Done) return p;
-        m.phase = 0;
+        m.phase = kPlanarIdle;
         return Pace::Done;
     }
     default: return Pace::Done;
@@ -431,15 +442,18 @@ Pace step_show_planar_picture(Sim& g) {
 
 }  // namespace screens_detail
 
-// ---- FadeOutPaletteToBlack ---------------------------------------------------------------------
+// ---- fade to black -------------------------------------------------------------------------------
+//
+// Original: FadeOutPaletteToBlack. Passes over the first FadeEntryCount entries, each component
+// down by 4 (stopping at 0), until a pass finds every component black. With fades disabled it
+// does nothing.
 
 void begin_fade_out_palette_to_black(Sim& g) {
     FrontendState& f = g.st.frontend;
     FadeOutMachine& m = f.fade_out;
-    m.phase = 0;
-    if (!g.cfg.fades) return;                                  // OptionBits bit 0 clear
-    if (screens_detail::kOptionVByte != 5) return;
-    m.phase = 1;
+    m.phase = screens_detail::kFadeIdle;
+    if (!g.cfg.fades) return;
+    m.phase = screens_detail::kFadeRunning;
     m.bp = 0;
     m.waited = false;
     m.pass = 0;
@@ -448,31 +462,33 @@ void begin_fade_out_palette_to_black(Sim& g) {
 }
 
 Pace step_fade_out_palette_to_black(Sim& g) {
+    using namespace screens_detail;
     FrontendState& f = g.st.frontend;
     FadeOutMachine& m = f.fade_out;
-    if (m.phase == 0) return Pace::Done;
+    if (m.phase == kFadeIdle) return Pace::Done;
     for (;;) {
-        if ((f.fade_entry_index & 0x1F) == 0 && !m.waited) {
+        if (f.fade_entry_index % kFadeEntriesPerRetrace == 0 && !m.waited) {
             m.waited = true;
-            screens_detail::publish_palette(g);
+            publish_palette(g);
             return Pace::Retrace;
         }
         m.waited = false;
-        const unsigned idx = f.fade_entry_index;
-        const u8 red = g.st.video.dac[idx].r;
+        assets::Rgb6& colour = g.st.video.dac[f.fade_entry_index];
+        const u8 red = colour.r;
         for (unsigned c = 0; c < 3; ++c) {
-            u8& v = screens_detail::dac_component(g, idx, c);
-            const u8 res = v > 4 ? static_cast<u8>(v - 4) : u8{0};
-            m.bp = static_cast<u16>(m.bp | static_cast<u16>(red << 8) | res);   // quirk: the red read is ORed in
-            v = res;
+            u8& v = component(colour, c);
+            v = v > kFadeOutStep ? static_cast<u8>(v - kFadeOutStep) : u8{0};
+            // quirk: the test for "still lit" also takes the red as read before the step, so a
+            // pass that takes the last red to 0 is followed by one more pass.
+            m.bp = static_cast<u16>(m.bp | (red << 8) | v);
         }
-        f.fade_entry_index = static_cast<u8>(f.fade_entry_index + 1);
+        ++f.fade_entry_index;
         if (f.fade_entry_index < f.fade_entry_count) continue;
         ++m.pass;
-        screens_detail::set_fade_transition(g, TransitionPhase::Closing, m.pass);
+        set_fade_transition(g, TransitionPhase::Closing, m.pass);
         if (m.bp == 0) {
-            m.phase = 0;
-            screens_detail::publish_palette(g);
+            m.phase = kFadeIdle;
+            publish_palette(g);
             return Pace::Done;
         }
         m.bp = 0;
@@ -480,32 +496,36 @@ Pace step_fade_out_palette_to_black(Sim& g) {
     }
 }
 
-// ---- WaitForButtonPressRelease -----------------------------------------------------------------
+// ---- wait for a button press ---------------------------------------------------------------------
 
 namespace {
+
+enum ButtonWaitPhase : u8 { kButtonFirstTurn = 0, kButtonWaitPress, kButtonWaitRelease, kButtonDone };
+
 bool button_down(const Sim& g) {
     return (g.st.input.key_down_table[key_index(Key::F4)] | g.st.input.input_fire) != 0;
 }
+
 }  // namespace
 
-void begin_wait_for_button_press_release(Sim& g) { g.st.frontend.button_wait.phase = 0; }
+void begin_wait_for_button_press_release(Sim& g) { g.st.frontend.button_wait.phase = kButtonFirstTurn; }
 
-// Two unpaced busy loops (timing.md 7 "Button waits"): each iteration is one turn (the host pump
-// before PollInputState), first until F4 or fire, then until both are up.
+// Original: WaitForButtonPressRelease. Two busy loops without a clock (timing.md 7 "Button
+// waits"): each iteration is one turn, first until F4 or fire is down, then until both are up.
 Pace step_wait_for_button_press_release(Sim& g) {
     ButtonWaitMachine& m = g.st.frontend.button_wait;
     switch (m.phase) {
-    case 0:
-        m.phase = 1;
+    case kButtonFirstTurn:
+        m.phase = kButtonWaitPress;
         return Pace::Turn;
-    case 1:
+    case kButtonWaitPress:
         poll_input_state(g);
-        if (button_down(g)) m.phase = 2;
+        if (button_down(g)) m.phase = kButtonWaitRelease;
         return Pace::Turn;
-    case 2:
+    case kButtonWaitRelease:
         poll_input_state(g);
         if (button_down(g)) return Pace::Turn;
-        m.phase = 3;
+        m.phase = kButtonDone;
         return Pace::Done;
     default: return Pace::Done;
     }
