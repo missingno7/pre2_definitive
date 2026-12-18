@@ -22,52 +22,52 @@ constexpr u8 kMusicLevelComplete = 15;      // resource slot of BRAVO.TRK
 constexpr u16 kSoundItemLands = 8;
 
 // The hero's place on the screen (screen pixels; y is the bottom of the sprite).
-constexpr u16 kHeroTargetX = 60;
-constexpr u16 kHeroTargetY = 175;
-constexpr u16 kWalkStep = 2;
+constexpr i16 kHeroTargetX = 60;
+constexpr i16 kHeroTargetY = 175;
+constexpr i16 kWalkStep = 2;
 
 // The three props: render slots 2..4.
 constexpr unsigned kPropPot = kSlotProjectile0;
 constexpr unsigned kPropLid = kSlotProjectile0 + 1;
 constexpr unsigned kPropFlame = kSlotProjectile0 + 2;
-constexpr u16 kPropStartX = 360;            // off the right edge
-constexpr u16 kPotStopX = 155;
-constexpr u16 kPropSlideStep = 3;
-constexpr u16 kPropWalkOffStep = 2;
+constexpr i16 kPropStartX = 360;            // off the right edge
+constexpr i16 kPotStopX = 155;
+constexpr i16 kPropSlideStep = 3;
+constexpr i16 kPropWalkOffStep = 2;
 constexpr i16 kWalkOffEndX = -52;           // the pot is off the left edge
 
 constexpr u16 kPotFrame = 0x64, kLidFrame = 0x62;
 constexpr u16 kFlameFirstFrame = 0x68, kFlameEndFrame = 0x6E;   // the flame cycles 68h..6Dh
 
 // The hero's slide to the pot: 4 pixels a frame at first, slowed by the hero's friction.
-constexpr u16 kSlideSpeed = 0x40;           // 1/16 pixel per frame
+constexpr i16 kSlideSpeed = 0x40;           // 1/16 pixel per frame
 constexpr u8 kSlideMotionShift = 2;
 
 // The falling items (tally flights): draw-list slots 55..74.
 constexpr unsigned kFlightCount = 20;
-constexpr u16 kFlightStartX = 155;          // above the pot
-constexpr u16 kFlightLandY = 145;           // in the pot
-constexpr u16 kFlightGravity = 8;           // 1/16 pixel per frame, per frame
-constexpr u16 kFlightMaxFallSpeed = 0x80;
+constexpr i16 kFlightStartX = 155;          // above the pot
+constexpr i16 kFlightLandY = 145;           // in the pot
+constexpr i16 kFlightGravity = 8;           // 1/16 pixel per frame, per frame
+constexpr i16 kFlightMaxFallSpeed = 0x80;
 constexpr u16 kTallyItemFrameBase = 0x6E;   // tally item i is drawn with frame 6Eh + i
 constexpr unsigned kTallySpawnPeriod = 8;   // one new item every 8 sprite passes at most
 
 SlotHeader& prop(Sim& g, unsigned slot) { return g.st.slots.header(slot); }
 
-void move_props_left(Sim& g, u16 step) {
+void move_props_left(Sim& g, i16 step) {
     for (unsigned slot = kPropPot; slot <= kPropFlame; ++slot) {
         SlotHeader& h = prop(g, slot);
-        h.x = static_cast<u16>(h.x - step);
+        h.x -= step;
     }
 }
 
 // One step of the walk toward the hero's place, on one axis: 2 pixels toward the target, or onto
 // it from at most 1 pixel past it. `moving` counts the axes still on their way.
-u16 walk_axis(u16 v, u16 target, u8& moving) {
-    const int offset = static_cast<i16>(v - target);   // positions are 16-bit
+i16 walk_axis(i16 v, i16 target, u8& moving) {
+    const i16 offset = wrap16(v - target);   // positions are 16-bit
     if (offset == 0 || offset == 1) return target;
     ++moving;
-    return static_cast<u16>(offset < 0 ? v + kWalkStep : v - kWalkStep);
+    return wrap16(offset < 0 ? v + kWalkStep : v - kWalkStep);
 }
 
 // The common body of the frames after the walk: the hero's animation, the cleared page, the
@@ -88,8 +88,8 @@ unsigned step_tally_flights(Sim& g) {
     for (unsigned k = 0; k < kFlightCount; ++k) {
         PoolSlot& flight = s.slots.draw_list(k);
         if (flight.frame == kSlotFree) continue;
-        if (flight.vel_y < kFlightMaxFallSpeed) flight.vel_y = static_cast<u16>(flight.vel_y + kFlightGravity);
-        flight.y = static_cast<u16>(flight.y + (static_cast<i16>(flight.vel_y) >> 4));
+        if (flight.vel_y < kFlightMaxFallSpeed) flight.vel_y += kFlightGravity;
+        flight.y += flight.vel_y >> 4;
         ++falling;
         if (flight.y < kFlightLandY) continue;
         const u16 item = static_cast<u16>((flight.frame & kFrameNumberMask) - kTallyItemFrameBase);
@@ -101,7 +101,7 @@ unsigned step_tally_flights(Sim& g) {
         s.game.score_high = static_cast<u16>(score >> 16);
         set_slot_frame(g, kSlotDrawList0 + k, kSlotFree);
         start_sound_effect(g, kSoundItemLands,
-                           AudioSource{AudioSourceKind::Record, true, static_cast<i16>(flight.x), static_cast<i16>(flight.y), static_cast<u8>(kSlotDrawList0 + k)});
+                           AudioSource{AudioSourceKind::Record, true, flight.x, flight.y, static_cast<u8>(kSlotDrawList0 + k)});
     }
     return falling;
 }
@@ -173,8 +173,8 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             if (w != Pace::Done) return w;
             activate_resource_slot(g, kMusicLevelComplete);
             // From here on the hero is in screen coordinates: the camera goes to the origin.
-            hero.y = static_cast<u16>(hero.y - s.camera.camera_row * 16);
-            hero.x = static_cast<u16>(hero.x - camera_px_x(s));
+            hero.y = wrap16(hero.y - s.camera.camera_row * 16);
+            hero.x = wrap16(hero.x - camera_px_x(s));
             s.camera.camera_col = 0;
             s.view.modern.fine_x = 0;
             s.camera.camera_row = 0;
@@ -253,8 +253,8 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
             apply_player_friction(g);
-            const int step = static_cast<i16>(hero.vel_x) >> 4;
-            hero.x = static_cast<u16>(hero.x + step);
+            const i16 step = hero.vel_x >> 4;
+            hero.x += step;
             if (step != 0) {
                 f.exit = ExitPhase::Slide;
                 break;
@@ -297,8 +297,8 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             // The props move left 2 pixels a frame; the hero 2 to the right, 3 once the pot has
             // reached the left edge.
             move_props_left(g, kPropWalkOffStep);
-            const i16 pot_x = static_cast<i16>(prop(g, kPropPot).x);
-            hero.x = static_cast<u16>(hero.x + (pot_x < 0 ? 3 : 2));
+            const i16 pot_x = prop(g, kPropPot).x;
+            hero.x += pot_x < 0 ? 3 : 2;
             if (pot_x > kWalkOffEndX) {
                 f.exit = ExitPhase::WalkOff;
                 break;

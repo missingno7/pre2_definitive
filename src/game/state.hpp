@@ -134,8 +134,8 @@ struct LevelState {
     u16 secret_cells_revealed = 0;
     u16 level_item_total = 0;
     u16 level_items_collected = 0;
-    u16 checkpoint_x = 0;                             // CheckpointX/Y
-    u16 checkpoint_y = 0;
+    i16 checkpoint_x = 0;                             // CheckpointX/Y: the player's position there
+    i16 checkpoint_y = 0;
     u8 player_box_spawn_index = 0;                    // PlayerBoxSpawnIndex: entry 0..7 of PlayerBoxSpawnOffsets
 };
 
@@ -149,7 +149,7 @@ struct PerLifeBlock {
     u8 player_air_flags = 0;
     u8 stroke_counter = 0;
     u8 energy_pieces = 0;
-    u16 last_land_y = 0;
+    i16 last_land_y = 0;
     u8 spawn_side_toggle = 0;
     u8 attack_recovery_timer = 0;
     u8 charge_level = 0;
@@ -175,12 +175,12 @@ struct PerLifeBlock {
     u16 state_frame_counter = 0;
     u8 h_scroll_dir = 0;
     u8 v_scroll_active = 0;
-    u16 v_scroll_target_row = 0;
+    i16 v_scroll_target_row = 0;
     u8 airborne_flag = 0;
     u16 snow_wind = 0;
-    u16 shake_rows = 0;               // byte reads take the low byte
-    u16 platform_delta_x = 0;
-    u16 platform_delta_y = 0;
+    i16 shake_rows = 0;               // byte reads take the low byte
+    i16 platform_delta_x = 0;
+    i16 platform_delta_y = 0;
     u8 player_on_platform = 0;
     u8 bonus_complete_flag = 0;
     u8 bonus_flash_timer = 0;
@@ -189,8 +189,8 @@ struct PerLifeBlock {
     u8 palette_fade_step = 0;
     u8 lights_off_flag = 0;
     u8 boss_counter = 0;
-    u16 boss_vel_x = 0;
-    u16 boss_vel_y = 0;
+    i16 boss_vel_x = 0;
+    i16 boss_vel_y = 0;
     BossAnimRef boss_anim_latch = kNoBossAnim;   // 0000h after the reset
 };
 
@@ -262,8 +262,8 @@ struct Scratch {
     u8 landing_flag = 0;              // LandingFlag / LandingDepth (TestHitboxOverlap results)
     u8 landing_depth = 0;
     u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: child slot 0..11 (written before the ground search)
-    u16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame (burst parameters)
-    u16 effect_origin_y = 0;
+    i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame (burst parameters)
+    i16 effect_origin_y = 0;
     u16 effect_frame = 0;
     u8 last_debris_slot = kLastDebrisUnset;  // LastDebrisSlot: popup 0..15; stale when the pool is full
     u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): bits 13..15 of the last script frame
@@ -365,20 +365,20 @@ inline void reset_render_slots(GameState& s) {
 // ResetLevelState step 2: template 9203h -> 815Eh.
 inline void restore_level_block(GameState& s) { s.live = s.level.block_template; }
 
-// ResetLevelState: DebrisRecord 78h bytes FFh.
+// ResetLevelState: DebrisRecord 78h bytes FFh (every field -1, the angle FFh).
 inline void free_chain_dots(GameState& s) {
-    for (ChainDot& d : s.life.chain_dots) d = ChainDot{0xFFFF, 0xFFFF, 0xFF, 0xFF};
-    for (ChainDot& d : s.life.wide_chain_dots) d = ChainDot{0xFFFF, 0xFFFF, 0xFF, 0xFF};
+    for (ChainDot& d : s.life.chain_dots) d = ChainDot{kChainDotFree, -1, 0xFF, -1};
+    for (ChainDot& d : s.life.wide_chain_dots) d = ChainDot{kChainDotFree, -1, 0xFF, -1};
 }
 
-// ResetLevelState: L5Projectile 37h bytes FFh.
+// ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame FFFFh = free).
 inline void free_l5_projectiles(GameState& s) {
-    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFF};
+    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, 0xFFFF, -1, -1, -1};
 }
 
-// ResetLevelState: flies 50h words 55AAh (bytes AA 55 per word).
+// ResetLevelState: flies 50h words 55AAh, so each byte field holds AAh (-56h) or 55h.
 inline void reset_flies(GameState& s) {
-    for (Fly& f : s.life.flies) f = Fly{0x55AA, 0x55AA, 0xAA, 0x55, 0xAA, 0x55};
+    for (Fly& f : s.life.flies) f = Fly{kFlyFree, kFlyFree, -0x56, 0x55, -0x56, 0x55};
 }
 
 // The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,
@@ -445,12 +445,14 @@ inline void fill_input_log_marker(GameState& s) {
 inline void level5_fill_terrain_slots(GameState& s) {
     for (unsigned i = 0; i < 5; ++i) {
         TerrainSlot& t = s.slots.terrain[i];
-        t.x = t.y = t.frame = 0xFFFF;
+        t.x = t.y = -1;
+        t.frame = kSlotFree;
         t.link = TerrainRef{0xFFFF};
         t.blink = 0xFF;
     }
     TerrainSlot& t = s.slots.terrain[5];
-    t.x = t.y = t.frame = 0xFFFF;
+    t.x = t.y = -1;
+    t.frame = kSlotFree;
     t.link = TerrainRef{0xFFFF};
 }
 

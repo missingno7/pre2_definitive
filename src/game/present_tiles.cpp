@@ -76,7 +76,7 @@ void or_tile_flags(Sim& g, u8 t) {
 // (x, y) of the view outside the original 20x12 ring takes part in the frame flags when it lies
 // in the map and in the region.
 bool wide_summary_cell(const Sim& g, unsigned x, unsigned y) {
-    return x < kMapColumns && y < g.st.level.map_rows && view_candidate(g, static_cast<u16>(x * 16), static_cast<u16>(y * 16));
+    return x < kMapColumns && y < g.st.level.map_rows && view_candidate(g, wrap16(x * 16), wrap16(y * 16));
 }
 
 // Whether map cell `cell` lies in the original 20x12 ring window at the camera: the ring models
@@ -242,7 +242,7 @@ u16 scroll_right_limit_col(const Sim& g) {
     // c/render.c ScrollViewRight (variant): the region's camera maximum replaces the
     // conditional header / far-right limit.
     if (s.view.variant) return s.view.camera_max_col;
-    const int player_col = static_cast<i16>(s.slots.player.x) >> 4;
+    const int player_col = s.slots.player.x >> 4;
     const u16 limit = s.live.header.camera_right_limit_col;
     return static_cast<i16>(limit) >= player_col - 20 ? limit : kFarRightLimitCol;
 }
@@ -419,7 +419,7 @@ void copy_ring_window_to_page(Sim& g) {
     gs.camera_x = static_cast<i32>(s.camera.camera_col) * 16 + s.view.modern.fine_x;
     gs.camera_y = static_cast<i32>(s.camera.camera_row) * 16 + s.per_life.fine_scroll;
     gs.fine_scroll = s.per_life.fine_scroll;
-    gs.shake_rows = static_cast<i16>(s.per_life.shake_rows);
+    gs.shake_rows = s.per_life.shake_rows;
     gs.view_width = s.view.geo.width_px;
     gs.view_height = kViewHeight;
     gs.camera_cut = ps.pending_cut[ps.composing];
@@ -503,7 +503,7 @@ void enter_level_view(Sim& g) {
     if (!(s.live.header.level_flags & 2) && !s.view.modern.active) {
         // c/level.c EnterLevelView (variant): the threshold and the pan are half the view.
         // The player's column relative to the camera is compared unsigned.
-        const u16 player_view_col = static_cast<u16>((static_cast<i16>(s.slots.player.x) >> 4) - s.camera.camera_col);
+        const u16 player_view_col = static_cast<u16>((s.slots.player.x >> 4) - s.camera.camera_col);
         if (player_view_col >= s.view.geo.entry_pan_threshold) {
             for (unsigned k = 0; k < s.view.geo.entry_pan_tiles; ++k) scroll_view_right(g);
         }
@@ -555,8 +555,8 @@ void draw_foreground_over_sprites(Sim& g) {
         // swapping its bytes. quirk: a negative row (an anchor in the top tile row or above the
         // map) carries its sign byte into the column: in the top tile row the cell becomes the
         // anchor's left neighbour in row 0.
-        const u16 row_above = static_cast<u16>((static_cast<i16>(h.y) >> 4) - 1);
-        u16 cell = static_cast<u16>((static_cast<i16>(h.x) >> 4) + static_cast<u16>(row_above << 8 | row_above >> 8));
+        const u16 row_above = static_cast<u16>((h.y >> 4) - 1);
+        u16 cell = static_cast<u16>((h.x >> 4) + static_cast<u16>(row_above << 8 | row_above >> 8));
         u8 view_row = static_cast<u8>(cell_row(cell) - s.camera.camera_row);
         const int view_col = static_cast<i8>(cell_column(cell) - s.camera.camera_col);
         unsigned rows = 3;

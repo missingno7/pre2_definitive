@@ -243,12 +243,12 @@ void TraceWriter::grp_dots() {
     if (!in_->dots_valid) return;
     for (int i = 0; i < 20; ++i) {
         const ChainDot& c = in_->dots[static_cast<std::size_t>(i)];
-        if (c.x == 0xFFFF) continue;
+        if (c.x == kChainDotFree) continue;
         line_begin("dot", i);
-        f16("x", c.x);
-        f16("y", c.y);
+        f16("x", as_unsigned(c.x));
+        f16("y", as_unsigned(c.y));
         f8("angle", c.angle);
-        f8("dist", c.distance);
+        f8("dist", as_unsigned(c.distance));
         line_end();
     }
 }

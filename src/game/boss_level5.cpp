@@ -42,7 +42,7 @@ constexpr int kLeafDriftLimit = 32;    // the drift swings between -32 and 31 (1
 constexpr i16 kLeafGroundY = 2008;     // below this the leaf is gone
 
 constexpr i16 kLowPlayerY = 1979;      // a player below this touching part A on a heavy step is hurt
-constexpr int kThrowVelY = -160;       // part A on a heavy step throws the player up
+constexpr i16 kThrowVelY = -160;       // part A on a heavy step throws the player up
 constexpr i16 kRightWallX = 984;       // the hurting wall at the right of the arena
 
 // The leaves and their mirror render slots 98..102 (the slots the player is tested against).
@@ -61,18 +61,16 @@ void update_leaves(Sim& g) {
             shown_frame = kSlotFree;
         } else {
             // It falls at its own speed and swings from side to side, tilted the way it drifts.
-            leaf.y = static_cast<u16>(leaf.y + (static_cast<i16>(leaf.vel_y) >> 4));
-            const i16 drift = static_cast<i16>(leaf.drift + static_cast<i8>(leaf.drift_step));
-            leaf.drift = static_cast<u16>(drift);
-            if (drift >= kLeafDriftLimit || drift < -kLeafDriftLimit)
-                leaf.drift_step = static_cast<u8>(-leaf.drift_step);
-            const int step_x = drift >> 4;
+            leaf.y = wrap16(leaf.y + (leaf.vel_y >> 4));
+            leaf.drift = wrap16(leaf.drift + leaf.drift_step);
+            if (leaf.drift >= kLeafDriftLimit || leaf.drift < -kLeafDriftLimit) leaf.drift_step = -leaf.drift_step;
+            const i16 step_x = leaf.drift >> 4;
             if (step_x != 0) shown_frame = static_cast<u16>(shown_frame + (step_x > 0 ? 1 : 2));
-            leaf.x = static_cast<u16>(leaf.x + step_x);
+            leaf.x = wrap16(leaf.x + step_x);
             TerrainSlot& m = g.st.slots.terrain[mirror - kSlotTerrain0];
             m.x = leaf.x;
             m.y = leaf.y;
-            if (static_cast<i16>(leaf.y) > kLeafGroundY) {
+            if (leaf.y > kLeafGroundY) {
                 leaf.frame = kSlotFree;
                 shown_frame = kSlotFree;
             }
@@ -137,12 +135,12 @@ void drop_leaf(Sim& g) {
     for (L5Projectile& leaf : g.st.life.l5_projectiles) {
         if (leaf.frame != kSlotFree) continue;
         leaf.frame = kLeafFrame;
-        leaf.y = static_cast<u16>(player.y - kLeafDropHeight);
+        leaf.y = wrap16(player.y - kLeafDropHeight);
         // One draw sets the side (bit 2), the distance (bits 2..6) and the speed (bits 0..1).
         const u8 r = next_wind_random(g);
         const int distance = r & 0x7C;
-        leaf.x = static_cast<u16>(player.x + ((r & 4) ? -distance : distance));
-        leaf.vel_y = static_cast<u16>(((r & 3) + 1) * 16);
+        leaf.x = wrap16(player.x + ((r & 4) ? -distance : distance));
+        leaf.vel_y = ((r & 3) + 1) * 16;
         leaf.drift = 0;
         leaf.drift_step = 4;
         return;
@@ -173,7 +171,7 @@ bool step_poses(Sim& g) {
     } else {
         // A heavy step: the screen shakes, the player is pushed 2 px right and a leaf drops.
         g.st.per_life.shake_magnitude = boss_detail::kStompShake;
-        g.st.slots.player.x = static_cast<u16>(g.st.slots.player.x + 2);
+        g.st.slots.player.x += 2;
         drop_leaf(g);
         l5.level5_step_timer = 3;
     }
@@ -194,19 +192,18 @@ void part_a_contact(Sim& g, bool step_frame) {
     PlayerSlot& player = g.st.slots.player;
     if (step_frame &&
         (test_hitbox_overlap(g, kSlotPlayer, kSlotPartA1) || test_hitbox_overlap(g, kSlotPlayer, kSlotPartA2))) {
-        if (static_cast<i16>(player.y) > kLowPlayerY) {
+        if (player.y > kLowPlayerY) {
             knock_back_player(g, -128, kThrowVelY);
             drain_player_energy(g);
             drain_player_energy(g);
             drain_player_energy(g);
         } else {
-            player.vel_y = static_cast<u16>(kThrowVelY);
+            player.vel_y = kThrowVelY;
         }
         return;
     }
     if (test_hitbox_overlap(g, kSlotPlayer, kSlotPartA1) && g.st.scratch.landing_flag != 0) {
-        const int bounce = g.st.input.input_up != 0 ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
-        player.vel_y = static_cast<u16>(bounce);
+        player.vel_y = g.st.input.input_up != 0 ? boss_detail::kHighBounceVelY : boss_detail::kBounceVelY;
     }
 }
 
@@ -247,7 +244,7 @@ void check_weapon_hits(Sim& g) {
     if (l5.level5_phase != kDefeatedPhase) return;
 
     // Defeated: the debris and the key, left of part C.
-    g.st.scratch.effect_origin_x = static_cast<u16>(g.st.slots.header(kSlotPartC).x - 200);
+    g.st.scratch.effect_origin_x = wrap16(g.st.slots.header(kSlotPartC).x - 200);
     g.st.scratch.effect_origin_y = g.st.slots.header(kSlotPartC).y;
     boss_detail::spawn_defeat_debris(g);
     for (unsigned n = 0; n < kL5MirrorSlots; ++n) set_slot_frame(g, kSlotL5Mirror0 + n, kSlotFree);
@@ -270,7 +267,7 @@ void update_level5_sequence(Sim& g) {
     if (g.st.per_life.respawn_state == 0) {
         part_a_contact(g, step_frame);
         check_weapon_hits(g);
-        if (static_cast<i16>(g.st.slots.player.x) > kRightWallX) {
+        if (g.st.slots.player.x > kRightWallX) {
             knock_back_player(g, -160, -144);
             drain_player_energy(g);
         }

@@ -32,8 +32,8 @@ enum AttractScenePhase : u8 { kSceneIdle = 0, kSceneRunRight, kSceneRunRightPres
 constexpr unsigned kCreatureSlot0 = 2;     // render slots 2..9; the scene moves 2..4
 constexpr unsigned kCreatureSlots = 8;
 constexpr unsigned kHoppingCreatures = 3;
-constexpr u16 kGroundY = 169;              // feet of the hero and the creatures
-constexpr u16 kCreatureStartX = 48;
+constexpr i16 kGroundY = 169;              // feet of the hero and the creatures
+constexpr i16 kCreatureStartX = 48;
 constexpr u16 kCreatureFrameBase = 0x138;  // the scene's sprite frames follow from here
 constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
 
@@ -116,9 +116,9 @@ Pace step_run_level_intro_scene(Sim& g) {
             return present_attract_frame(g);
         case kSceneRunRightPresent: {
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
-            hero.x = static_cast<u16>(hero.x + 5);
+            hero.x += 5;
             SlotHeader& creature = s.slots.header(kCreatureSlot0);
-            creature.x = static_cast<u16>(creature.x + (m.bp % 4 == 0 ? 4 : 5));   // falls behind a little
+            creature.x += m.bp % 4 == 0 ? 4 : 5;   // falls behind a little
             // Until the hero is no longer drawn: off the right edge.
             if (hero.frame & kFrameDrawn) {
                 m.phase = kSceneRunRight;
@@ -129,17 +129,17 @@ Pace step_run_level_intro_scene(Sim& g) {
             // ahead of the hero, each 30 pixels further and 3 higher.
             s.screens.intro[0].facing = 0xFFFF;
             s.screens.intro[0].hop_vel = 0;
-            hero.facing = 0xFFFF;
+            hero.facing = -1;
             const SlotHeader first = s.slots.header(kCreatureSlot0);
             for (unsigned k = 1; k < kCreatureSlots; ++k) {
                 s.slots.header(kCreatureSlot0 + k) = first;
                 bump_slot_generation(g, kCreatureSlot0 + k);   // a new creature in the slot
                 s.screens.intro[k] = s.screens.intro[0];
             }
-            u16 x = hero.x, y = hero.y;
+            i16 x = hero.x, y = hero.y;
             for (unsigned k = 0; k < kHoppingCreatures; ++k) {
-                x = static_cast<u16>(x + 30);
-                y = static_cast<u16>(y - 3);
+                x += 30;
+                y -= 3;
                 s.slots.header(kCreatureSlot0 + k).x = x;
                 s.slots.header(kCreatureSlot0 + k).y = y;
             }
@@ -151,19 +151,19 @@ Pace step_run_level_intro_scene(Sim& g) {
             for (unsigned k = 0; k < kHoppingCreatures; ++k) {
                 SlotHeader& h = s.slots.header(kCreatureSlot0 + k);
                 IntroSpriteBody& b = s.screens.intro[k];
-                h.x = static_cast<u16>(h.x - 5);
+                h.x -= 5;
                 step_sprite_animation(g, kCreatureSlot0 + k);
                 // A hop: below the ground the vertical speed turns over, gravity pulls.
                 if (h.y > kGroundY) b.hop_vel = static_cast<u16>(-b.hop_vel);
                 b.hop_vel = static_cast<u16>(b.hop_vel + kHopGravity);
-                h.y = static_cast<u16>(h.y + (static_cast<i16>(b.hop_vel) >> 4));
+                h.y += static_cast<i16>(b.hop_vel) >> 4;
             }
             m.phase = kSceneRunLeftPresent;
             return present_attract_frame(g);
         case kSceneRunLeftPresent:
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
-            hero.x = static_cast<u16>(hero.x - 7);
-            if (static_cast<i16>(hero.x) >= 0) {   // until the hero is off the left edge
+            hero.x -= 7;
+            if (hero.x >= 0) {   // until the hero is off the left edge
                 m.phase = kSceneRunLeft;
                 break;
             }

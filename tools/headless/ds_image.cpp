@@ -1,6 +1,7 @@
 #include "ds_image.hpp"
 
 #include <stdexcept>
+#include <type_traits>
 #include <variant>
 
 #include "game/player.hpp"
@@ -63,8 +64,10 @@ struct Scalar {
     void (*set)(GameState&, u32);   // null: not pokeable
 };
 
-#define RW8(N, E) {N, 1, [](const GameState& s) -> u32 { return (E); }, [](GameState& s, u32 v) { (E) = static_cast<u8>(v); }}
-#define RW16(N, E) {N, 2, [](const GameState& s) -> u32 { return (E); }, [](GameState& s, u32 v) { (E) = static_cast<u16>(v); }}
+// A field's byte or word as the original stores it (a signed field reads as its bit pattern), and
+// the word written back into the field's own type.
+#define RW8(N, E) {N, 1, [](const GameState& s) -> u32 { return static_cast<u8>(E); }, [](GameState& s, u32 v) { (E) = static_cast<std::remove_cvref_t<decltype(E)>>(static_cast<u8>(v)); }}
+#define RW16(N, E) {N, 2, [](const GameState& s) -> u32 { return static_cast<u16>(E); }, [](GameState& s, u32 v) { (E) = static_cast<std::remove_cvref_t<decltype(E)>>(static_cast<u16>(v)); }}
 #define RO(N, W, E) {N, W, [](const GameState& s) -> u32 { return (E); }, nullptr}
 
 const Scalar kScalars[] = {

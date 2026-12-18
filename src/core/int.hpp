@@ -24,6 +24,16 @@ constexpr i8 s8(u8 v) { return static_cast<i8>(v); }
 constexpr u16 w16(int v) { return static_cast<u16>(v); }   // truncate to 16 bits (wraps)
 constexpr u8 b8(int v) { return static_cast<u8>(v); }      // truncate to 8 bits (wraps)
 
+// The value of an int computation as the original's 16-bit arithmetic leaves it: the low 16 bits,
+// read as signed (C++20 defines the wrap). For results stored into a signed 16-bit field where
+// the wrap is part of the game (a position or speed that overflows, a difference of positions).
+constexpr i16 wrap16(int v) { return static_cast<i16>(v); }
+
+// The bit pattern of a signed field, for the few places where the original compares, shifts or
+// stores a signed quantity as unsigned (each use says why).
+constexpr u16 as_unsigned(i16 v) { return static_cast<u16>(v); }
+constexpr u8 as_unsigned(i8 v) { return static_cast<u8>(v); }
+
 // cbw: a byte sign-extended to a word.
 constexpr u16 sx8(u8 v) { return static_cast<u16>(static_cast<i16>(static_cast<i8>(v))); }
 

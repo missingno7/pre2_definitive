@@ -56,8 +56,8 @@ const WeaponRecord& current_weapon(const Sim& g) {
 void place_player_sprite(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
     const PlayerSlot& p = g.st.slots.player;
     set_player_sprite(g, frame);
-    g.st.slots.attack.x = x_of(p) + pixel_step(vel_x_of(p)) - offset_x;
-    g.st.slots.attack.y = y_of(p) + pixel_step(vel_y_of(p)) - offset_y;
+    g.st.slots.attack.x = p.x + pixel_step(p.vel_x) - offset_x;
+    g.st.slots.attack.y = p.y + pixel_step(p.vel_y) - offset_y;
 }
 
 // The club sprite for the body frame being shown: the weapon's row for that frame gives the
@@ -91,8 +91,8 @@ unsigned find_free_projectile_slot(const Sim& g) {
 
 // Original: ApplyProjectileHeavy / ApplyProjectileLight. Kind 0 falls ever faster (+32 per
 // frame), kind 1 rises ever faster (-16).
-void apply_projectile_heavy(ProjectileSlot& ps) { ps.vel_y = vel_y_of(ps) + 32; }
-void apply_projectile_light(ProjectileSlot& ps) { ps.vel_y = vel_y_of(ps) - 16; }
+void apply_projectile_heavy(ProjectileSlot& ps) { ps.vel_y += 32; }
+void apply_projectile_light(ProjectileSlot& ps) { ps.vel_y -= 16; }
 
 void run_projectile_kind_handler(ProjectileSlot& ps) {
     if (ps.kind >= tables::kProjectileKindHandlers.size()) {
@@ -122,10 +122,10 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
 i16 leftover_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
     const RenderSlots& sl = g.st.slots;
     u16 word = 0;
-    if (!throw_failed && weapon == 0) word = sl.player.vel_x;
+    if (!throw_failed && weapon == 0) word = as_unsigned(sl.player.vel_x);
     else if (!throw_failed && weapon == 1) word = make16(sl.player.current_anim_id, player_anim_cursor_low_byte(g));
     else if (throw_failed && weapon == 2) word = make16(0, sl.trail[0].blink);
-    else if (throw_failed && weapon == 3) word = make16(hi8(sl.trail[1].y), lo8(sl.trail[1].frame));
+    else if (throw_failed && weapon == 3) word = make16(hi8(as_unsigned(sl.trail[1].y)), lo8(sl.trail[1].frame));
     else unreachable_quirk("attack tail: weapon / record combination without a throw flag match");
     return static_cast<i16>(word);
 }
@@ -150,14 +150,14 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     ps.vel_x = vel_x;
     // quirk: the throw starts from the player sprite's position of the previous frame
     // (player.md 4.4)
-    ps.x = x_of(s.slots.attack) + pixel_step(vel_x);
-    ps.y = y_of(s.slots.attack) + pixel_step(launch.vel_y);
+    ps.x = s.slots.attack.x + pixel_step(vel_x);
+    ps.y = s.slots.attack.y + pixel_step(launch.vel_y);
     // quirk (STATE_MAP.md open question 2): the sprite is hidden; its Y offset is the word the
     // original reads at the projectile's record plus its whole-pixel Y speed plus 6, which for
     // the two shipped speeds (-4, -2 px) is the projectile's Y or its frame word
     const i16 rise_px = pixel_step(launch.vel_y);
     u16 leftover = 0;
-    if (rise_px == -4) leftover = ps.y;
+    if (rise_px == -4) leftover = as_unsigned(ps.y);
     else if (rise_px == -2) leftover = ps.frame;
     else unreachable_quirk("projectile launch VelY other than -40h / -20h");
     place_player_sprite(g, kSlotFree, pixel_step(vel_x), static_cast<i16>(leftover));
@@ -187,7 +187,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
         return;
     }
     s.per_life.attack_recovery_timer = weapon.recovery_time;
-    start_sound_effect(g, attack_sound(weapon_number), AudioSource{AudioSourceKind::Player, false, x_of(p), y_of(p)});
+    start_sound_effect(g, attack_sound(weapon_number), AudioSource{AudioSourceKind::Player, false, p.x, p.y});
     i16 hop = 0;
     if (p.current_anim_id != kStateJumpAttack) {
         if (p.current_anim_id == kStateAttack) {
@@ -197,7 +197,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
             maybe_emit_player_trail(g);
         }
     }
-    if (s.per_life.player_on_platform == 0) p.vel_y = vel_y_of(p) + hop;
+    if (s.per_life.player_on_platform == 0) p.vel_y += hop;
 
     const bool throws = (weapon.flags & 1) != 0;
     bool throw_failed = false;
@@ -227,8 +227,8 @@ void update_player_projectiles(Sim& g) {
             write_slot_frame(g, kSlotProjectile0 + n, ps, kSlotFree);
             continue;
         }
-        ps.x = x_of(ps) + pixel_step(vel_x_of(ps));
-        ps.y = y_of(ps) + pixel_step(vel_y_of(ps));
+        ps.x += pixel_step(ps.vel_x);
+        ps.y += pixel_step(ps.vel_y);
         int index = ps.script.index;
         u16 word = projectile_script_word(index);
         const i16 jump_bytes = static_cast<i16>(word);
@@ -238,7 +238,7 @@ void update_player_projectiles(Sim& g) {
             word = projectile_script_word(index);
         }
         ps.script = ProjectileScriptRef{static_cast<u16>(index + 1)};
-        ps.frame = word | (ps.vel_x & kFrameMirror);
+        ps.frame = word | (as_unsigned(ps.vel_x) & kFrameMirror);   // the speed's sign bit
         run_projectile_kind_handler(ps);
     }
 }

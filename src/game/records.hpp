@@ -82,8 +82,8 @@ inline constexpr u8 kFlagsFlash = 0x40;
 inline constexpr u8 kFlagsMirror = 0x80;
 
 struct SlotHeader {
-    u16 x = 0;      // +0: world X pixels
-    u16 y = 0;      // +2: world Y pixels, bottom anchor
+    i16 x = 0;      // +0: world X pixels (left of the map is negative)
+    i16 y = 0;      // +2: world Y pixels, bottom anchor (above the map is negative)
     u16 frame = 0;  // +4: frame | 2000h drawn | 4000h flash | 8000h mirror; FFFFh = free
     u8 blink = 0;   // +11h: blink countdown, ticked by DrawSpriteObjects
 
@@ -98,25 +98,25 @@ struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame
 
 // Slot 1: the player record. blink is PlayerHurtTimer.
 struct PlayerSlot : SlotHeader {
-    u16 vel_x = 0;              // +6 PlayerVelX: 1/16 px
+    i16 vel_x = 0;              // +6 PlayerVelX: 1/16 px per frame, + = right
     u8 motion_shift = 0;        // +8 MotionShift
-    u16 facing = 0;             // +9 PlayerFacing: 1 or FFFFh (byte reads use bit 7 of the low byte)
+    i16 facing = 0;             // +9 PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
     u8 current_anim_id = 0;     // +0Bh CurrentAnimId
     PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // +0Ch PlayerAnimPtr (0000h -> kNoPlayerAnim)
-    u16 vel_y = 0;              // +0Eh PlayerVelY: 1/16 px, + = down
+    i16 vel_y = 0;              // +0Eh PlayerVelY: 1/16 px per frame, + = down
     u8 sub_anim_key = 0;        // +10h SubAnimKey
 
-    constexpr u8 vel_x_high() const { return hi8(vel_x); }   // PlayerVelXHigh (+7)
-    constexpr u8 vel_y_high() const { return hi8(vel_y); }   // PlayerVelYHigh (+0Fh)
+    constexpr u8 vel_x_high() const { return hi8(as_unsigned(vel_x)); }   // PlayerVelXHigh (+7)
+    constexpr u8 vel_y_high() const { return hi8(as_unsigned(vel_y)); }   // PlayerVelYHigh (+0Fh)
 };
 
 // Slots 2..5: thrown weapons ("followers").
 struct ProjectileSlot : SlotHeader {
-    u16 vel_x = 0;              // +6: 1/16 px; +7 bit 7 = mirror source
+    i16 vel_x = 0;              // +6: 1/16 px per frame; its sign is the mirror source
     u8 kind = 0;                // +8: ProjectileKindHandlers index
     ProjectileScriptRef script = kNoProjectileScript;  // +0Ch: written at the launch; the tally and the
                                                        // game-over screen reuse the slot without it
-    u16 vel_y = 0;              // +0Eh
+    i16 vel_y = 0;              // +0Eh: 1/16 px per frame, + = down
 };
 
 // Slots 6..10: the trail ring (PopupRingHead). Header only.
@@ -125,14 +125,14 @@ struct TrailSlot : SlotHeader {};
 // Slots 11..22: enemy children (entities.md 4).
 struct ChildSlot : SlotHeader {
     EntityRef owner{};          // +6: no sentinel; valid while the slot is live
-    u16 vel_x = 0;              // +8: 1/16 px; FFFFh = face left, no X step
-    u16 vel_y = 0;              // +0Ah: 1/16 px, + = down
+    i16 vel_x = 0;              // +8: 1/16 px per frame; -1 = face left, no X step (kFaceLeft)
+    i16 vel_y = 0;              // +0Ah: 1/16 px per frame, + = down
     ChildScriptRef script{};    // +0Ch
     u8 state = 0;               // +0Eh: FFh dying; >= 0Ah committed
     u8 hit_points = 0;          // +0Fh
     u8 hit_counter = 0;         // +10h: bits 0..1 stomps, 2..5 pogo bounces
 
-    constexpr u8 facing() const { return hi8(vel_x); }   // +9: bit 7 = mirror
+    constexpr bool faces_left() const { return vel_x < 0; }   // +9 bit 7: the sprite's mirror bit
 };
 inline constexpr u8 kChildDying = 0xFF;
 inline constexpr u8 kChildCommitted = 0x0A;
@@ -141,10 +141,10 @@ inline constexpr u8 kChildCommitted = 0x0A;
 // BuildEffectDrawList; also the exit-tally flights). One type for both groups because
 // ProcessPlayerContacts walks all 52 with this layout and the tally reuses vel_y.
 struct PoolSlot : SlotHeader {
-    u16 vel_x = 0;              // +6: 1/16 px (+7 = its high byte)
+    i16 vel_x = 0;              // +6: 1/16 px per frame
     SourceRef link{};           // +9: effect source (draw list) or kNone (particles)
-    u16 life = 0;               // +0Ch: particle lifetime (signed); never written for the draw list
-    u16 vel_y = 0;              // +0Eh: 1/16 px; tally flight fall speed
+    i16 life = 0;               // +0Ch: particle lifetime in frames; never written for the draw list
+    i16 vel_y = 0;              // +0Eh: 1/16 px per frame; tally flight fall speed
 };
 
 // Slots 75..90: score popups (SpawnDebrisElement / TickDebrisSlots).
@@ -286,46 +286,46 @@ struct ScreenSlotBodies {
 // ---- chain dots: DebrisRecord ds:7DE6, 20 x 6 (entities.md 10) -----------------------------
 
 struct ChainDot {
-    u16 x = 0;         // +0: anchor X; FFFFh = free
-    u16 y = 0;         // +2: anchor Y
+    i16 x = 0;         // +0: anchor X; -1 (FFFFh) = free
+    i16 y = 0;         // +2: anchor Y
     u8 angle = 0;      // +4: 256 per turn (DEBRIS_KIND)
-    u8 distance = 0;   // +5: s8 px (DEBRIS_PHASE)
+    i8 distance = 0;   // +5: px from the anchor (DEBRIS_PHASE)
 };
 inline constexpr std::size_t kChainDotCount = 20;
-inline constexpr u16 kChainDotFree = 0xFFFF;
+inline constexpr i16 kChainDotFree = -1;
 
 // ---- level-5 projectiles: L5Projectile ds:7DAF, 5 x 0Bh (bosses.md 3.2) --------------------
 
 struct L5Projectile {
-    u16 x = 0;           // +0
-    u16 y = 0;           // +2
+    i16 x = 0;           // +0
+    i16 y = 0;           // +2
     u16 frame = 0;       // +4: base frame; FFFFh = free
-    u16 vel_y = 0;       // +6: >> 4 per frame
-    u16 drift = 0;       // +8
-    u8 drift_step = 0;   // +0Ah: s8
+    i16 vel_y = 0;       // +6: 1/16 px per frame
+    i16 drift = 0;       // +8
+    i8 drift_step = 0;   // +0Ah
 };
 inline constexpr std::size_t kL5ProjectileCount = 5;
 
 // ---- flies ds:6EA9, 20 x 8 (effects.md 1); also wall-impact markers ------------------
 
 struct Fly {
-    u16 x = 0;        // +0: 1/8 px; 55AAh = free
-    u16 y = 0;        // +2: 1/8 px
-    u8 vel_x = 0;     // +4: s8, 1/8 px per frame
-    u8 vel_y = 0;     // +5: s8
-    u8 timer = 0;     // +6: s8 retarget timer (stale on creation)
+    i16 x = 0;        // +0: 1/8 px; 55AAh = free
+    i16 y = 0;        // +2: 1/8 px
+    i8 vel_x = 0;     // +4: 1/8 px per frame
+    i8 vel_y = 0;     // +5
+    i8 timer = 0;     // +6: retarget timer (stale on creation)
     u8 flee = 0;      // +7: low 3 bits
 };
 inline constexpr std::size_t kFlyCount = 20;
-inline constexpr u16 kFlyFree = 0x55AA;
+inline constexpr i16 kFlyFree = 0x55AA;
 
 inline constexpr std::size_t kFlakeCount = 256;   // FlakeTable ds:6CA9, words
 
 // ---- boss pose: BossPart0..4 ds:A403, 5 x 6 (bosses.md 2.6) --------------------------------
 
 struct BossPose {
-    u16 x = 0;       // BossPartNX
-    u16 y = 0;       // BossPartNY
+    i16 x = 0;       // BossPartNX
+    i16 y = 0;       // BossPartNY
     u16 frame = 0;   // BossPartNFrame; 8000h mirror (BossPartNFrameHi = high byte)
 
     constexpr u8 frame_high() const { return hi8(frame); }

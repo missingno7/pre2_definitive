@@ -23,6 +23,9 @@ struct Reader {
 
     u8 u8_at(std::size_t o) const { return bytes[o]; }
     u16 u16_at(std::size_t o) const { return static_cast<u16>(bytes[o] | (bytes[o + 1] << 8)); }
+    // Two's-complement reads of the signed fields (positions, speeds, distances).
+    i8 i8_at(std::size_t o) const { return static_cast<i8>(u8_at(o)); }
+    i16 i16_at(std::size_t o) const { return static_cast<i16>(u16_at(o)); }
     Reader sub(std::size_t o, std::size_t n) const { return Reader{bytes.subspan(o, n), base + o}; }
 };
 
@@ -103,10 +106,10 @@ CellChange parse_cell_change(const Reader& r) {
 
 EffectSource parse_effect_source(const Reader& r) {
     EffectSource e;
-    e.x = r.u16_at(0);
-    e.y = r.u16_at(2);
+    e.x = r.i16_at(0);
+    e.y = r.i16_at(2);
     e.frame = r.u16_at(4);
-    e.sway = r.u8_at(6);
+    e.sway = r.i8_at(6);
     return e;
 }
 
@@ -115,7 +118,7 @@ TerrainFalling parse_terrain_falling(const Reader& r) {
     f.fall_speed = r.u8_at(0x07);   // +8 unread
     f.reload = r.u8_at(0x09);
     f.state = r.u8_at(0x0A);
-    f.displacement = r.u16_at(0x0B);
+    f.displacement = r.i16_at(0x0B);
     f.delay = r.u8_at(0x0D);        // +0Eh unread
     return f;
 }
@@ -125,14 +128,14 @@ TerrainDirectional parse_terrain_directional(const Reader& r) {
     d.target = r.u16_at(0x07);      // +9 unread
     d.period = r.u16_at(0x0A);
     d.counter = r.u16_at(0x0C);
-    d.cur_speed = r.u8_at(0x0E);
+    d.cur_speed = r.i8_at(0x0E);
     return d;
 }
 
 TerrainEntity parse_terrain_entity(const Reader& r) {
     TerrainEntity t;
-    t.x = r.u16_at(0);
-    t.y = r.u16_at(2);
+    t.x = r.i16_at(0);
+    t.y = r.i16_at(2);
     t.sprite = r.u16_at(4);
     t.flags = r.u8_at(6);
     if (t.falling()) {
@@ -145,13 +148,13 @@ TerrainEntity parse_terrain_entity(const Reader& r) {
 
 BossBlock parse_boss(const Reader& r) {
     BossBlock b;
-    b.boss_min_x = r.u16_at(0);
-    b.boss_max_x = r.u16_at(2);
+    b.boss_min_x = r.i16_at(0);
+    b.boss_max_x = r.i16_at(2);
     b.boss_level_factor = r.u8_at(4);
-    b.boss_energy = r.u16_at(5);
+    b.boss_energy = r.i16_at(5);
     b.boss_state = r.u8_at(7);
-    b.boss_x = r.u16_at(8);
-    b.boss_y = r.u16_at(10);
+    b.boss_x = r.i16_at(8);
+    b.boss_y = r.i16_at(10);
     return b;
 }
 
@@ -163,19 +166,19 @@ EntityParams parse_entity_params(u8 kind, const Reader& r) {
     switch (kind) {
     case 0: return KindGround{};
     case 1: return KindPassive{};
-    case 2: return KindBob{r.u8_at(0x0D), r.u8_at(0x0E)};
+    case 2: return KindBob{r.i8_at(0x0D), r.i8_at(0x0E)};
     case 3: return KindWalker{r.u8_at(0x0D)};
     case 4: return KindOrbit{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F), r.u8_at(0x10)};
     case 5: return KindPounce{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F)};
     case 6:
-        return KindWanderer{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F),
-                            r.u8_at(0x10), r.u16_at(0x11), r.u16_at(0x13)};
-    case 7: return KindLeaper{r.u8_at(0x0D), r.u8_at(0x0E)};
-    case 8: return KindHopper{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F), r.u8_at(0x10)};
-    case 9: return KindPatrol{r.u16_at(0x0D), r.u16_at(0x0F), r.u8_at(0x11), r.u8_at(0x12)};
+        return KindWanderer{r.u8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F),
+                            r.i8_at(0x10), r.i16_at(0x11), r.i16_at(0x13)};
+    case 7: return KindLeaper{r.u8_at(0x0D), r.i8_at(0x0E)};
+    case 8: return KindHopper{r.u8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F), r.u8_at(0x10)};
+    case 9: return KindPatrol{r.i16_at(0x0D), r.i16_at(0x0F), r.i8_at(0x11), r.u8_at(0x12)};
     case 10: return KindCharger{r.u8_at(0x0D)};
-    case 11: return KindAmbush{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F)};
-    default: return KindRoller{r.u8_at(0x0D)};   // 12; +0Eh unread
+    case 11: return KindAmbush{r.i8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F)};
+    default: return KindRoller{r.i8_at(0x0D)};   // 12; +0Eh unread
     }
 }
 
@@ -188,9 +191,9 @@ Entity parse_entity(const Reader& r) {
     e.hp = r.u8_at(5);
     e.period = r.u8_at(6);
     e.timer = r.u8_at(7);
-    e.score_class = r.u8_at(8);
-    e.x = r.u16_at(9);
-    e.y = r.u16_at(0x0B);
+    e.score_class = r.i8_at(8);
+    e.x = r.i16_at(9);
+    e.y = r.i16_at(0x0B);
     e.params = parse_entity_params(static_cast<u8>(e.kind & kEntityKindMask), r);
     return e;
 }

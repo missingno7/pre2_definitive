@@ -57,7 +57,7 @@ void apply_player_friction(Sim& g);
 
 // Original: EmitPlayerTrailAt. A dust record (frame 35h) at (x, y) at the head of the 5-record
 // trail ring; the head steps back one record, from the first to the last.
-void emit_player_trail_at(Sim& g, u16 x, u16 y);
+void emit_player_trail_at(Sim& g, i16 x, i16 y);
 
 // Original: FinishPlayerLanding. The jump cooldown counts down (stopping at 0), the jump starts
 // over, the player is marked landed, and the landing height is remembered.

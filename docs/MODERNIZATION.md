@@ -109,6 +109,24 @@ src/game: register names 1,506 -> 24, width helpers 1,094 -> 25, addresses 754 -
 narrowing casts rose (496 -> 595) because the helpers became casts into still-unsigned fields;
 batch 2 retypes them. render, assets and app are untouched so far.
 
+### After batch 2 (signed fields; measured on its merge with the render, assets and app cleanup)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 1 | 0 | 1 |
+| assets | 2615 | 0 | 6 | 28 | 139 | 37 | 2 | 0 |
+| game | 13141 | 24 | 25 | 371 | 383 | 182 | 12 | 78 |
+| audio | 2667 | 0 | 3 | 121 | 563 | 4 | 2 | 0 |
+| runtime | 4579 | 35 | 1 | 130 | 79 | 0 | 3 | 9 |
+| render | 2616 | 4 | 0 | 55 | 317 | 0 | 4 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 2 | 0 |
+| **src** | 34236 | 72 | 53 | 750 | 2682 | 224 | 25 | 88 |
+
+The signed fields took the narrowing casts of src/game from 595 to 371 and of src/runtime from
+167 to 130 (before the merge: src 1,032 -> 776). tools/headless 213 -> 215, tests 157 -> 152.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
@@ -116,7 +134,7 @@ Ordered by what a reader gains, then by risk. Status is kept current.
 | # | Finding | Where | Risk | Plan | Status |
 |---|---|---|---|---|---|
 | 1 | Register-named locals, instruction comments, original addresses in code | all of `game`, `runtime`; some `render`, `assets`, `app` | low (local; the gate covers it) | batch 1: six file groups in parallel (objects; player and input; presentation; effects and level; bosses, camera, sound, pools; runtime); render, assets, app after | in progress |
-| 2 | Positions and speeds stored as `u16`, so every use is cast back to signed (`s16`, `sar16`) | `records.hpp`, `state.hpp`, all users | medium: unsigned compares and logical shifts must stay where the original made them | batch 2: one record type at a time | open |
+| 2 | Positions and speeds stored as `u16`, so every use is cast back to signed (`s16`, `sar16`) | `records.hpp`, `state.hpp`, all users | medium: unsigned compares and logical shifts must stay where the original made them | batch 2: one record type at a time | done (19cc597) |
 | 3 | Pool allocation answers in mixed conventions (bool inverted, sentinel index, output parameter) | `pools.cpp`, `effects_pools.cpp`, `objects_spawn.cpp` | medium: first-free order and exhaustion are behaviour | batch 3 | open |
 | 4 | Sentinels `0xFFFF`, `0x55AA`, `0xAA` as "nothing" | state defaults, pools | medium: some are read as data by quirks | batch 3, case by case | open |
 | 5 | Reads past the end of a table into the original's neighbouring data (vertical camera step table, `0x78C6`; the null record word `0x5651`) | `camera.cpp`, `state.hpp` `null_record_x` | high: reachable in play | batch 4: a bounded, named compatibility function each | open |
@@ -124,7 +142,7 @@ Ordered by what a reader gains, then by risk. Status is kept current.
 | 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | open |
 | 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | done (6bcd36e) |
 | 9 | The faithful sound core keeps the original's data segment: a 64 KiB arena addressed by `DS_*` offsets, register-named locals | `src/audio/core` | medium: the PCM must stay bit-identical, aliasing may be relied on | batch 1, own agent; PCM compared with the reference and with 0.1.1 | done (9018d01) |
-| 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 2, with the position types | open |
+| 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 3, with the sentinels (left by batch 2) | open |
 
 ## Batches
 
@@ -173,14 +191,43 @@ device audio across the modern settings (widescreen, interpolation, modern camer
 simulation, enhanced audio) stayed identical, and a deliberate one-constant change in the blitter
 did change it.
 
+### Batch 2b: signed positions and speeds and speeds
+
+One agent (19cc597). The state's positions and speeds hold the types of their values: slot
+X/Y and speeds, `facing` (+1 / -1 / 0), the particle life, the flies, rope dots, level-5 leaves,
+the boss block and speeds, the platform deltas, shake rows, the scroll target, the checkpoint,
+the last landing Y, the burst origin, the kind parameters, `score_class`, `sway`, the terrain's
+displacement and speed, and the positions of entities, effect sources and platforms. Gone with
+them: `x_of`/`vel_x_of`, `speed_word`, `wrapping_add` and most casts. `core/int.hpp` gained two
+named views: `wrap16` (an int result as the original's 16-bit arithmetic leaves it) and
+`as_unsigned` (the bit pattern, for the places the original compares, shifts or stores the value
+unsigned; each use says why: the boss's energy thresholds and gauge, `BossMirrored`, the level-9
+hit window, the jump body's `vel_x < 48` quirk, the particles' map edge, the rubble's life, the
+falling platform's row, the camera band, a speed's sign as the mirror bit, the digit sort, the
+widescreen view candidates). The trace writer and the DS image read the fields as their bit
+patterns, so their text and bytes are unchanged.
+
+Kept unsigned by the majority of their uses: `snow_wind` (flake count, `>> 3` logical; the clamp
+reads it signed), `map_scroll_x/y` (ring offsets `/ 8`, `& 7`, the scroll end; the ring view and
+the wave step read them signed), `energy`/`energy_pieces` (the two "below zero" tests read them
+as signed bytes), `boss_dist_x` (0..32768).
+
+Gate on the merge with main (3b0ce24): build and MSVC /W4 clean, ctest 57 of 57, 34 of 34
+reference scenarios, sample 20: 564 scenarios, 0 not equal; every family in full: 11,195 scenarios,
+0 not equal, 3 known (the null animation walk); pictures and frames 34 of 34.
+
 ## Findings for later batches
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
 
-- **Signed fields** (batch 2): `SlotHeader::x/y`, `PlayerSlot::vel_x/vel_y`, `ProjectileSlot::vel_x/vel_y`,
-  `per_life.last_land_y`. Uses that must stay unsigned: the jump body's `vel_x < 48`
-  (player_states.cpp, the documented quirk), the look-around view column. `PlayerSlot::facing`
-  holds only +1, -1 or 0 and could be a signed direction.
+- **Left by batch 2** (signed fields): `level_start_x/y` (assets/level_records.hpp:41) and the
+  generated `Level5Pose` x/y (game/tables/boss.hpp:106) are still `u16` though they hold
+  positions; `IntroSpriteBody::facing/hop_vel` and `GameOverItemBody::dy` (game/screen_state.hpp)
+  and `iris_center_x/y` (game/flow_state.hpp:152) likewise. tools/state_map/gen_state_map.py still
+  gives the retyped fields as `u16` (PlayerX, PlayerVelX, PlayerFacing "1 or FFFFh", ShakeRows,
+  PlatformDeltaX/Y, LastLandY, VScrollTargetRow, the boss slots...), so STATE_MAP.md shows the old
+  types. `PlayerSlot::vel_x_high()/vel_y_high()` have no reader in code (records.hpp:109).
+  `KindWanderer::replan` became `i8` too (its one test is signed).
 - **Written, never read** (remove once the trace writer stops printing them):
   `vertical_input_held`, `unused_countdown`, `state_frame_counter`. Recomputed before every use, so
   a local: `horizontal_input_held`.
@@ -199,14 +246,9 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   flag constants in assets/level.hpp and assets/level_records.hpp.
 - **Build:** `PRE2_RECON_DIR` defaults to `../pre2_recon` relative to the source folder, so a
   worktree silently skips `audio_parity` unless it is given.
-- **More signed fields** (batch 2): `Fly` x/y (u16 of signed 1/8 px) and vel/timer (u8 used as
-  i8); `ChainDot` x/y; `shake_rows`, `snow_wind`, `v_scroll_target_row`; `BossBlock`
-  `boss_min_x/max_x/energy/x/y`, `boss_vel_x/y`; `L5Projectile` x/y/vel_y/drift; `map_scroll_x/y`.
-  Uses that must stay unsigned: `boss_energy < 60/40`, the gauge's `energy >> 3`, `BossMirrored`
-  (`boss_x < player_x`), `boss_dist_x` (0..32768), `camera_row > band_top`, the level-9 hit window.
-  `fine_scroll` is read signed by the rope dots and unsigned elsewhere (differs only at >= 128,
-  inside `scroll_view_up`). `level5_phase` and `level9_boss_energy` must stay 16-bit (only their low
-  byte is changed).
+- `fine_scroll` is read signed by the rope dots and unsigned elsewhere (differs only at >= 128,
+  inside `scroll_view_up`). `level5_phase` and `level9_boss_energy` must stay 16-bit (only their
+  low byte is changed).
 - **Register-named state** in `game/screen_state.hpp` (FadeIn `bl/bh/bp`, FadeOut `bp`, Present
   `bl/bp`, Mode13Picture `bx`, IntroScene `bp`), `FlowEvent::ax` (and tools/headless/main.cpp:425),
   `PlayFlowState::restart_ax`, `cell.ch`.
@@ -243,13 +285,9 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Effects/level findings:** the 32-bit score add is repeated in play_exit.cpp:85-87 (`add_score`);
   `tile_of`/`cell_at` exist in both effects_internal.hpp and level_internal.hpp (belong by the map
   dimensions); `enemy_transform_timer` is said to be read by its low byte but every read takes the
-  word; more signed fields: `vel_x/vel_y/facing`, `PoolSlot.life`, `platform_delta_x/y`,
-  `TerrainFalling.displacement`, the signed bytes `score_class`, `sway`, `cur_speed`; the
+  word; the
   ROUTINE_MAP still names `terrain_directional`/`terrain_falling`, which no longer exist.
-- **Creatures findings:** `ChildSlot` x/y/vel are signed in every use, except `vel_x == FFFFh`
-  (face left, don't move), bit 15 as the mirror bit, the charger's unsigned `|vel_x| < 10h`, and
-  distances compared unsigned after the absolute value; the kind parameters in level_records.hpp
-  (patrol bounds, wanderer acceleration and speeds, bob depth...) are signed. `kEntClimbing` (80h)
+- **Creatures findings:** `kEntClimbing` (80h)
   also means "dies keeping its terrain response" for kinds that cannot climb. Scratch that is a
   local: `script_frame_flags`, `last_spawned_child`. Duplicates: `child_render_slot`/`owner_of`
   copied in effects_internal.hpp; the hit-burst frame word 2046h twice; the slope-height rule in

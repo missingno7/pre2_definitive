@@ -53,10 +53,6 @@ inline constexpr bool is_rubble_frame(u16 frame_number) {
 inline constexpr u16 kParticleLife = 0xC6;
 inline constexpr i16 kParticleTouchableLife = 0xBC;
 
-// A speed in 1/16 pixel per frame (negative: left or up) as the 16-bit word the burst
-// parameters take.
-inline constexpr u16 speed_word(int speed) { return static_cast<u16>(speed); }
-
 // The whole pixels a speed moves in a frame: the speed (1/16 pixel per frame, read as signed)
 // shifted arithmetically, so a slow leftward speed still moves one pixel left.
 inline constexpr i16 pixel_step(i16 speed) { return speed >> 4; }
@@ -86,7 +82,7 @@ inline assets::Entity& spawner_of(Sim& g, unsigned c) {
 // above FEh are reported as FFh (the slot byte is only an observation; the mixer uses the
 // position).
 inline AudioSource slot_sound_source(const SlotHeader& h, unsigned slot) {
-    return AudioSource{AudioSourceKind::Record, false, static_cast<i16>(h.x), static_cast<i16>(h.y),
+    return AudioSource{AudioSourceKind::Record, false, h.x, h.y,
                        static_cast<u8>(slot < 0xFF ? slot : 0xFF)};
 }
 

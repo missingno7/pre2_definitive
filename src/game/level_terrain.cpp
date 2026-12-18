@@ -24,7 +24,7 @@ using namespace level_detail;
 
 namespace {
 
-inline constexpr u16 kRiseStep = 8;            // pixels a falling platform rises per frame back to rest
+inline constexpr i16 kRiseStep = 8;            // pixels a falling platform rises per frame back to rest
 inline constexpr u8 kMaxFallSpeed = 0xC0;      // 1/16 pixel per frame; the speed stops growing here
 inline constexpr u8 kFallAcceleration = 8;
 inline constexpr u8 kLandedDelay = 22;         // frames a landed platform waits before it rises
@@ -46,7 +46,7 @@ void update_falling_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainFa
     case kFallRest: {
         // Back up toward the rest position; ridden, it gives way after its delay (at once when it
         // is still rising with speed left).
-        if (static_cast<i16>(f.displacement) < static_cast<i16>(kRiseStep)) {
+        if (f.displacement < kRiseStep) {
             f.displacement = 0;
             f.fall_speed = 0;
         } else {
@@ -69,13 +69,13 @@ void update_falling_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainFa
         const u8 speed = f.fall_speed;
         if (speed < kMaxFallSpeed) f.fall_speed += kFallAcceleration;
         // quirk: the rest and landed states leave PlatformDeltaY stale (entities.md 11).
-        const u16 step = speed >> 4;   // whole pixels of this frame's speed
+        const i16 step = speed >> 4;   // whole pixels of this frame's speed
         s.per_life.platform_delta_y = step;
         f.displacement += step;
         // It stops on ground (not on deadly ground), or two rows below the map. The row is
         // compared unsigned: a row above the map counts as below it.
         const i16 col = tile_of(e.x);
-        const u16 row = tile_of(e.y + f.displacement);
+        const u16 row = static_cast<u16>(tile_of(wrap16(e.y + f.displacement)));
         const u16 last_row = s.level.map_rows - 1;
         bool stops;
         if (row <= last_row) {
@@ -123,12 +123,12 @@ void update_moving_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainDir
     GameState& s = g.st;
     s.per_life.platform_delta_x = 0;
     s.per_life.platform_delta_y = 0;
-    const i8 target = static_cast<i8>(d.target_speed());
+    const i8 target = static_cast<i8>(d.target_speed());   // the low byte, signed
     if (d.cur_speed == 0 && target >= 0 && (e.flags & (assets::kTerrainRidden | assets::kTerrainAlways)) == 0) return;
-    i8 speed = static_cast<i8>(d.cur_speed);
+    i8 speed = d.cur_speed;
     if (target != speed) {
         speed += target >= speed ? 1 : -1;
-        d.cur_speed = static_cast<u8>(speed);
+        d.cur_speed = speed;
     }
     // Each component is the speed, its negation or 0, as a signed byte (-(-128) stays -128).
     const Direction dir = kDirections[e.flags & 7];
@@ -138,7 +138,7 @@ void update_moving_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainDir
     e.x += step_x;
     s.per_life.platform_delta_y = step_y;
     e.y += step_y;
-    if (d.target_speed() == d.cur_speed) {
+    if (d.target_speed() == as_unsigned(d.cur_speed)) {
         u16 cruised = d.counter + 1;
         if (d.period == cruised) {
             d.target = -d.target;   // the whole word (the target speed is its low byte)
@@ -158,8 +158,8 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     PlayerSlot& p = s.slots.player;
     const SlotHeader& platform = s.slots.header(slot);
     if (s.per_life.player_on_platform != 0) return false;
-    if (static_cast<i16>(platform.y) <= static_cast<i16>(p.y)) return false;
-    const u16 saved_y = p.y;
+    if (platform.y <= p.y) return false;
+    const i16 saved_y = p.y;
     const i16 carry_y = s.per_life.platform_delta_y;
     if (carry_y >= 0) p.y += carry_y;
     const u16 saved_frame = p.frame;
@@ -175,8 +175,8 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     // Stand on the platform's top; above it, ride along with its vertical motion.
     const u16 frame = platform.frame & kFrameNumberMask;
     if (frame >= tables::kFrameMetrics.size()) unreachable_quirk("TryLandOnTerrainEntity: frame past FrameHeights");
-    const u16 top = platform.y - tables::kFrameMetrics[frame].height;
-    if (static_cast<i16>(p.y) > static_cast<i16>(top)) {
+    const i16 top = wrap16(platform.y - tables::kFrameMetrics[frame].height);
+    if (p.y > top) {
         p.y = top + 1;
         p.vel_y = 1;
     } else {
@@ -238,7 +238,7 @@ void update_terrain_entities(Sim& g) {
         h.y = e.y;
         h.frame = e.sprite;
         if (fresh || new_owner) bump_slot_generation(g, slot);   // identity rules (a), (c)
-        if (static_cast<i16>(s.slots.player.vel_y) > kRideMinSpeedY) {
+        if (s.slots.player.vel_y > kRideMinSpeedY) {
             e.flags |= assets::kTerrainRidden;   // kept only when the player lands on it
             if (try_land_on_platform(g, slot)) {
                 ++shown;

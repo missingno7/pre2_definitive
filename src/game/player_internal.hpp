@@ -10,29 +10,23 @@
 
 namespace pre2 {
 
-// ---- positions and speeds as numbers ----------------------------------------------------------
+// ---- positions and speeds -----------------------------------------------------------------------
 //
-// The slot records store positions and speeds as 16-bit words. The player rules treat them as
-// signed numbers (a position may be above or left of the map; speeds point both ways), so they
-// are read through these accessors. Arithmetic on the i16 results that is stored back into a
-// field, or into an i16, keeps its low 16 bits: the word arithmetic of the original game.
-
-template <class Record> constexpr i16 x_of(const Record& r) { return static_cast<i16>(r.x); }
-template <class Record> constexpr i16 y_of(const Record& r) { return static_cast<i16>(r.y); }
-template <class Record> constexpr i16 vel_x_of(const Record& r) { return static_cast<i16>(r.vel_x); }
-template <class Record> constexpr i16 vel_y_of(const Record& r) { return static_cast<i16>(r.vel_y); }
+// Positions (pixels; above or left of the map is negative) and speeds (1/16 pixel per frame) are
+// signed 16-bit. Arithmetic on them that is stored back into a field keeps its low 16 bits
+// (wrap16): the word arithmetic of the original game.
 
 // Speeds are in 1/16 pixel per frame. The whole pixels a speed moves in one frame round toward
 // minus infinity: +1..+15 move 0 px, -1..-15 move one pixel left (physics-and-collision.md 1).
 // Every position update of the player and the projectiles uses this step.
-constexpr i16 pixel_step(i16 speed) { return static_cast<i16>(speed >> 4); }
+constexpr i16 pixel_step(i16 speed) { return speed >> 4; }
 
 // The 16-px tile row or column that holds a pixel coordinate (negative above / left of the map).
-constexpr i16 tile_of(i16 pixel) { return static_cast<i16>(pixel >> 4); }
+constexpr i16 tile_of(i16 pixel) { return pixel >> 4; }
 
-// The facing word is +1 (right), -1 (left) or 0 (not yet chosen in this life). Frames are
-// mirrored from bit 7 of its low byte, i.e. exactly when it is -1.
-inline bool faces_left(const PlayerSlot& p) { return (p.facing & 0x0080) != 0; }
+// The facing is +1 (right), -1 (left) or 0 (not yet chosen in this life). The original mirrors
+// frames from bit 7 of its low byte, which of these values only -1 has.
+inline bool faces_left(const PlayerSlot& p) { return p.facing < 0; }
 inline u16 facing_mirror(const PlayerSlot& p) { return faces_left(p) ? kFrameMirror : u16{0}; }
 // The body sprite is drawn mirrored (facing left when it was set).
 inline bool body_mirrored(const SlotHeader& r) { return (r.frame & kFrameMirror) != 0; }

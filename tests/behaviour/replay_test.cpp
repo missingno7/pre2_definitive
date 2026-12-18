@@ -117,7 +117,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["items"] = num(s.level.level_items_collected);
     ev["secrets"] = num(s.level.secret_cells_revealed);
     ev["totals"] = num(s.level.level_item_total) + "," + num(s.level.secret_cell_total);   // what the tally counts against
-    ev["checkpoint"] = xy(s.level.checkpoint_x, s.level.checkpoint_y);
+    ev["checkpoint"] = xy(as_unsigned(s.level.checkpoint_x), as_unsigned(s.level.checkpoint_y));
     ev["transformed"] = num(f.enemy_transform_timer != 0);
     ev["dark"] = num(f.lights_off_flag);
     ev["locked"] = num(f.scroll_follow_gate);
