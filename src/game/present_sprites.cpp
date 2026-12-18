@@ -7,6 +7,7 @@
 // renderer's: a slot that passes the window tests is recorded as a SceneSprite.
 #include <bit>
 
+#include "game/original_layout.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
@@ -19,78 +20,10 @@ using namespace present_detail;
 namespace {
 
 constexpr u16 kFrameGauge = 309;          // the boss gauge: placed in screen space
-constexpr u16 kFrameNoPlayerAnim = 0x1651;
-constexpr u16 kFramePoseRowFF = 0x0D2D;   // frame word 0x2D2D with the drawn bit cleared
 constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
 // The pass looks the metrics up by the frame number with the drawn bit (bit 13): a frame word
 // that still carries the drawn bit lies past the tables. (draw_object clears the bit first.)
 constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
-
-struct Metrics {
-    u8 width = 0;
-    u8 height = 0;
-    u8 hot_x = 0;
-    u8 hot_y = 0;
-    bool size_known = true;   // false: only hot_x is known (see kFramePoseRowFF)
-};
-
-// A frame's size and hot spot (FrameWidths, FrameHeights, FrameHotX, FrameHotY). A frame number
-// past the 460 table frames reads whatever data follows the tables in the original; the four
-// such frame numbers the game can produce resolve to:
-//   0x1651 (the player with no animation, PlayerAnimPtr 0, STATE_MAP open question 1): the level
-//     template's cell_changes[51] bytes 1 and 2 (width, height) and terrain_entities[2].y (hot x,
-//     hot y; raw: LoadSpriteSheet's transform covers only the table frames).
-//   0x0D2D (the level 5 tree's pose row 0xFF: frame word 0x2D2D, bosses.md 3.3, its drawn bit
-//     cleared by the pass): hot x = the high byte of live effect_sources[14].frame. Its width and
-//     height (inside the spawner list) only matter for a slot that passes the X test; the pose
-//     row places the slot at X 0x2D2D or 0x452D, always culled, so a draw that would need them
-//     traps instead of guessing.
-//   0x1938 (the tree's pose row 0xFE: frame word 0x3938 at X 0x3534): hot x is a constant of
-//     BossJointTable; culled by the X test like 0x0D2D.
-//   0x1FFF (level 5: a hit while the target's second part is hidden flips the flash bit of its
-//     free frame word 0xFFFF for one pass, UpdateLevel5Sequence): width and height from the
-//     " EXPERT " text, hot x and hot y = bytes 0x368 and 0x369 of the decoded font file.
-Metrics frame_metrics(const Sim& g, u16 f) {
-    const GameState& s = g.st;
-    Metrics m;
-    if (f < kFrameTableSize) {
-        const tables::FrameMetrics& t = tables::kFrameMetrics[f];
-        m.width = t.width;
-        m.height = t.height;
-        m.hot_x = t.hot_x;
-        m.hot_y = t.hot_y;
-        return m;
-    }
-    if (f == kFrameNoPlayerAnim) {
-        const assets::LevelBlock& tpl = s.level.block_template;
-        m.width = tpl.cell_changes[51].saved_tile;
-        m.height = tpl.cell_changes[51].timer_flags;
-        m.hot_x = lo8(as_unsigned(tpl.terrain_entities[2].y));
-        m.hot_y = hi8(as_unsigned(tpl.terrain_entities[2].y));
-        return m;
-    }
-    if (f == kFramePoseRowFF) {
-        m.hot_x = hi8(s.live.effect_sources[14].frame);
-        m.size_known = false;
-        return m;
-    }
-    if (f == tables::kFramePoseRowFESlot107) {
-        m.hot_x = tables::kFrameHotXAtIndex1938;
-        m.size_known = false;
-        return m;
-    }
-    if (f == frame_number(flash_flipped(kSlotFree))) {
-        const auto& raw = g.game_assets().font.raw;
-        if (raw.size() <= tables::kFrameHotYAtIndex1FFFFontSheetOffset)
-            unreachable_quirk("DrawSpriteObjects: ALLFONTS.SQZ shorter than the frame-0x1FFF hot spot read");
-        m.width = tables::kFrameWidthAtIndex1FFF;
-        m.height = tables::kFrameHeightAtIndex1FFF;
-        m.hot_x = raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset];
-        m.hot_y = raw[tables::kFrameHotYAtIndex1FFFFontSheetOffset];
-        return m;
-    }
-    unreachable_quirk("DrawSpriteObjects: frame number past the sprite tables");
-}
 
 // The authored record a render slot shows (SceneSprite::object): a creature's spawner, a draw
 // list record's pickup (effect source), a terrain slot's platform (terrain entity) (the widescreen simulation's
@@ -133,7 +66,7 @@ void draw_object(Sim& g, unsigned slot) {
 
     // The hot spot is a signed byte: X from the left edge (from the right one when mirrored), Y
     // from the bottom anchor.
-    const Metrics m = frame_metrics(g, frame);
+    const FrameMetricsAsRead m = frame_metrics_as_read(g, frame);
     u8 hot_x = m.hot_x;
     if (mirror) {
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: mirrored frame with unknown width");

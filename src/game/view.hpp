@@ -105,6 +105,15 @@ struct ModernCamera {
 
 // Everything the view and its variant keep (S: the request; L: the rest, latched at LevelStart
 // and kept until the exit / game-over stage or the next LevelStart). Not original state.
+//
+// This is the simulation's profile: the one place where the classic simulation, the widescreen
+// simulation and the modern camera differ. A rule that differs between them reads the active
+// window (`geo`) or asks one of the questions below; outside the policy itself (view.cpp, and
+// pools.cpp for the pool capacities) no gameplay code reads `variant`, `modern.active` or the
+// classic width. Invariant: while `variant` is false, `geo` is the
+// original 320 x 176 window (begin_level_view and view_stage set it; only the variant applies a
+// region's geometry, in refresh_view and view_cave), so a rule that reads `geo` is the original
+// rule in the classic simulation.
 struct ViewState {
     u16 requested_width = kClassicViewWidth;   // S: the run input (Game::request_wide_simulation)
     u16 latched_width = kClassicViewWidth;     // the request as LevelStart latched it
@@ -120,6 +129,23 @@ struct ViewState {
     std::array<u16, kPoolKindCount> pool_count{};
     std::array<u16, kPoolKindCount> pool_highwater{};
     ModernCamera modern{};
+
+    // ---- the questions the rules ask ---------------------------------------------------------
+    // The pools grow past the original capacities (pools.hpp), and the original's behaviour at a
+    // full pool is gone with them: the stale popup slot, the terrain records' terminator, the
+    // 20-record draw list, the rope dots lost past the end.
+    bool pools_grow() const { return variant; }
+    // The region policy bounds the camera (camera_min_col..camera_max_col), what the simulation
+    // activates (view_candidate) and the world's right edge (logical_right_px).
+    bool has_region() const { return variant; }
+    // The tile summaries (the flags of the tiles in view, the overlay and animation redraw
+    // decisions, the foreground) cover the active window read from the map; the 20 x 12 ring is
+    // then presentation bookkeeping (present_tiles.cpp).
+    bool summaries_from_map() const { return variant; }
+    // How much wider than the original 320 pixels the active window is.
+    int extra_width_px() const { return geo.width_px - kClassicViewWidth; }
+    // The modern camera drives the simulation's camera (camera.cpp).
+    bool modern_camera() const { return modern.active; }
 };
 
 // The camera's world pixel at the view's top-left: CameraCol * 16 + the modern camera's fine X,

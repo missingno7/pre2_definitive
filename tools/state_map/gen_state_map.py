@@ -65,12 +65,12 @@ st('DemoRepeatCount', S + 'input_log.demo_repeat_count', 'u8', '')
 # lives
 st('Energy', S + 'life.energy', 'u8', '3 after ResetLevelState; word gap, byte accesses only')
 st('Lives', S + 'game.lives', 'u8', 'new game 2')
-for n, f, t in [('JoystickInhibit', 'joystick_inhibit', 'u8'), ('JoystickTimeout', 'joystick_timeout', 'u16'),
+for n, _, _ in [('JoystickInhibit', 'joystick_inhibit', 'u8'), ('JoystickTimeout', 'joystick_timeout', 'u16'),
                 ('JoyLeftLimit', 'joy_left_limit', 'u16'), ('JoyUpLimit', 'joy_up_limit', 'u16'),
                 ('JoyDownLimit', 'joy_down_limit', 'u16'), ('JoyRightLimit', 'joy_right_limit', 'u16'),
                 ('JoystickShift', 'joystick_shift', 'u8'), ('JoyCalibrateTries', 'joy_calibrate_tries', 'u8'),
                 ('JoyShiftA', 'joy_shift_a', 'u8'), ('JoyShiftB', 'joy_shift_b', 'u8')]:
-    st(n, S + 'input.joystick.' + f, t, 'reference: no joystick (JoystickShift FFh after calibration)')
+    ns(n, 'the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp)')
 for n, f in [('InputFire', 'input_fire'), ('InputLook', 'input_look'), ('InputUp', 'input_up'),
              ('InputDown', 'input_down'), ('InputRight', 'input_right'), ('InputLeft', 'input_left')]:
     st(n, S + 'input.' + f, 'u8', 'bit 0')
@@ -138,7 +138,7 @@ st('RenderSlot2X', S + 'slots.projectiles[0].x', 'i16', 'slot 2 header (intro sc
 st('RenderSlot2Y', S + 'slots.projectiles[0].y', 'i16', '')
 st('RenderSlot2Frame', S + 'slots.projectiles[0].frame', 'u16', '')
 st('RenderSlot2Owner', S + 'screens.intro[0].owner', 'u16', 'X: intro scene body (Render slot aliasing)')
-st('RenderSlot2Facing', S + 'screens.intro[0].facing', 'u16', 'X')
+st('RenderSlot2Facing', S + 'screens.intro[0].faces_left', 'bool', 'X; the word 0 or -1 (true)')
 st('RenderSlot2Script', S + 'screens.intro[0].script', 'ChildScriptRef', 'X; kIntroSceneChildScript')
 st('RenderSlot2State', S + 'screens.intro[0].hop_vel', 'u16', 'X; +0Eh hop velocity')
 st('RenderSlot3X', S + 'slots.projectiles[1].x', 'i16', 'slot 3')

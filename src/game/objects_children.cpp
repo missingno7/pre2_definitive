@@ -17,7 +17,6 @@ namespace objects_detail {
 
 namespace {
 
-u8 map_at(Sim& g, u16 cell) { return g.st.level.map[cell]; }
 bool is_ground(Sim& g, u8 tile) { return g.st.level.tables.ground_type_table[tile] != 0; }
 
 // Whether the creature has wandered past the left edge of the map.
@@ -36,15 +35,15 @@ void update_object_terrain(Sim& g, unsigned c) {
     ChildSlot& creature = child_slot(g, c);
     assets::Entity& spawner = spawner_of(g.st, c);
     const u16 foot_cell = cell_at(creature.x, creature.y);
-    const u8 foot_tile = map_at(g, foot_cell);
-    const u8 tile_above_foot = map_at(g, cell_above(foot_cell));
+    const u8 foot_tile = g.st.level.tile_at(foot_cell);
+    const u8 tile_above_foot = g.st.level.tile_at(cell_above(foot_cell));
 
     // The wall check reads the cell one column ahead in the direction of motion, one row up. The
     // cell index is 16-bit: a step right from column 255 lands in column 0 of the next row.
     const i16 speed_x = creature.vel_x;
     const int ahead = speed_x > 0 ? 1 : (speed_x == 0 ? 0 : -1);
     const u16 wall_cell = cell_above(static_cast<u16>(foot_cell + ahead));
-    const bool wall_ahead = g.st.level.tables.side_tile_class_table[map_at(g, wall_cell)] != 0;
+    const bool wall_ahead = g.st.level.tables.side_tile_class_table[g.st.level.tile_at(wall_cell)] != 0;
 
     if ((spawner.flags & assets::kEntClimber) && (spawner.flags & assets::kEntClimbing)) {
         if (!wall_ahead) {
@@ -188,7 +187,7 @@ void update_rope_walker(Sim& g, unsigned c) {
         return;
     case kLowering:
         spawn_rope_dots(g, spawner, 0, static_cast<u8>(creature.y - spawner.y));
-        if (!is_ground(g, map_at(g, cell_at(creature.x, creature.y)))) return;
+        if (!is_ground(g, g.st.level.tile_at(cell_at(creature.x, creature.y)))) return;
         creature.y &= ~0x0F;   // stands on the cell top
         creature.vel_y = 0;
         creature.state = kWalking;
@@ -460,7 +459,7 @@ void update_patroller(Sim& g, unsigned c) {
     if (!creature.drawn() && creature.state != kChildDying) {
         // c/objects.c UpdatePatrolChild: the widescreen simulation widens the reach by the view's
         // extra width; the vertical distance stays.
-        const u16 reach = static_cast<u16>(480 + (g.st.view.variant ? g.st.view.geo.width_px - kClassicViewWidth : 0));
+        const u16 reach = static_cast<u16>(480 + g.st.view.extra_width_px());
         bool far;
         if (pixel_distance(creature.y, g.st.slots.player.y) >= kFarY)
             far = true;

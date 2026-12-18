@@ -206,7 +206,7 @@ LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, co
         if (at < tables.size()) tables[at] = v;   // stores beyond the tables hit unrelated memory in the original
     };
     for (std::size_t tile = 0; tile < kTileIdCount; ++tile) {
-        if (!(level.tile_props.flags[tile] & kTileFlagAnimatedStart)) {
+        if (!(level.tile_props.flags[tile] & kTileFlagAnimStart)) {
             for (std::size_t phase = 0; phase < 3; ++phase) put(phase * kTable + tile, static_cast<u8>(tile));
             put(kFlagTable + tile, 0);
         } else {

@@ -28,9 +28,6 @@ constexpr u8 kFlagsRoller = kDiesKeepingTerrain | assets::kEntTerrain | assets::
 // What a spawner answers: the creature it placed, or nothing.
 using Placed = std::optional<unsigned>;
 
-// The classic view: 320 x 176 pixels.
-constexpr u16 kClassicViewHeight = 176;
-
 // Whether the player's tile lies in the tile box of a kind 0 or 10 spawner: columns box_col to
 // box_col + box_cols, rows box_row to box_row + box_rows, compared as unsigned bytes.
 bool player_in_tile_box(Sim& g, const assets::Entity& spawner) {
@@ -92,9 +89,9 @@ Placed spawn_dropper(Sim& g, EntityRef ref) {
     const Placed c = alloc_child_record(g);
     if (!c) return std::nullopt;
     // c/objects.c SpawnDropOverPlayer: the widescreen simulation measures in its own view.
-    const ViewState& v = g.st.view;
-    const i16 side = static_cast<i16>((v.variant ? v.geo.width_px : kClassicViewWidth) / 2 + 32);
-    const u16 above = v.variant ? v.geo.height_px : kClassicViewHeight;
+    const ViewGeometry& v = g.st.view.geo;
+    const i16 side = static_cast<i16>(v.width_px / 2 + 32);
+    const u16 above = v.height_px;
     g.st.per_life.spawn_side_toggle ^= 1;
     const bool left = g.st.per_life.spawn_side_toggle != 0;
     init_creature(g, *c, ref, wrap16(g.st.slots.player.x + directed(side, left)), wrap16(g.st.slots.player.y - above));
@@ -207,9 +204,10 @@ Placed spawn_roller(Sim& g, EntityRef ref) {
     // c/objects.c SpawnChildOnApproach: the near limit is a view width (the spawner point is then
     // off screen wherever the player stands in the follow band); the widescreen simulation
     // measures it in its own width. The far limit stays 320 px beyond it.
-    const int near_x = g.st.view.variant ? g.st.view.geo.width_px : kClassicViewWidth;
+    constexpr int kFarBeyondNear = 320;
+    const int near_x = g.st.view.geo.width_px;
     const int distance_x = static_cast<i16>(pixel_distance(spawner.x, g.st.slots.player.x));   // compared signed
-    if (distance_x >= near_x + kClassicViewWidth) return std::nullopt;
+    if (distance_x >= near_x + kFarBeyondNear) return std::nullopt;
     if (distance_x < near_x) {
         const int drop = signed_delta(g.st.slots.player.y, spawner.y);
         if (drop >= kMaxDrop || drop <= kMinDrop) return std::nullopt;

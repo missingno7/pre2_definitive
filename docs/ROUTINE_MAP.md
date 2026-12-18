@@ -395,14 +395,14 @@ or a callee waits for a frame, a key or a timer.
 | InitSoundDevices | startup.c | runtime play flow (device init) | no |
 | ProbeCpuClass | startup.c | GameConfig input: cfg.cpu_class | no |
 | ActivateResourceSlot | system.c | sound.hpp: activate_resource_slot | no |
-| CalibrateJoystick | system.c | input.hpp: calibrate_joystick | no |
+| CalibrateJoystick | system.c | not kept: the reference machine has no joystick (game/input.cpp) | no |
 | DrawFontChar | system.c | runtime frontend | no |
 | KeyboardIsr | system.c | input.hpp: keyboard_byte | no |
 | PageInResource | system.c | machine: dropped (resource files) | no |
 | PollInputState | system.c | input.hpp: poll_input_state | no |
 | PrintAsciiz | system.c | runtime frontend | no |
 | PrintDecimalWord | system.c | runtime frontend | no |
-| ReadJoystickTimes | system.c | private to input.hpp | no |
+| ReadJoystickTimes | system.c | not kept: the reference machine has no joystick (game/input.cpp) | no |
 | ResourceNameAt | system.c | machine: dropped (resource files) | no |
 | SetDacBlock0To15IfFlag | system.c | present.hpp: set_dac_block_0_15 | no |
 | SetLevelPalette | system.c | present.hpp: set_level_palette | no |

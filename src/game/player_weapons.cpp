@@ -5,6 +5,7 @@
 
 #include "core/trap.hpp"
 #include "game/player.hpp"
+#include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
 #include "game/script.hpp"
 #include "game/sound.hpp"
@@ -114,25 +115,6 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
     }
 }
 
-// quirk (STATE_MAP.md open question 2): on the release frame while falling, the original hides
-// the sprite and takes its Y offset from a word it never meant to read: in the player record
-// (a melee weapon) or in trail record 0 (a throwing weapon whose throw found no free slot), at an
-// offset set by the weapon number. Each combination reads these bytes (low, high):
-//   the club, player: its X speed;
-//   the hammer, player: the animation key and the animation cursor's low byte;
-//   the axe, trail 0: a byte never written (0) and its blink countdown;
-//   the double axe, trail 0 (into trail 1): trail 1's Y high byte and frame low byte.
-i16 leftover_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
-    const RenderSlots& sl = g.st.slots;
-    u16 word = 0;
-    if (!throw_failed && weapon == kWeaponClub) word = as_unsigned(sl.player.vel_x);
-    else if (!throw_failed && weapon == kWeaponHammer) word = make16(sl.player.current_anim_id, player_anim_cursor_low_byte(g));
-    else if (throw_failed && weapon == kWeaponAxe) word = make16(0, sl.trail[0].blink);
-    else if (throw_failed && weapon == kWeaponDoubleAxe) word = make16(hi8(as_unsigned(sl.trail[1].y)), lo8(sl.trail[1].frame));
-    else unreachable_quirk("attack tail: weapon / record combination without a throw flag match");
-    return static_cast<i16>(word);
-}
-
 // Launches a projectile from free slot `n` (the throw of the release frame).
 void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     GameState& s = g.st;
@@ -155,15 +137,9 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     // (player.md 4.4)
     ps.x = s.slots.attack.x + pixel_step(vel_x);
     ps.y = s.slots.attack.y + pixel_step(launch.vel_y);
-    // quirk (STATE_MAP.md open question 2): the sprite is hidden; its Y offset is the word the
-    // original reads at the projectile's record plus its whole-pixel Y speed plus 6, which for
-    // the two shipped speeds (-4, -2 px) is the projectile's Y or its frame word
-    const i16 rise_px = pixel_step(launch.vel_y);
-    u16 leftover = 0;
-    if (rise_px == -4) leftover = as_unsigned(ps.y);
-    else if (rise_px == -2) leftover = ps.frame;
-    else unreachable_quirk("projectile launch VelY other than -40h / -20h");
-    place_player_sprite(g, kSlotFree, pixel_step(vel_x), static_cast<i16>(leftover));
+    // quirk: the sprite is hidden, with a Y offset read from the projectile's record
+    // (throw_tail_y_offset, original_layout.hpp)
+    place_player_sprite(g, kSlotFree, pixel_step(vel_x), throw_tail_y_offset(ps, pixel_step(launch.vel_y)));
 }
 
 }  // namespace
@@ -212,7 +188,9 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
         throw_failed = true;
     }
     if (s.per_life.fall_counter != 0) {
-        place_player_sprite(g, kSlotFree, 0, leftover_y_offset(g, weapon_number, throw_failed));
+        // quirk: falling, the sprite is hidden, with a Y offset the original reads from a record
+        // it never meant to (attack_tail_y_offset, original_layout.hpp)
+        place_player_sprite(g, kSlotFree, 0, attack_tail_y_offset(g, weapon_number, throw_failed));
         return;
     }
     show_club(g, weapon);

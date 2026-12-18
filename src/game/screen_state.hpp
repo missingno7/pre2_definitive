@@ -144,8 +144,14 @@ struct FrontendState {
     u8 fade_entry_index = 0;            // FadeEntryIndex
 
     // ---- the video state the screens program ---------------------------------------------------
-    bool video_disabled = false;        // DisableVideoOutput in force (attribute PAS clear)
-    u8 pel_pan = 0;                     // attribute register 13h as last written
+    // What the original sets in the VGA and the pictures show (ScreenScene::blank, RingView::pel).
+    // The picture is black while the original has the video output off (DisableVideoOutput, the
+    // attribute controller's PAS bit clear) until a mode set or a pel panning write turns it on.
+    bool display_blanked = false;
+    // The pixels (0..7) the map screens' ring view is shifted left beyond its byte start: the
+    // attribute controller's pel panning register as last written. Its first frame keeps the
+    // previous value.
+    u8 ring_pixel_pan = 0;
     // MODE / ENTER CODE: the MOTIF pixel that MapScrollX / MapScrollY put at the window's
     // top-left (bookkeeping for RingView::motif_x / motif_y; nothing reads it back).
     u16 motif_x = 0;

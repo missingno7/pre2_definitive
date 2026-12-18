@@ -130,7 +130,7 @@ DECLARED = {
     'StartSoundEffect': 'sound.hpp: start_sound_effect',
     'ActivateResourceSlot': 'sound.hpp: activate_resource_slot',
     'KeyboardIsr': 'input.hpp: keyboard_byte',
-    'CalibrateJoystick': 'input.hpp: calibrate_joystick',
+    'CalibrateJoystick': 'not kept: the reference machine has no joystick (game/input.cpp)',
     'PollInputState': 'input.hpp: poll_input_state',
 }
 
@@ -193,7 +193,7 @@ OVERRIDE = {
     'ResourceNameAt': 'machine: dropped (resource files)', 'page_in_disk': 'machine: dropped (resource files)',
     'PageInResource': 'machine: dropped (resource files)',
     'resource_sound_update': 'private to sound.hpp', 'activate_slot_body': 'private to sound.hpp',
-    'ReadJoystickTimes': 'private to input.hpp',
+    'ReadJoystickTimes': 'not kept: the reference machine has no joystick (game/input.cpp)',
     'SetDacBlock0To15IfFlag': 'present.hpp: set_dac_block_0_15',
     'WaitForButtonPressRelease': 'runtime play flow',
     'SetStartupPalette': 'runtime frontend', 'PrintDecimalWord': 'runtime frontend',

@@ -131,16 +131,16 @@ Conventions:
 | DecimalLeadingZeroFlag | 27D5 | P/U | not state |  | platform: not needed |
 | Energy | 27D6 | F | `s.life.energy` | `u8` | 3 after ResetLevelState; word gap, byte accesses only |
 | Lives | 27D8 | G | `s.game.lives` | `u8` | new game 2 |
-| JoystickInhibit | 27D9 | S | `s.input.joystick.joystick_inhibit` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoystickTimeout | 27DA | S | `s.input.joystick.joystick_timeout` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyLeftLimit | 27DC | S | `s.input.joystick.joy_left_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyUpLimit | 27DE | S | `s.input.joystick.joy_up_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyDownLimit | 27E0 | S | `s.input.joystick.joy_down_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyRightLimit | 27E2 | S | `s.input.joystick.joy_right_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoystickShift | 27E4 | S | `s.input.joystick.joystick_shift` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyCalibrateTries | 27E5 | S | `s.input.joystick.joy_calibrate_tries` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyShiftA | 27E6 | S | `s.input.joystick.joy_shift_a` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyShiftB | 27E7 | S | `s.input.joystick.joy_shift_b` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
+| JoystickInhibit | 27D9 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoystickTimeout | 27DA | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyLeftLimit | 27DC | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyUpLimit | 27DE | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyDownLimit | 27E0 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyRightLimit | 27E2 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoystickShift | 27E4 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyCalibrateTries | 27E5 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyShiftA | 27E6 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyShiftB | 27E7 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
 | InputFire | 27E8 | T | `s.input.input_fire` | `u8` | bit 0 |
 | InputLook | 27E9 | T | `s.input.input_look` | `u8` | bit 0 |
 | InputUp | 27EA | T | `s.input.input_up` | `u8` | bit 0 |
@@ -271,7 +271,7 @@ Conventions:
 | RenderSlot2Y | 4F30 | F | `s.slots.projectiles[0].y` | `i16` |  |
 | RenderSlot2Frame | 4F32 | F | `s.slots.projectiles[0].frame` | `u16` |  |
 | RenderSlot2Owner | 4F34 | F | `s.screens.intro[0].owner` | `u16` | X: intro scene body (Render slot aliasing) |
-| RenderSlot2Facing | 4F37 | F | `s.screens.intro[0].facing` | `u16` | X |
+| RenderSlot2Facing | 4F37 | F | `s.screens.intro[0].faces_left` | `bool` | X; the word 0 or -1 (true) |
 | RenderSlot2Script | 4F3A | F | `s.screens.intro[0].script` | `ChildScriptRef` | X; kIntroSceneChildScript |
 | RenderSlot2State | 4F3C | F | `s.screens.intro[0].hop_vel` | `u16` | X; +0Eh hop velocity |
 | RenderSlot3X | 4F40 | F | `s.slots.projectiles[1].x` | `i16` | slot 3 |
@@ -561,8 +561,8 @@ Conventions:
 | TimerTickCount | 1D67 | S | `s.clocks.timer_tick_count` | `u16` | |
 | SlowTickDivider | 1D6B | S | `s.clocks.slow_tick_divider` | `u8` | |
 | CameraFixedStep | 6771 | T | not state | | a parameter of UpdateCameraScroll (UpdateCameraFixedStep sets 1, UpdateCameraFollow 0) |
-| HudDirtyCount | 45AE | X | owned by PresentState | | HUD strip copy request |
-| ShakeOffsetBytes | 3A25 | X | owned by PresentState | | derived from ShakeRows at present time |
+| HudDirtyCount | 45AE | X | not state | | a local of update_hud (game/present_hud.cpp): UpdateHud clears it first and alone reads it |
+| ShakeOffsetBytes | 3A25 | X | not state | | 40 * low byte of ShakeRows, for the original's page copy; the Scene carries ShakeRows (`shake_rows`) |
 | FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState | | picture-screen fade loop |
 | WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState | | staggered-block wipe / column reveal cursors |
 | SoundState | 1D6E | S | `s.audio.sound_state` | `u8` | bit 0 output on (F3), bit 1 module started; image 0 |
@@ -578,7 +578,7 @@ tables"): not state.
 | Original | C++ expression | Type | Notes |
 |---|---|---|---|
 | level map (LevelSegment, row-major 256 columns) | `s.level.map[row << 8 \| col]` | `u8[65536]` | the whole 64K segment: unguarded reads past MapRows read the backdrop LoadLevel decodes there (open question 3) |
-| the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (player) |
+| the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (game/original_layout.hpp) |
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
 | flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |

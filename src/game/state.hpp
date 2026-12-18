@@ -13,6 +13,7 @@
 #include "assets/types.hpp"
 #include "core/int.hpp"
 #include "game/flow_state.hpp"
+#include "game/original_layout.hpp"
 #include "game/present_state.hpp"
 #include "game/records.hpp"
 #include "game/screen_state.hpp"
@@ -51,27 +52,12 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
     u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
-    // The word a null record pointer addresses (the start of the original's data, the last bytes
-    // of its code segment: 0x5651, followed by 0x5756). Read as a script word through a null PlayerAnimPtr
-    // and as the X of the record CeilingPushPtr (never set) points at; CeilingTileHeadBump can
-    // move it by 16 (physics-and-collision.md 9; STATE_MAP "Open questions" 1).
-    u16 null_record_x = 0x5651;
+    // The word a null record pointer addresses (original_layout.hpp): the unset animation
+    // cursor's frame word and the ceiling-push record's X, which CeilingTileHeadBump can move.
+    u16 null_record_x = kNullRecordImageX;
 };
 
 // ---- T: input (KeyboardIsr / PollInputState; input.md 2-5) ----------------------------------
-
-struct Joystick {                     // CalibrateJoystick / ReadJoystickTimes (input.md 4); S
-    u8 joystick_inhibit = 0;          // JoystickInhibit
-    u16 joystick_timeout = 0;         // JoystickTimeout
-    u16 joy_left_limit = 0;           // JoyLeftLimit, JoyUpLimit, JoyDownLimit, JoyRightLimit
-    u16 joy_up_limit = 0;
-    u16 joy_down_limit = 0;
-    u16 joy_right_limit = 0;
-    u8 joystick_shift = 0;            // JoystickShift: 0 port A, 2 port B, FFh none (reference: FFh)
-    u8 joy_calibrate_tries = 0;       // JoyCalibrateTries
-    u8 joy_shift_a = 0x00;            // JoyShiftA / JoyShiftB (swapped on each failed try)
-    u8 joy_shift_b = 0x02;
-};
 
 struct InputState {
     std::array<u8, 128> key_down_table{};  // KeyDownTable: per scan code FFh = held, 00h = up (KeyDown* entries)
@@ -82,7 +68,6 @@ struct InputState {
     u8 input_down = 0;
     u8 input_right = 0;
     u8 input_left = 0;
-    Joystick joystick{};
 };
 
 // ---- G*: the input log (seeded from KEYB.SQZ; input.md 6) ------------------------------------
@@ -185,6 +170,9 @@ struct LevelState {
     i16 checkpoint_x = 0;                             // CheckpointX/Y: the player's position there
     i16 checkpoint_y = 0;
     u8 player_box_spawn_index = 0;                    // PlayerBoxSpawnIndex: entry 0..7 of PlayerBoxSpawnOffsets
+
+    // The tile of map cell `cell` (any of the 64K: past MapRows the segment's other contents).
+    u8 tile_at(u16 cell) const { return map[cell]; }
 };
 
 // ---- F: the per-life block (all 0 after ResetLevelState; game-state.md 4.2) -------------------

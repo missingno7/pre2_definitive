@@ -24,13 +24,13 @@ unsigned pool_original_count(PoolKind kind) { return kOriginalCount[index_of(kin
 unsigned pool_max_count(PoolKind kind) { return kMaximumCount[index_of(kind)]; }
 
 unsigned pool_count(const GameState& s, PoolKind kind) {
-    if (!s.view.variant) return kOriginalCount[index_of(kind)];
+    if (!s.view.pools_grow()) return kOriginalCount[index_of(kind)];
     const u16 n = s.view.pool_count[index_of(kind)];
     return n != 0 ? n : kInitialCount[index_of(kind)];
 }
 
 bool pool_grow(GameState& s, PoolKind kind) {
-    if (!s.view.variant) return false;
+    if (!s.view.pools_grow()) return false;
     const unsigned n = pool_count(s, kind);
     const unsigned max = kMaximumCount[index_of(kind)];
     if (n >= max) return false;
@@ -50,6 +50,7 @@ bool pool_grow(GameState& s, PoolKind kind) {
 }
 
 void pool_note_use(GameState& s, PoolKind kind, unsigned index) {
+    if (!s.view.pools_grow()) return;   // the original pools keep no mark
     u16& h = s.view.pool_highwater[index_of(kind)];
     if (index + 1 > h) h = static_cast<u16>(index + 1);
 }
@@ -57,7 +58,7 @@ void pool_note_use(GameState& s, PoolKind kind, unsigned index) {
 void pools_reset(GameState& s) {
     s.view.pool_count.fill(0);
     s.view.pool_highwater.fill(0);
-    if (!s.view.variant) return;
+    if (!s.view.pools_grow()) return;
     s.view.pool_count = kInitialCount;
     // The records past the original ones start free (reset_render_slots frees the slots; the
     // point records are freed by ResetLevelState's free_chain_dots and here).
@@ -104,7 +105,7 @@ const PoolSlot& draw_list_at(const GameState& s, unsigned n) { return draw_list_
 const TerrainSlot& terrain_at(const GameState& s, unsigned n) { return terrain_at(const_cast<GameState&>(s), n); }
 
 unsigned render_count(const GameState& s) {
-    if (!s.view.variant) return kSlotCount;
+    if (!s.view.pools_grow()) return kSlotCount;
     // The slots outside the growable roles: 0..10 (weapons, player, trail) and 98..115 (the
     // tree's leaves, the boss parts, the gauge).
     constexpr unsigned kFixedSlots = kSlotChild0 + (kSlotCount - kSlotL5Mirror0);
@@ -113,7 +114,7 @@ unsigned render_count(const GameState& s) {
 }
 
 unsigned render_slot(const GameState& s, unsigned index) {
-    if (!s.view.variant) return index;
+    if (!s.view.pools_grow()) return index;
     if (index < kSlotChild0) return index;
     index -= kSlotChild0;
     unsigned n = pool_count(s, PoolKind::Child);

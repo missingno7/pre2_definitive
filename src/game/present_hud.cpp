@@ -3,7 +3,10 @@
 //
 // The original addresses a glyph by its byte offset into the 320x200 page: 40 bytes per line, one
 // byte per 8 pixels (page_offset). Glyphs advance by 2 bytes (16 pixels) and a run of them wraps
-// into the next line at the right edge, so positions are kept as page offsets. Lines 176..199 are
+// into the next pixel line at the right edge, so positions are kept as page offsets, the
+// original's placement rule. No run reaches the edge in play (the longest would be the empty
+// hearts of an energy above 3, which no pickup gives), but the rule stays defined for any state;
+// the places of the BONUS letters (kBonusLetterPositions) are page offsets too. Lines 176..199 are
 // the HUD strip of the composing image (strip y = line - 176); lines above are tally-panel glyphs
 // of a cleared image (PanelGlyph). Showing the HUD is a copy into the shown image.
 #include <array>
@@ -71,29 +74,22 @@ void record_glyph(Sim& g, HudArt art, u8 index, u16 at) {
     }
 }
 
-// HudDirtyCount + 1: the HUD strip changed and is copied to the shown image.
-void hud_dirty_inc(Sim& g) { g.st.present.hud_dirty_count = static_cast<u8>(g.st.present.hud_dirty_count + 1); }
+// The original's blitters count their HUD writes into HudDirtyCount (BlitHudSpriteGlyph does
+// not); only UpdateHud reads the count, which it clears first, so it is a local of update_hud
+// and the blitters here do not count.
 
 // ClearBonusLetterRow: the empty BONUS box art at strip (264, 0).
 void clear_bonus_letter_row(Sim& g) {
     if (!composing(g).game.hud.draw(HudArt::BonusBox, 0, kBonusBoxX, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
-    hud_dirty_inc(g);
 }
 
-// BlitHudGlyph: a 16x12 HUD glyph; counts a HUD write.
-void blit_hud_glyph(Sim& g, u8 glyph, u16 at) {
-    record_glyph(g, HudArt::Glyph, glyph, at);
-    hud_dirty_inc(g);
-}
+// BlitHudGlyph: a 16x12 HUD glyph.
+void blit_hud_glyph(Sim& g, u8 glyph, u16 at) { record_glyph(g, HudArt::Glyph, glyph, at); }
 
-// BlitHudDigit: a 16x11 digit; counts a HUD write.
-void blit_hud_digit(Sim& g, u8 digit, u16 at) {
-    record_glyph(g, HudArt::Digit, digit, at);
-    hud_dirty_inc(g);
-}
+// BlitHudDigit: a 16x11 digit.
+void blit_hud_digit(Sim& g, u8 digit, u16 at) { record_glyph(g, HudArt::Digit, digit, at); }
 
 // BlitHudSpriteGlyph: sprite frame F1h + (signed) index.
-// quirk: no HUD write is counted (level.c BlitHudSpriteGlyph).
 void blit_hud_sprite_glyph(Sim& g, u8 index, u16 at) { record_glyph(g, HudArt::SpriteGlyph, index, at); }
 
 // FormatDecimal32: the ten ASCII digits of high:low (repeated subtraction of the powers of ten).
@@ -158,13 +154,18 @@ void update_hud(Sim& g) {
     PresentState& ps = s.present;
     if (s.per_life.respawn_state != 0) return;
     award_extra_lives(g);
-    ps.hud_dirty_count = 0;
+    // HudDirtyCount: the glyphs and the BONUS box drawn below, a byte as in the original.
+    u8 hud_dirty_count = 0;
+    auto counted_glyph = [&hud_dirty_count](Sim& sim, u8 glyph, u16 at) {
+        blit_hud_glyph(sim, glyph, at);
+        hud_dirty_count = static_cast<u8>(hud_dirty_count + 1);
+    };
 
     const u8 lives = s.game.lives;
     if (ps.hud_cache_lives != lives) {
         ps.hud_cache_lives = lives;
         // quirk: capped at 9 on the display (the cache holds the real count).
-        blit_hud_glyph(g, lives <= kLivesShownMax ? lives : kLivesShownMax, kLivesAt);
+        counted_glyph(g, lives <= kLivesShownMax ? lives : kLivesShownMax, kLivesAt);
     }
 
     const u16 score_low = s.game.score_low;
@@ -173,8 +174,8 @@ void update_hud(Sim& g) {
         ps.hud_cache_score_low = score_low;
         ps.hud_cache_score_high = score_high;
         // The six low digits and a fixed trailing 0.
-        const u16 end = draw_digits(g, format_decimal32(score_high, score_low), kSixLowDigits, kScoreAt, blit_hud_glyph);
-        blit_hud_glyph(g, 0, end);
+        const u16 end = draw_digits(g, format_decimal32(score_high, score_low), kSixLowDigits, kScoreAt, counted_glyph);
+        counted_glyph(g, 0, end);
     }
 
     const u8 energy = s.life.energy;
@@ -184,11 +185,11 @@ void update_hud(Sim& g) {
         // quirk: the empty count is the byte 3 - Energy: above 3 hearts it wraps to 256 - (Energy - 3).
         u16 at = kHeartsAt;
         for (unsigned k = 0; k < energy; ++k) {
-            blit_hud_glyph(g, kGlyphHeartFull, at);
+            counted_glyph(g, kGlyphHeartFull, at);
             at = static_cast<u16>(at + kGlyphAdvance);
         }
         for (u8 empty = static_cast<u8>(kHearts - energy); empty != 0; --empty) {
-            blit_hud_glyph(g, kGlyphHeartEmpty, at);
+            counted_glyph(g, kGlyphHeartEmpty, at);
             at = static_cast<u16>(at + kGlyphAdvance);
         }
     }
@@ -206,11 +207,12 @@ void update_hud(Sim& g) {
     }
     if (redraw_letters) {
         clear_bonus_letter_row(g);
+        hud_dirty_count = static_cast<u8>(hud_dirty_count + 1);
         for (std::size_t k = 0; k < tables::kBonusLetterPositions.size(); ++k)
-            if (letters & (1u << k)) blit_hud_glyph(g, static_cast<u8>(kGlyphLetterB + k), tables::kBonusLetterPositions[k]);
+            if (letters & (1u << k)) counted_glyph(g, static_cast<u8>(kGlyphLetterB + k), tables::kBonusLetterPositions[k]);
     }
 
-    if (ps.hud_dirty_count != 0) {
+    if (hud_dirty_count != 0) {
         copy_hud_to_shown(g);
         publish_gameplay_scene(g);
     }

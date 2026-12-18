@@ -440,14 +440,9 @@ void process_player_contacts(Sim& g) {
             if (creature_contact(g, c, touch)) return;
         }
     }
-    // The 32 particles, then the 20 draw-list records. The widescreen simulation (c/effects.c,
-    // contact_count = bursts + projections) walks the union of both pools at their current
-    // capacities in the same order.
-    if (!s.view.variant) {
-        for (unsigned n = 0; n < kPoolSlots; ++n)
-            if (pickup_contact(g, s.slots.pool[n], kSlotPool0 + n) == Pass::End) return;
-        return;
-    }
+    // The 32 particles, then the 20 draw-list records (render slots 23..74, in slot order). The
+    // widescreen simulation (c/effects.c, contact_count = bursts + projections) walks the union of
+    // both pools at their current capacities in the same order.
     const unsigned bursts = pool_count(s, PoolKind::Particle);
     const unsigned contacts = bursts + pool_count(s, PoolKind::DrawList);
     for (unsigned n = 0; n < contacts; ++n) {

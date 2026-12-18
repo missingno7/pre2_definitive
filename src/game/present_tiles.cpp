@@ -71,11 +71,24 @@ void or_tile_flags(Sim& g, u8 t) {
     s.camera.grid_dirty_flag = static_cast<u8>(s.camera.grid_dirty_flag | s.level.tile_class_table[t]);
 }
 
-// The widescreen simulation's tile summaries (c/render.c, pre2_view.variant): the cell
-// (x, y) of the view outside the original 20x12 ring takes part in the frame flags when it lies
-// in the map and in the region.
+// The tile summaries read from the map (ViewState::summaries_from_map; c/render.c,
+// pre2_view.variant): the cell (x, y) of the view takes part in the frame flags when it lies in
+// the map and in the region.
 bool wide_summary_cell(const Sim& g, unsigned x, unsigned y) {
     return x < kMapColumns && y < g.st.level.map_rows && view_candidate(g, wrap16(x * 16), wrap16(y * 16));
+}
+
+// Each cell of the view's first `rows` rows and all its columns that takes part in the
+// summaries read from the map: visit(x, y, tile).
+template <class Visit>
+void for_each_view_cell(const Sim& g, unsigned rows, Visit visit) {
+    const GameState& s = g.st;
+    for (unsigned row = 0; row < rows; ++row) {
+        for (unsigned col = 0; col < s.view.geo.cols; ++col) {
+            const unsigned x = s.camera.camera_col + col, y = s.camera.camera_row + row;
+            if (wide_summary_cell(g, x, y)) visit(x, y, s.level.map[y * kMapColumns + x]);
+        }
+    }
 }
 
 // Whether map cell `cell` lies in the original 20x12 ring window at the camera: the ring models
@@ -103,7 +116,7 @@ void draw_tile_row(Sim& g, u16 first_cell, unsigned view_row) {
         ps.backdrop_cursor = static_cast<u16>(ps.backdrop_cursor + kTileBytes);
     }
     // c/render.c DrawTileRow (variant): the row's columns beyond the ring.
-    if (g.st.view.variant) {
+    if (g.st.view.summaries_from_map()) {
         for (unsigned col = kRingColumns; col < g.st.view.geo.cols; ++col) {
             const unsigned x = cell_column(first_cell) + col, y = cell_row(first_cell);
             if (wide_summary_cell(g, x, y)) or_tile_flags(g, g.st.level.map[y * kMapColumns + x]);
@@ -230,7 +243,7 @@ u16 scroll_down_limit_row(const Sim& g) {
     const GameState& s = g.st;
     const u16 rows = s.view.geo.rows;
     // c/render.c ScrollViewDown (variant): the view's rows, never below row 0.
-    if (s.view.variant) return static_cast<u16>(s.level.map_rows > rows ? s.level.map_rows - rows : 0);
+    if (s.view.has_region()) return static_cast<u16>(s.level.map_rows > rows ? s.level.map_rows - rows : 0);
     return static_cast<u16>(s.level.map_rows - kViewRows);   // wraps for a map under 11 rows
 }
 
@@ -240,7 +253,7 @@ u16 scroll_right_limit_col(const Sim& g) {
     const GameState& s = g.st;
     // c/render.c ScrollViewRight (variant): the region's camera maximum replaces the
     // conditional header / far-right limit.
-    if (s.view.variant) return s.view.camera_max_col;
+    if (s.view.has_region()) return s.view.camera_max_col;
     const int player_col = s.slots.player.x >> 4;
     const u16 limit = s.live.header.camera_right_limit_col;
     return static_cast<i16>(limit) >= player_col - 20 ? limit : kFarRightLimitCol;
@@ -289,7 +302,7 @@ bool scroll_view_right(Sim& g) {
     ps.column_ring = ring_next(ps.column_ring, kRingColumns);
     draw_tile_column(g, static_cast<u16>(camera_cell(s) + kRingRightColumn), kRingRightColumn);
     // c/render.c ScrollViewRight (variant): the view's new right column joins the summaries.
-    if (s.view.variant) {
+    if (s.view.summaries_from_map()) {
         const unsigned x = s.camera.camera_col + s.view.geo.cols - 1u;
         for (unsigned row = 0; row < s.view.geo.summary_rows; ++row) {
             const unsigned y = s.camera.camera_row + row;
@@ -313,19 +326,14 @@ void redraw_overlay_tiles(Sim& g) {
     s.camera.grid_dirty_flag = 0;
     ps.scroll_anim_counter = 0;
     ps.visible_tile_flags = 0;
-    const bool wide = s.view.variant;
+    const bool wide = s.view.summaries_from_map();
     if (wide) {
         // c/render.c RedrawOverlayTiles (variant): the summaries over the whole view; the ring
         // below is repainted as presentation bookkeeping only.
-        for (unsigned row = 0; row < s.view.geo.summary_rows; ++row) {
-            for (unsigned col = 0; col < s.view.geo.cols; ++col) {
-                const unsigned x = s.camera.camera_col + col, y = s.camera.camera_row + row;
-                if (!wide_summary_cell(g, x, y)) continue;
-                const u8 t = s.level.map[y * kMapColumns + x];
-                ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
-                if (s.level.tile_class_table[t] >= 1) s.camera.grid_dirty_flag = 1;
-            }
-        }
+        for_each_view_cell(g, s.view.geo.summary_rows, [&](unsigned, unsigned, u8 t) {
+            ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+            if (s.level.tile_class_table[t] >= 1) s.camera.grid_dirty_flag = 1;
+        });
     }
     const u8 wide_flags = ps.visible_tile_flags;
     const u8 wide_dirty = s.camera.grid_dirty_flag;
@@ -364,19 +372,14 @@ void animate_tiles(Sim& g) {
     s.session.anim_remap_ptr.index = phase;
     ps.visible_tile_flags = 0;
     s.camera.anim_visible_flag = 0;
-    const bool wide = s.view.variant;
+    const bool wide = s.view.summaries_from_map();
     if (wide) {
         // c/render.c AnimateTiles (variant): the summaries over the view's rows and columns; the
         // ring below is repainted as presentation bookkeeping only.
-        for (unsigned row = 0; row < s.view.geo.rows; ++row) {
-            for (unsigned col = 0; col < s.view.geo.cols; ++col) {
-                const unsigned x = s.camera.camera_col + col, y = s.camera.camera_row + row;
-                if (!wide_summary_cell(g, x, y)) continue;
-                const u8 t = s.level.map[y * kMapColumns + x];
-                ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
-                if (s.level.anim_tile_flags[t] != 0) s.camera.anim_visible_flag = 1;
-            }
-        }
+        for_each_view_cell(g, s.view.geo.rows, [&](unsigned, unsigned, u8 t) {
+            ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+            if (s.level.anim_tile_flags[t] != 0) s.camera.anim_visible_flag = 1;
+        });
     }
     const u8 wide_flags = ps.visible_tile_flags;
     const u8 wide_anim = s.camera.anim_visible_flag;
@@ -405,8 +408,6 @@ void animate_tiles(Sim& g) {
 void copy_ring_window_to_page(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    ps.shake_offset_bytes = static_cast<u16>(kPageBytesPerLine * (s.per_life.shake_rows & 0xFF));
-
     PresentImage& img = composing(g);
     img.transition = Transition{};
     GameplayScene& gs = img.game;
@@ -427,7 +428,7 @@ void copy_ring_window_to_page(Sim& g) {
     gs.room = s.per_life.scroll_follow_gate;
     gs.camera_limit_column = s.live.header.camera_right_limit_col;
     gs.camera_limit_row = s.level.map_rows > kViewRows ? static_cast<u16>(s.level.map_rows - kViewRows) : 0;
-    gs.modern = s.view.modern.active ? s.view.modern.view : ModernCameraView{};
+    gs.modern = s.view.modern_camera() ? s.view.modern.view : ModernCameraView{};
     gs.foreground_enabled = g.cfg.foreground_tiles;
     gs.map = refresh_map_snapshot(g);
     gs.anim_phase = s.session.anim_remap_ptr.index;
@@ -448,8 +449,9 @@ bool redraw_tile_if_visible(Sim& g, u8 tile, u16 cell) {
     const u8 view_row = static_cast<u8>(cell_row(cell) - s.camera.camera_row);
     // c/player.c RedrawTileIfVisible (variant): the view's columns and summary rows.
     if (view_col >= s.view.geo.cols || view_row >= s.view.geo.summary_rows) return true;
-    // The widescreen simulation paints only the ring's own window (presentation bookkeeping).
-    if (!s.view.variant || in_ring_window(s, cell)) blit_tile_to_ring(g, tile, cell);
+    // With the summaries read from the map the ring paints only its own window (presentation
+    // bookkeeping).
+    if (!s.view.summaries_from_map() || in_ring_window(s, cell)) blit_tile_to_ring(g, tile, cell);
     s.camera.anim_visible_flag = 1;
     return false;
 }
@@ -499,7 +501,7 @@ void enter_level_view(Sim& g) {
     do {
         update_camera_fixed_step(g);
     } while ((s.per_life.v_scroll_active | s.per_life.h_scroll_dir) != 0);
-    if (!(s.live.header.level_flags & 2) && !s.view.modern.active) {
+    if (!(s.live.header.level_flags & 2) && !s.view.modern_camera()) {
         // c/level.c EnterLevelView (variant): the threshold and the pan are half the view.
         // The player's column relative to the camera is compared unsigned.
         const u16 player_view_col = static_cast<u16>((s.slots.player.x >> 4) - s.camera.camera_col);
@@ -521,22 +523,17 @@ void draw_foreground_over_sprites(Sim& g) {
     if (!(s.present.visible_tile_flags & assets::kTileFlagForeground)) return;
     const auto& map = s.level.map;
     const auto& flags = s.level.tables.tile_flags_table;
-    if (s.view.variant) {
+    if (s.view.summaries_from_map()) {
         // c/render.c DrawForegroundOverSprites (variant): every foreground tile of the view's
         // rows and columns, as world cells (the wide renderer draws them over the sprites).
-        for (unsigned row = 0; row < s.view.geo.rows; ++row) {
-            for (unsigned col = 0; col < s.view.geo.cols; ++col) {
-                const unsigned x = s.camera.camera_col + col, y = s.camera.camera_row + row;
-                if (!wide_summary_cell(g, x, y)) continue;
-                const u8 t = map[y * kMapColumns + x];
-                if (!(flags[t] & assets::kTileFlagForeground)) continue;
-                ForegroundTile f;
-                f.column = static_cast<u8>(x);
-                f.row = static_cast<u8>(y);
-                f.tile = t;
-                push_or_trap(composing(g).game.foreground, f, "DrawForegroundOverSprites: more foreground tiles than Scene capacity");
-            }
-        }
+        for_each_view_cell(g, s.view.geo.rows, [&](unsigned x, unsigned y, u8 t) {
+            if (!(flags[t] & assets::kTileFlagForeground)) return;
+            ForegroundTile f;
+            f.column = static_cast<u8>(x);
+            f.row = static_cast<u8>(y);
+            f.tile = t;
+            push_or_trap(composing(g).game.foreground, f, "DrawForegroundOverSprites: more foreground tiles than Scene capacity");
+        });
         return;
     }
     // Around each sprite the last pass drew: the columns from two left of its anchor tile to one

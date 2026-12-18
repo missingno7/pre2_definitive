@@ -58,13 +58,13 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
     const std::optional<unsigned> found = find_free_popup(s);
     if (!found) {
         // quirk: pool full: no popup, and LastDebrisSlot keeps the previous one (entities.md 10),
-        // which kill_creature then shortens. The widescreen simulation reports the failure there
-        // too (LastDebrisSlot FFh), so it shortens no stale popup.
-        if (s.view.variant) s.scratch.last_popup_slot = Scratch::kLastPopupUnset;
+        // which kill_creature then shortens. With growing pools the failure is reported there
+        // too (LastDebrisSlot FFh), so no stale popup is shortened.
+        if (s.view.pools_grow()) s.scratch.last_popup_slot = Scratch::kLastPopupUnset;
         return std::nullopt;
     }
     const unsigned n = *found;
-    if (s.view.variant) pool_note_use(s, PoolKind::Popup, n);
+    pool_note_use(s, PoolKind::Popup, n);
 
     PopupSlot& popup = popup_at(s, n);
     const SlotHeader& source = s.slots.header(source_slot);
@@ -76,7 +76,7 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
     s.scratch.last_popup_slot = static_cast<u8>(n);   // LastDebrisSlot (see effects.hpp)
 
     // A popup over a pickup on screen (a draw-list record) collects that pickup.
-    if (s.view.variant) {
+    if (s.view.pools_grow()) {
         // c/effects.c SpawnDebrisElement (variant): only a draw-list record retires its pickup; the
         // slot roles are no longer ordered by slot number.
         if (is_draw_list_slot(source_slot)) retire_pickup(s, pool_record(s, source_slot)->link);
@@ -113,7 +113,7 @@ unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u1
         }
         PoolSlot& p = particle_at(s, n);
         if (!p.is_free()) continue;
-        if (s.view.variant) pool_note_use(s, PoolKind::Particle, n);
+        pool_note_use(s, PoolKind::Particle, n);
         p.frame = burst.frame;
         bump_slot_generation(g, particle_slot_number(n));
         p.blink = 0;
@@ -316,7 +316,7 @@ void tick_score_popups(Sim& g) {
 // camera window fills the next draw-list record, at most 20.
 void build_effect_draw_list(Sim& g) {
     GameState& s = g.st;
-    if (s.view.variant) {
+    if (s.view.pools_grow()) {
         // c/effects.c BuildEffectDrawList (variant): columns -2..cols + 2 around the camera (the
         // original drops a pickup as its anchor tile leaves the left edge while part of the
         // sprite is still on screen; the variant gives the left the right's two-tile slack), rows

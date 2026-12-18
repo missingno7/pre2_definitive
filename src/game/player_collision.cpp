@@ -9,6 +9,7 @@
 
 #include "core/trap.hpp"
 #include "game/player.hpp"
+#include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
 #include "game/present.hpp"
 #include "game/tables/sprites.hpp"
@@ -37,20 +38,11 @@ constexpr u16 kFrameHardLanding = 0x0C;
 constexpr u8 kLandingDustFall = 4;      // longer falls raise dust on landing
 constexpr u8 kLastLevel = 0x0E;         // falling out of view here is the ending, not a death
 
-u8 map_at(const Sim& g, u16 cell) { return g.st.level.map[cell]; }
 u8 side_class_of(const Sim& g, u8 tile) { return g.st.level.tables.side_tile_class_table[tile]; }
-bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, map_at(g, cell)) & kSideClassSolidBit) != 0; }
+bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, g.st.level.tile_at(cell)) & kSideClassSolidBit) != 0; }
 
 // Neighbouring cells; wrapping at 16 bits.
 u16 cell_beside(u16 cell, int columns) { return static_cast<u16>(cell + columns); }
-
-// TileFlagsTable[id] for an id of the bridge walk-back, which counts down in 16 bits. quirk: below
-// tile 0 the id wraps to 0xFFFF.. and reads the end of GroundTypeTable, the bytes before the table.
-u8 tile_flags_wide(const Sim& g, u16 id) {
-    if (id < 0x100) return g.st.level.tables.tile_flags_table[id];
-    if (id >= 0xFF00) return g.st.level.tables.ground_type_table[id & 0xFF];
-    unreachable_quirk("TileFlagsTable read far outside the table");
-}
 
 void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height);
 
@@ -76,7 +68,7 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
     u16& dipped_cell = g.st.session.bridge_dip_cell;
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
-        u16 tile = map_at(g, cell);
+        u16 tile = g.st.level.tile_at(cell);
         for (;;) {
             --tile;
             if ((tile_flags_wide(g, tile) & assets::kTileFlagDip) == 0) {
@@ -87,7 +79,7 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
             refresh_changed_tile(g, cell, tile);
         }
     }
-    const u16 tile = map_at(g, ground_cell);
+    const u16 tile = g.st.level.tile_at(ground_cell);
     if ((g.st.level.tables.tile_flags_table[tile] & assets::kTileFlagDip) != 0) {
         dipped_cell = ground_cell;
         const u16 dipped_tile = tile + 1;
@@ -114,7 +106,7 @@ void spawn_fly_at_player(Sim& g) {
 // Original: SideTileWallImpactHandler. Side class 0 (open): a tile with the wall-impact flag
 // releases a fly.
 void side_tile_wall_impact_handler(Sim& g, u16 cell) {
-    if ((g.st.level.tables.tile_flags_table[map_at(g, cell)] & assets::kTileFlagWallImpact) != 0) {
+    if ((g.st.level.tables.tile_flags_table[g.st.level.tile_at(cell)] & assets::kTileFlagWallImpact) != 0) {
         spawn_fly_at_player(g);
     }
 }
@@ -125,10 +117,10 @@ i16 surface_offset(const Sim& g, i16 property) { return surface_depth(property, 
 
 // The surface property of the tile in `cell`, as a signed byte.
 i16 signed_surface_property(const Sim& g, u16 cell) {
-    return static_cast<i8>(g.st.live.tile_solid_props[map_at(g, cell)]);
+    return static_cast<i8>(g.st.live.tile_solid_props[g.st.level.tile_at(cell)]);
 }
 // The same, as an unsigned byte: some readers zero-extend it.
-i16 unsigned_surface_property(const Sim& g, u16 cell) { return g.st.live.tile_solid_props[map_at(g, cell)]; }
+i16 unsigned_surface_property(const Sim& g, u16 cell) { return g.st.live.tile_solid_props[g.st.level.tile_at(cell)]; }
 
 // Original: LandPlayerOnGround. Lands on the ground cell (unless rising through it): the feet go
 // to the tile's surface, sinking at most one fall step into it. A long fall raises dust; a long,
@@ -255,7 +247,7 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
 // wall, or deadly. The caller's scan height is kept. quirk: classes 3..12 would alias the ground
 // and ceiling tables (physics-and-collision.md 8); shipped maps use 0..2.
 void dispatch_side_tile_handler(Sim& g, u16 cell) {
-    const u8 side_class = side_class_of(g, map_at(g, cell));
+    const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
     if (side_class >= tables::kSideTileHandlers.size()) unreachable_quirk("side tile class past the aliased handler tables");
     u8 discarded_scan_height = 0;
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
@@ -263,7 +255,7 @@ void dispatch_side_tile_handler(Sim& g, u16 cell) {
 
 // Original: DispatchSideTileClass24. Above the foot row only classes 2 (deadly) and 4 count.
 void dispatch_side_tile_class24(Sim& g, u16 cell) {
-    const u8 side_class = side_class_of(g, map_at(g, cell));
+    const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
     if (side_class != 4 && side_class != 2) return;
     u8 discarded_scan_height = 0;
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
@@ -283,7 +275,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     }
     const u16 ground_cell = cell_below(foot_cell);
     // rows below the map read as tile 0 (the row is the cell's high byte, compared unsigned)
-    const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? map_at(g, ground_cell) : 0;
+    const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? g.st.level.tile_at(ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
     if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
     // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read L5Projectile state
@@ -294,7 +286,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     if (foot_cell < kMapRow) return;   // no row above
     const u16 head_cell = cell_above(foot_cell);
     if (p.vel_y > 0) return;
-    const u8 head_tile = map_at(g, head_cell);
+    const u8 head_tile = g.st.level.tile_at(head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
     // quirk: indices >= 3 would read L5Projectile state (physics-and-collision.md 9; not in data)
@@ -307,10 +299,10 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     // 6, 8).
     const i16 against_motion = p.vel_x > 0 ? -1 : 1;
     const i16 with_motion = -against_motion;
-    if (side_class_of(g, map_at(g, cell_beside(foot_cell, against_motion))) == 0) {
+    if (side_class_of(g, g.st.level.tile_at(cell_beside(foot_cell, against_motion))) == 0) {
         p.x += 2 * against_motion;
         scan_height = against_motion < 0 ? 0xFF : 0x00;
-    } else if (side_class_of(g, map_at(g, cell_beside(foot_cell, with_motion))) == 0) {
+    } else if (side_class_of(g, g.st.level.tile_at(cell_beside(foot_cell, with_motion))) == 0) {
         p.x += 2 * with_motion;
         scan_height = with_motion < 0 ? 0xFF : 0x00;
     } else {
@@ -319,35 +311,6 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
 }
 
 }  // namespace
-
-// The frame-height table read as the original reads it (FrameHeights[frame number]).
-u8 frame_height_as_read(const Sim& g, u16 frame) {
-    const u16 index = frame_number(frame);
-    if (index < tables::kFrameMetrics.size()) return tables::kFrameMetrics[index].height;
-    // quirk: past the table the read lands in later data of the original. The unset animation
-    // cursor's frame 0x1651 (STATE_MAP.md open question 1) reads byte +2 of cell-change record 51
-    // of the level template. Any frame whose height byte falls in the template's cell-change
-    // records is read there; others are not reachable. The addresses below place the table and
-    // the template in the original's data to find which byte that is.
-    constexpr u32 kFrameHeightsAddress = 0x7191;
-    constexpr u32 kTemplateAddress = 0x9203;
-    constexpr u32 kCellChangesInBlock = 0x8C8D - 0x815E;   // offset of the records in a level block
-    constexpr u32 kTemplateCellChanges = kTemplateAddress + kCellChangesInBlock;
-    constexpr u32 kCellChangeBytes = 5;
-    const u32 address = kFrameHeightsAddress + 2u * index;
-    if (address >= kTemplateCellChanges && address < kTemplateCellChanges + kCellChangeBytes * assets::kCellChangeCount) {
-        const u32 offset = address - kTemplateCellChanges;
-        const assets::CellChange& c = g.st.level.block_template.cell_changes[offset / kCellChangeBytes];
-        switch (offset % kCellChangeBytes) {
-        case 0: return c.camouflage_tile;
-        case 1: return c.saved_tile;
-        case 2: return c.timer_flags;
-        case 3: return lo8(c.cell);
-        default: return hi8(c.cell);
-        }
-    }
-    unreachable_quirk("FrameHeights read past the table outside the template cell-change records");
-}
 
 // Original: UpdatePlayerCollision. The out-of-view death, the ground and head contact, the
 // airborne tail and the side scan (walls at the foot row, deadly tiles above it up to the body's

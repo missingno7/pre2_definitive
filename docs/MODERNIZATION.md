@@ -146,6 +146,29 @@ Against the start of the batch (10e5995): src hex literals 2,687 -> 2,654 (game 
 79 -> 70), narrowing casts 748 -> 739, width helpers 51 -> 49. The lines grew by 75: the named
 accessors, predicates and comments outweigh the copies removed.
 
+### After batches 4 and 5 (original layout, hardware state, simulation profile)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 0 | 0 | 1 |
+| assets | 2627 | 0 | 6 | 28 | 136 | 0 | 1 | 0 |
+| game | 13267 | 7 | 20 | 361 | 346 | 2 | 9 | 77 |
+| audio | 2667 | 0 | 3 | 121 | 563 | 2 | 2 | 0 |
+| runtime | 4545 | 0 | 1 | 123 | 68 | 0 | 3 | 9 |
+| render | 2616 | 0 | 0 | 55 | 317 | 0 | 4 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 9 | 0 | 2 | 0 |
+| **src** | 34340 | 16 | 48 | 733 | 2631 | 4 | 21 | 87 |
+
+Against the start (efd2321; src 34,326 lines, 739 narrowing casts, 2,654 hex literals, 88 traps):
+narrowing casts 739 -> 733, hex 2,654 -> 2,631 (game 363 -> 346), traps 88 -> 87: the joystick's
+went, the frame metrics' two copies became one, and the planar tile graphics have a new one
+(original_layout.cpp holds 7 that were spread over five files). Instruction-like comments 24 ->
+21: the counter's false matches ("hitbox test", "ceiling push") were reworded where the text
+moved. These batches moved code more than they removed it: the reads past tables are in one
+file, and the joystick (about 90 lines) went.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
@@ -156,9 +179,9 @@ Ordered by what a reader gains, then by risk. Status is kept current.
 | 2 | Positions and speeds stored as `u16`, so every use is cast back to signed (`s16`, `sar16`) | `records.hpp`, `state.hpp`, all users | medium: unsigned compares and logical shifts must stay where the original made them | batch 2: one record type at a time | done (19cc597) |
 | 3 | Pool allocation answers in mixed conventions (bool inverted, sentinel index, output parameter) | `pools.cpp`, `effects_pools.cpp`, `objects_spawn.cpp` | medium: first-free order and exhaustion are behaviour | batch 3 | done (1175a6f) |
 | 4 | Sentinels `0xFFFF`, `0x55AA`, `0xAA` as "nothing" | state defaults, pools | medium: some are read as data by quirks | batch 3, case by case | done (dcd7921) |
-| 5 | Reads past the end of a table into the original's neighbouring data (vertical camera step table, `0x78C6`; the null record word `0x5651`) | `camera.cpp`, `state.hpp` `null_record_x` | high: reachable in play | batch 4: a bounded, named compatibility function each | open |
-| 6 | Scan-code key identities, joystick calibration state, VGA-related fields | `core/keys.hpp`, `input.cpp`, `state.hpp` | low to medium | batch 4 | open |
-| 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | open |
+| 5 | Reads past the end of a table into the original's neighbouring data (vertical camera step table, `0x78C6`; the null record word `0x5651`) | `camera.cpp`, `state.hpp` `null_record_x` | high: reachable in play | batch 4: a bounded, named compatibility function each | done (8739420; `game/original_layout.hpp`) |
+| 6 | Scan-code key identities, joystick calibration state, VGA-related fields | `core/keys.hpp`, `input.cpp`, `state.hpp` | low to medium | batch 4 | done (9937293; what stays: "Historical dependencies kept") |
+| 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | done (b986aa0; `ViewState`, game/view.hpp) |
 | 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | done (6bcd36e) |
 | 9 | The faithful sound core keeps the original's data segment: a 64 KiB arena addressed by `DS_*` offsets, register-named locals | `src/audio/core` | medium: the PCM must stay bit-identical, aliasing may be relied on | batch 1, own agent; PCM compared with the reference and with 0.1.1 | done (9018d01) |
 | 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 3, with the sentinels (left by batch 2) | done (1e5092b) |
@@ -310,6 +333,117 @@ family in full, 11,279 scenarios, 0 not equal, 3 known (the null animation walk:
 cave 1); pictures 34 PASS, frames 34 PASS; MSVC 2022 /W4 /WX
 clean (every target but the SDL app).
 
+### Batch 4: the original's layout and its hardware
+
+One agent, two steps, the gate after each.
+
+**Reads into the original's neighbouring data** (8739420). One file,
+`game/original_layout.hpp/.cpp`, has each read past a table as a bounded, named function whose
+comment says what the original reads there, when it is reachable and why the value is what it is:
+`vertical_scroll_step_as_read` (the 132-byte step table at 78C6h read on into the coarse table, the
+jump arc and the weapon records, and back into its own pointer and the frame hot spots),
+`null_record_x` / `kNullRecordImageX` / `kNullRecordY` (the two code-segment words at the start of
+the data segment), `frame_metrics_as_read` (the frame numbers past the 460-frame tables: 1651h,
+0D2Dh, 1938h, 1FFFh; the draw pass and the hit test share it now, they had two copies),
+`frame_height_as_read` (the cell-change records behind the height table),
+`player_anim_cursor_low_byte`, `attack_tail_y_offset` and `throw_tail_y_offset` (the weapon tails'
+leftover Y), `tile_flags_wide`. Its header comment indexes the dependencies that stay with their
+subsystem (the stray tile graphic, the level segment, the trap-block residue, the screens' font
+and ring reads, the blitter's sprite source, the audio core). The constant blobs stay named tables
+in `game/tables/` with their provenance (`kVScrollStepReadWindow`, `kFramePoseRowFESlot107`).
+
+**Hardware-shaped state** (9937293). Removed where nothing observable depends on it:
+- the joystick: on the reference machine CalibrateJoystick selects none and ReadJoystickTimes
+  returns at once on every poll whatever the calibration state, so `Joystick`,
+  `calibrate_joystick` and `read_joystick_axes` went (the trace never printed them; STATE_MAP and
+  ROUTINE_MAP say why);
+- the planar tile graphics LoadLevel wrote into the level segment: the backdrop overwrites them
+  and the tile index in every shipped level (checked per level: level 7 comes closest, its
+  graphics end 256 bytes before the backdrop does), so nothing reads them; a level that would
+  outlast the backdrop stops the program (`unreachable_quirk`).
+Renamed to what they model: `video_disabled` -> `display_blanked`, `pel_pan` -> `ring_pixel_pan`.
+The rest is kept, each for a reason ("Historical dependencies kept").
+
+Gate after each step: build, ctest 57 of 57, 34 of 34, sample 20: 564 scenarios, 0 not equal,
+anywhere 33 equal and 1 known. The two probes (below) equal.
+
+Learned: a commit split by hunks needs its own build. `git apply --cached` of the hunks without
+a pattern staged the removal of `map_at` without its replacement; the build of the intermediate
+commit caught it.
+
+### Batch 5: one profile for the simulation's modes
+
+ViewState (game/view.hpp) is the one place where the classic simulation, the widescreen
+simulation and the modern camera differ (b986aa0). Gameplay reads the active window `geo` (which
+is the original 320 x 176 window whenever the variant is off: `begin_level_view` and `view_stage`
+set it, only the variant applies a region's geometry) or asks: `pools_grow()`, `has_region()`,
+`summaries_from_map()`, `modern_camera()`, `extra_width_px()`. Outside view.cpp and pools.cpp
+nothing reads `variant` or `modern.active`.
+
+- Width rules read `geo`: `is_in_camera_window` (and `view_candidate`, true in the classic
+  simulation), `cull_far_creature`, the patroller's reach, `spawn_dropper`, `spawn_roller`.
+- Pools: `pool_note_use` marks nothing unless the pools grow; `alloc_rope_dot` is one search with
+  one growth step; `spawn_rope_dots` ends the line at a full pool in both simulations (a full pool
+  stays full through the line, so the original's loop finds nothing either); the pickup contact
+  walk is one loop over both pools (classic: slots 23..74, as before); the stale popup slot and the
+  effect draw list ask `pools_grow()`.
+- The region rules ask `has_region()`: the camera limits, the cave trigger, the player's right
+  edge. The summaries' rules ask `summaries_from_map()`; their four "each view cell" loops are one
+  helper, `for_each_view_cell` (present_tiles.cpp).
+- The idle look-around asks the camera (`look_with_modern_camera`, camera.cpp).
+- Not changed: the margin capture is presentation and switches on `GameConfig::margin_sources`
+  alone.
+
+Leftovers (9ac1720): `map_at` (twice) is `LevelState::tile_at`; the tile-flag constants are one
+set (assets/level_records.hpp); `shake_offset_bytes` (written, never read) is gone and
+`hud_dirty_count` is a local of `update_hud`, neither printed by the trace; the intro creature's
+`facing` (0 or FFFFh into a u16) is `bool faces_left`.
+
+Every restructured modern-mode rule already had a direct test: `wide_pools` drives the point pool
+to exhaustion and runs SpawnDebrisLine on it, `modern_camera` runs the look-around, `wide_sim_*`
+and `wide_progression_*` play every level in the variant. Their output (not only their exit code)
+was compared before and after, with two probes: `mod_probe` (presenter and modes) and a
+simulation probe (16 levels x Beginner and Expert x two input patterns x classic, modern camera,
+352, 480 with the modern camera and 640, plus attract: per-tick hashes of the player, camera, RNG,
+score, view, every render slot in render order and the map, every published Scene and the audio
+commands; 8,000 ticks each). All equal.
+
+Gate after each step (sample 20: 564 scenarios, 0 not equal, anywhere 33 equal and 1 known;
+probes and test output equal). At the end (b986aa0): every family in full, 11,279 scenarios, 0
+not equal, 3 known (the null animation walk: anywhere 2, cave 1); ctest 57 of 57 and
+render_fades; 34 of 34 reference scenarios; pictures 34 PASS, frames 34 PASS; MSVC
+2022 (19.44) /W4 /WX clean (every target but the SDL app).
+
+## Historical dependencies kept
+
+What of the original machine is still modelled after batches 4 and 5, where, and why it stays.
+
+- **Key identities are PC set-1 scan codes** (`core/keys.hpp`, `game/input.cpp`). The key table,
+  the input mapping, the cheat and code-entry keys and the demo's "any key" are defined on them;
+  the platform layer maps a physical key to its identity. Not hardware emulation: no break codes,
+  E0 prefixes or typematic timing.
+- **The VGA DAC as last programmed** (`VideoState::dac`, the BIOS palettes of `bios_mode_set`).
+  The fades read the DAC back and the mode set leaves the BIOS's colours, so the pictures show them.
+- **The display's blanking and pixel pan** (`FrontendState::display_blanked`, `ring_pixel_pan`):
+  the picture is black while the original has the video output off, and the map screens' ring is
+  shifted by the pan register's last value (its first frame keeps the old one).
+- **The CRTC start in the map screens' ring** (`screen_start_offset`, `prev_screen_start_offset`)
+  and the screens' retrace counters (`writes_since_retrace`, `hold`, the fade groups): they place
+  and pace what the screens show.
+- **Page offsets for HUD placement** (`present_hud.cpp`, `tables::kBonusLetterPositions`): 40 bytes
+  a line, a glyph advance of 2 bytes, and a run that reaches the right edge wraps into the next
+  pixel line. The offsets are the original's placement rule (the BONUS letter table is one).
+- **The ring's byte arithmetic** (`PresentState::backdrop_cursor`, the column walk's quirk in
+  `present_tiles.cpp`): the backdrop origin of a restored cell comes from it, so the picture
+  shows it.
+- **The level segment** (`level_load.cpp`, `LevelState::map`): the map, the backdrop decoded over
+  the rest and the state block's tail where it survives, because a read below the map's last row
+  sees them (and the row above the map is the segment's end: DEVIATIONS "Cells above the map").
+  The planar tile graphics are no longer written (batch 4).
+- **Reads past tables** (`game/original_layout.hpp`): each named, bounded and documented there.
+- **The sound core's data segment** (`src/audio/core`): the PCM must stay bit-identical and its
+  quirks depend on the layout (`audio/core/quirks.hpp`). Not touched by these batches.
+
 ## Findings for later batches
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
@@ -325,7 +459,8 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Written, never read** (remove once the trace writer stops printing them):
   `vertical_input_held`, `unused_countdown`, `state_frame_counter`. Recomputed before every use, so
   a local: `horizontal_input_held`.
-- **Reads into neighbouring original data, now each in one named function** (batch 4):
+- **Reads into neighbouring original data, now each in one named function** (done in batch 4,
+  game/original_layout.hpp):
   `null_record_x`, `frame_height_as_read` (past the frame-height table), `player_anim_cursor_low_byte`
   (the script heap's address), `leftover_y_offset` and the throw's tail, `tile_flags_wide` (below
   tile 0). The sound core's: the loop-end store at the instrument index, the volume-table read past
@@ -333,7 +468,6 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   (`audio/core/quirks.hpp`, tested by `audio_faithful_quirks`).
 - **Quirk missing from the specification:** the foot row reaches the map through a byte swap, so
   with Y in 0..15 the foot cell is column - 1 of row 0 (player_collision.cpp; recon c/player.c:313).
-- **Duplicated:** the tile flag constants in assets/level.hpp and assets/level_records.hpp.
 - **Build:** `PRE2_RECON_DIR` defaults to `../pre2_recon` relative to the source folder, so a
   worktree silently skips `audio_parity` unless it is given.
 - `fine_scroll` is read signed by the rope dots and unsigned elsewhere (differs only at >= 128,
@@ -348,14 +482,9 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   `landing_flag`, `landing_depth`, `script_frame_flags`, `last_spawned_child` are written where the
   original writes them and read by nothing but the trace writer (game/state.hpp `Scratch`);
   `FollowerOverlapMode` is printed as 0 (tools/headless/ds_image.cpp). They go when the trace stops
-  printing them. `shake_offset_bytes` is written and never read; `hud_dirty_count` could be a local
-  of `update_hud`.
-- **Duplicated:** the widescreen "each view cell" loop three times in present_tiles.cpp. `map_at` is
-  defined twice (player_collision.cpp:40, objects_children.cpp:20).
+  printing them. (`shake_offset_bytes` and `hud_dirty_count`: done in batch 5.)
 - **Pickup 2Ch** is the axe and also `kLastBonusLetterRange` (pickups.hpp): the weapon test comes
   first, so the bonus-letter range really ends at 2Bh.
-- **u16 holding -1:** `screens.intro[0].facing = 0xFFFF` (runtime/screens_frontend.cpp:126; the
-  field is u16, left by batch 2).
 - **Names the sprites settled** (docs/GLOSSARY.md): the exit item is a lighter (code: `key`); the
   end-of-level props are a pot (62h, code `kPropLid`) on a stove (64h, code `kPropPot`) with its
   flame; the gorilla's parts are its body, head, guarding arm and striking arm (code `kMiddlePart`,
@@ -383,9 +512,7 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   also means "dies keeping its terrain response" for kinds that cannot climb. Scratch that is a
   local: `script_frame_flags`, `last_spawned_child`. Duplicates: `child_render_slot`/`owner_of`
   copied in effects_internal.hpp; the hit-burst frame word 2046h twice; the slope-height rule in
-  player_collision.cpp and `child_slope_offset`. Modern-mode branches (inventory item 7):
-  `is_in_camera_window`, `cull_far_creature`, the patroller's reach, `spawn_dropper`,
-  `spawn_roller`, `spawn_debris_line`, the pool growth of the three allocators.
+  player_collision.cpp and `child_slope_offset`. (The modern-mode branches: done in batch 5.)
 - **Flies, not fireflies** (59abec0): blues calls them flies (`fly_t`); the owner agreed. Blues
   removes the flies when the water tap is taken; the original only makes them flee for a while.
 - **Copies left:** the PNG writer and crc32 in src/shell/png.cpp, tools/headless/png.hpp, three

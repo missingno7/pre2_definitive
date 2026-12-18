@@ -193,7 +193,7 @@ void update_player_after_pause(Sim& g) {
     const i16 new_x = p.x + pixel_step(p.vel_x);
     const i16 classic_right = wrap16((s.live.header.camera_right_limit_col + 20) * 16);
     const i16 logical_right = static_cast<i16>(s.view.logical_right_px);
-    const i16 right_edge = s.view.variant && logical_right > classic_right ? logical_right : classic_right;
+    const i16 right_edge = s.view.has_region() && logical_right > classic_right ? logical_right : classic_right;
     if (new_x < right_edge && new_x >= kMinPlayerX && new_x < kMaxPlayerX) p.x = new_x;
     // Y always moves.
     p.y += pixel_step(p.vel_y);

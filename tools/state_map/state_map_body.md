@@ -38,8 +38,8 @@ Conventions:
 | TimerTickCount | 1D67 | S | `s.clocks.timer_tick_count` | `u16` | |
 | SlowTickDivider | 1D6B | S | `s.clocks.slow_tick_divider` | `u8` | |
 | CameraFixedStep | 6771 | T | not state | | a parameter of UpdateCameraScroll (UpdateCameraFixedStep sets 1, UpdateCameraFollow 0) |
-| HudDirtyCount | 45AE | X | owned by PresentState | | HUD strip copy request |
-| ShakeOffsetBytes | 3A25 | X | owned by PresentState | | derived from ShakeRows at present time |
+| HudDirtyCount | 45AE | X | not state | | a local of update_hud (game/present_hud.cpp): UpdateHud clears it first and alone reads it |
+| ShakeOffsetBytes | 3A25 | X | not state | | 40 * low byte of ShakeRows, for the original's page copy; the Scene carries ShakeRows (`shake_rows`) |
 | FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState | | picture-screen fade loop |
 | WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState | | staggered-block wipe / column reveal cursors |
 | SoundState | 1D6E | S | `s.audio.sound_state` | `u8` | bit 0 output on (F3), bit 1 module started; image 0 |
@@ -55,7 +55,7 @@ tables"): not state.
 | Original | C++ expression | Type | Notes |
 |---|---|---|---|
 | level map (LevelSegment, row-major 256 columns) | `s.level.map[row << 8 \| col]` | `u8[65536]` | the whole 64K segment: unguarded reads past MapRows read the backdrop LoadLevel decodes there (open question 3) |
-| the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (player) |
+| the word at ds:0000 (code-segment tail 5651h; read through null pointers) | `s.session.null_record_x` | `u16` | null PlayerAnimPtr script word and the X of the CeilingPushPtr record; ds:0002 = 5756h is the constant `kNullRecordY` (game/original_layout.hpp) |
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
 | flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |

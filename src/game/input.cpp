@@ -1,27 +1,24 @@
-// Input: the keyboard's effects, the timer tick counters, the joystick calibration and the
-// polling of the six game inputs with the input log of the demo (recon c/system.c KeyboardIsr,
-// CalibrateJoystick, ReadJoystickTimes, PollInputState; c/interrupts.c, the timer interrupt;
-// input.md, timing.md 2).
+// Input: the keyboard's effects, the timer tick counters and the polling of the six game inputs
+// with the input log of the demo (recon c/system.c KeyboardIsr, PollInputState; c/interrupts.c,
+// the timer interrupt; input.md, timing.md 2).
+//
+// The reference machine has no joystick (input.md 4): its game port reads all ones, so
+// CalibrateJoystick's three tries find the axis lines of both joysticks busy and select none,
+// and ReadJoystickTimes, which PollInputState calls first, returns at once on every poll: the
+// port selection it reads (JoystickShift 0 or 2, the two candidates, before the calibration; FFh,
+// none, after it) leaves a line that reads 1, a busy axis. The calibration state (JoystickShift,
+// the limits, the tries) is read only by those two routines, so neither the state nor the
+// routines are kept: the inputs come from the keyboard alone, as on that machine.
 #include "game/input.hpp"
 
 #include <initializer_list>
-#include <utility>
 
 #include "core/keys.hpp"
-#include "core/trap.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
 
 namespace {
-
-// The game port with no joystick (the reference machine): every line reads 1 (input.md 4). Lines
-// 0..1 are joystick A's axes, lines 2..3 joystick B's.
-constexpr u8 kAbsentGamePort = 0xFF;
-constexpr u8 kJoystickAAxes = 0x03;
-constexpr u8 kJoystickBAxes = 0x0C;
-constexpr u8 kNoJoystick = 0xFF;            // JoystickShift: no joystick selected
-constexpr u16 kJoystickTimeout = 800;       // the axis timing limit while calibrating
 
 // The game inputs in an input log entry (InputLogEntry::value).
 constexpr u8 kLogLeft = 0x01;
@@ -39,26 +36,6 @@ constexpr std::initializer_list<Key> kRightKeys = {Key::Right, Key::Sc79, Key::P
 constexpr std::initializer_list<Key> kLeftKeys = {Key::Left, Key::Sc7A, Key::Backslash, Key::L};
 constexpr std::initializer_list<Key> kFireKeys = {Key::Enter, Key::Space, Key::Sc74, Key::F11};
 constexpr std::initializer_list<Key> kLookKeys = {Key::Pad5};   // look around (input.md 5)
-
-// The port lines of the joystick that `shift` selects: the port byte shifted right by `shift`,
-// the count taken modulo 32 as the original's byte shift does (8 or more leaves 0).
-constexpr u8 selected_port_lines(u8 port, u8 shift) {
-    const unsigned count = shift & 31u;
-    return count >= 8 ? u8{0} : static_cast<u8>(port >> count);
-}
-
-// Original: ReadJoystickTimes. Returns false when no joystick is selected, reading is inhibited,
-// or the selected axes do not read low before the timing starts. The reference machine has no
-// joystick, so a timing read of a selected port is never reached.
-bool read_joystick_axes(Sim& g, u16& x, u16& y) {
-    const Joystick& j = g.st.input.joystick;
-    if (j.joystick_shift & 0x80) return false;
-    if (j.joystick_inhibit != 0) return false;
-    if (selected_port_lines(kAbsentGamePort, j.joystick_shift) & kJoystickAAxes) return false;
-    (void)x;
-    (void)y;
-    unreachable_quirk("ReadJoystickTimes: a joystick port with quiet axis lines (no game-port model)");
-}
 
 // FFh if any of the keys is held, else 0 (the key table's bytes ORed).
 u8 any_key_held(const Sim& g, std::initializer_list<Key> keys) {
@@ -180,72 +157,21 @@ void timer_tick(Sim& g) {
     c.slow_tick_count_high = static_cast<u16>(slow >> 16);
 }
 
-// Original: CalibrateJoystick, on the reference machine (no joystick: the port reads all ones).
-// Each of the three tries finds the axis lines of both joysticks busy, selects none and fails the
-// read; the two candidates are swapped after the first two failures; the third leaves no
-// joystick selected.
-void calibrate_joystick(Sim& g) {
-    Joystick& j = g.st.input.joystick;
-    j.joy_calibrate_tries = 3;
-    for (;;) {
-        j.joystick_inhibit = 0;
-        j.joystick_timeout = kJoystickTimeout;
-        // the original samples the untriggered port many times; every sample is the same
-        const u8 port = kAbsentGamePort;
-        const bool a_quiet = (port & kJoystickAAxes) == 0;
-        const bool b_quiet = (port & kJoystickBAxes) == 0;
-        u8 shift = kNoJoystick;
-        if (b_quiet) shift = j.joy_shift_b;
-        if (a_quiet) shift = j.joy_shift_a;
-        j.joystick_shift = shift;
-
-        u16 x = 0, y = 0;
-        if (read_joystick_axes(g, x, y) && x < kJoystickTimeout && y < kJoystickTimeout && x != 0 && y != 0) {
-            // the centre +-25% (right +50%) marks a direction
-            j.joy_left_limit = static_cast<u16>(x - x / 4);
-            j.joy_right_limit = static_cast<u16>(x + x / 2);
-            j.joy_up_limit = static_cast<u16>(y - y / 4);
-            j.joy_down_limit = static_cast<u16>(y + y / 4);
-            const u16 longest = j.joy_right_limit < j.joy_down_limit ? j.joy_down_limit : j.joy_right_limit;
-            j.joystick_timeout = static_cast<u16>(longest * 2);
-            return;
-        }
-        if (--j.joy_calibrate_tries == 0) {
-            j.joystick_shift = kNoJoystick;
-            return;
-        }
-        std::swap(j.joy_shift_a, j.joy_shift_b);
-    }
-}
-
 // Original: PollInputState. In demo playback (DemoPlayback 1) the inputs come from the log; live
-// (0) they come from the joystick and the keyboard and are recorded. Any other value does both.
+// (0) they come from the keyboard (no joystick: see the top of the file) and are recorded. Any
+// other value does both.
 void poll_input_state(Sim& g) {
     InputState& in = g.st.input;
     const InputLog& log = g.st.input_log;
     if (log.demo_playback != 0) play_back_inputs(g);
     if (log.demo_playback == 1) return;
 
-    in.input_up = 0;
-    in.input_down = 0;
-    in.input_right = 0;
-    in.input_left = 0;
-    in.input_fire = 0;
-    in.input_look = 0;
-    u16 x = 0, y = 0;
-    if (read_joystick_axes(g, x, y)) {
-        const Joystick& j = in.joystick;
-        if (x <= j.joy_left_limit) in.input_left = 0xFF;
-        else if (x >= j.joy_right_limit) in.input_right = 0xFF;
-        if (y <= j.joy_up_limit) in.input_up = 0xFF;
-        else if (y >= j.joy_down_limit) in.input_down = 0xFF;
-    }
-    in.input_up |= any_key_held(g, kUpKeys);
-    in.input_down |= any_key_held(g, kDownKeys);
-    in.input_right |= any_key_held(g, kRightKeys);
-    in.input_left |= any_key_held(g, kLeftKeys);
-    in.input_fire |= any_key_held(g, kFireKeys);
-    in.input_look |= any_key_held(g, kLookKeys);
+    in.input_up = any_key_held(g, kUpKeys);
+    in.input_down = any_key_held(g, kDownKeys);
+    in.input_right = any_key_held(g, kRightKeys);
+    in.input_left = any_key_held(g, kLeftKeys);
+    in.input_fire = any_key_held(g, kFireKeys);
+    in.input_look = any_key_held(g, kLookKeys);
 
     record_inputs(g);
 }
