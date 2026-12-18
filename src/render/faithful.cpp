@@ -1,13 +1,14 @@
 // Port of pre2_recon native/enh_render.c (commit 314aa21537ec5cef08722405405d7ef663025fdd): the
 // semantic gameplay renderer that equals the faithful picture at 320x200 (22,842 gameplay
 // frames, 0 differing pixels in the reconstruction's tests). Same algorithm, constants and
-// quirks: the sprite pass is the original's byte-mask blitter (blink clear, flash, shifted carry
-// fringe, clipped-flash clear + four white passes, mirrored traversal, 16-bit source wrap),
-// foreground tiles ignore ShakeRows, dots OR colours. Differences: input is the native Scene;
-// the destructive transition pages (iris, staggered blocks, column reveal) are regenerated from
-// the Scene's transition data instead of the capture's retained interval sets (the iris span
-// walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); a presentation camera
-// with a fraction, placed by one rounding (faithful.hpp present_round, raster_camera).
+// quirks: the sprite pass is the original's byte-mask blitter (render/blit.hpp: blink clear,
+// flash, shifted carry fringe, clipped-flash clear + four white passes, mirrored traversal,
+// 16-bit source wrap), foreground tiles ignore ShakeRows, dots OR colours. Differences: input is
+// the native Scene; the destructive transition pages (iris, staggered blocks, column reveal) are
+// regenerated from the Scene's transition data instead of the capture's retained interval sets
+// (the iris span walk is native/enh_capture.c + c/render.c RunIrisClose/BlackoutSpan); a
+// presentation camera with a fraction, placed by one rounding (faithful.hpp present_round,
+// raster_camera).
 #include "render/faithful.hpp"
 
 #include <algorithm>
@@ -41,27 +42,28 @@ constexpr u8 kIrisCosine[65] = {
 
 // Levels whose 320x200 backdrop joins seamlessly at its left/right edges (enh_capture_level's
 // audited table): they repeat with period 320 beyond the original aperture.
-constexpr bool kSeamlessBackdrop[16] = {true, true, true, false, false, false, false, true,
+constexpr bool kSeamlessBackdrop[assets::kLevelCount] = {true, true, true, false, false, false, false, true,
                                         true, true, false, false, false, false, true, false};
 
 // ---- backdrop, tiles, foreground --------------------------------------------------------------
 
 u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, BackdropPolicy mode) {
+    constexpr int kWidth = kScreenWidth, kHeight = kScreenHeight;   // the BACKn picture
     const assets::IndexedImage& b = level.backdrop;
-    if (y < 0 || y >= 200 || b.width != 320 || b.height < 200) return 0;
-    int sx = x - (w - 320) / 2;
+    if (y < 0 || y >= kHeight || b.width != kWidth || b.height < kHeight) return 0;
+    int sx = x - (w - kWidth) / 2;
     const int id = level.info.id;
-    if (id >= 0 && id < 16 && kSeamlessBackdrop[id]) {
-        sx %= 320;
-        if (sx < 0) sx += 320;
+    if (id >= 0 && id < assets::kLevelCount && kSeamlessBackdrop[id]) {
+        sx %= kWidth;
+        if (sx < 0) sx += kWidth;
     } else if (mode == BackdropPolicy::Stretch) {
-        sx = static_cast<int>(static_cast<i64>(x) * 320 / w);
+        sx = static_cast<int>(static_cast<i64>(x) * kWidth / w);
     } else if (mode == BackdropPolicy::Mirror) {
-        sx %= 640;
-        if (sx < 0) sx += 640;
-        if (sx >= 320) sx = 639 - sx;
+        sx %= 2 * kWidth;
+        if (sx < 0) sx += 2 * kWidth;
+        if (sx >= kWidth) sx = 2 * kWidth - 1 - sx;
     }
-    if (sx < 0 || sx >= 320) return 0;
+    if (sx < 0 || sx >= kWidth) return 0;
     return b.at(sx, y);
 }
 
