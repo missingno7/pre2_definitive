@@ -168,7 +168,7 @@ st('CheckpointY', S + 'level.checkpoint_y', 'i16', '')
 ns('CeilingPushPtr', 'never written (0); the head-bump push branch reads a record at ds:0000 '
    '(constant bytes of the image, no-op with shipped data): the translator uses those constants')
 st('AnimVisibleFlag', S + 'camera.anim_visible_flag', 'u8', '')
-st('PopupRingHead', S + 'life.popup_ring_head', 'u8', 'trail index 0..4; see Pointer-valued fields')
+st('PopupRingHead', S + 'life.dust_trail_head', 'u8', 'trail index 0..4; see Pointer-valued fields')
 ns('WanderStepX', 'scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6)')
 ns('WanderStepY', 'as WanderStepX')
 st('AnimRemapPtr', S + 'session.anim_remap_ptr', 'AnimPhaseRef', 'see Pointer-valued fields')

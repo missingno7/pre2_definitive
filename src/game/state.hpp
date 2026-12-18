@@ -341,7 +341,7 @@ struct PerLifeBlock {
 
 struct LifeState {
     u8 energy = 0;                    // Energy (3 after ResetLevelState)
-    u8 popup_ring_head = 0;           // PopupRingHead: trail slot 0..4 (render slot 6 = trail 0)
+    u8 dust_trail_head = 0;           // PopupRingHead: the dust trail's next record 0..4 (render slot 6 = 0)
     WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
     u16 script_frame_counter = 0;     // ScriptFrameCounter
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
@@ -478,7 +478,12 @@ struct GameState {
     GameProgress game{};
     // L
     LevelState level{};
-    // F (template copy restored by ResetLevelState)
+    // F: the level block in play. ResetLevelState restores it from LevelState::block_template at
+    // every level start and respawn, and the frame's rules change it in place: a spawner's timer,
+    // its retirement, its parameters and its flags (busy, climbing, and the placement flags it
+    // is given, which replace the loaded ones), the triggers, the cell changes, the gorilla's
+    // record. It stays one assets::LevelBlock, the loaded type: the loaded bytes are only its
+    // first state, and the trace prints its records as the original lays them out.
     assets::LevelBlock live{};
     PerLifeBlock per_life{};
     LifeState life{};
@@ -551,7 +556,7 @@ inline void reset_flies(GameState& s) {
 // LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
 inline void reset_level_scalars(GameState& s) {
     s.slots.player.sub_anim_key = 0;
-    s.life.popup_ring_head = 0;
+    s.life.dust_trail_head = 0;
     s.life.energy = 3;
     s.level9.level9_script_ptr = kLevel9NotStarted;
     s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];

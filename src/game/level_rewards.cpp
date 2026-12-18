@@ -28,7 +28,7 @@ inline constexpr u16 kTransformFrames = 660;       // creatures stay transformed
 // one pixel and steps its frame; past frame 39h it is gone.
 void update_popup_ring(Sim& g) {
     GameState& s = g.st;
-    unsigned k = s.life.popup_ring_head;
+    unsigned k = s.life.dust_trail_head;
     for (unsigned n = 0; n < kTrailSlots; ++n) {
         TrailSlot& t = s.slots.trail[k];
         // quirk: the original masks the frame before its free test, so the test never holds and

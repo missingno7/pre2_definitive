@@ -382,7 +382,7 @@ void emit_player_trail(Sim& g) { emit_player_trail_at(g, g.st.slots.player.x, g.
 // Original: EmitPlayerTrailAt. A dust record at the ring head; the head steps back one record,
 // from the first to the last.
 void emit_player_trail_at(Sim& g, i16 x, i16 y) {
-    u8& head = g.st.life.popup_ring_head;
+    u8& head = g.st.life.dust_trail_head;
     if (head >= kTrailSlots) unreachable_quirk("PopupRingHead outside the trail ring");
     TrailSlot& t = g.st.slots.trail[head];
     t.x = x;

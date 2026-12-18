@@ -55,7 +55,7 @@ void reset_level_state(Sim& g) {
     restore_level_block(s);     // the level's state block from its template
     s.slots.player.sub_anim_key = 0;
     s.present.request_full_redraw();
-    s.life.popup_ring_head = 0;           // the trail starts at its first slot
+    s.life.dust_trail_head = 0;           // the trail starts at its first slot
     reset_render_slots(g);
     set_level_palette(g);
     for (std::size_t k = 0; k < kFlakeCount; ++k) {

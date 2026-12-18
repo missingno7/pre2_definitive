@@ -48,7 +48,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | looking around (keypad 5, or Left and Right together; anim 13h, 1Dh, 1Fh: hand over the eyes) | `look_around` | anim 13h | |
 | the glider's take-off run, the climb left after take-off | `run_up` (StrokeCounter), `lift` (MomentumCounter) | | |
 | look around (keypad 5) | `look` | InputLook | |
-| afterimage behind the hero | `trail` | trail ring, slots 6..10 | |
+| the puffs of dust the hero kicks up (a long fall's landing, a skid, a crouching strike, the glider's take-off run; the same sprite is the spark of a hit on a cell) | `trail` (`dust_trail_head`, `emit_player_trail`) | trail ring, slots 6..10 (PopupRingHead, EmitPlayerTrail) | |
 
 ## Creatures
 

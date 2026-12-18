@@ -330,10 +330,10 @@ struct IntroSpriteBody {        // slots 2..9 in RunLevelIntroScene (RenderSlot2
     u16 owner = 0;              // +6: written 0, not read
     bool faces_left = false;    // +9: the word 0 or -1; bit 7 of its byte mirrors the frame
     ChildScriptRef script{};    // +0Ch: kIntroSceneChildScript at setup (StepSpriteAnimation)
-    u16 hop_vel = 0;            // +0Eh: walk-off hop velocity (word)
+    i16 hop_vel = 0;            // +0Eh: walk-off hop velocity, 1/16 px per frame (y: negative is up)
 };
 struct GameOverItemBody {       // slots 31..33 (pool 8..10) in RunGameOverScreen
-    u16 dy = 0;                 // +6: orbit Y offset
+    i16 dy = 0;                 // +6: orbit Y offset, pixels
     u8 phase = 0;               // +8: orbit phase
     GameOverPathRef path{};     // +0Ch: kGameOverOrbitPath0..2
 };

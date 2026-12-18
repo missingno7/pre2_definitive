@@ -107,11 +107,11 @@ void update_game_over_sprites(Sim& g) {
         const int offset_x = (tables::kSineTable[body.phase] * kOrbitRadiusX) >> 6;
         orbiter.x = wrap16(offset_x + kOrbitCentreX);
         const int dy = (tables::kCosineTable[body.phase] * kOrbitRadiusY) >> 6;
-        body.dy = static_cast<u16>(dy);
+        body.dy = wrap16(dy);
         orbiter.y = wrap16(body.dy + kOrbitCentreY);
         body.phase = static_cast<u8>(body.phase + kOrbitPhaseStep);
         const u16 word = next_path_word(body.path);
-        set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | mirror_bit(static_cast<i16>(body.dy) < 0)));
+        set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | mirror_bit(body.dy < 0)));
     }
     // Sorted by Y, largest first: a pair out of order (equal counts as out of order) is swapped and
     // the scan restarts. The three phases stay 55h apart and the three Y values never tie over

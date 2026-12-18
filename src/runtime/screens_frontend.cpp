@@ -35,7 +35,7 @@ constexpr unsigned kHoppingCreatures = 3;
 constexpr i16 kGroundY = 169;              // feet of the hero and the creatures
 constexpr i16 kCreatureStartX = 48;
 constexpr u16 kCreatureFrameBase = 0x138;  // the scene's sprite frames follow from here
-constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
+constexpr i16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
 
 // Original: StepSpriteAnimation. One step of a creature's animation script: a negative word is a
 // jump back (in bytes); otherwise the word is the frame, mirrored when the creature faces left.
@@ -150,9 +150,9 @@ Pace step_run_level_intro_scene(Sim& g) {
                 h.x -= 5;
                 step_sprite_animation(g, kCreatureSlot0 + k);
                 // A hop: below the ground the vertical speed turns over, gravity pulls.
-                if (h.y > kGroundY) b.hop_vel = static_cast<u16>(-b.hop_vel);
-                b.hop_vel = static_cast<u16>(b.hop_vel + kHopGravity);
-                h.y += static_cast<i16>(b.hop_vel) >> 4;
+                if (h.y > kGroundY) b.hop_vel = wrap16(-b.hop_vel);
+                b.hop_vel = wrap16(b.hop_vel + kHopGravity);
+                h.y += b.hop_vel >> 4;
             }
             m.phase = kSceneRunLeftPresent;
             return present_attract_frame(g);

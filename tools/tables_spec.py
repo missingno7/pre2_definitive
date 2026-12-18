@@ -97,7 +97,7 @@ STRUCTS = {
                   [('u16', 'parent_frame', 'table frame word a'), ('u16', 'child_frame', 'table frame word b'),
                    ('i8', 'dx', 'X offset (negated when BossMirrored)'), ('i8', 'dy', 'Y offset')]),
     'Level5Pose': ('boss', 'Level-5 tree part placement {X, Y, frame} (6 bytes).',
-                   [('u16', 'x', ''), ('u16', 'y', ''), ('u16', 'frame', 'FFFFh = hidden')]),
+                   [('i16', 'x', 'pixels'), ('i16', 'y', 'pixels'), ('u16', 'frame', 'FFFFh = hidden')]),
     'Level9ScheduleEntry': ('boss', 'Level-9 schedule entry {script, repeat count} (4 bytes).',
                             [('Level9ScriptRef', 'script', 'script to run; kLevel9ScheduleWrap marks the wrap entry'),
                              ('u16', 'count', 'loop jumps before the next entry; for the wrap entry the relative move in entries (two\'s complement)')]),

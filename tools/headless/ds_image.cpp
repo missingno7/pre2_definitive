@@ -129,7 +129,7 @@ const Scalar kScalars[] = {
     RW16("ScriptFrameCounter", s.life.script_frame_counter),
     // misc
     RW16("BridgeDipTile", s.session.bridge_dip_cell),
-    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.popup_ring_head))),
+    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.dust_trail_head))),
     // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
     // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.
     {"FollowerOverlapMode", 1, [](const GameState&) -> u32 { return 0; }, nullptr},
@@ -308,7 +308,7 @@ void put_slots(const GameState& s, DsImage& d) {
         for (unsigned k = 0; k < sb.game_over_items.size(); ++k) {
             const GameOverItemBody& it = sb.game_over_items[k];
             const u16 r = slot_addr(31 + k);
-            d.w16(static_cast<u16>(r + 6), it.dy);
+            d.w16(static_cast<u16>(r + 6), as_unsigned(it.dy));
             d.w8(static_cast<u16>(r + 8), it.phase);
             d.w16(static_cast<u16>(r + 0x0C), game_over_path_ptr(it.path));
         }
