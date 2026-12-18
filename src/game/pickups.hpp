@@ -19,6 +19,8 @@ inline constexpr u16 kExtraLife = 0xAE;
 inline constexpr u16 kClub = 0x0D, kHammer = 0xB6, kAxe = 0x2C, kDoubleAxe = 0xE0;
 inline constexpr u16 kLastFood = 0x14;           // 00h..14h: food, a piece of energy each
 inline constexpr u16 kFirstBonusLetter = 0x27;   // 27h..2Bh: B, O, N, U, S (15h..26h: nothing)
+// The original tests "<= 2Ch" for the letters (recon c/effects.c loc_8524), but 2Ch is the axe,
+// tested first: the letter range really ends at 2Bh, and 15h..26h take the sound and nothing else.
 inline constexpr u16 kLastBonusLetterRange = 0x2C;
 // 2Dh..32h: the special items pot, lighter, stove, fork, knife, spoon (SpecialItemMask bits 0..5).
 inline constexpr u16 kFirstSpecialItem = 0x2D;
