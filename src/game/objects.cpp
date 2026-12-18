@@ -293,7 +293,7 @@ void drain_player_energy(Sim& g) {
         --s.life.energy;
         if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
     }
-    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kBonesBurstFrame};
+    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kFrameDrawn | kBonesFrame};
     spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
 

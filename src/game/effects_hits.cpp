@@ -144,7 +144,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     creature.state = kCreatureDying;
 
     if (!(spawner.flags & assets::kSpawnerFall)) {
-        spawn_effect_burst(g, Burst{creature.x, creature.y, kBonesBurstFrame}, 48, -128, 6);
+        spawn_effect_burst(g, Burst{creature.x, creature.y, kFrameDrawn | kBonesFrame}, 48, -128, 6);
         return;
     }
     // The knockback: up at 8 times the attack power (at most 25), sideways at half that, away from

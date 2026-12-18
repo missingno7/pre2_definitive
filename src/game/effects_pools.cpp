@@ -150,7 +150,7 @@ u16 random_pickup_frame(Sim& g) {
 // SpawnPlayerBurst.
 void scatter_player_energy(Sim& g) {
     GameState& s = g.st;
-    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesHeight), kBonesBurstFrame};
+    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesHeight), kFrameDrawn | kBonesFrame};
     // The origin is set before the energy is looked at (observed by the trace also when there is
     // none to scatter).
     s.scratch.effect_origin_x = bones.x;
@@ -226,7 +226,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
         if (as_unsigned(p.life) > kRubbleMaxLife) p.life = kRubbleMaxLife;
         return;
     }
-    if (frame_number == kWallPieceFrame) return;
+    if (frame_number == kExtraSignFrame) return;
 
     const u16 cell = cell_at(p.x, p.y);
     if (step_y > 0) {

@@ -418,7 +418,7 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     check(occupied_creatures(s) == (wide ? kWideCreatureMax : kCreatureSlots), "%s: %u children occupied", tag, occupied_creatures(s));
 
     // Particles: a burst of count 0 takes every free record (growing to the maximum).
-    const Burst bones{s.slots.player.x, s.slots.player.y, kBonesBurstFrame};
+    const Burst bones{s.slots.player.x, s.slots.player.y, kFrameDrawn | kBonesFrame};
     spawn_effect_burst(g, bones, 0x30, -0x80, 0);
     expect_count(PoolKind::Particle, wide ? kWideParticleMax : kParticleSlots, "bursts full");
     unsigned busy = 0;

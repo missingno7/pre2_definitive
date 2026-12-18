@@ -401,7 +401,7 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     if (!p.drawn()) return Pass::Next;
     if (!test_hitbox_overlap(g, slot, kSlotPlayer)) return Pass::Next;
     const u16 frame_number = p.frame_number();
-    if (frame_number == kWallPieceFrame || is_rubble_frame(frame_number)) return Pass::Next;
+    if (frame_number == kExtraSignFrame || is_rubble_frame(frame_number)) return Pass::Next;
     // The record is taken (a bouncing big bonus puts its frame word back). The original keeps the
     // word in EffectFrame, observed by the trace.
     const u16 taken_frame = p.frame;
