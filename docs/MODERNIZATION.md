@@ -104,7 +104,7 @@ Ordered by what a reader gains, then by risk. Status is kept current.
 | 6 | Scan-code key identities, joystick calibration state, VGA-related fields | `core/keys.hpp`, `input.cpp`, `state.hpp` | low to medium | batch 4 | open |
 | 7 | Modern-mode branches inside gameplay routines (widescreen simulation widths, modern camera) | `game/*` | medium | batch 5: one policy place | open |
 | 8 | The architecture contract still says the algorithms are translated routine by routine | `docs/ARCHITECTURE.md` | none | rewrite with this phase | done (6bcd36e) |
-| 9 | The faithful sound core keeps the original's data segment: a 64 KiB arena addressed by `DS_*` offsets, register-named locals | `src/audio/core` | medium: the PCM must stay bit-identical, aliasing may be relied on | batch 1, own agent; PCM compared with the reference and with 0.1.1 | in progress |
+| 9 | The faithful sound core keeps the original's data segment: a 64 KiB arena addressed by `DS_*` offsets, register-named locals | `src/audio/core` | medium: the PCM must stay bit-identical, aliasing may be relied on | batch 1, own agent; PCM compared with the reference and with 0.1.1 | done (9018d01) |
 | 10 | The sprite frame word packs the frame number with drawn, flash and mirror bits; slot "free" is frame FFFFh | `records.hpp` `SlotHeader`, all users | medium | batch 2, with the position types | open |
 
 ## Batches
@@ -117,3 +117,31 @@ Each entry: what changed, the gate result, what was learned. Newest last.
 released engine is built at `build/wt-baseline` as the second reference. `docs/GLOSSARY.md`
 (78a331c): the names to use, from the reconstruction's glossary, the blues port and the player's
 words. `docs/ARCHITECTURE.md` (6bcd36e): the contract now asks for the rule, not the machine.
+
+## Findings for later batches
+
+Collected from the batch reports; each has a file:line and evidence in the report it came from.
+
+- **Signed fields** (batch 2): `SlotHeader::x/y`, `PlayerSlot::vel_x/vel_y`, `ProjectileSlot::vel_x/vel_y`,
+  `per_life.last_land_y`. Uses that must stay unsigned: the jump body's `vel_x < 48`
+  (player_states.cpp, the documented quirk), the look-around view column. `PlayerSlot::facing`
+  holds only +1, -1 or 0 and could be a signed direction.
+- **Written, never read** (remove once the trace writer stops printing them):
+  `vertical_input_held`, `unused_countdown`, `state_frame_counter`. Recomputed before every use, so
+  a local: `horizontal_input_held`.
+- **Misnamed:** `session.bridge_dip_tile` holds the dipped cell, not a tile; its "none" is 0x55AA.
+- **Sentinels:** `prev_camera_col = 0x55AA` asks for a full redraw.
+- **Reads into neighbouring original data, now each in one named function** (batch 4):
+  `null_record_x`, `frame_height_as_read` (past the frame-height table), `player_anim_cursor_low_byte`
+  (the script heap's address), `leftover_y_offset` and the throw's tail, `tile_flags_wide` (below
+  tile 0). The sound core's: the loop-end store at the instrument index, the volume-table read past
+  its row, the order read past the table, the mixer's spill into the next buffer
+  (`audio/core/quirks.hpp`, tested by `audio_faithful_quirks`).
+- **Quirk missing from the specification:** the foot row reaches the map through a byte swap, so
+  with Y in 0..15 the foot cell is column - 1 of row 0 (player_collision.cpp; recon c/player.c:313).
+- **Duplicated:** the animation-script step (a negative word jumps back) in player_anim.cpp,
+  update_player_projectiles, runtime/screens_frontend.cpp and runtime/screens_gameover.cpp. The tile
+  flag constants in assets/level.hpp and assets/level_records.hpp.
+- **Build:** `PRE2_RECON_DIR` defaults to `../pre2_recon` relative to the source folder, so a
+  worktree silently skips `audio_parity` unless it is given.
+

@@ -265,7 +265,7 @@ reserves memory (LoadSqzFile), and a damaged file is used as it decodes. Here:
   patterns past the 64 KiB the loader walks), the track is silent; the original would read memory
   it does not own (`assets/music.cpp`).
 - An instrument whose loop starts past its own end keeps the original's mixer inside one block
-  forever, and the game hangs. Here the note ends (`mix_channel`, `audio/core/audio_mix.c`). No
+  forever, and the game hangs. Here the note ends (`mix_channel`, `audio/core/mixer.cpp`). No
   shipped song has such a loop; the mix of all of them is unchanged.
 - Any other file that does not decode to its declared size stops the program at the start, with a
   message that names every missing or damaged file.
