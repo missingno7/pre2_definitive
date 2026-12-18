@@ -1,11 +1,11 @@
-// The play flow's screen transitions: ClearStaggeredBlocks (with ClearBlock16x10), RevealLevelColumns,
-// EnterLevelView's frame around the present module's body, and RunIrisClose (recon c/render.c,
-// c/level.c EnterLevelView; effects.md 7, timing.md 7).
+// The play flow's screen transitions: the closing bands (original: ClearStaggeredBlocks) and the
+// column reveal (RevealLevelColumns) around a level entry, a respawn or a cave, and the iris that
+// closes on the hero at the end of a level (RunIrisClose). recon c/render.c, c/level.c
+// EnterLevelView; effects.md 7, timing.md 7.
 //
 // The pixel work (block clears, column copies, blackout spans, the page copy) is the renderer's: the
 // Scene transition records describe it (game/scene.hpp). What stays here is the state each loop
 // keeps and changes, and the retrace waits that pace it.
-#include "core/int.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/math.hpp"
@@ -15,95 +15,98 @@ namespace pre2::play {
 
 namespace {
 
-constexpr u16 kStaggeredBandStride = 0x190;   // 10 scanlines of 40 bytes
-constexpr u16 kStaggeredFirstOffset = 0x19F0;
-constexpr u16 kStaggeredOffsetStep = 0x320;
-constexpr u16 kRevealFirstBase = 0x14;
-constexpr u16 kRevealEndOffset = 0x28;
+// The closing bands: 9 bands of 10 scan lines, each followed by two retraces. The cursors count in
+// display bytes (40 per scan line), as the original's; only the band number is used.
+constexpr u16 kBandBytes = 10 * 40;
+constexpr u16 kBandsFirstOffset = 6640;
+constexpr u16 kBandsOffsetStep = 800;
 
-constexpr u16 kIrisStartRadius = 0xE6;
+// The column reveal: 10 steps, from the middle outward, each followed by two retraces.
+constexpr u16 kRevealFirstBase = 20;
+constexpr u16 kRevealBaseStep = 2;
+constexpr u16 kRevealOffsetStep = 4;
+constexpr u16 kRevealEndOffset = 40;
+
+// The iris: a circle round the hero that shrinks from radius 230, a little faster every 20 frames.
+constexpr u16 kIrisStartRadius = 230;
 constexpr u16 kIrisStartSpeed = 4;
-constexpr u16 kIrisSpeedPeriod = 0x14;
-constexpr u16 kIrisPrevPointStart = 0x7D0;
-constexpr u16 kIrisLastAngle = 0x40;
-constexpr u16 kIrisMinBottomRow = 0xF0;
+constexpr u16 kIrisSpeedPeriod = 20;
+constexpr u16 kIrisLastAngle = 64;          // a quarter turn of the sine table, both ends included
+constexpr u16 kIrisNoPointAbove = 2000;     // larger than any row
+constexpr u16 kIrisMinBottomRow = 240;
 
-// One step of the loop body before its two retrace waits.
+// One step of the wipe, before its two retrace waits.
 void wipe_step(Sim& g) {
     PlayFlowState& f = g.st.flow;
     if (f.wipe == WipeKind::StaggeredBlocks) {
-        // ClearStaggeredBlocks (cs:30C6): two rows of twenty ClearBlock16x10 (no state; the
-        // renderer clears band `step` of the shown image), then the transition record.
-        record_staggered_blocks_step(g, static_cast<u16>(f.wipe_column_base / 400u + 1u));
+        // Two rows of twenty blocks of band `step` cleared on the picture shown.
+        record_staggered_blocks_step(g, static_cast<u16>(f.wipe_column_base / kBandBytes + 1));
     } else {
-        // RevealLevelColumns (cs:3054): CopyColumnStrip at base and base + offset (no state).
-        record_column_reveal_step(g, static_cast<u16>(f.wipe_column_offset / 4u + 1u));
+        // Two columns of the new picture copied onto the picture shown.
+        record_column_reveal_step(g, static_cast<u16>(f.wipe_column_offset / kRevealOffsetStep + 1));
     }
 }
 
-// The loop tail after the two waits. Returns true when the loop runs again.
+// After the two waits: the next step. Returns true when the wipe goes on.
 bool wipe_continue(Sim& g) {
     PlayFlowState& f = g.st.flow;
     if (f.wipe == WipeKind::StaggeredBlocks) {
-        f.wipe_column_base = static_cast<u16>(f.wipe_column_base + kStaggeredBandStride);
-        const u16 off = f.wipe_column_offset;
-        f.wipe_column_offset = static_cast<u16>(off - kStaggeredOffsetStep);
-        return off >= kStaggeredOffsetStep;   // jae after the sub: no borrow
+        f.wipe_column_base = static_cast<u16>(f.wipe_column_base + kBandBytes);
+        const u16 offset = f.wipe_column_offset;
+        f.wipe_column_offset = static_cast<u16>(offset - kBandsOffsetStep);
+        return offset >= kBandsOffsetStep;
     }
-    f.wipe_column_base = static_cast<u16>(f.wipe_column_base - 2);
-    f.wipe_column_offset = static_cast<u16>(f.wipe_column_offset + 4);
-    return f.wipe_column_offset < kRevealEndOffset;   // jb: unsigned
+    f.wipe_column_base = static_cast<u16>(f.wipe_column_base - kRevealBaseStep);
+    f.wipe_column_offset = static_cast<u16>(f.wipe_column_offset + kRevealOffsetStep);
+    return f.wipe_column_offset < kRevealEndOffset;
 }
 
-// The 65 boundary points of one iris frame (cs:31F4..3253): IrisPointX/Y, IrisPrevPointY,
-// IrisAngleIndex. Returns the number of points kept (BP).
-u16 iris_points(Sim& g) {
+// The iris outline of one frame: points on the lower-right quarter of the circle (angles 0..64),
+// kept while each is above the one before and above the bottom row. Returns the number kept.
+// Over these angles the table values are 0..64 and the radius is 1..230, so the original's
+// unsigned byte multiply and arithmetic shift of the 16-bit product are plain arithmetic.
+unsigned iris_points(Sim& g) {
     PlayFlowState& f = g.st.flow;
-    u16 bp = 0;
-    std::size_t n = 0;
-    f.iris_prev_point_y = kIrisPrevPointStart;
+    unsigned kept = 0;
+    f.iris_prev_point_y = kIrisNoPointAbove;
     f.iris_angle_index = 0;
+    const int radius = f.iris_radius;
     for (;;) {
-        const u16 bx = f.iris_angle_index;
-        const u8 r = lo8(f.iris_radius);   // mul byte ptr IrisRadius
-        // The tables are read as unsigned bytes (mov al, [bx+table]; mul): the signed table
-        // value's byte times the radius's low byte, then sar ax, 6.
-        const u16 p = static_cast<u16>(static_cast<u8>(tables::kCosineTable[bx]) * r);
-        const u16 y = static_cast<u16>(sar16(p, 6) + f.iris_center_y);
-        if (s16(y) < s16(f.iris_prev_point_y) && s16(y) < s16(f.iris_bottom_row)) {
+        const u16 angle = f.iris_angle_index;
+        const u16 y = static_cast<u16>(((tables::kCosineTable[angle] * radius) >> 6) + f.iris_center_y);
+        if (static_cast<i16>(y) < static_cast<i16>(f.iris_prev_point_y) && static_cast<i16>(y) < static_cast<i16>(f.iris_bottom_row)) {
             f.iris_prev_point_y = y;
-            f.iris_point_y[n] = y;
-            const u16 q = static_cast<u16>(static_cast<u8>(tables::kSineTable[bx]) * r);
-            f.iris_point_x[n] = static_cast<u16>(sar16(q, 6) + f.iris_center_x);
-            ++n;
-            ++bp;
+            f.iris_point_y[kept] = y;
+            f.iris_point_x[kept] = static_cast<u16>(((tables::kSineTable[angle] * radius) >> 6) + f.iris_center_x);
+            ++kept;
         }
-        f.iris_angle_index = static_cast<u16>(f.iris_angle_index + 1);
-        if (f.iris_angle_index > kIrisLastAngle) break;   // jbe: unsigned
+        ++f.iris_angle_index;
+        if (f.iris_angle_index > kIrisLastAngle) break;
     }
-    return bp;
+    return kept;
 }
 
-// The scanline walk of one iris frame (cs:3259..32AE): IrisSpanX and IrisScanRow as the walk leaves
-// them. The four BlackoutSpan calls per row are pixel work (Transition::iris_passes). Returns the
-// word the walk compares after the frame's last point (IrisPointY[count]), for IrisPass::stale_row.
-u16 iris_scan(Sim& g, u16 bp) {
+// The scan of one iris frame, from the bottom row up: the span edge moves to each point's X at its
+// row. The black spans either side are pixel work (Transition::iris_passes); here only the walk's
+// final state is kept (IrisSpanX, IrisScanRow). Returns the row word the walk compares after the
+// frame's last point (for IrisPass::stale_row).
+u16 iris_scan(Sim& g, unsigned points) {
     PlayFlowState& f = g.st.flow;
     // quirk (effects.md 7): the entry after the last point written this frame is stale (an
-    // earlier frame's point, or the image value 0); when it matches a scan row, the walk ends
-    // there (BP goes negative) instead of at row 0.
-    const u16 stale_row = f.iris_point_y[bp];
-    std::size_t n = 0;
+    // earlier frame's point, or 0); when it matches a scan row, the walk ends there instead of
+    // at row 0.
+    const u16 stale_row = f.iris_point_y[points];
+    int remaining = static_cast<int>(points);
+    std::size_t next = 0;
     f.iris_span_x = f.iris_center_x;
     f.iris_scan_row = f.iris_bottom_row;
     for (;;) {
-        if (f.iris_point_y[n] == f.iris_scan_row) {
-            bp = static_cast<u16>(bp - 1);
-            if (s16(bp) < 0) break;   // js loc_32B0
-            f.iris_span_x = f.iris_point_x[n];
-            ++n;
+        if (f.iris_point_y[next] == f.iris_scan_row) {
+            if (--remaining < 0) break;
+            f.iris_span_x = f.iris_point_x[next];
+            ++next;
         }
-        f.iris_scan_row = static_cast<u16>(f.iris_scan_row - 1);
+        --f.iris_scan_row;
         if (f.iris_scan_row == 0) break;
     }
     return stale_row;
@@ -111,20 +114,19 @@ u16 iris_scan(Sim& g, u16 bp) {
 
 }  // namespace
 
-// ---- ClearStaggeredBlocks / RevealLevelColumns ---------------------------------------------------
+// ---- the closing bands and the column reveal -----------------------------------------------------
 
-// ClearStaggeredBlocks (MODULE2 cs:30C6) head: FineScroll = 0; WipeColumnBase = DisplayPage
-// (kept relative to the page: 0), WipeColumnOffset = 19F0h.
+// Original: ClearStaggeredBlocks, up to its first step. The vertical fine scroll is reset.
 void begin_staggered_blocks(Sim& g) {
     PlayFlowState& f = g.st.flow;
     g.st.per_life.fine_scroll = 0;
     f.wipe = WipeKind::StaggeredBlocks;
     f.wipe_phase = WipePhase::Step;
-    f.wipe_column_base = 0;
-    f.wipe_column_offset = kStaggeredFirstOffset;
+    f.wipe_column_base = 0;   // relative to the page shown
+    f.wipe_column_offset = kBandsFirstOffset;
 }
 
-// RevealLevelColumns (MODULE2 cs:3054) head: WipeColumnBase = 14h, WipeColumnOffset = 0.
+// Original: RevealLevelColumns, up to its first step.
 void begin_reveal_columns(Sim& g) {
     PlayFlowState& f = g.st.flow;
     f.wipe = WipeKind::RevealColumns;
@@ -133,7 +135,8 @@ void begin_reveal_columns(Sim& g) {
     f.wipe_column_offset = 0;
 }
 
-// Both loops: one step, WaitVerticalRetrace twice (timing.md 7: 9 bands = 18 R, 10 steps = 20 R).
+// Both wipes: a step, then two retrace waits (timing.md 7: 9 bands = 18 retraces, 10 reveal steps
+// = 20).
 Pace step_wipe(Sim& g) {
     PlayFlowState& f = g.st.flow;
     for (;;) {
@@ -154,17 +157,17 @@ Pace step_wipe(Sim& g) {
     }
 }
 
-// ---- EnterLevelView ------------------------------------------------------------------------------
+// ---- entering the level view ---------------------------------------------------------------------
 
-// EnterLevelView (MODULE2 cs:3AF2) head: the camera cut, then ClearStaggeredBlocks.
+// Original: EnterLevelView, up to its first wait: a camera cut, then the closing bands.
 void begin_enter_view(Sim& g) {
     note_camera_cut(g, CameraCut::Respawn);
     begin_staggered_blocks(g);
     g.st.flow.enter_view = EnterViewPhase::Clear;
 }
 
-// The wipe, the body (present enter_level_view: camera 0, the ring, the fixed-step camera, the
-// entry pan, the overlay redraw and the ring window copy), then RevealLevelColumns.
+// The bands, then the view itself (present enter_level_view: the camera, the tile ring, the entry
+// pan, the overlay and the first picture), then the column reveal.
 Pace step_enter_view(Sim& g) {
     PlayFlowState& f = g.st.flow;
     if (f.enter_view == EnterViewPhase::Clear) {
@@ -180,42 +183,33 @@ Pace step_enter_view(Sim& g) {
     return Pace::Done;
 }
 
-// ---- RunIrisClose --------------------------------------------------------------------------------
+// ---- the iris --------------------------------------------------------------------------------------
 
-// RunIrisClose (MODULE2 cs:316F) up to its first frame: the page copy (record_iris_start), render
-// slots 2.. emptied, the centre, the bottom row, radius E6h, speed 4.
+// Original: RunIrisClose, up to its first frame: the picture shown is copied to the draw page
+// (record_iris_start), every render slot from 2 on is emptied, and the circle is centred on the
+// hero (screen coordinates, 16 pixels above the hero's position).
 void begin_iris_close(Sim& g) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
-    // Two fills of the frame words from slot 2: 71h records, then 73h. The second reaches slots
-    // 115 and 116; "slot 116" (ds:5736) is padding after the table (effects.md 7): no state.
+    // The original's second fill reaches one slot past the table (effects.md 7): padding, no state.
     for (unsigned slot = kSlotProjectile0; slot < kSlotCount; ++slot) set_slot_frame(g, slot, kSlotFree);
 
-    // IrisCenterX = -(CameraCol * 16 - PlayerX) (the camera's pixel X: view.hpp camera_px_x).
-    f.iris_center_x = neg16(static_cast<u16>(camera_px_x(s) - s.slots.player.x));
-    // IrisCenterY = -(CameraRow * 16 - PlayerY) - 10h - FineScroll (byte sub, then sbb ah, 0).
-    u16 ay = neg16(static_cast<u16>(static_cast<u16>(s.camera.camera_row << 4) - s.slots.player.y));
-    ay = static_cast<u16>(ay - 0x10);
-    const u8 fs = s.per_life.fine_scroll;
-    const u8 lo = lo8(ay);
-    const unsigned borrow = lo < fs ? 1u : 0u;
-    ay = make16(static_cast<u8>(lo - fs), static_cast<u8>(hi8(ay) - borrow));
-    f.iris_center_y = ay;
-    // IrisBottomRow = max(2 * IrisCenterY, F0h), unsigned.
-    u16 bottom = static_cast<u16>(ay << 1);
-    if (bottom < kIrisMinBottomRow) bottom = kIrisMinBottomRow;
-    f.iris_bottom_row = bottom;
+    f.iris_center_x = static_cast<u16>(s.slots.player.x - camera_px_x(s));
+    f.iris_center_y = static_cast<u16>(s.slots.player.y - s.camera.camera_row * 16 - 16 - s.per_life.fine_scroll);
+    // The scan starts at twice the centre's row, at least at row 240 (an unsigned compare).
+    const u16 bottom = static_cast<u16>(f.iris_center_y << 1);
+    f.iris_bottom_row = bottom < kIrisMinBottomRow ? kIrisMinBottomRow : bottom;
 
     f.iris_radius = kIrisStartRadius;
     f.iris_speed = kIrisStartSpeed;
     f.iris_speed_counter = 0;
     f.iris = IrisPhase::Frame;
-    record_iris_start(g, s16(f.iris_center_x), s16(f.iris_center_y), f.iris_bottom_row);
+    record_iris_start(g, static_cast<i16>(f.iris_center_x), static_cast<i16>(f.iris_center_y), f.iris_bottom_row);
 }
 
-// One frame per loop iteration: the points, the blackout walk, the speed step, DrawSpriteObjects,
-// FlipDisplayPage, WaitVerticalRetrace (timing.md 7: R-paced, 48 iterations), StepPaletteFade,
-// then the radius step and the loop test (jle: signed old radius <= speed).
+// A frame per step: the outline, the scan, the speed-up, the sprites, the page flip, a retrace
+// wait (timing.md 7: 48 frames), the palette fade step, then the smaller radius. The iris ends
+// when the radius was at most the speed (a signed compare).
 Pace step_iris_close(Sim& g, const FlowHooks& hooks) {
     PlayFlowState& f = g.st.flow;
     for (;;) {
@@ -224,12 +218,12 @@ Pace step_iris_close(Sim& g, const FlowHooks& hooks) {
             begin_iris_close(g);
             break;
         case IrisPhase::Frame: {
-            const u16 bp = iris_points(g);
-            const u16 stale_row = iris_scan(g, bp);
-            f.iris_speed_counter = static_cast<u16>(f.iris_speed_counter + 1);
+            const unsigned points = iris_points(g);
+            const u16 stale_row = iris_scan(g, points);
+            ++f.iris_speed_counter;
             if (f.iris_speed_counter >= kIrisSpeedPeriod) {
                 f.iris_speed_counter = 0;
-                f.iris_speed = static_cast<u16>(f.iris_speed + 1);
+                ++f.iris_speed;
             }
             record_iris_frame(g, f.iris_radius, stale_row, static_cast<u16>(kIrisStartRadius - f.iris_radius));
             nested_sprite_pass(g, hooks);
@@ -239,10 +233,9 @@ Pace step_iris_close(Sim& g, const FlowHooks& hooks) {
         }
         case IrisPhase::Retrace: {
             step_palette_fade(g);
-            const u16 speed = f.iris_speed;
-            const u16 old = f.iris_radius;
-            f.iris_radius = static_cast<u16>(old - speed);
-            if (s16(old) <= s16(speed)) {
+            const u16 old_radius = f.iris_radius;
+            f.iris_radius = static_cast<u16>(old_radius - f.iris_speed);
+            if (static_cast<i16>(old_radius) <= static_cast<i16>(f.iris_speed)) {
                 f.iris = IrisPhase::Start;
                 return Pace::Done;
             }

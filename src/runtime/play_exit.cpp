@@ -1,6 +1,10 @@
-// The exit sequence as an explicit machine: LevelTransitionStart, ItemTallyPath, LevelExitNoTally
-// (recon c/level.c) and AnimateTallyPotFlame. timing.md 7 ("Exit walk-in / slide / walk-off": F;
-// "Item tally count-up": R; "Iris close": R).
+// The exit sequence at the end of a level: the iris closes on the hero, the hero walks to a fixed
+// place on the "LEVEL COMPLETED" screen, the pot, its lid and its flame slide in from the right,
+// the hero slides to the pot and the items collected fall into it one by one, scoring as they
+// land (the tally), then the pot slides off to the left while the hero walks off to the right. Originals: LevelTransitionStart, ItemTallyPath,
+// LevelExitNoTally (recon c/level.c), AnimateTallyPotFlame.
+// level-progression.md 4, items-and-scoring.md 6, timing.md 7 (walks and slides: a gameplay frame
+// per step; the tally: a display retrace per step; the iris: a retrace per step).
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
@@ -14,45 +18,60 @@ namespace pre2::play {
 
 namespace {
 
-constexpr u16 kExitTargetX = 0x3C;
-constexpr u16 kExitTargetY = 0xAF;
-constexpr u8 kExitMusicSlot = 0x0F;
-constexpr u16 kSoundTallyItem = 8;
-constexpr unsigned kFlightCount = 0x14;       // draw-list slots 55..74 (ds:52E8h)
-constexpr u16 kTallyItemFrameBase = 0x6E;
-constexpr u16 kFlightLandY = 0x91;
-constexpr u16 kFlightStartX = 0x9B;
-constexpr u16 kPotStopX = 0x9B;
-constexpr i16 kWalkOffEndX = -0x34;
+constexpr u8 kMusicLevelComplete = 15;      // resource slot of BRAVO.TRK
+constexpr u16 kSoundItemLands = 8;
 
-// The three props of the exit scene: RenderSlot2..4 (the pot, its lid, the flame).
+// The hero's place on the screen (screen pixels; y is the bottom of the sprite).
+constexpr u16 kHeroTargetX = 60;
+constexpr u16 kHeroTargetY = 175;
+constexpr u16 kWalkStep = 2;
+
+// The three props: render slots 2..4.
 constexpr unsigned kPropPot = kSlotProjectile0;
 constexpr unsigned kPropLid = kSlotProjectile0 + 1;
 constexpr unsigned kPropFlame = kSlotProjectile0 + 2;
+constexpr u16 kPropStartX = 360;            // off the right edge
+constexpr u16 kPotStopX = 155;
+constexpr u16 kPropSlideStep = 3;
+constexpr u16 kPropWalkOffStep = 2;
+constexpr i16 kWalkOffEndX = -52;           // the pot is off the left edge
+
+constexpr u16 kPotFrame = 0x64, kLidFrame = 0x62;
+constexpr u16 kFlameFirstFrame = 0x68, kFlameEndFrame = 0x6E;   // the flame cycles 68h..6Dh
+
+// The hero's slide to the pot: 4 pixels a frame at first, slowed by the hero's friction.
+constexpr u16 kSlideSpeed = 0x40;           // 1/16 pixel per frame
+constexpr u8 kSlideMotionShift = 2;
+
+// The falling items (tally flights): draw-list slots 55..74.
+constexpr unsigned kFlightCount = 20;
+constexpr u16 kFlightStartX = 155;          // above the pot
+constexpr u16 kFlightLandY = 145;           // in the pot
+constexpr u16 kFlightGravity = 8;           // 1/16 pixel per frame, per frame
+constexpr u16 kFlightMaxFallSpeed = 0x80;
+constexpr u16 kTallyItemFrameBase = 0x6E;   // tally item i is drawn with frame 6Eh + i
+constexpr unsigned kTallySpawnPeriod = 8;   // one new item every 8 sprite passes at most
 
 SlotHeader& prop(Sim& g, unsigned slot) { return g.st.slots.header(slot); }
 
-void move_props(Sim& g, u16 dx) {
+void move_props_left(Sim& g, u16 step) {
     for (unsigned slot = kPropPot; slot <= kPropFlame; ++slot) {
         SlotHeader& h = prop(g, slot);
-        h.x = static_cast<u16>(h.x - dx);
+        h.x = static_cast<u16>(h.x - step);
     }
 }
 
-// One step toward the exit point on one axis (the walk of LevelTransitionStart): returns the new
-// coordinate; `moving` counts the axes still away from the target.
+// One step of the walk toward the hero's place, on one axis: 2 pixels toward the target, or onto
+// it from at most 1 pixel past it. `moving` counts the axes still on their way.
 u16 walk_axis(u16 v, u16 target, u8& moving) {
-    const u16 ax = static_cast<u16>(v - target);
-    const u16 step = s16(ax) < 0 ? u16{0xFFFE} : u16{2};
-    if (ax >= 2) {   // unsigned: a coordinate left of the target compares huge
-        ++moving;
-        return static_cast<u16>(v - step);
-    }
-    return target;
+    const int offset = static_cast<i16>(v - target);   // positions are 16-bit
+    if (offset == 0 || offset == 1) return target;
+    ++moving;
+    return static_cast<u16>(offset < 0 ? v + kWalkStep : v - kWalkStep);
 }
 
-// The common body of the tally-scene frames: AdvancePlayerAnim, ClearDrawPage,
-// AnimateTallyPotFlame, RenderTallyPanel, DrawSpriteObjects.
+// The common body of the frames after the walk: the hero's animation, the cleared page, the
+// flame, the "LEVEL COMPLETED" panel, the sprites.
 void tally_scene_frame(Sim& g, const FlowHooks& hooks) {
     advance_player_anim(g);
     clear_draw_page(g);
@@ -61,63 +80,58 @@ void tally_scene_frame(Sim& g, const FlowHooks& hooks) {
     nested_sprite_pass(g, hooks);
 }
 
-// The flight block of loc_4E3A after its retrace wait: every active flight falls (VelY + 8 while
-// below 80h, Y + VelY sar 4); a flight at Y >= 91h scores its item's points, frees its slot and
-// plays sound 8. Returns the flights stepped.
-u16 step_tally_flights(Sim& g) {
+// Every falling item falls one step; an item that reaches the pot scores its points, plays the
+// landing sound and is gone. Returns how many items were falling.
+unsigned step_tally_flights(Sim& g) {
     GameState& s = g.st;
-    u16 active = 0;
+    unsigned falling = 0;
     for (unsigned k = 0; k < kFlightCount; ++k) {
-        PoolSlot& fl = s.slots.draw_list(k);
-        if (fl.frame == kSlotFree) continue;
-        u16 ax = fl.vel_y;
-        if (ax < 0x80) {
-            ax = static_cast<u16>(ax + 8);
-            fl.vel_y = ax;
-        }
-        fl.y = static_cast<u16>(fl.y + sar16(ax, 4));
-        ++active;
-        if (fl.y < kFlightLandY) continue;
-        const u16 item = static_cast<u16>((fl.frame & kFrameNumberMask) - kTallyItemFrameBase);
+        PoolSlot& flight = s.slots.draw_list(k);
+        if (flight.frame == kSlotFree) continue;
+        if (flight.vel_y < kFlightMaxFallSpeed) flight.vel_y = static_cast<u16>(flight.vel_y + kFlightGravity);
+        flight.y = static_cast<u16>(flight.y + (static_cast<i16>(flight.vel_y) >> 4));
+        ++falling;
+        if (flight.y < kFlightLandY) continue;
+        const u16 item = static_cast<u16>((flight.frame & kFrameNumberMask) - kTallyItemFrameBase);
         if (item >= tables::kBonusItemClass.size()) unreachable_quirk("ItemTallyPath: flight frame outside BonusItemClass");
-        const u8 cls = tables::kBonusItemClass[item];
-        if (cls >= tables::kBonusPointTable.size()) unreachable_quirk("ItemTallyPath: hazard item class read past BonusPointTable");
-        const u32 score = ((static_cast<u32>(s.game.score_high) << 16) | s.game.score_low) + tables::kBonusPointTable[cls];
+        const u8 item_class = tables::kBonusItemClass[item];
+        if (item_class >= tables::kBonusPointTable.size()) unreachable_quirk("ItemTallyPath: hazard item class read past BonusPointTable");
+        const u32 score = ((static_cast<u32>(s.game.score_high) << 16) | s.game.score_low) + tables::kBonusPointTable[item_class];
         s.game.score_low = static_cast<u16>(score);
         s.game.score_high = static_cast<u16>(score >> 16);
         set_slot_frame(g, kSlotDrawList0 + k, kSlotFree);
-        start_sound_effect(g, kSoundTallyItem, AudioSource{AudioSourceKind::Record, true, s16(fl.x), s16(fl.y), static_cast<u8>(kSlotDrawList0 + k)});
+        start_sound_effect(g, kSoundItemLands,
+                           AudioSource{AudioSourceKind::Record, true, static_cast<i16>(flight.x), static_cast<i16>(flight.y), static_cast<u8>(kSlotDrawList0 + k)});
     }
-    return active;
+    return falling;
 }
 
-// loc_4EBA: the next nonzero ItemTallyCounts entry from DI (wrapping, at most 71h tries); a flight
-// for it in the first free slot. Returns false when every count is 0.
+// The next item kind still to count, searched round from the tally cursor; one of it starts to
+// fall from the first free slot (none when all are busy). Returns false when everything has been
+// counted.
 bool spawn_tally_flight(Sim& g) {
     GameState& s = g.st;
-    u16& di = s.flow.tally_cursor;
+    u16& cursor = s.flow.tally_cursor;
     bool found = false;
-    u8 al = 0;
-    for (;;) {
-        if (di >= kItemTallyCount) di = 0;
-        if (s.game.item_tally_counts[di] != 0) {
+    for (unsigned tries = 1;; ++tries) {
+        if (cursor >= kItemTallyCount) cursor = 0;
+        if (s.game.item_tally_counts[cursor] != 0) {
             found = true;
             break;
         }
-        al = static_cast<u8>(al + 1);
-        if (al >= kItemTallyCount) break;
-        di = static_cast<u16>(di + 1);
+        if (tries >= kItemTallyCount) break;
+        ++cursor;
     }
     if (!found) return false;
     for (unsigned k = 0; k < kFlightCount; ++k) {
-        PoolSlot& fl = s.slots.draw_list(k);
-        if (fl.frame != kSlotFree) continue;
-        set_slot_frame(g, kSlotDrawList0 + k, static_cast<u16>(di + kTallyItemFrameBase));
-        fl.x = kFlightStartX;
-        fl.y = 0;
-        fl.vel_y = 0;
-        s.game.item_tally_counts[di] = static_cast<u8>(s.game.item_tally_counts[di] - 1);
-        di = static_cast<u16>(di + 1);
+        PoolSlot& flight = s.slots.draw_list(k);
+        if (flight.frame != kSlotFree) continue;
+        set_slot_frame(g, kSlotDrawList0 + k, static_cast<u16>(cursor + kTallyItemFrameBase));
+        flight.x = kFlightStartX;
+        flight.y = 0;
+        flight.vel_y = 0;
+        --s.game.item_tally_counts[cursor];
+        ++cursor;
         break;
     }
     return true;
@@ -125,13 +139,13 @@ bool spawn_tally_flight(Sim& g) {
 
 }  // namespace
 
-// AnimateTallyPotFlame (MODULE3 cs:51F6): every 4th sprite pass, RenderSlot4Frame through 68h..6Dh.
+// Original: AnimateTallyPotFlame. The flame's next frame every 4th sprite pass.
 void animate_tally_pot_flame(Sim& g) {
-    if (lo8(g.st.per_life.sprite_pass_counter) & 3) return;
+    if (g.st.per_life.sprite_pass_counter % 4 != 0) return;
     SlotHeader& flame = prop(g, kPropFlame);
-    u16 ax = static_cast<u16>((flame.frame & kFrameNumberMask) + 1);
-    if (ax >= 0x6E) ax = 0x68;
-    set_slot_frame(g, kPropFlame, ax);
+    u16 next = static_cast<u16>((flame.frame & kFrameNumberMask) + 1);
+    if (next >= kFlameEndFrame) next = kFlameFirstFrame;
+    set_slot_frame(g, kPropFlame, next);
 }
 
 void begin_level_exit(Sim& g) { g.st.flow.exit = ExitPhase::Start; }
@@ -139,12 +153,12 @@ void begin_level_exit(Sim& g) { g.st.flow.exit = ExitPhase::Start; }
 Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
-    PlayerSlot& p = s.slots.player;
+    PlayerSlot& hero = s.slots.player;
     for (;;) {
         switch (f.exit) {
         case ExitPhase::Start:
-            // LevelTransitionStart: the lights-off fade request, then RunIrisClose.
-            // c/level.c LevelTransitionStart: the widescreen simulation's authored 320 stage first.
+            // The widescreen simulation goes back to the authored 320-pixel stage first; a level
+            // in the dark fades its lights back on during the iris.
             view_stage(g);
             if (s.per_life.lights_off_flag != 0) {
                 s.per_life.fade_out_active = 0;
@@ -157,26 +171,27 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
         case ExitPhase::Iris: {
             const Pace w = step_iris_close(g, hooks);
             if (w != Pace::Done) return w;
-            activate_resource_slot(g, kExitMusicSlot);
-            p.y = static_cast<u16>(p.y - static_cast<u16>(s.camera.camera_row << 4));
-            p.x = static_cast<u16>(p.x - camera_px_x(s));
+            activate_resource_slot(g, kMusicLevelComplete);
+            // From here on the hero is in screen coordinates: the camera goes to the origin.
+            hero.y = static_cast<u16>(hero.y - s.camera.camera_row * 16);
+            hero.x = static_cast<u16>(hero.x - camera_px_x(s));
             s.camera.camera_col = 0;
             s.view.modern.fine_x = 0;
             s.camera.camera_row = 0;
-            p.facing = 0;
-            p.vel_x = 0;
+            hero.facing = 0;
+            hero.vel_x = 0;
             render_tally_panel(g);
             s.per_life.player_alt_mode_flag = 0;
             set_slot_frame(g, kSlotAttack, kSlotFree);
-            p.anim_ptr = tables::kPlayerAnimWalkOut;
+            hero.anim_ptr = tables::kPlayerAnimWalkOut;
             f.exit = ExitPhase::Walk;
             break;
         }
         case ExitPhase::Walk: {
             advance_player_anim(g);
             u8 moving = 0;
-            p.x = walk_axis(p.x, kExitTargetX, moving);
-            p.y = walk_axis(p.y, kExitTargetY, moving);
+            hero.x = walk_axis(hero.x, kHeroTargetX, moving);
+            hero.y = walk_axis(hero.y, kHeroTargetY, moving);
             f.exit_moving = moving;
             clear_draw_page(g);
             render_tally_panel(g);
@@ -192,16 +207,15 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
                 f.exit = ExitPhase::Walk;
                 break;
             }
-            // The pot (64h), lid (62h) and flame (68h) enter from the right.
-            prop(g, kPropPot).x = 0x168;
-            prop(g, kPropPot).y = 0x0AF;
-            set_slot_frame(g, kPropPot, 0x64);
-            prop(g, kPropLid).x = 0x168;
-            prop(g, kPropLid).y = 0x94;
-            set_slot_frame(g, kPropLid, 0x62);
-            prop(g, kPropFlame).x = 0x168;
-            prop(g, kPropFlame).y = 0x9B;
-            set_slot_frame(g, kPropFlame, 0x68);
+            prop(g, kPropPot).x = kPropStartX;
+            prop(g, kPropPot).y = 175;
+            set_slot_frame(g, kPropPot, kPotFrame);
+            prop(g, kPropLid).x = kPropStartX;
+            prop(g, kPropLid).y = 148;
+            set_slot_frame(g, kPropLid, kLidFrame);
+            prop(g, kPropFlame).x = kPropStartX;
+            prop(g, kPropFlame).y = 155;
+            set_slot_frame(g, kPropFlame, kFlameFirstFrame);
             f.exit = ExitPhase::Pot;
             break;
         }
@@ -213,20 +227,21 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
         case ExitPhase::PotPresent: {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
-            move_props(g, 3);
-            if (prop(g, kPropPot).x > kPotStopX) {   // unsigned
+            move_props_left(g, kPropSlideStep);
+            if (prop(g, kPropPot).x > kPotStopX) {
                 f.exit = ExitPhase::Pot;
                 break;
             }
             if (s.game.item_total != 0) {
-                // ItemTallyPath: the walk to the pot.
-                p.anim_ptr = tables::kPlayerAnimTallyWalk;
-                p.vel_x = 0x40;
-                p.motion_shift = 2;
+                // Original: ItemTallyPath. The hero slides to the pot.
+                hero.anim_ptr = tables::kPlayerAnimTallyWalk;
+                hero.vel_x = kSlideSpeed;
+                hero.motion_shift = kSlideMotionShift;
                 f.exit = ExitPhase::Slide;
                 break;
             }
-            f.exit = ExitPhase::WalkOffWait1;   // LevelExitNoTally: the first WaitVerticalRetrace
+            // Original: LevelExitNoTally. Nothing to count: two retraces, then the walk-off.
+            f.exit = ExitPhase::WalkOffWait1;
             return Pace::Retrace;
         }
         case ExitPhase::Slide:
@@ -238,37 +253,37 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
             apply_player_friction(g);
-            const u16 vx = sar16(p.vel_x, 4);
-            p.x = static_cast<u16>(p.x + vx);
-            if (vx != 0) {
+            const int step = static_cast<i16>(hero.vel_x) >> 4;
+            hero.x = static_cast<u16>(hero.x + step);
+            if (step != 0) {
                 f.exit = ExitPhase::Slide;
                 break;
             }
-            p.anim_ptr = tables::kPlayerAnimTallyCheer;
+            hero.anim_ptr = tables::kPlayerAnimTallyCheer;
             f.tally_cursor = 0;
             f.exit = ExitPhase::Tally;
             break;
         }
         case ExitPhase::Tally:
-            // loc_4E3A: the frame, FlipDisplayPage, WaitVerticalRetrace (R-paced).
+            // The tally runs at the display rate: frame, page flip, retrace.
             tally_scene_frame(g, hooks);
             flip_display_page(g);
             f.exit = ExitPhase::TallyRetrace;
             return Pace::Retrace;
         case ExitPhase::TallyRetrace: {
-            const u16 active = step_tally_flights(g);
+            const unsigned falling = step_tally_flights(g);
             f.exit = ExitPhase::Tally;
-            if (s.per_life.sprite_pass_counter & 7) break;   // the flight block repeats
+            if (s.per_life.sprite_pass_counter % kTallySpawnPeriod != 0) break;
             if (spawn_tally_flight(g)) break;
-            if (active != 0) break;
-            f.exit = ExitPhase::WalkOffWait1;   // loc_4F07: no flight left
+            if (falling != 0) break;
+            f.exit = ExitPhase::WalkOffWait1;   // all counted and landed
             return Pace::Retrace;
         }
         case ExitPhase::WalkOffWait1:
-            f.exit = ExitPhase::WalkOffWait2;   // the second WaitVerticalRetrace
+            f.exit = ExitPhase::WalkOffWait2;
             return Pace::Retrace;
         case ExitPhase::WalkOffWait2:
-            p.anim_ptr = tables::kPlayerAnimWalkOut;
+            hero.anim_ptr = tables::kPlayerAnimWalkOut;
             f.exit = ExitPhase::WalkOff;
             break;
         case ExitPhase::WalkOff:
@@ -279,10 +294,12 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
         case ExitPhase::WalkOffPresent: {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
-            move_props(g, 2);
-            const u16 step = s16(prop(g, kPropPot).x) < 0 ? u16{3} : u16{2};
-            p.x = static_cast<u16>(p.x + step);
-            if (s16(prop(g, kPropPot).x) > kWalkOffEndX) {
+            // The props move left 2 pixels a frame; the hero 2 to the right, 3 once the pot has
+            // reached the left edge.
+            move_props_left(g, kPropWalkOffStep);
+            const i16 pot_x = static_cast<i16>(prop(g, kPropPot).x);
+            hero.x = static_cast<u16>(hero.x + (pot_x < 0 ? 3 : 2));
+            if (pot_x > kWalkOffEndX) {
                 f.exit = ExitPhase::WalkOff;
                 break;
             }
@@ -291,10 +308,10 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
                 f.exit = ExitPhase::GameOver;
                 break;
             }
-            s.game.current_level = static_cast<u8>(s.game.current_level + 1);
-            // quirk (level.c LevelTransitionStart, ES audit): ES is still A000h from RunIrisClose,
-            // so ResetItemTally's rep stosb clears video memory; only ItemTotal (through DS) is
-            // cleared and the DATA tally survives into the next level.
+            ++s.game.current_level;
+            // quirk (level.c LevelTransitionStart, ES audit): the original's clear of the tally
+            // counts writes to video memory instead; only ItemTotal is cleared and the counts
+            // survive into the next level.
             reset_item_tally(s, false);
             level_finish(g);
             f.frame_restart = true;
