@@ -92,8 +92,8 @@ Placed spawn_dropper(Sim& g, EntityRef ref) {
     const ViewGeometry& v = g.st.view.geo;
     const i16 side = static_cast<i16>(v.width_px / 2 + 32);
     const u16 above = v.height_px;
-    g.st.per_life.spawn_side_toggle ^= 1;
-    const bool left = g.st.per_life.spawn_side_toggle != 0;
+    g.st.per_life.world.spawn_side_toggle ^= 1;
+    const bool left = g.st.per_life.world.spawn_side_toggle != 0;
     init_creature(g, *c, ref, wrap16(g.st.slots.player.x + directed(side, left)), wrap16(g.st.slots.player.y - above));
     spawner.flags = kFlagsDropper;
     return c;
@@ -150,7 +150,7 @@ std::optional<u16> charger_landing_cell(Sim& g, i16 x) {
 // tower level none appears while the screen shakes or after the tree is beaten. Original:
 // SpawnChildOnPlayerBox.
 Placed spawn_charger(Sim& g, EntityRef ref) {
-    if (g.st.game.current_level == kLevelTower && (g.st.per_life.shake_magnitude != 0 || g.st.level5.level5_phase == 3))
+    if (g.st.game.current_level == kLevelTower && (g.st.per_life.shake.magnitude != 0 || g.st.level5.level5_phase == 3))
         return std::nullopt;
     assets::Entity& spawner = entity_at(g, ref);
     if (!tick_entity_period(spawner)) return std::nullopt;

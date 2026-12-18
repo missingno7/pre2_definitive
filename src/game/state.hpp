@@ -175,59 +175,100 @@ struct LevelState {
     u8 tile_at(u16 cell) const { return map[cell]; }
 };
 
-// ---- F: the per-life block (all 0 after ResetLevelState; game-state.md 4.2) -------------------
-// Field order is the original order. Unlabelled, unread bytes of the block are not kept.
+// ---- F: the per-life state (ResetLevelState; game-state.md 4.2) ---------------------------------
+//
+// The original keeps these values in one block of its data that ResetLevelState clears at every
+// level start and respawn (the gorilla's part of it is BossWorkspace::fight). Here they are grouped
+// by what they belong to; reset_life_block resets every group at that one moment. Unlabelled,
+// unread bytes of the block are not kept.
+
+// The hero's movement, actions and glider.
+struct PlayerLife {
+    u8 energy_pieces = 0;             // EnergyPieces: 0..5, six per heart (LifeState::energy)
+    u8 flight = 0;                    // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
+    u8 has_glider = 0;                // PlayerAltModeFlag: the hero carries the hang glider
+    u8 glider_lift = 0;               // MomentumCounter: the glider's frames of climb left after take-off
+    u8 glider_run_up = 0;             // StrokeCounter: the glider's take-off run, frames at speed
+    i16 last_land_y = 0;              // LastLandY: the hero's Y at his last landing
+    u8 jump_frame = 0;                // JumpFrame: frames since the jump began (the arc's index)
+    u8 fall_counter = 0;              // FallCounter: frames of falling
+    u8 jump_cooldown = 0;             // JumpCooldown: frames on the ground before the next jump
+    u8 landing_block_timer = 0;       // LandingBlockTimer: a release floor lets the hero through while set
+    u8 airborne_flag = 0;             // AirborneFlag: the ground contact of the last collision pass
+    u8 on_platform = 0;               // PlayerOnPlatform: riding a moving platform
+    i16 platform_delta_x = 0;         // PlatformDeltaX/Y: the ridden platform's last step
+    i16 platform_delta_y = 0;
+    u8 attack_recovery_timer = 0;     // AttackRecoveryTimer: no new action while set
+    u8 charge_level = 0;              // ChargeLevel: the strike's charge
+    u8 frame_flags_raw = 0;           // FrameFlagsRaw: the flags of the last animation step
+    u8 attack_anim_lock = 0;          // AttackAnimLock: an attack's script runs on (its release flag)
+    u8 action_ticks = 0;              // PlayerActionTicks: run and attack frames (out of breath)
+    u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current state (only the trace reads it)
+    u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set (only the trace reads it)
+    u8 horizontal_input_held = 0;     // HorizontalInputHeld: left or right held at the last update
+    u8 vertical_input_held = 0;       // VerticalInputHeld: up or down (only the trace reads it)
+};
+
+// The original camera's follow (camera.cpp).
+struct CameraFollow {
+    u8 fine_scroll = 0;               // FineScroll: the view's pixel offset below CameraRow
+    u8 scroll_follow_gate = 0;        // ScrollFollowGate: nonzero holds the camera (a locked room)
+    u8 h_scroll_dir = 0;              // HScrollDir: the horizontal follow's direction
+    u8 v_scroll_active = 0;           // VScrollActive: the vertical follow's trigger count (0 idle)
+    i16 v_scroll_target_row = 0;      // VScrollTargetRow: the hero's row in the view it moves toward
+};
+
+// The screen shake (update_camera_shake).
+struct ScreenShake {
+    u8 magnitude = 0;                 // ShakeMagnitude: 2 and up shakes, one less per player update
+    i16 rows = 0;                     // ShakeRows: the picture's shift down this frame (byte reads take the low byte)
+};
+
+// The lights of a dark level and their palette fades (present_frame.cpp).
+struct Lights {
+    u8 fading_out = 0;                // FadeOutActive
+    u8 fading_in = 0;                 // FadeInActive
+    u8 fade_step = 0;                 // PaletteFadeStep
+    u8 off = 0;                       // LightsOffFlag: the light switch is off
+};
+
+// The BONUS letters' reward (level_rewards.cpp).
+struct BonusReward {
+    u8 complete = 0;                  // BonusCompleteFlag: all five letters taken (only the trace reads it)
+    u8 flash_timer = 0;               // BonusFlashTimer: the BONUS letters flash while set
+};
+
+// How this life or the level ends: requested by the frame's rules, acted on by UpdateLevelState
+// at the end of the frame (play_level_state.cpp).
+struct LifeOutcome {
+    u8 respawn = 0;                   // RespawnState
+    u8 game_end = 0;                  // EndSignal
+    u8 level_end = 0;                 // LevelEndMode
+};
+
+// The frame counters.
+struct FrameClock {
+    u16 sprite_pass_counter = 0;      // SpritePassCounter: +1 per sprite pass (byte reads take the low byte)
+    u8 anim_tick_counter = 0;         // AnimTickCounter: the tile animation's pace
+    u8 frame_kept_pace = 0;           // FrameKeptPace: frames presented on time in a row
+};
+
+// The world around the hero.
+struct WorldLife {
+    u16 enemy_transform_timer = 0;    // EnemyTransformTimer: the utensils' transformation (byte reads take the low byte)
+    u8 spawn_side_toggle = 0;         // SpawnSideToggle: the side the next dropped creature comes from
+    u16 snow_wind = 0;                // SnowWind: the wind's strength
+};
 
 struct PerLifeBlock {
-    u8 fine_scroll = 0;
-    u8 has_glider = 0;                // 1 while the hero has the hang glider
-    u8 glider_lift = 0;               // the glider's frames of climb left after take-off
-    u8 player_air_flags = 0;
-    u8 glider_run_up = 0;             // the glider's take-off run: frames at speed
-    u8 energy_pieces = 0;
-    i16 last_land_y = 0;
-    u8 spawn_side_toggle = 0;
-    u8 attack_recovery_timer = 0;
-    u8 charge_level = 0;
-    u8 frame_flags_raw = 0;
-    u8 attack_anim_lock = 0;
-    u8 jump_frame = 0;
-    u8 fall_counter = 0;
-    u8 player_action_ticks = 0;
-    u8 anim_tick_counter = 0;
-    u16 sprite_pass_counter = 0;      // byte reads take the low byte
-    u8 scroll_follow_gate = 0;
-    u8 horizontal_input_held = 0;
-    u8 vertical_input_held = 0;
-    u8 jump_cooldown = 0;
-    u8 landing_block_timer = 0;
-    u16 enemy_transform_timer = 0;    // byte reads take the low byte
-    u8 respawn_state = 0;
-    u8 end_signal = 0;
-    u8 level_end_mode = 0;
-    u8 frame_kept_pace = 0;
-    u8 unused_countdown = 0;
-    u8 shake_magnitude = 0;
-    u16 state_frame_counter = 0;
-    u8 h_scroll_dir = 0;
-    u8 v_scroll_active = 0;
-    i16 v_scroll_target_row = 0;
-    u8 airborne_flag = 0;
-    u16 snow_wind = 0;
-    i16 shake_rows = 0;               // byte reads take the low byte
-    i16 platform_delta_x = 0;
-    i16 platform_delta_y = 0;
-    u8 player_on_platform = 0;
-    u8 bonus_complete_flag = 0;
-    u8 bonus_flash_timer = 0;
-    u8 fade_out_active = 0;
-    u8 fade_in_active = 0;
-    u8 palette_fade_step = 0;
-    u8 lights_off_flag = 0;
-    u8 boss_counter = 0;
-    i16 boss_vel_x = 0;
-    i16 boss_vel_y = 0;
-    BossAnimRef boss_anim_latch = kNoBossAnim;   // 0x0000 after the reset
+    PlayerLife player{};
+    CameraFollow follow{};
+    ScreenShake shake{};
+    Lights lights{};
+    BonusReward bonus{};
+    LifeOutcome outcome{};
+    FrameClock clock{};
+    WorldLife world{};
 };
 
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
@@ -253,8 +294,22 @@ struct Camera {                       // camera.md; F/L
 };
 
 // ---- L*: boss fight workspace (never reset; bosses.md 2) --------------------------------------
+//
+// The gorilla's record in the level block (LevelBlock::boss: its arena, position, energy and
+// state) is restored from the level's template at every respawn; the workspace below is not,
+// except `fight`, which is reset with the per-life state.
+
+// The gorilla's motion and temper, reset with the per-life state (reset_life_block; the original
+// keeps them in that block).
+struct GorillaFight {
+    u8 aggression = 0;                // BossCounter: grows as the gorilla is provoked, 0 calms it
+    i16 vel_x = 0;                    // BossVelX/Y: 1/16 px per frame (y: negative is up)
+    i16 vel_y = 0;
+    BossAnimRef anim_latch = kNoBossAnim;   // BossAnimLatch: the script the cursor last restarted on
+};
 
 struct BossWorkspace {
+    GorillaFight fight{};
     u16 boss_state_timer = 0;
     u8 boss_op_byte = 0;
     u8 boss_mirrored = 0;
@@ -382,8 +437,11 @@ struct GameState {
 
 // ---- reset helpers (game-state.md 2; pure data) -----------------------------------------------
 
-// ResetLevelState step 1: the per-life block = 0.
-inline void reset_life_block(GameState& s) { s.per_life = PerLifeBlock{}; }
+// ResetLevelState step 1: the per-life block = 0 (the per-life state and the gorilla's fight).
+inline void reset_life_block(GameState& s) {
+    s.per_life = PerLifeBlock{};
+    s.boss.fight = GorillaFight{};
+}
 
 // ResetRenderSlots: slots 1..115 all 0, then every frame word 0xFFFF and blink 0, then
 // PlayerX/Y = LevelStartX/Y. Slot 0 keeps x, y (and its body, which it does not have).
@@ -438,7 +496,7 @@ inline void reset_level_scalars(GameState& s) {
 // LastScanCode = 0.
 inline void level_start_tail_reset(GameState& s) {
     s.level.player_box_spawn_index = 0;
-    s.per_life.spawn_side_toggle = 0;
+    s.per_life.world.spawn_side_toggle = 0;
     s.rng.wind_rand_a = 0x05;
     s.rng.wind_rand_b = 0x22;
     s.rng.wind_rand_c = 0x86;

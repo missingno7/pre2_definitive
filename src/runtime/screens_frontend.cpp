@@ -57,7 +57,7 @@ void step_sprite_animation(Sim& g, unsigned slot) {
 Pace present_attract_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;   // the frame wait's first step
+    g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::IntroScene;
@@ -74,10 +74,10 @@ namespace screens_detail {
 void begin_run_level_intro_scene(Sim& g) {
     GameState& s = g.st;
     // The MENU2 picture on screen is saved as the backdrop every frame restores.
-    s.per_life.fade_out_active = 0;
-    s.per_life.fade_in_active = 1;
-    s.per_life.palette_fade_step = 0;
-    s.per_life.fine_scroll = 0;
+    s.per_life.lights.fading_out = 0;
+    s.per_life.lights.fading_in = 1;
+    s.per_life.lights.fade_step = 0;
+    s.per_life.follow.fine_scroll = 0;
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
@@ -93,7 +93,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.screens.intro[0].faces_left = false;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneChildScript;
-    s.per_life.has_glider = 0;
+    s.per_life.player.has_glider = 0;
     s.frontend.intro_scene.run_frames = 0;
     s.frontend.intro_scene.phase = kSceneRunRight;
 }

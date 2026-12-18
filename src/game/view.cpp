@@ -164,7 +164,7 @@ RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind k
 
 u16 camera_px_x(const GameState& s) { return static_cast<u16>(s.camera.camera_col * 16 + s.view.modern.fine_x); }
 
-u16 camera_px_y(const GameState& s) { return static_cast<u16>(s.camera.camera_row * 16 + s.per_life.fine_scroll); }
+u16 camera_px_y(const GameState& s) { return static_cast<u16>(s.camera.camera_row * 16 + s.per_life.follow.fine_scroll); }
 
 void latch_modern_camera(Sim& g, bool note_cut) {
     ModernCamera& m = g.st.view.modern;

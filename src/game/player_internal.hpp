@@ -32,12 +32,12 @@ inline constexpr u8 kStateHurt = 8;
 // In glider mode the state's animation script is AnimSeqPtrTable[state + kGliderScripts].
 inline constexpr u8 kGliderScripts = 0x20;
 
-// per_life.player_air_flags in glider mode (normal mode never sets them).
+// per_life.player.flight in glider mode (normal mode never sets them).
 inline constexpr u8 kFlying = 0x01;      // in flight: glide gravity (+4 per frame, 1/8 the cap)
 inline constexpr u8 kFlightDive = 0x02;  // diving or stalling this frame: full gravity
 
-// The glider takes off after a run-up of this many frames at speed (per_life.glider_run_up),
-// with this much lift (per_life.glider_lift: frames of climb).
+// The glider takes off after a run-up of this many frames at speed (per_life.player.glider_run_up),
+// with this much lift (per_life.player.glider_lift: frames of climb).
 inline constexpr u8 kGliderTakeOffRunUp = 24;
 inline constexpr u8 kGliderTakeOffLift = 24;
 

@@ -47,7 +47,7 @@ namespace play {
 // wait.
 void present_frame_begin(Sim& g) {
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;
+    g.st.per_life.clock.frame_kept_pace = 0;
 }
 
 // Original: WaitSoundTicks, after its first step. Waits until three timer ticks have passed since
@@ -56,7 +56,7 @@ Pace wait_sound_ticks(Sim& g) {
     GameState& s = g.st;
     const u16 d = frame_tick_distance(s);
     if (d < kFrameTicks) return Pace::Frame;
-    if (d == kFrameTicks) ++s.per_life.frame_kept_pace;
+    if (d == kFrameTicks) ++s.per_life.clock.frame_kept_pace;
     s.clocks.last_frame_tick = s.clocks.timer_tick_count;
     return Pace::Now;
 }

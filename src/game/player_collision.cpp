@@ -134,7 +134,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
         set_player_airborne(g);
         return;
     }
-    pl.player_air_flags = 0;
+    pl.player.flight = 0;
     p.y &= ~0x0F;   // the top of the cell row the feet are in
     const i16 property = signed_surface_property(g, cell);
     if (property != 0) {
@@ -150,18 +150,18 @@ void land_player_on_ground(Sim& g, u16 cell) {
             if (offset < 16) p.y += offset - 16;
         }
     }
-    if (pl.fall_counter > kLandingDustFall) {
+    if (pl.player.fall_counter > kLandingDustFall) {
         emit_player_trail(g);
-        const i16 drop = p.y - pl.last_land_y;
+        const i16 drop = p.y - pl.player.last_land_y;
         if (drop >= kHardLandingDrop && p.vel_y >= kHardLandingSpeed) {
-            pl.last_land_y = p.y;
-            if (pl.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake_magnitude = 8;
-            if (pl.fall_counter > kHardLandingFall) {
+            pl.player.last_land_y = p.y;
+            if (pl.player.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake.magnitude = 8;
+            if (pl.player.fall_counter > kHardLandingFall) {
                 // a bounce: no landing this frame (the speed only where the level lets hard
                 // landings bounce)
                 if (s.live.header.level_flags.hard_landings_bounce()) p.vel_y = kLandingBounceSpeed;
                 p.frame = with_frame_number(p.frame, kFrameHardLanding);
-                pl.fall_counter = 0;
+                pl.player.fall_counter = 0;
                 return;
             }
         }
@@ -191,7 +191,7 @@ void ground_tile_snap_or_fall(Sim& g, u16 cell) {
 // held in the last four frames.
 void ground_tile_release_land(Sim& g, u16 cell) {
     g.st.slots.player.motion_shift = 0;
-    if (g.st.per_life.landing_block_timer != 0) set_player_airborne(g);
+    if (g.st.per_life.player.landing_block_timer != 0) set_player_airborne(g);
     else land_player_on_ground(g, cell);
 }
 
@@ -270,7 +270,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     if (p.y <= -1) {
         // above the map: nothing to touch
         apply_air_motion_anim(g);
-        s.per_life.airborne_flag = 0xFF;
+        s.per_life.player.airborne_flag = 0xFF;
         return;
     }
     const u16 ground_cell = cell_below(foot_cell);
@@ -337,23 +337,23 @@ void update_player_collision(Sim& g) {
     if (!out && s.live.header.level_flags.view_sinks()) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
     if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
-        if (s.game.current_level == kLevelFinalRun) pl.end_signal = 0xFF;
+        if (s.game.current_level == kLevelFinalRun) pl.outcome.game_end = 0xFF;
         else trigger_player_respawn(g);
     }
 
-    pl.airborne_flag = 0;
+    pl.player.airborne_flag = 0;
     update_player_tile_contact(g, cell_beside(foot_row_cells, tile_of(p.x)), scan_height);
 
-    if (pl.airborne_flag == 1) {
-        if (pl.player_on_platform == 0) {
+    if (pl.player.airborne_flag == 1) {
+        if (pl.player.on_platform == 0) {
             apply_air_motion_anim(g);
-            if (p.vel_y > 0) ++pl.fall_counter;
+            if (p.vel_y > 0) ++pl.player.fall_counter;
         } else {
             finish_player_landing(g);
-            pl.fall_counter = 0;
+            pl.player.fall_counter = 0;
         }
     } else {
-        pl.fall_counter = 0;
+        pl.player.fall_counter = 0;
     }
 
     if (p.y <= 0) return;

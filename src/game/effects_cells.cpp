@@ -139,7 +139,7 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     }
 
     // Other secrets count at most one hit every six frames (one timestamp for all of them).
-    const u16 now = s.per_life.sprite_pass_counter;
+    const u16 now = s.per_life.clock.sprite_pass_counter;
     const i16 since = now - s.session.last_effect_tick;
     if (std::abs(since) < static_cast<int>(kHitRateLimit)) return false;
     s.session.last_effect_tick = now;

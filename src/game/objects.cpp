@@ -287,14 +287,14 @@ void drain_player_energy(Sim& g) {
     constexpr i16 kBurstSpeedY = -0x80;
     GameState& s = g.st;
     // Both counters are bytes read as signed: going below zero is the wrap to 255.
-    --s.per_life.energy_pieces;
-    if (static_cast<i8>(s.per_life.energy_pieces) < 0) {
-        s.per_life.energy_pieces = kFullHeartPieces;
+    --s.per_life.player.energy_pieces;
+    if (static_cast<i8>(s.per_life.player.energy_pieces) < 0) {
+        s.per_life.player.energy_pieces = kFullHeartPieces;
         --s.life.energy;
         if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
     }
     const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kBonesBurstFrame};
-    spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
+    spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.player.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
 
 namespace {
@@ -381,14 +381,14 @@ ScriptStep step_creature_script(Sim& g, ChildSlot& creature) {
     constexpr u8 kTransformShake = 9;
     const ScriptWord step = read_script_step(creature.script.index, FollowJumps::All, child_script_word);
     const u16 command = step.word;
-    const u16 transform = g.st.per_life.enemy_transform_timer;
+    const u16 transform = g.st.per_life.world.enemy_transform_timer;
     // quirk: the transform timer's low byte joins the event flags, so while creatures are
     // transformed nearly every frame carries an event for kinds 10 and 11 (entities.md 5 step 4).
     const u8 events = static_cast<u8>(((command >> 8) & 0xE0) | (transform & 0xFF));
     g.st.scratch.script_frame_flags = events;   // observed by the trace (ScriptFrameFlags)
     const u16 frame = frame_number(static_cast<u16>(command + kScriptFrameBase));
     if (transform != 0) {
-        if (transform == kTransformShakeAt) g.st.per_life.shake_magnitude = kTransformShake;
+        if (transform == kTransformShakeAt) g.st.per_life.shake.magnitude = kTransformShake;
         if (const std::optional<u16> remapped = transformed_frame(frame)) return {frame_number(*remapped), events};
     }
     creature.script.index = static_cast<u16>(step.index + 1);

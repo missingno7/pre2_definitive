@@ -158,10 +158,10 @@ void scatter_player_energy(Sim& g) {
     // Six bones per heart plus one per loose piece. The pieces are added to the low byte only (no
     // carry); with at most three hearts and five pieces that is simply the sum.
     const u16 heart_bones = 6 * s.life.energy;
-    const u8 count_low = static_cast<u8>(heart_bones + s.per_life.energy_pieces);
+    const u8 count_low = static_cast<u8>(heart_bones + s.per_life.player.energy_pieces);
     if (count_low == 0) return;
     s.life.energy = 0;
-    s.per_life.energy_pieces = 0;
+    s.per_life.player.energy_pieces = 0;
     spawn_effect_burst(g, bones, 48, -128, (heart_bones & 0xFF00) | count_low);
 }
 
@@ -248,7 +248,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
 
     // On even frames a sliding particle animates: frames below 49h step on (the bones 46h..49h
     // spin), 49h goes back to 46h (without the frame word's flag bits).
-    if (s.per_life.sprite_pass_counter & 1) return;
+    if (s.per_life.clock.sprite_pass_counter & 1) return;
     if (p.vel_x == 0) return;
     const u16 frame = p.frame;
     const u16 number = p.frame_number();
@@ -270,7 +270,7 @@ void show_pickup(Sim& g, assets::EffectSource& pickup, u16 k, PoolSlot& record, 
     // Identity (scene.hpp (a), (c)): a new record when the slot was empty or the pickup changed.
     const bool new_record = record.is_free() || record.link.index != k;
     record.x = pickup.x;
-    const i16 sway = (g.st.per_life.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
+    const i16 sway = (g.st.per_life.clock.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
     pickup.y += sway;
     record.y = pickup.y;
     record.frame = pickup.frame;

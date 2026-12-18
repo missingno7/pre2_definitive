@@ -40,7 +40,7 @@ inline constexpr i16 kStompedFlightSpeed = -200;   // a stomped creature flies u
 void rebound(Sim& g, i16 speed_y, u8 depth) {
     GameState& s = g.st;
     s.slots.player.vel_y = speed_y;
-    s.per_life.fall_counter = 0;
+    s.per_life.player.fall_counter = 0;
     s.slots.player.y -= depth;
 }
 
@@ -51,9 +51,9 @@ void hurt_by_creature(Sim& g, unsigned c) {
     start_sound_effect(g, Sfx::CreatureHurts, slot_sound_source(child_at(s, c), child_slot_number(c)));
     spawner_of(g.st, c).flags &= ~assets::kEntFall;   // this creature will now die by bursting
     knock_back_player(g, static_cast<i16>(-4 * s.slots.player.vel_x), kHurtRecoilSpeed);   // back, faster
-    s.per_life.player_air_flags = 0;
-    const u8 had_glider = s.per_life.has_glider;
-    s.per_life.has_glider = 0;
+    s.per_life.player.flight = 0;
+    const u8 had_glider = s.per_life.player.has_glider;
+    s.per_life.player.has_glider = 0;
     if (had_glider != 0) return;
     --s.life.energy;
     if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
@@ -66,7 +66,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     GameState& s = g.st;
     ChildSlot& creature = child_at(s, c);
     PlayerSlot& player = s.slots.player;
-    if (s.per_life.enemy_transform_timer != 0) {
+    if (s.per_life.world.enemy_transform_timer != 0) {
         kill_creature(g, c, kSlotPlayer);
         return false;
     }
@@ -75,7 +75,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
         hurt_by_creature(g, c);
         return true;
     }
-    if (s.per_life.player_air_flags == 0) {
+    if (s.per_life.player.flight == 0) {
         // Not flying: a bounce. Every second bounce up to the 11th shows a growing popup.
         start_sound_effect(g, Sfx::Bounce, slot_sound_source(creature, child_slot_number(c)));
         const u8 bounces = creature.hit_counter >> 2;
@@ -219,7 +219,7 @@ struct PickupContact {
         else if (level == kLevelGorillaPart2) s.game.current_level = kLevelGorilla;
         if (level == kLevelSnow) s.game.current_level = kLevelSnowPart2 - 1;
         if (level == kLevelSnowPart2) s.game.current_level = kLevelSnow;
-        s.per_life.level_end_mode = kLevelEndExit;
+        s.per_life.outcome.level_end = kLevelEndExit;
         return Pass::End;
     }
 
@@ -239,11 +239,11 @@ struct PickupContact {
         GameState& s = g.st;
         sound(Sfx::Pickup);
         retire_pickup();
-        ++s.per_life.energy_pieces;
-        if (s.per_life.energy_pieces < kPiecesPerHeart) return Pass::Next;
+        ++s.per_life.player.energy_pieces;
+        if (s.per_life.player.energy_pieces < kPiecesPerHeart) return Pass::Next;
         if (s.life.energy == kFullEnergy) return Pass::Next;
         ++s.life.energy;
-        s.per_life.energy_pieces = 0;
+        s.per_life.player.energy_pieces = 0;
         return popup_and_next(kHeartPopupFrame);
     }
 
@@ -258,7 +258,7 @@ struct PickupContact {
         i16 speed_x = kBonusBounceSpeedX;
         if (r & 1) {
             speed_x = -kBonusBounceSpeedX;
-            s.per_life.shake_magnitude = kShakeSmall;
+            s.per_life.shake.magnitude = kShakeSmall;
         }
         p.vel_x = speed_x;
         p.frame = taken_frame;
@@ -279,7 +279,7 @@ struct PickupContact {
         sound(Sfx::Hurt);
         hurt_pose();
         scatter_player_energy(g);
-        s.per_life.shake_magnitude = kShakeSmall;
+        s.per_life.shake.magnitude = kShakeSmall;
         retire_pickup();
         return popup_and_next(kYuckPopupFrame);
     }
@@ -297,7 +297,7 @@ struct PickupContact {
         // release's program"); no exit of either release lies that high.
         if (s.slots.player.y > kExitMinPlayerY && type == pickup::kOpenExit) return open_exit();
         if (type == pickup::kWarp) {
-            s.per_life.level_end_mode = kLevelEndWarp;
+            s.per_life.outcome.level_end = kLevelEndWarp;
             return Pass::End;
         }
         if (type == pickup::kCheckpoint) return checkpoint();
@@ -334,8 +334,8 @@ struct PickupContact {
         if (type <= pickup::kLastBigBonus) return big_bonus(type);
         if (type <= pickup::kLastGlider) {
             sound(Sfx::Pickup);
-            if (s.per_life.has_glider != 0) return Pass::Next;   // already gliding: it stays
-            s.per_life.has_glider = 1;
+            if (s.per_life.player.has_glider != 0) return Pass::Next;   // already gliding: it stays
+            s.per_life.player.has_glider = 1;
             s.slots.player.current_anim_id = kAnimRestart;
             return retire_and_next();
         }
@@ -355,7 +355,7 @@ struct PickupContact {
             // Every target creature dies; the killer is this record (frame 0xFFFF: it "faces left").
             sound(Sfx::Bomb);
             each_target_creature([&](unsigned c, ChildSlot&) { kill_creature(g, c, slot); });
-            s.per_life.shake_magnitude = kShakeBomb;
+            s.per_life.shake.magnitude = kShakeBomb;
             retire_pickup();
             return popup_and_next(kSuperPopupFrame);
         }
@@ -371,21 +371,21 @@ struct PickupContact {
             return popup_and_next(kYeahPopupFrame);
         }
         if (type == pickup::kLightSwitchOff) {
-            if (s.per_life.lights_off_flag != 1) {
+            if (s.per_life.lights.off != 1) {
                 sound(Sfx::Hurt);
-                s.per_life.fade_in_active = 0;
-                s.per_life.fade_out_active = 1;
-                s.per_life.palette_fade_step = 0;
-                s.per_life.lights_off_flag = 1;
+                s.per_life.lights.fading_in = 0;
+                s.per_life.lights.fading_out = 1;
+                s.per_life.lights.fade_step = 0;
+                s.per_life.lights.off = 1;
             }
             return retire_and_next();
         }
         if (type == pickup::kLightSwitchOn) {
-            if (s.per_life.lights_off_flag != 0) {
-                s.per_life.fade_out_active = 0;
-                s.per_life.fade_in_active = 1;
-                s.per_life.palette_fade_step = 0;
-                s.per_life.lights_off_flag = 0;
+            if (s.per_life.lights.off != 0) {
+                s.per_life.lights.fading_out = 0;
+                s.per_life.lights.fading_in = 1;
+                s.per_life.lights.fade_step = 0;
+                s.per_life.lights.off = 0;
             }
             return retire_and_next();
         }
@@ -418,7 +418,7 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
 void knock_back_player(Sim& g, i16 vel_x, i16 vel_y) {
     PlayerSlot& player = g.st.slots.player;
     player.blink = kHurtBlink;
-    g.st.per_life.attack_anim_lock = 0;
+    g.st.per_life.player.attack_anim_lock = 0;
     player.vel_y = vel_y;
     player.vel_x = vel_x;
 }

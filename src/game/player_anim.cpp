@@ -4,7 +4,7 @@
 //
 // A script is a list of frame words in tables::kPlayerAnimScripts; a negative word jumps back
 // (normally to loop). The high byte of a frame word carries script flags (bit 6: the attack's
-// release frame), which the step reports in per_life.frame_flags_raw.
+// release frame), which the step reports in per_life.player.frame_flags_raw.
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/original_layout.hpp"
@@ -56,7 +56,7 @@ void advance_player_anim(Sim& g) {
         word = step.word;
         next = PlayerAnimRef{static_cast<u16>(step.index + 1)};
     }
-    g.st.per_life.frame_flags_raw = hi8(word);
+    g.st.per_life.player.frame_flags_raw = hi8(word);
     p.frame = frame_number(word) | mirror_bit(faces_left(p));
     p.anim_ptr = next;
 }

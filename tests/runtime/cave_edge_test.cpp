@@ -94,7 +94,7 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
             else if (tick >= 40) next(Phase::Enter);
             break;
         case Phase::Enter:
-            if (s.per_life.scroll_follow_gate == cave.gate) {
+            if (s.per_life.follow.scroll_follow_gate == cave.gate) {
                 o.entered = true;
                 // The first platform that moves sideways on this screen.
                 for (std::size_t k = 0; k < s.live.terrain_entities.size() && platform < 0; ++k) {
@@ -120,10 +120,10 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
             // the camera to the room and sets the gate.
             s.live.cave_triggers[static_cast<std::size_t>(rec)].source_tile =
                 static_cast<u16>(((s.slots.player.y >> 4) & 0xFF) << 8 | ((s.slots.player.x >> 4) & 0xFF));
-            s.per_life.landing_block_timer = 8;
+            s.per_life.player.landing_block_timer = 8;
             break;
         case Phase::Board: {
-            if (s.per_life.player_on_platform != 0) {
+            if (s.per_life.player.on_platform != 0) {
                 o.landed = true;
                 s.game.lives = 9;   // enough to tell one more death from a death at every restart
                 lives = s.game.lives;
@@ -158,7 +158,7 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
                 const assets::TerrainEntity& t = s.live.terrain_entities[static_cast<std::size_t>(platform)];
                 std::printf("    ride %d: player %u,%u platform %u,%u on %u camera %u\n", phase_tick, static_cast<unsigned>(as_unsigned(s.slots.player.x)),
                             static_cast<unsigned>(as_unsigned(s.slots.player.y)), static_cast<unsigned>(as_unsigned(t.x)), static_cast<unsigned>(as_unsigned(t.y)),
-                            static_cast<unsigned>(s.per_life.player_on_platform), static_cast<unsigned>(s.camera.camera_col));
+                            static_cast<unsigned>(s.per_life.player.on_platform), static_cast<unsigned>(s.camera.camera_col));
             }
             break;
         case Phase::After:
@@ -167,7 +167,7 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
                 lives = s.game.lives;
             }
             // Thirty seconds of play (24.3 ticks a second) after the death.
-            if (phase_tick == 2) o.main_region_after = s.view.region == RegionKind::Main && s.per_life.scroll_follow_gate == 0;
+            if (phase_tick == 2) o.main_region_after = s.view.region == RegionKind::Main && s.per_life.follow.scroll_follow_gate == 0;
             if (phase_tick > 729) next(Phase::Done);
             break;
         case Phase::Done: break;
@@ -214,17 +214,17 @@ std::vector<Tick> random_play(const assets::AssetStore& store, int level, int re
         const assets::CaveTrigger cave = s.live.cave_triggers[static_cast<std::size_t>(rec)];
         if (++tick < 40) return;
         if (!inside) {
-            if (s.per_life.scroll_follow_gate == cave.gate) {
+            if (s.per_life.follow.scroll_follow_gate == cave.gate) {
                 inside = true;
             } else {
                 if (++wait > 60) done = true;
                 s.live.cave_triggers[static_cast<std::size_t>(rec)].source_tile =
                     static_cast<u16>(((s.slots.player.y >> 4) & 0xFF) << 8 | ((s.slots.player.x >> 4) & 0xFF));
-                s.per_life.landing_block_timer = 8;
+                s.per_life.player.landing_block_timer = 8;
                 return;
             }
         }
-        if (s.per_life.scroll_follow_gate != cave.gate || trace.size() >= 700) {
+        if (s.per_life.follow.scroll_follow_gate != cave.gate || trace.size() >= 700) {
             done = true;
             return;
         }

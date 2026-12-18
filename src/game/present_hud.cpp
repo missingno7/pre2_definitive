@@ -152,7 +152,7 @@ void draw_status_bar_background(Sim& g) {
 void update_hud(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    if (s.per_life.respawn_state != 0) return;
+    if (s.per_life.outcome.respawn != 0) return;
     award_extra_lives(g);
     // HudDirtyCount: the glyphs and the BONUS box drawn below, a byte as in the original.
     u8 hud_dirty_count = 0;
@@ -197,9 +197,9 @@ void update_hud(Sim& g) {
     // The BONUS letters: the collected ones, or all five blinking while the bonus flash runs.
     u8 letters;
     bool redraw_letters = true;
-    if (s.per_life.bonus_flash_timer != 0) {
+    if (s.per_life.bonus.flash_timer != 0) {
         ps.hud_cache_bonus = kHudCacheInvalidByte;
-        letters = (s.per_life.sprite_pass_counter & 1) ? 0x1F : 0x00;
+        letters = (s.per_life.clock.sprite_pass_counter & 1) ? 0x1F : 0x00;
     } else {
         letters = s.game.bonus_letter_mask;
         if (ps.hud_cache_bonus == letters) redraw_letters = false;

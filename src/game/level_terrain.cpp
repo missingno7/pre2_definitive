@@ -40,7 +40,7 @@ inline constexpr u8 kFallLanded = 2;
 // taken off at entry and added back at the end.
 void update_falling_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainFalling& f) {
     GameState& s = g.st;
-    s.per_life.platform_delta_x = 0;
+    s.per_life.player.platform_delta_x = 0;
     e.y -= f.displacement;
     switch (f.state) {
     case kFallRest: {
@@ -70,7 +70,7 @@ void update_falling_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainFa
         if (speed < kMaxFallSpeed) f.fall_speed += kFallAcceleration;
         // quirk: the rest and landed states leave PlatformDeltaY stale (entities.md 11).
         const i16 step = speed >> 4;   // whole pixels of this frame's speed
-        s.per_life.platform_delta_y = step;
+        s.per_life.player.platform_delta_y = step;
         f.displacement += step;
         // It stops on ground (not on deadly ground), or two rows below the map. The row is
         // compared unsigned: a row above the map counts as below it.
@@ -121,8 +121,8 @@ inline constexpr std::array<Direction, 8> kDirections = {
 // reverses. A platform at rest that is neither ridden nor always moving stays put.
 void update_moving_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainDirectional& d) {
     GameState& s = g.st;
-    s.per_life.platform_delta_x = 0;
-    s.per_life.platform_delta_y = 0;
+    s.per_life.player.platform_delta_x = 0;
+    s.per_life.player.platform_delta_y = 0;
     const i8 target = static_cast<i8>(d.target_speed());   // the low byte, signed
     if (d.cur_speed == 0 && target >= 0 && (e.flags & (assets::kTerrainRidden | assets::kTerrainAlways)) == 0) return;
     i8 speed = d.cur_speed;
@@ -134,9 +134,9 @@ void update_moving_platform(Sim& g, assets::TerrainEntity& e, assets::TerrainDir
     const Direction dir = kDirections[e.flags & 7];
     const i8 step_x = static_cast<i8>(dir.x * speed);
     const i8 step_y = static_cast<i8>(dir.y * speed);
-    s.per_life.platform_delta_x = step_x;
+    s.per_life.player.platform_delta_x = step_x;
     e.x += step_x;
-    s.per_life.platform_delta_y = step_y;
+    s.per_life.player.platform_delta_y = step_y;
     e.y += step_y;
     if (d.target_speed() == as_unsigned(d.cur_speed)) {
         u16 cruised = d.counter + 1;
@@ -157,10 +157,10 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     const SlotHeader& platform = s.slots.header(slot);
-    if (s.per_life.player_on_platform != 0) return false;
+    if (s.per_life.player.on_platform != 0) return false;
     if (platform.y <= p.y) return false;
     const i16 saved_y = p.y;
-    const i16 carry_y = s.per_life.platform_delta_y;
+    const i16 carry_y = s.per_life.player.platform_delta_y;
     if (carry_y >= 0) p.y += carry_y;
     const u16 saved_frame = p.frame;
     p.frame = kLandingTestFrame;
@@ -168,9 +168,9 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
     p.frame = saved_frame;
     p.y = saved_y;
     if (!touches) return false;
-    s.per_life.player_on_platform = 1;
+    s.per_life.player.on_platform = 1;
     p.motion_shift = 0;
-    p.x += s.per_life.platform_delta_x;
+    p.x += s.per_life.player.platform_delta_x;
     finish_player_landing(g);
     // Stand on the platform's top; above it, ride along with its vertical motion.
     const u16 frame = platform.frame_number();
@@ -180,7 +180,7 @@ bool try_land_on_platform(Sim& g, unsigned slot) {
         p.y = top + 1;
         p.vel_y = 1;
     } else {
-        p.vel_y = s.per_life.platform_delta_y * 16;
+        p.vel_y = s.per_life.player.platform_delta_y * 16;
     }
     return true;
 }
@@ -196,7 +196,7 @@ void update_terrain_entities(Sim& g) {
     unsigned shown = 0;   // render slots written from 91
     const bool grows = s.view.pools_grow();
     const ViewGeometry& view = s.view.geo;
-    s.per_life.player_on_platform = 0;
+    s.per_life.player.on_platform = 0;
     for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
         assets::TerrainEntity& e = s.live.terrain_entities[k];
         if (e.is_free()) continue;

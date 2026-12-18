@@ -101,14 +101,14 @@ Tick facts(const GameState& s, bool over, bool ending) {
     const GameProgress& g = s.game;
     const int px = sx(p.x), py = sx(p.y);
     ev["action"] = p.current_anim_id < std::size(kActions) ? kActions[p.current_anim_id] : "none";
-    ev["air"] = f.airborne_flag == 0 || f.airborne_flag == 2 ? "0" : f.airborne_flag == 1 ? "1" : "above";
-    ev["ride"] = num(f.player_on_platform);
-    ev["fly"] = num(f.has_glider);
-    ev["glide"] = num(f.player_air_flags != 0);   // soaring: speed and pitch instead of actions
+    ev["air"] = f.player.airborne_flag == 0 || f.player.airborne_flag == 2 ? "0" : f.player.airborne_flag == 1 ? "1" : "above";
+    ev["ride"] = num(f.player.on_platform);
+    ev["fly"] = num(f.player.has_glider);
+    ev["glide"] = num(f.player.flight != 0);   // soaring: speed and pitch instead of actions
     ev["hurt"] = num(p.blink != 0);
     ev["lives"] = num(g.lives);
     ev["energy"] = num(s.life.energy);
-    ev["food"] = num(f.energy_pieces);
+    ev["food"] = num(f.player.energy_pieces);
     ev["score"] = std::to_string(g.score());
     ev["bonus-lives"] = num(g.extra_life_blocks);
     ev["weapon"] = num(g.player_weapon_type);
@@ -118,14 +118,14 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["secrets"] = num(s.level.secret_cells_revealed);
     ev["totals"] = num(s.level.level_item_total) + "," + num(s.level.secret_cell_total);   // what the tally counts against
     ev["checkpoint"] = xy(as_unsigned(s.level.checkpoint_x), as_unsigned(s.level.checkpoint_y));
-    ev["transformed"] = num(f.enemy_transform_timer != 0);
-    ev["dark"] = num(f.lights_off_flag);
-    ev["locked"] = num(f.scroll_follow_gate);
+    ev["transformed"] = num(f.world.enemy_transform_timer != 0);
+    ev["dark"] = num(f.lights.off);
+    ev["locked"] = num(f.follow.scroll_follow_gate);
     mo["hero"] = xy(px, py) + "," + xy(sx(p.vel_x), sx(p.vel_y)) + ((p.facing & 0x80) ? ",L" : ",R");
-    mo["view"] = xy(s.camera.camera_col * 16, s.camera.camera_row * 16 + f.fine_scroll);
-    hi["timers"] = num(p.blink) + "," + num(f.attack_recovery_timer) + "," + num(f.charge_level) + "," + num(f.enemy_transform_timer) + "," +
-                   num(f.landing_block_timer) + "," + num(f.jump_cooldown);
-    hi["flight"] = num(s.session.glider_pitch) + "," + num(f.glider_lift) + "," + num(f.glider_run_up);
+    mo["view"] = xy(s.camera.camera_col * 16, s.camera.camera_row * 16 + f.follow.fine_scroll);
+    hi["timers"] = num(p.blink) + "," + num(f.player.attack_recovery_timer) + "," + num(f.player.charge_level) + "," + num(f.world.enemy_transform_timer) + "," +
+                   num(f.player.landing_block_timer) + "," + num(f.player.jump_cooldown);
+    hi["flight"] = num(s.session.glider_pitch) + "," + num(f.player.glider_lift) + "," + num(f.player.glider_run_up);
     for (std::size_t i = 0; i < s.live.effect_sources.size(); ++i) {
         const auto& e = s.live.effect_sources[i];
         if (e.frame != assets::kEffectSourceUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
@@ -221,19 +221,19 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     const u16 w = static_cast<u16>(v);
     if (n == "lives") s.game.lives = b;
     else if (n == "energy") s.life.energy = b;
-    else if (n == "energy_pieces") s.per_life.energy_pieces = b;
+    else if (n == "energy_pieces") s.per_life.player.energy_pieces = b;
     else if (n == "score_low") s.game.score_low = w;
     else if (n == "score_high") s.game.score_high = w;
     else if (n == "extra_life_blocks") s.game.extra_life_blocks = w;
     else if (n == "weapon") s.game.player_weapon_type = b;
     else if (n == "bonus_letters") s.game.bonus_letter_mask = b;
     else if (n == "key_items") s.game.special_item_mask = b;
-    else if (n == "gliding") s.per_life.player_air_flags = b;
-    else if (n == "lights_off") s.per_life.lights_off_flag = b;
-    else if (n == "transform_timer") s.per_life.enemy_transform_timer = w;
-    else if (n == "level_end") s.per_life.level_end_mode = b;
-    else if (n == "end_signal") s.per_life.end_signal = b;
-    else if (n == "respawn") s.per_life.respawn_state = b;
+    else if (n == "gliding") s.per_life.player.flight = b;
+    else if (n == "lights_off") s.per_life.lights.off = b;
+    else if (n == "transform_timer") s.per_life.world.enemy_transform_timer = w;
+    else if (n == "level_end") s.per_life.outcome.level_end = b;
+    else if (n == "end_signal") s.per_life.outcome.game_end = b;
+    else if (n == "respawn") s.per_life.outcome.respawn = b;
     else if (n == "boss_energy") s.live.boss.boss_energy = w;
     else if (n == "level9_boss_energy") s.level9.level9_boss_energy = w;
     else if (n == "level5_hits_left") s.level5.level5_hits_left = b;
@@ -244,7 +244,7 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "checkpoint_x") s.level.checkpoint_x = w;
     else if (n == "checkpoint_y") s.level.checkpoint_y = w;
     else if (n == "flying") {   // as the wings item does it: the action is chosen anew
-        s.per_life.has_glider = b;
+        s.per_life.player.has_glider = b;
         if (b) s.slots.player.current_anim_id = 0xFF;
     } else throw std::runtime_error("unknown setup: " + n);
 }
@@ -347,14 +347,14 @@ private:
         ticked_ = true;
         if (c_.from_level >= 0 && level_ == 0 && tick_ == 0) {
             if (c_.from_exit) s.game.current_level = static_cast<u8>(c_.level - 1);
-            s.per_life.level_end_mode = c_.from_exit ? 0x01 : 0xFF;
+            s.per_life.outcome.level_end = c_.from_exit ? 0x01 : 0xFF;
         }
         if (level_ == c_.first_level()) {
             if (c_.hero && tick_ == 0) {
                 s.game.lives = 9;
                 s.level.checkpoint_x = static_cast<u16>(c_.hero_x);
                 s.level.checkpoint_y = static_cast<u16>(c_.hero_y);
-                s.per_life.respawn_state = 2;
+                s.per_life.outcome.respawn = 2;
             }
             for (const Change& q : c_.changes)
                 if (q.tick + c_.first_tick() == tick_) apply(s, q.name, q.value);

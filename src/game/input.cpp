@@ -84,7 +84,7 @@ void decode_inputs(InputState& in, u8 bits) {
 void play_back_inputs(Sim& g) {
     InputState& in = g.st.input;
     InputLog& log = g.st.input_log;
-    if (in.last_scan_code != 0) g.st.per_life.end_signal = 1;
+    if (in.last_scan_code != 0) g.st.per_life.outcome.game_end = 1;
     u8 bits = 0;
     if (log.input_log_cursor != 0 && log.demo_repeat_count != 0) {
         --log.demo_repeat_count;
@@ -93,7 +93,7 @@ void play_back_inputs(Sim& g) {
         const InputLogEntry entry = log_entry_at(g, log.input_log_cursor);
         // quirk (input.md 6): the end word ends the demo but still applies its value AAh for this
         // poll
-        if (make16(entry.value, entry.count) == kInputLogEnd) g.st.per_life.end_signal = 1;
+        if (make16(entry.value, entry.count) == kInputLogEnd) g.st.per_life.outcome.game_end = 1;
         log.input_log_cursor += 2;
         log.demo_input_value = entry.value;
         log.demo_repeat_count = entry.count;

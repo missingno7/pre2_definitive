@@ -73,7 +73,7 @@ void look_around(Sim& g) {
     const PlayerSlot& p = s.slots.player;
     set_player_anim_locked(g, kAnimLookAround, kAnimLookAround);
     advance_player_anim(g);
-    if (!s.live.header.level_flags.follows_horizontally() || s.per_life.scroll_follow_gate != 0) return;
+    if (!s.live.header.level_flags.follows_horizontally() || s.per_life.follow.scroll_follow_gate != 0) return;
     if (look_with_modern_camera(g, body_mirrored(p))) return;
     // c/player.c idle look: the view geometry's idle_look_left / right (2 / 17, measured on the
     // original window centred in a wider view). The player's column in the view is compared
@@ -92,16 +92,16 @@ void update_player_state_idle(Sim& g, u8 script) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     PerLifeBlock& pl = s.per_life;
-    if (pl.attack_anim_lock != 0) {
+    if (pl.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
     }
-    pl.glider_run_up = 0;
+    pl.player.glider_run_up = 0;
     apply_wind_drift(g);
     apply_player_friction(g);
-    if (pl.player_on_platform == 0 && p.vel_y != 0) {
+    if (pl.player.on_platform == 0 && p.vel_y != 0) {
         // in the air: the collision shows the airborne frame; the animation key is kept
-        if (pl.jump_frame > 4) apply_wind_drift(g);
+        if (pl.player.jump_frame > 4) apply_wind_drift(g);
         return;
     }
     const int speed = std::abs(p.vel_x);
@@ -122,11 +122,11 @@ void update_player_state_idle(Sim& g, u8 script) {
         // Standing still. Look is keypad 5, or left and right together (the input bytes ANDed).
         const InputState& in = s.input;
         const bool look_held = in.input_look != 0 || (in.input_right & in.input_left) != 0;
-        if (!look_held && pl.player_action_ticks >= kOutOfBreathTicks) {
-            pl.player_action_ticks -= 3;
+        if (!look_held && pl.player.action_ticks >= kOutOfBreathTicks) {
+            pl.player.action_ticks -= 3;
             set_player_anim_locked(g, kAnimOutOfBreath, kAnimOutOfBreath);
             advance_player_anim(g);
-        } else if (look_held && pl.player_on_platform == 0) {
+        } else if (look_held && pl.player.on_platform == 0) {
             look_around(g);
         } else if (idle_fidget_due(s.clocks.slow_tick_count)) {
             set_player_anim_locked(g, kAnimIdleFidget, kAnimIdleFidget);
@@ -142,11 +142,11 @@ void update_player_state_idle(Sim& g, u8 script) {
 void jump_body(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
     PerLifeBlock& pl = g.st.per_life;
-    pl.player_on_platform = 0;
-    const u8 jump_frame = pl.jump_frame++;
+    pl.player.on_platform = 0;
+    const u8 jump_frame = pl.player.jump_frame++;
     if (jump_frame < kJumpArcFrames) {
         i16 lift = tables::kJumpArcVelTable[jump_frame];
-        if (pl.has_glider != 0) lift >>= 1;   // the glider hops lower (rounding down)
+        if (pl.player.has_glider != 0) lift >>= 1;   // the glider hops lower (rounding down)
         p.vel_y = p.vel_y + lift;
     } else {
         apply_player_gravity(g, kFallSpeed);
@@ -163,11 +163,11 @@ void jump_body(Sim& g) {
 
 // Original: UpdatePlayerStateJump. State 2; refused (idle instead) while the jump cooldown runs.
 void update_player_state_jump(Sim& g, u8 script) {
-    if (g.st.per_life.attack_anim_lock != 0) {
+    if (g.st.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
     }
-    if (g.st.per_life.jump_cooldown != 0) {
+    if (g.st.per_life.player.jump_cooldown != 0) {
         update_player_state_idle(g, script);
         return;
     }
@@ -179,14 +179,14 @@ void update_player_state_jump(Sim& g, u8 script) {
 void update_player_glider_up(Sim& g) {
     PerLifeBlock& pl = g.st.per_life;
     PlayerSlot& p = g.st.slots.player;
-    if (pl.glider_run_up < kGliderTakeOffRunUp) {
+    if (pl.player.glider_run_up < kGliderTakeOffRunUp) {
         jump_body(g);
         return;
     }
-    pl.player_air_flags = kFlying;
-    pl.glider_lift = kGliderTakeOffLift;
+    pl.player.flight = kFlying;
+    pl.player.glider_lift = kGliderTakeOffLift;
     p.y -= 3;
-    pl.glider_run_up = 0;
+    pl.player.glider_run_up = 0;
     apply_wind_drift(g);
     apply_wind_drift(g);
 }
@@ -194,12 +194,12 @@ void update_player_glider_up(Sim& g) {
 // Original: UpdatePlayerStateCharge. State 4 (crouch_walk: Down with left or right); charges the club.
 void update_player_state_charge(Sim& g, u8 script) {
     GameState& s = g.st;
-    if (s.per_life.attack_anim_lock != 0) {
+    if (s.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
     }
-    s.per_life.player_action_ticks = 0;
-    s.per_life.landing_block_timer = 4;
+    s.per_life.player.action_ticks = 0;
+    s.per_life.player.landing_block_timer = 4;
     increment_charge_level(g);
     const int speed = std::abs(s.slots.player.vel_x);
     if (speed > kCrouchWalkSpeed) {
@@ -216,12 +216,12 @@ void update_player_state_charge(Sim& g, u8 script) {
 // Original: UpdatePlayerStateCrouch. State 5; glider states 0 and 3..7 (standing).
 void update_player_state_crouch(Sim& g, u8 key, u8 script) {
     GameState& s = g.st;
-    if (s.per_life.attack_anim_lock != 0) {
+    if (s.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
     }
-    s.per_life.glider_run_up = 0;
-    s.per_life.landing_block_timer = 4;
+    s.per_life.player.glider_run_up = 0;
+    s.per_life.player.landing_block_timer = 4;
     set_player_anim(g, key, script);
     advance_player_anim(g);
     apply_player_friction(g);
@@ -231,17 +231,17 @@ void update_player_state_crouch(Sim& g, u8 key, u8 script) {
 // Original: UpdatePlayerStateRun. State 1 (both modes); the glider counts its run-up at speed.
 void update_player_state_run(Sim& g, u8 key, u8 script) {
     GameState& s = g.st;
-    if (s.per_life.attack_anim_lock != 0) {
+    if (s.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
     }
     // the 16-bit absolute value, compared signed: -32768 stays negative, as in the original
     const i16 speed = wrap16(std::abs(s.slots.player.vel_x));
-    if (speed >= kGliderRunUpSpeed && s.per_life.has_glider != 0) {
-        s.per_life.glider_run_up = sat_inc8(s.per_life.glider_run_up);
-        if (s.per_life.glider_run_up == kRunUpTrailFrame) emit_player_trail(g);
+    if (speed >= kGliderRunUpSpeed && s.per_life.player.has_glider != 0) {
+        s.per_life.player.glider_run_up = sat_inc8(s.per_life.player.glider_run_up);
+        if (s.per_life.player.glider_run_up == kRunUpTrailFrame) emit_player_trail(g);
     }
-    s.per_life.player_action_ticks = sat_inc8(s.per_life.player_action_ticks);
+    s.per_life.player.action_ticks = sat_inc8(s.per_life.player.action_ticks);
     apply_player_acceleration(g, kRunSpeed);
     apply_wind_drift(g);
     set_player_anim(g, key, script);
@@ -286,7 +286,7 @@ void dispatch_player_state(Sim& g, PlayerStateHandler handler, u8 key, u8 script
 void apply_player_acceleration(Sim& g, i16 speed_limit) {
     PlayerSlot& p = g.st.slots.player;
     i16 push = 0;
-    if (g.st.per_life.horizontal_input_held != 0) push = p.facing * 16;
+    if (g.st.per_life.player.horizontal_input_held != 0) push = p.facing * 16;
     // a shift by 16 or more leaves only the sign, as a shift by 15
     push >>= p.motion_shift > 15 ? 15 : p.motion_shift;
     const i16 speed = p.vel_x + push;
@@ -300,7 +300,7 @@ void apply_player_acceleration(Sim& g, i16 speed_limit) {
 // leftward speed beyond kWindFloorSpeed is cut to it; there is no cap to the right.
 void apply_wind_drift(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
-    p.vel_x -= g.st.per_life.snow_wind >> 3;
+    p.vel_x -= g.st.per_life.world.snow_wind >> 3;
     if (p.vel_x < kWindFloorSpeed) p.vel_x = kWindFloorSpeed;
 }
 
@@ -309,7 +309,7 @@ void apply_wind_drift(Sim& g) {
 void apply_player_gravity(Sim& g, i16 fall_speed_limit) {
     PlayerSlot& p = g.st.slots.player;
     i16 gravity = 16;
-    if (g.st.per_life.player_air_flags == kFlying) {
+    if (g.st.per_life.player.flight == kFlying) {
         gravity = 4;
         fall_speed_limit >>= 3;
     }
@@ -337,19 +337,19 @@ void apply_air_motion_anim(Sim& g) {
     apply_player_acceleration(g, kAirSpeed);
     apply_player_gravity(g, kFallSpeed);
     u8 frame = 0;
-    if (s.per_life.has_glider != 0) {
+    if (s.per_life.player.has_glider != 0) {
         frame = p.vel_y >= 0 ? kFrameGliderFalling : kFrameGliderRising;
     } else {
         if (p.vel_y <= 0) return;
-        s.per_life.jump_cooldown = kJumpCooldown;
-        if (s.per_life.attack_anim_lock != 0) return;
-        frame = s.per_life.fall_counter >= 12 ? kFrameFallingLong : kFrameFalling;
+        s.per_life.player.jump_cooldown = kJumpCooldown;
+        if (s.per_life.player.attack_anim_lock != 0) return;
+        frame = s.per_life.player.fall_counter >= 12 ? kFrameFallingLong : kFrameFalling;
     }
     p.frame = frame | mirror_bit(faces_left(p));
 }
 
 // Original: SetPlayerAirborne.
-void set_player_airborne(Sim& g) { g.st.per_life.airborne_flag |= 1; }
+void set_player_airborne(Sim& g) { g.st.per_life.player.airborne_flag |= 1; }
 
 // Original: BlockPlayerHorizontal (a wall): this frame's X step is undone, even when the X update
 // had refused it, and the player stops.
@@ -361,7 +361,7 @@ void block_player_horizontal(Sim& g) {
 
 // Original: IncrementChargeLevel.
 void increment_charge_level(Sim& g) {
-    u8& charge = g.st.per_life.charge_level;
+    u8& charge = g.st.per_life.player.charge_level;
     if (charge <= kChargeCap) charge += 2;
 }
 
@@ -369,7 +369,7 @@ void increment_charge_level(Sim& g) {
 
 // Original: MaybeEmitPlayerTrail. Dust on every fourth frame (of the sprite pass counter).
 void maybe_emit_player_trail(Sim& g) {
-    if ((g.st.per_life.sprite_pass_counter & 3) != 0) return;
+    if ((g.st.per_life.clock.sprite_pass_counter & 3) != 0) return;
     emit_player_trail(g);
 }
 
@@ -397,23 +397,23 @@ void trigger_player_respawn(Sim& g) { trigger_player_respawn_core(g); }
 // Original: TriggerPlayerRespawnCore.
 void trigger_player_respawn_core(Sim& g) {
     GameState& s = g.st;
-    if (s.per_life.respawn_state != 0) return;
+    if (s.per_life.outcome.respawn != 0) return;
     if (s.game.lives == 0) {
-        s.per_life.end_signal = 1;
+        s.per_life.outcome.game_end = 1;
         return;
     }
     --s.game.lives;
     s.life.energy = 0;
-    s.per_life.respawn_state = 2;
+    s.per_life.outcome.respawn = 2;
 }
 
 // Original: FinishPlayerLanding.
 void finish_player_landing(Sim& g) {
     PerLifeBlock& pl = g.st.per_life;
-    pl.jump_cooldown = sat_dec8(pl.jump_cooldown);
-    pl.jump_frame = 0;
-    pl.airborne_flag = 2;
-    pl.last_land_y = g.st.slots.player.y;
+    pl.player.jump_cooldown = sat_dec8(pl.player.jump_cooldown);
+    pl.player.jump_frame = 0;
+    pl.player.airborne_flag = 2;
+    pl.player.last_land_y = g.st.slots.player.y;
 }
 
 }  // namespace pre2

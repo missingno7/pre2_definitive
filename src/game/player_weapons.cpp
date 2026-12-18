@@ -154,18 +154,18 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
     set_player_anim(g, key, script);
     advance_player_anim(g);
     apply_player_friction(g);
-    s.per_life.player_action_ticks = sat_inc8(s.per_life.player_action_ticks);
+    s.per_life.player.action_ticks = sat_inc8(s.per_life.player.action_ticks);
     const WeaponRecord& weapon = current_weapon(g);
     const u8 weapon_number = s.game.player_weapon_type;
     // a charged attack hits four times as hard (the power is a byte: it wraps)
-    s.game.player_attack_power = s.per_life.charge_level != 0 ? static_cast<u8>(weapon.power << 2) : weapon.power;
-    const bool release_frame = (s.per_life.frame_flags_raw & kReleaseFrameFlag) != 0;
-    s.per_life.attack_anim_lock = release_frame ? 0 : kReleaseFrameFlag;
+    s.game.player_attack_power = s.per_life.player.charge_level != 0 ? static_cast<u8>(weapon.power << 2) : weapon.power;
+    const bool release_frame = (s.per_life.player.frame_flags_raw & kReleaseFrameFlag) != 0;
+    s.per_life.player.attack_anim_lock = release_frame ? 0 : kReleaseFrameFlag;
     if (!release_frame) {
         show_club(g, weapon);
         return;
     }
-    s.per_life.attack_recovery_timer = weapon.recovery_time;
+    s.per_life.player.attack_recovery_timer = weapon.recovery_time;
     start_sound_effect(g, attack_sound(weapon_number), AudioSource{AudioSourceKind::Player, false, p.x, p.y});
     i16 hop = 0;
     if (p.current_anim_id != kStateJumpAttack) {
@@ -176,7 +176,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
             maybe_emit_player_trail(g);
         }
     }
-    if (s.per_life.player_on_platform == 0) p.vel_y += hop;
+    if (s.per_life.player.on_platform == 0) p.vel_y += hop;
 
     const bool throws = (weapon.flags & 1) != 0;
     bool throw_failed = false;
@@ -187,7 +187,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
         }
         throw_failed = true;
     }
-    if (s.per_life.fall_counter != 0) {
+    if (s.per_life.player.fall_counter != 0) {
         // quirk: falling, the sprite is hidden, with a Y offset the original reads from a record
         // it never meant to (attack_tail_y_offset, original_layout.hpp)
         place_player_sprite(g, kSlotFree, 0, attack_tail_y_offset(g, weapon_number, throw_failed));

@@ -84,8 +84,8 @@ Summary summarize(Game& game, const std::vector<AudioBlock>& audio) {
     put(r.bytes, s.slots.player.frame);
     put(r.bytes, s.camera.camera_col);
     put(r.bytes, s.camera.camera_row);
-    put(r.bytes, s.per_life.sprite_pass_counter);
-    put(r.bytes, s.per_life.end_signal);
+    put(r.bytes, s.per_life.clock.sprite_pass_counter);
+    put(r.bytes, s.per_life.outcome.game_end);
     put(r.bytes, s.life.energy);
     put(r.bytes, s.flow.program);
     put(r.bytes, s.flow.frame);

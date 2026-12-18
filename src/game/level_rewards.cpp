@@ -78,13 +78,13 @@ void apply_collection_rewards(Sim& g) {
     if (s.game.bonus_letter_mask == kAllBonusLetters) {
         spawn_effect_burst(g, Burst{s.slots.player.x, wrap16(s.slots.player.y - kFridgeDropHeight), kFridgeFrame}, 0, 0, 1);
         s.game.bonus_letter_mask = 0;
-        s.per_life.bonus_complete_flag = 1;
-        s.per_life.bonus_flash_timer = kBonusFlashFrames;
+        s.per_life.bonus.complete = 1;
+        s.per_life.bonus.flash_timer = kBonusFlashFrames;
         return;
     }
     if ((s.game.special_item_mask & kUtensilBits) == kUtensilBits) {
         s.game.special_item_mask &= ~kUtensilBits;
-        s.per_life.enemy_transform_timer = kTransformFrames;
+        s.per_life.world.enemy_transform_timer = kTransformFrames;
     }
 }
 

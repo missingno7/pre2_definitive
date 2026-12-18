@@ -119,7 +119,7 @@ u16 iris_scan(Sim& g, unsigned points) {
 // Original: ClearStaggeredBlocks, up to its first step. The vertical fine scroll is reset.
 void begin_staggered_blocks(Sim& g) {
     PlayFlowState& f = g.st.flow;
-    g.st.per_life.fine_scroll = 0;
+    g.st.per_life.follow.fine_scroll = 0;
     f.wipe = WipeKind::StaggeredBlocks;
     f.wipe_phase = WipePhase::Step;
     f.wipe_column_base = 0;   // relative to the page shown
@@ -195,7 +195,7 @@ void begin_iris_close(Sim& g) {
     for (unsigned slot = kSlotProjectile0; slot < kSlotCount; ++slot) set_slot_frame(g, slot, kSlotFree);
 
     f.iris_center_x = static_cast<u16>(s.slots.player.x - camera_px_x(s));
-    f.iris_center_y = static_cast<u16>(s.slots.player.y - s.camera.camera_row * 16 - 16 - s.per_life.fine_scroll);
+    f.iris_center_y = static_cast<u16>(s.slots.player.y - s.camera.camera_row * 16 - 16 - s.per_life.follow.fine_scroll);
     // The scan starts at twice the centre's row, at least at row 240 (an unsigned compare).
     const u16 bottom = static_cast<u16>(f.iris_center_y << 1);
     f.iris_bottom_row = bottom < kIrisMinBottomRow ? kIrisMinBottomRow : bottom;

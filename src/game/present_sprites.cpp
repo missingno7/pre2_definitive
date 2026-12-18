@@ -57,7 +57,7 @@ void draw_object(Sim& g, unsigned slot) {
     // A blinking sprite is drawn black except on every 4th pass.
     h.blink = sat_dec8(h.blink);
     SpritePass pass;
-    if (h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0) {
+    if (h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0) {
         pass = frame_flashing(frame_word) ? SpritePass::Flash : SpritePass::Normal;
     } else {
         pass = SpritePass::Black;
@@ -88,7 +88,7 @@ void draw_object(Sim& g, unsigned slot) {
         if (left >= s.view.geo.width_px) return;
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
         if (static_cast<i16>(left + m.width) < 0) return;
-        bottom = wrap16(h.y + hot_y + s.per_life.shake_rows - camera_px_y(s));
+        bottom = wrap16(h.y + hot_y + s.per_life.shake.rows - camera_px_y(s));
         if (bottom <= 0) return;
     }
     const i16 top = static_cast<i16>(bottom - m.height);
@@ -188,7 +188,7 @@ struct MarginCapture {
         const u8 hot_x = sp.mirror ? static_cast<u8>(fm->width - fm->hot_x) : fm->hot_x;
         // 32-bit placement from the signed world words (see the coverage note above).
         const i32 left = i32{x} - i32{static_cast<i8>(hot_x)} - camera_x;
-        const i32 bottom = i32{y} + i32{static_cast<i8>(fm->hot_y)} + i32{s.per_life.shake_rows} - camera_y;
+        const i32 bottom = i32{y} + i32{static_cast<i8>(fm->hot_y)} + i32{s.per_life.shake.rows} - camera_y;
         const i32 top = bottom - fm->height;
         if (left >= view_w + kMarginReach || left + fm->width <= -kMarginReach) return false;
         if (rows_only ? (bottom <= 0 || top >= view_h) : (top >= view_h + kMarginReachY || bottom <= -kMarginReachY)) return false;
@@ -232,7 +232,7 @@ struct MarginCapture {
         sp.slot = static_cast<u16>(slot);
         sp.gen = s.present.slot_generation[slot];
         sp.id = sprite_id(sp.gen, slot);
-        sp.pass = h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
+        sp.pass = h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
         sp.object = slot_object(s, slot);
         push(sp, slot);
     }
@@ -337,7 +337,7 @@ void draw_sprite_objects(Sim& g) {
     PresentImage& img = composing(g);
     if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
     else img.game.sprites.clear();
-    s.per_life.sprite_pass_counter = static_cast<u16>(s.per_life.sprite_pass_counter + 1);
+    s.per_life.clock.sprite_pass_counter = static_cast<u16>(s.per_life.clock.sprite_pass_counter + 1);
     // Identity of the player's overlay (scene.hpp rule (e)).
     const bool overlay = !s.slots.attack.is_free();
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];

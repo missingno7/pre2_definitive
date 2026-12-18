@@ -46,7 +46,7 @@ void update_player_after_pause(Sim& g);
 void update_player_projectiles(Sim& g);
 
 // Original: AdvancePlayerAnim. One step of the player's animation script: sets the body frame
-// (mirrored when facing left) and the script flags (per_life.frame_flags_raw), and moves the
+// (mirrored when facing left) and the script flags (per_life.player.frame_flags_raw), and moves the
 // cursor past the frame. A negative script word jumps back once. With no script loaded
 // (kNoPlayerAnim) it reads the original's null data word (STATE_MAP.md open question 1).
 void advance_player_anim(Sim& g);

@@ -139,7 +139,7 @@ bool spawn_tally_flight(Sim& g) {
 
 // Original: AnimateTallyPotFlame. The flame's next frame every 4th sprite pass.
 void animate_tally_pot_flame(Sim& g) {
-    if (g.st.per_life.sprite_pass_counter % 4 != 0) return;
+    if (g.st.per_life.clock.sprite_pass_counter % 4 != 0) return;
     SlotHeader& flame = prop(g, kPropFlame);
     u16 next = static_cast<u16>(flame.frame_number() + 1);
     if (next >= kFlameEndFrame) next = kFlameFirstFrame;
@@ -158,10 +158,10 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             // The widescreen simulation goes back to the authored 320-pixel stage first; a level
             // in the dark fades its lights back on during the iris.
             view_stage(g);
-            if (s.per_life.lights_off_flag != 0) {
-                s.per_life.fade_out_active = 0;
-                s.per_life.fade_in_active = 1;
-                s.per_life.palette_fade_step = 0;
+            if (s.per_life.lights.off != 0) {
+                s.per_life.lights.fading_out = 0;
+                s.per_life.lights.fading_in = 1;
+                s.per_life.lights.fade_step = 0;
             }
             begin_iris_close(g);
             f.exit = ExitPhase::Iris;
@@ -179,7 +179,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
             hero.facing = 0;
             hero.vel_x = 0;
             render_tally_panel(g);
-            s.per_life.has_glider = 0;
+            s.per_life.player.has_glider = 0;
             set_slot_frame(g, kSlotAttack, kSlotFree);
             hero.anim_ptr = tables::kPlayerAnimWalkOut;
             f.exit = ExitPhase::Walk;
@@ -271,7 +271,7 @@ Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
         case ExitPhase::TallyRetrace: {
             const unsigned falling = step_tally_flights(g);
             f.exit = ExitPhase::Tally;
-            if (s.per_life.sprite_pass_counter % kTallySpawnPeriod != 0) break;
+            if (s.per_life.clock.sprite_pass_counter % kTallySpawnPeriod != 0) break;
             if (spawn_tally_flight(g)) break;
             if (falling != 0) break;
             f.exit = ExitPhase::WalkOffWait1;   // all counted and landed

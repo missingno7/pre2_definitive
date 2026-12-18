@@ -137,7 +137,7 @@ AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
 }
 
 // The gorilla's aggression (BossCounter) grows by one, up to 255 (Original: IncrementBossCounter).
-void increment_aggression(Sim& g) { g.st.per_life.boss_counter = sat_inc8(g.st.per_life.boss_counter); }
+void increment_aggression(Sim& g) { g.st.boss.fight.aggression = sat_inc8(g.st.boss.fight.aggression); }
 
 // A strike or guard arm that was drawn last frame and overlaps the player hurts him: one energy
 // step, a knock-back away from the gorilla, and the gorilla calms down by 4 - BossLevelFactor
@@ -150,21 +150,21 @@ void part_hurts_player(Sim& g, unsigned slot) {
     // The aggression counter is a byte: a result with its sign bit set (below 0, or a counter
     // that was above 127) becomes 0.
     const u8 calm_down = static_cast<u8>(4 - boss.boss_level_factor);
-    const u8 aggression = static_cast<u8>(g.st.per_life.boss_counter - calm_down);
-    g.st.per_life.boss_counter = aggression >= 0x80 ? 0 : aggression;
+    const u8 aggression = static_cast<u8>(g.st.boss.fight.aggression - calm_down);
+    g.st.boss.fight.aggression = aggression >= 0x80 ? 0 : aggression;
     drain_player_energy(g);
     start_sound_effect(g, Sfx::Hurt, slot_source(g, AudioSourceKind::Boss, slot));
     const i16 player_x = g.st.slots.player.x;
     const i16 boss_x = boss.boss_x;
     boss_detail::knock_back_sliding(g, player_x < boss_x ? -128 : 128, -128);
-    g.st.per_life.player_air_flags = 0;
+    g.st.per_life.player.flight = 0;
 }
 
 // The gorilla's touch (Original: CheckPlayerBossContact), with the part slots of the previous
 // frame's pose: the strike and guard arms hurt the player; landing on the head bounces him,
 // higher and with a sound while up is held.
 void check_player_contact(Sim& g) {
-    if (g.st.per_life.respawn_state != 0) return;
+    if (g.st.per_life.outcome.respawn != 0) return;
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_arm_slot));
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_arm_slot));
     const unsigned head = boss_part_slot(g.st.boss.boss_head_slot);
@@ -197,14 +197,14 @@ bool weapon_hits_gorilla(Sim& g, unsigned slot) {
 // The weapon in `slot` struck the head (Original: BossHit). The gorilla loses the attack
 // power the player's latest attack set; energy below 0 defeats it (exactly 0 does not).
 void gorilla_hit(Sim& g, unsigned slot) {
-    const u16 now = g.st.per_life.sprite_pass_counter;
+    const u16 now = g.st.per_life.clock.sprite_pass_counter;
     const i16 since_last_hit = static_cast<i16>(now - g.st.boss.boss_hit_tick);
     // Too soon after the last hit: nothing, and the weapon stays to hit again later.
     if (std::abs(since_last_hit) <= kHitCooldownFrames) return;
     g.st.boss.boss_hit_tick = now;
     start_sound_effect(g, Sfx::Pickup, slot_source(g, AudioSourceKind::Record, slot));
     for (BossPartSlot& p : g.st.slots.boss_parts) p.request_flash();
-    g.st.per_life.has_glider = 0;
+    g.st.per_life.player.has_glider = 0;
     increment_aggression(g);
 
     assets::BossBlock& boss = g.st.live.boss;
@@ -213,14 +213,14 @@ void gorilla_hit(Sim& g, unsigned slot) {
     if (boss.boss_energy < 0) {
         // The weapon is not destroyed and the state timer runs on.
         boss.boss_state = kDefeated;
-        g.st.per_life.boss_vel_y = -128;
+        g.st.boss.fight.vel_y = -128;
         return;
     }
     if (damage > kStaggeringDamage) {
         // Thrown back, away from the player, and up (higher when it was falling).
         const bool right_of_player = boss.boss_x >= g.st.slots.player.x;
-        g.st.per_life.boss_vel_x = right_of_player ? 48 : -48;
-        g.st.per_life.boss_vel_y = g.st.per_life.boss_vel_y > 0 ? -128 : -64;
+        g.st.boss.fight.vel_x = right_of_player ? 48 : -48;
+        g.st.boss.fight.vel_y = g.st.boss.fight.vel_y > 0 ? -128 : -64;
         boss.boss_state = kStaggered;
     }
     g.st.boss.boss_state_timer = 0;
@@ -247,7 +247,7 @@ void check_weapon_hits(Sim& g) {
 // or a fixed long jump when the player is beyond reach (BossLevelFactor * 80 px).
 void aimed_jump(Sim& g, i16 player_x) {
     const assets::BossBlock& boss = g.st.live.boss;
-    PerLifeBlock& pl = g.st.per_life;
+    GorillaFight& fight = g.st.boss.fight;
     const int reach = boss.boss_level_factor * 80;
     const i16 offset = wrap16(boss.boss_x - player_x);   // > 0: right of the player
     const int distance = std::abs(offset);
@@ -261,8 +261,8 @@ void aimed_jump(Sim& g, i16 player_x) {
         speed = wrap16(steps * 8);
         vel_y = wrap16(-steps * 16);
     }
-    pl.boss_vel_y = vel_y;
-    pl.boss_vel_x = offset >= 0 ? -speed : speed;
+    fight.vel_y = vel_y;
+    fight.vel_x = offset >= 0 ? -speed : speed;
 }
 
 // One frame of the state machine (UpdateBossFight's state dispatch). Returns false on the frame
@@ -271,9 +271,10 @@ bool run_gorilla_state(Sim& g) {
     assets::BossBlock& boss = g.st.live.boss;
     BossWorkspace& w = g.st.boss;
     PerLifeBlock& pl = g.st.per_life;
+    GorillaFight& fight = g.st.boss.fight;
     const i16 player_x = g.st.slots.player.x;
     const i16 boss_x = boss.boss_x;
-    const i16 vel_y = pl.boss_vel_y;
+    const i16 vel_y = fight.vel_y;
     const bool grounded = vel_y == 0;
     const bool falling = vel_y > 0;
     const int distance = w.boss_dist_x;   // compared unsigned: 0..32768
@@ -290,7 +291,7 @@ bool run_gorilla_state(Sim& g) {
         if (distance < kWakeDistance) {
             enter(kWatching);
         } else {
-            pl.boss_counter = 0;
+            fight.aggression = 0;
             w.boss_anim_ptr = tables::kBossAnimDormant;
         }
         return true;
@@ -309,12 +310,12 @@ bool run_gorilla_state(Sim& g) {
         if (w.boss_state_timer >= kWatchFrames) {
             enter(kLeaping);
             increment_aggression(g);
-        } else if (pl.attack_anim_lock != 0 && (pl.sprite_pass_counter & 7) == 0) {
+        } else if (pl.player.attack_anim_lock != 0 && (pl.clock.sprite_pass_counter & 7) == 0) {
             // The player swinging his club nearby makes it restless (every 8th frame).
             increment_aggression(g);
-        } else if (pl.boss_counter >= 10) {
+        } else if (fight.aggression >= 10) {
             enter(kAttacking);
-        } else if (pl.boss_counter > 3) {
+        } else if (fight.aggression > 3) {
             enter(kLeaping);
         }
         return true;
@@ -334,7 +335,7 @@ bool run_gorilla_state(Sim& g) {
         if (w.boss_state_timer == kLeapTakeoffFrame) {
             // The straight leap; weak and close, it pounds instead.
             check_player_contact(g);
-            pl.boss_vel_y = kLeapVelY;
+            fight.vel_y = kLeapVelY;
             if (energy_unsigned < 40 && distance < 80) enter(kPounding);
             w.boss_anim_ptr = tables::kBossAnimLeap;
             return true;
@@ -346,7 +347,7 @@ bool run_gorilla_state(Sim& g) {
         }
         if (distance <= 80) {
             enter(kAttacking);
-            pl.boss_counter = 11;
+            fight.aggression = 11;
             return true;
         }
         if (w.boss_state_timer < kAimedJumpFrame) return true;
@@ -357,7 +358,7 @@ bool run_gorilla_state(Sim& g) {
         }
         // Landed after the aimed jump: watch again, already restless.
         if (grounded) {
-            pl.boss_counter = 3;
+            fight.aggression = 3;
             enter(kWatching);
         }
         return true;
@@ -377,8 +378,8 @@ bool run_gorilla_state(Sim& g) {
         }
         if (distance >= 100) {
             // A hop toward the player.
-            pl.boss_vel_y = -81;
-            pl.boss_vel_x = player_x > boss_x ? 80 : -80;
+            fight.vel_y = -81;
+            fight.vel_x = player_x > boss_x ? 80 : -80;
             return true;
         }
         if (distance <= 25) {
@@ -389,7 +390,7 @@ bool run_gorilla_state(Sim& g) {
             enter(kPounding);
             return true;
         }
-        if (pl.boss_counter == 0) enter(kRetreating);   // calmed down: it backs off
+        if (fight.aggression == 0) enter(kRetreating);   // calmed down: it backs off
         w.boss_anim_ptr = tables::kBossAnimAttackMid;
         return true;
     }
@@ -402,7 +403,7 @@ bool run_gorilla_state(Sim& g) {
             return true;
         }
         w.boss_anim_ptr = tables::kBossAnimPound;
-        if (grounded) pl.shake_magnitude = boss_detail::kStompShake;
+        if (grounded) pl.shake.magnitude = boss_detail::kStompShake;
         return true;
 
     case kStaggered:
@@ -432,8 +433,8 @@ bool run_gorilla_state(Sim& g) {
         }
         w.boss_anim_ptr = tables::kBossAnimLeap;
         if (grounded) {
-            pl.boss_vel_y = -97;
-            pl.boss_vel_x = player_x > boss_x ? -48 : 48;
+            fight.vel_y = -97;
+            fight.vel_x = player_x > boss_x ? -48 : 48;
             return true;
         }
         if (falling) w.boss_anim_ptr = tables::kBossAnimFallStrong;
@@ -449,8 +450,9 @@ bool run_gorilla_state(Sim& g) {
 void move_gorilla(Sim& g) {
     assets::BossBlock& boss = g.st.live.boss;
     PerLifeBlock& pl = g.st.per_life;
-    const i16 vel_x = pl.boss_vel_x;
-    const i16 vel_y = pl.boss_vel_y;
+    GorillaFight& fight = g.st.boss.fight;
+    const i16 vel_x = fight.vel_x;
+    const i16 vel_y = fight.vel_y;
 
     // Blocked by a wall, it keeps its speed and stays where it is.
     const i16 new_x = wrap16(boss.boss_x + (vel_x >> 4));
@@ -466,11 +468,11 @@ void move_gorilla(Sim& g) {
     }
     if (on_ground) {
         boss.boss_y = wrap16(boss.boss_y & ~0x0F);   // onto the tile's top edge
-        if (vel_y != 0) pl.shake_magnitude = boss_detail::kLandingShake;
-        pl.boss_vel_y = 0;
-        pl.boss_vel_x = 0;
+        if (vel_y != 0) pl.shake.magnitude = boss_detail::kLandingShake;
+        fight.vel_y = 0;
+        fight.vel_x = 0;
     } else if (vel_y < kTerminalFallVelY) {
-        pl.boss_vel_y = wrap16(vel_y + kGravity);
+        fight.vel_y = wrap16(vel_y + kGravity);
     }
 }
 
@@ -480,8 +482,8 @@ void move_gorilla(Sim& g) {
 u8 next_animation_op(Sim& g) {
     BossWorkspace& w = g.st.boss;
     const BossAnimRef script = w.boss_anim_ptr;
-    if (g.st.per_life.boss_anim_latch != script) {
-        g.st.per_life.boss_anim_latch = script;
+    if (g.st.boss.fight.anim_latch != script) {
+        g.st.boss.fight.anim_latch = script;
         w.boss_anim_cursor = script;
     }
     auto byte_at = [](BossAnimRef r) {

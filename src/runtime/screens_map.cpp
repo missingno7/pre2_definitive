@@ -611,7 +611,7 @@ Pace step_show_world_map_scroll_in(Sim& g) {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
             g.st.input.last_scan_code = 0;
-            g.st.per_life.end_signal = 0;
+            g.st.per_life.outcome.game_end = 0;
             m.phase = kWorldMapIdle;
             return Pace::Done;
         }

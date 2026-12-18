@@ -82,8 +82,8 @@ u16 next_path_word(tables::GameOverPathRef& path) {
 // Original: UpdateGameOverSprites.
 void update_game_over_sprites(Sim& g) {
     GameState& s = g.st;
-    if (s.per_life.fine_scroll < kPictureScrollRows) ++s.per_life.fine_scroll;
-    if (s.per_life.sprite_pass_counter % 4 == 0) {
+    if (s.per_life.follow.fine_scroll < kPictureScrollRows) ++s.per_life.follow.fine_scroll;
+    if (s.per_life.clock.sprite_pass_counter % 4 == 0) {
         u16& frame = s.slots.children[kAnimatedDecorChild].frame;
         u16 next = static_cast<u16>(frame_number(frame) + 1);
         if (next >= kFlameEndFrame) next = kFlameFirstFrame;
@@ -141,12 +141,12 @@ void update_game_over_sprites(Sim& g) {
 Pace present_game_over_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;   // the frame wait's first step
+    g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::GameOver;
     f.display.picture = ScreenPicture::GameOver;
-    f.display.fine_scroll = g.st.per_life.fine_scroll;
+    f.display.fine_scroll = g.st.per_life.follow.fine_scroll;
     f.transition_kind = 0;
     publish_screen(g);
     return Pace::Frame;
@@ -162,8 +162,8 @@ void begin_run_game_over_screen(Sim& g) {
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
-    s.per_life.shake_rows = 0;
-    s.per_life.fine_scroll = 0;
+    s.per_life.shake.rows = 0;
+    s.per_life.follow.fine_scroll = 0;
     // GAMEOVER.SQZ. quirk: the original clears 200 rows of display memory and then copies the
     // picture after them rather than over them, so the scrolled source is 200 black rows, then
     // the picture. The file is decoded into the memory the level map used (screens.c

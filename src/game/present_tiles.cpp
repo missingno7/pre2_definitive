@@ -52,7 +52,7 @@ u16 ring_next(u16 index, std::size_t size) { return index + 1u >= size ? u16{0} 
 // bytes into the backdrop picture (signed, not wrapped). Recorded as the backdrop pixel at the
 // cell's top-left: line floor(offset / 40), x (offset mod 40) * 8.
 void restore_tile_backdrop(Sim& g, TilePaint& p) {
-    const int offset = static_cast<i16>(g.st.present.backdrop_cursor - kPageBytesPerLine * g.st.per_life.fine_scroll);
+    const int offset = static_cast<i16>(g.st.present.backdrop_cursor - kPageBytesPerLine * g.st.per_life.follow.fine_scroll);
     int line = offset / kPageBytesPerLine;
     if (offset - line * kPageBytesPerLine < 0) --line;
     p.valid = true;
@@ -146,7 +146,7 @@ void draw_foreground_tile(Sim& g, u16 cell, u8 tile) {
     const GameState& s = g.st;
     const u8 view_row = static_cast<u8>(cell_row(cell) - s.camera.camera_row);
     const u8 view_col = static_cast<u8>(cell_column(cell) - s.camera.camera_col);
-    const u16 offset = static_cast<u16>(view_row * kRingRowBytes + view_col * kTileBytes - kPageBytesPerLine * s.per_life.fine_scroll);
+    const u16 offset = static_cast<u16>(view_row * kRingRowBytes + view_col * kTileBytes - kPageBytesPerLine * s.per_life.follow.fine_scroll);
     if (offset >= kForegroundPageLimit) return;
     ForegroundTile f;
     f.column = cell_column(cell);
@@ -228,9 +228,9 @@ bool scroll_view_up(Sim& g, u8 fine_step) {
     PresentState& ps = s.present;
     if (s.camera.camera_row == 0) return true;
     ps.scroll_anim_counter = static_cast<u8>(ps.scroll_anim_counter + 1);
-    s.per_life.fine_scroll = static_cast<u8>(s.per_life.fine_scroll - fine_step);
-    if (static_cast<i8>(s.per_life.fine_scroll) < 0) {
-        s.per_life.fine_scroll = static_cast<u8>(s.per_life.fine_scroll + 16);
+    s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll - fine_step);
+    if (static_cast<i8>(s.per_life.follow.fine_scroll) < 0) {
+        s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll + 16);
         s.camera.camera_row = static_cast<u16>(s.camera.camera_row - 1);
         ps.row_ring = ring_previous(ps.row_ring, kRingRows);
         draw_tile_row(g, camera_cell(s), 0);
@@ -268,11 +268,11 @@ bool scroll_view_down(Sim& g, u8 fine_step) {
     const u16 limit = scroll_down_limit_row(g);
     if (s.camera.camera_row >= limit) return true;
     ps.scroll_anim_counter = static_cast<u8>(ps.scroll_anim_counter + 1);
-    s.per_life.fine_scroll = static_cast<u8>(s.per_life.fine_scroll + fine_step);
-    if (s.per_life.fine_scroll < 16) return false;
-    s.per_life.fine_scroll = static_cast<u8>(s.per_life.fine_scroll - 16);
+    s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll + fine_step);
+    if (s.per_life.follow.fine_scroll < 16) return false;
+    s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll - 16);
     s.camera.camera_row = static_cast<u16>(s.camera.camera_row + 1);
-    if (s.camera.camera_row >= limit) s.per_life.fine_scroll = 0;
+    if (s.camera.camera_row >= limit) s.per_life.follow.fine_scroll = 0;
     ps.row_ring = ring_next(ps.row_ring, kRingRows);
     draw_tile_row(g, static_cast<u16>(camera_cell(s) + kRingBottomRow * kMapColumns), kRingBottomRow);
     return false;
@@ -364,9 +364,9 @@ void animate_tiles(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
     if (s.camera.anim_visible_flag == 0) return;
-    const unsigned frame_mask = s.per_life.snow_wind >= kStrongWind ? 1u : 3u;
-    s.per_life.anim_tick_counter = static_cast<u8>(s.per_life.anim_tick_counter + 1);
-    if (s.per_life.anim_tick_counter & frame_mask) return;
+    const unsigned frame_mask = s.per_life.world.snow_wind >= kStrongWind ? 1u : 3u;
+    s.per_life.clock.anim_tick_counter = static_cast<u8>(s.per_life.clock.anim_tick_counter + 1);
+    if (s.per_life.clock.anim_tick_counter & frame_mask) return;
     u8 phase = static_cast<u8>(s.session.anim_remap_ptr.index + 1);
     if (phase == AnimPhaseRef::kPhaseCount) phase = 0;
     s.session.anim_remap_ptr.index = phase;
@@ -417,15 +417,15 @@ void copy_ring_window_to_page(Sim& g) {
     gs.foreground.clear();
     gs.panel.clear();
     gs.camera_x = static_cast<i32>(s.camera.camera_col) * 16 + s.view.modern.fine_x;
-    gs.camera_y = static_cast<i32>(s.camera.camera_row) * 16 + s.per_life.fine_scroll;
-    gs.fine_scroll = s.per_life.fine_scroll;
-    gs.shake_rows = s.per_life.shake_rows;
+    gs.camera_y = static_cast<i32>(s.camera.camera_row) * 16 + s.per_life.follow.fine_scroll;
+    gs.fine_scroll = s.per_life.follow.fine_scroll;
+    gs.shake_rows = s.per_life.shake.rows;
     gs.view_width = s.view.geo.width_px;
     gs.view_height = kViewHeight;
     gs.camera_cut = ps.pending_cut[ps.composing];
     ps.pending_cut[ps.composing] = CameraCut::None;
     gs.level_flags = s.live.header.level_flags;
-    gs.room = s.per_life.scroll_follow_gate;
+    gs.room = s.per_life.follow.scroll_follow_gate;
     gs.camera_limit_column = s.live.header.camera_right_limit_col;
     gs.camera_limit_row = s.level.map_rows > kViewRows ? static_cast<u16>(s.level.map_rows - kViewRows) : 0;
     gs.modern = s.view.modern_camera() ? s.view.modern.view : ModernCameraView{};
@@ -500,7 +500,7 @@ void enter_level_view(Sim& g) {
     // entry pan is the original camera's (project's own rule: skipped).
     do {
         update_camera_fixed_step(g);
-    } while ((s.per_life.v_scroll_active | s.per_life.h_scroll_dir) != 0);
+    } while ((s.per_life.follow.v_scroll_active | s.per_life.follow.h_scroll_dir) != 0);
     if (s.live.header.level_flags.follows_horizontally() && !s.view.modern_camera()) {
         // c/level.c EnterLevelView (variant): the threshold and the pan are half the view.
         // The player's column relative to the camera is compared unsigned.

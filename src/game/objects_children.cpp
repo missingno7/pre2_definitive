@@ -323,7 +323,7 @@ void update_wanderer(Sim& g, unsigned c) {
     const u16 distance_x = pixel_distance(g.st.slots.player.x, creature.x);
     const u16 distance_y = pixel_distance(g.st.slots.player.y, creature.y);
     const u32 distance_sq = u32{distance_x} * distance_x + u32{distance_y} * distance_y;
-    if (distance_sq < kFleeRadiusSq && g.st.per_life.attack_anim_lock != 0) {
+    if (distance_sq < kFleeRadiusSq && g.st.per_life.player.attack_anim_lock != 0) {
         // Flee, changing one speed only.
         if (distance_y >= kFleeUpwardDistance) {
             p.vel_y = kFleeUp;
@@ -506,7 +506,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
     ChildSlot& creature = child_slot(g, c);
     assets::Entity& spawner = spawner_of(g.st, c);
     const u8 state = creature.state;
-    if (g.st.game.current_level == kLevelTower && g.st.per_life.shake_magnitude != 0 && state != kStopped && state != kChildDying)
+    if (g.st.game.current_level == kLevelTower && g.st.per_life.shake.magnitude != 0 && state != kStopped && state != kChildDying)
         spawner.timer = 1;
     switch (state) {
     case kSettling:
@@ -530,7 +530,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
             const i16 speed = std::get<assets::KindCharger>(spawner.params).speed;
             creature.vel_x = directed(speed, !(creature.x < player_x(g)));
         }
-        if (g.st.per_life.sprite_pass_counter & 3) return;
+        if (g.st.per_life.clock.sprite_pass_counter & 3) return;
         if (--spawner.timer != 0) return;
         creature.state = kStopped;
         creature.vel_y = 0;

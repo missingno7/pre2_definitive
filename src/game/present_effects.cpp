@@ -115,7 +115,7 @@ void update_effect_particles(Sim& g) {
         d.y = wrap16(d.y + (((tables::kCosineTable[d.angle] >> 2) * d.distance) >> 4));
 
         // The fine scroll is read as a signed byte here (it is 0..15 between scroll steps).
-        const int fine_scroll = static_cast<i8>(s.per_life.fine_scroll);
+        const int fine_scroll = static_cast<i8>(s.per_life.follow.fine_scroll);
         const i16 screen_x = wrap16(d.x - camera_px_x(s));
         const i16 screen_y = wrap16(d.y - fine_scroll - s.camera.camera_row * 16);
         plot_or_margin(g, screen_x, screen_y, kDotColour, DotKind::Particle);
@@ -150,7 +150,7 @@ void update_flies(Sim& g) {
             int vel_y = wander_x == 0 ? 2 : std::min(std::abs(wander_y) * 8 / std::abs(wander_x), 32);
             if (wander_y < 0) vel_y = -vel_y;
             f.vel_y = static_cast<i8>(vel_y);
-            if ((s.per_life.sprite_pass_counter & 0x0F) == 0 && fleeing) --f.flee;
+            if ((s.per_life.clock.sprite_pass_counter & 0x0F) == 0 && fleeing) --f.flee;
         }
         // quirk: a horizontal step that overflows the signed 16-bit X is dropped (the original's
         // overflow branch keeps the old X); the vertical step wraps.
@@ -178,23 +178,23 @@ constexpr u16 kWindScriptEnd = 0xFFFF;   // the start-frame word after a wind sc
 void update_wind_and_flakes(Sim& g) {
     GameState& s = g.st;
     s.life.script_frame_counter = static_cast<u16>(s.life.script_frame_counter + 1);
-    if ((s.per_life.sprite_pass_counter & 3) == 0) {
+    if ((s.per_life.clock.sprite_pass_counter & 3) == 0) {
         const u16 frame = s.life.script_frame_counter;
         const auto& script = tables::kWindScripts;
         const std::size_t entry = s.life.script_pointer.index;
         if (script[entry] != kWindScriptEnd) {
             if (script[entry] < frame) {
-                s.per_life.snow_wind = static_cast<u16>(s.per_life.snow_wind + script[entry + 1]);
+                s.per_life.world.snow_wind = static_cast<u16>(s.per_life.world.snow_wind + script[entry + 1]);
                 if (script[entry + 3] < frame) s.life.script_pointer.index = static_cast<u16>(entry + 3);
             }
             const i16 limit = static_cast<i16>(script[entry + 2]);
-            i16 wind = static_cast<i16>(s.per_life.snow_wind);
+            i16 wind = static_cast<i16>(s.per_life.world.snow_wind);
             if (wind < 0) wind = 0;
             if (limit < wind) wind = limit;
-            s.per_life.snow_wind = static_cast<u16>(wind);
+            s.per_life.world.snow_wind = static_cast<u16>(wind);
         }
     }
-    const unsigned flakes = s.per_life.snow_wind;
+    const unsigned flakes = s.per_life.world.snow_wind;
     if (flakes == 0) return;
     // The wind scripts limit the wind to FFh; more than 256 flakes would walk past FlakeTable into
     // the flies. (c/render.c clamps it to 256 in the widescreen simulation; the scripts never

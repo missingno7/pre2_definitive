@@ -99,9 +99,9 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
     f.level_state_ran_sequence = false;
-    const u8 end_mode = s.per_life.level_end_mode;
-    const u8 respawn = s.per_life.respawn_state;
-    const u8 end_signal = s.per_life.end_signal;
+    const u8 end_mode = s.per_life.outcome.level_end;
+    const u8 respawn = s.per_life.outcome.respawn;
+    const u8 end_signal = s.per_life.outcome.game_end;
 
     LevelPath path = LevelPath::None;
     if (end_mode == kLevelEndExit) path = LevelPath::Exit;
@@ -200,7 +200,7 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
             // signal is set as well, else the restart from the checkpoint.
             const Pace p = step_death_bounce(g, hooks);
             if (p != Pace::Done) return p;
-            if (s.input_log.demo_playback != 0 || s.per_life.end_signal != 0) {
+            if (s.input_log.demo_playback != 0 || s.per_life.outcome.game_end != 0) {
                 begin_game_over_path(g);
                 f.level_state = LevelStatePhase::GameOver;
             } else {

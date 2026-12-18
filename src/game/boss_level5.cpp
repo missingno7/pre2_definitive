@@ -54,7 +54,7 @@ void update_leaves(Sim& g) {
         u16 shown_frame = leaf.frame;
         // quirk: the first test of a new leaf uses the mirror slot's stale position and frame
         // (bosses.md 3.3 step 2).
-        if (g.st.per_life.respawn_state == 0 && test_hitbox_overlap(g, kSlotPlayer, mirror)) {
+        if (g.st.per_life.outcome.respawn == 0 && test_hitbox_overlap(g, kSlotPlayer, mirror)) {
             knock_back_sliding(g, -128, -128);
             drain_player_energy(g);
             leaf.frame = kSlotFree;
@@ -170,7 +170,7 @@ bool step_poses(Sim& g) {
         l5.level5_step_timer = 1;
     } else {
         // A heavy step: the screen shakes, the player is pushed 2 px right and a leaf drops.
-        g.st.per_life.shake_magnitude = boss_detail::kStompShake;
+        g.st.per_life.shake.magnitude = boss_detail::kStompShake;
         g.st.slots.player.x += 2;
         drop_leaf(g);
         l5.level5_step_timer = 3;
@@ -256,10 +256,10 @@ void update_level5_sequence(Sim& g) {
     boss_detail::set_gauge_sprites(g, 2u * (kLastPhase - l5.level5_phase));   // 4, 2, 0
     update_leaves(g);
     place_parts(g);
-    if ((g.st.per_life.sprite_pass_counter & 3) == 0) l5.level5_foliage_frame = next_in_cycle(l5.level5_foliage_frame);
+    if ((g.st.per_life.clock.sprite_pass_counter & 3) == 0) l5.level5_foliage_frame = next_in_cycle(l5.level5_foliage_frame);
     const bool step_frame = step_poses(g);
 
-    if (g.st.per_life.respawn_state == 0) {
+    if (g.st.per_life.outcome.respawn == 0) {
         branch_a_contact(g, step_frame);
         check_weapon_hits(g);
         if (g.st.slots.player.x > kRightWallX) {
