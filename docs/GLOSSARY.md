@@ -66,7 +66,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
-| food, toys, tools, cards: the pickups | `pickup` | effect source (ds:8F1D), collectible | items |
+| food, toys, tools, cards, a telephone...: the pickups; most are tally items (types 4Bh..A6h), alike except for their points | `pickup` | effect source (ds:8F1D), collectible | items |
 | BONUS letters | `bonus_letters` (mask) | BonusLetterMask | `player_bonus_letters_mask` |
 | fridge (all five letters, 100,000 points) | `fridge` | | |
 | special items, types 2Dh..32h = frames 62h..67h: pot, lighter, stove, fork, knife, spoon (the lighter opens the exit) | `special_items` mask | special items bits 0..5, KeyItemMask | |
@@ -76,7 +76,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | grenade (DEh; A9h): destroys every creature on screen, "SUPER!" | `grenade` | smart bomb | |
 | bomb (DFh; AAh): turns every creature on screen into four pickups | `bomb` | transmute | |
 | light switch ON / OFF (E9h, EAh; types B4h, B5h) | `light_switch` | lights on / off | |
-| bug spray (C6h; type 91h): the fireflies flee | `bug_spray` | firefly scatter | |
+| water tap (C6h; type 91h): an ordinary tally item like the food, the telephone and the rest (60 points, counted in the percentage); its one extra is that the fireflies flee for a while (items-and-scoring.md 3, recon c/effects.c loc_885F) | `kWaterTap` | type 91h, firefly flee | |
 | hidden pickups popping out of a hit wall | `secret` / `burst` | secret cell, burst particles slots 23..54 | secret bonuses, `thing_t` |
 | rising score numbers (4Ah is "100") and words (E4h YUCK!!, E5h EXTRA!, E6h SUPER!) | `score_popup` | score popup, slots 75..90 | scores |
 | moving and falling platforms | `platform` | terrain entity, slots 91..97 | decor |

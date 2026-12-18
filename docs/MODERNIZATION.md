@@ -201,7 +201,7 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **Apply the glossary in code** (next naming pass): `vehicle` -> `glider`, `kAnimGlance` ->
   `kAnimIdleFidget`, `key` -> `lighter`, `kPropLid`/`kPropPot` -> pot/stove, `kMiddlePart`/`kWeakPart`/
   `kGuardPart`/`kStrikePart` -> body/head/guard arm/strike arm, tree parts A/B/C -> branches and
-  foliage, the pickup types by their sprites (skull, grenade, bomb, light switch, bug spray,
+  foliage, the pickup types by their sprites (skull, grenade, bomb, light switch, water tap,
   utensils), the weapons club/hammer/axe/double axe.
 - **Open: frame E5h.** The last hit of a breakable secret wall throws four particles of frame E5h
   (effects_cells.cpp:158; recon items-and-scoring.md 2 calls E5h "rock debris"), but sprite E5h is
