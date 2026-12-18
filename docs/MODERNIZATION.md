@@ -132,6 +132,7 @@ picture and frame comparisons (34 of 34); each agent also swept its own families
 | drawing (`present_*`) | 635b646 | 1,550 scenarios | 250 -> 0 | 234 -> 3 | 130 -> 36 |
 | bosses, camera, sound, pools | 1e620be | 2,175 scenarios | 113 -> 2 | 176 -> 2 | 89 -> 1 |
 | screens, play flow (`runtime/`) | 0f979cc | 1,055 scenarios | 301 -> 35 | 48 -> 1 | 123 -> 0 |
+| effects, level | fdfc4d4 | 4,477 scenarios | 382 -> 0 | 252 -> 1 | 218 -> 27 |
 
 Explicit 8/16-bit casts went up (65 -> 182 in the drawing files, 70 -> 157 in the bosses): the
 width helpers became casts at the point of storage, because the state fields are still unsigned
@@ -197,4 +198,19 @@ Collected from the batch reports; each has a file:line and evidence in the repor
 - **The vertical scroll step** reads past its table for distances >= 132 (fine into coarse, coarse
   into JumpArcVelTable) and before it for negative ones (the pointer's own bytes, then frame
   hot-spot pairs). Only those two pointer bytes depend on the address 78C6h (batch 4).
+- **Apply the glossary in code** (next naming pass): `vehicle` -> `glider`, `kAnimGlance` ->
+  `kAnimIdleFidget`, `key` -> `lighter`, `kPropLid`/`kPropPot` -> pot/stove, `kMiddlePart`/`kWeakPart`/
+  `kGuardPart`/`kStrikePart` -> body/head/guard arm/strike arm, tree parts A/B/C -> branches and
+  foliage, the pickup types by their sprites (skull, grenade, bomb, light switch, bug spray,
+  utensils), the weapons club/hammer/axe/double axe.
+- **Open: frame E5h.** The last hit of a breakable secret wall throws four particles of frame E5h
+  (effects_cells.cpp:158; recon items-and-scoring.md 2 calls E5h "rock debris"), but sprite E5h is
+  the word "EXTRA!". Either the wall really throws EXTRA! signs or the frame word means something
+  else here; check with a picture of the scenario before naming `kWallPieceFrame`.
+- **Effects/level findings:** the 32-bit score add is repeated in play_exit.cpp:85-87 (`add_score`);
+  `tile_of`/`cell_at` exist in both effects_internal.hpp and level_internal.hpp (belong by the map
+  dimensions); `enemy_transform_timer` is said to be read by its low byte but every read takes the
+  word; more signed fields: `vel_x/vel_y/facing`, `PoolSlot.life`, `platform_delta_x/y`,
+  `TerrainFalling.displacement`, the signed bytes `score_class`, `sway`, `cur_speed`; the
+  ROUTINE_MAP still names `terrain_directional`/`terrain_falling`, which no longer exist.
 
