@@ -59,19 +59,6 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
 
 // ---- T: input (KeyboardIsr / PollInputState; input.md 2-5) ----------------------------------
 
-struct Joystick {                     // CalibrateJoystick / ReadJoystickTimes (input.md 4); S
-    u8 joystick_inhibit = 0;          // JoystickInhibit
-    u16 joystick_timeout = 0;         // JoystickTimeout
-    u16 joy_left_limit = 0;           // JoyLeftLimit, JoyUpLimit, JoyDownLimit, JoyRightLimit
-    u16 joy_up_limit = 0;
-    u16 joy_down_limit = 0;
-    u16 joy_right_limit = 0;
-    u8 joystick_shift = 0;            // JoystickShift: 0 port A, 2 port B, FFh none (reference: FFh)
-    u8 joy_calibrate_tries = 0;       // JoyCalibrateTries
-    u8 joy_shift_a = 0x00;            // JoyShiftA / JoyShiftB (swapped on each failed try)
-    u8 joy_shift_b = 0x02;
-};
-
 struct InputState {
     std::array<u8, 128> key_down_table{};  // KeyDownTable: per scan code FFh = held, 00h = up (KeyDown* entries)
     u8 last_scan_code = 0;            // LastScanCode: last byte from the keyboard
@@ -81,7 +68,6 @@ struct InputState {
     u8 input_down = 0;
     u8 input_right = 0;
     u8 input_left = 0;
-    Joystick joystick{};
 };
 
 // ---- G*: the input log (seeded from KEYB.SQZ; input.md 6) ------------------------------------

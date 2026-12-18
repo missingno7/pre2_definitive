@@ -155,8 +155,8 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         switch (f.program) {
         case ProgramPhase::Entry:
             // The command-line switches, the clock year and the CPU class are configuration
-            // (GameConfig); the VGA is always there, and its check sets the video mode.
-            calibrate_joystick(g);
+            // (GameConfig); the joystick calibration finds none (game/input.cpp); the VGA is
+            // always there, and its check sets the video mode.
             set_level_video_mode(g);
             seed_input_log(g);
             if (f.direct_start) {

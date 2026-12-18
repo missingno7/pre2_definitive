@@ -3,7 +3,10 @@
 //
 // The original addresses a glyph by its byte offset into the 320x200 page: 40 bytes per line, one
 // byte per 8 pixels (page_offset). Glyphs advance by 2 bytes (16 pixels) and a run of them wraps
-// into the next line at the right edge, so positions are kept as page offsets. Lines 176..199 are
+// into the next pixel line at the right edge, so positions are kept as page offsets, the
+// original's placement rule. No run reaches the edge in play (the longest would be the empty
+// hearts of an energy above 3, which no pickup gives), but the rule stays defined for any state;
+// the places of the BONUS letters (kBonusLetterPositions) are page offsets too. Lines 176..199 are
 // the HUD strip of the composing image (strip y = line - 176); lines above are tally-panel glyphs
 // of a cleared image (PanelGlyph). Showing the HUD is a copy into the shown image.
 #include <array>

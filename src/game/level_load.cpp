@@ -22,17 +22,13 @@ namespace {
 
 using assets::Tile16;
 
-// Planar graphics: a byte holds one bit-plane of eight pixels, the leftmost in bit 7.
+// Planar graphics: a byte holds one bit-plane of eight pixels, the leftmost in bit 7. A planar
+// picture is four planes of 8000 bytes, 40 bytes a row.
 constexpr u8 pixel_bit(unsigned b) { return static_cast<u8>(0x80u >> b); }
-
-// The planar byte of colour bit `plane` of pixels 8 * half .. 8 * half + 7 of a tile row.
-u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half) {
-    u8 v = 0;
-    for (unsigned b = 0; b < 8; ++b) {
-        if (((t.pixels[row * 16 + half * 8 + b] >> plane) & 1) != 0) v |= pixel_bit(b);
-    }
-    return v;
-}
+constexpr std::size_t kPlaneBytes = 8000;
+constexpr std::size_t kRowBytes = 40;
+constexpr std::size_t kBackdropBytes = 4 * kPlaneBytes;   // a 320x200 backdrop (assets: always)
+constexpr std::size_t kTileGraphicBytes = 128;            // a 16x16 tile, four planes
 
 // ---- the stray cache graphic of TileIndexTable words 0xFFFF (proximity-trap-residue.md 7.4) ------
 
@@ -101,6 +97,11 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
 // and the level's state block. The backdrop load then overwrites it from row MapRows on
 // (overlay_backdrop): unguarded map reads past MapRows read backdrop bytes (STATE_MAP open
 // question 3).
+// The backdrop's 32000 bytes cover TileIndexTable and the file graphics in every shipped level
+// (the graphics end at least 256 bytes before the backdrop does, in level 7), so those two are
+// never read from the segment and are not written here; only the state block's tail can outlast
+// the backdrop (level 7: its last 4773 bytes). A level file whose graphics reach past the
+// backdrop would need them in the original's planar layout: it stops the program instead.
 // Past the end of the decoded file the segment holds what the decoder's work area and earlier
 // loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
 // the allocation; before and beyond it, memory of earlier screens): not part of the decoded
@@ -117,17 +118,9 @@ void fill_level_segment(Sim& g, const assets::LevelFile& file) {
         ++pos;
     };
     for (u8 v : file.map) put(v);
-    for (u16 w : file.tile_index) {
-        put(w & 0xFF);
-        put(w >> 8);
-    }
-    for (const Tile16& t : file.graphics) {
-        for (unsigned plane = 0; plane < 4; ++plane) {
-            for (unsigned row = 0; row < 16; ++row) {
-                for (unsigned half = 0; half < 2; ++half) put(tile_plane_byte(t, plane, row, half));
-            }
-        }
-    }
+    const std::size_t backdrop_end = pos + kBackdropBytes;
+    pos += 2 * file.tile_index.size() + kTileGraphicBytes * file.graphics.size();
+    if (pos > backdrop_end) unreachable_quirk("LoadLevel: tile graphics past the backdrop in the level segment");
     for (u8 v : file.state) put(v);
 }
 
@@ -336,8 +329,6 @@ bool is_collectible(u16 frame) { return (frame >= 0x6E && frame <= 0x75) || (fra
 
 // LoadSqzFile of a planar picture into the level segment.
 void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset) {
-    constexpr std::size_t kPlaneBytes = 8000;
-    constexpr std::size_t kRowBytes = 40;
     std::array<u8, kMapBytes>& seg = g.st.level.map;
     for (unsigned plane = 0; plane < 4; ++plane) {
         for (int y = 0; y < picture.height; ++y) {

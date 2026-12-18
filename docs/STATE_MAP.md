@@ -131,16 +131,16 @@ Conventions:
 | DecimalLeadingZeroFlag | 27D5 | P/U | not state |  | platform: not needed |
 | Energy | 27D6 | F | `s.life.energy` | `u8` | 3 after ResetLevelState; word gap, byte accesses only |
 | Lives | 27D8 | G | `s.game.lives` | `u8` | new game 2 |
-| JoystickInhibit | 27D9 | S | `s.input.joystick.joystick_inhibit` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoystickTimeout | 27DA | S | `s.input.joystick.joystick_timeout` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyLeftLimit | 27DC | S | `s.input.joystick.joy_left_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyUpLimit | 27DE | S | `s.input.joystick.joy_up_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyDownLimit | 27E0 | S | `s.input.joystick.joy_down_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyRightLimit | 27E2 | S | `s.input.joystick.joy_right_limit` | `u16` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoystickShift | 27E4 | S | `s.input.joystick.joystick_shift` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyCalibrateTries | 27E5 | S | `s.input.joystick.joy_calibrate_tries` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyShiftA | 27E6 | S | `s.input.joystick.joy_shift_a` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
-| JoyShiftB | 27E7 | S | `s.input.joystick.joy_shift_b` | `u8` | reference: no joystick (JoystickShift FFh after calibration) |
+| JoystickInhibit | 27D9 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoystickTimeout | 27DA | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyLeftLimit | 27DC | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyUpLimit | 27DE | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyDownLimit | 27E0 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyRightLimit | 27E2 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoystickShift | 27E4 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyCalibrateTries | 27E5 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyShiftA | 27E6 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
+| JoyShiftB | 27E7 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
 | InputFire | 27E8 | T | `s.input.input_fire` | `u8` | bit 0 |
 | InputLook | 27E9 | T | `s.input.input_look` | `u8` | bit 0 |
 | InputUp | 27EA | T | `s.input.input_up` | `u8` | bit 0 |

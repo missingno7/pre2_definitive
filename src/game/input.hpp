@@ -22,13 +22,9 @@ KeyboardResult keyboard_byte(Sim& g, u8 code);
 // (18.2 Hz) +1.
 void timer_tick(Sim& g);
 
-// Original: CalibrateJoystick. Three tries; with no joystick (the reference machine) none is
-// selected and the two candidate ports end swapped twice (unchanged).
-void calibrate_joystick(Sim& g);
-
 // Original: PollInputState. Sets the six game inputs (left, right, up, down, fire, look). Demo
 // playback: from the next log entry (the end word or any key ends the demo). Live: from the
-// joystick and the keyboard, recorded into the log while it has room.
+// keyboard (the reference machine has no joystick), recorded into the log while it has room.
 void poll_input_state(Sim& g);
 
 }  // namespace pre2
