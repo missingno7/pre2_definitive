@@ -441,9 +441,9 @@ void update_objects(Sim& g) {
     if (s.live.boss.boss_state != assets::kBossInactive) update_boss_fight(g);
     // The tree fight runs once the player has entered its arena (the cave trigger clears every
     // level flag but the dead zone) until the tree is beaten (phase 3).
-    if (s.game.current_level == 5 && (s.live.header.level_flags & 0xFE) == 0 && s.level5.level5_phase != 3)
+    if (s.game.current_level == kLevelTower && s.live.header.level_flags.descent_over() && s.level5.level5_phase != 3)
         update_level5_sequence(g);
-    if (s.game.current_level == 9) run_level9_script(g);
+    if (s.game.current_level == kLevelMinotaur) run_level9_script(g);
 
     // c/objects.c UpdateObjects: the creature pool's current capacity (12 in the classic game);
     // a record grown during the walk is visited in the same pass, as the recon's loop does.

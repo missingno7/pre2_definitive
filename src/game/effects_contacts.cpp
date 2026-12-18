@@ -215,10 +215,10 @@ struct PickupContact {
     Pass open_exit() {
         GameState& s = g.st;
         const u8 level = s.game.current_level;
-        if (level == 2) s.game.current_level = 0x0C;          // on to 0Dh, part 2 of stage 3
-        else if (level == 0x0D) s.game.current_level = 2;     // back to stage 3 for the tally
-        if (level == 6) s.game.current_level = 0x0E;          // on to 0Fh, part 2 of stage 7
-        if (level == 0x0F) s.game.current_level = 6;          // back to stage 7 for the tally
+        if (level == kLevelGorilla) s.game.current_level = kLevelGorillaPart2 - 1;
+        else if (level == kLevelGorillaPart2) s.game.current_level = kLevelGorilla;
+        if (level == kLevelSnow) s.game.current_level = kLevelSnowPart2 - 1;
+        if (level == kLevelSnowPart2) s.game.current_level = kLevelSnow;
         s.per_life.level_end_mode = kLevelEndExit;
         return Pass::End;
     }

@@ -14,6 +14,7 @@
 #include "assets/level.hpp"
 #include "assets/store.hpp"
 #include "game/config.hpp"
+#include "game/levels.hpp"
 #include "game/output.hpp"
 #include "game/state.hpp"
 

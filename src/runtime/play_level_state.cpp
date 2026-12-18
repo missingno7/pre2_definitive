@@ -22,7 +22,6 @@ namespace {
 
 constexpr u8 kBounceFrames = 60;
 constexpr u8 kMusicGameOver = 17;           // resource slot of BOULA.TRK
-constexpr u8 kFirstBonusLevel = 10;         // levels 10..15: bonus rooms, second parts, the final run
 constexpr u16 kDeathFrame = 0x21;
 constexpr u16 kGameOverHeroFrame = 0x0D;
 // UpdateLevelState's answers (level_end_mode, end_signal).
@@ -106,7 +105,7 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
 
     LevelPath path = LevelPath::None;
     if (end_mode == kLevelEndExit) path = LevelPath::Exit;
-    else if (end_mode > kLevelEndExit) path = s.game.current_level < kFirstBonusLevel ? LevelPath::Warp : LevelPath::WarpReturn;
+    else if (end_mode > kLevelEndExit) path = on_world_map(s.game.current_level) ? LevelPath::Warp : LevelPath::WarpReturn;
     else if (respawn == 1) path = LevelPath::Respawn;
     else if (end_signal == kEndSignalLifeLost) path = LevelPath::LifeLost;
     else if (end_signal == kEndSignalEnding) path = LevelPath::Ending;
@@ -138,7 +137,7 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
 
     if (end_mode > kLevelEndExit) {
         const u8 level = s.game.current_level;
-        if (level < kFirstBonusLevel) {
+        if (on_world_map(level)) {
             // A warp into a bonus room: no exit sequence, the bands close and the room starts.
             const u8 destination = tables::kWarpLevelTable[level];
             if (destination >= kLevelCount) unreachable_quirk("UpdateLevelState: warp from a level without a WarpLevelTable destination");
@@ -151,14 +150,14 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
         // quirk (unresolved.md R11): the original finds it with an unbounded equality scan of
         // WarpLevelTable; its result is the scan distance (tables::kWarpReverseScan). From levels
         // 13 and 15 the scan ends outside the table: no warp exists on those levels.
-        const u8 back = tables::kWarpReverseScan[static_cast<std::size_t>(level - kFirstBonusLevel)];
-        if (back >= kFirstBonusLevel) unreachable_quirk("UpdateLevelState: warp return scan past WarpLevelTable (R11)");
+        const u8 back = tables::kWarpReverseScan[static_cast<std::size_t>(level - kWorldMapLevels)];
+        if (!on_world_map(back)) unreachable_quirk("UpdateLevelState: warp return scan past WarpLevelTable (R11)");
         s.game.current_level = back;
     }
     // An exit, or the way back from a bonus room: the exit sequence. An exit that the contact
     // rules remapped to level 10 or above (into the second part of a stage) skips it: the bands
     // close and level + 1 starts.
-    if (s.game.current_level >= kFirstBonusLevel) {
+    if (!on_world_map(s.game.current_level)) {
         begin_staggered_blocks(g);
         f.level_state = LevelStatePhase::ClearIncrementFinish;
         return true;

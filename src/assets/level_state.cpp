@@ -66,10 +66,10 @@ LevelTileTables parse_tile_tables(const LevelFile& level) {
 LevelHeader parse_header(const LevelFile& level) {
     LevelHeader h;
     h.camera_band_top_row = section_reader(level, StateSection::CameraBandTopRow).u16_at(0);
-    h.level_start_x = section_reader(level, StateSection::LevelStartX).u16_at(0);
-    h.level_start_y = section_reader(level, StateSection::LevelStartY).u16_at(0);
+    h.level_start_x = section_reader(level, StateSection::LevelStartX).i16_at(0);
+    h.level_start_y = section_reader(level, StateSection::LevelStartY).i16_at(0);
     h.camera_right_limit_col = section_reader(level, StateSection::CameraRightLimitCol).u16_at(0);
-    h.level_flags = section_reader(level, StateSection::LevelFlags).u8_at(0);
+    h.level_flags = LevelFlags{section_reader(level, StateSection::LevelFlags).u8_at(0)};
     return h;
 }
 

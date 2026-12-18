@@ -496,7 +496,7 @@ void update_patroller(Sim& g, unsigned c) {
 // Kind 10, the charger (the bear 17Dh, a mound first; the snake 172h; the shelled dinosaur 182h):
 // appears on the ground near the player, untouchable, and on its script's charge event charges at
 // the player for 30 countdown steps (one every 4th frame, about 120 frames), stops, and goes away
-// at its next script event. On level 5, while the screen shakes, the countdown is held at 1, so a
+// at its next script event. In the tower level, while the screen shakes, the countdown is held at 1, so a
 // charge ends at its next step. Original: UpdateChargerChild.
 void update_charger(Sim& g, unsigned c, u8 script_events) {
     constexpr u8 kChargeCountdown = 30;
@@ -506,7 +506,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
     ChildSlot& creature = child_slot(g, c);
     assets::Entity& spawner = spawner_of(g.st, c);
     const u8 state = creature.state;
-    if (g.st.game.current_level == 5 && g.st.per_life.shake_magnitude != 0 && state != kStopped && state != kChildDying)
+    if (g.st.game.current_level == kLevelTower && g.st.per_life.shake_magnitude != 0 && state != kStopped && state != kChildDying)
         spawner.timer = 1;
     switch (state) {
     case kSettling:

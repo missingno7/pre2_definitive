@@ -385,10 +385,10 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     }
     const assets::LevelBlock& b = s.live;
     d.w16(0x815E, b.header.camera_band_top_row);
-    d.w16(0x8160, b.header.level_start_x);
-    d.w16(0x8162, b.header.level_start_y);
+    d.w16(0x8160, as_unsigned(b.header.level_start_x));
+    d.w16(0x8162, as_unsigned(b.header.level_start_y));
     d.w16(0x8164, b.header.camera_right_limit_col);
-    d.w8(0x8166, b.header.level_flags);
+    d.w8(0x8166, b.header.level_flags.bits);
     for (unsigned i = 0; i < b.tile_foreground_graphic.size(); ++i) d.w16(static_cast<u16>(0x8167 + 2 * i), b.tile_foreground_graphic[i]);
     for (unsigned i = 0; i < b.cave_triggers.size(); ++i) {
         const assets::CaveTrigger& c = b.cave_triggers[i];

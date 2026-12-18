@@ -460,7 +460,7 @@ void aperture_visible(const assets::AssetStore& store, int level, bool flying, A
                     if (++reported <= 3)
                         std::printf("    level %d%s t=%.2f width %d: camera %d,%d region %u bounds %d..%d x %d..%d room %d flags %u shown %ld\n", level,
                                     flying ? " flying" : "", p.at.seconds(), w, ax, ay, pw.region.id, pw.region.bounds.x0, pw.region.bounds.x1,
-                                    pw.region.bounds.y0, pw.region.bounds.y1, s.game.room ? 1 : 0, static_cast<unsigned>(s.game.level_flags), shown);
+                                    pw.region.bounds.y0, pw.region.bounds.y1, s.game.room ? 1 : 0, static_cast<unsigned>(s.game.level_flags.bits), shown);
                 }
             }
         }

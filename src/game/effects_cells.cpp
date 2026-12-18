@@ -77,11 +77,12 @@ void open_secret(Sim& g, CellChange& secret) {
     s.present.request_full_redraw();
 }
 
-// The rubble of a breakable wall: 132h on level 3, 12Ch on levels 6 and 7, else 134h.
+// The rubble of a breakable wall: 132h in the night forest, 12Ch in the snow level and the ice
+// cave, else 134h.
 u16 rubble_frame(const Sim& g) {
     const u8 level = g.st.game.current_level;
-    if (level == 3) return 0x132;
-    if (level == 6 || level == 7) return 0x12C;
+    if (level == kLevelNightForest) return 0x132;
+    if (level == kLevelSnow || level == kLevelIceCave) return 0x12C;
     return 0x134;
 }
 
@@ -149,8 +150,8 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     if (counter == kWallLastHit) {
         secret.timer_flags = 0;
         spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 32, -48, 2);
-        // quirk: level 8 keeps the rubble burst's count of 2 (triggers.md 4).
-        if (s.game.current_level == 8) return throw_at_attacker(g, secret, weapon_slot, 0x136, 2);
+        // quirk: the castle gorilla's level keeps the rubble burst's count of 2 (triggers.md 4).
+        if (s.game.current_level == kLevelCastleGorilla) return throw_at_attacker(g, secret, weapon_slot, 0x136, 2);
         return throw_at_attacker(g, secret, weapon_slot, kWallPieceFrame, 4);
     }
     spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 48, -96, 4);

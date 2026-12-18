@@ -55,7 +55,7 @@ void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
 // The level-5 tree: entering its cave resets the fight (bosses.md 3).
 void enter_level5_tree_cave(Sim& g) {
     GameState& s = g.st;
-    s.live.header.level_flags &= 1;
+    s.live.header.level_flags.end_descent();
     s.level5.level5_hit_recoil = 0;
     s.level5.level5_hits_left = 5;
     s.level5.level5_phase &= 0xFF00;   // only the low byte is written
@@ -129,7 +129,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     s.live.header.camera_right_limit_col = saved_limit;
     s.per_life.scroll_follow_gate = cave.gate;
     s.per_life.landing_block_timer = 0;
-    if (s.game.current_level == 5) enter_level5_tree_cave(g);
+    if (s.game.current_level == kLevelTower) enter_level5_tree_cave(g);
     // The modern camera (project's own rule): a free arrival is placed by its controller before
     // the reveal; a locked room keeps the record's camera.
     if (cave.gate == 0) seed_modern_camera(g);

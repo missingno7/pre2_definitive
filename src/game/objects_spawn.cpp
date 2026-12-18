@@ -111,8 +111,8 @@ Placed spawn_pendulum(Sim& g, EntityRef ref) {
 }
 
 // Kind 9, the patroller: its speed restarts at 0 on every call, placed or not. A visible spawn
-// that keeps the spawner's own flags (only kind 9 does), | kFlagsOneShot, and on level 6 dies
-// keeping its terrain. Original: SpawnChildWithFlags.
+// that keeps the spawner's own flags (only kind 9 does), | kFlagsOneShot, and in the snow level
+// dies keeping its terrain. Original: SpawnChildWithFlags.
 Placed spawn_patroller(Sim& g, EntityRef ref) {
     assets::Entity& spawner = entity_at(g, ref);
     std::get<assets::KindPatrol>(spawner.params).speed = 0;
@@ -120,7 +120,7 @@ Placed spawn_patroller(Sim& g, EntityRef ref) {
     const Placed c = spawn_when_visible(g, ref);
     if (!c) return std::nullopt;
     u8 flags = static_cast<u8>(template_flags | kFlagsOneShot);
-    if (g.st.game.current_level == 6) flags = static_cast<u8>(flags | kDiesKeepingTerrain);
+    if (g.st.game.current_level == kLevelSnow) flags = static_cast<u8>(flags | kDiesKeepingTerrain);
     spawner.flags = flags;
     return c;
 }
@@ -146,11 +146,11 @@ std::optional<u16> charger_landing_cell(Sim& g, i16 x) {
 }
 
 // Kind 10, the charger: with the player in the tile box and the period elapsed, a creature at the
-// player's X plus the next of the 8 spawn offsets, on the ground (charger_landing_cell). On level
-// 5 none appears while the screen shakes or after the tree is beaten. Original:
+// player's X plus the next of the 8 spawn offsets, on the ground (charger_landing_cell). In the
+// tower level none appears while the screen shakes or after the tree is beaten. Original:
 // SpawnChildOnPlayerBox.
 Placed spawn_charger(Sim& g, EntityRef ref) {
-    if (g.st.game.current_level == 5 && (g.st.per_life.shake_magnitude != 0 || g.st.level5.level5_phase == 3))
+    if (g.st.game.current_level == kLevelTower && (g.st.per_life.shake_magnitude != 0 || g.st.level5.level5_phase == 3))
         return std::nullopt;
     assets::Entity& spawner = entity_at(g, ref);
     if (!tick_entity_period(spawner)) return std::nullopt;

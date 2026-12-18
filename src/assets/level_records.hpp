@@ -38,12 +38,40 @@ inline constexpr u8 kTileFlagAnimStart = 0x80;     // the first tile of an anima
 
 // ---- header (level-format.md 5.1) -----------------------------------------------------------
 
+// LevelFlags: how the camera follows and how hard landings end. The shipped levels hold 00h or
+// 01h, and 06h on the tower (level 5, until the hero reaches the tree) and the minotaur's level
+// (9). Bits 3..7 are never set.
+struct LevelFlags {
+    u8 bits = 0;
+
+    // Bit 0: the camera keeps a standing hero closer to the middle row (its narrow dead zone,
+    // camera.md 3.3), and a hard landing does not bounce (LandPlayerOnGround).
+    static constexpr u8 kCloseFollow = 0x01;
+    // Bit 1: no horizontal follow: the camera's column moves neither with the hero nor for the
+    // look-around or the level entry's pan.
+    static constexpr u8 kNoHorizontalFollow = 0x02;
+    // Bit 2: the view sinks a pixel a frame, and a hero above it is lost (a descent).
+    static constexpr u8 kSinkingView = 0x04;
+
+    constexpr bool close_vertical_follow() const { return (bits & kCloseFollow) != 0; }
+    constexpr bool hard_landings_bounce() const { return (bits & kCloseFollow) == 0; }
+    constexpr bool follows_horizontally() const { return (bits & kNoHorizontalFollow) == 0; }
+    constexpr bool view_sinks() const { return (bits & kSinkingView) != 0; }
+    // No bit but bit 0 set: the tower's descent is over (the tree's fight runs only then; the
+    // original tests LevelFlags & FEh).
+    constexpr bool descent_over() const { return (bits & ~kCloseFollow & 0xFF) == 0; }
+    // The tree's cave clears every bit but bit 0 (LevelFlags &= 1).
+    constexpr void end_descent() { bits &= kCloseFollow; }
+
+    friend constexpr bool operator==(LevelFlags, LevelFlags) = default;
+};
+
 struct LevelHeader {
     u16 camera_band_top_row = 0;    // CameraBandTopRow: map row
-    u16 level_start_x = 0;          // LevelStartX: pixels
-    u16 level_start_y = 0;          // LevelStartY: pixels, bottom anchor
+    i16 level_start_x = 0;          // LevelStartX: pixels
+    i16 level_start_y = 0;          // LevelStartY: pixels, bottom anchor
     u16 camera_right_limit_col = 0; // CameraRightLimitCol: tile column (TryCaveTrigger writes EC)
-    u8 level_flags = 0;             // LevelFlags: bit 0 dead zone, 1 no h-follow, 2 forced down-scroll
+    LevelFlags level_flags{};       // LevelFlags
 };
 
 // ---- cave triggers, 20 x 7 (level-format.md 5.2, triggers.md 2) ---------------------------

@@ -13,7 +13,6 @@ namespace pre2 {
 
 namespace {
 
-constexpr unsigned kLevelTower = 5;          // LEVEL6: the tower and its lower encounter
 constexpr u16 kTowerLowerCamera = 35;        // the camera column the tower's cave trigger pans to
 constexpr u16 kTowerLowerCameraMax = 46;     // LEVEL6 CameraRightLimitCol
 constexpr u16 kTowerLowerWorldRight = 66;    // 46 + 20
@@ -188,7 +187,7 @@ u16 camera_left_limit_col(const Sim& g) {
     const GameState& s = g.st;
     if (s.view.variant) return s.view.camera_min_col;
     if (!s.view.modern.active) return 0;
-    if (s.game.current_level == kLevelTower && (s.live.header.level_flags & 2) == 0 && as_unsigned(s.slots.player.x) / 16u >= kTowerLowerCamera)
+    if (s.game.current_level == kLevelTower && s.live.header.level_flags.follows_horizontally() && as_unsigned(s.slots.player.x) / 16u >= kTowerLowerCamera)
         return kTowerLowerCamera;
     return 0;
 }

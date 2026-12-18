@@ -416,7 +416,7 @@ public:
                             "room %d, level flags %u, %zu sprites, %d palette entries lit; picture %dx%d, region %u bounds x %d..%d "
                             "y %d..%d, window at %.1f,%.1f, visible x %d..%d y %d..%d\n",
                             now.seconds(), static_cast<unsigned>(scene.level), g.camera_x, g.camera_y, static_cast<int>(g.view_width),
-                            g.room ? 1 : 0, static_cast<unsigned>(g.level_flags), g.sprites.size(), lit, f.width, f.height,
+                            g.room ? 1 : 0, static_cast<unsigned>(g.level_flags.bits), g.sprites.size(), lit, f.width, f.height,
                             static_cast<unsigned>(w.region.id), w.region.bounds.x0, w.region.bounds.x1, w.region.bounds.y0,
                             w.region.bounds.y1, w.x, w.y, w.visible.x0, w.visible.x1, w.visible.y0, w.visible.y1);
     }

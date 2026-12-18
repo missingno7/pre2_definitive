@@ -501,7 +501,7 @@ void enter_level_view(Sim& g) {
     do {
         update_camera_fixed_step(g);
     } while ((s.per_life.v_scroll_active | s.per_life.h_scroll_dir) != 0);
-    if (!(s.live.header.level_flags & 2) && !s.view.modern_camera()) {
+    if (s.live.header.level_flags.follows_horizontally() && !s.view.modern_camera()) {
         // c/level.c EnterLevelView (variant): the threshold and the pan are half the view.
         // The player's column relative to the camera is compared unsigned.
         const u16 player_view_col = static_cast<u16>((s.slots.player.x >> 4) - s.camera.camera_col);

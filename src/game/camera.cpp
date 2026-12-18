@@ -22,11 +22,6 @@
 namespace pre2 {
 namespace {
 
-// LevelFlags bits read by the camera.
-constexpr u8 kLevelFlagAltDeadZone = 1;           // the standing player's vertical dead zone variant
-constexpr u8 kLevelFlagNoHorizontalFollow = 2;    // levels 5 and 9
-constexpr u8 kLevelFlagForcedDownScroll = 4;      // levels 5 and 9: the view sinks a pixel a frame
-
 // HScrollDir.
 constexpr u8 kFollowIdle = 0;
 constexpr u8 kFollowRight = 1;   // any other nonzero value follows left (the original writes 2)
@@ -67,8 +62,8 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;
     const PlayerSlot& player = s.slots.player;
-    const u8 flags = s.live.header.level_flags;
-    if (!fixed_step && (flags & kLevelFlagForcedDownScroll) != 0) {
+    const assets::LevelFlags flags = s.live.header.level_flags;
+    if (!fixed_step && flags.view_sinks()) {
         (void)scroll_view_down(g, 1);
         return;
     }
@@ -77,7 +72,7 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
     // The player's row in the view: a dead-zone edge retargets the follow.
     const i16 row_in_view = wrap16((player.y >> 4) - s.camera.camera_row);
     const DeadZone& zone = player.vel_y != 0                          ? kDeadZoneMoving
-                           : (flags & kLevelFlagAltDeadZone) == 0 ? kDeadZoneStanding
+                           : !flags.close_vertical_follow() ? kDeadZoneStanding
                                                                   : kDeadZoneStandingAlt;
     i16 target = -1;
     if (row_in_view >= zone.low_edge) target = zone.low_target;
@@ -162,10 +157,10 @@ constexpr int kBandPull = follow::kCatchUpMax;
 // (UpdateVerticalCamera, camera.md 3.3 / 3.4): while PlayerY <= (CameraBandTopRow + 11) * 16
 // (unsigned) the follow pulls the camera up until CameraRow <= CameraBandTopRow + 1 and refuses a
 // down-scroll once CameraRow > CameraBandTopRow, so the camera rests at CameraBandTopRow + 1 at
-// the lowest; else ScrollViewDown's limit. LevelFlags bit 2 (the forced down-scroll of levels 5
-// and 9) skips the band test. It holds the modern camera's floor in levels 5, 8 and 0Dh.
+// the lowest; else ScrollViewDown's limit. A sinking view (LevelFlags bit 2, levels 5 and 9)
+// skips the band test. It holds the modern camera's floor in levels 5, 8 and 0Dh.
 u16 camera_band_row(const GameState& s, u16 limit_row) {
-    if ((s.live.header.level_flags & kLevelFlagForcedDownScroll) != 0) return limit_row;
+    if (s.live.header.level_flags.view_sinks()) return limit_row;
     const u16 band = s.live.header.camera_band_top_row;
     if (as_unsigned(s.slots.player.y) > band_floor_y(band)) return limit_row;   // compared unsigned
     const u32 row = u32{band} + 1u;
@@ -207,8 +202,8 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.max_y = camera_band_row(s, limit_row) * 16;
     if (!cut && v.cam_y > v.max_y) v.max_y = std::max(v.max_y, v.cam_y - kBandPull);
     v.cut = cut;
-    v.lock_x = (s.live.header.level_flags & kLevelFlagNoHorizontalFollow) != 0;
-    v.lock_y = (s.live.header.level_flags & kLevelFlagForcedDownScroll) != 0;
+    v.lock_x = !s.live.header.level_flags.follows_horizontally();
+    v.lock_y = s.live.header.level_flags.view_sinks();
     return v;
 }
 
@@ -311,10 +306,10 @@ void update_camera_scroll(Sim& g, bool fixed_step) {
     }
     if (g.st.view.modern_camera()) {
         update_modern_camera(g, fixed_step);
-        if ((g.st.live.header.level_flags & kLevelFlagForcedDownScroll) != 0) update_vertical_camera(g, fixed_step);
+        if (g.st.live.header.level_flags.view_sinks()) update_vertical_camera(g, fixed_step);
         return;
     }
-    if ((g.st.live.header.level_flags & kLevelFlagNoHorizontalFollow) == 0) update_horizontal_camera(g);
+    if (g.st.live.header.level_flags.follows_horizontally()) update_horizontal_camera(g);
     update_vertical_camera(g, fixed_step);
 }
 

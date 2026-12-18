@@ -36,7 +36,6 @@ constexpr i16 kQuakeLandingSpeed = 160;
 constexpr u16 kLandingBounceSpeed = static_cast<u16>(-32);
 constexpr u16 kFrameHardLanding = 0x0C;
 constexpr u8 kLandingDustFall = 4;      // longer falls raise dust on landing
-constexpr u8 kLastLevel = 0x0E;         // falling out of view here is the ending, not a death
 
 u8 side_class_of(const Sim& g, u8 tile) { return g.st.level.tables.side_tile_class_table[tile]; }
 bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, g.st.level.tile_at(cell)) & kSideClassSolidBit) != 0; }
@@ -158,8 +157,9 @@ void land_player_on_ground(Sim& g, u16 cell) {
             pl.last_land_y = p.y;
             if (pl.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake_magnitude = 8;
             if (pl.fall_counter > kHardLandingFall) {
-                // a bounce: no landing this frame (except in levels with LevelFlags bit 0)
-                if ((s.live.header.level_flags & 1) == 0) p.vel_y = kLandingBounceSpeed;
+                // a bounce: no landing this frame (the speed only where the level lets hard
+                // landings bounce)
+                if (s.live.header.level_flags.hard_landings_bounce()) p.vel_y = kLandingBounceSpeed;
                 p.frame = with_frame_number(p.frame, kFrameHardLanding);
                 pl.fall_counter = 0;
                 return;
@@ -329,15 +329,15 @@ void update_player_collision(Sim& g) {
     const i16 leading_edge = p.vel_x > 0 ? 9 : p.vel_x < 0 ? -9 : 0;
 
     // Out of view: more than the view's rows / columns from the camera (absolute values compared
-    // unsigned), above the camera in a level that scrolls only down (LevelFlags bit 2), or below
+    // unsigned), above the camera in a level whose view sinks (LevelFlags bit 2), or below
     // the map. c/player.c UpdatePlayerCollision: the view's rows (11) and columns (20).
     const i16 rows_off = static_cast<i16>(tile_of(p.y) - s.camera.camera_row);
     const i16 cols_off = static_cast<i16>(tile_of(p.x) - s.camera.camera_col);
     bool out = std::abs(rows_off) > s.view.geo.rows || std::abs(cols_off) > s.view.geo.cols;
-    if (!out && (s.live.header.level_flags & 4) != 0) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
+    if (!out && s.live.header.level_flags.view_sinks()) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
     if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
-        if (s.game.current_level == kLastLevel) pl.end_signal = 0xFF;
+        if (s.game.current_level == kLevelFinalRun) pl.end_signal = 0xFF;
         else trigger_player_respawn(g);
     }
 

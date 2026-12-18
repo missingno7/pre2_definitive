@@ -73,7 +73,7 @@ void look_around(Sim& g) {
     const PlayerSlot& p = s.slots.player;
     set_player_anim_locked(g, kAnimLookAround, kAnimLookAround);
     advance_player_anim(g);
-    if ((s.live.header.level_flags & 2) != 0 || s.per_life.scroll_follow_gate != 0) return;
+    if (!s.live.header.level_flags.follows_horizontally() || s.per_life.scroll_follow_gate != 0) return;
     if (look_with_modern_camera(g, body_mirrored(p))) return;
     // c/player.c idle look: the view geometry's idle_look_left / right (2 / 17, measured on the
     // original window centred in a wider view). The player's column in the view is compared

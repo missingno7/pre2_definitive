@@ -272,7 +272,7 @@ struct Run {
         if (trace)
             std::printf("  %5ld ph %2d cam %4d,%4d (col %3u fine %2u row %3u fs %2u) player %5d,%5d gate %u flags %u nested %d active %d lead %d look %d\n",
                         tick, static_cast<int>(phase), cam_x, cam_y, s.camera.camera_col, m.fine_x, s.camera.camera_row, s.per_life.fine_scroll, px, py,
-                        s.per_life.scroll_follow_gate, s.live.header.level_flags, static_cast<int>(s.flow.nested), m.active, m.state.lead, m.state.look);
+                        s.per_life.scroll_follow_gate, s.live.header.level_flags.bits, static_cast<int>(s.flow.nested), m.active, m.state.lead, m.state.look);
         // 1. limits.
         if (m.fine_x > 15) fail(where() + ": fine X " + std::to_string(m.fine_x));
         if (s.per_life.fine_scroll > 15) fail(where() + ": FineScroll " + std::to_string(s.per_life.fine_scroll));
@@ -301,11 +301,11 @@ struct Run {
             }
             // 3. the player in the picture, bounded motion.
             if (controlled && phase != Phase::Drop) {
-                if ((s.live.header.level_flags & 2) == 0) {
+                if (s.live.header.level_flags.follows_horizontally()) {
                     ++tot.checked_x;
                     if (!in_x) fail(where() + ": the player outside the picture in X (" + std::to_string(px - cam_x) + ")");
                 }
-                if ((s.live.header.level_flags & 4) == 0) {
+                if (!s.live.header.level_flags.view_sinks()) {
                     ++tot.checked_y;
                     if (!in_y) fail(where() + ": the player outside the picture in Y (" + std::to_string(py - cam_y) + ")");
                 }

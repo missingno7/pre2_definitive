@@ -671,10 +671,10 @@ void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
         put8(out, sec(StateSection::TileSolidProps) + i, b.tile_solid_props[i]);
     }
     put16(out, sec(StateSection::CameraBandTopRow), b.header.camera_band_top_row);
-    put16(out, sec(StateSection::LevelStartX), b.header.level_start_x);
-    put16(out, sec(StateSection::LevelStartY), b.header.level_start_y);
+    put16(out, sec(StateSection::LevelStartX), static_cast<u16>(b.header.level_start_x));
+    put16(out, sec(StateSection::LevelStartY), static_cast<u16>(b.header.level_start_y));
     put16(out, sec(StateSection::CameraRightLimitCol), b.header.camera_right_limit_col);
-    put8(out, sec(StateSection::LevelFlags), b.header.level_flags);
+    put8(out, sec(StateSection::LevelFlags), b.header.level_flags.bits);
     for (std::size_t i = 0; i < kCaveTriggerCount; ++i) {
         const std::size_t at = sec(StateSection::CaveTriggers) + 7 * i;
         const CaveTrigger& c = b.cave_triggers[i];
@@ -782,11 +782,11 @@ void test_level_state(const AssetStore& store) {
 
         // Spot values against the raw bytes.
         const LevelBlock& b = st.block;
-        CHECK_EQ(b.header.level_start_x, l.file.header.start_x);
-        CHECK_EQ(b.header.level_start_y, l.file.header.start_y);
+        CHECK_EQ(static_cast<u16>(b.header.level_start_x), l.file.header.start_x);
+        CHECK_EQ(static_cast<u16>(b.header.level_start_y), l.file.header.start_y);
         CHECK_EQ(b.header.camera_band_top_row, l.file.header.camera_band_top_row);
         CHECK_EQ(b.header.camera_right_limit_col, l.file.header.camera_right_limit_col);
-        CHECK_EQ(b.header.level_flags, l.file.header.flags);
+        CHECK_EQ(b.header.level_flags.bits, l.file.header.flags);
         CHECK_EQ(b.sprite_banks.sprite_bank_a, l.file.header.sprite_bank_a);
         CHECK_EQ(b.sprite_banks.sprite_bank_b, l.file.header.sprite_bank_b);
         CHECK_EQ(st.tables.side_tile_class_table[7], raw[7]);
