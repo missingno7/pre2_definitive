@@ -118,6 +118,27 @@ released engine is built at `build/wt-baseline` as the second reference. `docs/G
 (78a331c): the names to use, from the reconstruction's glossary, the blues port and the player's
 words. `docs/ARCHITECTURE.md` (6bcd36e): the contract now asks for the rule, not the machine.
 
+### Batch 1: game terms, one agent per area
+
+Each area was rewritten so its code says what happens in the game: register-named locals gone,
+width helpers replaced by typed arithmetic, addresses moved out of comments, magic numbers named.
+Every merge was followed by the gate on main (sample 20: 564 scenarios, 0 not equal) and the
+picture and frame comparisons (34 of 34); each agent also swept its own families in full.
+
+| Area | Merge | Families swept | regs | helpers | addrs |
+|---|---|---|---|---|---|
+| sound core | 9018d01 | PCM of all 34 scenarios, byte-identical | (arena) | | |
+| hero, input | 85c8dab | 1,902 scenarios | 334 -> 2 | | 130 -> 0 |
+| drawing (`present_*`) | 635b646 | 1,550 scenarios | 250 -> 0 | 234 -> 3 | 130 -> 36 |
+| bosses, camera, sound, pools | 1e620be | 2,175 scenarios | 113 -> 2 | 176 -> 2 | 89 -> 1 |
+| screens, play flow (`runtime/`) | 0f979cc | 1,055 scenarios | 301 -> 35 | 48 -> 1 | 123 -> 0 |
+
+Explicit 8/16-bit casts went up (65 -> 182 in the drawing files, 70 -> 157 in the bosses): the
+width helpers became casts at the point of storage, because the state fields are still unsigned
+and MSVC /W4 (C4244) warns on an implicit narrowing. Batch 2 retypes the fields and removes most.
+The 35 register names left in `runtime/` are fields of `game/screen_state.hpp`, outside that
+agent's files.
+
 ## Findings for later batches
 
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
@@ -144,4 +165,36 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   flag constants in assets/level.hpp and assets/level_records.hpp.
 - **Build:** `PRE2_RECON_DIR` defaults to `../pre2_recon` relative to the source folder, so a
   worktree silently skips `audio_parity` unless it is given.
+- **More signed fields** (batch 2): `Firefly` x/y (u16 of signed 1/8 px) and vel/timer (u8 used as
+  i8); `ChainDot` x/y; `shake_rows`, `snow_wind`, `v_scroll_target_row`; `BossBlock`
+  `boss_min_x/max_x/energy/x/y`, `boss_vel_x/y`; `L5Projectile` x/y/vel_y/drift; `map_scroll_x/y`.
+  Uses that must stay unsigned: `boss_energy < 60/40`, the gauge's `energy >> 3`, `BossMirrored`
+  (`boss_x < player_x`), `boss_dist_x` (0..32768), `camera_row > band_top`, the level-9 hit window.
+  `fine_scroll` is read signed by the rope dots and unsigned elsewhere (differs only at >= 128,
+  inside `scroll_view_up`). `level5_phase` and `level9_boss_energy` must stay 16-bit (only their low
+  byte is changed).
+- **Register-named state** in `game/screen_state.hpp` (FadeIn `bl/bh/bp`, FadeOut `bp`, Present
+  `bl/bp`, Mode13Picture `bx`, IntroScene `bp`), `FlowEvent::ax` (and tools/headless/main.cpp:425),
+  `PlayFlowState::restart_ax`, `cell.ch`.
+- **present.hpp** still carries 35 `cs:` addresses in its comments; its routines have callers in
+  every module, so no area agent owned it.
+- **Scratch that is really arguments:** `effect_origin_x/y`, `effect_frame` (of
+  `spawn_effect_burst`), `follower_overlap_mode` (of `test_hitbox_overlap`). `spawn_effect_burst`
+  returns the original's DX (the Y seed). `shake_offset_bytes` is written and never read;
+  `hud_dirty_count` could be a local of `update_hud`.
+- **Duplicated:** the player hurt/knock-back block (effects_contacts.cpp:37, :169, :294, and the
+  bosses' `knock_back_player`); bare sound ids in effects, weapons and runtime (one enum in
+  `sound.hpp`); the four-velocity fan in effects_pools.cpp:141 and the minotaur's sparkles; the
+  camera pixel position computed three ways; the widescreen "each view cell" loop three times in
+  present_tiles.cpp; `boss_detail::set_slot_frame` duplicates `play::set_slot_frame`;
+  `set_dac_block_0_to_15_if_flag` has no callers (screens use their own).
+- **Names the sprites settled** (docs/GLOSSARY.md): the exit item is a lighter (code: `key`); the
+  end-of-level props are a pot (62h, code `kPropLid`) on a stove (64h, code `kPropPot`) with its
+  flame; the gorilla's parts are its body, head, guarding arm and striking arm (code `kMiddlePart`,
+  `kWeakPart`, `kGuardPart`, `kStrikePart`). To rename in the next batch that touches them.
+- **Reconstruction errors found:** frontend.md:217 masks the script with 1Fh, the code uses 1FFFh;
+  c/level.c:597 says the death bounce moves away from the view centre, it moves toward it.
+- **The vertical scroll step** reads past its table for distances >= 132 (fine into coarse, coarse
+  into JumpArcVelTable) and before it for negative ones (the pointer's own bytes, then frame
+  hot-spot pairs). Only those two pointer bytes depend on the address 78C6h (batch 4).
 
