@@ -36,6 +36,9 @@ constexpr u16 kTallyScoreAt = page_offset(96, 14);
 constexpr u16 kTallyCompletedTextAt = page_offset(0, 26);
 constexpr u16 kTallyPercentAt = page_offset(256, 26);
 constexpr int kHudCopyRows = 23;          // the strip, 23 lines of 40 bytes
+// Cache values the fields do not hold in play: the next update_hud redraws the field.
+constexpr u16 kHudCacheInvalidWord = 0xFFFF;
+constexpr u8 kHudCacheInvalidByte = 0xFF;
 
 // HUD glyphs (HudArt::Glyph): 0..9 the digits, then the heart pips and the BONUS letters.
 constexpr u8 kGlyphHeartFull = 10;
@@ -43,7 +46,7 @@ constexpr u8 kGlyphHeartEmpty = 11;
 constexpr u8 kGlyphLetterB = 12;          // B, O, N, U, S: 12..16
 constexpr unsigned kHearts = 3;
 constexpr u8 kLivesShownMax = 9;
-constexpr u8 kSpriteGlyphPercent = 0x1A;  // the sprite glyph after 'Z'
+constexpr u8 kSpriteGlyphPercent = 26;    // the '%' sprite glyph, after 'Z'
 
 using Digits = std::array<u8, 10>;        // ASCII, most significant first
 constexpr std::size_t kSixLowDigits = 4;  // digits[4..9]
@@ -139,10 +142,10 @@ void copy_hud_to_shown(Sim& g) {
 // redraws every field.
 void draw_status_bar_background(Sim& g) {
     PresentState& ps = g.st.present;
-    ps.hud_cache_score_high = 0xFFFF;
-    ps.hud_cache_lives = 0xFF;
-    ps.hud_cache_energy = 0xFF;
-    ps.hud_cache_bonus = 0xFF;
+    ps.hud_cache_score_high = kHudCacheInvalidWord;
+    ps.hud_cache_lives = kHudCacheInvalidByte;
+    ps.hud_cache_energy = kHudCacheInvalidByte;
+    ps.hud_cache_bonus = kHudCacheInvalidByte;
     if (!composing(g).game.hud.draw(HudArt::Background, 0, 0, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
     copy_hud_to_shown(g);
     publish_gameplay_scene(g);
@@ -194,7 +197,7 @@ void update_hud(Sim& g) {
     u8 letters;
     bool redraw_letters = true;
     if (s.per_life.bonus_flash_timer != 0) {
-        ps.hud_cache_bonus = 0xFF;
+        ps.hud_cache_bonus = kHudCacheInvalidByte;
         letters = (s.per_life.sprite_pass_counter & 1) ? 0x1F : 0x00;
     } else {
         letters = s.game.bonus_letter_mask;

@@ -244,7 +244,7 @@ void record_iris_frame(Sim& g, u16 radius, u16 stale_row, u16 step) {
     p.radius = radius;
     p.stale_row = stale_row;
     push_or_trap(t.iris_passes, p, "RunIrisClose: more iris passes than Scene capacity");
-    t.radius = s16(radius);
+    t.radius = static_cast<i16>(radius);
     t.step = step;
 }
 

@@ -169,7 +169,7 @@ void update_fireflies(Sim& g) {
 
 // UpdateWindAndFlakes: the wind script, every 4th frame, then the snow while there is wind.
 //
-// A level's wind script is a list of entries {start frame, wind step, wind limit} ended by FFFFh.
+// A level's wind script is a list of entries {start frame, wind step, wind limit} ended by 0xFFFF.
 // After the entry's start frame the wind grows by its step; the script moves to the next entry
 // once that one's start frame has passed; the wind is kept within 0..limit (signed) while the
 // script has an entry. The wind is also the number of flakes.

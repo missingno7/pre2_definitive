@@ -215,8 +215,8 @@ void draw_object(Sim& g, unsigned slot) {
 //           every tick regardless of the camera; shown at its current X and Y - 2 (the unridden
 //           projection) with its frame.
 //   entity  a creature spawner (entity record) of kind 1..9 (EntityHandlerTable
-//           SpawnChildWhenVisible family) that has no live creature (not busy), is not retired (sprite 0xFFFF) and is enabled in this
-//           difficulty (kind bit 7 only with ExpertMode 1): shown at its point with frame =
+//           SpawnChildWhenVisible family) that has no live creature (not busy), is not retired
+//           (sprite 0xFFFF) and is enabled in this difficulty (kind bit 7 only with ExpertMode 1): shown at its point with frame =
 //           its sprite word, the pose and place the spawn gives the creature on its first frame.
 // A record of the last three classes is published only when some of it lies outside the window
 // (the pass would not have drawn it inside either). The simulation's picture never shows any of
