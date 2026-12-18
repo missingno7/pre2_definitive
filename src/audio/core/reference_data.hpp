@@ -19,7 +19,8 @@ inline constexpr u16 kPeriods[35] = {
     0xd6,0xca,0xbe,0xb4,0xaa,0xa0,0x97,0x8f,0x87,0x7f,0x78
 };
 
-// Original: StepTable, indexed by note (1..36; entry 0 is never a note). The pitch of a note: a
+// Original: StepTable, indexed by note 1..36 (entry 0 is no note's: it holds 113, B-3's period,
+// which the loader's period search reads as its 36th entry). The pitch of a note: a
 // signed 8.8 fixed-point extra advance per output byte, so a note plays 1 + step / 256 sample
 // bytes per output byte (8403.36 Hz output; step 0 is the rate of C-2).
 inline constexpr u16 kSteps[37] = {

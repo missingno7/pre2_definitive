@@ -75,7 +75,7 @@ void load_song(State& s, std::span<const u8> decoded, std::span<const u8> packed
     Song& song = s.song;
     const bool signature = s.module[kSignatureOffset] == 'M' && s.module[kSignatureOffset + 1] == '.' &&
                            s.module[kSignatureOffset + 2] == 'K' && s.module[kSignatureOffset + 3] == '.';
-    song.instrument_count = signature ? 31 : 15;
+    song.instrument_count = signature ? u8{31} : u8{15};
     u16 at = kFirstInstrumentHeader;
     for (unsigned i = 0; i < song.instrument_count; ++i) {
         Instrument& r = s.instruments[i];

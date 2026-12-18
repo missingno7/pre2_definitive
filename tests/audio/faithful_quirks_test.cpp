@@ -56,7 +56,7 @@ std::unique_ptr<State> random_state() {
     for (Instrument& r : s->instruments) r = {rnd16(), rnd16(), rnd16(), rnd16(), rnd16(), rnd16()};
     s->effect = {rnd16(), rnd16()};
     for (u8& b : s->blocks.bytes) b = rnd8();
-    s->blocks.play = rnd() % 2 ? 0 : kBlockBytes;
+    s->blocks.play = static_cast<u16>(rnd() % 2 ? 0 : kBlockBytes);
     s->blocks.mix = static_cast<u16>(kBlockBytes - s->blocks.play);
     s->last_mixed_channel = static_cast<u16>(rnd() % kChannels);
     if (rnd() % 2) s->last_wrap_volume = rnd16();

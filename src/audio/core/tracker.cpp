@@ -16,7 +16,7 @@ constexpr u32 kPatternBytes = 1024;   // 64 rows of 4 cells of 4 bytes
 // Original: EffectVolumeSlide (Axy). A high nibble x slides up by x and ignores y; otherwise the
 // slide is -y.
 void volume_slide(Channel& c, u8 parameter) {
-    const u8 up = static_cast<u8>(parameter >> 4);
+    const u16 up = static_cast<u16>(parameter >> 4);
     c.volume_slide = up != 0 ? up : static_cast<u16>(0u - parameter);
 }
 

@@ -73,9 +73,9 @@ struct EffectVoice {
 // The output blocks. Original: PCM buffers A and B, played and mixed in turn, and buffer C after
 // them. The mixer writes one byte more than the block for every loop wrap or one-shot end inside
 // the block (the wrap does not count as a byte), so a block mixed into A spills into the start of
-// B (the block being played, already published) and one mixed into B spills into C, which
-// nothing else uses. The spill is at most 168 bytes (the mixer's bound on the wraps of a block),
-// so three blocks hold every byte the mixer can write.
+// B (the block being played, already published) and one mixed into B spills into C (the
+// original's fallback DMA buffer, never played here). The spill is at most 168 bytes (the
+// mixer's bound on the wraps of a block), so three blocks hold every byte the mixer can write.
 struct OutputBlocks {
     std::array<u8, 3 * kBlockBytes> bytes{};
     u16 play = 0;                // offset of the block being played (buffer A at start)

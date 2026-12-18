@@ -42,7 +42,7 @@ constexpr u16 kPlayBuffer = 0x10C1;            // offset of the block being play
 constexpr u16 kMixBuffer = 0x10C5;             // offset of the block being mixed
 constexpr u16 kPcmBuffers = 0x10C9;            // buffers A, B, C
 constexpr u16 kModelledBegin = 0x0B5E;
-constexpr u32 kModelledEnd = data_offset::kVolumeTable + kVolumeTable.size();
+constexpr std::size_t kModelledEnd = data_offset::kVolumeTable + kVolumeTable.size();
 
 // The effect jump table holds code offsets; only which handler an entry names matters.
 constexpr u16 kIgnoreEffect = 0x2390;
