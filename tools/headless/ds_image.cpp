@@ -26,7 +26,7 @@ u16 projectile_script_ptr(tables::ProjectileScriptRef r) {
     if (r == kNoProjectileScript) return 0x0000;
     return r.index < 5 ? static_cast<u16>(0x7AB2 + 2 * r.index) : static_cast<u16>(0x7AFA + 2 * (r.index - 5));
 }
-u16 child_script_ptr(tables::ChildScriptRef r) { return static_cast<u16>(0xA863 + 2 * r.index); }
+u16 creature_script_ptr(tables::CreatureScriptRef r) { return static_cast<u16>(0xA863 + 2 * r.index); }
 u16 game_over_path_ptr(tables::GameOverPathRef r) { return static_cast<u16>(0xB020 + 2 * r.index); }
 u16 wind_script_ptr(tables::WindScriptRef r) { return static_cast<u16>(0x2D60 + 2 * r.index); }
 u16 boss_anim_ptr(tables::BossAnimRef r) {
@@ -129,12 +129,12 @@ const Scalar kScalars[] = {
     RW16("ScriptFrameCounter", s.life.script_frame_counter),
     // misc
     RW16("BridgeDipTile", s.session.bridge_dip_cell),
-    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.popup_ring_head))),
+    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotDust0 + s.life.popup_ring_head))),
     // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
     // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.
     {"FollowerOverlapMode", 1, [](const GameState&) -> u32 { return 0; }, nullptr},
     RO("LastSpawnedChild", 2,
-       s.scratch.last_spawned_child == Scratch::kLastSpawnedUnset ? u16{0} : slot_addr(kSlotChild0 + s.scratch.last_spawned_child)),
+       s.scratch.last_spawned_child == Scratch::kLastSpawnedUnset ? u16{0} : slot_addr(kSlotCreature0 + s.scratch.last_spawned_child)),
     RW8("LandingFlag", s.scratch.landing_flag),
     RW8("LandingDepth", s.scratch.landing_depth),
     RW16("EffectOriginX", s.scratch.effect_origin_x),
@@ -272,13 +272,13 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 0x0C), projectile_script_ptr(p.script));
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
     }
-    for (unsigned k = 0; k < kChildSlots; ++k) {
-        const ChildSlot& c = rs.children[k];
-        const u16 r = slot_addr(kSlotChild0 + k);
+    for (unsigned k = 0; k < kCreatureSlots; ++k) {
+        const CreatureSlot& c = rs.children[k];
+        const u16 r = slot_addr(kSlotCreature0 + k);
         d.w16(static_cast<u16>(r + 6), entity_addr(s, c.owner.index));
         d.w16(static_cast<u16>(r + 8), c.vel_x);
         d.w16(static_cast<u16>(r + 0x0A), c.vel_y);
-        d.w16(static_cast<u16>(r + 0x0C), child_script_ptr(c.script));
+        d.w16(static_cast<u16>(r + 0x0C), creature_script_ptr(c.script));
         d.w8(static_cast<u16>(r + 0x0E), c.state);
         d.w8(static_cast<u16>(r + 0x0F), c.hit_points);
         d.w8(static_cast<u16>(r + 0x10), c.hit_counter);
@@ -287,7 +287,7 @@ void put_slots(const GameState& s, DsImage& d) {
         const PoolSlot& p = rs.pool[k];
         const u16 r = slot_addr(kSlotPool0 + k);
         d.w16(static_cast<u16>(r + 6), p.vel_x);
-        d.w16(static_cast<u16>(r + 9), p.link == SourceRef{} ? u16{0xFFFF} : static_cast<u16>(kEffectSources + 7 * p.link.index));
+        d.w16(static_cast<u16>(r + 9), p.link == PickupRef{} ? u16{0xFFFF} : static_cast<u16>(kEffectSources + 7 * p.link.index));
         d.w16(static_cast<u16>(r + 0x0C), p.life);
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
     }
@@ -317,7 +317,7 @@ void put_slots(const GameState& s, DsImage& d) {
         // CopySpriteRecord (screens_gameover.cpp archive_item): a live slot 11 + i is the whole
         // record of item i, copied after the item's last update (the item slot is then hidden).
         for (unsigned i = 0; i < 2; ++i) {
-            const u16 dst = slot_addr(kSlotChild0 + i);
+            const u16 dst = slot_addr(kSlotCreature0 + i);
             if (d.r16(static_cast<u16>(dst + 4)) == kSlotFree) continue;
             const u16 src = slot_addr(31 + i);
             for (u16 b = 6; b < 0x11; ++b) d.w8(static_cast<u16>(dst + b), d.r8(static_cast<u16>(src + b)));
@@ -327,7 +327,7 @@ void put_slots(const GameState& s, DsImage& d) {
 
 // ---- the live level block 815Eh..9202h --------------------------------------------------
 
-void put_entity_params(DsImage& d, u16 p, const assets::EntityParams& params) {
+void put_spawner_params(DsImage& d, u16 p, const assets::SpawnerParams& params) {
     std::visit(
         [&](const auto& k) {
             using T = std::decay_t<decltype(k)>;
@@ -411,7 +411,7 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     {
         u32 a = kEntityArena;
         for (u16 i = 0; i < b.entities.count; ++i) {
-            const assets::Entity& e = b.entities.records[i];
+            const assets::Spawner& e = b.entities.records[i];
             const u16 r = static_cast<u16>(a);
             d.w8(r, e.stride);
             d.w8(static_cast<u16>(r + 1), e.kind);
@@ -423,7 +423,7 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
             d.w8(static_cast<u16>(r + 8), e.score_class);
             d.w16(static_cast<u16>(r + 9), e.x);
             d.w16(static_cast<u16>(r + 0x0B), e.y);
-            put_entity_params(d, static_cast<u16>(r + 0x0D), e.params);
+            put_spawner_params(d, static_cast<u16>(r + 0x0D), e.params);
             a += e.stride;
         }
     }
@@ -439,7 +439,7 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     }
     for (unsigned i = 0; i < b.tile_solid_props.size(); ++i) d.w8(static_cast<u16>(0x8E1D + i), b.tile_solid_props[i]);
     for (unsigned i = 0; i < b.effect_sources.size(); ++i) {
-        const assets::EffectSource& e = b.effect_sources[i];
+        const assets::Pickup& e = b.effect_sources[i];
         const u16 r = static_cast<u16>(kEffectSources + 7 * i);
         d.w16(r, e.x);
         d.w16(static_cast<u16>(r + 2), e.y);

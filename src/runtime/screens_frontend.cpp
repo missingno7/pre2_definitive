@@ -29,8 +29,8 @@ namespace {
 
 enum AttractScenePhase : u8 { kSceneIdle = 0, kSceneRunRight, kSceneRunRightPresent, kSceneRunLeft, kSceneRunLeftPresent };
 
-constexpr unsigned kCreatureSlot0 = 2;     // render slots 2..9; the scene moves 2..4
-constexpr unsigned kCreatureSlots = 8;
+constexpr unsigned kChaserSlot0 = 2;     // render slots 2..9; the scene moves 2..4
+constexpr unsigned kChaserSlots = 8;
 constexpr unsigned kHoppingCreatures = 3;
 constexpr i16 kGroundY = 169;              // feet of the hero and the creatures
 constexpr i16 kCreatureStartX = 48;
@@ -40,9 +40,9 @@ constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
 // Original: StepSpriteAnimation. One step of a creature's animation script: a negative word is a
 // jump back (in bytes); otherwise the word is the frame, mirrored when the creature faces left.
 void step_sprite_animation(Sim& g, unsigned slot) {
-    IntroSpriteBody& body = g.st.screens.intro[slot - kCreatureSlot0];
+    IntroSpriteBody& body = g.st.screens.intro[slot - kChaserSlot0];
     const ScriptWord step = read_script_step(body.script.index, FollowJumps::One,
-                                             [](int i) { return tables::kChildScripts[static_cast<std::size_t>(i)]; });
+                                             [](int i) { return tables::kCreatureScripts[static_cast<std::size_t>(i)]; });
     u16 frame = static_cast<u16>(frame_number(step.word) + kCreatureFrameBase);
     if (body.faces_left) frame |= kFrameMirror;
     set_slot_frame(g, slot, frame);
@@ -86,13 +86,13 @@ void begin_run_level_intro_scene(Sim& g) {
     s.slots.player.facing = 0;
     s.slots.player.vel_x = 0;
     s.slots.player.anim_ptr = tables::kPlayerAnimWalkOut;
-    SlotHeader& creature = s.slots.header(kCreatureSlot0);
-    bump_slot_generation(g, kCreatureSlot0);   // the slot now shows the creature
+    SlotHeader& creature = s.slots.header(kChaserSlot0);
+    bump_slot_generation(g, kChaserSlot0);   // the slot now shows the creature
     creature.x = kCreatureStartX;
     creature.y = kGroundY;
     s.screens.intro[0].faces_left = false;
     s.screens.intro[0].owner = 0;
-    s.screens.intro[0].script = tables::kIntroSceneChildScript;
+    s.screens.intro[0].script = tables::kIntroSceneCreatureScript;
     s.per_life.has_glider = 0;
     s.frontend.intro_scene.run_frames = 0;
     s.frontend.intro_scene.phase = kSceneRunRight;
@@ -107,13 +107,13 @@ Pace step_run_level_intro_scene(Sim& g) {
         case kSceneRunRight:
             ++m.run_frames;
             advance_player_anim(g);
-            step_sprite_animation(g, kCreatureSlot0);
+            step_sprite_animation(g, kChaserSlot0);
             m.phase = kSceneRunRightPresent;
             return present_attract_frame(g);
         case kSceneRunRightPresent: {
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             hero.x += 5;
-            SlotHeader& creature = s.slots.header(kCreatureSlot0);
+            SlotHeader& creature = s.slots.header(kChaserSlot0);
             creature.x += m.run_frames % 4 == 0 ? 4 : 5;   // falls behind a little
             // Until the hero is no longer drawn: off the right edge.
             if (hero.drawn()) {
@@ -126,18 +126,18 @@ Pace step_run_level_intro_scene(Sim& g) {
             s.screens.intro[0].faces_left = true;
             s.screens.intro[0].hop_vel = 0;
             hero.facing = -1;
-            const SlotHeader first = s.slots.header(kCreatureSlot0);
-            for (unsigned k = 1; k < kCreatureSlots; ++k) {
-                s.slots.header(kCreatureSlot0 + k) = first;
-                bump_slot_generation(g, kCreatureSlot0 + k);   // a new creature in the slot
+            const SlotHeader first = s.slots.header(kChaserSlot0);
+            for (unsigned k = 1; k < kChaserSlots; ++k) {
+                s.slots.header(kChaserSlot0 + k) = first;
+                bump_slot_generation(g, kChaserSlot0 + k);   // a new creature in the slot
                 s.screens.intro[k] = s.screens.intro[0];
             }
             i16 x = hero.x, y = hero.y;
             for (unsigned k = 0; k < kHoppingCreatures; ++k) {
                 x += 30;
                 y -= 3;
-                s.slots.header(kCreatureSlot0 + k).x = x;
-                s.slots.header(kCreatureSlot0 + k).y = y;
+                s.slots.header(kChaserSlot0 + k).x = x;
+                s.slots.header(kChaserSlot0 + k).y = y;
             }
             m.phase = kSceneRunLeft;
             break;
@@ -145,10 +145,10 @@ Pace step_run_level_intro_scene(Sim& g) {
         case kSceneRunLeft:
             advance_player_anim(g);
             for (unsigned k = 0; k < kHoppingCreatures; ++k) {
-                SlotHeader& h = s.slots.header(kCreatureSlot0 + k);
+                SlotHeader& h = s.slots.header(kChaserSlot0 + k);
                 IntroSpriteBody& b = s.screens.intro[k];
                 h.x -= 5;
-                step_sprite_animation(g, kCreatureSlot0 + k);
+                step_sprite_animation(g, kChaserSlot0 + k);
                 // A hop: below the ground the vertical speed turns over, gravity pulls.
                 if (h.y > kGroundY) b.hop_vel = static_cast<u16>(-b.hop_vel);
                 b.hop_vel = static_cast<u16>(b.hop_vel + kHopGravity);

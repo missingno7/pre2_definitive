@@ -107,7 +107,7 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
     }
     if (up) {
         const u8 step = fixed_step ? kRowStep : vertical_scroll_step(g, static_cast<u16>(target_y - player_y));
-        if (scroll_view_up(g, step)) pl.v_scroll_active = 0;
+        if (!scroll_view_up(g, step)) pl.v_scroll_active = 0;
         return;
     }
     // Down, but not below the band's top row while the player is inside the band.
@@ -116,7 +116,7 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
         return;
     }
     const u8 step = fixed_step ? kRowStep : vertical_scroll_step(g, static_cast<u16>(player_y - target_y));
-    if (scroll_view_down(g, step)) pl.v_scroll_active = 0;
+    if (!scroll_view_down(g, step)) pl.v_scroll_active = 0;
 }
 
 // The original horizontal camera (Original: UpdateHorizontalCamera): a direction starts when the
@@ -145,10 +145,10 @@ void update_horizontal_camera(Sim& g) {
         return;
     }
     if (dir == kFollowRight) {
-        if (column <= v.follow_stop_left || scroll_view_right(g)) s.per_life.h_scroll_dir = kFollowIdle;
+        if (column <= v.follow_stop_left || !scroll_view_right(g)) s.per_life.h_scroll_dir = kFollowIdle;
         return;
     }
-    if (column >= v.follow_stop_right || scroll_view_left(g)) s.per_life.h_scroll_dir = kFollowIdle;
+    if (column >= v.follow_stop_right || !scroll_view_left(g)) s.per_life.h_scroll_dir = kFollowIdle;
 }
 
 // ---- the modern camera (view.hpp ModernCamera; project's own rule) ----------------------------
@@ -219,13 +219,13 @@ void move_camera_x(Sim& g, int target) {
     GameState& s = g.st;
     u8& fine = s.view.modern.fine_x;
     while (target >= (s.camera.camera_col + 1) * 16) {
-        if (scroll_view_right(g)) {
+        if (!scroll_view_right(g)) {
             fine = 0;
             return;
         }
     }
     while (target < s.camera.camera_col * 16) {
-        if (scroll_view_left(g)) {
+        if (!scroll_view_left(g)) {
             fine = 0;
             return;
         }
@@ -244,14 +244,14 @@ void move_camera_y(Sim& g, int target) {
         const int y = s.camera.camera_row * 16 + fine;
         if (y < target) {
             const int step = std::min(target - y, std::max(1, 16 - fine));
-            if (scroll_view_down(g, static_cast<u8>(step))) return;
+            if (!scroll_view_down(g, static_cast<u8>(step))) return;
         } else if (y > target) {
             if (s.camera.camera_row == 0) {
                 fine = static_cast<u8>(std::max(target, 0));
                 return;
             }
             const int step = std::min(y - target, fine == 0 ? 16 : static_cast<int>(fine));
-            if (scroll_view_up(g, static_cast<u8>(step))) return;
+            if (!scroll_view_up(g, static_cast<u8>(step))) return;
         } else {
             return;
         }

@@ -150,13 +150,13 @@ u8 player_anim_cursor_low_byte(const Sim& g) {
     return lo8(static_cast<u16>(kScriptsAddress + 2 * cursor.index));
 }
 
-// The original reads the word in the player record (a melee weapon) or in trail record 0 (a
+// The original reads the word in the player record (a melee weapon) or in dust record 0 (a
 // throwing weapon whose throw found no free slot), at an offset set by the weapon number. Each
 // combination reads these bytes (low, high):
 //   the club, player: its X speed;
 //   the hammer, player: the animation key and the animation cursor's low byte;
-//   the axe, trail 0: a byte never written (0) and its blink countdown;
-//   the double axe, trail 0 (into trail 1): trail 1's Y high byte and frame low byte.
+//   the axe, dust record 0: a byte never written (0) and its blink countdown;
+//   the double axe, dust record 0 (into record 1): record 1's Y high byte and frame low byte.
 // The other combinations would need a throwing weapon that throws from the player record or a
 // melee weapon that throws: none of the four does.
 i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed) {

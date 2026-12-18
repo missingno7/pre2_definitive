@@ -21,7 +21,7 @@ namespace objects_detail {
 
 namespace {
 
-// Animation scripts (kChildScripts, entities.md 5) are sequences of 16-bit words:
+// Animation scripts (kCreatureScripts, entities.md 5) are sequences of 16-bit words:
 // - a negative word is a jump: a relative offset in bytes (two per word); the walk follows it;
 // - any other word is a frame command: bits 0..12 the frame number minus kScriptFrameBase,
 //   bits 13..15 event flags that the event-driven creatures (kinds 10 and 11) wait for.
@@ -35,37 +35,37 @@ constexpr u16 kRemapFrameBase = 0x35;       // the transformed frames are number
 
 }  // namespace
 
-u16 child_script_word(int index) {
-    if (index < 0 || static_cast<std::size_t>(index) >= tables::kChildScripts.size())
+u16 creature_script_word(int index) {
+    if (index < 0 || static_cast<std::size_t>(index) >= tables::kCreatureScripts.size())
         unreachable_quirk("objects: child script walk left ChildScriptTable (entities.md 5)");
-    return tables::kChildScripts[static_cast<std::size_t>(index)];
+    return tables::kCreatureScripts[static_cast<std::size_t>(index)];
 }
 
 // The surface height of ground tile `tile` under creature c, in pixels below the cell top
 // (negative: above it). Original: ComputeBobOffset, the creature twin of the player's
 // SlopeHeightOffset.
-int child_slope_offset(Sim& g, unsigned c, u8 tile) {
+int creature_slope_offset(Sim& g, unsigned c, u8 tile) {
     // the creature reads the property as a signed byte
-    return surface_depth(static_cast<i8>(g.st.live.tile_solid_props[tile]), child_slot(g, c).x);
+    return surface_depth(static_cast<i8>(g.st.live.tile_solid_props[tile]), creature_slot(g, c).x);
 }
 
 // The creature's script moves back to the nearest jump word before its position (the previous
 // animation phase). Original: ScriptStepBack.
 void script_step_back(Sim& g, unsigned c) {
-    ChildSlot& creature = child_slot(g, c);
+    CreatureSlot& creature = creature_slot(g, c);
     int index = creature.script.index;
     do {
         --index;
-    } while (!is_script_jump(child_script_word(index)));
+    } while (!is_script_jump(creature_script_word(index)));
     creature.script.index = static_cast<u16>(index);
 }
 
 // The creature's script moves just past the next jump word (the next animation phase).
 // Original: ScriptStepForward.
 void script_step_forward(Sim& g, unsigned c) {
-    ChildSlot& creature = child_slot(g, c);
+    CreatureSlot& creature = creature_slot(g, c);
     int index = creature.script.index;
-    while (!is_script_jump(child_script_word(index))) ++index;
+    while (!is_script_jump(creature_script_word(index))) ++index;
     creature.script.index = static_cast<u16>(index + 1);
 }
 
@@ -76,22 +76,22 @@ void script_step_forward(Sim& g, unsigned c) {
 // Widescreen simulation (c/objects.c AllocChildRecord, PRE2_POOL_CHILD): the same lowest-free
 // search over the current capacity; a full pool doubles once (up to 128) and the search goes on
 // in the new records; at the maximum the allocation fails like the original's full pool.
-std::optional<unsigned> alloc_child_record(Sim& g) {
+std::optional<unsigned> alloc_creature(Sim& g) {
     GameState& s = g.st;
-    const unsigned count = pool_count(s, PoolKind::Child);
+    const unsigned count = pool_count(s, PoolKind::Creature);
     unsigned from = 0;
     unsigned to = count;
     for (int pass = 0; pass < 2; ++pass) {
         for (unsigned c = from; c < to; ++c) {
-            if (child_slot(g, c).is_free()) {
-                pool_note_use(s, PoolKind::Child, c);
-                bump_slot_generation(g, child_slot_number(c));
+            if (creature_slot(g, c).is_free()) {
+                pool_note_use(s, PoolKind::Creature, c);
+                bump_slot_generation(g, creature_slot_number(c));
                 return c;
             }
         }
-        if (pass != 0 || !pool_grow(s, PoolKind::Child)) break;
+        if (pass != 0 || !pool_grow(s, PoolKind::Creature)) break;
         from = count;
-        to = pool_count(s, PoolKind::Child);
+        to = pool_count(s, PoolKind::Creature);
     }
     return std::nullopt;
 }
@@ -144,36 +144,36 @@ bool is_in_camera_window(Sim& g, i16 x, i16 y) {
 // Advances the spawner's frame timer (saturating at 255) and tells whether its period, counted
 // in units of 4 frames, has elapsed. A period above 63 therefore never elapses; period 0 elapses
 // at once. Original: TickEntityTimer (carry set = not yet).
-bool tick_entity_period(assets::Entity& spawner) {
+bool tick_spawner_period(assets::Spawner& spawner) {
     if (spawner.timer != 0xFF) ++spawner.timer;
     return (spawner.timer >> 2) >= spawner.period;
 }
 
 void free_creature_slot(Sim& g, unsigned c) {
-    child_slot(g, c).frame = kSlotFree;
-    bump_slot_generation(g, child_slot_number(c));
+    creature_slot(g, c).frame = kSlotFree;
+    bump_slot_generation(g, creature_slot_number(c));
 }
 
 // The creature is gone for good: its spawner's timer restarts, and the spawner is retired for the
-// rest of the attempt unless it keeps spawning (kEntKeep). Original: ChildDeath.
+// rest of the attempt unless it keeps spawning (kSpawnerKeep). Original: ChildDeath.
 void retire_creature(Sim& g, unsigned c) {
-    assets::Entity& spawner = spawner_of(g.st, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     spawner.timer = 0;
     free_creature_slot(g, c);
-    clear_flags(spawner.flags, assets::kEntBusy);
-    if (!(spawner.flags & assets::kEntKeep)) spawner.sprite = assets::kEntityRetired;
+    clear_flags(spawner.flags, assets::kSpawnerBusy);
+    if (!(spawner.flags & assets::kSpawnerKeep)) spawner.sprite = assets::kSpawnerRetired;
 }
 
-// The shared dying state (kChildDying). Without the knockback flag the creature is removed at
+// The shared dying state (kCreatureDying). Without the knockback flag the creature is removed at
 // once (its burst appeared when it was hit). With it, it falls with its death animation, gaining
 // 15/16 px per frame of downward speed while slower than 15 px per frame, and is removed once it
 // is off screen below the player. Original: ChildFallOrDie.
 void update_dying_creature(Sim& g, unsigned c) {
     constexpr int kFallAcceleration = 0x0F;
     constexpr int kFallSpeedLimit = 0xF0;
-    ChildSlot& creature = child_slot(g, c);
-    if (creature.state != kChildDying) return;
-    if (!(spawner_of(g.st, c).flags & assets::kEntFall)) {
+    CreatureSlot& creature = creature_slot(g, c);
+    if (creature.state != kCreatureDying) return;
+    if (!(spawner_of(g.st, c).flags & assets::kSpawnerFall)) {
         retire_creature(g, c);
         return;
     }
@@ -187,30 +187,30 @@ void update_dying_creature(Sim& g, unsigned c) {
 
 // Removes a creature that is off screen and far from the player, judged at the point (x, y).
 // Nothing happens while it is dying or when it was on screen last frame. Far is more than one
-// view width away in X (320 px) or more than 300 px in Y. A committed creature (state >= kChildCommitted)
+// view width away in X (320 px) or more than 300 px in Y. A committed creature (state >= kCreatureCommitted)
 // is retired; one still waiting is put back, so that its spawner can place it again.
 // Original: CullChildAt.
 void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
     constexpr u16 kFarY = 300;
-    ChildSlot& creature = child_slot(g, c);
-    if (creature.state == kChildDying) return;
+    CreatureSlot& creature = creature_slot(g, c);
+    if (creature.state == kCreatureDying) return;
     if (creature.drawn()) return;
     // c/objects.c CullChildAt: the widescreen simulation's horizontal distance is its view width.
     const u16 far_x = g.st.view.geo.width_px;
     if (pixel_distance(x, g.st.slots.player.x) <= far_x && pixel_distance(y, g.st.slots.player.y) <= kFarY) return;
-    if (creature.state >= kChildCommitted) {
+    if (creature.state >= kCreatureCommitted) {
         retire_creature(g, c);
         return;
     }
-    assets::Entity& spawner = spawner_of(g.st, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     free_creature_slot(g, c);
-    clear_flags(spawner.flags, assets::kEntBusy);
+    clear_flags(spawner.flags, assets::kSpawnerBusy);
     spawner.timer = 0;
 }
 
 // The usual cull, at the creature's own position. Original: CullChildFarFromPlayer.
 void cull_far_creature(Sim& g, unsigned c) {
-    const ChildSlot& creature = child_slot(g, c);
+    const CreatureSlot& creature = creature_slot(g, c);
     cull_far_creature(g, c, creature.x, creature.y);
 }
 
@@ -219,7 +219,7 @@ void cull_far_creature(Sim& g, unsigned c) {
 // UpdateEffectParticles). Original: SpawnDebrisLine.
 // quirk: the quarter is taken of `length` as a signed byte, so a length of 128 or more gives a
 // negative spacing; the shipped ropes stay below 128.
-void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length) {
+void spawn_rope_dots(Sim& g, const assets::Spawner& spawner, u8 angle, u8 length) {
     constexpr int kRopeDots = 3;
     constexpr u16 kRopeTop = 24;
     const int spacing = static_cast<i8>(length) >> 2;
@@ -242,8 +242,8 @@ void spawn_rope_dots(Sim& g, const assets::Entity& spawner, u8 angle, u8 length)
 // quirk: the radius is multiplied as a signed byte (a radius of 128 or more swings on the other
 // side); the shipped radii are 0x14..0x68.
 void swing_pendulum_to_angle(Sim& g, unsigned c) {
-    ChildSlot& creature = child_slot(g, c);
-    const assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_slot(g, c);
+    const assets::Spawner& spawner = spawner_of(g.st, c);
     const auto& p = std::get<assets::KindOrbit>(spawner.params);
     const int radius = static_cast<i8>(p.radius);
     // The tables hold 64 * sin and 64 * cos; a quarter of that times the radius, / 16, is the
@@ -258,7 +258,7 @@ void swing_pendulum_to_angle(Sim& g, unsigned c) {
 // The creature turns to face the player without moving (left when it is right of the player).
 // Original: SetChildDirToPlayer.
 void face_player(Sim& g, unsigned c) {
-    ChildSlot& creature = child_slot(g, c);
+    CreatureSlot& creature = creature_slot(g, c);
     const bool player_left = creature.x > player_x(g);
     creature.vel_x = player_left ? kFaceLeft : kFaceRight;
 }
@@ -268,12 +268,12 @@ void face_player(Sim& g, unsigned c) {
 using namespace objects_detail;
 
 // The creature's script jumps to its death animation. Original: SkipScriptToMarker.
-void skip_script_to_marker(Sim& g, unsigned child) {
-    ChildSlot& creature = child_slot(g, child);
+void start_death_animation(Sim& g, unsigned c) {
+    CreatureSlot& creature = creature_slot(g, c);
     int index = creature.script.index;
     do {
         ++index;
-    } while (child_script_word(index) != kScriptDeathMarker);
+    } while (creature_script_word(index) != kScriptDeathMarker);
     creature.script.index = static_cast<u16>(index + 1);
 }
 
@@ -291,9 +291,9 @@ void drain_player_energy(Sim& g) {
     if (static_cast<i8>(s.per_life.energy_pieces) < 0) {
         s.per_life.energy_pieces = kFullHeartPieces;
         --s.life.energy;
-        if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
+        if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
     }
-    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kBonesBurstFrame};
+    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kFrameDrawn | kBonesFrame};
     spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
 
@@ -329,7 +329,7 @@ void spawn_drifting_rock(Sim& g) {
     p.y = 88;
     p.blink = 0;
     p.life = 132;
-    p.link = SourceRef{SourceRef::kNone};
+    p.link = PickupRef{PickupRef::kNone};
     const int drift = next_wind_random(g) & 0x0F;
     p.vel_x = wrap16(-drift * 8);
     p.vel_y = 0;
@@ -347,7 +347,7 @@ void spawn_falling_chandelier(Sim& g) {
     p.y = 0;
     p.blink = 0;
     p.life = 66;
-    p.link = SourceRef{SourceRef::kNone};
+    p.link = PickupRef{PickupRef::kNone};
     p.vel_x = 0;
     p.vel_y = 0;
 }
@@ -358,7 +358,7 @@ namespace {
 // step 6), or none when the frame has no transformed form. The ranges ascend; the terminator's
 // low word 0xFFFF lies above every frame, so running off the 16 ranges means "not remapped".
 std::optional<u16> transformed_frame(u16 frame) {
-    for (const tables::FrameRemapRange& r : tables::kChildFrameRemapTable) {
+    for (const tables::FrameRemapRange& r : tables::kTransformFrameRemap) {
         if (frame < r.low) break;
         if (frame <= r.high) return static_cast<u16>(r.replacement + kRemapFrameBase);
     }
@@ -376,10 +376,10 @@ struct ScriptStep {
 // event flags become this frame's events. The script moves on to the next word, except while a
 // transformed creature shows a remapped frame: then it holds (the jumps just followed are not
 // kept either).
-ScriptStep step_creature_script(Sim& g, ChildSlot& creature) {
+ScriptStep step_creature_script(Sim& g, CreatureSlot& creature) {
     constexpr u16 kTransformShakeAt = 7;   // the transformation is about to end
     constexpr u8 kTransformShake = 9;
-    const ScriptWord step = read_script_step(creature.script.index, FollowJumps::All, child_script_word);
+    const ScriptWord step = read_script_step(creature.script.index, FollowJumps::All, creature_script_word);
     const u16 command = step.word;
     const u16 transform = g.st.per_life.enemy_transform_timer;
     // quirk: the transform timer's low byte joins the event flags, so while creatures are
@@ -398,11 +398,11 @@ ScriptStep step_creature_script(Sim& g, ChildSlot& creature) {
 // One frame of a live creature: motion, terrain, the animation script and the shown frame, then
 // the behaviour of its spawner's kind (the creature walk of UpdateObjects).
 void update_creature(Sim& g, unsigned c) {
-    ChildSlot& creature = child_slot(g, c);
+    CreatureSlot& creature = creature_slot(g, c);
     creature.y += pixel_step(creature.vel_y);
     if (creature.vel_x != kFaceLeft) creature.x += pixel_step(creature.vel_x);
 
-    if (spawner_of(g.st, c).flags & assets::kEntTerrain) update_object_terrain(g, c);
+    if (spawner_of(g.st, c).flags & assets::kSpawnerTerrain) update_object_terrain(g, c);
 
     const ScriptStep step = step_creature_script(g, creature);
     // The speed's sign bit is the mirror bit: the sprite faces the way it moves.
@@ -410,26 +410,26 @@ void update_creature(Sim& g, unsigned c) {
 
     // The original indexes its handler table with the kind byte doubled in 8 bits, so kinds
     // 0x80..0xFF behave as kind & 0x7F.
-    const unsigned kind = spawner_of(g.st, c).kind & assets::kEntityKindMask;
-    if (kind >= tables::kChildHandlerTable.size())
+    const unsigned kind = spawner_of(g.st, c).kind & assets::kSpawnerKindMask;
+    if (kind >= tables::kCreatureHandlers.size())
         unreachable_quirk("objects: child of an entity kind above 12 (ChildHandlerTable overrun, entities.md 5)");
-    run_child_handler(g, tables::kChildHandlerTable[kind], c, step.events);
+    run_creature_handler(g, tables::kCreatureHandlers[kind], c, step.events);
 }
 
 // The script of creature c, which spawner `e` just placed: the `0x7D01, kind` section is searched
-// from kChildScriptSearchStart, then the first word equal to the spawner's sprite minus
+// from kCreatureScriptSearchStart, then the first word equal to the spawner's sprite minus
 // kScriptFrameBase (the entry's key and first frame).
 // quirk: both searches are unbounded and the first match wins, even inside another entry
 // (entities.md 5). Leaving the scripts is the original's scan through foreign data (the recon's
-// runaway status): trapped by child_script_word.
-void set_spawned_child_script(Sim& g, unsigned c, const assets::Entity& e) {
+// runaway status): trapped by creature_script_word.
+void set_spawned_creature_script(Sim& g, unsigned c, const assets::Spawner& e) {
     const u16 key = static_cast<u16>(e.sprite - kScriptFrameBase);
-    const u16 kind = e.kind & assets::kEntityKindMask;
-    int index = tables::kChildScriptSearchStart.index;
-    while (!(child_script_word(index) == kScriptSectionMarker && child_script_word(index + 1) == kind)) ++index;
+    const u16 kind = e.kind & assets::kSpawnerKindMask;
+    int index = tables::kCreatureScriptSearchStart.index;
+    while (!(creature_script_word(index) == kScriptSectionMarker && creature_script_word(index + 1) == kind)) ++index;
     index += 2;
-    while (child_script_word(index) != key) ++index;
-    child_slot(g, c).script.index = static_cast<u16>(index);
+    while (creature_script_word(index) != key) ++index;
+    creature_slot(g, c).script.index = static_cast<u16>(index);
 }
 
 }  // namespace
@@ -447,24 +447,24 @@ void update_objects(Sim& g) {
 
     // c/objects.c UpdateObjects: the creature pool's current capacity (12 in the classic game);
     // a record grown during the walk is visited in the same pass, as the recon's loop does.
-    for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
-        if (child_slot(g, c).is_free()) continue;
+    for (unsigned c = 0; c < pool_count(s, PoolKind::Creature); ++c) {
+        if (creature_slot(g, c).is_free()) continue;
         update_creature(g, c);
     }
 
-    assets::EntityList& list = s.live.entities;
+    assets::SpawnerList& list = s.live.entities;
     for (u16 i = 0; i < list.count; ++i) {
-        assets::Entity& spawner = list.records[i];
+        assets::Spawner& spawner = list.records[i];
         const u8 stride = spawner.stride;
-        if (stride >= assets::kEntityEndStride) break;   // the loader ends the list here already
-        const bool active = !spawner.is_retired() && !(spawner.flags & assets::kEntBusy) &&
-                            (s.game.expert_mode == 1 || !(spawner.kind & assets::kEntityExpertOnly));
+        if (stride >= assets::kSpawnerEndStride) break;   // the loader ends the list here already
+        const bool active = !spawner.is_retired() && !(spawner.flags & assets::kSpawnerBusy) &&
+                            (s.game.expert_mode == 1 || !(spawner.kind & assets::kSpawnerExpertOnly));
         if (active) {
-            const unsigned kind = spawner.kind & assets::kEntityKindMask;
-            if (kind >= tables::kEntityHandlerTable.size())
+            const unsigned kind = spawner.kind & assets::kSpawnerKindMask;
+            if (kind >= tables::kSpawnerHandlers.size())
                 unreachable_quirk("objects: entity kind above 12 (EntityHandlerTable overrun, entities.md 5)");
-            if (const std::optional<unsigned> placed = run_entity_handler(g, tables::kEntityHandlerTable[kind], EntityRef{i}))
-                set_spawned_child_script(g, *placed, spawner);
+            if (const std::optional<unsigned> placed = run_spawner_handler(g, tables::kSpawnerHandlers[kind], SpawnerRef{i}))
+                set_spawned_creature_script(g, *placed, spawner);
         }
         // quirk: a stride of 0 makes the original process this record forever (entities.md 3).
         if (stride == 0) unreachable_quirk("objects: entity stride 0 (endless entity walk, entities.md 3)");

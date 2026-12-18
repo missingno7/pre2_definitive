@@ -128,7 +128,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     hi["flight"] = num(s.session.glider_pitch) + "," + num(f.glider_lift) + "," + num(f.glider_run_up);
     for (std::size_t i = 0; i < s.live.effect_sources.size(); ++i) {
         const auto& e = s.live.effect_sources[i];
-        if (e.frame != assets::kEffectSourceUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
+        if (e.frame != assets::kPickupUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
     }
     for (std::size_t i = 0; i < s.live.cell_changes.size(); ++i) {
         const auto& c = s.live.cell_changes[i];
@@ -149,8 +149,8 @@ Tick facts(const GameState& s, bool over, bool ending) {
         hi["creature" + num(static_cast<long>(i))] = b;
     }
     if (over) mo.clear();
-    std::vector<std::tuple<int, int, int, const ChildSlot*>> foes;
-    for (const ChildSlot& c : s.slots.children)
+    std::vector<std::tuple<int, int, int, const CreatureSlot*>> foes;
+    for (const CreatureSlot& c : s.slots.children)
         if (!over && !c.is_free()) foes.emplace_back(c.owner.index, sx(c.x), sx(c.y), &c);
     std::stable_sort(foes.begin(), foes.end(), [](const auto& a, const auto& b) {
         return std::tie(std::get<0>(a), std::get<1>(a), std::get<2>(a)) < std::tie(std::get<0>(b), std::get<1>(b), std::get<2>(b));
@@ -159,7 +159,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     for (const auto& [owner, x, y, c] : foes) {
         const int n = ++seen[owner];
         const std::string name = "foe" + num(owner) + (n == 1 ? "" : "." + num(n));
-        ev[name] = (c->state == kChildDying ? "dying" : num(c->state)) + ",hp" + num(c->hit_points);
+        ev[name] = (c->state == kCreatureDying ? "dying" : num(c->state)) + ",hp" + num(c->hit_points);
         mo[name + "@"] = xy(x, y) + ((c->vel_x & 0x8000) ? ",L" : ",R");
     }
     std::vector<std::tuple<int, int, int, int, int>> shots;

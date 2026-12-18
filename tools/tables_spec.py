@@ -46,7 +46,7 @@ HEADERS = {
 HEAPS = {
     'kPlayerAnimScripts': (0x7B9F, 0x7CDF, 'word', 'u16', 'PlayerAnimRef',
                            'player animation scripts (AnimSeqPtrTable targets): frame words, a negative word is a relative jump in bytes (one jump only, animation.md 2)'),
-    'kChildScripts': (0xA863, 0xACB7, 'word', 'u16', 'ChildScriptRef',
+    'kCreatureScripts': (0xA863, 0xACB7, 'word', 'u16', 'CreatureScriptRef',
                       'child animation scripts: sections `7D01h, kind`, entries keyed by sprite - 138h, 7D00h = start of the death script, negative words = relative byte jumps (entities.md 5). Starts at A863h, the 14-byte loop script after the ChildFrameRemapTable terminator, which ScriptStepBack can reach from the first entry'),
     'kGameOverOrbitPaths': (0xB020, 0xB068, 'word', 'u16', 'GameOverPathRef',
                             'game-over orbiting creature scripts: frame = word + 138h, a negative word is a relative byte jump (frontend.md S14)'),
@@ -96,7 +96,7 @@ STRUCTS = {
     'BossJoint': ('boss', 'Boss joint (BossJointTable, 6 bytes): child offset for a (parent, child) frame pair.',
                   [('u16', 'parent_frame', 'table frame word a'), ('u16', 'child_frame', 'table frame word b'),
                    ('i8', 'dx', 'X offset (negated when BossMirrored)'), ('i8', 'dy', 'Y offset')]),
-    'Level5Pose': ('boss', 'Level-5 tree part placement {X, Y, frame} (6 bytes).',
+    'TreePose': ('boss', 'Level-5 tree part placement {X, Y, frame} (6 bytes).',
                    [('u16', 'x', ''), ('u16', 'y', ''), ('u16', 'frame', 'FFFFh = hidden')]),
     'Level9ScheduleEntry': ('boss', 'Level-9 schedule entry {script, repeat count} (4 bytes).',
                             [('Level9ScriptRef', 'script', 'script to run; kLevel9ScheduleWrap marks the wrap entry'),
@@ -109,11 +109,65 @@ STRUCTS = {
 
 # ---- enums for dispatch tables ------------------------------------------------------------------
 ENUMS = {
-    'PlayerStateHandler': ('player', 'Player state handlers (StateHandlers / AltStateHandlers targets).'),
+    'PlayerStateHandler': ('player', 'Player state handlers (StateHandlers / AltStateHandlers targets; Alt = the glider).'),
     'ProjectileKindHandler': ('player', 'Projectile kind handlers (ProjectileKindHandlers targets).'),
     'TileHandler': ('physics', 'Tile contact handlers (SideTileHandlers, GroundTileHandlers, CeilingTileHandlers targets).'),
-    'ChildHandler': ('entities', 'Per-frame child handlers (ChildHandlerTable targets, code segment).'),
-    'EntityHandler': ('entities', 'Entity spawn handlers (EntityHandlerTable targets, code segment).'),
+    'CreatureHandler': ('entities', 'What a creature does each frame, by its kind (ChildHandlerTable targets, code segment).'),
+    'SpawnerHandler': ('entities', 'How a spawner places its creature, by its kind (EntityHandlerTable targets, code segment).'),
+}
+
+# The enumerator of each handler routine a dispatch table names: what the handler does in the game.
+# The original label stays on the enumerator's line (docs/ROUTINE_MAP.md maps it to the function).
+HANDLER_NAMES = {
+    # PlayerStateHandler: the player's states (player.md 2)
+    'UpdatePlayerStateIdle': 'Idle',
+    'UpdatePlayerStateRun': 'Run',
+    'UpdatePlayerStateJump': 'Jump',
+    'UpdatePlayerStateAttack': 'Attack',
+    'UpdatePlayerStateCharge': 'Charge',
+    'UpdatePlayerStateCrouch': 'Crouch',
+    'UpdatePlayerStateHurt': 'Hurt',
+    'UpdatePlayerAltStateBounce': 'GliderUp',
+    # ProjectileKindHandler: a thrown weapon's vertical pull
+    'ApplyProjectileHeavy': 'Falls',
+    'ApplyProjectileLight': 'Rises',
+    # TileHandler: the player against a tile's side, ground and ceiling classes
+    'SideTileWallImpactHandler': 'OpenSide',
+    'SideTileBlockStop': 'Wall',
+    'TriggerPlayerRespawn': 'Deadly',
+    'GroundTileSnapOrFall': 'NoGround',
+    'GroundTileLand': 'Ground',
+    'GroundTileLandTraction1': 'Slippery1',
+    'GroundTileLandTraction2': 'Slippery2',
+    'GroundTileLandTraction3': 'Slippery3',
+    'GroundTileReleaseLand': 'DropThroughFloor',
+    'CeilingTileNone': 'NoCeiling',
+    'CeilingTileHeadBump': 'LowCeiling',
+    # CreatureHandler: a creature's behaviour, by its kind (docs/GLOSSARY.md "Creatures")
+    'UpdateGroundChild': 'Dropper',
+    'CullChildOnly': 'Passive',
+    'UpdateBobChild': 'RopeBob',
+    'UpdateWalkerChild': 'RopeWalker',
+    'UpdateOrbitChild': 'Pendulum',
+    'UpdatePounceChild': 'Pouncer',
+    'UpdateWanderingChild': 'Wanderer',
+    'UpdateLeaperChild': 'Diver',
+    'UpdateHopChild': 'Hopper',
+    'UpdatePatrolChild': 'Patroller',
+    'UpdateChargerChild': 'Charger',
+    'UpdateLeapChild': 'Ambusher',
+    'UpdateLaunchedChild': 'Roller',
+    # SpawnerHandler: how a spawner places its creature, by its kind (kinds 5..8 share one)
+    'SpawnDropOverPlayer': 'Dropper',
+    'SpawnChildWhenVisible': 'Passive',
+    'SpawnFixedChild': 'RopeBob',
+    'SpawnChildLatchState37': 'RopeWalker',
+    'SpawnChildResetCounters': 'Pendulum',
+    'SpawnChildLatched': 'OneShot',
+    'SpawnChildWithFlags': 'Patroller',
+    'SpawnChildOnPlayerBox': 'Charger',
+    'SpawnChildRandomY': 'Ambusher',
+    'SpawnChildOnApproach': 'Roller',
 }
 
 T = []          # the tables, in output order within each header
@@ -139,7 +193,7 @@ add(kind='array', header='player', name='kInputAnimTable', labels=['InputAnimTab
 add(kind='handlers', header='player', name='kStateHandlers', labels=['StateHandlers'], ds=0x7D2F, count=9,
     enum='PlayerStateHandler', doc='player state 0..8 -> handler, normal mode',
     notes='entries 9..31 (46 zero bytes up to AltStateHandlers) are never indexed: states are 0..8')
-add(kind='handlers', header='player', name='kAltStateHandlers', labels=['AltStateHandlers'], ds=0x7D6F, count=9,
+add(kind='handlers', header='player', name='kGliderStateHandlers', labels=['AltStateHandlers'], ds=0x7D6F, count=9,
     enum='PlayerStateHandler', doc='player state 0..8 -> handler with the glider (index + 40h in the shared dispatch)',
     overrides={8: ('BareReturn', "quirk: entry 8 reads past the table into the text 'LE' (word 454Ch), executed as a bare ret: the glider's hurt state does nothing (player.md 2)")},
     notes="entry 8 = text 'LE' read as code (BareReturn)")
@@ -166,7 +220,7 @@ add(kind='handlers', header='player', name='kProjectileKindHandlers', labels=['P
 add(kind='custom', header='player', name='kWeapons', builder='weapons',
     labels=['WeaponOverlayRows', 'WeaponOverlayTable', 'WeaponRecoveryTime', 'WeaponPower', 'WeaponFlags'],
     readers=['UpdatePlayerStateAttack', 'UpdatePlayerStateCharge'])
-add(kind='array', header='player', name='kAltPitchFrames', labels=['AltPitchFrames'], ds=0x7B1B, count=7, elem='u16',
+add(kind='array', header='player', name='kGliderPitchFrames', labels=['AltPitchFrames'], ds=0x7B1B, count=7, elem='u16',
     doc='AltMomentumStep 0..6 -> glider overlay frame for pose rows whose frame is >= 79h',
     readers=['UpdatePlayerRenderSlot'])
 add(kind='records', header='player', name='kGliderPoseTable', labels=[], ds=0x7B29, count=14, struct='GliderPoseRow',
@@ -199,21 +253,21 @@ add(kind='custom', header='sprites', name='kFrameMetrics', builder='frame_metric
              'MoveSpriteDataUp', 'ShowWorldMapScrollIn', 'UpdatePlayerTileContact', 'LandPlayerOnGround'])
 
 # ---- entities -----------------------------------------------------------------------------------
-add(kind='handlers', header='entities', name='kChildHandlerTable', labels=['ChildHandlerTable'], cs=0x6AA9, count=13, seg='cs',
-    enum='ChildHandler', doc='owner entity kind (& 7Fh) -> per-frame child handler',
+add(kind='handlers', header='entities', name='kCreatureHandlers', labels=['ChildHandlerTable'], cs=0x6AA9, count=13, seg='cs',
+    enum='CreatureHandler', doc='owner entity kind (& 7Fh) -> per-frame child handler',
     notes='code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5)')
-add(kind='handlers', header='entities', name='kEntityHandlerTable', labels=['EntityHandlerTable'], cs=0x6AC3, count=13, seg='cs',
-    enum='EntityHandler', doc='entity kind (& 7Fh) -> spawn handler',
+add(kind='handlers', header='entities', name='kSpawnerHandlers', labels=['EntityHandlerTable'], cs=0x6AC3, count=13, seg='cs',
+    enum='SpawnerHandler', doc='entity kind (& 7Fh) -> spawn handler',
     notes='code segment (MODULE3)')
-add(kind='records', header='entities', name='kChildFrameRemapTable', labels=['ChildFrameRemapTable'], ds=0xA801, count=16,
+add(kind='records', header='entities', name='kTransformFrameRemap', labels=['ChildFrameRemapTable'], ds=0xA801, count=16,
     struct='FrameRemapRange', doc='EnemyTransformTimer remap: first range with frame <= high; frame >= low -> replacement + 35h, script held (entities.md 5)',
-    extra=[('kChildFrameRemapEnd', 'u16', 0xFFFF, 'low word of the terminator entry (ds:A861): the search ends there because every frame is below it')],
-    readers=['UpdateObjects'], notes='16 ranges + terminator low word FFFFh; the bytes after it (A863h..A870h) are a script, in kChildScripts')
-add(kind='heap', header='entities', name='kChildScripts', labels=['ChildScriptTable'],
-    entries=[('kChildScriptSearchStart', 0xA871, 'UpdateObjects starts the section search here (bx = A86Fh + 2): first `7D01h, kind` header'),
-             ('kIntroSceneChildScript', 0xAB4B, 'RenderSlot2Script set by RunLevelIntroScene (StepSpriteAnimation)')],
+    extra=[('kTransformFrameRemapEnd', 'u16', 0xFFFF, 'low word of the terminator entry (ds:A861): the search ends there because every frame is below it')],
+    readers=['UpdateObjects'], notes='16 ranges + terminator low word FFFFh; the bytes after it (A863h..A870h) are a script, in kCreatureScripts')
+add(kind='heap', header='entities', name='kCreatureScripts', labels=['ChildScriptTable'],
+    entries=[('kCreatureScriptSearchStart', 0xA871, 'UpdateObjects starts the section search here (bx = A86Fh + 2): first `7D01h, kind` header'),
+             ('kIntroSceneCreatureScript', 0xAB4B, 'RenderSlot2Script set by RunLevelIntroScene (StepSpriteAnimation)')],
     readers=['UpdateObjects', 'SkipScriptToMarker', 'ScriptStepForward', 'ScriptStepBack', 'StepSpriteAnimation', 'RunLevelIntroScene'],
-    not_pointers={0xA86F: 'UpdateObjects search base; the search reads from +2 (kChildScriptSearchStart)',
+    not_pointers={0xA86F: 'UpdateObjects search base; the search reads from +2 (kCreatureScriptSearchStart)',
                   0xAA55: 'the sentinel value AA55h (ClassifyTileCache, ComputePasswordCode), not an address'},
     notes='quirk: the key search has no bound and the first equal word wins (entities.md 5)')
 add(kind='array', header='entities', name='kPlayerBoxSpawnOffsets', labels=['PlayerBoxSpawnOffsets'], ds=0xA343, count=8, elem='i16',
@@ -239,13 +293,13 @@ add(kind='custom', header='boss', name='kBossOpTable', builder='boss_ops', label
 add(kind='records', header='boss', name='kBossJointTable', labels=['BossJointTable'], ds=0xA6ED, count=46, struct='BossJoint',
     doc='joint offsets searched by exact (parent, child) frame pair (FindBossJointOffset)', readers=['FindBossJointOffset'],
     notes='quirk: the search has no bound; every pair the 19 ops use is present (bosses.md 2.6)')
-add(kind='records', header='boss', name='kLevel5PartAPoses', labels=['Level5PartAPoses'], ds=0xA485, count=4, inner=2,
-    struct='Level5Pose', doc='branch A (the one the hero bounces on) pose row 0..3 (3 = hit) -> {slot 107, slot 106}', readers=['UpdateLevel5Sequence'])
-add(kind='records', header='boss', name='kLevel5PartBPoses', labels=['Level5PartBPoses'], ds=0xA4B5, count=4, inner=2,
-    struct='Level5Pose', doc='branch B pose row 0..3 (3 = hit) -> {slot 105, slot 104}', readers=['UpdateLevel5Sequence'])
-add(kind='records', header='boss', name='kLevel5PartCFrames', labels=['Level5PartCFrames'], ds=0xA4E5, count=3,
-    struct='Level5Pose', doc='foliage frame 0..2 -> slot 103', readers=['UpdateLevel5Sequence'])
-add(kind='custom', header='boss', name='kLevel5BranchAPoseRowFF', builder='l5_row_ff', labels=[],
+add(kind='records', header='boss', name='kTreeBranchAPoses', labels=['Level5PartAPoses'], ds=0xA485, count=4, inner=2,
+    struct='TreePose', doc='branch A (the one the hero bounces on) pose row 0..3 (3 = hit) -> {slot 107, slot 106}', readers=['UpdateLevel5Sequence'])
+add(kind='records', header='boss', name='kTreeBranchBPoses', labels=['Level5PartBPoses'], ds=0xA4B5, count=4, inner=2,
+    struct='TreePose', doc='branch B pose row 0..3 (3 = hit) -> {slot 105, slot 104}', readers=['UpdateLevel5Sequence'])
+add(kind='records', header='boss', name='kTreeFoliageFrames', labels=['Level5PartCFrames'], ds=0xA4E5, count=3,
+    struct='TreePose', doc='foliage frame 0..2 -> slot 103', readers=['UpdateLevel5Sequence'])
+add(kind='custom', header='boss', name='kTreeBranchAPoseRowFF', builder='l5_row_ff', labels=[],
     readers=['UpdateLevel5Sequence'])
 add(kind='custom', header='boss', name='kLevel9Schedule', builder='l9_schedule', labels=['Level9Schedule'],
     readers=['RunLevel9Script'])

@@ -25,7 +25,7 @@ enum class ProgramPhase : u8 {
     Titus,            // in ShowTitusScreen
     PresentTitle,     // in ShowPresentTitle
     Restart,          // restart_to_level loop head (restart_value)
-    FadeOut,          // LevelRestart AX != 0: in FadeOutPaletteToBlack
+    FadeOut,          // a new game's restart (restart value 1): in FadeOutPaletteToBlack
     FrontEnd,         // in RunFrontEnd
     LevelCheck,       // after the front end: castle gate, world map, LevelStart
     Castle,           // in the CASTLE picture and its button wait
@@ -130,7 +130,7 @@ struct PlayFlowState {
     FramePhase frame = FramePhase::Head;
     u8 cave_index = 0;               // the TryCaveTrigger hit across its two waits
     bool level_state_ran_sequence = false;   // a sequence ran inside this tick's UpdateLevelState
-    bool frame_restart = false;      // the finished MainFrameStep left through UpdateLevelState CF = 1
+    bool frame_restart = false;      // the finished MainFrameStep ended in a level restart (UpdateLevelState)
 
     // ---- ClearStaggeredBlocks / RevealLevelColumns ---------------------------------------
     WipeKind wipe = WipeKind::None;
@@ -173,7 +173,7 @@ struct PlayFlowState {
     // ---- LevelTransitionStart / ItemTallyPath / LevelExitNoTally --------------------------
     ExitPhase exit = ExitPhase::Start;
     u8 exit_moving = 0;              // the walk's "moving" count of the current frame
-    u16 tally_cursor = 0;            // DI of ItemTallyPath: the next ItemTallyCounts index
+    u16 tally_cursor = 0;            // ItemTallyPath: the next ItemTallyCounts index
 
     // ---- GameOverPath ----------------------------------------------------------------------
     GameOverPhase game_over = GameOverPhase::Start;

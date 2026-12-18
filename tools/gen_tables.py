@@ -355,7 +355,10 @@ def k_handlers(g, spec):
             members.append((name, why))
         else:
             need(w in g.rc.cs_names, '%s[%d]: code offset %04X has no label' % (spec['name'], i, w))
-            members.append((g.rc.cs_names[w], None))
+            label = g.rc.cs_names[w]
+            need(label in S.HANDLER_NAMES, '%s[%d]: no enumerator name for %s (tables_spec.HANDLER_NAMES)'
+                 % (spec['name'], i, label))
+            members.append((S.HANDLER_NAMES[label], 'Original: ' + label))
     for name, why in members:
         if name not in [m for m, _ in g.enum_members[enum]]:
             g.enum_members[enum].append((name, why))
@@ -576,7 +579,7 @@ def k_records(g, spec):
         etype = 'std::array<%s, %d>' % (st, n)
     for cname, t, v, d in spec.get('extra', []):
         lines.append('inline constexpr %s %s = %s;  // %s' % (t, cname, fmt_num(v, t), d))
-        if cname == 'kChildFrameRemapEnd':
+        if cname == 'kTransformFrameRemapEnd':
             need(g.rc.dw(off) == v, 'ChildFrameRemapTable terminator')
     if spec['name'] == 'kGliderPoseTable':
         need(g.rc.dw(off) == 0, 'AltPoseTable terminator key')
@@ -807,7 +810,7 @@ def b_boss_ops(g, spec):
 
 def b_l5_row_ff(g, spec):
     rc = g.rc
-    g.struct('Level5Pose')
+    g.struct('TreePose')
     base = rc.sym['DS']['Level5PartAPoses']
     cst = rc.sym['DS']['CodeScanCharTable']
     what = {0xFF: 'After a phase-2 hit at pose 0 Level5PartAPose becomes FFh and UpdateLevel5Sequence reads row FFh '
@@ -822,15 +825,15 @@ def b_l5_row_ff(g, spec):
         recs = []
         o = off
         for _ in range(2):
-            r, o = fmt_record(rc, 'Level5Pose', o)
+            r, o = fmt_record(rc, 'TreePose', o)
             recs.append(r)
         for k in range(2):
             need(rc.dw(off + 6 * k) >= 0x2000, 'row %02Xh slot X is inside a map' % pose)
-        name = 'kLevel5BranchAPoseRow%02X' % pose
-        L = comment_block('(ds:%04X, 2 x Level5Pose): quirk: Level5PartAPoses row %02Xh. %s' % (off, pose, what[pose]))
-        L.append('inline constexpr std::array<Level5Pose, 2> %s = {{%s}};' % (name, ', '.join(recs)))
+        name = 'kTreeBranchAPoseRow%02X' % pose
+        L = comment_block('(ds:%04X, 2 x TreePose): quirk: Level5PartAPoses row %02Xh. %s' % (off, pose, what[pose]))
+        L.append('inline constexpr std::array<TreePose, 2> %s = {{%s}};' % (name, ', '.join(recs)))
         g.emit('boss', '\n'.join(L))
-        g.row([], 'ds:%04X' % off, 12, name, 'std::array<Level5Pose, 2>', g.readers(spec),
+        g.row([], 'ds:%04X' % off, 12, name, 'std::array<TreePose, 2>', g.readers(spec),
               'quirk read of row %02Xh (inside CodeScanCharTable)' % pose)
         g.unlabeled.append(('ds:%04X' % off, 12, name, 'Level5PartAPoses row %02Xh (read past)' % pose))
         g.quirks.append((name, 'Level5PartAPose = %02Xh reads 12 bytes at ds:%04X (CodeScanCharTable).' % (pose, off), 'bosses.md 3.3'))
@@ -1081,7 +1084,7 @@ def refs_header(g):
         'reference type, so references cannot be mixed up.')
     L.append('template <class Heap>\nstruct HeapRef {\n    u16 index;\n    constexpr bool operator==(const HeapRef&) const = default;\n};')
     L.append('')
-    order = ['kPlayerAnimScripts', 'kProjectileScripts', 'kChildScripts', 'kGameOverOrbitPaths', 'kWindScripts',
+    order = ['kPlayerAnimScripts', 'kProjectileScripts', 'kCreatureScripts', 'kGameOverOrbitPaths', 'kWindScripts',
              'kBossAnimScripts', 'kLevel9Scripts']
     for h in order:
         lo, hi, unit, elem, ref, doc = S.HEAPS[h]
@@ -1156,6 +1159,9 @@ def render_headers(g, commit):
         L.append('enum class %s : u8 {' % enum)
         for name, why in g.enum_members[enum]:
             need(ident_ok(name), 'enumerator ' + name)
+            if why and why.startswith('Original: '):
+                L.append('    %s,  // %s' % (name, why))
+                continue
             if why:
                 L += ['    ' + c for c in comment_block(why, 96)]
             L.append('    %s,' % name)
@@ -1203,13 +1209,13 @@ def render_map(g, commit, classes, sizes):
     conv = {
         'PlayerAnimRef': 'AnimSeqPtrTable entries, PlayerAnimPtr (state), literal 7BA7h/7C6Bh/7CAFh',
         'ProjectileScriptRef': 'projectile slot +0Ch (state), the script word after VelX/VelY',
-        'ChildScriptRef': 'child slot +0Ch, RenderSlot2Script (state); UpdateObjects search base A86Fh+2; literal AB4Bh',
+        'CreatureScriptRef': 'child slot +0Ch, RenderSlot2Script (state); UpdateObjects search base A86Fh+2; literal AB4Bh',
         'GameOverPathRef': 'game-over slot +0Ch (state); literal B020h/B032h/B054h',
         'WindScriptRef': 'LevelScriptTable entries, ScriptPointer (state)',
         'BossAnimRef': 'BossAnimCursor/BossAnimPtr/BossAnimLatch (state; image A427h); literal A427h..A480h',
         'Level9ScriptRef': 'Level9Schedule scripts, Level9ScriptPtr (state; image A51Bh); literal A534h/A540h',
     }
-    for h in ['kPlayerAnimScripts', 'kProjectileScripts', 'kChildScripts', 'kGameOverOrbitPaths', 'kWindScripts',
+    for h in ['kPlayerAnimScripts', 'kProjectileScripts', 'kCreatureScripts', 'kGameOverOrbitPaths', 'kWindScripts',
               'kBossAnimScripts', 'kLevel9Scripts']:
         lo, hi, unit, elem, ref, _ = S.HEAPS[h]
         rng = 'ds:79F0..7B03 (extracted scripts)' if lo is None else 'ds:%04X..%04X' % (lo, hi - 1)
@@ -1256,10 +1262,10 @@ def render_map(g, commit, classes, sizes):
     L += ['', '## Quirk reads', '', 'Reads past a table or into a neighbouring one, emitted as what the reader effectively sees.', '',
           '| Constant | What the reader sees | Spec |', '|---|---|---|']
     extra_quirks = [
-        ('kAltStateHandlers[8]', "glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`).", 'player.md 2'),
+        ('kGliderStateHandlers[8]', "glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`).", 'player.md 2'),
         ('kProjectileKindHandlers[2..3]', 'kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them.', 'player.c header'),
         ('kSideTileHandlers[3..12], kGroundTileHandlers[7..9]', 'side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables.', 'physics-and-collision.md 7, 8'),
-        ('kChildScripts', 'the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there.', 'entities.md 5'),
+        ('kCreatureScripts', 'the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there.', 'entities.md 5'),
         ('kBossJointTable', 'FindBossJointOffset has no bound; every pair used is present.', 'bosses.md 2.6'),
         ('kKillPopupCounts', 'indices 6..7 would read BossStateTimer (state); unreachable.', 'MODULE1 comment'),
         ('kStompPopupFrames[0]', 'never read as a pop-up frame; its low byte is kBonusItemClass[70h].', 'MODULE1 comment'),

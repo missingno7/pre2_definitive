@@ -37,7 +37,7 @@ constexpr u16 kGliderBodySlow = 0x32;
 constexpr u16 kGliderBodyLowPitch = 0x33;
 
 // Glider sprite poses (tables::kGliderPoseTable): an overlay frame from here up stands for the
-// frame of the current pitch (tables::kAltPitchFrames). Below it, the standing and run-up pose
+// frame of the current pitch (tables::kGliderPitchFrames). Below it, the standing and run-up pose
 // shows the next frame once the run-up is longer than the take-off run-up.
 constexpr u16 kPitchPoseFrame = 0x79;
 
@@ -75,43 +75,6 @@ void control_glider_flight(Sim& g) {
     if (pl.glider_lift < lift_limit) pl.glider_lift += speed_px;   // a byte: wraps
 }
 
-// The frame metrics of a frame word (frame number below the flag bits).
-const tables::FrameMetrics& frame_metrics(u16 frame) {
-    const u16 index = frame_number(frame);
-    if (index >= tables::kFrameMetrics.size()) unreachable_quirk("TestHitboxOverlapInset: frame past the metrics tables");
-    return tables::kFrameMetrics[index];
-}
-
-// Dead code, no caller in the original (Original: TestHitboxOverlapInset). Whether two records'
-// boxes overlap: centres within 64 px across and 70 px down, the lower record's box top (3 px
-// inset) above the upper record's feet, and the leftmost box reaching past the other's left edge
-// by half its width. All differences are 16-bit and signed.
-[[maybe_unused]] bool test_hitbox_overlap_inset(const SlotHeader& a, const SlotHeader& b) {
-    const i16 x_distance = a.x - b.x;
-    if (std::abs(x_distance) >= 64) return false;
-    const i16 y_distance = a.y - b.y;
-    if (std::abs(y_distance) >= 70) return false;
-    const bool a_is_lower = a.y >= b.y;
-    const SlotHeader& lower = a_is_lower ? a : b;
-    const i16 upper_y = a_is_lower ? b.y : a.y;
-    const i16 lower_top = lower.y - (frame_metrics(lower.frame).height - 3);
-    if (lower_top >= upper_y) return false;
-    const i16 a_left = a.x - frame_metrics(a.frame).hot_x;
-    const i16 b_left = b.x - frame_metrics(b.frame).hot_x;
-    const bool a_is_left = b_left >= a_left;
-    const i16 left = a_is_left ? a_left : b_left;
-    const i16 right = a_is_left ? b_left : a_left;
-    const i16 half_width = (a_is_left ? frame_metrics(a.frame) : frame_metrics(b.frame)).width >> 1;
-    const i16 left_reach = left + half_width;
-    return left_reach > right;
-}
-
-// Dead code, no caller (Original: GetFacingFrontX): the X just in front of a record, 12 px to the
-// right, or 10 px to the left when its sprite is mirrored.
-[[maybe_unused]] i16 get_facing_front_x(const SlotHeader& r) {
-    return wrap16(body_mirrored(r) ? r.x - 10 : r.x + 12);
-}
-
 }  // namespace
 
 // Original: the head of UpdatePlayer.
@@ -121,7 +84,7 @@ bool update_player_begin(Sim& g) {
     if (s.per_life.respawn_state == 0 && s.input.key_down_table[key_index(Key::F1)] != 0) {
         // F1: give up this life. With no life left the request only ends the game, and the
         // respawn state wraps from 0 to FFh.
-        trigger_player_respawn(g);
+        kill_player(g);
         --s.per_life.respawn_state;
         return false;
     }
@@ -180,7 +143,7 @@ void update_player_after_pause(Sim& g) {
             control_glider_flight(g);
         } else {
             if (p.vel_y > kGliderFlightFallSpeed) pl.player_air_flags = kFlying;
-            dispatch_player_state(g, tables::kAltStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
+            dispatch_player_state(g, tables::kGliderStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
         }
     }
 
@@ -198,7 +161,7 @@ void update_player_after_pause(Sim& g) {
     // Y always moves.
     p.y += pixel_step(p.vel_y);
     update_player_collision(g);
-    update_player_render_slot(g);
+    update_glider_pose(g);
     pl.charge_level = sat_dec8(pl.charge_level);
     pl.attack_recovery_timer = sat_dec8(pl.attack_recovery_timer);
     pl.shake_magnitude = sat_dec8(pl.shake_magnitude);
@@ -213,7 +176,7 @@ void update_player_after_pause(Sim& g) {
 // player.md 6). Glider mode only. In flight the body frame shows the speed, or the pitch when it
 // is below level; with neither Up nor Down held the pitch relaxes one step toward level; the glider
 // sprite is placed from the pose of the body frame.
-void update_player_render_slot(Sim& g) {
+void update_glider_pose(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     if (s.per_life.has_glider == 0) return;
@@ -236,8 +199,8 @@ void update_player_render_slot(Sim& g) {
         i16 offset_x = pose.dx;
         u16 frame = pose.overlay_frame;
         if (frame >= kPitchPoseFrame) {
-            if (pitch >= tables::kAltPitchFrames.size()) unreachable_quirk("AltMomentumStep past AltPitchFrames");
-            frame = tables::kAltPitchFrames[pitch];
+            if (pitch >= tables::kGliderPitchFrames.size()) unreachable_quirk("glider pitch past kGliderPitchFrames");
+            frame = tables::kGliderPitchFrames[pitch];
         }
         if (mirrored) {
             frame |= kFrameMirror;

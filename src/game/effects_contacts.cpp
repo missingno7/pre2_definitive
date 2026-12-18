@@ -48,15 +48,15 @@ void rebound(Sim& g, i16 speed_y, u8 depth) {
 // hearts the player dies.
 void hurt_by_creature(Sim& g, unsigned c) {
     GameState& s = g.st;
-    start_sound_effect(g, Sfx::CreatureHurts, slot_sound_source(child_at(s, c), child_slot_number(c)));
-    spawner_of(g.st, c).flags &= ~assets::kEntFall;   // this creature will now die by bursting
+    start_sound_effect(g, Sfx::CreatureHurts, slot_sound_source(creature_at(s, c), creature_slot_number(c)));
+    spawner_of(g.st, c).flags &= ~assets::kSpawnerFall;   // this creature will now die by bursting
     knock_back_player(g, static_cast<i16>(-4 * s.slots.player.vel_x), kHurtRecoilSpeed);   // back, faster
     s.per_life.player_air_flags = 0;
     const u8 had_glider = s.per_life.has_glider;
     s.per_life.has_glider = 0;
     if (had_glider != 0) return;
     --s.life.energy;
-    if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
+    if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
 }
 
 // The player touches creature c (alive, drawn, can be hit; `touch` is the hitbox test's result).
@@ -64,7 +64,7 @@ void hurt_by_creature(Sim& g, unsigned c) {
 // creature (the utensils' power: the touch kills the creature).
 bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     GameState& s = g.st;
-    ChildSlot& creature = child_at(s, c);
+    CreatureSlot& creature = creature_at(s, c);
     PlayerSlot& player = s.slots.player;
     if (s.per_life.enemy_transform_timer != 0) {
         kill_creature(g, c, kSlotPlayer);
@@ -77,7 +77,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     }
     if (s.per_life.player_air_flags == 0) {
         // Not flying: a bounce. Every second bounce up to the 11th shows a growing popup.
-        start_sound_effect(g, Sfx::Bounce, slot_sound_source(creature, child_slot_number(c)));
+        start_sound_effect(g, Sfx::Bounce, slot_sound_source(creature, creature_slot_number(c)));
         const u8 bounces = creature.hit_counter >> 2;
         if (bounces != kMaxBounces) {
             creature.hit_counter += 4;
@@ -103,9 +103,9 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     }
     // The third stomp: the creature flies up and away from the player, three times as fast
     // sideways as the player fell.
-    creature.state = kChildDying;
-    skip_script_to_marker(g, c);
-    spawner_of(g.st, c).flags &= ~assets::kEntTerrain;
+    creature.state = kCreatureDying;
+    start_death_animation(g, c);
+    spawner_of(g.st, c).flags &= ~assets::kSpawnerTerrain;
     creature.vel_y = kStompedFlightSpeed;
     const bool right_of_player = creature.x > player.x;
     creature.vel_x = 3 * (right_of_player ? fall_speed : -fall_speed);
@@ -166,10 +166,10 @@ struct PickupContact {
     template <class F>
     void each_target_creature(F&& f) {
         // c/effects.c (A9h / AAh): the creature pool's current capacity.
-        for (unsigned c = 0; c < pool_count(g.st, PoolKind::Child); ++c) {
-            ChildSlot& creature = child_at(g.st, c);
+        for (unsigned c = 0; c < pool_count(g.st, PoolKind::Creature); ++c) {
+            CreatureSlot& creature = creature_at(g.st, c);
             if (creature.is_free()) continue;
-            if (spawner_of(g.st, c).flags & assets::kEntNoHit) continue;
+            if (spawner_of(g.st, c).flags & assets::kSpawnerNoHit) continue;
             if (!creature.drawn()) continue;
             f(c, creature);
         }
@@ -187,7 +187,7 @@ struct PickupContact {
         ++s.game.item_tally_counts[index];
         ++s.game.item_total;
         const u16 popup = kFirstScoreFrame + tables::kBonusItemClass[index];
-        if (p.link.index != SourceRef::kNone) ++s.level.level_items_collected;
+        if (p.link.index != PickupRef::kNone) ++s.level.level_items_collected;
         return popup_and_next(popup);
     }
 
@@ -196,7 +196,7 @@ struct PickupContact {
     Pass hazard() {
         GameState& s = g.st;
         if (s.life.energy < 1) {
-            trigger_player_respawn_core(g);
+            kill_player(g);
             return Pass::Next;
         }
         sound(Sfx::Hurt);
@@ -228,9 +228,9 @@ struct PickupContact {
         GameState& s = g.st;
         s.level.checkpoint_x = s.slots.player.x;
         s.level.checkpoint_y = s.slots.player.y;
-        for (assets::EffectSource& src : s.live.effect_sources)
+        for (assets::Pickup& src : s.live.effect_sources)
             if (src.frame == kUsedCheckpointFrame) src.frame = kCheckpointFrame;
-        if (p.link.index != SourceRef::kNone) --s.live.effect_sources[p.link.index].frame;
+        if (p.link.index != PickupRef::kNone) --s.live.effect_sources[p.link.index].frame;
         return Pass::End;
     }
 
@@ -326,7 +326,7 @@ struct PickupContact {
             const unsigned bit = type - pickup::kFirstSpecialItem;
             s.game.special_item_mask |= 1u << bit;
             if (bit == pickup::kLighterBit) {
-                for (assets::EffectSource& src : s.live.effect_sources)
+                for (assets::Pickup& src : s.live.effect_sources)
                     if (src.frame == kDormantExitFrame) src.frame = kOpenExitFrame;
             }
             return retire_and_next();
@@ -354,7 +354,7 @@ struct PickupContact {
         if (type == pickup::kGrenade) {
             // Every target creature dies; the killer is this record (frame 0xFFFF: it "faces left").
             sound(Sfx::Bomb);
-            each_target_creature([&](unsigned c, ChildSlot&) { kill_creature(g, c, slot); });
+            each_target_creature([&](unsigned c, CreatureSlot&) { kill_creature(g, c, slot); });
             s.per_life.shake_magnitude = kShakeBomb;
             retire_pickup();
             return popup_and_next(kSuperPopupFrame);
@@ -362,9 +362,9 @@ struct PickupContact {
         if (type == pickup::kBomb) {
             // Every target creature vanishes into four random pickups.
             sound(Sfx::Bomb);
-            each_target_creature([&](unsigned c, ChildSlot& creature) {
-                creature.state = kChildDying;
-                free_render_slot(g, child_slot_number(c));
+            each_target_creature([&](unsigned c, CreatureSlot& creature) {
+                creature.state = kCreatureDying;
+                free_render_slot(g, creature_slot_number(c));
                 spawn_four_pickups(g, creature.x, creature.y);
             });
             retire_pickup();
@@ -401,7 +401,7 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     if (!p.drawn()) return Pass::Next;
     if (!test_hitbox_overlap(g, slot, kSlotPlayer)) return Pass::Next;
     const u16 frame_number = p.frame_number();
-    if (frame_number == kWallPieceFrame || is_rubble_frame(frame_number)) return Pass::Next;
+    if (frame_number == kExtraSignFrame || is_rubble_frame(frame_number)) return Pass::Next;
     // The record is taken (a bouncing big bonus puts its frame word back). The original keeps the
     // word in EffectFrame, observed by the trace.
     const u16 taken_frame = p.frame;
@@ -429,13 +429,13 @@ void process_player_contacts(Sim& g) {
     GameState& s = g.st;
     if (s.slots.player.blink == 0) {   // PlayerHurtTimer
         // c/effects.c ProcessPlayerContacts: the creature pool's current capacity (12 classic).
-        for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
-            ChildSlot& creature = child_at(s, c);
+        for (unsigned c = 0; c < pool_count(s, PoolKind::Creature); ++c) {
+            CreatureSlot& creature = creature_at(s, c);
             if (creature.is_free()) continue;
             if (!creature.drawn()) continue;
-            if (spawner_of(g.st, c).flags & assets::kEntNoHit) continue;
-            if (creature.state == kChildDying) continue;
-            const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, child_slot_number(c));
+            if (spawner_of(g.st, c).flags & assets::kSpawnerNoHit) continue;
+            if (creature.state == kCreatureDying) continue;
+            const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, creature_slot_number(c));
             if (!touch) continue;
             if (creature_contact(g, c, touch)) return;
         }

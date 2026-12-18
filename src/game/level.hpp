@@ -1,5 +1,5 @@
 // Level: the simulation parts of c/level.c (level load and resets, caves and rising blocks,
-// platforms, camera chain and shake, the trail, extra lives and collection rewards) and the
+// platforms, camera chain and shake, the dust, extra lives and collection rewards) and the
 // level-load parts of c/render.c (LoadLevel, tile classes, animated-tile tables, secret cells,
 // sprite rebasing, the pristine bank, the level-code digits).
 // level.md is not a spec file: see level-format.md, level-progression.md, triggers.md, camera.md.
@@ -35,7 +35,7 @@ void load_level(Sim& g, u8 level);
 void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset);
 
 // ResetLevelState: game-state.md 2 in order: reset_life_block, restore_level_block,
-// SubAnimKey 0, PrevCameraCol 0x55AA (present state), PopupRingHead = trail 0, reset_render_slots,
+// SubAnimKey 0, PrevCameraCol 0x55AA (present state), PopupRingHead = dust slot 0, reset_render_slots,
 // SetLevelPalette (present set_level_palette), FlakeTable (512 NextWindRandom draws),
 // reset_flies, the rising blocks back in place, free_chain_dots, free_l5_projectiles,
 // Energy 3, Level9ScriptPtr = kLevel9NotStarted, ScriptPointer = kLevelWindScript[CurrentLevel],
@@ -48,9 +48,9 @@ void reset_render_slots(Sim& g);
 
 // ---- per-frame updates (MainFrameStep order) ---------------------------------------------------
 
-// UpdatePopupRing: the five trail sprites backwards from PopupRingHead: frame & 0x1FFF (also on
-// free slots: quirk), +1, Y -1, freed after frame 39h.
-void update_popup_ring(Sim& g);
+// The five dust puffs (render slots 6..10, frames 35h..39h), newest first: each rises one pixel
+// and shows its next frame; past 39h it is gone. Original: UpdatePopupRing.
+void update_dust(Sim& g);
 
 // UpdateTerrainEntities: the 16 platforms (falling / moving, the player landing on them) and their
 // render slots 91.. (the rest freed; overflow into 98.. per STATE_MAP).

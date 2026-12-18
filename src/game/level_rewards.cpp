@@ -1,4 +1,4 @@
-// The trail, extra lives and collection rewards: UpdatePopupRing and the UpdateHud head of
+// The dust, extra lives and collection rewards: UpdatePopupRing and the UpdateHud head of
 // c/level.c; IncrementPlayerLives and ApplyCollectionRewards of c/player.c.
 // items-and-scoring.md, entities.md 4.
 #include "core/trap.hpp"
@@ -11,7 +11,7 @@ namespace pre2 {
 
 namespace {
 
-inline constexpr u16 kTrailEndFrame = 0x3A;        // trail sprites 35h..39h, then gone
+inline constexpr u16 kDustEndFrame = 0x3A;        // dust puffs 35h..39h, then gone
 inline constexpr u8 kMaxLives = 99;
 inline constexpr u32 kPointsPerExtraLife = 25000;
 inline constexpr u16 kExtraLifePopupFrame = 0xE3;
@@ -24,21 +24,21 @@ inline constexpr u16 kTransformFrames = 660;       // creatures stay transformed
 
 }  // namespace
 
-// UpdatePopupRing: the five trail sprites, backwards from the newest (PopupRingHead): each rises
-// one pixel and steps its frame; past frame 39h it is gone.
-void update_popup_ring(Sim& g) {
+// Original: UpdatePopupRing. The five dust puffs, backwards from the newest (the ring's head):
+// each rises one pixel and steps its frame; past frame 39h it is gone.
+void update_dust(Sim& g) {
     GameState& s = g.st;
     unsigned k = s.life.popup_ring_head;
-    for (unsigned n = 0; n < kTrailSlots; ++n) {
-        TrailSlot& t = s.slots.trail[k];
+    for (unsigned n = 0; n < kDustSlots; ++n) {
+        DustSlot& t = s.slots.trail[k];
         // quirk: the original masks the frame before its free test, so the test never holds and
         // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
         const u16 next = t.frame_number() + 1;
         --t.y;
-        const u16 frame = next >= kTrailEndFrame ? kSlotFree : next;
-        if (frame == kSlotFree && !t.is_free()) bump_slot_generation(g, kSlotTrail0 + k);   // rule (b)
+        const u16 frame = next >= kDustEndFrame ? kSlotFree : next;
+        if (frame == kSlotFree && !t.is_free()) bump_slot_generation(g, kSlotDust0 + k);   // rule (b)
         t.frame = frame;
-        k = k == 0 ? kTrailSlots - 1 : k - 1;
+        k = k == 0 ? kDustSlots - 1 : k - 1;
     }
 }
 

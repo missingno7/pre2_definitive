@@ -58,7 +58,7 @@ struct EngineAssets {
 
 // The semantic commands (the reconstruction's AudioCmdKind, same numbers).
 enum class CommandKind : u16 {
-    SoundEffect = 1,    // StartSoundEffect: id = effect number (the whole DX, as the original indexes)
+    SoundEffect = 1,    // StartSoundEffect: id = effect number (the whole 16-bit word, as the original indexes)
     SongBegin = 2,      // ActivateResourceSlot, real activation: output readiness cleared
     SongEnd = 3,        // the module of slot `id` is rebuilt and the tracker reset (order 0, row 0, speed 6)
     OutputStart = 4,    // StartSbBlock: the block chain (re)starts from the current play buffer

@@ -26,13 +26,13 @@
 // Every render slot (and later every pool record of the true-widescreen variant) carries a u32
 // generation in the simulation. SceneSprite::id = (gen << 11) | slot. The generation of a slot is
 // incremented, in the routine that does it, when:
-//   (a) a record is handed out: any allocator (AllocDebrisRecord, the child/burst/pop-up/point
+//   (a) a record is handed out: any allocator (AllocDebrisRecord, the creature/burst/pop-up/point
 //       allocators, SpawnFireflyAtPlayer is not a slot), and any write that turns a frame word of
 //       0xFFFF (empty) into a frame, even if the record is never drawn;
 //   (b) the record is freed (frame word set to 0xFFFF), so a later reuse of the slot cannot keep
 //       the identity even if the original never drew the empty state;
-//   (c) the owner changes: child slots 11..22 (record +6, EntityRef), the effect draw list slots
-//       55..74 (record +9, SourceRef; BuildEffectDrawList rewrites them every frame: bump only
+//   (c) the owner changes: creature slots 11..22 (their SpawnerRef), the effect draw list slots
+//       55..74 (record +9, PickupRef; BuildEffectDrawList rewrites them every frame: bump only
 //       when the source differs from the previous occupant's) and the terrain slots 91..97
 //       (record +9, TerrainRef);
 //   (d) ResetRenderSlots (level start, checkpoint respawn) and LoadLevel: every slot.
@@ -72,7 +72,7 @@ inline constexpr int kPaintColumns = 20;      // the tile window the original ke
 inline constexpr int kPaintRows = 12;
 
 // Every render slot once (116; the widescreen simulation up to 627) + the margin records no slot
-// holds (70 sources, 16 terrain entities, 157 entity records): at most 359 / 870.
+// holds (70 sources, 16 terrain entities, 157 spawners): at most 359 / 870.
 inline constexpr std::size_t kMaxSceneSprites = 1024;
 // 255 flakes x 3 + the particles (20; the widescreen simulation's point pool up to 256) + 20 flies.
 inline constexpr std::size_t kMaxSceneDots = 255 * 3 + 256 + 20;
@@ -89,7 +89,7 @@ constexpr u32 sprite_id(u32 generation, u32 slot) { return (generation << kSprit
 // behind a render slot, so that a widescreen margin representation and the regular sprite that
 // takes over from it can be matched (docs/WIDESCREEN.md). 0 = no authored record (the player,
 // weapons, particles, pop-ups, boss parts). Within one image at most one sprite carries a key.
-enum class WorldObjectKind : u32 { None = 0, EffectSource = 1, Terrain = 2, Entity = 3 };
+enum class WorldObjectKind : u32 { None = 0, Pickup = 1, Terrain = 2, Spawner = 3 };
 inline constexpr unsigned kWorldObjectKindShift = 24;
 constexpr u32 world_object(WorldObjectKind kind, u32 index) {
     return (static_cast<u32>(kind) << kWorldObjectKindShift) | index;
@@ -98,7 +98,7 @@ constexpr WorldObjectKind world_object_kind(u32 key) { return static_cast<WorldO
 constexpr u32 world_object_index(u32 key) { return key & ((1u << kWorldObjectKindShift) - 1u); }
 
 // A margin sprite that shows an authored record not held by any render slot (effect source,
-// terrain entity, entity record: present_sprites.cpp) has slot kMarginSlotBase + ordinal and id
+// terrain entity, spawner: present_sprites.cpp) has slot kMarginSlotBase + ordinal and id
 // kMarginIdBit | ordinal, gen = level_epoch. A margin sprite of a render slot keeps the slot's
 // own slot, id and gen.
 inline constexpr u16 kMarginSlotBase = 0xF000;
@@ -405,7 +405,7 @@ struct GameplayScene {
     // it is in `dots`. With the capture off or partial, in a frozen image, in CopyRingWindowToPage's
     // image, in Cleared images and in an image reframed to the 320 stage (view_stage) the lists
     // cover only the window itself. A picture never shows the world outside the grown window.
-    // Classes the capture does not represent (entity kinds 0, 10, 11, 12 before their spawn, snow
+    // Classes the capture does not represent (spawner kinds 0, 10, 11, 12 before their spawn, snow
     // flakes) are not covered.
 
     // ---- tiles ------------------------------------------------------------------------------

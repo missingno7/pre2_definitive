@@ -45,7 +45,7 @@ or a callee waits for a frame, a key or a timer.
 | TryShowIntroKeyed | credits.c | runtime frontend | contains wait |
 | ApplyCellChangeRecord | effects.c | private to effects.hpp | no |
 | ApplyFollowerHitToObjects | effects.c | private to effects.hpp | no |
-| BuildEffectDrawList | effects.c | effects.hpp: build_effect_draw_list | no |
+| BuildEffectDrawList | effects.c | effects.hpp: show_pickups_in_view | no |
 | ComputeBossPose | effects.c | private to boss.hpp | no |
 | ComputePasswordCode | effects.c | effects.hpp: compute_password_code | no |
 | DestroyObjectWithDebris | effects.c | private to effects.hpp | no |
@@ -61,7 +61,7 @@ or a callee waits for a frame, a key or a timer.
 | TestHitboxOverlap | effects.c | effects.hpp: test_hitbox_overlap | no |
 | TickCellChangeTimer | effects.c | private to effects.hpp | no |
 | TriggerCellChangeGroup | effects.c | private to effects.hpp | no |
-| UpdateFollowerSlots | effects.c | effects.hpp: update_follower_slots | no |
+| UpdateFollowerSlots | effects.c | effects.hpp: hit_with_weapons | no |
 | cell_change_apply | effects.c | private to effects.hpp | no |
 | cell_change_countdown | effects.c | private to effects.hpp | no |
 | cell_change_frame | effects.c | private to effects.hpp | no |
@@ -110,13 +110,13 @@ or a callee waits for a frame, a key or a timer.
 | UpdateCameraFollow | level.c | level.hpp: update_camera_follow | no |
 | UpdateCameraScroll | level.c | private to level.hpp | no |
 | UpdateCameraShake | level.c | level.hpp: update_camera_shake | no |
-| UpdateEffectParticles | level.c | present.hpp: update_effect_particles | no |
+| UpdateEffectParticles | level.c | present.hpp: plot_rope_dots | no |
 | UpdateFireflies | level.c | present.hpp: update_flies | no |
 | UpdateHorizontalCamera | level.c | private to level.hpp | no |
 | UpdateHud | level.c | present.hpp: update_hud (head: level.hpp award_extra_lives) | no |
 | UpdateLevelState | level.c | runtime play flow | contains wait |
 | UpdatePlayerRenderSlot | level.c | private to player.hpp | no |
-| UpdatePopupRing | level.c | level.hpp: update_popup_ring | no |
+| UpdatePopupRing | level.c | level.hpp: update_dust | no |
 | UpdateProximityTriggers | level.c | level.hpp: update_proximity_triggers | no |
 | UpdateTerrainEntities | level.c | level.hpp: update_terrain_entities | no |
 | UpdateVerticalCamera | level.c | private to level.hpp | no |
@@ -152,7 +152,7 @@ or a callee waits for a frame, a key or a timer.
 | SetChildDirToPlayer | objects.c | private to objects.hpp | no |
 | SetChildOrbitPosition | objects.c | private to objects.hpp | no |
 | SetGaugeSprites | objects.c | private to boss.hpp | no |
-| SkipScriptToMarker | objects.c | objects.hpp: skip_script_to_marker | no |
+| SkipScriptToMarker | objects.c | objects.hpp: start_death_animation | no |
 | SpawnChildAtOwner | objects.c | private to objects.hpp | no |
 | SpawnChildLatchState37 | objects.c | private to objects.hpp | no |
 | SpawnChildLatched | objects.c | private to objects.hpp | no |
@@ -210,10 +210,10 @@ or a callee waits for a frame, a key or a timer.
 | DispatchSideTileClass24 | player.c | private to player.hpp | no |
 | DispatchSideTileHandler | player.c | private to player.hpp | no |
 | EmitPlayerTrail | player.c | private to player.hpp | no |
-| EmitPlayerTrailAt | player.c | player.hpp: emit_player_trail_at | no |
+| EmitPlayerTrailAt | player.c | player.hpp: emit_dust_at | no |
 | FindFreeProjectileSlot | player.c | private to player.hpp | no |
 | FinishPlayerLanding | player.c | player.hpp: finish_player_landing | no |
-| GetFacingFrontX | player.c | private to player.hpp | no |
+| GetFacingFrontX | player.c | not kept: no caller in the original (player.c) | no |
 | GroundTileLand | player.c | private to player.hpp | no |
 | GroundTileLandTraction1 | player.c | private to player.hpp | no |
 | GroundTileLandTraction2 | player.c | private to player.hpp | no |
@@ -236,10 +236,10 @@ or a callee waits for a frame, a key or a timer.
 | SlopeHeightOffset | player.c | private to player.hpp | no |
 | SpawnFireflyAtPlayer | player.c | private to player.hpp | no |
 | StepPaletteFade | player.c | present.hpp: step_palette_fade | no |
-| TestHitboxOverlapInset | player.c | private to player.hpp | no |
+| TestHitboxOverlapInset | player.c | not kept: no caller in the original (player.c) | no |
 | TickDebrisSlots | player.c | effects.hpp: tick_score_popups | no |
-| TriggerPlayerRespawn | player.c | private to player.hpp | no |
-| TriggerPlayerRespawnCore | player.c | player.hpp: trigger_player_respawn_core | no |
+| TriggerPlayerRespawn | player.c | player.hpp: kill_player (it only calls TriggerPlayerRespawnCore) | no |
+| TriggerPlayerRespawnCore | player.c | player.hpp: kill_player | no |
 | UpdateBurstParticles | player.c | effects.hpp: update_burst_particles | no |
 | UpdatePlayer | player.c | player.hpp: update_player_begin + update_player_after_pause | contains wait: split update_player_begin -> runtime TryShowCredits gate, WaitWhilePaused -> update_player_after_pause |
 | UpdatePlayerAltStateBounce | player.c | private to player.hpp | no |

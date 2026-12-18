@@ -1,8 +1,9 @@
-// Present: the drawing routines that carry gameplay and fill the Scene: the sprite
-// pass (DrawSpriteObjects: visibility, drawn bit, blink, flash, SpritePassCounter), the displayed
-// tile grid (ring painting, scrolls with their edge loads, overlay redraw, the ring window copy),
-// foreground requests, effect particles / flies / wind and flakes (motion, RNG, plots), the
-// HUD and the tally panel, the palette (set and fade steps), the random generators.
+// Present: the drawing that is also gameplay, and the recording of the picture into the Scene.
+// The sprite pass (which sprites are inside the view, blinking or flashing, and the pass counter
+// the simulation reads), the tile view (the ring of painted tiles, its scrolls and edge loads, the
+// overlay and animated tiles, the copy into the picture), the foreground over the sprites, the
+// rope dots, the flies, the wind and the snow (they move, and draw on the random generators), the
+// HUD, the exit tally's panel and the palette.
 // Recon sources: c/render.c, c/sprites.c, c/level.c (HUD, particles, flies), c/player.c
 // (StepPaletteFade, RedrawTileIfVisible), c/system.c (SetLevelPalette).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
@@ -20,127 +21,129 @@ struct Sim;
 
 // ---- random generators ---------------------------------------------------------------------------
 
-// NextWindRandom: WindRandWord += WindRandA; WindRandA += 3 + hi8(word); WindRandB =
-// 2 * (B + C) + A; WindRandC ^= A ^ B. Returns the new WindRandB.
+// The wind generator, which most of the game's chance draws on: word += a; a += 3 + the high byte
+// of word; b = 2 * (b + c) + a; c ^= a ^ b (bytes wrap). Returns the new b. Original:
+// NextWindRandom.
 u8 next_wind_random(Sim& g);
 
-// StepRandomSeed: RandomSeed = ror3(RandomSeed + 0x9248). Returns the new seed.
+// The seed generator (the flies, the wanderer's moves): seed = (seed + 0x9248) rotated right by 3.
+// Returns the new seed. Original: StepRandomSeed.
 u16 step_random_seed(Sim& g);
 
-// ---- the frame's drawing pass (MainFrameStep order) ----------------------------------------------
+// ---- the frame's drawing, in the order of the frame loop -----------------------------------------
 
-// AnimateTiles: tile-animation phase (AnimTickCounter: every 4 ticks, 2 when SnowWind
-// >= 14h; AnimRemapPtr cycles the three phase tables) and the repaint of animated tiles in view.
+// The animated tiles: while one is in view, every 4th frame (every 2nd once the wind reaches 20)
+// they move to the next of their three phases and the animated tiles of the view are repainted.
+// Original: AnimateTiles.
 void animate_tiles(Sim& g);
 
-// RedrawOverlayTiles: repaint the overlay tiles (TileClassTable >= 1) of the 20x12
-// window when ScrollAnimCounter is set, or the camera cell changed and GridDirtyFlag is set.
+// Repaints the tiles of the view that show a backdrop or a mask behind them, after a vertical
+// scroll, or when the camera moved a tile while such tiles are in view. Original:
+// RedrawOverlayTiles.
 void redraw_overlay_tiles(Sim& g);
 
-// CopyRingWindowToPage: the composed play-field image from the ring, scrolled by
-// FineScroll / RowRing and shifted by ShakeRows.
+// The play field of the frame's picture: the painted tiles of the view, scrolled by the fine
+// scroll and shifted down by the screen shake. Original: CopyRingWindowToPage.
 void copy_ring_window_to_page(Sim& g);
 
-// UpdateEffectParticles: the 20 rope dots: plotted (XOR) inside the view, then freed.
-void update_effect_particles(Sim& g);
+// The rope dots: each steps along its angle, is drawn where it lands (XOR) and is freed: a dot
+// lives for one frame. Original: UpdateEffectParticles.
+void plot_rope_dots(Sim& g);
 
-// DrawSpriteObjects: slots 115..0: visibility, drawn bit 0x2000, flash 0x4000 consumed,
-// blink countdown; SpritePassCounter +1. Records the sprites into the composing Scene image.
+// The sprite pass: every render slot, 115 (at the back) to 0. A sprite inside the view is drawn
+// and marked drawn (the gameplay reads the mark: only a drawn pickup can be taken); a flash request
+// is drawn white once; a blinking sprite is drawn black except on every 4th pass. Counts the passes
+// (the counter paces many gameplay timers). Original: DrawSpriteObjects.
 void draw_sprite_objects(Sim& g);
 
-// DrawForegroundOverSprites: foreground tiles (TileFlagsTable 40h) around each slot
-// with the drawn bit; gated by cfg.foreground_tiles and VisibleTileFlags 40h.
+// The foreground tiles drawn over the sprites around each drawn sprite, when the foreground option
+// is on and the view holds foreground tiles. Original: DrawForegroundOverSprites.
 void draw_foreground_over_sprites(Sim& g);
 
-// UpdateFireflies: move and plot the 20 flies (wind, RandomSeed, flee bits).
+// The flies around the hero: each moves toward him (away while they flee from the water tap) and
+// is drawn. Original: UpdateFireflies.
 void update_flies(Sim& g);
 
-// UpdateWindAndFlakes: wind script step every 4th frame (ScriptPointer,
-// ScriptFrameCounter, SnowWind), then move and plot the flakes while SnowWind != 0.
+// The wind (its script steps every 4th frame) and the snow it blows: the flakes move and are drawn
+// while there is wind. Original: UpdateWindAndFlakes.
 void update_wind_and_flakes(Sim& g);
 
-// UpdateHud: returns at once while RespawnState != 0; level award_extra_lives; then the
-// lives / score / energy / BONUS fields against the HUD caches and the strip copy when dirty.
+// The HUD: nothing while the player is dying; extra lives are awarded first; then each field that
+// changed (lives, score, hearts, BONUS letters) is redrawn. Original: UpdateHud.
 void update_hud(Sim& g);
 
-// StepPaletteFade (in player.c): one step of the 16-colour DAC fade (FadeOutActive /
-// FadeInActive, PaletteFadeStep) between the level palette and the dark palette; both flags
-// cleared when no component moved. Writes video.dac.
+// One step of the fade between the level palette and the dark palette (colours 0..15), in either
+// direction; the fade ends at the first step where no colour moved. Original: StepPaletteFade.
 void step_palette_fade(Sim& g);
 
-// ---- tile grid edits called by the simulation -------------------------------------------------
+// ---- the tile view, moved by the camera ----------------------------------------------------------
 
-// ScrollViewUp / ScrollViewDown: one step of `fine_step` scanlines:
-// FineScroll, CameraRow, the ring row and the edge row load. Return the CF (true = at the limit,
-// nothing moved).
+// The view moves up or down by `fine_step` pixel lines; crossing a tile row moves the camera a row
+// and paints the row that comes into view. False when the view is already at the top or the
+// bottom limit (nothing moved). Original: ScrollViewUp / ScrollViewDown.
 bool scroll_view_up(Sim& g, u8 fine_step);
 bool scroll_view_down(Sim& g, u8 fine_step);
 
-// ScrollViewLeft / ScrollViewRight: one tile column: CameraCol, the ring
-// column and the edge column load. Return the CF (true = at the limit).
+// The camera moves one tile column left or right and paints the column that comes into view.
+// False at the limit (nothing moved). Original: ScrollViewLeft / ScrollViewRight.
 bool scroll_view_left(Sim& g);
 bool scroll_view_right(Sim& g);
 
-// The limits those primitives apply (shared with the modern camera's bounds): the camera row
-// ScrollViewDown stops at (MapRows - 0Bh; the variant's rows) and the camera column
-// ScrollViewRight stops at (CameraRightLimitCol, or ECh once the player is more than 20 columns
-// beyond it; the variant's region maximum). ScrollViewLeft's is view.hpp camera_left_limit_col.
+// The limits of those scrolls (the modern camera's bounds as well): the lowest camera row (the
+// map's rows less the 11 the view shows; the widescreen simulation's own) and the rightmost camera
+// column (the level's limit, or the map's last view once the player is more than 20 columns beyond
+// it; the widescreen simulation's region). The left limit is view.hpp camera_left_limit_col.
 u16 scroll_down_limit_row(const Sim& g);
 u16 scroll_right_limit_col(const Sim& g);
 
-// RedrawTileIfVisible (in player.c): paint `tile` at map cell `cell` (row << 8 | col)
-// into the ring when the cell is within 14h columns / 0Ch rows of the camera; then
-// AnimVisibleFlag = 1. Returns the CF (true = outside, nothing drawn).
+// Paints `tile` at map cell `cell` (row * 256 + column) when the cell is in the view. True when it
+// did. Original: RedrawTileIfVisible.
 bool redraw_tile_if_visible(Sim& g, u8 tile, u16 cell);
 
-// BlitTileToRing: paint `tile` into the ring position of map cell `cell` (ring row =
-// row mod 12, column = col mod 20). The caller has done the visibility test (effects cell
-// changes: cell_change_apply).
+// Paints `tile` into the view's ring at map cell `cell` (ring row = row mod 12, column = column
+// mod 20). The caller knows the cell is in view. Original: BlitTileToRing.
 void blit_tile_to_ring(Sim& g, u8 tile, u16 cell);
 
-// ---- whole-view paints and page handling called by the runtime --------------------------------
+// ---- whole-view paints and the picture pages, called by the runtime ------------------------------
 
-// EnterLevelView body (between its ClearStaggeredBlocks and RevealLevelColumns calls):
-// CameraCol/Row 0, ring origin 0, the 20x12 ring from the map, level update_camera_fixed_step
-// until VScrollActive and HScrollDir are 0, the entry pan right (10 columns when the player is
-// far right, unless LevelFlags bit 1 or the modern camera, which the fixed step has placed
-// already), GridDirtyFlag 1, PrevCameraCol 0x55AA, RedrawOverlayTiles,
-// CopyRingWindowToPage. The runtime runs ClearStaggeredBlocks (FineScroll = 0) before it and
-// RevealLevelColumns after it.
+// A level's view is set up: the camera at the map's top-left and the view painted, then the camera
+// placed on the player as the follow camera would place it, then (unless the level says not to or
+// the modern camera is on) a pan right of half a view when the player stands in the right half;
+// the first picture. The runtime clears the screen before it (fine scroll 0) and reveals the
+// picture after it. Original: EnterLevelView.
 void enter_level_view(Sim& g);
 
-// DrawStatusBarBackground: the HUD strip art on both images; the HUD caches are
-// invalidated so update_hud redraws every field.
+// The HUD strip's background on both pictures; every field is redrawn by the next update_hud.
+// Original: DrawStatusBarBackground.
 void draw_status_bar_background(Sim& g);
 
-// SetLevelPalette (in system.c): DAC 0..15 = LevelPaletteBank block of CurrentLevel.
+// Colours 0..15 become the current level's palette. Original: SetLevelPalette.
 void set_level_palette(Sim& g);
 
-// RenderTallyPanel / RenderTallyPercent: the exit-tally panel text and
-// numbers (score; collected percentage) into the composing image.
+// The exit tally's panel: "SCORE" and the score, then "LEVEL COMPLETED" and the percentage of the
+// level's secrets and items found. Original: RenderTallyPanel / RenderTallyPercent.
 void render_tally_panel(Sim& g);
 void render_tally_percent(Sim& g);
 
-// ClearDrawPage: clear the composing image (tally loops).
+// The picture being composed is cleared (the tally's frames). Original: ClearDrawPage.
 void clear_draw_page(Sim& g);
 
-// FlipDisplayPage: swap DisplayPage / DrawPage and the composing / shown Scene image
-// records; publish the shown record (game/scene.hpp). PresentFrame's flip.
+// The composed picture is shown and the shown one becomes the next to compose (two pictures in
+// turn); the shown one is published (game/scene.hpp). Original: FlipDisplayPage.
 void flip_display_page(Sim& g);
 
-// Palette entries 0..15 from a 16-entry table, at once: the screens' BIOS DAC block writes, and
-// SetDacBlock0To15IfFlag (system.c; SetStartupPalette's), which the original makes only on a
-// VGA, which the reference configuration always has.
+// Colours 0..15 from a 16-colour table, at once: the screens' palettes and the startup palette.
+// Original: SetDacBlock0To15IfFlag (made on a VGA only; the reference machine has one).
 void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block);
 
-// SetLevelVideoMode (render.c; its state effects): mode 0Dh (the BIOS default DAC: entries
-// 0..63 the CGA-compatible set, 64..255 zero; display memory cleared; video output on), DisplayPage
-// 0 / DrawPage 0x2000 (image 1 composing), both image records empty Cleared images (hud.reset(),
-// no transition), DAC 0..15 = the LevelPaletteBank block of CurrentLevel. Does not publish.
+// The level's video mode: the BIOS's default palette (colours 0..63 the CGA-compatible set, the
+// rest black), both pictures empty and cleared (no HUD, no transition), the picture unblanked and
+// unpanned, the second picture composing; then the level palette. Does not publish. Original:
+// SetLevelVideoMode.
 void set_level_video_mode(Sim& g);
 
-// ClearDisplayPage (render.c): the shown image record becomes an empty Cleared image
-// (hud.reset(), no transition). Does not publish (only the credits screens use it).
+// The shown picture becomes empty and cleared (no HUD, no transition). Does not publish (only the
+// credits screens use it). Original: ClearDisplayPage.
 void clear_display_page(Sim& g);
 
 // ---- Scene bookkeeping (game/scene.hpp recording contract) ------------------------------------
@@ -153,54 +156,55 @@ void bump_slot_generation(Sim& g, unsigned slot);
 // one bumps its generation (rules (a), (b)). The frame word's other changes keep the identity.
 void set_slot_frame(Sim& g, unsigned slot, u16 frame);
 
-// Identity rule (d): every render slot gets a new generation (ResetRenderSlots, LoadLevel).
+// Identity rule (d): every render slot gets a new generation (a level load, a slot reset).
 void bump_all_slot_generations(Sim& g);
 
-// A writer changed map cell `cell` (row << 8 | col). Optional: copy_ring_window_to_page compares
-// the live map with the snapshot anyway; a marked row is copied without the comparison.
+// A writer changed map cell `cell` (row * 256 + column). Optional: copy_ring_window_to_page
+// compares the live map with the snapshot anyway; a marked row is copied without the comparison.
 void note_map_cell_changed(Sim& g, u16 cell);
 
-// A camera cut (TryCaveTrigger: CameraCut::Room). The first World image composed into each of
-// the two images after it carries the strongest pending cut.
+// A camera cut (a cave passage: CameraCut::Room). The first World image composed into each of
+// the two pictures after it carries the strongest pending cut.
 void note_camera_cut(Sim& g, CameraCut cut);
 
-// LoadLevel finished: level_epoch + 1, a fresh map snapshot at the next image, the tile-paint
-// ring invalidated, CameraCut::Level pending for both images. (The level module bumps the slot
+// A level was loaded: level_epoch + 1, a fresh map snapshot at the next image, the tile-paint
+// ring invalidated, CameraCut::Level pending for both pictures. (The level module bumps the slot
 // generations itself.)
 void note_level_loaded(Sim& g);
 
-// One MainFrameLoop iteration begins (Scene::sim_frame).
+// A frame of the main loop begins (Scene::sim_frame).
 void note_main_frame(Sim& g);
 
-// DrawLevel9Panel (objects.c), its picture: ring cells row r = 0..6, column 12 + c
-// (c = 0..5) = {valid, map tile at row r, column 14h + 6 * glyph + c, class 0}. The original
-// copies the tiles to a fixed place in the ring through the latches (no class, no backdrop),
-// so the panel stays in the ring until a later tile draw repaints those cells.
+// The minotaur's panel (level 9), its picture: ring rows r = 0..6, columns 12 + c (c = 0..5)
+// show the map's tile at row r, column 20 + 6 * glyph + c (no backdrop). The original copies the
+// tiles straight into the view's ring, so the panel stays until a later tile paint covers those
+// cells. Original: DrawLevel9Panel.
 void record_level9_panel(Sim& g, u8 glyph);
 
-// Publish the shown image record into g.out.scene (kind Gameplay, the header fields, the DAC).
+// Publish the shown picture into g.out.scene (kind Gameplay, the header fields, the palette).
 void publish_gameplay_scene(Sim& g);
 
 // ---- transition records for the runtime's wipe loops ------------------------------------------
 
-// RunIrisClose start, after its page copy: the shown record = a copy of the composing record
-// (HUD included); both records get the Iris transition (centre, bottom row, radius E6h, no passes,
-// no sprites). Publishes.
+// The iris closing on the hero, its start (after the picture is copied): the shown record is a copy
+// of the composing record (HUD included); both records get the Iris transition (centre, bottom row,
+// radius E6h, no passes, no sprites). Publishes. Original: RunIrisClose.
 void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row);
 
-// One RunIrisClose frame, after its blackout spans and before its DrawSpriteObjects: append
+// One frame of the closing iris, after its black spans and before its sprite pass: appends
 // {radius, stale_row} to the composing record's passes; step = frames done (230 - radius).
 // draw_sprite_objects then records into Transition::iris_sprites while the composing record's
 // transition is Iris; flip_display_page publishes.
 void record_iris_frame(Sim& g, u16 radius, u16 stale_row, u16 step);
 
-// ClearStaggeredBlocks, after band step `step` (1..9): the shown record's transition becomes
-// StaggeredBlocks (step = the larger of the stored and the new step when it already is one).
-// Publishes.
+// The screen clearing in staggered blocks, after band step `step` (1..9): the shown record's
+// transition becomes StaggeredBlocks (step = the larger of the stored and the new step when it
+// already is one). Publishes. Original: ClearStaggeredBlocks.
 void record_staggered_blocks_step(Sim& g, u16 step);
 
-// RevealLevelColumns, after step `step` (1..10): the shown record = the composing record's picture
-// with the shown record's HUD; transition ColumnReveal. Publishes.
+// The level's picture revealed column by column, after step `step` (1..10): the shown record =
+// the composing record's picture with the shown record's HUD; transition ColumnReveal. Publishes.
+// Original: RevealLevelColumns.
 void record_column_reveal_step(Sim& g, u16 step);
 
 }  // namespace pre2

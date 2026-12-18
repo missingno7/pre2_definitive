@@ -41,13 +41,13 @@ void interpolate(const Scene& a, const Scene& b, double alpha, Pose& out) {
             break;
         }
         // A widescreen margin handoff (docs/WIDESCREEN.md): the same authored record shown by a
-        // margin record sprite and by a render slot, in either order, except a child replaced by
-        // its entity's record (the child is gone; the record is a new appearance at its point).
+        // margin record sprite and by a render slot, in either order, except a creature replaced by
+        // its spawner's record (the creature is gone; the record is a new appearance at its point).
         if (!from && s.object) {
             for (const SceneSprite& old : a.game.sprites) {
                 if (old.object != s.object || old.screen_space) continue;
                 const bool record_to_any = old.slot >= kMarginSlotBase;
-                if (record_to_any || world_object_kind(s.object) != WorldObjectKind::Entity) from = &old;
+                if (record_to_any || world_object_kind(s.object) != WorldObjectKind::Spawner) from = &old;
                 break;
             }
         }

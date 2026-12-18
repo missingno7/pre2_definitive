@@ -409,7 +409,7 @@ void test_levels(const AssetStore& store) {
 
         // Entity list: walks to a terminator inside its 2048 bytes (stride > 32h).
         {
-            const auto e = l.file.section(StateSection::Entities);
+            const auto e = l.file.section(StateSection::Spawners);
             std::size_t p = 0;
             while (p < e.size() && e[p] != 0 && e[p] <= 0x32) p += e[p];
             CHECK(p < e.size());
@@ -616,7 +616,7 @@ std::size_t sec(StateSection s) { return state_section_info(s).offset; }
 // Test-only inverse of parse_level_state: writes every kept field back at its original offset.
 // Bytes the types do not keep (proximity +9, terrain +8/+0Eh falling and +9 directional, kind 12
 // +0Eh, entity bytes beyond the kind's stride, the end stride) are left as they are in `out`.
-void serialize_entity(std::span<u8> o, std::size_t at, const Entity& e) {
+void serialize_entity(std::span<u8> o, std::size_t at, const Spawner& e) {
     put8(o, at + 0, e.stride);
     put8(o, at + 1, e.kind);
     put16(o, at + 2, e.sprite);
@@ -686,7 +686,7 @@ void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
         put16(out, at, p.map_offset); put8(out, at + 2, p.cols); put8(out, at + 3, p.rows);
         put16(out, at + 4, p.state); put16(out, at + 6, p.bank_cursor); put8(out, at + 8, p.steps);
     }
-    std::size_t at = sec(StateSection::Entities);
+    std::size_t at = sec(StateSection::Spawners);
     for (std::size_t i = 0; i < b.entities.count; ++i) {
         serialize_entity(out, at, b.entities.records[i]);
         at += b.entities.records[i].stride;
@@ -698,9 +698,9 @@ void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
         const CellChange& c = b.cell_changes[i];
         put8(out, a, c.camouflage_tile); put8(out, a + 1, c.saved_tile); put8(out, a + 2, c.timer_flags); put16(out, a + 3, c.cell);
     }
-    for (std::size_t i = 0; i < kEffectSourceCount; ++i) {
-        const std::size_t a = sec(StateSection::EffectSources) + 7 * i;
-        const EffectSource& e = b.effect_sources[i];
+    for (std::size_t i = 0; i < kPickupCount; ++i) {
+        const std::size_t a = sec(StateSection::Pickups) + 7 * i;
+        const Pickup& e = b.effect_sources[i];
         put16(out, a, e.x); put16(out, a + 2, e.y); put16(out, a + 4, e.frame); put8(out, a + 6, e.sway);
     }
     for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
@@ -743,20 +743,20 @@ void test_level_state(const AssetStore& store) {
                 if (copy[i] != raw[i]) { std::printf("level %d: first mismatch at block offset %zX\n", lv, i); break; }
             }
         }
-        const std::size_t ent0 = sec(StateSection::Entities);
+        const std::size_t ent0 = sec(StateSection::Spawners);
         // Independent raw walk of the entity arena.
         std::size_t pos = 0, n = 0;
         std::size_t kind_count[13] = {};
         std::size_t expert = 0;
-        while (pos < 2048 && raw[ent0 + pos] < kEntityEndStride) {
+        while (pos < 2048 && raw[ent0 + pos] < kSpawnerEndStride) {
             const u8 stride = raw[ent0 + pos], kind = raw[ent0 + pos + 1];
             if ((kind & 0x7F) >= 13) {
                 std::printf("ANOMALY level %d entity %zu at block %zX: kind %02X >= 13\n", lv, n, ent0 + pos, kind);
             } else {
                 ++kind_count[kind & 0x7F];
-                if (stride != kEntityKindStride[kind & 0x7F]) {
+                if (stride != kSpawnerKindStride[kind & 0x7F]) {
                     std::printf("ANOMALY level %d entity %zu at block %zX: kind %02X stride %02X, expected %02X\n", lv, n,
-                                ent0 + pos, kind, stride, kEntityKindStride[kind & 0x7F]);
+                                ent0 + pos, kind, stride, kSpawnerKindStride[kind & 0x7F]);
                 }
             }
             expert += (kind & 0x80) != 0;
@@ -765,12 +765,12 @@ void test_level_state(const AssetStore& store) {
         }
         if (pos >= 2048) std::printf("ANOMALY level %d: entity list runs past the arena\n", lv);
         CHECK_EQ(st.block.entities.count, n);
-        CHECK(n <= kEntityCapacity);
-        CHECK(raw[ent0 + pos] >= kEntityEndStride);
+        CHECK(n <= kSpawnerCapacity);
+        CHECK(raw[ent0 + pos] >= kSpawnerEndStride);
         // The typed list follows the raw walk record by record.
         std::size_t p2 = 0;
         for (std::size_t i = 0; i < n; ++i) {
-            const Entity& e = st.block.entities.records[i];
+            const Spawner& e = st.block.entities.records[i];
             CHECK_EQ(e.stride, raw[ent0 + p2]);
             CHECK_EQ(e.kind, raw[ent0 + p2 + 1]);
             CHECK_EQ(e.sprite, raw16(raw, ent0 + p2 + 2));
@@ -813,7 +813,7 @@ void test_level_state(const AssetStore& store) {
         }
         // Specific per-kind values for the first record of each kind.
         for (std::size_t i = 0; i < n; ++i) {
-            const Entity& e = b.entities.records[i];
+            const Spawner& e = b.entities.records[i];
             std::size_t off = ent0;
             for (std::size_t j = 0; j < i; ++j) off += b.entities.records[j].stride;
             if (const auto* k = std::get_if<KindPatrol>(&e.params)) {
@@ -831,7 +831,7 @@ void test_level_state(const AssetStore& store) {
             for (const CaveTrigger& c : b.cave_triggers) cave += c.source_tile != kCaveTriggerUnused;
             for (const ProximityTrigger& p : b.proximity_triggers) prox += p.map_offset != kProximityUnused;
             for (const CellChange& c : b.cell_changes) cells += c.cell != kCellConsumed;
-            for (const EffectSource& e : b.effect_sources) srcs += e.frame != kEffectSourceUnused;
+            for (const Pickup& e : b.effect_sources) srcs += e.frame != kPickupUnused;
             std::printf("SUMMARY level %2d: entities %zu (expert-only %zu) kinds[", lv, n, expert);
             for (int k = 0; k < 13; ++k) std::printf("%s%zu", k ? " " : "", kind_count[k]);
             std::printf("] cave %zu prox %zu cells %zu sources %zu terrain %zu (falling %zu dir %zu) boss_state %02X\n", cave,

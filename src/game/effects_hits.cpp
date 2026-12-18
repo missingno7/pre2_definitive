@@ -118,8 +118,8 @@ namespace effects_detail {
 // has the fall flag, it is knocked back and falls.
 void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     GameState& s = g.st;
-    ChildSlot& creature = child_at(s, c);
-    assets::Entity& spawner = spawner_of(g.st, c);
+    CreatureSlot& creature = creature_at(s, c);
+    assets::Spawner& spawner = spawner_of(g.st, c);
     const u16 popup_frame = kFirstScoreFrame + spawner.score_class;
     const unsigned tier = (creature.hit_counter >> 3) & 7;
     if (tier >= tables::kKillPopupCounts.size())
@@ -128,7 +128,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     const i16 home_x = creature.x;
     const i16 home_y = creature.y;
     for (u16 remaining = tables::kKillPopupCounts[tier]; remaining != 0; --remaining) {
-        const std::optional<unsigned> popup = spawn_score_popup(g, popup_frame, child_slot_number(c));
+        const std::optional<unsigned> popup = spawn_score_popup(g, popup_frame, creature_slot_number(c));
         // quirk: with the pool full the original shortens the popup LastDebrisSlot still names,
         // the one spawned last, of this kill or an earlier one (entities.md 9). Unset and full
         // would write an unused word of the original's data: no effect (STATE_MAP open question 7,
@@ -141,17 +141,17 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     }
     creature.x = home_x;
     creature.y = home_y;
-    creature.state = kChildDying;
+    creature.state = kCreatureDying;
 
-    if (!(spawner.flags & assets::kEntFall)) {
-        spawn_effect_burst(g, Burst{creature.x, creature.y, kBonesBurstFrame}, 48, -128, 6);
+    if (!(spawner.flags & assets::kSpawnerFall)) {
+        spawn_effect_burst(g, Burst{creature.x, creature.y, kFrameDrawn | kBonesFrame}, 48, -128, 6);
         return;
     }
     // The knockback: up at 8 times the attack power (at most 25), sideways at half that, away from
     // the killer (the direction it faces).
-    skip_script_to_marker(g, c);
-    constexpr u8 kClimbBits = assets::kEntClimbing | assets::kEntClimber | assets::kEntTerrain;
-    if ((spawner.flags & kClimbBits) != (assets::kEntClimbing | assets::kEntTerrain)) spawner.flags &= ~assets::kEntTerrain;
+    start_death_animation(g, c);
+    constexpr u8 kClimbBits = assets::kSpawnerClimbing | assets::kSpawnerClimber | assets::kSpawnerTerrain;
+    if ((spawner.flags & kClimbBits) != (assets::kSpawnerClimbing | assets::kSpawnerTerrain)) spawner.flags &= ~assets::kSpawnerTerrain;
     const u16 power = std::min<u16>(s.game.player_attack_power, kMaxKnockbackPower);
     const i16 speed_y = -power * 8;
     creature.vel_y = speed_y;
@@ -167,12 +167,12 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
 bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
     GameState& s = g.st;
     // c/effects.c ApplyFollowerHitToObjects: the creature pool's current capacity (12 classic).
-    for (unsigned c = 0; c < pool_count(s, PoolKind::Child); ++c) {
-        ChildSlot& creature = child_at(s, c);
+    for (unsigned c = 0; c < pool_count(s, PoolKind::Creature); ++c) {
+        CreatureSlot& creature = creature_at(s, c);
         if (creature.is_free()) continue;
-        if (creature.state == kChildDying) continue;
-        if (spawner_of(g.st, c).flags & assets::kEntNoHit) continue;
-        if (!test_hitbox_overlap(g, weapon_slot, child_slot_number(c), Reach::Weapon)) continue;
+        if (creature.state == kCreatureDying) continue;
+        if (spawner_of(g.st, c).flags & assets::kSpawnerNoHit) continue;
+        if (!test_hitbox_overlap(g, weapon_slot, creature_slot_number(c), Reach::Weapon)) continue;
         creature.request_flash();
         const u8 power = s.game.player_attack_power;
         const u8 hit_points = creature.hit_points;
@@ -180,7 +180,7 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
         if (hit_points >= power) {
             creature.x -= creature.vel_x >> 2;
         } else {
-            start_sound_effect(g, Sfx::Kill, slot_sound_source(creature, child_slot_number(c)));
+            start_sound_effect(g, Sfx::Kill, slot_sound_source(creature, creature_slot_number(c)));
             kill_creature(g, c, weapon_slot);
         }
         free_render_slot(g, weapon_slot);
@@ -191,8 +191,8 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
 
 }  // namespace effects_detail
 
-// UpdateFollowerSlots.
-void update_follower_slots(Sim& g) {
+// Original: UpdateFollowerSlots.
+void hit_with_weapons(Sim& g) {
     GameState& s = g.st;
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         const unsigned slot = kSlotProjectile0 + n;

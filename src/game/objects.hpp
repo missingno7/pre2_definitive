@@ -18,12 +18,12 @@ struct Sim;
 // not reachable with the shipped data. Original: UpdateObjects.
 void update_objects(Sim& g);
 
-// Creature `child` (0..11, render slot 11 + child): its script jumps to its death animation
-// (past the next 0x7D00 word of kChildScripts). Original: SkipScriptToMarker.
-void skip_script_to_marker(Sim& g, unsigned child);
+// Creature `c` (0..11, render slot 11 + c) starts its death animation: its script jumps past the
+// next death marker (0x7D00) of kCreatureScripts. Original: SkipScriptToMarker.
+void start_death_animation(Sim& g, unsigned c);
 
 // The player loses one energy piece; past the last piece of a heart a heart goes (pieces 5
-// again), and with no heart left trigger_player_respawn_core. Then one bone (a burst particle,
+// again), and with no heart left kill_player. Then one bone (a burst particle,
 // frame 0x2046) flies up from 48 px above the player, to the left on odd piece counts.
 // Original: DrainPlayerEnergy.
 void drain_player_energy(Sim& g);
