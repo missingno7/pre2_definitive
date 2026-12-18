@@ -3,7 +3,8 @@
  *
  * Provenance: pre2_recon commit 314aa21537ec5cef08722405405d7ef663025fdd, native/sqz.c, verified there
  * byte for byte against the original loader on every shipped SQZ/TRK file except PRE2.SQZ (never loaded).
- * Adaptation: the header include path and sqz_free only; the decoding code is unchanged.
+ * Adaptation: the header include path, sqz_free, and names (the LZSS distance bytes and length, the
+ * file signatures, the Huffman refill size and leaf bit); the decoding steps are unchanged.
  * Behaviour notes: the Huffman codec emits one extra byte after the header size (the original's stale
  * word-boundary byte); the C++ wrapper (codec.hpp) checks the declared size. */
 #include "sqz.h"
@@ -27,27 +28,30 @@ static int lzbit(Lz *b) {
     if (!--b->left) { unsigned lo = byte(b->s), hi = byte(b->s); b->bits = lo | hi << 8; b->left = 16; }
     return v;
 }
+/* LZSS: a flag bit per item, 1 = a literal byte, 0 = a copy from `dist` bytes back. The distance
+ * is 10000h minus a 16-bit word whose low byte is read whole and whose high byte (starting at FFh)
+ * is built from bits; a short copy with low byte FFh and no high bits ends the stream. */
 static void lz(State *s) {
     Lz b = { s, 0, 16 }; unsigned lo, hi;
     s->p = 17; lo = byte(s); hi = byte(s); b.bits = lo | hi << 8;
     while (!s->bad) {
-        unsigned bl, bh = 255, count;
+        unsigned dist_lo, dist_hi = 255, count;
         if (lzbit(&b)) { put(s, byte(s)); continue; }
-        int form = lzbit(&b); bl = byte(s);
-        if (!form) {
-            if (!lzbit(&b)) { if (bl == 255) return; count = 2; }
-            else { for (int i = 0; i < 3; i++) bh = (bh << 1 | lzbit(&b)) & 255; bh = (bh - 1) & 255; count = 2; }
+        int long_form = lzbit(&b); dist_lo = byte(s);
+        if (!long_form) {
+            if (!lzbit(&b)) { if (dist_lo == 255) return; count = 2; }
+            else { for (int i = 0; i < 3; i++) dist_hi = (dist_hi << 1 | lzbit(&b)) & 255; dist_hi = (dist_hi - 1) & 255; count = 2; }
         } else {
-            bh = (bh << 1 | lzbit(&b)) & 255;
-            if (!lzbit(&b)) { unsigned dh = 2; for (int i = 0; i < 3; i++) { if (lzbit(&b)) break; bh = (bh << 1 | lzbit(&b)) & 255; dh *= 2; } bh = (bh - dh) & 255; }
-            unsigned dh = 2; int done = 0;
-            for (int i = 0; i < 4 && !done; i++) { dh++; if (lzbit(&b)) done = 1; }
-            if (done) count = dh;
-            else if (lzbit(&b)) { dh++; count = dh + lzbit(&b); }
+            dist_hi = (dist_hi << 1 | lzbit(&b)) & 255;
+            if (!lzbit(&b)) { unsigned base = 2; for (int i = 0; i < 3; i++) { if (lzbit(&b)) break; dist_hi = (dist_hi << 1 | lzbit(&b)) & 255; base *= 2; } dist_hi = (dist_hi - base) & 255; }
+            unsigned length = 2; int done = 0;
+            for (int i = 0; i < 4 && !done; i++) { length++; if (lzbit(&b)) done = 1; }
+            if (done) count = length;
+            else if (lzbit(&b)) { length++; count = length + lzbit(&b); }
             else if (lzbit(&b)) count = byte(s) + 17;
             else { unsigned v = 0; for (int i = 0; i < 3; i++) v = v << 1 | lzbit(&b); count = v + 9; }
         }
-        unsigned dist = 65536 - (bh << 8 | bl);
+        unsigned dist = 65536 - (dist_hi << 8 | dist_lo);
         if (dist > s->len) { s->bad = 1; break; }
         while (count-- && !s->bad) put(s, s->out[s->len - dist]);
     }
@@ -79,6 +83,9 @@ static void lzw(State *s) {
         }
     }
 }
+/* The Huffman tree is a table of word pairs (bit 0, bit 1); a word with bit 15 set is a leaf whose
+ * low 15 bits are the symbol. The original reads the bit stream in refills of 0x2800 bytes. */
+enum { kHuffLeaf = 0x8000, kHuffRefill = 0x2800 };
 typedef struct { State *s; size_t tree, tree_n, bit, bytes; } Huff;
 static int symbol(Huff *h) {
     size_t node = 0;
@@ -87,12 +94,12 @@ static int symbol(Huff *h) {
         size_t idx = h->bit++ / 8; unsigned shift = 7 - ((h->bit - 1) % 8);
         size_t actual = h->s->n - h->tree - h->tree_n;
         unsigned v = idx < actual ? h->s->in[h->tree + h->tree_n + idx] :
-                     actual >= 0x2800 ? h->s->in[h->tree + h->tree_n + actual - 0x2800] : 0;
+                     actual >= kHuffRefill ? h->s->in[h->tree + h->tree_n + actual - kHuffRefill] : 0;
         unsigned bit = (v >> shift) & 1;
         size_t at = node + bit * 2;
         if (at + 2 > h->tree_n) { h->s->bad = 1; return -1; }
         unsigned child = word(h->s->in + h->tree + at);
-        if (child & 0x8000) return (int)(child & 0x7fff);
+        if (child & kHuffLeaf) return (int)(child & (kHuffLeaf - 1));
         node = child;
     }
     h->s->bad = 1; return -1;
@@ -100,7 +107,7 @@ static int symbol(Huff *h) {
 static void huff(State *s) {
     size_t tree = word(s->in + 4); if (tree > s->n - 6) { s->bad = 1; return; }
     size_t bytes = s->n - 6 - tree;
-    /* An odd final refill decodes a stale byte left by the preceding 2800h-byte refill. */
+    /* An odd final refill decodes a stale byte left by the preceding 0x2800-byte refill. */
     Huff h = { s, 6, tree, 0, bytes + (bytes & 1) };
     for (;;) {
         int v = symbol(&h); if (v < 0) return;
@@ -117,6 +124,7 @@ int sqz_decode(const uint8_t *in, size_t n, uint8_t **out, size_t *out_n) {
     *out = NULL; *out_n = 0;
     if (!in || n < 6) return 1;
     State s = { in, n, 0, NULL, 0, 0, 0 };
+    /* The codec by signature: the LZSS words, then the LZW byte, else Huffman. */
     if (word(in) == 0x4cb4) { if (n < 17 || word(in + 4) != 0x899d || word(in + 6) != 0x6c64) return 1; lz(&s); }
     else if (in[1] == 0x10) lzw(&s); else huff(&s);
     if (s.bad) { free(s.out); return 1; }

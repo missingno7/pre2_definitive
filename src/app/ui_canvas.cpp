@@ -28,11 +28,11 @@ void UiCanvas::blend(int x, int y, u32 c) {
     const u32 da = d >> 24;
     const u32 db = da * (255 - sa) / 255;   // destination weight
     const u32 oa = sa + db;
-    const auto ch = [&](int shift) {
+    const auto component = [&](int shift) {
         const u32 s = (c >> shift) & 0xFF, t = (d >> shift) & 0xFF;
         return ((s * sa + t * db) / oa) << shift;
     };
-    d = (oa << 24) | ch(16) | ch(8) | ch(0);
+    d = (oa << 24) | component(16) | component(8) | component(0);
 }
 
 void UiCanvas::fill(Rect r, u32 color) {
@@ -49,34 +49,35 @@ void UiCanvas::frame(Rect r, u32 color, int t) {
     fill({r.x + r.w - t, r.y + t, t, r.h - 2 * t}, color);
 }
 
-void UiCanvas::disc(double cx, double cy, double radius, u32 color) { ring(cx, cy, radius, radius, color); }
+void UiCanvas::disc(double centre_x, double centre_y, double radius, u32 color) { ring(centre_x, centre_y, radius, radius, color); }
 
-void UiCanvas::ring(double cx, double cy, double radius, double thickness, u32 color) {
+void UiCanvas::ring(double centre_x, double centre_y, double radius, double thickness, u32 color) {
     if (radius <= 0) return;
     const double inner = std::max(0.0, radius - thickness);
-    const int x0 = static_cast<int>(std::floor(cx - radius)), x1 = static_cast<int>(std::ceil(cx + radius));
-    const int y0 = static_cast<int>(std::floor(cy - radius)), y1 = static_cast<int>(std::ceil(cy + radius));
+    const int x0 = static_cast<int>(std::floor(centre_x - radius)), x1 = static_cast<int>(std::ceil(centre_x + radius));
+    const int y0 = static_cast<int>(std::floor(centre_y - radius)), y1 = static_cast<int>(std::ceil(centre_y + radius));
     for (int y = std::max(0, y0); y <= std::min(height_ - 1, y1); ++y)
         for (int x = std::max(0, x0); x <= std::min(width_ - 1, x1); ++x) {
-            const double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-            const double d2 = dx * dx + dy * dy;
+            const double off_x = x + 0.5 - centre_x, off_y = y + 0.5 - centre_y;
+            const double d2 = off_x * off_x + off_y * off_y;
             if (d2 <= radius * radius && d2 >= inner * inner) blend(x, y, color);
         }
 }
 
 int UiCanvas::text(int x, int y, std::string_view s, u32 color, int scale) {
     scale = std::max(1, scale);
-    int cx = x;
-    for (const char ch : s) {
-        auto c = static_cast<unsigned char>(ch);
+    int pen_x = x;
+    for (const char character : s) {
+        auto c = static_cast<unsigned char>(character);
+        // Printable ASCII, and the code page 437 triangles and arrows (10h, 11h, 18h, 19h, 1Eh, 1Fh).
         if (c >= 0x7F || (c < 0x20 && c != 0x10 && c != 0x11 && c != 0x18 && c != 0x19 && c != 0x1E && c != 0x1F)) c = '?';
         const u8* g = kVgaFont8x8[c];
         for (int row = 0; row < 8; ++row)
             for (int col = 0; col < 8; ++col)
-                if (g[row] & (0x80u >> col)) fill({cx + col * scale, y + row * scale, scale, scale}, color);
-        cx += 8 * scale;
+                if (g[row] & (0x80u >> col)) fill({pen_x + col * scale, y + row * scale, scale, scale}, color);
+        pen_x += 8 * scale;
     }
-    return cx - x;
+    return pen_x - x;
 }
 
 }  // namespace pre2::app

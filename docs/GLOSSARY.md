@@ -57,7 +57,16 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | a creature's spawn point, placed in the level | `spawner` (type `assets::Entity` for now) | entity | |
 | a live creature | `creature` (type `ChildSlot` for now) | child, slots 11..22 | monster, `monster_t` |
 | what kind of creature: a behaviour, shared by creatures that look different | `kind` 0..12: dropper, passive, rope bob, rope walker, pendulum, pouncer, wanderer, diver, hopper, patroller, charger, ambusher, roller | kind (enemies.md) | |
-| what a creature looks like: its spawner's sprite (rebased by the level's sprite bank B, 138h on most levels). Seen: spider (13Eh, on a thread or swinging), small spider (16Eh), web (13Dh), bear (139h), bee (14Bh), dragonfly (14Fh), green dinosaur (15Dh, 160h), little green creatures (159h), sabre-tooth cat (18Ch), vulture (17Eh), pterodactyl (192h), bat (1C5h), caveman (163h), squirrel (167h), penguin (1B9h) | named by sprite in comments | | |
+| what a creature looks like: its spawner's sprite, rebased by the level's sprite bank, which is also the key of its animation script. Look and behaviour are independent: | named by sprite in comments | | |
+| . kind 0 dropper: green dinosaur (160h) | | | |
+| . kind 1 passive: spider web (13Dh) | | | |
+| . kinds 2, 3, 4: spider on a thread (13Eh), small spider that grows as it comes down (16Eh..171h), swinging spider (13Eh) | | | |
+| . kinds 5, 6, 7: bee (14Bh); kind 6 also the bat (1C5h, level 8), kind 7 the pterodactyl (192h, level 2) | | | |
+| . kind 8 hopper: frog (159h), green dinosaur (15Dh), sabre-tooth cat (18Ch), and two small hoppers whose species nobody knows (blues names no species, the owner isn't sure): the hopping blob (155h, a brown blob with eyes) and the hopping eye stalk (156h) | | | |
+| . kind 9 patroller: bear (139h), dragonfly (14Fh), caveman (163h), vulture (17Eh), penguin (1B9h, level 6) | | | |
+| . kind 10 charger, rises out of the ground: bear (17Dh, a mound first), snake (172h), shelled dinosaur (182h) | | | |
+| . kind 11 ambusher: flying squirrel (167h) | | | |
+| . kind 12 roller: caveman (163h), penguin sliding on its belly (1B8h, level 6) | | | |
 | creature's hit points | `hit_points` | +0Fh | `energy` |
 | stomps and bounces on a creature | `stomp_count`, `bounce_count` | stomp / pogo count | `hit_jump_counter` |
 | a creature dying | `dying` | dying state FFh | |

@@ -1,4 +1,4 @@
-// parse_level_state: the 13A5h-byte state block of a level file as typed records
+// parse_level_state: the state block of a level file (kStateBlockSize bytes) as typed records
 // (level_records.hpp; level-format.md section 5, docs/STATE_MAP.md "Record offsets").
 //
 // Every field is read with explicit little-endian loads at its original offset. Bytes no routine
@@ -16,7 +16,7 @@ namespace pre2::assets {
 namespace {
 
 // A read cursor over one section of the block. `base` is the section's offset inside the state
-// block; messages report block offsets (and the DATA address of the original = 7E5Eh + offset).
+// block; messages report block offsets (docs/STATE_MAP.md gives the original's address of each).
 struct Reader {
     std::span<const u8> bytes;   // the whole record or section
     std::size_t base = 0;        // block offset of bytes[0]
@@ -138,7 +138,7 @@ TerrainEntity parse_terrain_entity(const Reader& r) {
     t.y = r.i16_at(2);
     t.sprite = r.u16_at(4);
     t.flags = r.u8_at(6);
-    if ((t.flags & 0x0F) == 8) {
+    if (t.falling()) {
         t.motion = parse_terrain_falling(r);
     } else {
         t.motion = parse_terrain_directional(r);

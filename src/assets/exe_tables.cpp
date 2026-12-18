@@ -4,8 +4,8 @@
 
 namespace pre2::assets::exe {
 
-// FrameWidths/FrameHeights ds:7190h (width, height pairs) and FrameHotX/FrameHotY ds:752Ah (raw, before the
-// load-time rewrite of hot Y).
+// FrameWidths/FrameHeights (width, height pairs) and FrameHotX/FrameHotY (raw, before the load-time
+// rewrite of hot Y). The tables' addresses are in docs/TABLE_MAP.md.
 const unsigned char kFrameSize[920] = {
     40, 36, 32, 35, 24, 36, 32, 34, 32, 37, 32, 37, 32, 36, 32, 35,
     32, 35, 32, 35, 24, 35, 32, 38, 40, 31, 48, 31, 32, 31, 32, 36,
@@ -127,7 +127,7 @@ const unsigned char kFrameHot[920] = {
     24, 38, 20, 34, 16, 26, 23, 23,
 };
 
-// Level palettes: LevelPaletteTable ds:2D00h -> 16 x (R,G,B) 6-bit, one block of 48 bytes per level id.
+// Level palettes: LevelPaletteTable -> 16 x (R,G,B) 6-bit, one block of 48 bytes per level id.
 const unsigned char kLevelPalettes[768] = {
     0, 0, 0, 56, 40, 32, 40, 24, 16, 32, 16, 8, 36, 40, 60, 40,
     0, 8, 4, 4, 4, 56, 48, 8, 0, 24, 16, 8, 32, 12, 8, 48,
@@ -179,42 +179,42 @@ const unsigned char kLevelPalettes[768] = {
     56, 52, 32, 20, 0, 24, 20, 0, 36, 28, 20, 52, 44, 60, 60, 56,
 };
 
-// startup DAC table ds:287Eh
+// startup DAC table (StartupDacTable)
 const unsigned char kStartupPalette[48] = {
     0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 60, 0, 0, 60, 0, 60,
     60, 28, 60, 60, 12, 60, 56, 0, 56, 48, 0, 52, 44, 0, 52, 36,
     0, 44, 36, 0, 36, 28, 0, 32, 24, 0, 24, 20, 0, 20, 16, 0,
 };
 
-// GAMEOVER picture palette ds:AFE8h
+// GAMEOVER picture palette (GameOverPalette)
 const unsigned char kGameOverPalette[48] = {
     0, 0, 0, 56, 40, 32, 40, 24, 16, 32, 16, 8, 4, 0, 28, 40,
     0, 8, 0, 4, 16, 56, 48, 8, 0, 20, 0, 0, 32, 0, 8, 48,
     8, 52, 32, 20, 0, 16, 36, 20, 32, 36, 32, 40, 44, 56, 56, 56,
 };
 
-// MAP.SQZ picture palette ds:B0E8h
+// MAP.SQZ picture palette (WorldMapPalette)
 const unsigned char kWorldMapPalette[48] = {
     0, 0, 0, 56, 40, 32, 40, 24, 16, 32, 16, 8, 16, 40, 56, 40,
     0, 8, 0, 0, 0, 56, 48, 8, 0, 20, 0, 0, 32, 0, 8, 48,
     8, 52, 32, 20, 20, 24, 28, 28, 32, 36, 40, 40, 44, 56, 56, 56,
 };
 
-// RunCallbackMapScreen palette ds:B118h
+// RunCallbackMapScreen palette (MapScreenPalette)
 const unsigned char kMapScreenPalette[48] = {
     8, 16, 28, 0, 4, 4, 12, 20, 32, 16, 24, 32, 56, 48, 8, 56,
     48, 8, 56, 48, 8, 56, 48, 8, 52, 32, 20, 52, 32, 20, 52, 32,
     20, 52, 32, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-// level fade target ds:ACB7h
+// level fade target (DarkPalette)
 const unsigned char kFadeTargetPalette[48] = {
     0, 0, 0, 15, 18, 24, 12, 15, 21, 9, 12, 18, 0, 15, 18, 12,
     12, 18, 0, 0, 0, 0, 21, 24, 0, 12, 12, 0, 15, 15, 6, 18,
     18, 0, 9, 12, 0, 12, 18, 0, 15, 24, 0, 18, 27, 15, 21, 27,
 };
 
-// PRESENT palette-morph target ds:ACE7h
+// PRESENT palette-morph target (PresentMorphPalette)
 const unsigned char kPresentMorphPalette[768] = {
     0, 0, 0, 56, 63, 46, 54, 58, 36, 53, 53, 27, 48, 42, 20, 43,
     31, 13, 38, 20, 8, 33, 10, 3, 28, 0, 0, 6, 0, 0, 40, 28,
@@ -266,28 +266,28 @@ const unsigned char kPresentMorphPalette[768] = {
     34, 58, 18, 34, 58, 18, 34, 58, 18, 34, 58, 18, 34, 63, 63, 63,
 };
 
-// LevelMusicSlot ds:2D20h
+// LevelMusicSlot
 const unsigned char kLevelMusicSlot[16] = {
     9, 9, 0, 0, 0, 13, 4, 4, 10, 13, 16, 16, 16, 9, 14, 4,
 };
-// LevelMapRowsTable ds:2D30h
+// LevelMapRowsTable
 const unsigned char kLevelMapRows[16] = {
     49, 104, 49, 45, 128, 128, 128, 86, 110, 12, 24, 51, 51, 38, 173, 84,
 };
-// BackFileCharTable ds:2D96h (ASCII digits)
+// BackFileCharTable (ASCII digits)
 const unsigned char kBackFileChar[16] = {
     48, 48, 48, 49, 49, 49, 50, 51, 51, 48, 52, 52, 52, 53, 48, 50,
 };
-// WarpLevelTable ds:2CF6h (levels 0..9; FFh = none)
+// WarpLevelTable (levels 0..9; FFh = none)
 const unsigned char kWarpLevel[10] = {
     255, 12, 11, 10, 255, 255, 0, 255, 255, 14,
 };
-// MapNodeTable ds:B148h: (x, y) word pairs, levels 0..9
+// MapNodeTable: (x, y) word pairs, levels 0..9
 const unsigned short kMapNode[20] = {
     5, 85, 81, 95, 120, 127, 152, 147, 233, 138,
     329, 113, 425, 106, 532, 178, 606, 108, 606, 80,
 };
-// LevelScriptTable ds:2D40h, flattened: (time, increment, limit) records; kScriptFirst[level] .. [level+1]
+// LevelScriptTable, flattened: (time, increment, limit) records; kScriptFirst[level] .. [level+1]
 const unsigned short kScript[9] = {
     440, 1, 40, 880, 6, 100, 1320, 1, 255,
 };

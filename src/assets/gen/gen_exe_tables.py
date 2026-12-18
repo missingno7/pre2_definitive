@@ -74,36 +74,36 @@ def main():
     L.append('')
     L.append('namespace pre2::assets::exe {')
     L.append('')
-    L.append('// FrameWidths/FrameHeights ds:7190h (width, height pairs) and FrameHotX/FrameHotY ds:752Ah (raw, before the')
-    L.append('// load-time rewrite of hot Y).')
+    L.append('// FrameWidths/FrameHeights (width, height pairs) and FrameHotX/FrameHotY (raw, before the load-time')
+    L.append('// rewrite of hot Y). The tables\' addresses are in docs/TABLE_MAP.md.')
     L.append(rows('kFrameSize', 'unsigned char', wh[:2 * count], 16))
     L.append(rows('kFrameHot', 'unsigned char', hot, 16))
     L.append('')
-    L.append('// Level palettes: LevelPaletteTable ds:2D00h -> 16 x (R,G,B) 6-bit, one block of 48 bytes per level id.')
+    L.append('// Level palettes: LevelPaletteTable -> 16 x (R,G,B) 6-bit, one block of 48 bytes per level id.')
     L.append(rows('kLevelPalettes', 'unsigned char', level_pal, 16))
     L.append('')
     for name, ds, n, doc in (
-        ('kStartupPalette', 0x287E, 48, 'startup DAC table ds:287Eh'),
-        ('kGameOverPalette', 0xAFE8, 48, 'GAMEOVER picture palette ds:AFE8h'),
-        ('kWorldMapPalette', 0xB0E8, 48, 'MAP.SQZ picture palette ds:B0E8h'),
-        ('kMapScreenPalette', 0xB118, 48, 'RunCallbackMapScreen palette ds:B118h'),
-        ('kFadeTargetPalette', 0xACB7, 48, 'level fade target ds:ACB7h'),
-        ('kPresentMorphPalette', 0xACE7, 768, 'PRESENT palette-morph target ds:ACE7h'),
+        ('kStartupPalette', 0x287E, 48, 'startup DAC table (StartupDacTable)'),
+        ('kGameOverPalette', 0xAFE8, 48, 'GAMEOVER picture palette (GameOverPalette)'),
+        ('kWorldMapPalette', 0xB0E8, 48, 'MAP.SQZ picture palette (WorldMapPalette)'),
+        ('kMapScreenPalette', 0xB118, 48, 'RunCallbackMapScreen palette (MapScreenPalette)'),
+        ('kFadeTargetPalette', 0xACB7, 48, 'level fade target (DarkPalette)'),
+        ('kPresentMorphPalette', 0xACE7, 768, 'PRESENT palette-morph target (PresentMorphPalette)'),
     ):
         L.append('// ' + doc)
         L.append(rows(name, 'unsigned char', b(ds, n), 16))
         L.append('')
-    L.append('// LevelMusicSlot ds:2D20h')
+    L.append('// LevelMusicSlot')
     L.append(rows('kLevelMusicSlot', 'unsigned char', b(0x2D20, 16), 16))
-    L.append('// LevelMapRowsTable ds:2D30h')
+    L.append('// LevelMapRowsTable')
     L.append(rows('kLevelMapRows', 'unsigned char', b(0x2D30, 16), 16))
-    L.append('// BackFileCharTable ds:2D96h (ASCII digits)')
+    L.append('// BackFileCharTable (ASCII digits)')
     L.append(rows('kBackFileChar', 'unsigned char', b(0x2D96, 16), 16))
-    L.append('// WarpLevelTable ds:2CF6h (levels 0..9; FFh = none)')
+    L.append('// WarpLevelTable (levels 0..9; FFh = none)')
     L.append(rows('kWarpLevel', 'unsigned char', b(0x2CF6, 10), 16))
-    L.append('// MapNodeTable ds:B148h: (x, y) word pairs, levels 0..9')
+    L.append('// MapNodeTable: (x, y) word pairs, levels 0..9')
     L.append(rows('kMapNode', 'unsigned short', w(0xB148, 20), 10))
-    L.append('// LevelScriptTable ds:2D40h, flattened: (time, increment, limit) records; kScriptFirst[level] .. [level+1]')
+    L.append('// LevelScriptTable, flattened: (time, increment, limit) records; kScriptFirst[level] .. [level+1]')
     L.append(rows('kScript', 'unsigned short', script_flat or [0], 9))
     L.append(rows('kScriptFirst', 'unsigned short', script_first, 17))
     L.append('')
