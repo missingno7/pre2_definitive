@@ -17,7 +17,7 @@ using namespace present_detail;
 
 namespace {
 
-constexpr i16 kIrisStartRadius = 230;   // RunIrisClose closes from 230 to 0 pixels
+constexpr i16 kIrisStartRadius = 230;   // RunIrisClose's first radius (IrisRadius)
 
 assets::Rgb6 to_dac(const tables::Rgb6& c) { return assets::Rgb6{c.r, c.g, c.b}; }
 

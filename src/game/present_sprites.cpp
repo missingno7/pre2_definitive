@@ -1,10 +1,12 @@
 // Present: the sprite pass (recon c/sprites.c DrawSpriteObjects / draw_object, StepRandomSeed) and
 // the render-slot generations of the Scene identity rules (game/scene.hpp).
 //
-// The pass keeps every state effect of the original: the drawn bit 2000h (cleared, then set for a
-// slot that reaches the blitter), the flash request 4000h consumed at the same point, the blink
-// countdown and SpritePassCounter. The pixel work (clipping, mirrored/straight blits, plane passes)
-// is the renderer's: a slot that reaches loc_28B6 is recorded as a SceneSprite.
+// The pass keeps every state effect of the original: the drawn bit (cleared, then set for a slot
+// that passes the window tests), the flash request consumed at the same point, the blink
+// countdown and SpritePassCounter. The pixel work (clipping, mirrored or straight blits) is the
+// renderer's: a slot that passes the window tests is recorded as a SceneSprite.
+#include <bit>
+
 #include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
@@ -16,10 +18,13 @@ using namespace present_detail;
 
 namespace {
 
-constexpr u16 kFrameGauge = 309;          // FRAME_309_BX / 2: the boss gauge, screen space
+constexpr u16 kFrameGauge = 309;          // the boss gauge: placed in screen space
 constexpr u16 kFrameNoPlayerAnim = 0x1651;
-constexpr u16 kFramePoseRowFF = 0x0D2D;   // 2D2Dh with the drawn bit cleared
+constexpr u16 kFramePoseRowFF = 0x0D2D;   // frame word 0x2D2D with the drawn bit cleared
 constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
+// The pass looks the metrics up by the frame number with the drawn bit (bit 13): a frame word
+// that still carries the drawn bit lies past the tables. (draw_object clears the bit first.)
+constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
 
 struct Metrics {
     u8 width = 0;
@@ -29,22 +34,22 @@ struct Metrics {
     bool size_known = true;   // false: only hot_x is known (see kFramePoseRowFF)
 };
 
-// The four metric bytes at FrameWidths/FrameHeights (7190h + 2f) and FrameHotX/FrameHotY
-// (752Ah + 2f). Frames past the tables read whatever DATA holds there; the two frame numbers the
-// game can produce are resolved to the fields at those addresses:
-//   1651h (PlayerAnimPtr 0000h, STATE_MAP open question 1): 9E32h..9E33h and A1CCh..A1CDh lie in
-//     the level template (9203h): cell_changes[51] +1/+2 and terrain_entities[2].y (raw hot_y,
-//     LoadSpriteSheet's transform covers only the 460 table frames).
-//   0D2Dh (level 5, PartAPose FFh -> frame 2D2Dh, bosses.md 3.3; the pass clears its 2000h bit
-//     first): FrameHotX at 8F84h = high byte of live effect_sources[14].frame. Its width and
-//     height (8BEAh, inside the entity list) only matter for a slot that is not culled by the
-//     X test; the pose row places the slot at X 2D2Dh or 452Dh, always culled, so a draw that
-//     would need them traps instead of guessing.
-//   1938h (level 5, PartAPose FEh -> frame 3938h at X 3534h): FrameHotX at A79Ah, a constant of
-//     BossJointTable; culled by the X test like 0D2Dh.
-//   1FFFh (level 5: a hit while the target's second part is hidden flips bit 4000h of its free
-//     frame word FFFFh for one pass, UpdateLevel5Sequence loc_7001): width and height at B18Eh
-//     (the " EXPERT " text), hot_x and hot_y at B528h, bytes 368h/369h of the decoded font file.
+// A frame's size and hot spot (FrameWidths, FrameHeights, FrameHotX, FrameHotY). A frame number
+// past the 460 table frames reads whatever data follows the tables in the original; the four
+// such frame numbers the game can produce resolve to:
+//   0x1651 (the player with no animation, PlayerAnimPtr 0, STATE_MAP open question 1): the level
+//     template's cell_changes[51] bytes 1 and 2 (width, height) and terrain_entities[2].y (hot x,
+//     hot y; raw: LoadSpriteSheet's transform covers only the table frames).
+//   0x0D2D (the level 5 tree's pose row 0xFF: frame word 0x2D2D, bosses.md 3.3, its drawn bit
+//     cleared by the pass): hot x = the high byte of live effect_sources[14].frame. Its width and
+//     height (inside the spawner list) only matter for a slot that passes the X test; the pose
+//     row places the slot at X 0x2D2D or 0x452D, always culled, so a draw that would need them
+//     traps instead of guessing.
+//   0x1938 (the tree's pose row 0xFE: frame word 0x3938 at X 0x3534): hot x is a constant of
+//     BossJointTable; culled by the X test like 0x0D2D.
+//   0x1FFF (level 5: a hit while the target's second part is hidden flips the flash bit of its
+//     free frame word 0xFFFF for one pass, UpdateLevel5Sequence): width and height from the
+//     " EXPERT " text, hot x and hot y = bytes 0x368 and 0x369 of the decoded font file.
 Metrics frame_metrics(const Sim& g, u16 f) {
     const GameState& s = g.st;
     Metrics m;
@@ -87,8 +92,8 @@ Metrics frame_metrics(const Sim& g, u16 f) {
     unreachable_quirk("DrawSpriteObjects: frame number past the sprite tables");
 }
 
-// The authored record a render slot shows (SceneSprite::object): a child's owner entity, a draw
-// list record's effect source, a terrain slot's terrain entity (the widescreen simulation's
+// The authored record a render slot shows (SceneSprite::object): a creature's spawner, a draw
+// list record's pickup (effect source), a terrain slot's platform (terrain entity) (the widescreen simulation's
 // extension records of those roles included).
 u32 slot_object(const GameState& s, unsigned slot) {
     const ChildSlot* child = nullptr;
@@ -106,77 +111,73 @@ u32 slot_object(const GameState& s, unsigned slot) {
     return 0;
 }
 
-// draw_object (sprites.c): one slot of SpriteObjectLoop.
+// draw_object (sprites.c): one render slot of the pass. Clears the drawn bit and ticks the blink
+// countdown; a sprite that lies in the window (the simulation's width x height) is marked drawn,
+// its flash request is consumed, and it is recorded.
 void draw_object(Sim& g, unsigned slot) {
     GameState& s = g.st;
     SlotHeader& h = s.slots.header(slot);
-    h.set_flags(static_cast<u8>(h.flags() & 0xDF));     // clear the drawn flag
-    const u16 fw = h.frame;
-    const bool mirror = (fw & kFrameMirror) != 0;       // MirrorBits bit 0 (the older bits are never read)
+    h.frame = static_cast<u16>(h.frame & ~kFrameDrawn);
+    const u16 frame_word = h.frame;
+    const bool mirror = (frame_word & kFrameMirror) != 0;   // the older mirror bits are never read
 
-    const u8 cnt = sat_dec8(h.blink);
-    h.blink = cnt;
+    // A blinking sprite is drawn black except on every 4th pass.
+    h.blink = sat_dec8(h.blink);
     SpritePass pass;
-    if (cnt == 0 || (lo8(s.per_life.sprite_pass_counter) & 3) == 0) {
-        pass = (fw & kFrameFlash) ? SpritePass::Flash : SpritePass::Normal;
+    if (h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0) {
+        pass = (frame_word & kFrameFlash) ? SpritePass::Flash : SpritePass::Normal;
     } else {
         pass = SpritePass::Black;
     }
-    // bx = (fw << 1) & 7FFFh: the frame number with bit 13 (just cleared) included.
-    const u16 f = static_cast<u16>(fw & 0x3FFF);
+    const u16 frame = static_cast<u16>(frame_word & kFrameMetricsIndexMask);
 
-    const Metrics m = frame_metrics(g, f);
-    u8 hx = m.hot_x;
+    // The hot spot is a signed byte: X from the left edge (from the right one when mirrored), Y
+    // from the bottom anchor.
+    const Metrics m = frame_metrics(g, frame);
+    u8 hot_x = m.hot_x;
     if (mirror) {
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: mirrored frame with unknown width");
-        hx = b8(m.width - hx);
+        hot_x = static_cast<u8>(m.width - hot_x);
     }
-    u16 ax = w16(s.slots.header(slot).x - sx8(hx));
-
-    u16 rel;
-    u16 screen_x;
-    if (f == kFrameGauge) {
-        // quirk: frame 309 is placed without the camera, without the left test and without the
-        // rel > 0 test (sprites.c draw_object).
-        screen_x = ax;
-        rel = w16(sx8(m.hot_y) + h.y);
+    const int hot_y = static_cast<i8>(m.hot_y);
+    // The placement is 16-bit screen arithmetic: positions wrap and are compared signed.
+    i16 left = static_cast<i16>(h.x - static_cast<i8>(hot_x));
+    i16 bottom;
+    if (frame == kFrameGauge) {
+        // quirk: the gauge is placed without the camera, without the left and right tests and
+        // without the bottom > 0 test (sprites.c draw_object).
+        bottom = static_cast<i16>(h.y + hot_y);
     } else {
         // The camera's pixel X (CameraCol * 16; plus the modern camera's fine X).
-        ax = w16(ax - camera_px_x(s));
-        screen_x = ax;
-        // c/sprites.c draw_object (variant): the view's width (140h classic) and, below, its
-        // height (B0h) bound the visibility test.
-        if (s16(ax) >= s16(s.view.geo.width_px)) return;
+        left = static_cast<i16>(left - camera_px_x(s));
+        // c/sprites.c draw_object (variant): the view's width (320 classic) and, below, its
+        // height (176) bound the window tests.
+        if (left >= s.view.geo.width_px) return;
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
-        const u16 cx = w16(ax + m.width);
-        if (cx & 0x8000) return;
-        ax = w16(sx8(m.hot_y) + h.y + s.per_life.shake_rows);
-        const u16 cam = w16(w16(s.camera.camera_row << 4) + s.per_life.fine_scroll);
-        ax = w16(ax - cam);
-        if (s16(ax) <= 0) return;
-        rel = ax;
+        if (static_cast<i16>(left + m.width) < 0) return;
+        bottom = static_cast<i16>(h.y + hot_y + s.per_life.shake_rows - camera_px_y(s));
+        if (bottom <= 0) return;
     }
-    const u16 top = w16(rel - m.height);
-    if (s16(top) >= s16(s.view.geo.height_px)) return;
+    const i16 top = static_cast<i16>(bottom - m.height);
+    if (top >= s.view.geo.height_px) return;
 
-    // loc_28B6: marked drawn, the flash request consumed.
-    h.set_flags(static_cast<u8>((h.flags() | kFlagsDrawn) & 0xBF));
+    h.frame = static_cast<u16>((h.frame | kFrameDrawn) & ~kFrameFlash);
 
     PresentImage& img = composing(g);
     SceneSprite sp;
     sp.slot = static_cast<u16>(slot);
     sp.gen = s.present.slot_generation[slot];
     sp.id = sprite_id(sp.gen, slot);
-    sp.frame = static_cast<u16>(fw & kFrameNumberMask);
+    sp.frame = static_cast<u16>(frame_word & kFrameNumberMask);
     sp.mirror = mirror;
     sp.pass = pass;
-    sp.screen_space = f == kFrameGauge;
+    sp.screen_space = frame == kFrameGauge;
     sp.attached = slot == kSlotAttack;
     if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
-    sp.world_x = s16(h.x);
-    sp.world_y = s16(h.y);
-    sp.screen_x = s16(screen_x);
-    sp.screen_y = s16(top);
+    sp.world_x = static_cast<i16>(h.x);
+    sp.world_y = static_cast<i16>(h.y);
+    sp.screen_x = left;
+    sp.screen_y = top;
     if (img.transition.kind == TransitionKind::Iris) {
         push_or_trap(img.transition.iris_sprites, sp, "DrawSpriteObjects: more iris sprites than Scene capacity");
     } else {
@@ -196,7 +197,7 @@ void draw_object(Sim& g, unsigned slot) {
 // ShakeRows) touches the window grown by kMarginReach to the left and right and kMarginReachY
 // above and below (the coverage note in scene.hpp). The placement is computed in 32 bits from
 // the signed world coordinates: inside the grown window it equals the pass's 16-bit arithmetic,
-// and no far record can wrap into it (|world - camera| stays below 8000h + 1100h).
+// and no far record can wrap into it (|world - camera| stays below 0x8000 + 0x1100).
 //
 // Classes, in the original's layering (slot 115 drawn first, slot 0 last; in the widescreen
 // simulation the descending role order of render_slot, each role's extension records next to it):
@@ -204,25 +205,25 @@ void draw_object(Sim& g, unsigned slot) {
 //           its own state, position, frame, mirror and blink, under its own sprite id (the
 //           presenter's interpolation and the handoff to the regular sprite are the slot's own
 //           motion). Such a sprite lies wholly outside the window (the pass's culls). A pending
-//           flash (4000h) is shown as a normal draw: the original consumes it at the first draw
+//           flash request is shown as a normal draw: the original consumes it at the first draw
 //           inside the window and flashes there.
-//   source  an effect source (DATA 8F1Dh) BuildEffectDrawList did not take into a draw-list
+//   source  a pickup (an effect source) BuildEffectDrawList did not take into a draw-list
 //           record: frozen there (Y and sway are not stepped while a source is out of the list),
 //           shown at its frame word and its current X/Y, which is exactly where the draw list
 //           resumes it.
-//   terrain a terrain entity UpdateTerrainEntities did not project into a terrain slot: it moves
+//   terrain a platform (terrain entity) UpdateTerrainEntities did not project into a terrain slot: it moves
 //           every tick regardless of the camera; shown at its current X and Y - 2 (the unridden
 //           projection) with its frame.
-//   entity  an entity record of kind 1..9 (EntityHandlerTable SpawnChildWhenVisible family) that
-//           has no child (not busy), is not retired (sprite FFFFh) and is enabled in this
+//   entity  a creature spawner (entity record) of kind 1..9 (EntityHandlerTable
+//           SpawnChildWhenVisible family) that has no live creature (not busy), is not retired (sprite 0xFFFF) and is enabled in this
 //           difficulty (kind bit 7 only with ExpertMode 1): shown at its point with frame =
-//           its sprite word, the pose and place the spawn gives the child on its first frame.
+//           its sprite word, the pose and place the spawn gives the creature on its first frame.
 // A record of the last three classes is published only when some of it lies outside the window
 // (the pass would not have drawn it inside either). The simulation's picture never shows any of
 // them; SleepingTerrain is the reconstruction's allowlist (native/enh_margin.c): the terrain class
 // restricted to directional records at rest, a partial capture (reach 0, 0).
 //
-// Not represented: entity kinds 0 and 10 (spawn relative to the player), 11 (random spawn Y from
+// Not represented: spawner kinds 0 and 10 (spawn relative to the player), 11 (random spawn Y from
 // NextWindRandom, hidden first state), 12 (spawned by the player's distance, not by the camera:
 // the original shows nothing before the spawn, inside its window too).
 constexpr u32 kMarginSourceOrdinal = 0;      // effect sources: ordinals 0..69
@@ -246,20 +247,21 @@ struct MarginCapture {
     // the tables, ShakeRows included), without its culls. False for frames outside the tables,
     // the gauge, and a rectangle that does not touch the window grown by the reaches.
     bool place(u16 fw, u16 x, u16 y, SceneSprite& sp, const tables::FrameMetrics*& fm) const {
-        const u16 f = static_cast<u16>(fw & 0x3FFF);
+        const u16 f = static_cast<u16>(fw & kFrameMetricsIndexMask);
         if (f >= kFrameTableSize || f == kFrameGauge) return false;
         fm = &tables::kFrameMetrics[f];
         sp.frame = static_cast<u16>(fw & kFrameNumberMask);
         sp.mirror = (fw & kFrameMirror) != 0;
-        const u8 hx = sp.mirror ? b8(fm->width - fm->hot_x) : fm->hot_x;
+        const u8 hot_x = sp.mirror ? static_cast<u8>(fm->width - fm->hot_x) : fm->hot_x;
         // 32-bit placement from the signed world words (see the coverage note above).
-        const i32 left = i32{s16(x)} - i32{static_cast<i8>(hx)} - camera_x;
-        const i32 bottom = i32{s16(y)} + i32{static_cast<i8>(fm->hot_y)} + i32{s16(s.per_life.shake_rows)} - camera_y;
+        const i32 left = i32{static_cast<i16>(x)} - i32{static_cast<i8>(hot_x)} - camera_x;
+        const i32 bottom = i32{static_cast<i16>(y)} + i32{static_cast<i8>(fm->hot_y)} +
+                           i32{static_cast<i16>(s.per_life.shake_rows)} - camera_y;
         const i32 top = bottom - fm->height;
         if (left >= view_w + kMarginReach || left + fm->width <= -kMarginReach) return false;
         if (rows_only ? (bottom <= 0 || top >= view_h) : (top >= view_h + kMarginReachY || bottom <= -kMarginReachY)) return false;
-        sp.world_x = s16(x);
-        sp.world_y = s16(y);
+        sp.world_x = static_cast<i16>(x);
+        sp.world_y = static_cast<i16>(y);
         sp.screen_x = static_cast<i16>(left);
         sp.screen_y = static_cast<i16>(top);
         return true;
@@ -298,7 +300,7 @@ struct MarginCapture {
         sp.slot = static_cast<u16>(slot);
         sp.gen = s.present.slot_generation[slot];
         sp.id = sprite_id(sp.gen, slot);
-        sp.pass = h.blink == 0 || (lo8(s.per_life.sprite_pass_counter) & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
+        sp.pass = h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
         sp.object = slot_object(s, slot);
         push(sp, slot);
     }
@@ -339,7 +341,7 @@ struct MarginCapture {
                 const assets::TerrainDirectional& m = std::get<assets::TerrainDirectional>(t.motion);
                 if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & 0xC0) != 0) continue;
             }
-            push_record(t.sprite, t.x, w16(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
+            push_record(t.sprite, t.x, static_cast<u16>(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
         }
     }
 
@@ -390,22 +392,20 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
 
 }  // namespace
 
-// StepRandomSeed (cs:26CF).
+// StepRandomSeed: the game's main random generator.
 u16 step_random_seed(Sim& g) {
-    u16 ax = w16(g.st.rng.random_seed + 0x9248);
-    ax = static_cast<u16>((ax >> 3) | (ax << 13));
-    g.st.rng.random_seed = ax;
-    return ax;
+    g.st.rng.random_seed = std::rotr(static_cast<u16>(g.st.rng.random_seed + 0x9248), 3);
+    return g.st.rng.random_seed;
 }
 
-// DrawSpriteObjects (cs:26FA).
+// DrawSpriteObjects: the sprite pass, render slot 115 (drawn first, at the back) down to 0.
 void draw_sprite_objects(Sim& g) {
     GameState& s = g.st;
     ++s.present.sim_step;
     PresentImage& img = composing(g);
     if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
     else img.game.sprites.clear();
-    s.per_life.sprite_pass_counter = w16(s.per_life.sprite_pass_counter + 1);
+    s.per_life.sprite_pass_counter = static_cast<u16>(s.per_life.sprite_pass_counter + 1);
     // Identity of the player's overlay (scene.hpp rule (e)).
     const bool overlay = s.slots.attack.frame != kSlotFree;
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];

@@ -128,8 +128,9 @@ void clear_draw_page(Sim& g);
 // records; publish the shown record (game/scene.hpp). PresentFrame's flip.
 void flip_display_page(Sim& g);
 
-// SetDacBlock0To15IfFlag (cs:0BDC, in system.c): DAC 0..15 = `block` when OptionVByte is 5 (a
-// VGA, always so in the reference configuration). SetStartupPalette passes kStartupDacTable.
+// SetDacBlock0To15IfFlag (system.c): colours 0..15 = `block`. The original sets them only on a
+// VGA, which the reference configuration always has. (Unused: the credits screens call the
+// runtime's own set_dac_block_0_15 with kStartupDacTable.)
 void set_dac_block_0_to_15_if_flag(Sim& g, const std::array<tables::Rgb6, 16>& block);
 
 // SetLevelVideoMode (cs:447D, render.c; its state effects): mode 0Dh (the BIOS default DAC: entries
