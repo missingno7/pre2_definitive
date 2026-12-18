@@ -185,7 +185,7 @@ data; they are not proofs.
 UpdateVerticalCamera's step index (unresolved.md R7) is modelled in both directions. A negative
 distance, which the level 8 boss fight produces in expert mode, wraps the 16-bit offset to the
 bytes before VScrollStepTable: VScrollDirtyStepPtr, a zero word and the sprite hot-spot table.
-These are reproduced (`vscroll_step`, `game/camera.cpp`). A forward index past the constant
+These are reproduced (`vertical_scroll_step`, `game/camera.cpp`). A forward index past the constant
 bytes after the table would read game state. That case still stops the program. It is known to
 be reachable only by an edit of the state (moving the player a long way in one step).
 

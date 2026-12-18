@@ -68,23 +68,24 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | hidden passage entered by crouching | `cave` | cave trigger | |
 | checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
 | exit, warp to another level | `exit`, `warp` | level end mode | |
-| key that opens an exit | `key` | key | |
+| lighter: the item that opens the level exit (frame 63h; the player needs it to leave a level) | `lighter` | key | lighter |
 | rope dots | `rope_dots` | chain dot, DebrisRecord | |
 | flies around the hero | `fireflies` | fireflies | flies, `fly_t` |
-| spider webs (blues only; not yet matched to a mechanism here) | `webs` | | orbs, `orb_t` |
+| spider webs (frame 13Dh, seen in the attract scene) | `webs` | | orbs, `orb_t` |
 | snow, wind | `snow`, `wind` | flakes, wind | |
 | lights off, dark zones | `lights_off`, `dark_fade` | lights off, dark-zone fade | |
-| the end-of-level count of items | `tally` | tally flight | |
+| the end-of-level count of items: they fall into a cooking pot (62h) on a gas stove (64h) with its flame (68h..6Dh) | `tally`, `pot`, `stove`, `flame` | tally flight, tally props | |
 
 ## Bosses
 
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
-| its parts | `anchor`, `weak_part` (the only one that can be hit), `guard_part`, `strike_part` | P0, P2, P3, P4 | `parts[5]` |
+| its parts | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
 | the tree (level 5) | `tree` | level 5 tree, Level5Phase | `boss_level5` |
 | falling leaves | `leaves` | leaf, L5Projectile | `leaf_tbl` |
 | the minotaur (level 9, the last opponent) | `minotaur` | level 9 boss | `boss_level9` |
+| its hazards: a drifting rock (1CAh) and a falling chandelier (1CBh) | `rock`, `chandelier` | | rock, chandelier |
 | the boss's energy bar | `gauge` | gauge, slots 108..115 | boss energy bars |
 
 ## Screens and flow
@@ -95,6 +96,14 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | world map between levels | `world_map` | map screen, map node |
 | level code (password) | `level_code` | level code |
 | demo | `demo` | demo playback, input log |
+| attract scene: the hero chased by a bear (138h..13Ch) and spiders (13Eh, 13Fh) | `attract_scene`, `chasers` | attract, chaser |
 | end of level: iris, walk, tally | `exit_sequence` | exit sequence |
 | game over | `game_over` | game over |
 | "my game is still working in <year>" page | `late_year_page` | late-year credits |
+
+## Settled by looking at the sprites
+
+The names above marked with frame numbers were checked against the sprite sheet of the GOG files
+(December 2026). The ones still open are asked of the project owner with pictures and recorded
+here when answered.
+
