@@ -54,9 +54,9 @@ or a callee waits for a frame, a key or a timer.
 | ProcessPlayerContacts | effects.c | effects.hpp: process_player_contacts | no |
 | RandomDebrisFrame | effects.c | private to effects.hpp | no |
 | SetEffectOriginFromRecord | effects.c | private to effects.hpp | no |
-| SpawnDebrisElement | effects.c | effects.hpp: spawn_debris_element | no |
+| SpawnDebrisElement | effects.c | effects.hpp: spawn_score_popup | no |
 | SpawnEffectBurst | effects.c | effects.hpp: spawn_effect_burst | no |
-| SpawnFourDebrisParticles | effects.c | effects.hpp: spawn_four_debris_particles | no |
+| SpawnFourDebrisParticles | effects.c | effects.hpp: spawn_four_pickups | no |
 | SpawnPlayerBurst | effects.c | private to effects.hpp | no |
 | TestHitboxOverlap | effects.c | effects.hpp: test_hitbox_overlap | no |
 | TickCellChangeTimer | effects.c | private to effects.hpp | no |
@@ -123,8 +123,8 @@ or a callee waits for a frame, a key or a timer.
 | hud_dirty_inc | level.c | private to present.hpp | no |
 | level_finish | level.c | runtime play flow | no |
 | map_mask | level.c | private to present.hpp | no |
-| terrain_directional | level.c | private to level.hpp | no |
-| terrain_falling | level.c | private to level.hpp | no |
+| terrain_directional | level.c | private to level.hpp (update_moving_platform) | no |
+| terrain_falling | level.c | private to level.hpp (update_falling_platform) | no |
 | AllocChildRecord | objects.c | private to objects.hpp | no |
 | AllocDebrisRecord | objects.c | private to objects.hpp | no |
 | ApplyBossPartContact | objects.c | private to boss.hpp | no |
@@ -163,9 +163,9 @@ or a callee waits for a frame, a key or a timer.
 | SpawnChildWhenVisible | objects.c | private to objects.hpp | no |
 | SpawnChildWithFlags | objects.c | private to objects.hpp | no |
 | SpawnDebrisLine | objects.c | private to objects.hpp | no |
-| SpawnDriftParticle | objects.c | objects.hpp: spawn_drift_particle | no |
+| SpawnDriftParticle | objects.c | objects.hpp: spawn_drifting_rock | no |
 | SpawnDropOverPlayer | objects.c | private to objects.hpp | no |
-| SpawnFallingParticle | objects.c | objects.hpp: spawn_falling_particle | no |
+| SpawnFallingParticle | objects.c | objects.hpp: spawn_falling_chandelier | no |
 | SpawnFixedChild | objects.c | private to objects.hpp | no |
 | TickEntityTimer | objects.c | private to objects.hpp | no |
 | UpdateBobChild | objects.c | private to objects.hpp | no |
@@ -237,7 +237,7 @@ or a callee waits for a frame, a key or a timer.
 | SpawnFireflyAtPlayer | player.c | private to player.hpp | no |
 | StepPaletteFade | player.c | present.hpp: step_palette_fade | no |
 | TestHitboxOverlapInset | player.c | private to player.hpp | no |
-| TickDebrisSlots | player.c | effects.hpp: tick_debris_slots | no |
+| TickDebrisSlots | player.c | effects.hpp: tick_score_popups | no |
 | TriggerPlayerRespawn | player.c | private to player.hpp | no |
 | TriggerPlayerRespawnCore | player.c | player.hpp: trigger_player_respawn_core | no |
 | UpdateBurstParticles | player.c | effects.hpp: update_burst_particles | no |

@@ -58,7 +58,7 @@ read them.
 ### Sprite frames past the sprite sheet
 
 Frame numbers past the 460 frames of the sheet have no picture here: 1651h above, and three that
-the level 5 fight can produce (0D2Dh and 1938h of part A pose rows FFh and FEh, which stand far
+the level 5 fight can produce (0D2Dh and 1938h of branch A pose rows FFh and FEh, which stand far
 off the map, and 1FFFh, a free frame word with one bit flipped by a hit). The original draws
 whatever bytes the out-of-range table entry points at. Their position, size and the drawn flag
 are computed as in the original; only the pixels are missing.

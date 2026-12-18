@@ -157,6 +157,8 @@ OVERRIDE = {
     'PlaceBossParts': 'private to boss.hpp',
     # level.c
     'UpdatePlayerRenderSlot': 'private to player.hpp',
+    'terrain_falling': 'private to level.hpp (update_falling_platform)',
+    'terrain_directional': 'private to level.hpp (update_moving_platform)',
     'map_mask': 'private to present.hpp', 'hud_dirty_inc': 'private to present.hpp',
     'ClearBonusLetterRow': 'private to present.hpp', 'BlitHudGlyph': 'private to present.hpp',
     'BlitHudDigit': 'private to present.hpp', 'BlitHudSpriteGlyph': 'private to present.hpp',

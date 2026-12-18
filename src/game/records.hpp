@@ -105,9 +105,6 @@ struct PlayerSlot : SlotHeader {
     PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // +0Ch PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
     i16 vel_y = 0;              // +0Eh PlayerVelY: 1/16 px per frame, + = down
     u8 sub_anim_key = 0;        // +10h SubAnimKey
-
-    constexpr u8 vel_x_high() const { return hi8(as_unsigned(vel_x)); }   // PlayerVelXHigh (+7)
-    constexpr u8 vel_y_high() const { return hi8(as_unsigned(vel_y)); }   // PlayerVelYHigh (+0Fh)
 };
 
 // Slots 2..5: thrown weapons ("followers").
