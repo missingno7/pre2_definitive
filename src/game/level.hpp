@@ -14,8 +14,10 @@ namespace pre2 {
 
 namespace assets {
 struct IndexedImage;
+struct LevelFile;
 }
 struct Sim;
+struct LevelState;
 
 // ---- level load and resets ---------------------------------------------------------------------
 
@@ -28,6 +30,10 @@ struct Sim;
 // the pristine bank of the rising blocks, CheckpointX/Y = LevelStartX/Y, ScriptPointer and
 // ScriptFrameCounter.
 void load_level(Sim& g, u8 level);
+
+// The level segment (level.map) as LoadLevel's copy-back leaves it, before the backdrop: the map,
+// TileIndexTable, the file graphics in the planar layout and the state block, then 0.
+void fill_level_segment(LevelState& level, const assets::LevelFile& file);
 
 // LoadSqzFile of a 320x200 planar picture (BACKn, GAMEOVER) into the level segment at `offset`:
 // its 32000 bytes (plane 0..3, 8000 each, 40-byte rows, bit 7 leftmost) overwrite level.map there

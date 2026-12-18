@@ -27,8 +27,6 @@ using assets::Tile16;
 constexpr u8 pixel_bit(unsigned b) { return static_cast<u8>(0x80u >> b); }
 constexpr std::size_t kPlaneBytes = 8000;
 constexpr std::size_t kRowBytes = 40;
-constexpr std::size_t kBackdropBytes = 4 * kPlaneBytes;   // a 320x200 backdrop (assets: always)
-constexpr std::size_t kTileGraphicBytes = 128;            // a 16x16 tile, four planes
 
 // ---- the stray cache graphic of TileIndexTable words 0xFFFF (proximity-trap-residue.md 7.4) ------
 
@@ -90,18 +88,27 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
 
 // ---- the level segment ---------------------------------------------------------------------------
 
+// The planar byte of colour bit `plane` of pixels 8 * half .. 8 * half + 7 of a tile row.
+u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half) {
+    u8 v = 0;
+    for (unsigned b = 0; b < 8; ++b) {
+        if (((t.pixels[row * 16 + half * 8 + b] >> plane) & 1) != 0) v |= pixel_bit(b);
+    }
+    return v;
+}
+
+}  // namespace
+
 // The 64K of the level segment as LoadLevel leaves it. The original stashes it in video memory
 // while UNION.SQZ is decoded over it and copies it back so that every byte gets back its value:
 // the decoded level file (level-format.md 7 step 6): the map (MapRows x 256), TileIndexTable (256
 // little-endian words), the file graphics (128 planar bytes each: plane 0..3, 16 rows x 2 bytes)
 // and the level's state block. The backdrop load then overwrites it from row MapRows on
 // (overlay_backdrop): unguarded map reads past MapRows read backdrop bytes (STATE_MAP open
-// question 3).
-// The backdrop's 32000 bytes cover TileIndexTable and the file graphics in every shipped level
-// (the graphics end at least 256 bytes before the backdrop does, in level 7), so those two are
-// never read from the segment and are not written here; only the state block's tail can outlast
-// the backdrop (level 7: its last 4773 bytes). A level file whose graphics reach past the
-// backdrop would need them in the original's planar layout: it stops the program instead.
+// question 3). In every shipped level the backdrop's 32000 bytes cover TileIndexTable and the
+// file graphics (level 7 comes closest: its graphics end 256 bytes before the backdrop does), so
+// only the state block's tail outlasts it (level 7: its last 4773 bytes); a level with more
+// graphics would leave the planar bytes of its last ones readable, and they are written.
 // Past the end of the decoded file the segment holds what the decoder's work area and earlier
 // loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
 // the allocation; before and beyond it, memory of earlier screens): not part of the decoded
@@ -109,8 +116,8 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
 // map's top (loose pieces, creatures, thrown weapons, the player) asks for a cell of row -1 and
 // below, and the 16-bit offset wraps to the segment end: the original reads these leftovers, here
 // the sky is empty (docs/DEVIATIONS.md, "Cells above the map").
-void fill_level_segment(Sim& g, const assets::LevelFile& file) {
-    std::array<u8, kMapBytes>& seg = g.st.level.map;
+void fill_level_segment(LevelState& level, const assets::LevelFile& file) {
+    std::array<u8, kMapBytes>& seg = level.map;
     seg.fill(0);
     std::size_t pos = 0;
     auto put = [&](unsigned byte) {
@@ -118,11 +125,21 @@ void fill_level_segment(Sim& g, const assets::LevelFile& file) {
         ++pos;
     };
     for (u8 v : file.map) put(v);
-    const std::size_t backdrop_end = pos + kBackdropBytes;
-    pos += 2 * file.tile_index.size() + kTileGraphicBytes * file.graphics.size();
-    if (pos > backdrop_end) unreachable_quirk("LoadLevel: tile graphics past the backdrop in the level segment");
+    for (u16 w : file.tile_index) {
+        put(lo8(w));
+        put(hi8(w));
+    }
+    for (const Tile16& t : file.graphics) {
+        for (unsigned plane = 0; plane < 4; ++plane) {
+            for (unsigned row = 0; row < 16; ++row) {
+                for (unsigned half = 0; half < 2; ++half) put(tile_plane_byte(t, plane, row, half));
+            }
+        }
+    }
     for (u8 v : file.state) put(v);
 }
+
+namespace {
 
 // LoadLevel, after the copy-back: LoadSqzFile(BACKn) decodes the backdrop right after the map
 // (render.c LoadLevel, NextFreeSegment): its 32000 planar bytes (plane 0..3, 8000 each, 40-byte
@@ -369,7 +386,7 @@ void load_level(Sim& g, u8 level) {
     // LoadSqzFile(LEVELn) + LoadLevelTileSet: MapRows from LevelMapRowsTable[CurrentLevel].
     s.level.map_rows = tables::kLevelMapRowsTable[s.game.current_level];
     if (s.level.map_rows != la.file.map_rows) unreachable_quirk("LoadLevel: level file rows differ from LevelMapRowsTable");
-    fill_level_segment(g, la.file);
+    fill_level_segment(g.st.level, la.file);
 
     // The level's state block.
     s.level.tables = la.state.tables;
