@@ -112,8 +112,8 @@ void spawn_fly_at_player(Sim& g) {
     const PlayerSlot& p = g.st.slots.player;
     for (Fly& f : g.st.life.flies) {
         if (f.x != kFlyFree) continue;
-        f.x = p.x << 3;   // 16-bit: the high bits are lost
-        f.y = p.y << 3;
+        f.x = wrap16(p.x << 3);   // 16-bit: the high bits are lost
+        f.y = wrap16(p.y << 3);
         f.vel_x = 0;
         f.vel_y = 0;
         f.flee = 0;
@@ -157,32 +157,32 @@ void land_player_on_ground(Sim& g, u16 cell) {
     PlayerSlot& p = s.slots.player;
     PerLifeBlock& pl = s.per_life;
     p.motion_shift = 0;
-    if (vel_y_of(p) < 0) {
+    if (p.vel_y < 0) {
         set_player_airborne(g);
         return;
     }
     pl.player_air_flags = 0;
-    p.y &= 0xFFF0;   // the top of the cell row the feet are in
+    p.y &= ~0x0F;   // the top of the cell row the feet are in
     const i16 property = signed_surface_property(g, cell);
     if (property != 0) {
         i16 offset = surface_offset(g, property);
-        const i16 fall_step = pixel_step(vel_y_of(p));
+        const i16 fall_step = pixel_step(p.vel_y);
         if (fall_step > 0 && offset >= fall_step) offset = fall_step;
-        p.y = y_of(p) + offset;
+        p.y += offset;
     } else {
         // no surface in this cell: a surface in the cell above (the foot row) lifts the feet
         const i16 above = unsigned_surface_property(g, cell_above(cell));
         if (above != 0) {
             const i16 offset = surface_offset(g, above);
-            if (offset < 16) p.y = y_of(p) + offset - 16;
+            if (offset < 16) p.y += offset - 16;
         }
     }
     if (pl.fall_counter > kLandingDustFall) {
         emit_player_trail(g);
-        const i16 drop = y_of(p) - static_cast<i16>(pl.last_land_y);
-        if (drop >= kHardLandingDrop && vel_y_of(p) >= kHardLandingSpeed) {
+        const i16 drop = p.y - pl.last_land_y;
+        if (drop >= kHardLandingDrop && p.vel_y >= kHardLandingSpeed) {
             pl.last_land_y = p.y;
-            if (pl.fall_counter >= kQuakeLandingFall && vel_y_of(p) > kQuakeLandingSpeed) pl.shake_magnitude = 8;
+            if (pl.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake_magnitude = 8;
             if (pl.fall_counter > kHardLandingFall) {
                 // a bounce: no landing this frame (except in levels with LevelFlags bit 0)
                 if ((s.live.header.level_flags & 1) == 0) p.vel_y = kLandingBounceSpeed;
@@ -205,7 +205,7 @@ void ground_tile_snap_or_fall(Sim& g, u16 cell) {
         const u16 lower_cell = cell_below(cell);
         const i16 property = unsigned_surface_property(g, lower_cell);
         if (property != 0 && surface_offset(g, property) < 16) {
-            p.y = y_of(p) + 16;
+            p.y += 16;
             land_player_on_ground(g, lower_cell);
             return;
         }
@@ -233,7 +233,7 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
     PlayerSlot& p = g.st.slots.player;
     if (p.vel_y != 0) {
         p.vel_y = 0;
-        p.y = (p.y & 0xFFF0) + 16;
+        p.y = wrap16((p.y & ~0x0F) + 16);
         return;
     }
     const u8 body = p.frame & 0xFF;
@@ -293,7 +293,7 @@ void dispatch_side_tile_class24(Sim& g, u16 cell) {
 void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
-    if (y_of(p) <= -1) {
+    if (p.y <= -1) {
         // above the map: nothing to touch
         apply_air_motion_anim(g);
         s.per_life.airborne_flag = 0xFF;
@@ -311,25 +311,25 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
 
     if (foot_cell < kMapWidth) return;   // no row above
     const u16 head_cell = cell_above(foot_cell);
-    if (vel_y_of(p) > 0) return;
+    if (p.vel_y > 0) return;
     const u8 head_tile = map_at(g, head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
     // quirk: indices >= 3 would read L5Projectile state (physics-and-collision.md 9; not in data)
     if (ceiling >= tables::kCeilingTileHandlers.size()) unreachable_quirk("ceiling index past CeilingTileHandlers");
     run_tile_handler(g, tables::kCeilingTileHandlers[ceiling], head_cell, scan_height);
-    if (!foot_in_wall || y_of(p) <= 0) return;
+    if (!foot_in_wall || p.y <= 0) return;
     // Feet inside a wall: pushed 2 px toward an open neighbour in the foot row, against the motion
     // first. quirk: the scan height becomes the high byte of the push (or of the direction tried
     // last, when both sides are walls): 00h to the right, FFh to the left (physics-and-collision.md
     // 6, 8).
-    const i16 against_motion = vel_x_of(p) > 0 ? -1 : 1;
+    const i16 against_motion = p.vel_x > 0 ? -1 : 1;
     const i16 with_motion = -against_motion;
     if (side_class_of(g, map_at(g, cell_beside(foot_cell, against_motion))) == 0) {
-        p.x = x_of(p) + 2 * against_motion;
+        p.x += 2 * against_motion;
         scan_height = against_motion < 0 ? 0xFF : 0x00;
     } else if (side_class_of(g, map_at(g, cell_beside(foot_cell, with_motion))) == 0) {
-        p.x = x_of(p) + 2 * with_motion;
+        p.x += 2 * with_motion;
         scan_height = with_motion < 0 ? 0xFF : 0x00;
     } else {
         scan_height = with_motion < 0 ? 0xFF : 0x00;
@@ -378,31 +378,31 @@ void update_player_collision(Sim& g) {
     // the row to the high byte by swapping the bytes of the 16-bit row. quirk: on the top row of
     // the map (Y 0..15) the row is -1 (0xFFFF), which the swap keeps: the foot cell is then one
     // cell to the left in row 0, not in the row above the map.
-    const u16 foot_row = static_cast<u16>(tile_of(y_of(p)) - 1);
+    const u16 foot_row = static_cast<u16>(tile_of(p.y) - 1);
     const u16 foot_row_cells = static_cast<u16>(foot_row << 8 | foot_row >> 8);
     u8 scan_height = frame_height_as_read(g, p.frame);
-    const i16 leading_edge = vel_x_of(p) > 0 ? 9 : vel_x_of(p) < 0 ? -9 : 0;
+    const i16 leading_edge = p.vel_x > 0 ? 9 : p.vel_x < 0 ? -9 : 0;
 
     // Out of view: more than the view's rows / columns from the camera (absolute values compared
     // unsigned), above the camera in a level that scrolls only down (LevelFlags bit 2), or below
     // the map. c/player.c UpdatePlayerCollision: the view's rows (11) and columns (20).
-    const i16 rows_off = static_cast<i16>(tile_of(y_of(p)) - s.camera.camera_row);
-    const i16 cols_off = static_cast<i16>(tile_of(x_of(p)) - s.camera.camera_col);
+    const i16 rows_off = static_cast<i16>(tile_of(p.y) - s.camera.camera_row);
+    const i16 cols_off = static_cast<i16>(tile_of(p.x) - s.camera.camera_col);
     bool out = std::abs(rows_off) > s.view.geo.rows || std::abs(cols_off) > s.view.geo.cols;
-    if (!out && (s.live.header.level_flags & 4) != 0) out = y_of(p) < static_cast<i16>(s.camera.camera_row * 16);
-    if (!out && y_of(p) >= 0) out = y_of(p) > (s.level.map_rows + 1) * 16;
+    if (!out && (s.live.header.level_flags & 4) != 0) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
+    if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
         if (s.game.current_level == kLastLevel) pl.end_signal = 0xFF;
         else trigger_player_respawn(g);
     }
 
     pl.airborne_flag = 0;
-    update_player_tile_contact(g, cell_beside(foot_row_cells, tile_of(x_of(p))), scan_height);
+    update_player_tile_contact(g, cell_beside(foot_row_cells, tile_of(p.x)), scan_height);
 
     if (pl.airborne_flag == 1) {
         if (pl.player_on_platform == 0) {
             apply_air_motion_anim(g);
-            if (vel_y_of(p) > 0) ++pl.fall_counter;
+            if (p.vel_y > 0) ++pl.fall_counter;
         } else {
             finish_player_landing(g);
             pl.fall_counter = 0;
@@ -411,8 +411,8 @@ void update_player_collision(Sim& g) {
         pl.fall_counter = 0;
     }
 
-    if (y_of(p) <= 0) return;
-    const i16 leading_x = x_of(p) + leading_edge;
+    if (p.y <= 0) return;
+    const i16 leading_x = p.x + leading_edge;
     const u16 side_cell = cell_beside(foot_row_cells, tile_of(leading_x));
     dispatch_side_tile_handler(g, side_cell);
     // The cells above, one per further 16 px of the scan height (physics-and-collision.md 8).

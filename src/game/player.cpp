@@ -26,7 +26,7 @@ constexpr i16 kMaxPlayerX = 256 * 16 - 8;   // exclusive
 // Vehicle mode: the pitch (session.alt_momentum_step) runs 0..6; 3 is level flight.
 constexpr u8 kLevelPitch = 3;
 constexpr u8 kMaxPitch = 6;
-constexpr u16 kVehicleClimbSpeed = static_cast<u16>(-64);   // 4 px per frame upward
+constexpr i16 kVehicleClimbSpeed = -64;                     // 4 px per frame upward
 constexpr i16 kVehicleFlightFallSpeed = 160;                 // falling faster starts flight
 
 // Vehicle body frames while flying, by horizontal speed; a pitch below level (after Down)
@@ -53,7 +53,7 @@ void control_vehicle_flight(Sim& g) {
     u8& pitch = s.session.alt_momentum_step;
     if (s.input.input_up != 0) {
         if (pitch != kMaxPitch) ++pitch;
-        else if (vel_y_of(p) > 16) pl.player_air_flags |= kFlightDive;
+        else if (p.vel_y > 16) pl.player_air_flags |= kFlightDive;
         if (pl.momentum_counter != 0) {
             --pl.momentum_counter;
             if (pitch >= 4) p.vel_y = kVehicleClimbSpeed;
@@ -70,7 +70,7 @@ void control_vehicle_flight(Sim& g) {
     // The whole-pixel speed (rounded down before the absolute value, so leftward speeds count one
     // more) is added while the lift is below five times it. Both are bytes in the original: the
     // speed and the product keep their low 8 bits.
-    const u8 speed_px = static_cast<u8>(std::abs(pixel_step(vel_x_of(p))));
+    const u8 speed_px = static_cast<u8>(std::abs(pixel_step(p.vel_x)));
     const u8 lift_limit = static_cast<u8>(speed_px * 5);
     if (pl.momentum_counter < lift_limit) pl.momentum_counter += speed_px;   // a byte: wraps
 }
@@ -87,17 +87,17 @@ const tables::FrameMetrics& frame_metrics(u16 frame) {
 // inset) above the upper record's feet, and the leftmost box reaching past the other's left edge
 // by half its width. All differences are 16-bit and signed.
 [[maybe_unused]] bool test_hitbox_overlap_inset(const SlotHeader& a, const SlotHeader& b) {
-    const i16 x_distance = x_of(a) - x_of(b);
+    const i16 x_distance = a.x - b.x;
     if (std::abs(x_distance) >= 64) return false;
-    const i16 y_distance = y_of(a) - y_of(b);
+    const i16 y_distance = a.y - b.y;
     if (std::abs(y_distance) >= 70) return false;
-    const bool a_is_lower = y_of(a) >= y_of(b);
+    const bool a_is_lower = a.y >= b.y;
     const SlotHeader& lower = a_is_lower ? a : b;
-    const i16 upper_y = a_is_lower ? y_of(b) : y_of(a);
-    const i16 lower_top = y_of(lower) - (frame_metrics(lower.frame).height - 3);
+    const i16 upper_y = a_is_lower ? b.y : a.y;
+    const i16 lower_top = lower.y - (frame_metrics(lower.frame).height - 3);
     if (lower_top >= upper_y) return false;
-    const i16 a_left = x_of(a) - frame_metrics(a.frame).hot_x;
-    const i16 b_left = x_of(b) - frame_metrics(b.frame).hot_x;
+    const i16 a_left = a.x - frame_metrics(a.frame).hot_x;
+    const i16 b_left = b.x - frame_metrics(b.frame).hot_x;
     const bool a_is_left = b_left >= a_left;
     const i16 left = a_is_left ? a_left : b_left;
     const i16 right = a_is_left ? b_left : a_left;
@@ -108,8 +108,8 @@ const tables::FrameMetrics& frame_metrics(u16 frame) {
 
 // Dead code, no caller (Original: GetFacingFrontX): the X just in front of a record, 12 px to the
 // right, or 10 px to the left when its sprite is mirrored.
-[[maybe_unused]] u16 get_facing_front_x(const SlotHeader& r) {
-    return body_mirrored(r) ? r.x - 10 : r.x + 12;
+[[maybe_unused]] i16 get_facing_front_x(const SlotHeader& r) {
+    return wrap16(body_mirrored(r) ? r.x - 10 : r.x + 12);
 }
 
 }  // namespace
@@ -147,12 +147,12 @@ void update_player_after_pause(Sim& g) {
 
     // Right alone turns right, left alone turns left; both or neither keep the facing.
     if (in.input_right != 0) {
-        if (in.input_left == 0 && p.facing != 0x0001) {
-            p.facing = 0x0001;
+        if (in.input_left == 0 && p.facing != 1) {
+            p.facing = 1;
             pl.state_frame_counter = 0;
         }
-    } else if (in.input_left != 0 && p.facing != 0xFFFF) {
-        p.facing = 0xFFFF;
+    } else if (in.input_left != 0 && p.facing != -1) {
+        p.facing = -1;
         pl.state_frame_counter = 0;
     }
 
@@ -179,7 +179,7 @@ void update_player_after_pause(Sim& g) {
         if (pl.player_air_flags != 0) {
             control_vehicle_flight(g);
         } else {
-            if (vel_y_of(p) > kVehicleFlightFallSpeed) pl.player_air_flags = kFlying;
+            if (p.vel_y > kVehicleFlightFallSpeed) pl.player_air_flags = kFlying;
             dispatch_player_state(g, tables::kAltStateHandlers[state], state, static_cast<u8>(state + kVehicleScripts));
         }
     }
@@ -190,13 +190,13 @@ void update_player_after_pause(Sim& g) {
     // uses the region's authored right edge (pre2_view.logical_right_px) instead. Own rule (not in
     // recon): never left of the classic edge. A locked screen's own right edge is no wall in the
     // original: the player walks or rides through it and the out-of-view rule kills the player.
-    const i16 new_x = x_of(p) + pixel_step(vel_x_of(p));
-    const i16 classic_right = static_cast<i16>((s.live.header.camera_right_limit_col + 20) * 16);
+    const i16 new_x = p.x + pixel_step(p.vel_x);
+    const i16 classic_right = wrap16((s.live.header.camera_right_limit_col + 20) * 16);
     const i16 logical_right = static_cast<i16>(s.view.logical_right_px);
     const i16 right_edge = s.view.variant && logical_right > classic_right ? logical_right : classic_right;
     if (new_x < right_edge && new_x >= kMinPlayerX && new_x < kMaxPlayerX) p.x = new_x;
     // Y always moves.
-    p.y = y_of(p) + pixel_step(vel_y_of(p));
+    p.y += pixel_step(p.vel_y);
     update_player_collision(g);
     update_player_render_slot(g);
     pl.charge_level = sat_dec8(pl.charge_level);
@@ -219,7 +219,7 @@ void update_player_render_slot(Sim& g) {
     if (s.per_life.player_alt_mode_flag == 0) return;
     u8& pitch = s.session.alt_momentum_step;
     if (s.per_life.player_air_flags != 0) {
-        const int speed = std::abs(vel_x_of(p));
+        const int speed = std::abs(p.vel_x);
         u16 body = speed > 64 ? kVehicleBodyFast : speed > 32 ? kVehicleBodyCruise : kVehicleBodySlow;
         if (pitch < kLevelPitch) body = kVehicleBodyLowPitch - pitch;
         p.frame = (p.frame & kFrameMirror) | body;
@@ -245,8 +245,8 @@ void update_player_render_slot(Sim& g) {
         }
         if (s.per_life.stroke_counter > kVehicleTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
         set_player_sprite(g, frame);
-        s.slots.attack.x = x_of(p) + offset_x;
-        s.slots.attack.y = y_of(p) + pose.dy;
+        s.slots.attack.x = p.x + offset_x;
+        s.slots.attack.y = p.y + pose.dy;
         return;
     }
 }

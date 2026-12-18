@@ -774,8 +774,8 @@ void test_level_state(const AssetStore& store) {
             CHECK_EQ(e.stride, raw[ent0 + p2]);
             CHECK_EQ(e.kind, raw[ent0 + p2 + 1]);
             CHECK_EQ(e.sprite, raw16(raw, ent0 + p2 + 2));
-            CHECK_EQ(e.x, raw16(raw, ent0 + p2 + 9));
-            CHECK_EQ(e.y, raw16(raw, ent0 + p2 + 0x0B));
+            CHECK_EQ(as_unsigned(e.x), raw16(raw, ent0 + p2 + 9));
+            CHECK_EQ(as_unsigned(e.y), raw16(raw, ent0 + p2 + 0x0B));
             CHECK_EQ(e.params.index(), e.kind & 0x7F);
             p2 += e.stride;
         }
@@ -801,7 +801,7 @@ void test_level_state(const AssetStore& store) {
         CHECK_EQ(b.effect_sources[69].frame, raw16(raw, 0x10BF + 7 * 69 + 4));
         CHECK_EQ(b.terrain_entities[15].sprite, raw16(raw, 0x12A9 + 15 * 15 + 4));
         CHECK_EQ(b.boss.boss_state, raw[0x1399 + 7]);
-        CHECK_EQ(b.boss.boss_energy, raw16(raw, 0x1399 + 5));
+        CHECK_EQ(as_unsigned(b.boss.boss_energy), raw16(raw, 0x1399 + 5));
         // Terrain variant by flags nibble.
         std::size_t falling = 0, directional = 0, terr_used = 0;
         for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
@@ -817,10 +817,10 @@ void test_level_state(const AssetStore& store) {
             std::size_t off = ent0;
             for (std::size_t j = 0; j < i; ++j) off += b.entities.records[j].stride;
             if (const auto* k = std::get_if<KindPatrol>(&e.params)) {
-                CHECK_EQ(k->left_x, raw16(raw, off + 0x0D));
+                CHECK_EQ(as_unsigned(k->left_x), raw16(raw, off + 0x0D));
                 CHECK_EQ(k->max_speed, raw[off + 0x12]);
             } else if (const auto* w = std::get_if<KindWanderer>(&e.params)) {
-                CHECK_EQ(w->acc_y, raw16(raw, off + 0x13));
+                CHECK_EQ(as_unsigned(w->acc_y), raw16(raw, off + 0x13));
             } else if (const auto* o = std::get_if<KindOrbit>(&e.params)) {
                 CHECK_EQ(o->rate, raw[off + 0x10]);
             }

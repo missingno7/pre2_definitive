@@ -82,8 +82,8 @@ inline constexpr u16 kProximityFired = 0xFFFE;
 struct KindGround {};      // 0  SpawnDropOverPlayer / UpdateGroundChild (tile box)
 struct KindPassive {};     // 1  SpawnChildWhenVisible / CullChildOnly
 struct KindBob {           // 2  SpawnFixedChild / UpdateBobChild
-    u8 depth = 0;          // +0Dh: s8 px (signed-byte compare)
-    u8 speed = 0;          // +0Eh: s8 px/frame, cbw << 4
+    i8 depth = 0;          // +0Dh: px below the spawner
+    i8 speed = 0;          // +0Eh: px per frame (<< 4 as a speed)
 };
 struct KindWalker {        // 3  SpawnChildLatchState37 / UpdateWalkerChild
     u8 range = 0;          // +0Dh: tiles from the entity X
@@ -101,38 +101,38 @@ struct KindPounce {        // 5  SpawnChildLatched / UpdatePounceChild
 };
 struct KindWanderer {      // 6  SpawnChildLatched / UpdateWanderingChild
     u8 range = 0;          // +0Dh: tiles
-    u8 vel_x = 0;          // +0Eh: s8, 1/8 px (state)
-    u8 vel_y = 0;          // +0Fh: s8, 1/8 px (state)
-    u8 replan = 0;         // +10h: re-plan countdown (state)
-    u16 acc_x = 0;         // +11h: X accumulator, 1/8 px (state)
-    u16 acc_y = 0;         // +13h: Y accumulator, 1/8 px (state)
+    i8 vel_x = 0;          // +0Eh: 1/8 px per frame (state)
+    i8 vel_y = 0;          // +0Fh: 1/8 px per frame (state)
+    i8 replan = 0;         // +10h: re-plan countdown (state)
+    i16 acc_x = 0;         // +11h: X position, 1/8 px (state)
+    i16 acc_y = 0;         // +13h: Y position, 1/8 px (state)
 };
 struct KindLeaper {        // 7  SpawnChildLatched / UpdateLeaperChild
     u8 range_x = 0;        // +0Dh: tiles
-    u8 speed = 0;          // +0Eh: s8, cbw << 4, both axes
+    i8 speed = 0;          // +0Eh: px per frame (<< 4 as a speed), both axes
 };
 struct KindHopper {        // 8  SpawnChildLatched / UpdateHopChild
     u8 range_x = 0;        // +0Dh: tiles
-    u8 jump_speed = 0;     // +0Eh: s8, -(cbw << 4)
-    u8 speed_x = 0;        // +0Fh: s8, cbw << 4
+    i8 jump_speed = 0;     // +0Eh: px per frame upward (-(px << 4) as a speed)
+    i8 speed_x = 0;        // +0Fh: px per frame (<< 4 as a speed)
     u8 range_y = 0;        // +10h: tiles
 };
 struct KindPatrol {        // 9  SpawnChildWithFlags / UpdatePatrolChild
-    u16 left_x = 0;        // +0Dh: pixels
-    u16 right_x = 0;       // +0Fh: pixels
-    u8 speed = 0;          // +11h: s8 current speed (spawner zeroes on every call)
+    i16 left_x = 0;        // +0Dh: pixels
+    i16 right_x = 0;       // +0Fh: pixels
+    i8 speed = 0;          // +11h: current speed (spawner zeroes on every call)
     u8 max_speed = 0;      // +12h: u8, compared zero-extended
 };
 struct KindCharger {       // 10 SpawnChildOnPlayerBox / UpdateChargerChild (tile box)
     u8 speed = 0;          // +0Dh: u8, zero-extended, unshifted (1/16 px)
 };
 struct KindAmbush {        // 11 SpawnChildRandomY / UpdateLeapChild
-    u8 speed_x = 0;        // +0Dh: s8, cbw << 4
-    u8 jump_speed = 0;     // +0Eh: s8, -(cbw << 4)
-    u8 fall_cap = 0;       // +0Fh: s8, cbw << 4
+    i8 speed_x = 0;        // +0Dh: px per frame (<< 4 as a speed)
+    i8 jump_speed = 0;     // +0Eh: px per frame upward (-(px << 4) as a speed)
+    i8 fall_cap = 0;       // +0Fh: px per frame (<< 4 as a speed)
 };
 struct KindRoller {        // 12 SpawnChildOnApproach / UpdateLaunchedChild
-    u8 speed = 0;          // +0Dh: s8, cbw << 4
+    i8 speed = 0;          // +0Dh: px per frame (<< 4 as a speed)
 };
 
 // Alternative index = kind & 7Fh.
@@ -168,16 +168,16 @@ struct Entity {
     u8 hp = 0;             // +5: copied to child hit points
     u8 period = 0;         // +6: units of 4 frames
     u8 timer = 0;          // +7: saturating counter; kind 10 charge countdown, kind 12 off-screen count
-    u8 score_class = 0;    // +8: s8, kill popup frame = cbw + 4Ah
-    u16 x = 0;             // +9: X pixels; kinds 0, 10: tile box bytes (box_col, box_row)
-    u16 y = 0;             // +0Bh: Y pixels; kinds 0, 10: tile box bytes (box_cols, box_rows)
+    i8 score_class = 0;    // +8: kill popup frame = score_class + 4Ah
+    i16 x = 0;             // +9: X pixels; kinds 0, 10: tile box bytes (box_col, box_row)
+    i16 y = 0;             // +0Bh: Y pixels; kinds 0, 10: tile box bytes (box_cols, box_rows)
     EntityParams params{}; // +0Dh..: alternative = kind & 7Fh
 
     // Tile box of kinds 0 and 10: bytes +9 x, +0Ah y, +0Bh w, +0Ch h.
-    constexpr u8 box_col() const { return lo8(x); }
-    constexpr u8 box_row() const { return hi8(x); }
-    constexpr u8 box_cols() const { return lo8(y); }
-    constexpr u8 box_rows() const { return hi8(y); }
+    constexpr u8 box_col() const { return lo8(as_unsigned(x)); }
+    constexpr u8 box_row() const { return hi8(as_unsigned(x)); }
+    constexpr u8 box_cols() const { return lo8(as_unsigned(y)); }
+    constexpr u8 box_rows() const { return hi8(as_unsigned(y)); }
 };
 
 inline constexpr std::size_t kEntityArenaBytes = 2048;
@@ -209,10 +209,10 @@ inline constexpr u16 kCellConsumed = 0xFFFF;
 // ---- effect sources 8F1Dh, 70 x 7 (level-format.md 5.6, items-and-scoring.md) --------------
 
 struct EffectSource {
-    u16 x = 0;      // +0
-    u16 y = 0;      // +2: sway is added in place by BuildEffectDrawList
+    i16 x = 0;      // +0
+    i16 y = 0;      // +2: sway is added in place by BuildEffectDrawList
     u16 frame = 0;  // +4: FFFFh = unused/consumed; 2000h/4000h/8000h as a slot frame word
-    u8 sway = 0;    // +6: s8 phase -3..3
+    i8 sway = 0;    // +6: phase -3..3
 };
 inline constexpr std::size_t kEffectSourceCount = 70;
 inline constexpr u16 kEffectSourceUnused = 0xFFFF;
@@ -226,14 +226,14 @@ struct TerrainFalling {
     u8 fall_speed = 0;     // +7: 1/16 px
     u8 reload = 0;         // +9: ride-delay reload
     u8 state = 0;          // +0Ah: 0 rest/rise, 1 fall, 2 landed
-    u16 displacement = 0;  // +0Bh: pixels below the rest Y
+    i16 displacement = 0;  // +0Bh: pixels below the rest Y
     u8 delay = 0;          // +0Dh: ride/landed countdown
 };
 struct TerrainDirectional {
     u16 target = 0;        // +7: low byte = signed target speed; the reversal negates the word +7..+8
     u16 period = 0;        // +0Ah: cruise period
     u16 counter = 0;       // +0Ch: cruise counter
-    u8 cur_speed = 0;      // +0Eh: s8 current speed
+    i8 cur_speed = 0;      // +0Eh: current speed
 
     constexpr u8 target_speed() const { return lo8(target); }
     constexpr void set_target_speed(u8 v) { target = with_lo8(target, v); }
@@ -241,8 +241,8 @@ struct TerrainDirectional {
 using TerrainMotion = std::variant<TerrainFalling, TerrainDirectional>;
 
 struct TerrainEntity {
-    u16 x = 0;            // +0
-    u16 y = 0;            // +2: rest Y for the falling kind (displacement added around the update)
+    i16 x = 0;            // +0
+    i16 y = 0;            // +2: rest Y for the falling kind (displacement added around the update)
     u16 sprite = 0;       // +4: frame; FFFFh = free
     u8 flags = 0;         // +6: low nibble 8 falling, else direction = flags & 7; 40h ridden; 80h always
     TerrainMotion motion{};
@@ -257,13 +257,13 @@ inline constexpr u8 kTerrainAlways = 0x80;
 // ---- boss block 91F7h..9202h (level-format.md 5.9, bosses.md 2.1) --------------------------
 
 struct BossBlock {
-    u16 boss_min_x = 0;     // BossMinX 91F7: s16
-    u16 boss_max_x = 0;     // BossMaxX 91F9: s16
+    i16 boss_min_x = 0;     // BossMinX 91F7
+    i16 boss_max_x = 0;     // BossMaxX 91F9
     u8 boss_level_factor = 0;  // BossLevelFactor 91FB
-    u16 boss_energy = 0;    // BossEnergy 91FC: s16, defeat when negative
+    i16 boss_energy = 0;    // BossEnergy 91FC: defeat when negative
     u8 boss_state = 0;      // BossState 91FE: FFh inactive, 0..7
-    u16 boss_x = 0;         // BossX 91FF
-    u16 boss_y = 0;         // BossY 9201
+    i16 boss_x = 0;         // BossX 91FF
+    i16 boss_y = 0;         // BossY 9201
 };
 inline constexpr u8 kBossInactive = 0xFF;
 

@@ -188,7 +188,7 @@ u16 camera_left_limit_col(const Sim& g) {
     const GameState& s = g.st;
     if (s.view.variant) return s.view.camera_min_col;
     if (!s.view.modern.active) return 0;
-    if (s.game.current_level == kLevelTower && (s.live.header.level_flags & 2) == 0 && s.slots.player.x / 16u >= kTowerLowerCamera)
+    if (s.game.current_level == kLevelTower && (s.live.header.level_flags & 2) == 0 && as_unsigned(s.slots.player.x) / 16u >= kTowerLowerCamera)
         return kTowerLowerCamera;
     return 0;
 }
@@ -241,7 +241,7 @@ void view_stage(Sim& g) {
         // Reframe the authored 320 stage around the player before its iris and exit walk
         // consume camera-relative coordinates. The composing image (the picture the iris
         // freezes) moves with the camera and becomes the 320 window.
-        const u16 player_x = s.slots.player.x;
+        const u16 player_x = as_unsigned(s.slots.player.x);   // this own rule reads the word unsigned
         const u16 camera_x = static_cast<u16>(s.camera.camera_col * 16);
         u16 delta = 0;
         if (player_x > static_cast<u16>(camera_x + 312u)) {
@@ -276,11 +276,11 @@ u16 view_cave(Sim& g, u8 gate, u16 target_col) {
 }
 
 // pre2_view_candidate.
-bool view_candidate(const Sim& g, u16 x, u16 y) {
+bool view_candidate(const Sim& g, i16 x, i16 y) {
     (void)y;
     if (!g.st.view.variant) return true;
     const RegionPolicy p = current_policy(g);
-    const unsigned col = x / 16u;
+    const unsigned col = as_unsigned(x) / 16u;   // the word read unsigned: a point left of the map is far right
     return col >= p.first_column && col < p.end_column && col < p.world_right_column;
 }
 
@@ -290,13 +290,14 @@ bool view_candidate(const Sim& g, u16 x, u16 y) {
 // 32 pixels: that is what takes the player past the edge of a locked screen, where the
 // out-of-view rule kills him. With the region's columns alone the platform stopped existing at
 // the edge itself and the rider dropped off it inside the screen.
-bool view_terrain_candidate(const Sim& g, u16 x) {
+bool view_terrain_candidate(const Sim& g, i16 x) {
     if (!g.st.view.variant) return true;
     const RegionPolicy p = current_policy(g);
     const int left = p.first_column * 16;
     const int right = std::min(p.end_column, p.world_right_column) * 16;
     constexpr int kMargin = 32;
-    return static_cast<int>(x) > left - kMargin && static_cast<int>(x) < right + kMargin;
+    const int word = as_unsigned(x);   // read unsigned: a platform left of the map is far right
+    return word > left - kMargin && word < right + kMargin;
 }
 
 // Own rule (not in recon, which keeps the cave's region). RestartFromCheckpoint runs
@@ -308,7 +309,7 @@ bool view_terrain_candidate(const Sim& g, u16 x) {
 void view_checkpoint(Sim& g) {
     ViewState& v = g.st.view;
     if (!v.variant) return;
-    const unsigned col = g.st.level.checkpoint_x / 16u;
+    const unsigned col = as_unsigned(g.st.level.checkpoint_x) / 16u;   // this own rule reads the word unsigned
     const bool lower = g.st.game.current_level == kLevelTower && col >= kTowerLowerCamera && col < kTowerLowerWorldRight;
     v.region = lower ? RegionKind::TowerLower : RegionKind::Main;
     v.region_anchor_col = lower ? kTowerLowerCamera : u16{0};

@@ -52,7 +52,7 @@ void hurt_by_creature(Sim& g, unsigned c) {
     PlayerSlot& player = s.slots.player;
     player.blink = kHurtBlink;
     s.per_life.attack_anim_lock = 0;
-    player.vel_y = speed_word(kHurtRecoilSpeed);
+    player.vel_y = kHurtRecoilSpeed;
     player.vel_x = -4 * player.vel_x;   // thrown back, faster
     s.per_life.player_air_flags = 0;
     const u8 had_vehicle = s.per_life.player_alt_mode_flag;
@@ -74,7 +74,7 @@ bool creature_contact(Sim& g, unsigned c) {
         return false;
     }
     // Not landing on it, or moving up: hurt.
-    if (s.scratch.landing_flag == 0 || static_cast<i16>(player.vel_y) < 0) {
+    if (s.scratch.landing_flag == 0 || player.vel_y < 0) {
         hurt_by_creature(g, c);
         return true;
     }
@@ -109,8 +109,8 @@ bool creature_contact(Sim& g, unsigned c) {
     creature.state = kChildDying;
     skip_script_to_marker(g, c);
     spawner_of(g, c).flags &= ~assets::kEntTerrain;
-    creature.vel_y = speed_word(kStompedFlightSpeed);
-    const bool right_of_player = static_cast<i16>(creature.x) > static_cast<i16>(player.x);
+    creature.vel_y = kStompedFlightSpeed;
+    const bool right_of_player = creature.x > player.x;
     creature.vel_x = 3 * (right_of_player ? fall_speed : -fall_speed);
     return true;
 }
@@ -278,7 +278,7 @@ struct PickupContact {
     Pass big_bonus(u16 type) {
         GameState& s = g.st;
         sound(sfx::kBonus);
-        if (static_cast<i16>(p.vel_y) < kFallingBonusSpeed) return tally_item(type);
+        if (p.vel_y < kFallingBonusSpeed) return tally_item(type);
         p.vel_y = -p.vel_y;
         const u8 r = next_wind_random(g);
         i16 speed_x = kBonusBounceSpeedX;
@@ -315,7 +315,7 @@ struct PickupContact {
         }
         // The floppy release's program lacks the height test (DEVIATIONS.md "The floppy
         // release's program"); no exit of either release lies that high.
-        if (static_cast<i16>(s.slots.player.y) > kExitMinPlayerY && type == pickup::kOpenExit) return open_exit();
+        if (s.slots.player.y > kExitMinPlayerY && type == pickup::kOpenExit) return open_exit();
         if (type == pickup::kWarp) {
             s.per_life.level_end_mode = kLevelEndWarp;
             return Pass::End;
@@ -419,7 +419,7 @@ struct PickupContact {
 // contact pass.
 Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     if (p.frame == kSlotFree) return Pass::Next;
-    if (static_cast<i16>(p.life) > kParticleTouchableLife) return Pass::Next;
+    if (p.life > kParticleTouchableLife) return Pass::Next;
     if (!(p.flags() & kFlagsDrawn)) return Pass::Next;
     if (!test_hitbox_overlap(g, slot, kSlotPlayer)) return Pass::Next;
     const u16 frame_number = p.frame & kFrameNumberMask;

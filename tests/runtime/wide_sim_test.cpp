@@ -424,12 +424,12 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     s.scratch.effect_frame = 0x2046;
     s.scratch.effect_origin_x = s.slots.player.x;
     s.scratch.effect_origin_y = s.slots.player.y;
-    spawn_effect_burst(g, 0x30, 0xFF80, 0);
+    spawn_effect_burst(g, 0x30, -0x80, 0);
     expect_count(PoolKind::Particle, wide ? kWideParticleMax : kParticleSlots, "bursts full");
     unsigned busy = 0;
     for (unsigned n = 0; n < pool_count(s, PoolKind::Particle); ++n) busy += particle_at(s, n).frame != kSlotFree;
     check(busy == pool_count(s, PoolKind::Particle), "%s: %u of the particles taken", tag, busy);
-    spawn_effect_burst(g, 0x30, 0xFF80, 5);   // exhausted: nothing, no trap
+    spawn_effect_burst(g, 0x30, -0x80, 5);   // exhausted: nothing, no trap
     spawn_drift_particle(g);
 
     // Pop-ups: exhaustion leaves LastDebrisSlot unset in the variant (no stale pop-up).
@@ -583,7 +583,7 @@ int suite_geometry(const assets::AssetStore& store) {
             for (const assets::EffectSource& src : la.state.block.effect_sources) {
                 const u16 f = src.frame & kFrameNumberMask;
                 if (src.frame == assets::kEffectSourceUnused || (f != 0x116 && f != 0x117)) continue;
-                const u16 col = static_cast<u16>(src.x / 16);
+                const u16 col = static_cast<u16>(as_unsigned(src.x) / 16);
                 const RegionKind kind = level == 5 && col >= 35 ? RegionKind::TowerLower : RegionKind::Main;
                 RegionPolicy q = region_policy(level, hdr, kind, width, col >= 35 ? 35 : 0);
                 const u16 qcols = static_cast<u16>(q.effective_width_px / 16);

@@ -162,12 +162,12 @@ u16 view_cave(Sim& g, u8 gate, u16 target_col);
 
 // pre2_view_candidate: the world point may be activated (it lies in the region's columns and
 // left of its world edge). Always true in the classic simulation.
-bool view_candidate(const Sim& g, u16 x, u16 y);
+bool view_candidate(const Sim& g, i16 x, i16 y);
 
 
 // The terrain projection's test in the variant: the region's columns and the 20h pixels beyond
 // them on each side that the original's own projection window covers.
-bool view_terrain_candidate(const Sim& g, u16 x);
+bool view_terrain_candidate(const Sim& g, i16 x);
 
 // RestartFromCheckpoint, before its EnterLevelView: the view's region is the one the checkpoint
 // lies in (the main region; in the tower level, the lower encounter by its columns). Classic:

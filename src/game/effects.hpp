@@ -47,10 +47,10 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b);
 void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot);
 
 // SpawnEffectBurst: `count` particles (0 = every free particle slot) at scratch.effect_origin_x/y
-// with scratch.effect_frame, speeds fanning out from (`vel_x`, `vel_y`) (1/16 pixel per frame,
-// 16-bit words): the horizontal one flips per particle, both drop by 16 after every second one.
-// Returns the vertical speed the next particle would have had.
-u16 spawn_effect_burst(Sim& g, u16 vel_x, u16 vel_y, u16 count);
+// with scratch.effect_frame, speeds fanning out from (`vel_x`, `vel_y`) (1/16 pixel per frame):
+// the horizontal one flips per particle, both drop by 16 after every second one. Returns the
+// vertical speed the next particle would have had.
+i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count);
 
 // SpawnFourDebrisParticles: four random pickups fly out of the burst origin (a transmuted
 // creature, a boss hit), fanning out from (32, -160).

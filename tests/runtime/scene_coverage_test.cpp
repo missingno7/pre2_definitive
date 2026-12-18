@@ -51,7 +51,8 @@ constexpr u16 kFrameGauge = 309;
 // between there and DrawSpriteObjects moves a slot).
 struct SlotView {
     unsigned slot = 0;
-    u16 frame = 0, x = 0, y = 0;
+    u16 frame = 0;
+    i16 x = 0, y = 0;
     u32 gen = 0;
 };
 
@@ -61,7 +62,7 @@ struct PassView {
     i32 camera_x = 0, camera_y = 0, shake = 0, view_w = 0, view_h = 0;
     std::vector<SlotView> slots;
     bool player_present = false;
-    u16 player_x = 0, player_y = 0;
+    i16 player_x = 0, player_y = 0;
 };
 
 // Per-tick state for the None / All comparison.
@@ -81,7 +82,7 @@ struct Rect {
     i32 left = 0, top = 0, bottom = 0, width = 0;
 };
 
-Rect placed(const PassView& v, u16 fw, u16 x, u16 y) {
+Rect placed(const PassView& v, u16 fw, i16 x, i16 y) {
     Rect r;
     const u16 f = fw & kFrameNumberMask;
     if (f >= tables::kFrameMetrics.size() || f == kFrameGauge) return r;
@@ -90,8 +91,8 @@ Rect placed(const PassView& v, u16 fw, u16 x, u16 y) {
     const u8 hx = mirror ? static_cast<u8>(m.width - m.hot_x) : m.hot_x;
     r.known = true;
     r.width = m.width;
-    r.left = static_cast<i16>(x) - static_cast<i8>(hx) - v.camera_x;
-    r.bottom = static_cast<i16>(y) + static_cast<i8>(m.hot_y) + v.shake - v.camera_y;
+    r.left = x - static_cast<i8>(hx) - v.camera_x;
+    r.bottom = y + static_cast<i8>(m.hot_y) + v.shake - v.camera_y;
     r.top = r.bottom - m.height;
     return r;
 }
@@ -121,7 +122,7 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
         if (sp.slot >= kMarginSlotBase) {
             ++st.record_margin;
             if (!sp.margin_only) fail("(b) a record sprite not margin_only", level, width, tick, sp.slot);
-            Rect r = placed(v, static_cast<u16>(sp.frame | (sp.mirror ? kFrameMirror : 0)), static_cast<u16>(sp.world_x), static_cast<u16>(sp.world_y));
+            Rect r = placed(v, static_cast<u16>(sp.frame | (sp.mirror ? kFrameMirror : 0)), static_cast<i16>(sp.world_x), static_cast<i16>(sp.world_y));
             if (!r.known) {
                 fail("(b) a record with an unknown frame", level, width, tick, sp.slot);
                 continue;
@@ -178,7 +179,7 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
     }
     // (c) the player's sprite, the modern camera's record
     for (const SceneSprite& sp : g.sprites)
-        if (sp.slot == kSlotPlayer && (!v.player_present || sp.world_x != static_cast<i16>(v.player_x) || sp.world_y != static_cast<i16>(v.player_y)))
+        if (sp.slot == kSlotPlayer && (!v.player_present || sp.world_x != v.player_x || sp.world_y != v.player_y))
             fail("(c) slot-1 sprite differs from the player's record", level, width, tick);
     if (g.modern != ModernCameraView{}) fail("(c) modern camera record with the modern camera off", level, width, tick);
 }
@@ -207,7 +208,7 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
             view.sim_step = s.present.sim_step + 1;
             view.camera_x = camera_px_x(s);
             view.camera_y = s.camera.camera_row * 16 + s.per_life.fine_scroll;
-            view.shake = static_cast<i16>(s.per_life.shake_rows);
+            view.shake = s.per_life.shake_rows;
             view.view_w = s.view.geo.width_px;
             view.view_h = s.view.geo.height_px;
             view.slots.clear();
@@ -243,9 +244,9 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
         u32 h = 2166136261u;
         for (unsigned slot = 0; slot < kWideSlotCount; ++slot) {
             const SlotHeader& sh = s.slots.header(slot);
-            for (const u16 w : {sh.x, sh.y, sh.frame}) h = (h ^ w) * 16777619u;
+            for (const u16 w : {as_unsigned(sh.x), as_unsigned(sh.y), sh.frame}) h = (h ^ w) * 16777619u;
         }
-        trace.push_back(TickState{s.slots.player.x, s.slots.player.y, s.camera.camera_col, s.camera.camera_row, s.game.score_low, s.rng.random_seed,
+        trace.push_back(TickState{as_unsigned(s.slots.player.x), as_unsigned(s.slots.player.y), s.camera.camera_col, s.camera.camera_row, s.game.score_low, s.rng.random_seed,
                                   s.per_life.fine_scroll, s.game.lives, s.life.energy, h});
         // A new set of keys every eight ticks: mostly right, often a jump, sometimes fire, down,
         // left, or left + right together (the idle look-around).

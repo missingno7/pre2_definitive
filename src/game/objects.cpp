@@ -149,7 +149,7 @@ ChainDot* alloc_debris_record(Sim& g) {
 // tile (fine scroll ignored). Original: IsInCameraWindow (carry set = outside).
 // Widescreen simulation (c/objects.c IsInCameraWindow): the view's own columns and rows with
 // the same margin, and the point must lie in the region's columns (pre2_view_candidate).
-bool is_in_camera_window(Sim& g, u16 x, u16 y) {
+bool is_in_camera_window(Sim& g, i16 x, i16 y) {
     constexpr int kMargin = 2;
     const ViewState& v = g.st.view;
     const int last_col = (v.variant ? v.geo.cols : 20) + kMargin;
@@ -200,12 +200,11 @@ void update_dying_creature(Sim& g, unsigned c) {
         return;
     }
     const bool on_screen = (creature.flags() & kFlagsDrawn) != 0;
-    if (!on_screen && player_y(g) < static_cast<i16>(creature.y)) {
+    if (!on_screen && player_y(g) < creature.y) {
         retire_creature(g, c);
         return;
     }
-    if (static_cast<i16>(creature.vel_y) < kFallSpeedLimit)
-        wrapping_add(creature.vel_y, kFallAcceleration);
+    if (creature.vel_y < kFallSpeedLimit) creature.vel_y += kFallAcceleration;
 }
 
 // Removes a creature that is off screen and far from the player, judged at the point (x, y).
@@ -213,7 +212,7 @@ void update_dying_creature(Sim& g, unsigned c) {
 // view width away in X or more than 300 px in Y. A committed creature (state >= kChildCommitted)
 // is retired; one still waiting is put back, so that its spawner can place it again.
 // Original: CullChildAt.
-void cull_far_creature(Sim& g, unsigned c, u16 x, u16 y) {
+void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
     constexpr u16 kFarY = 300;
     ChildSlot& creature = child_slot(g, c);
     if (creature.state == kChildDying) return;
@@ -255,9 +254,9 @@ void spawn_debris_line(Sim& g, const assets::Entity& spawner, u8 angle, u8 lengt
             continue;
         }
         d->x = spawner.x;
-        d->y = static_cast<u16>(spawner.y - kRopeTop);
+        d->y = wrap16(spawner.y - kRopeTop);
         d->angle = angle;
-        d->distance = static_cast<u8>(spacing * dot);
+        d->distance = static_cast<i8>(spacing * dot);
     }
 }
 
@@ -275,8 +274,8 @@ void swing_pendulum_to_angle(Sim& g, unsigned c) {
     // offset in pixels (the product fits in 16 bits for every byte radius).
     const int sine = tables::kSineTable[p.angle] >> 2;
     const int cosine = tables::kCosineTable[p.angle] >> 2;
-    creature.x = static_cast<u16>(spawner.x + ((sine * radius) >> 4));
-    creature.y = static_cast<u16>(spawner.y + ((cosine * radius) >> 4));
+    creature.x = wrap16(spawner.x + ((sine * radius) >> 4));
+    creature.y = wrap16(spawner.y + ((cosine * radius) >> 4));
     spawn_debris_line(g, spawner, p.angle, p.radius);
 }
 
@@ -284,7 +283,7 @@ void swing_pendulum_to_angle(Sim& g, unsigned c) {
 // Original: SetChildDirToPlayer.
 void face_player(Sim& g, unsigned c) {
     ChildSlot& creature = child_slot(g, c);
-    const bool player_left = static_cast<i16>(creature.x) > player_x(g);
+    const bool player_left = creature.x > player_x(g);
     creature.vel_x = player_left ? kFaceLeft : kFaceRight;
 }
 
@@ -309,8 +308,8 @@ void drain_player_energy(Sim& g) {
     constexpr u8 kFullHeartPieces = 5;
     constexpr u16 kBurstAbovePlayer = 48;
     constexpr u16 kHitBurstFrame = 0x2046;          // frame 0x46, drawn bit set
-    constexpr u16 kBurstSpeedX = 0x30;
-    constexpr u16 kBurstSpeedY = static_cast<u16>(-0x80);
+    constexpr i16 kBurstSpeedX = 0x30;
+    constexpr i16 kBurstSpeedY = -0x80;
     GameState& s = g.st;
     // Both counters are bytes read as signed: going below zero is the wrap to 255.
     --s.per_life.energy_pieces;
@@ -320,7 +319,7 @@ void drain_player_energy(Sim& g) {
         if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
     }
     s.scratch.effect_origin_x = s.slots.player.x;
-    s.scratch.effect_origin_y = static_cast<u16>(s.slots.player.y - kBurstAbovePlayer);
+    s.scratch.effect_origin_y = wrap16(s.slots.player.y - kBurstAbovePlayer);
     s.scratch.effect_frame = kHitBurstFrame;
     spawn_effect_burst(g, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
@@ -357,7 +356,7 @@ void spawn_drift_particle(Sim& g) {
     p.life = 132;
     p.link = SourceRef{SourceRef::kNone};
     const int drift = next_wind_random(g) & 0x0F;
-    p.vel_x = static_cast<u16>(-drift * 8);
+    p.vel_x = wrap16(-drift * 8);
     p.vel_y = 0;
 }
 
@@ -369,7 +368,7 @@ void spawn_falling_particle(Sim& g) {
     PoolSlot& p = particle_at(g.st, n);
     p.frame = 0x1CB;
     bump_slot_generation(g, particle_slot_number(n));
-    p.x = static_cast<u16>((next_wind_random(g) & 0x7F) - 16);
+    p.x = wrap16((next_wind_random(g) & 0x7F) - 16);
     p.y = 0;
     p.blink = 0;
     p.life = 66;
@@ -421,13 +420,13 @@ u16 step_creature_script(Sim& g, ChildSlot& creature) {
 // the behaviour of its spawner's kind (the creature walk of UpdateObjects).
 void update_creature(Sim& g, unsigned c) {
     ChildSlot& creature = child_slot(g, c);
-    wrapping_add(creature.y, pixel_step(creature.vel_y));
-    if (creature.vel_x != kFaceLeft) wrapping_add(creature.x, pixel_step(creature.vel_x));
+    creature.y += pixel_step(creature.vel_y);
+    if (creature.vel_x != kFaceLeft) creature.x += pixel_step(creature.vel_x);
 
     if (owner_of(g, c).flags & assets::kEntTerrain) update_object_terrain(g, c);
 
     const u16 frame = step_creature_script(g, creature);
-    const u16 mirror = static_cast<u16>(creature.vel_x & kFrameMirror);   // the sprite faces the way it moves
+    const u16 mirror = as_unsigned(creature.vel_x) & kFrameMirror;   // the speed's sign bit: the sprite faces the way it moves
     creature.frame = static_cast<u16>((creature.frame & (kFrameDrawn | kFrameFlash)) | mirror | frame);
 
     // The original indexes its handler table with the kind byte doubled in 8 bits, so kinds

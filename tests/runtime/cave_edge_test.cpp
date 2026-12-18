@@ -68,13 +68,13 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
         if (e.kind == FlowEventKind::LevelStart) started = true;
         if (e.kind == FlowEventKind::SequenceBegin && phase == Phase::Ride) {
             // The death sequence begins: the state is still the one the player died in.
-            o.death_x = game->state().slots.player.x;
+            o.death_x = as_unsigned(game->state().slots.player.x);
             o.death_camera = game->state().camera.camera_col;
         }
         if (e.kind == FlowEventKind::SequenceBegin && phase == Phase::After && verbose) {
             const GameState& d = game->state();
             std::printf("    later sequence at tick %d: player %u,%u camera %u,%u lives %u region %u\n", phase_tick,
-                        static_cast<unsigned>(d.slots.player.x), static_cast<unsigned>(d.slots.player.y), static_cast<unsigned>(d.camera.camera_col),
+                        static_cast<unsigned>(as_unsigned(d.slots.player.x)), static_cast<unsigned>(as_unsigned(d.slots.player.y)), static_cast<unsigned>(d.camera.camera_col),
                         static_cast<unsigned>(d.camera.camera_row), static_cast<unsigned>(d.game.lives), static_cast<unsigned>(d.view.region));
         }
         if (e.kind != FlowEventKind::TickBegin || !started || phase == Phase::Done) return;
@@ -156,8 +156,8 @@ Outcome run(const assets::AssetStore& store, int level, int rec, u16 width) {
                 next(Phase::Done);
             } else if (verbose && phase_tick % 4 == 1) {
                 const assets::TerrainEntity& t = s.live.terrain_entities[static_cast<std::size_t>(platform)];
-                std::printf("    ride %d: player %u,%u platform %u,%u on %u camera %u\n", phase_tick, static_cast<unsigned>(s.slots.player.x),
-                            static_cast<unsigned>(s.slots.player.y), static_cast<unsigned>(t.x), static_cast<unsigned>(t.y),
+                std::printf("    ride %d: player %u,%u platform %u,%u on %u camera %u\n", phase_tick, static_cast<unsigned>(as_unsigned(s.slots.player.x)),
+                            static_cast<unsigned>(as_unsigned(s.slots.player.y)), static_cast<unsigned>(as_unsigned(t.x)), static_cast<unsigned>(as_unsigned(t.y)),
                             static_cast<unsigned>(s.per_life.player_on_platform), static_cast<unsigned>(s.camera.camera_col));
             }
             break;
@@ -228,7 +228,7 @@ std::vector<Tick> random_play(const assets::AssetStore& store, int level, int re
             done = true;
             return;
         }
-        trace.push_back(Tick{s.slots.player.x, s.slots.player.y, s.camera.camera_col, s.camera.camera_row, s.game.score_low, s.rng.random_seed,
+        trace.push_back(Tick{as_unsigned(s.slots.player.x), as_unsigned(s.slots.player.y), s.camera.camera_col, s.camera.camera_row, s.game.score_low, s.rng.random_seed,
                              s.game.lives, s.life.energy});
         // A new set of keys every eight ticks: mostly a direction, often a jump, sometimes fire.
         if (trace.size() % 8 == 1) {

@@ -45,7 +45,7 @@ void draw_panel(Sim& g, u8 glyph) { record_level9_panel(g, glyph); }
 // particles, as the debris of the other bosses.
 void emit_sparkles(Sim& g) {
     struct Velocity {
-        int x, y;
+        i16 x, y;
     };
     constexpr Velocity kFan[] = {{32, -160}, {-32, -160}, {16, -176}, {-16, -176}};
     Scratch& sc = g.st.scratch;
@@ -53,7 +53,7 @@ void emit_sparkles(Sim& g) {
     sc.effect_origin_y = kWindowTop;
     for (const Velocity& v : kFan) {
         sc.effect_frame = kSparkleFrame;
-        spawn_effect_burst(g, static_cast<u16>(v.x), static_cast<u16>(v.y), 1);
+        spawn_effect_burst(g, v.x, v.y, 1);
     }
 }
 
@@ -86,8 +86,9 @@ void check_weapon_hits(Sim& g) {
     Level9State& l9 = g.st.level9;
     for (const ProjectileSlot& p : g.st.slots.projectiles) {
         if (p.is_free()) continue;
-        if (p.x < kWindowLeft || p.x >= kWindowLeft + kWindowSize) continue;
-        if (p.y < kWindowTop || p.y >= kWindowTop + kWindowSize) continue;
+        // The original compares the position unsigned (a negative one is far right / below).
+        if (as_unsigned(p.x) < kWindowLeft || as_unsigned(p.x) >= kWindowLeft + kWindowSize) continue;
+        if (as_unsigned(p.y) < kWindowTop || as_unsigned(p.y) >= kWindowTop + kWindowSize) continue;
         l9.level9_script_ptr = tables::kLevel9ScriptHit;
         // The energy is the word's low byte (the high byte is kept): down by one, not below 0.
         const unsigned energy = l9.level9_boss_energy & 0xFFu;

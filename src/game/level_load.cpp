@@ -277,9 +277,9 @@ void show_level_code_digits(Sim& g) {
         if (digit < 16) digits[count++] = i;
     }
     if (count == 0 || count % 4 != 0) return;
-    // The original's bubble sort swaps only a strictly smaller X: a stable sort.
+    // The original's bubble sort swaps only a strictly smaller X (compared unsigned): a stable sort.
     std::stable_sort(digits.begin(), digits.begin() + static_cast<std::ptrdiff_t>(count),
-                     [&](u16 a, u16 b) { return pickups[a].x < pickups[b].x; });
+                     [&](u16 a, u16 b) { return as_unsigned(pickups[a].x) < as_unsigned(pickups[b].x); });
     u8 code_level = g.st.game.current_level;
     if (g.st.game.expert_mode != 0) code_level += 10;
     // The level number is sign-extended from its byte (always below 80h).

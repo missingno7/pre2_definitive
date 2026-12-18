@@ -36,8 +36,8 @@ const tables::BossJoint& find_joint(u16 parent_frame, u16 child_frame) {
 void attach(BossPose& child, const BossPose& parent, bool mirrored) {
     const tables::BossJoint& joint = find_joint(parent.frame, child.frame);
     const int offset_x = mirrored ? -joint.dx : joint.dx;
-    child.x = static_cast<u16>(parent.x + offset_x);
-    child.y = static_cast<u16>(parent.y + joint.dy);
+    child.x = wrap16(parent.x + offset_x);
+    child.y = wrap16(parent.y + joint.dy);
 }
 
 // The five parts of `op` from the anchor's position (Original: ComputeBossPose).
@@ -56,9 +56,8 @@ void compute_pose(Sim& g, const tables::BossOp& op) {
     // The lowered variant: the middle part 2 px lower, the parts on it 1 px (they were placed
     // from it before it moved).
     if (g.st.boss.boss_op_byte & boss_detail::kLoweredPose) {
-        pose[kMiddlePart].y = static_cast<u16>(pose[kMiddlePart].y + 2);
-        for (unsigned part = kWeakPart; part < kBossPoseCount; ++part)
-            pose[part].y = static_cast<u16>(pose[part].y + 1);
+        pose[kMiddlePart].y += 2;
+        for (unsigned part = kWeakPart; part < kBossPoseCount; ++part) ++pose[part].y;
     }
     // Mirrored (the player is to the right): every frame's mirror bit toggles, so the table's
     // pre-mirrored frames turn the other way.

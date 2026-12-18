@@ -82,7 +82,7 @@ void look_around(Sim& g) {
     // c/player.c idle look: the view geometry's idle_look_left / right (2 / 17, measured on the
     // original window centred in a wider view). The player's column in the view is compared
     // unsigned, as in the original: left of the view counts as far right.
-    const u16 view_column = static_cast<u16>(tile_of(x_of(p)) - s.camera.camera_col);
+    const u16 view_column = static_cast<u16>(tile_of(p.x) - s.camera.camera_col);
     if (!body_mirrored(p)) {
         if (view_column > s.view.geo.idle_look_left) scroll_view_right(g);
     } else {
@@ -108,11 +108,11 @@ void update_player_state_idle(Sim& g, u8 script) {
         if (pl.jump_frame > 4) apply_wind_drift(g);
         return;
     }
-    const int speed = std::abs(vel_x_of(p));
+    const int speed = std::abs(p.vel_x);
     if (speed >= kSkidSpeed) {
         // sliding the way the body faces: the skid, with dust every fourth frame; sliding
         // backwards: the standing frame
-        const bool moving_left = vel_x_of(p) < 0;
+        const bool moving_left = p.vel_x < 0;
         if (body_mirrored(p) == moving_left) {
             set_player_anim_locked(g, kAnimSkid, kAnimSkid);
             advance_player_anim(g);
@@ -151,13 +151,13 @@ void jump_body(Sim& g) {
     if (jump_frame < kJumpArcFrames) {
         i16 lift = tables::kJumpArcVelTable[jump_frame];
         if (pl.player_alt_mode_flag != 0) lift >>= 1;   // the vehicle hops lower (rounding down)
-        p.vel_y = vel_y_of(p) + lift;
+        p.vel_y = p.vel_y + lift;
     } else {
         apply_player_gravity(g, kFallSpeed);
     }
     // quirk: an unsigned compare, so every leftward speed counts as fast and only slows down
     // (physics-and-collision.md 4)
-    if (p.vel_x < kJumpSpeed) apply_player_acceleration(g, kJumpSpeed);
+    if (as_unsigned(p.vel_x) < kJumpSpeed) apply_player_acceleration(g, kJumpSpeed);
     else apply_player_friction(g);
     set_player_anim(g, kAnimJump, kAnimJump);
     advance_player_anim(g);
@@ -189,7 +189,7 @@ void update_player_vehicle_up(Sim& g) {
     }
     pl.player_air_flags = kFlying;
     pl.momentum_counter = kVehicleTakeOffLift;
-    p.y = y_of(p) - 3;
+    p.y -= 3;
     pl.stroke_counter = 0;
     apply_wind_drift(g);
     apply_wind_drift(g);
@@ -205,7 +205,7 @@ void update_player_state_charge(Sim& g, u8 script) {
     s.per_life.player_action_ticks = 0;
     s.per_life.landing_block_timer = 4;
     increment_charge_level(g);
-    const int speed = std::abs(vel_x_of(s.slots.player));
+    const int speed = std::abs(s.slots.player.vel_x);
     if (speed > kCrawlSpeed) {
         update_player_state_idle(g, script);
         return;
@@ -240,7 +240,7 @@ void update_player_state_run(Sim& g, u8 key, u8 script) {
         return;
     }
     // the 16-bit absolute value, compared signed: -32768 stays negative, as in the original
-    const i16 speed = static_cast<i16>(std::abs(vel_x_of(s.slots.player)));
+    const i16 speed = wrap16(std::abs(s.slots.player.vel_x));
     if (speed >= kVehicleRunUpSpeed && s.per_life.player_alt_mode_flag != 0) {
         s.per_life.stroke_counter = sat_inc8(s.per_life.stroke_counter);
         if (s.per_life.stroke_counter == kRunUpTrailFrame) emit_player_trail(g);
@@ -258,7 +258,7 @@ void update_player_state_hurt(Sim& g, u8 script) {
     apply_player_friction(g);
     // quirk: the animation key is the low byte of the speed after friction, not the state 8
     // (player.md 3)
-    set_player_anim(g, lo8(g.st.slots.player.vel_x), script);
+    set_player_anim(g, lo8(as_unsigned(g.st.slots.player.vel_x)), script);
     advance_player_anim(g);
 }
 
@@ -290,10 +290,10 @@ void dispatch_player_state(Sim& g, PlayerStateHandler handler, u8 key, u8 script
 void apply_player_acceleration(Sim& g, i16 speed_limit) {
     PlayerSlot& p = g.st.slots.player;
     i16 push = 0;
-    if (g.st.per_life.horizontal_input_held != 0) push = static_cast<i16>(p.facing * 16);
+    if (g.st.per_life.horizontal_input_held != 0) push = p.facing * 16;
     // a shift by 16 or more leaves only the sign, as a shift by 15
     push >>= p.motion_shift > 15 ? 15 : p.motion_shift;
-    const i16 speed = vel_x_of(p) + push;
+    const i16 speed = p.vel_x + push;
     const i16 min_speed = -speed_limit;
     if (speed >= speed_limit) p.vel_x = speed_limit;
     else if (speed <= min_speed) p.vel_x = min_speed;
@@ -305,7 +305,7 @@ void apply_player_acceleration(Sim& g, i16 speed_limit) {
 void apply_wind_drift(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
     p.vel_x -= g.st.per_life.snow_wind >> 3;
-    if (vel_x_of(p) < kWindFloorSpeed) p.vel_x = static_cast<u16>(kWindFloorSpeed);
+    if (p.vel_x < kWindFloorSpeed) p.vel_x = kWindFloorSpeed;
 }
 
 // Original: ApplyPlayerGravity. The fall speed grows by 16 up to fall_speed_limit (a faster fall
@@ -317,7 +317,7 @@ void apply_player_gravity(Sim& g, i16 fall_speed_limit) {
         gravity = 4;
         fall_speed_limit >>= 3;
     }
-    const i16 speed = vel_y_of(p) + gravity;
+    const i16 speed = p.vel_y + gravity;
     p.vel_y = speed < fall_speed_limit ? speed : fall_speed_limit;
 }
 
@@ -325,11 +325,11 @@ void apply_player_gravity(Sim& g, i16 fall_speed_limit) {
 // count taken modulo 32), keeping its sign.
 void apply_player_friction(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
-    const bool leftward = vel_x_of(p) < 0;
+    const bool leftward = p.vel_x < 0;
     const int slowdown = 12 >> (p.motion_shift & 31u);
-    int speed = std::abs(vel_x_of(p));
+    int speed = std::abs(p.vel_x);
     speed = speed >= slowdown ? speed - slowdown : 0;
-    p.vel_x = static_cast<u16>(leftward ? -speed : speed);
+    p.vel_x = wrap16(leftward ? -speed : speed);
 }
 
 // Original: ApplyAirMotionAnim. Air control and gravity, then the airborne body frame: the
@@ -342,9 +342,9 @@ void apply_air_motion_anim(Sim& g) {
     apply_player_gravity(g, kFallSpeed);
     u8 frame = 0;
     if (s.per_life.player_alt_mode_flag != 0) {
-        frame = vel_y_of(p) >= 0 ? kFrameVehicleFalling : kFrameVehicleRising;
+        frame = p.vel_y >= 0 ? kFrameVehicleFalling : kFrameVehicleRising;
     } else {
-        if (vel_y_of(p) <= 0) return;
+        if (p.vel_y <= 0) return;
         s.per_life.jump_cooldown = kJumpCooldown;
         if (s.per_life.attack_anim_lock != 0) return;
         frame = s.per_life.fall_counter >= 12 ? kFrameFallingLong : kFrameFalling;
@@ -359,7 +359,7 @@ void set_player_airborne(Sim& g) { g.st.per_life.airborne_flag |= 1; }
 // had refused it, and the player stops.
 void block_player_horizontal(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
-    p.x = x_of(p) - pixel_step(vel_x_of(p));
+    p.x -= pixel_step(p.vel_x);
     p.vel_x = 0;
 }
 
@@ -382,7 +382,7 @@ void emit_player_trail(Sim& g) { emit_player_trail_at(g, g.st.slots.player.x, g.
 
 // Original: EmitPlayerTrailAt. A dust record at the ring head; the head steps back one record,
 // from the first to the last.
-void emit_player_trail_at(Sim& g, u16 x, u16 y) {
+void emit_player_trail_at(Sim& g, i16 x, i16 y) {
     u8& head = g.st.life.popup_ring_head;
     if (head >= kTrailSlots) unreachable_quirk("PopupRingHead outside the trail ring");
     TrailSlot& t = g.st.slots.trail[head];

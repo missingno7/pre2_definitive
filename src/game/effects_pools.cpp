@@ -97,9 +97,9 @@ void spawn_debris_element(Sim& g, u16 frame, unsigned source_slot) {
 }
 
 // SpawnEffectBurst.
-u16 spawn_effect_burst(Sim& g, u16 vel_x, u16 vel_y, u16 count) {
+i16 spawn_effect_burst(Sim& g, i16 vel_x, i16 vel_y, u16 count) {
     GameState& s = g.st;
-    // Signed speeds, 1/16 pixel per frame; the fan is computed in 16 bits like the original's.
+    // Speeds in 1/16 pixel per frame; the fan is computed in 16 bits like the original's.
     i16 speed_x = vel_x;
     i16 speed_y = vel_y;
     u16 remaining = count;   // 0: the first decrement wraps, so every free record is used
@@ -153,7 +153,7 @@ u16 random_pickup_frame(Sim& g) {
 void scatter_player_energy(Sim& g) {
     GameState& s = g.st;
     s.scratch.effect_origin_x = s.slots.player.x;
-    s.scratch.effect_origin_y = s.slots.player.y - kEnergyScatterHeight;
+    s.scratch.effect_origin_y = wrap16(s.slots.player.y - kEnergyScatterHeight);
     // Six bones per heart plus one per loose piece. The pieces are added to the low byte only (no
     // carry); with at most three hearts and five pieces that is simply the sum.
     const u16 heart_bones = 6 * s.life.energy;
@@ -162,7 +162,7 @@ void scatter_player_energy(Sim& g) {
     s.life.energy = 0;
     s.per_life.energy_pieces = 0;
     s.scratch.effect_frame = kFrameDrawn | kBonesFrame;
-    spawn_effect_burst(g, speed_word(48), speed_word(-128), (heart_bones & 0xFF00) | count_low);
+    spawn_effect_burst(g, 48, -128, (heart_bones & 0xFF00) | count_low);
 }
 
 }  // namespace effects_detail
@@ -193,14 +193,15 @@ u16 cell_above(u16 cell) { return static_cast<u16>(cell - 256); }
 void move_burst_particle(Sim& g, PoolSlot& p) {
     GameState& s = g.st;
     p.x += pixel_step(p.vel_x);
-    if (static_cast<i16>(p.x) < 0) {
+    if (p.x < 0) {
         p.x = 0;
         p.vel_x = -p.vel_x;
     }
     // The particle turns back at the map's right edge like at the left edge, but its position is
     // not set to the edge. The floppy release's program lacks this line: its pieces leave the map
     // (DEVIATIONS.md "The floppy release's program").
-    if (p.x >= kMapWidthPx) p.vel_x = -p.vel_x;
+    // The edge test compares the position unsigned (a negative one was set to 0 above).
+    if (as_unsigned(p.x) >= kMapWidthPx) p.vel_x = -p.vel_x;
     const i16 speed_y = p.vel_y;
     const i16 step_y = pixel_step(speed_y);
     p.y += step_y;
@@ -209,7 +210,8 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
 
     const u16 frame_number = p.frame & kFrameNumberMask;
     if (is_rubble_frame(frame_number)) {
-        if (p.life > kRubbleMaxLife) p.life = kRubbleMaxLife;
+        // The original compares the life unsigned (it is positive here).
+        if (as_unsigned(p.life) > kRubbleMaxLife) p.life = kRubbleMaxLife;
         return;
     }
     if (frame_number == kWallPieceFrame) return;
@@ -218,7 +220,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
     if (step_y > 0) {
         // Moving down onto ground: bounce at half the speed and lose some horizontal speed.
         if (s.level.tables.ground_type_table[s.level.map[cell]] != 0) {
-            const i16 rebound = -static_cast<i16>(p.vel_y);
+            const i16 rebound = -p.vel_y;
             p.vel_y = rebound >> 1;
             const i16 speed_x = p.vel_x;
             const i16 slowed = speed_x < 0 ? speed_x + kGroundFriction : speed_x - kGroundFriction;
@@ -245,9 +247,9 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
 // The sway of a pickup on screen, stepped on even frames: its phase (a signed byte) goes up by one
 // and from +4 turns to -3; the new phase is added to the pickup's Y, so it bobs up and down.
 i16 step_sway(assets::EffectSource& pickup) {
-    i16 phase = static_cast<i8>(pickup.sway) + 1;
-    if (static_cast<i8>(phase) >= 4) phase = 1 - phase;
-    pickup.sway = static_cast<u8>(phase);
+    i16 phase = pickup.sway + 1;
+    if (static_cast<i8>(phase) >= 4) phase = 1 - phase;   // tested as the byte it is stored as
+    pickup.sway = static_cast<i8>(phase);
     return phase;
 }
 

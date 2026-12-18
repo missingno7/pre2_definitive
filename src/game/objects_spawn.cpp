@@ -39,7 +39,7 @@ bool player_in_tile_box(Sim& g, const assets::Entity& spawner) {
 }
 
 // Fills creature c, just allocated for spawner `ref`, at (x, y).
-void init_creature(Sim& g, unsigned c, EntityRef ref, u16 x, u16 y) {
+void init_creature(Sim& g, unsigned c, EntityRef ref, i16 x, i16 y) {
     const assets::Entity& spawner = entity_at(g, ref);
     ChildSlot& creature = child_slot(g, c);
     creature.hit_counter = 0;
@@ -90,12 +90,11 @@ bool spawn_dropper(Sim& g, EntityRef ref) {
     if (alloc_child_record(g, c)) return false;
     // c/objects.c SpawnDropOverPlayer: the widescreen simulation measures in its own view.
     const ViewState& v = g.st.view;
-    const u16 side = static_cast<u16>((v.variant ? v.geo.width_px : kClassicViewWidth) / 2 + 32);
+    const i16 side = static_cast<i16>((v.variant ? v.geo.width_px : kClassicViewWidth) / 2 + 32);
     const u16 above = v.variant ? v.geo.height_px : kClassicViewHeight;
     g.st.per_life.spawn_side_toggle ^= 1;
     const bool left = g.st.per_life.spawn_side_toggle != 0;
-    init_creature(g, c, ref, static_cast<u16>(g.st.slots.player.x + directed(side, left)),
-                  static_cast<u16>(g.st.slots.player.y - above));
+    init_creature(g, c, ref, wrap16(g.st.slots.player.x + directed(side, left)), wrap16(g.st.slots.player.y - above));
     spawner.flags = kFlagsDropper;
     return true;
 }
@@ -127,7 +126,7 @@ bool spawn_patroller(Sim& g, EntityRef ref) {
 // The charger's landing row: the first ground cell with two free cells above it, searched
 // upward from 4 rows below the player for at most 10 rows, skipping rows past the map's bottom and
 // stopping above row 3. Original: the search of SpawnChildOnPlayerBox.
-std::optional<u16> charger_landing_cell(Sim& g, u16 x) {
+std::optional<u16> charger_landing_cell(Sim& g, i16 x) {
     constexpr int kRowsBelowPlayer = 4;
     constexpr int kTries = 10;
     constexpr int kTopRow = 3;
@@ -163,13 +162,13 @@ bool spawn_charger(Sim& g, EntityRef ref) {
     g.st.scratch.last_spawned_child = static_cast<u8>(c);
     u8& next_offset = g.st.level.player_box_spawn_index;
     const i16 player = player_x(g);
-    const u16 x = static_cast<u16>(player + tables::kPlayerBoxSpawnOffsets[next_offset & 7]);
+    const i16 x = wrap16(player + tables::kPlayerBoxSpawnOffsets[next_offset & 7]);
     next_offset = static_cast<u8>((next_offset + 1) & 7);
     creature.x = x;
-    creature.vel_x = static_cast<i16>(x) > player ? kFaceLeft : u16{0};
+    creature.vel_x = x > player ? kFaceLeft : i16{0};
     const std::optional<u16> ground = charger_landing_cell(g, x);
     if (!ground) return false;
-    creature.y = static_cast<u16>((*ground >> 8) * kTilePx);
+    creature.y = wrap16((*ground >> 8) * kTilePx);
     creature.frame = spawner.sprite;
     creature.owner = ref;
     spawner.flags = kFlagsPassive;
@@ -188,7 +187,7 @@ bool spawn_ambusher(Sim& g, EntityRef ref) {
     spawner.flags = kFlagsHidden;
     const u8 rise = static_cast<u8>(next_wind_random(g) & 0x3F);
     ChildSlot& creature = child_slot(g, g.st.scratch.last_spawned_child);
-    wrapping_add(creature.y, -rise);
+    creature.y -= rise;
     return true;
 }
 
@@ -199,7 +198,7 @@ bool spawn_roller(Sim& g, EntityRef ref) {
     constexpr int kMinDrop = 0xB4;
     constexpr int kMaxDrop = 0x168;
     assets::Entity& spawner = entity_at(g, ref);
-    if (player_y(g) <= static_cast<i16>(spawner.y)) return false;
+    if (player_y(g) <= spawner.y) return false;
     // c/objects.c SpawnChildOnApproach: the near limit is a view width (the spawner point is then
     // off screen wherever the player stands in the follow band); the widescreen simulation
     // measures it in its own width. The far limit stays 320 px beyond it.

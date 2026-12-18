@@ -84,8 +84,8 @@ u8 vertical_scroll_step(const Sim& g, u16 distance) {
 // The vertical dead zone: the player's row in the view at or beyond `low_edge` (or `high_edge`)
 // starts a scroll that brings him to `low_target` (or `high_target`). Rows count from the top.
 struct DeadZone {
-    int low_edge, low_target;     // the player low in the view: the camera moves down
-    int high_edge, high_target;   // the player high in the view: the camera moves up
+    i16 low_edge, low_target;     // the player low in the view: the camera moves down
+    i16 high_edge, high_target;   // the player high in the view: the camera moves up
 };
 constexpr DeadZone kDeadZoneMoving{9, 3, 2, 8};      // falling: look ahead down; rising: up
 constexpr DeadZone kDeadZoneStanding{10, 9, 3, 8};
@@ -105,21 +105,21 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
     if (player.vel_y == 0) pl.v_scroll_active = 0;
 
     // The player's row in the view: a dead-zone edge retargets the follow.
-    const i16 row_in_view = static_cast<i16>((static_cast<i16>(player.y) >> 4) - s.camera.camera_row);
+    const i16 row_in_view = wrap16((player.y >> 4) - s.camera.camera_row);
     const DeadZone& zone = player.vel_y != 0                          ? kDeadZoneMoving
                            : (flags & kLevelFlagAltDeadZone) == 0 ? kDeadZoneStanding
                                                                   : kDeadZoneStandingAlt;
-    int target = -1;
+    i16 target = -1;
     if (row_in_view >= zone.low_edge) target = zone.low_target;
     else if (row_in_view <= zone.high_edge) target = zone.high_target;
     if (target >= 0) {
-        pl.v_scroll_target_row = static_cast<u16>(target);
+        pl.v_scroll_target_row = target;
         ++pl.v_scroll_active;   // quirk: a byte counter of trigger frames, wraps to 0 (idle)
     }
     if (pl.v_scroll_active == 0) return;
 
     const u16 band_top = s.live.header.camera_band_top_row;
-    const bool in_band = player.y <= band_floor_y(band_top);
+    const bool in_band = as_unsigned(player.y) <= band_floor_y(band_top);   // compared unsigned
     const i16 target_row = pl.v_scroll_target_row;
     // The pixel line the player should end on, and the player's Y in the scrolled view (both
     // 16-bit: their difference indexes the step table).
@@ -159,7 +159,7 @@ void update_horizontal_camera(Sim& g) {
     GameState& s = g.st;
     const ViewGeometry& v = s.view.geo;
     const PlayerSlot& player = s.slots.player;
-    const i16 column = static_cast<i16>((static_cast<i16>(player.x) >> 4) - s.camera.camera_col);
+    const i16 column = wrap16((player.x >> 4) - s.camera.camera_col);
     // Compared unsigned: a player left of the view counts as outside it too.
     const bool outside_view = static_cast<u16>(column) >= v.cols;
     if (!outside_view && s.per_life.player_on_platform == 0 && player.vel_x == 0) {
@@ -169,7 +169,7 @@ void update_horizontal_camera(Sim& g) {
     const u8 dir = s.per_life.h_scroll_dir;
     if (dir == kFollowIdle) {
         // Choose a side (by the push, else by the half of the view he is in); no scroll yet.
-        const bool right = player.vel_x == 0 ? column >= v.follow_center : static_cast<i16>(player.vel_x) >= 0;
+        const bool right = player.vel_x == 0 ? column >= v.follow_center : player.vel_x >= 0;
         if (right && column >= v.follow_start_right) s.per_life.h_scroll_dir = kFollowRight;
         if (!right && column <= v.follow_start_left) s.per_life.h_scroll_dir = kFollowLeft;
         return;
@@ -197,7 +197,7 @@ constexpr int kBandPull = follow::kCatchUpMax;
 u16 camera_band_row(const GameState& s, u16 limit_row) {
     if ((s.live.header.level_flags & kLevelFlagForcedDownScroll) != 0) return limit_row;
     const u16 band = s.live.header.camera_band_top_row;
-    if (s.slots.player.y > band_floor_y(band)) return limit_row;
+    if (as_unsigned(s.slots.player.y) > band_floor_y(band)) return limit_row;   // compared unsigned
     const u32 row = u32{band} + 1u;
     return row < limit_row ? static_cast<u16>(row) : limit_row;
 }
@@ -214,8 +214,8 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     // At a cut the player's record is placed but may not show a frame yet (EnterLevelView runs
     // before the first sprite pass): the seed frames his position all the same.
     v.subject = !p.is_free() || cut;
-    v.x = static_cast<i16>(p.x);
-    v.y = static_cast<i16>(p.y);
+    v.x = p.x;
+    v.y = p.y;
     // AirborneFlag after UpdatePlayerCollision: 2 = FinishPlayerLanding ran this frame (a landing
     // on a ground tile, or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity
     // sets for any ride, vertical ones included); 1 = in the air; 0 = the hard-landing bounce;
@@ -376,11 +376,10 @@ void update_camera_shake(Sim& g) {
     // of its speed, 20h: player.md 3) keep the player on the ground.
     constexpr u8 kAnimCrouch = 5;
     constexpr u8 kAnimCrawlFullSpeed = 0x20;
-    u16 rows = 0;
+    i16 rows = 0;
     if ((pl.sprite_pass_counter & 1) != 0) {
         PlayerSlot& player = s.slots.player;
-        if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrawlFullSpeed)
-            player.y = static_cast<u16>(player.y - 3);
+        if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrawlFullSpeed) player.y -= 3;
         ++pl.shake_magnitude;   // a byte: wraps to 0 (no shake) after 255
         rows = pl.shake_magnitude;
     }

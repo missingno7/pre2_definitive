@@ -33,9 +33,9 @@ constexpr u8 kEndSignalEnding = 0xFF;
 // The death bounce: the hero's upward speed starts at 15 and drops by 1 before each move (the
 // first move is 14 pixels up), down to a fall of at most 16 pixels a frame; the hero drifts 5
 // pixels a frame toward the middle of the view.
-constexpr u16 kBounceJumpSpeed = 15;
+constexpr i16 kBounceJumpSpeed = 15;
 constexpr int kBounceMaxFallSpeed = 16;
-constexpr u16 kBounceDriftSpeed = 5;
+constexpr i16 kBounceDriftSpeed = 5;
 
 // The routine's answer to the frame: whether the frame ends with a restart of the level loop
 // (CF in the original) and the restart value (AX: 0 the next level, 1 the front end).
@@ -253,13 +253,13 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
 void begin_death_bounce(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& hero = s.slots.player;
-    start_sound_effect(g, kSoundDeathBounce, AudioSource{AudioSourceKind::Player, false, static_cast<i16>(hero.x), static_cast<i16>(hero.y)});
+    start_sound_effect(g, kSoundDeathBounce, AudioSource{AudioSourceKind::Player, false, hero.x, hero.y});
     hero.blink = 0;
     set_slot_frame(g, kSlotPlayer, kDeathFrame);
     hero.vel_y = kBounceJumpSpeed;
     // The middle of the view: half the view's width right of the camera (an unsigned compare).
     const u16 view_middle = static_cast<u16>(camera_px_x(s) + s.view.geo.width_px / 2);
-    hero.vel_x = hero.x < view_middle ? kBounceDriftSpeed : static_cast<u16>(-kBounceDriftSpeed);
+    hero.vel_x = as_unsigned(hero.x) < view_middle ? kBounceDriftSpeed : i16{-kBounceDriftSpeed};
     s.flow.bounce = BouncePhase::Frame;
     s.flow.bounce_frames = 0;
 }
@@ -296,11 +296,11 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
         case BouncePhase::Present: {
             const Pace w = wait_sound_ticks(g);
             if (w != Pace::Now) return w;
-            hero.x = static_cast<u16>(hero.x + hero.vel_x);
-            int rise = static_cast<i16>(hero.vel_y) - 1;   // y grows down: up is positive here
+            hero.x += hero.vel_x;
+            int rise = hero.vel_y - 1;   // y grows down: up is positive here
             if (rise < -kBounceMaxFallSpeed) rise = -kBounceMaxFallSpeed;
-            hero.vel_y = static_cast<u16>(rise);
-            hero.y = static_cast<u16>(hero.y - rise);
+            hero.vel_y = wrap16(rise);
+            hero.y = wrap16(hero.y - rise);
             ++f.bounce_frames;
             if (f.bounce_frames < kBounceFrames) {
                 f.bounce = BouncePhase::Frame;

@@ -29,7 +29,7 @@ namespace {
 constexpr u16 kGaugeFrame = 0x0135;
 constexpr int kGaugeLeftX = 13;   // (cyxx/blues draws from 8: the original loads 8, then 13 over it)
 constexpr int kGaugeSpacing = 5;
-constexpr u16 kGaugeY = 170;
+constexpr i16 kGaugeY = 170;
 constexpr u8 kBossMusicSlot = 0x0D;   // resource slot of MONSTER.TRK
 
 constexpr u16 kKeyFrame = 0x0063;     // the key that opens the exit (blues: the lighter)
@@ -43,13 +43,13 @@ void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
     if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
 }
 
-void knock_back_player(Sim& g, int vel_x, int vel_y) {
+void knock_back_player(Sim& g, i16 vel_x, i16 vel_y) {
     PlayerSlot& player = g.st.slots.player;
     player.blink = kHurtFrames;
     g.st.per_life.attack_anim_lock = 0;
-    player.vel_y = static_cast<u16>(vel_y);
+    player.vel_y = vel_y;
     player.motion_shift = kKnockbackTraction;
-    player.vel_x = static_cast<u16>(vel_x);
+    player.vel_x = vel_x;
 }
 
 void set_gauge_sprites(Sim& g, unsigned count) {
@@ -61,7 +61,7 @@ void set_gauge_sprites(Sim& g, unsigned count) {
             continue;
         }
         set_slot_frame(g, kSlotGauge0 + i, kGaugeFrame);
-        g.st.slots.gauge[i].x = static_cast<u16>(kGaugeLeftX + kGaugeSpacing * static_cast<int>(i));
+        g.st.slots.gauge[i].x = wrap16(kGaugeLeftX + kGaugeSpacing * static_cast<int>(i));
         g.st.slots.gauge[i].y = kGaugeY;
     }
 }
@@ -72,11 +72,11 @@ void spawn_defeat_debris(Sim& g) {
     };
     constexpr Offset kFans[] = {{0, 0}, {32, 32}, {-32, 32}, {-64, -32}};
     Scratch& sc = g.st.scratch;
-    const u16 origin_x = sc.effect_origin_x;
-    const u16 origin_y = sc.effect_origin_y;
+    const i16 origin_x = sc.effect_origin_x;
+    const i16 origin_y = sc.effect_origin_y;
     for (const Offset& o : kFans) {
-        sc.effect_origin_x = static_cast<u16>(origin_x + o.x);
-        sc.effect_origin_y = static_cast<u16>(origin_y + o.y);
+        sc.effect_origin_x = wrap16(origin_x + o.x);
+        sc.effect_origin_y = wrap16(origin_y + o.y);
         spawn_four_debris_particles(g);
     }
     sc.effect_frame = kKeyFrame;
@@ -121,7 +121,7 @@ constexpr u16 kRetreatFrames = 44;
 // Speeds, 1/16 px per frame (y: negative is up).
 constexpr int kGravity = 16;
 constexpr int kTerminalFallVelY = 224;
-constexpr int kLeapVelY = -224;
+constexpr i16 kLeapVelY = -224;
 
 // Frames of the guard part with the guard raised: a weapon striking it is destroyed.
 constexpr u16 kGuardRaisedFrameA = 0x019C;
@@ -143,8 +143,8 @@ AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
     const SlotHeader& h = g.st.slots.header(slot);
     AudioSource src;
     src.kind = kind;
-    src.x = static_cast<i16>(h.x);
-    src.y = static_cast<i16>(h.y);
+    src.x = h.x;
+    src.y = h.y;
     src.slot = static_cast<u8>(slot);
     return src;
 }
@@ -183,12 +183,12 @@ void check_player_contact(Sim& g) {
     const unsigned weak = boss_part_slot(g.st.boss.boss_weak_part_slot);
     if (!test_hitbox_overlap(g, kSlotPlayer, weak)) return;
     if (g.st.scratch.landing_flag == 0) return;
-    int bounce = kBounceVelY;
+    i16 bounce = kBounceVelY;
     if (g.st.input.input_up != 0) {
         bounce = kHighBounceVelY;
         start_sound_effect(g, boss_detail::kSoundHighBounce, slot_source(g, AudioSourceKind::Boss, weak));
     }
-    g.st.slots.player.vel_y = static_cast<u16>(bounce);
+    g.st.slots.player.vel_y = bounce;
 }
 
 // Whether the live weapon in `slot` hits the weak part (Original: CheckHazardHitsBoss). A weapon
@@ -221,19 +221,18 @@ void gorilla_hit(Sim& g, unsigned slot) {
 
     assets::BossBlock& boss = g.st.live.boss;
     const int damage = g.st.game.player_attack_power;
-    const i16 energy = static_cast<i16>(boss.boss_energy - damage);
-    boss.boss_energy = static_cast<u16>(energy);
-    if (energy < 0) {
+    boss.boss_energy = wrap16(boss.boss_energy - damage);
+    if (boss.boss_energy < 0) {
         // The weapon is not destroyed and the state timer runs on.
         boss.boss_state = kDefeated;
-        g.st.per_life.boss_vel_y = static_cast<u16>(-128);
+        g.st.per_life.boss_vel_y = -128;
         return;
     }
     if (damage > kStaggeringDamage) {
         // Thrown back, away from the player, and up (higher when it was falling).
-        const bool right_of_player = static_cast<i16>(boss.boss_x) >= static_cast<i16>(g.st.slots.player.x);
-        g.st.per_life.boss_vel_x = static_cast<u16>(right_of_player ? 48 : -48);
-        g.st.per_life.boss_vel_y = static_cast<u16>(static_cast<i16>(g.st.per_life.boss_vel_y) > 0 ? -128 : -64);
+        const bool right_of_player = boss.boss_x >= g.st.slots.player.x;
+        g.st.per_life.boss_vel_x = right_of_player ? 48 : -48;
+        g.st.per_life.boss_vel_y = g.st.per_life.boss_vel_y > 0 ? -128 : -64;
         boss.boss_state = kStaggered;
     }
     g.st.boss.boss_state_timer = 0;
@@ -262,20 +261,20 @@ void aimed_jump(Sim& g, i16 player_x) {
     const assets::BossBlock& boss = g.st.live.boss;
     PerLifeBlock& pl = g.st.per_life;
     const int reach = boss.boss_level_factor * 80;
-    const i16 offset = static_cast<i16>(boss.boss_x - player_x);   // > 0: right of the player
+    const i16 offset = wrap16(boss.boss_x - player_x);   // > 0: right of the player
     const int distance = std::abs(offset);
-    int speed = 48;
-    int vel_y = -96;
+    i16 speed = 48;
+    i16 vel_y = -96;
     if (distance <= reach) {
         // An 8-bit division in the original: a quotient above 255 would be a divide fault (the
         // shipped reach is at most 240 px, quotient 17).
         const int steps = distance / 14;
         if (steps > 255) unreachable_quirk("UpdateBossFight: aimed-jump divide overflow (INT 0)");
-        speed = steps * 8;
-        vel_y = -steps * 16;
+        speed = wrap16(steps * 8);
+        vel_y = wrap16(-steps * 16);
     }
-    pl.boss_vel_y = static_cast<u16>(vel_y);
-    pl.boss_vel_x = static_cast<u16>(offset >= 0 ? -speed : speed);
+    pl.boss_vel_y = vel_y;
+    pl.boss_vel_x = offset >= 0 ? -speed : speed;
 }
 
 // One frame of the state machine (UpdateBossFight's state dispatch). Returns false on the frame
@@ -290,9 +289,9 @@ bool run_gorilla_state(Sim& g) {
     const bool grounded = vel_y == 0;
     const bool falling = vel_y > 0;
     const int distance = w.boss_dist_x;   // compared unsigned: 0..32768
-    // The energy compares are unsigned where the original's are (the energy is never negative
-    // outside the defeat).
-    const u16 energy = boss.boss_energy;
+    // The energy is compared unsigned where the original compares it so (below 60, below 40);
+    // the energy is never negative outside the defeat.
+    const u16 energy_unsigned = as_unsigned(boss.boss_energy);
     auto enter = [&](GorillaState state) {
         boss.boss_state = state;
         w.boss_state_timer = 0;
@@ -314,7 +313,7 @@ bool run_gorilla_state(Sim& g) {
             return true;
         }
         ++w.boss_state_timer;
-        if (energy < 60) {
+        if (energy_unsigned < 60) {
             boss.boss_state = kLeaping;   // quirk: the timer is kept (bosses.md 2.4)
             return true;
         }
@@ -347,15 +346,15 @@ bool run_gorilla_state(Sim& g) {
         if (w.boss_state_timer == kLeapTakeoffFrame) {
             // The straight leap; weak and close, it pounds instead.
             check_player_contact(g);
-            pl.boss_vel_y = static_cast<u16>(kLeapVelY);
-            if (energy < 40 && distance < 80) enter(kPounding);
+            pl.boss_vel_y = kLeapVelY;
+            if (energy_unsigned < 40 && distance < 80) enter(kPounding);
             w.boss_anim_ptr = tables::kBossAnimLeap;
             return true;
         }
         // In the air after the leap.
         if (falling) {
             w.boss_anim_ptr =
-                static_cast<i16>(energy) >= 100 ? tables::kBossAnimFallStrong : tables::kBossAnimFallWeak;
+                boss.boss_energy >= 100 ? tables::kBossAnimFallStrong : tables::kBossAnimFallWeak;
         }
         if (distance <= 80) {
             enter(kAttacking);
@@ -379,8 +378,7 @@ bool run_gorilla_state(Sim& g) {
         check_player_contact(g);
         ++w.boss_state_timer;
         // Near half its full energy the attack lasts longer.
-        const int as_signed = static_cast<i16>(energy);
-        const u16 attack_frames = as_signed >= 25 && as_signed <= 75 ? 154 : 66;
+        const u16 attack_frames = boss.boss_energy >= 25 && boss.boss_energy <= 75 ? 154 : 66;
         if (w.boss_state_timer > attack_frames) {
             enter(kLeaping);
             return true;
@@ -391,8 +389,8 @@ bool run_gorilla_state(Sim& g) {
         }
         if (distance >= 100) {
             // A hop toward the player.
-            pl.boss_vel_y = static_cast<u16>(-81);
-            pl.boss_vel_x = static_cast<u16>(player_x > boss_x ? 80 : -80);
+            pl.boss_vel_y = -81;
+            pl.boss_vel_x = player_x > boss_x ? 80 : -80;
             return true;
         }
         if (distance <= 25) {
@@ -448,8 +446,8 @@ bool run_gorilla_state(Sim& g) {
         }
         w.boss_anim_ptr = tables::kBossAnimLeap;
         if (grounded) {
-            pl.boss_vel_y = static_cast<u16>(-97);
-            pl.boss_vel_x = static_cast<u16>(player_x > boss_x ? -48 : 48);
+            pl.boss_vel_y = -97;
+            pl.boss_vel_x = player_x > boss_x ? -48 : 48;
             return true;
         }
         if (falling) w.boss_anim_ptr = tables::kBossAnimFallStrong;
@@ -469,11 +467,10 @@ void move_gorilla(Sim& g) {
     const i16 vel_y = pl.boss_vel_y;
 
     // Blocked by a wall, it keeps its speed and stays where it is.
-    const i16 new_x = static_cast<i16>(boss.boss_x + (vel_x >> 4));
-    if (new_x >= 0 && new_x >= static_cast<i16>(boss.boss_min_x) && new_x <= static_cast<i16>(boss.boss_max_x))
-        boss.boss_x = static_cast<u16>(new_x);
+    const i16 new_x = wrap16(boss.boss_x + (vel_x >> 4));
+    if (new_x >= 0 && new_x >= boss.boss_min_x && new_x <= boss.boss_max_x) boss.boss_x = new_x;
 
-    boss.boss_y = static_cast<u16>(boss.boss_y + (vel_y >> 4));
+    boss.boss_y = wrap16(boss.boss_y + (vel_y >> 4));
     bool on_ground = false;
     if (vel_y >= 0) {
         // The map cell under its feet (the map is 256 columns wide; each coordinate wraps there).
@@ -482,12 +479,12 @@ void move_gorilla(Sim& g) {
         on_ground = g.st.level.tables.ground_type_table[g.st.level.map[row * 256 + column]] != 0;
     }
     if (on_ground) {
-        boss.boss_y = static_cast<u16>(boss.boss_y & 0xFFF0);   // onto the tile's top edge
+        boss.boss_y = wrap16(boss.boss_y & ~0x0F);   // onto the tile's top edge
         if (vel_y != 0) pl.shake_magnitude = boss_detail::kLandingShake;
         pl.boss_vel_y = 0;
         pl.boss_vel_x = 0;
     } else if (vel_y < kTerminalFallVelY) {
-        pl.boss_vel_y = static_cast<u16>(vel_y + kGravity);
+        pl.boss_vel_y = wrap16(vel_y + kGravity);
     }
 }
 
@@ -526,17 +523,18 @@ void update_boss_fight(Sim& g) {
     // not defeated.
     const SlotHeader& front = g.st.slots.boss_parts[0];
     const bool shown = !front.is_free() && boss.boss_state != kDefeated && (front.frame & kFrameDrawn);
-    boss_detail::set_gauge_sprites(g, shown ? boss.boss_energy / 8u : 0u);
+    // The gauge reads the energy unsigned (a sprite per 8 points).
+    boss_detail::set_gauge_sprites(g, shown ? as_unsigned(boss.boss_energy) / 8u : 0u);
 
     move_gorilla(g);
 
-    // Facing and distance (BossMirrored compares unsigned).
-    const u16 player_x = g.st.slots.player.x;
-    w.boss_mirrored = boss.boss_x < player_x ? 1 : 0;
-    const int distance = std::abs(static_cast<i16>(player_x - boss.boss_x));
+    // Facing and distance. BossMirrored compares the positions unsigned, as the original does.
+    const i16 player_x = g.st.slots.player.x;
+    w.boss_mirrored = as_unsigned(boss.boss_x) < as_unsigned(player_x) ? 1 : 0;
+    const int distance = std::abs(wrap16(player_x - boss.boss_x));
     w.boss_dist_x = static_cast<u16>(distance);
     if (distance > kActiveRangeX) return;
-    if (std::abs(static_cast<i16>(g.st.slots.player.y - boss.boss_y)) > kActiveRangeY) return;
+    if (std::abs(wrap16(g.st.slots.player.y - boss.boss_y)) > kActiveRangeY) return;
 
     if (!run_gorilla_state(g)) return;
 

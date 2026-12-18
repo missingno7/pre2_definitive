@@ -52,16 +52,13 @@ HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
         // reads the level template: width and height from secret cell 51's saved tile and
         // counter, hot_x from the low byte of platform 2's Y.
         const assets::LevelBlock& t = g.st.level.block_template;
-        return {t.cell_changes[51].saved_tile, t.cell_changes[51].timer_flags, static_cast<u16>(t.terrain_entities[2].y & 0xFF)};
+        return {t.cell_changes[51].saved_tile, t.cell_changes[51].timer_flags, lo8(as_unsigned(t.terrain_entities[2].y))};
     }
     unreachable_quirk("effects: hitbox test on a frame outside the frame tables");
 }
 
-// The distance of two coordinates; the 16-bit difference is read as signed.
-int distance(u16 a, u16 b) {
-    const i16 d = a - b;
-    return std::abs(d);
-}
+// The distance of two coordinates; the difference wraps at 16 bits.
+int distance(i16 a, i16 b) { return std::abs(wrap16(a - b)); }
 
 constexpr bool all_nonzero(const auto& table) {
     return std::all_of(table.begin(), table.end(), [](auto v) { return v != 0; });
@@ -82,20 +79,20 @@ bool test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b) {
 
     // Vertically: the sprite with the lower feet (greater Y; `a` on a tie) must reach above the
     // other one's feet.
-    const bool a_is_low = static_cast<i16>(a.y) >= static_cast<i16>(b.y);
+    const bool a_is_low = a.y >= b.y;
     const unsigned low_slot = a_is_low ? slot_a : slot_b;
     const SlotHeader& low = a_is_low ? a : b;
     const SlotHeader& high = a_is_low ? b : a;
     const HitMetrics low_box = frame_hit_metrics(g, low.frame);
-    const u16 low_top = low.y - low_box.height;
-    if (static_cast<i16>(low_top) >= static_cast<i16>(high.y)) return false;
+    const i16 low_top = wrap16(low.y - low_box.height);
+    if (low_top >= high.y) return false;
 
     // A body contact (not a weapon) also tells whether the upper sprite lands on the lower one:
     // when the player falls fast, or when the upper sprite reaches at most half the lower one's
     // height into it and the player is not the lower one.
     if (s.scratch.follower_overlap_mode == 0) {
-        const u16 depth = high.y - low_top;
-        const bool falling_fast = static_cast<i16>(s.slots.player.vel_y) >= kLandingFallSpeed;
+        const u16 depth = as_unsigned(wrap16(high.y - low_top));   // compared unsigned
+        const bool falling_fast = s.slots.player.vel_y >= kLandingFallSpeed;
         const bool shallow = depth <= low_box.height / 2 && low_slot != kSlotPlayer;
         if (falling_fast || shallow) {
             s.scratch.landing_flag = 1;
@@ -129,13 +126,13 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     GameState& s = g.st;
     ChildSlot& creature = child_at(s, c);
     assets::Entity& spawner = spawner_of(g, c);
-    const u16 popup_frame = kFirstScoreFrame + static_cast<i8>(spawner.score_class);
+    const u16 popup_frame = kFirstScoreFrame + spawner.score_class;
     const unsigned tier = (creature.hit_counter >> 3) & 7;
     if (tier >= tables::kKillPopupCounts.size())
         unreachable_quirk("effects: KillPopupCounts index past the table (hit counter above 2Fh)");
     // The popups appear where the creature is: it moves 9 right and 7 down for each, then back.
-    const u16 home_x = creature.x;
-    const u16 home_y = creature.y;
+    const i16 home_x = creature.x;
+    const i16 home_y = creature.y;
     for (u16 remaining = tables::kKillPopupCounts[tier]; remaining != 0; --remaining) {
         spawn_debris_element(g, popup_frame, child_render_slot(c));
         const u8 last = s.scratch.last_debris_slot;
@@ -156,7 +153,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
         s.scratch.effect_origin_x = creature.x;
         s.scratch.effect_origin_y = creature.y;
         s.scratch.effect_frame = kFrameDrawn | kBonesFrame;
-        spawn_effect_burst(g, speed_word(48), speed_word(-128), 6);
+        spawn_effect_burst(g, 48, -128, 6);
         return;
     }
     // The knockback: up at 8 times the attack power (at most 25), sideways at half that, away from
@@ -190,7 +187,7 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
         const u8 hit_points = creature.hit_points;
         creature.hit_points = hit_points - power;   // a byte: wraps when the creature dies
         if (hit_points >= power) {
-            creature.x -= static_cast<i16>(creature.vel_x) >> 2;
+            creature.x -= creature.vel_x >> 2;
         } else {
             start_sound_effect(g, sfx::kKill, slot_sound_source(creature, child_render_slot(c)));
             kill_creature(g, c, weapon_slot);
@@ -214,7 +211,7 @@ void update_follower_slots(Sim& g) {
     }
     if (s.per_life.player_alt_mode_flag == 0 && s.slots.attack.frame != kSlotFree) {
         const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
-        if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = speed_word(kClubBounceSpeed);
+        if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }
     s.scratch.follower_overlap_mode = 0;
 }

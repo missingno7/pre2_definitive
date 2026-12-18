@@ -108,11 +108,11 @@ bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 fra
     if (weapon_slot >= kSlotPlayer) {
         if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotTrail0)
             unreachable_quirk("effects: secret cell hit from a slot that is not a weapon");
-        facing_left = static_cast<i16>(s.slots.projectiles[weapon_slot - kSlotProjectile0].vel_x) < 0;
+        facing_left = s.slots.projectiles[weapon_slot - kSlotProjectile0].vel_x < 0;
     } else {
-        facing_left = static_cast<i16>(s.slots.player.facing) < 0;
+        facing_left = s.slots.player.facing < 0;
     }
-    spawn_effect_burst(g, speed_word(facing_left ? 48 : -48), speed_word(-112), count);
+    spawn_effect_burst(g, facing_left ? 48 : -48, -112, count);
     return count_hit(g, secret);
 }
 
@@ -152,13 +152,13 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     if (counter == kWallLastHit) {
         secret.timer_flags = 0;
         s.scratch.effect_frame = rubble_frame(g);
-        spawn_effect_burst(g, speed_word(32), speed_word(-48), 2);
+        spawn_effect_burst(g, 32, -48, 2);
         // quirk: level 8 keeps the rubble burst's count of 2 (triggers.md 4).
         if (s.game.current_level == 8) return throw_at_attacker(g, secret, weapon_slot, 0x136, 2);
         return throw_at_attacker(g, secret, weapon_slot, kWallPieceFrame, 4);
     }
     s.scratch.effect_frame = rubble_frame(g);
-    spawn_effect_burst(g, speed_word(48), speed_word(-96), 4);
+    spawn_effect_burst(g, 48, -96, 4);
     return count_hit(g, secret);
 }
 
@@ -200,7 +200,7 @@ bool hit_secret_cells(Sim& g, unsigned weapon_slot) {
     GameState& s = g.st;
     const SlotHeader& weapon = s.slots.header(weapon_slot);
     const int weapon_col = tile_of(weapon.x);
-    const int weapon_top = static_cast<i16>(weapon.y) - 16;
+    const int weapon_top = weapon.y - 16;
     auto& secrets = s.live.cell_changes;
     for (std::size_t k = 0; k < assets::kCellChangeCount; ++k) {
         const u16 cell = secrets[k].cell;

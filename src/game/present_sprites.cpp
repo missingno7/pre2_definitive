@@ -65,8 +65,8 @@ Metrics frame_metrics(const Sim& g, u16 f) {
         const assets::LevelBlock& tpl = s.level.block_template;
         m.width = tpl.cell_changes[51].saved_tile;
         m.height = tpl.cell_changes[51].timer_flags;
-        m.hot_x = lo8(tpl.terrain_entities[2].y);
-        m.hot_y = hi8(tpl.terrain_entities[2].y);
+        m.hot_x = lo8(as_unsigned(tpl.terrain_entities[2].y));
+        m.hot_y = hi8(as_unsigned(tpl.terrain_entities[2].y));
         return m;
     }
     if (f == kFramePoseRowFF) {
@@ -141,12 +141,12 @@ void draw_object(Sim& g, unsigned slot) {
     }
     const int hot_y = static_cast<i8>(m.hot_y);
     // The placement is 16-bit screen arithmetic: positions wrap and are compared signed.
-    i16 left = static_cast<i16>(h.x - static_cast<i8>(hot_x));
+    i16 left = wrap16(h.x - static_cast<i8>(hot_x));
     i16 bottom;
     if (frame == kFrameGauge) {
         // quirk: the gauge is placed without the camera, without the left and right tests and
         // without the bottom > 0 test (sprites.c draw_object).
-        bottom = static_cast<i16>(h.y + hot_y);
+        bottom = wrap16(h.y + hot_y);
     } else {
         // The camera's pixel X (CameraCol * 16; plus the modern camera's fine X).
         left = static_cast<i16>(left - camera_px_x(s));
@@ -155,7 +155,7 @@ void draw_object(Sim& g, unsigned slot) {
         if (left >= s.view.geo.width_px) return;
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
         if (static_cast<i16>(left + m.width) < 0) return;
-        bottom = static_cast<i16>(h.y + hot_y + s.per_life.shake_rows - camera_px_y(s));
+        bottom = wrap16(h.y + hot_y + s.per_life.shake_rows - camera_px_y(s));
         if (bottom <= 0) return;
     }
     const i16 top = static_cast<i16>(bottom - m.height);
@@ -174,8 +174,8 @@ void draw_object(Sim& g, unsigned slot) {
     sp.screen_space = frame == kFrameGauge;
     sp.attached = slot == kSlotAttack;
     if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
-    sp.world_x = static_cast<i16>(h.x);
-    sp.world_y = static_cast<i16>(h.y);
+    sp.world_x = h.x;
+    sp.world_y = h.y;
     sp.screen_x = left;
     sp.screen_y = top;
     if (img.transition.kind == TransitionKind::Iris) {
@@ -246,7 +246,7 @@ struct MarginCapture {
     // The sprite pass's placement of frame word `fw` at (x, y) (draw_object for the frames of
     // the tables, ShakeRows included), without its culls. False for frames outside the tables,
     // the gauge, and a rectangle that does not touch the window grown by the reaches.
-    bool place(u16 fw, u16 x, u16 y, SceneSprite& sp, const tables::FrameMetrics*& fm) const {
+    bool place(u16 fw, i16 x, i16 y, SceneSprite& sp, const tables::FrameMetrics*& fm) const {
         const u16 f = static_cast<u16>(fw & kFrameMetricsIndexMask);
         if (f >= kFrameTableSize || f == kFrameGauge) return false;
         fm = &tables::kFrameMetrics[f];
@@ -254,9 +254,8 @@ struct MarginCapture {
         sp.mirror = (fw & kFrameMirror) != 0;
         const u8 hot_x = sp.mirror ? static_cast<u8>(fm->width - fm->hot_x) : fm->hot_x;
         // 32-bit placement from the signed world words (see the coverage note above).
-        const i32 left = i32{static_cast<i16>(x)} - i32{static_cast<i8>(hot_x)} - camera_x;
-        const i32 bottom = i32{static_cast<i16>(y)} + i32{static_cast<i8>(fm->hot_y)} +
-                           i32{static_cast<i16>(s.per_life.shake_rows)} - camera_y;
+        const i32 left = i32{x} - i32{static_cast<i8>(hot_x)} - camera_x;
+        const i32 bottom = i32{y} + i32{static_cast<i8>(fm->hot_y)} + i32{s.per_life.shake_rows} - camera_y;
         const i32 top = bottom - fm->height;
         if (left >= view_w + kMarginReach || left + fm->width <= -kMarginReach) return false;
         if (rows_only ? (bottom <= 0 || top >= view_h) : (top >= view_h + kMarginReachY || bottom <= -kMarginReachY)) return false;
@@ -274,7 +273,7 @@ struct MarginCapture {
     }
 
     // A record that the pass did not draw: only when some of it lies outside the window.
-    void push_record(u16 fw, u16 x, u16 y, u32 ordinal, u32 object) {
+    void push_record(u16 fw, i16 x, i16 y, u32 ordinal, u32 object) {
         SceneSprite sp;
         const tables::FrameMetrics* fm = nullptr;
         if (!place(fw, x, y, sp, fm)) return;
@@ -341,7 +340,7 @@ struct MarginCapture {
                 const assets::TerrainDirectional& m = std::get<assets::TerrainDirectional>(t.motion);
                 if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & 0xC0) != 0) continue;
             }
-            push_record(t.sprite, t.x, static_cast<u16>(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
+            push_record(t.sprite, t.x, wrap16(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
         }
     }
 

@@ -111,14 +111,13 @@ void update_effect_particles(Sim& g) {
         ChainDot& d = point_at(s, n);
         if (d.x == kChainDotFree) continue;
         // The table entries are 64 * sin / cos; the step is (entry / 4) * distance / 16 pixels.
-        const int distance = static_cast<i8>(d.distance);
-        d.x = static_cast<u16>(d.x + (((tables::kSineTable[d.angle] >> 2) * distance) >> 4));
-        d.y = static_cast<u16>(d.y + (((tables::kCosineTable[d.angle] >> 2) * distance) >> 4));
+        d.x = wrap16(d.x + (((tables::kSineTable[d.angle] >> 2) * d.distance) >> 4));
+        d.y = wrap16(d.y + (((tables::kCosineTable[d.angle] >> 2) * d.distance) >> 4));
 
         // The fine scroll is read as a signed byte here (it is 0..15 between scroll steps).
         const int fine_scroll = static_cast<i8>(s.per_life.fine_scroll);
-        const i16 screen_x = static_cast<i16>(d.x - camera_px_x(s));
-        const i16 screen_y = static_cast<i16>(d.y - fine_scroll - s.camera.camera_row * 16);
+        const i16 screen_x = wrap16(d.x - camera_px_x(s));
+        const i16 screen_y = wrap16(d.y - fine_scroll - s.camera.camera_row * 16);
         plot_or_margin(g, screen_x, screen_y, kDotColour, DotKind::Particle);
         // quirk: every processed dot is freed after its plot (level.c UpdateEffectParticles).
         d.x = kChainDotFree;
@@ -132,37 +131,37 @@ void update_flies(Sim& g) {
     GameState& s = g.st;
     for (Fly& f : s.life.flies) {
         if (f.x == kFlyFree) continue;
-        f.timer = static_cast<u8>(f.timer - 1);
-        if (static_cast<i8>(f.timer) < 0) {
-            f.timer = static_cast<u8>((step_random_seed(g) & 7) + 3);
+        --f.timer;
+        if (f.timer < 0) {
+            f.timer = static_cast<i8>((step_random_seed(g) & 7) + 3);
             const bool fleeing = (f.flee & 7) != 0;
             // The wander steps (WanderStepX / WanderStepY), -15..15: towards the hero's side.
             int wander_x = next_wind_random(g) & 0x0F;
-            if (static_cast<i16>(s.slots.player.x) < (static_cast<i16>(f.x) >> 3)) wander_x = -wander_x;
+            if (s.slots.player.x < (f.x >> 3)) wander_x = -wander_x;
             if (fleeing) wander_x = -wander_x;
             int wander_y = next_wind_random(g) & 0x0F;
-            if (static_cast<i16>(s.slots.player.y) < (static_cast<i16>(f.y) >> 3) + 32) wander_y = -wander_y;
+            if (s.slots.player.y < (f.y >> 3) + 32) wander_y = -wander_y;
             if (fleeing) wander_y = -wander_y;
 
             int vel_x = step_random_seed(g) & 0x1F;
             if (wander_x < 0) vel_x = -vel_x;
-            f.vel_x = static_cast<u8>(vel_x);
+            f.vel_x = static_cast<i8>(vel_x);
             // The vertical speed follows the wander direction's slope, at most 32.
             int vel_y = wander_x == 0 ? 2 : std::min(std::abs(wander_y) * 8 / std::abs(wander_x), 32);
             if (wander_y < 0) vel_y = -vel_y;
-            f.vel_y = static_cast<u8>(vel_y);
+            f.vel_y = static_cast<i8>(vel_y);
             if ((s.per_life.sprite_pass_counter & 0x0F) == 0 && fleeing) --f.flee;
         }
         // quirk: a horizontal step that overflows the signed 16-bit X is dropped (the original's
         // overflow branch keeps the old X); the vertical step wraps.
-        const int next_x = static_cast<i16>(f.x) + static_cast<i8>(f.vel_x);
+        const int next_x = f.x + f.vel_x;
         if (next_x >= std::numeric_limits<i16>::min() && next_x <= std::numeric_limits<i16>::max())
-            f.x = static_cast<u16>(next_x);
-        f.y = static_cast<u16>(f.y + static_cast<i8>(f.vel_y));
+            f.x = static_cast<i16>(next_x);
+        f.y = wrap16(f.y + f.vel_y);
         // The plot XORs through the colour planes: an odd timer shows colour 15, an even one 14.
         const u8 colour = (f.timer & 1) ? kDotColour : kFlyEvenColour;
-        const i16 screen_x = static_cast<i16>((static_cast<i16>(f.x) >> 3) - camera_px_x(s));
-        const i16 screen_y = static_cast<i16>((static_cast<i16>(f.y) >> 3) - s.camera.camera_row * 16);
+        const i16 screen_x = wrap16((f.x >> 3) - camera_px_x(s));
+        const i16 screen_y = wrap16((f.y >> 3) - s.camera.camera_row * 16);
         plot_or_margin(g, screen_x, screen_y, colour, DotKind::Fly);
     }
 }

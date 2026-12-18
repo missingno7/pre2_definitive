@@ -100,7 +100,7 @@ void update_game_over_sprites(Sim& g) {
         u16 next = static_cast<u16>(speed + 1);
         if (static_cast<i8>(next & 0xFF) >= 8) next = static_cast<u16>(1 - next);
         speed = next;
-        h.y = static_cast<u16>(h.y + next);
+        h.y = wrap16(h.y + next);
     }
     // The orbiters move one step round the ellipse; the frame comes from their path script,
     // mirrored in the back half (moving the other way).
@@ -109,10 +109,10 @@ void update_game_over_sprites(Sim& g) {
         PoolSlot& orbiter = s.slots.pool[kOrbiterPool0 + k];
         GameOverItemBody& body = s.screens.game_over_items[k];
         const int offset_x = (tables::kSineTable[body.phase] * kOrbitRadiusX) >> 6;
-        orbiter.x = static_cast<u16>(offset_x + kOrbitCentreX);
+        orbiter.x = wrap16(offset_x + kOrbitCentreX);
         const int dy = (tables::kCosineTable[body.phase] * kOrbitRadiusY) >> 6;
         body.dy = static_cast<u16>(dy);
-        orbiter.y = static_cast<u16>(body.dy + kOrbitCentreY);
+        orbiter.y = wrap16(body.dy + kOrbitCentreY);
         body.phase = static_cast<u8>(body.phase + kOrbitPhaseStep);
         const u16 word = next_path_word(body.path);
         set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | (body.dy & kFrameMirror)));
@@ -123,7 +123,7 @@ void update_game_over_sprites(Sim& g) {
     for (;;) {
         bool swapped = false;
         for (unsigned i = 0; i + 1 < kOrbiterCount; ++i) {
-            if (static_cast<i16>(s.slots.pool[kOrbiterPool0 + i + 1].y) >= static_cast<i16>(s.slots.pool[kOrbiterPool0 + i].y)) {
+            if (s.slots.pool[kOrbiterPool0 + i + 1].y >= s.slots.pool[kOrbiterPool0 + i].y) {
                 swap_orbiters(g, i);
                 swapped = true;
                 break;
@@ -133,7 +133,7 @@ void update_game_over_sprites(Sim& g) {
     }
     // The first two, when in the front half of the orbit, move to slots drawn after the decor.
     for (unsigned i = 0; i < kFrontCopies; ++i) {
-        if (static_cast<i16>(s.slots.pool[kOrbiterPool0 + i].y) >= kOrbitCentreY) {
+        if (s.slots.pool[kOrbiterPool0 + i].y >= kOrbitCentreY) {
             copy_orbiter_to_front(g, i);
             set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + i, kSlotFree);
         }
@@ -177,9 +177,9 @@ void begin_run_game_over_screen(Sim& g) {
     for (unsigned k = 0; k < kSlotCount; ++k) set_slot_frame(g, k, kSlotFree);
     // "GAMEOVER": a sprite per letter, 24 pixels apart, 48 more between the words; each letter
     // starts with its own random bob speed (the first four never 0).
-    u16 x = 44;
+    i16 x = 44;
     for (unsigned k = 0; k < kLetterCount; ++k) {
-        if (k == 4) x = static_cast<u16>(x + 48);
+        if (k == 4) x += 48;
         SlotHeader& h = s.slots.header(kLetterSlot0 + k);
         set_slot_frame(g, kLetterSlot0 + k, static_cast<u16>(static_cast<u8>(tables::kGameOverLetters[k]) + 0xB0));   // the letter sprites
         h.x = x;
@@ -187,10 +187,10 @@ void begin_run_game_over_screen(Sim& g) {
         u16 speed = static_cast<u16>(next_wind_random(g) & 7);
         if (k < 4 && speed == 0) speed = 1;
         s.screens.game_over_letter_sway[k] = speed;
-        x = static_cast<u16>(x + 24);
+        x += 24;
     }
     // The decor: the pot, a sprite above it (frame 1C4h), the flame and the lid.
-    struct Decor { u16 x, y, frame; };
+    struct Decor { i16 x, y; u16 frame; };
     constexpr Decor kDecor[4] = {{150, 309, 0x64}, {151, 264, 0x1C4}, {150, 289, kFlameFirstFrame}, {150, 281, 0x62}};
     for (unsigned k = 0; k < 4; ++k) {
         ChildSlot& c = s.slots.children[kDecorChild0 + k];
