@@ -18,7 +18,7 @@ u16& null_record_x(Sim& g) { return g.st.session.null_record_x; }
 // distance can read, depend on it.
 constexpr u16 kVScrollStepTableOffset = 0x78C6;
 
-// The level 5 tree's pose row FFh: frame word 2D2Dh with the drawn bit cleared.
+// The level 5 tree's pose row FFh: frame word 0x2D2D with the drawn bit cleared.
 constexpr u16 kFramePoseRowFF = 0x0D2D;
 
 // Reached in play:
@@ -54,19 +54,19 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index) {
 
 // The four frame numbers past the tables that play produces, and what the original reads for
 // them:
-//   1651h, the player with no animation (the unset cursor reads the null record word 5651h; the
+//   0x1651, the player with no animation (the unset cursor reads the null record word 0x5651; the
 //     sprite pass and the hitbox test strip the flag bits): the level template's
 //     cell_changes[51] bytes 1 and 2 (width, height) and terrain_entities[2].y (hot x, hot y;
 //     raw: LoadSpriteSheet's transform covers only the table frames). Reached on the first frame
 //     of a life when the charge state is held at speed 0 (DEVIATIONS.md "Null animation walk").
-//   0D2Dh, the level 5 tree's pose row FFh (frame word 2D2Dh, bosses.md 3.3, its drawn bit
+//   0x0D2D, the level 5 tree's pose row FFh (frame word 0x2D2D, bosses.md 3.3, its drawn bit
 //     cleared by the pass): hot x = the high byte of live effect_sources[14].frame. Its width and
-//     height lie inside the spawner list; the pose row places the slot at X 2D2Dh or 452Dh,
+//     height lie inside the spawner list; the pose row places the slot at X 0x2D2D or 0x452D,
 //     always culled, so a draw that would need them traps instead of guessing.
-//   1938h, the tree's pose row FEh (frame word 3938h at X 3534h): hot x is a constant of
-//     BossJointTable; culled by the X test like 0D2Dh.
-//   1FFFh (level 5: a hit while the target's second part is hidden flips the flash bit of its
-//     free frame word FFFFh for one pass, UpdateLevel5Sequence; the hitbox test of a freed leaf
+//   0x1938, the tree's pose row FEh (frame word 0x3938 at X 0x3534): hot x is a constant of
+//     BossJointTable; culled by the X test like 0x0D2D.
+//   0x1FFF (level 5: a hit while the target's second part is hidden flips the flash bit of its
+//     free frame word 0xFFFF for one pass, UpdateLevel5Sequence; the hitbox test of a freed leaf
 //     mirror reads the same index): width and height from the " EXPERT " text, hot x and hot y =
 //     bytes 368h and 369h of the decoded font file, which is loaded there.
 FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index) {
@@ -101,7 +101,7 @@ FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index) {
     if (index == frame_number(kSlotFree)) {
         const auto& raw = g.game_assets().font.raw;
         if (raw.size() <= tables::kFrameHotYAtIndex1FFFFontSheetOffset)
-            unreachable_quirk("frame 1FFFh: ALLFONTS.SQZ shorter than the hot spot read");
+            unreachable_quirk("frame metrics: ALLFONTS.SQZ shorter than the frame-0x1FFF hot spot read");
         m.width = tables::kFrameWidthAtIndex1FFF;
         m.height = tables::kFrameHeightAtIndex1FFF;
         m.hot_x = raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset];
@@ -112,9 +112,9 @@ FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index) {
 }
 
 // Past the table the read lands in later data of the original. The heights are the odd bytes of a
-// table at 7191h (stride 2); the level template, a copy of the level's state block, lies at 9203h
+// table at 0x7191 (stride 2); the level template, a copy of the level's state block, lies at 0x9203
 // with its secret-cell records at offset B2Fh, five bytes each. The unset animation cursor's frame
-// 1651h reads byte 2 (the timer and flags) of record 51. A ceiling push can move the null record
+// 0x1651 reads byte 2 (the timer and flags) of record 51. A ceiling push can move the null record
 // word by 16 px steps, and so the frame number the unset cursor reads: any frame whose height byte
 // falls in those records is read there; others are not reachable.
 u8 frame_height_as_read(const Sim& g, u16 frame) {
@@ -140,7 +140,7 @@ u8 frame_height_as_read(const Sim& g, u16 frame) {
     unreachable_quirk("FrameHeights read past the table outside the template cell-change records");
 }
 
-// The scripts start at 7B9Fh in the original's data; the unset cursor is 0 (the null record
+// The scripts start at 0x7B9F in the original's data; the unset cursor is 0 (the null record
 // word) and the one after it 2. Read by the attack tail for the hammer.
 u8 player_anim_cursor_low_byte(const Sim& g) {
     constexpr u16 kScriptsAddress = 0x7B9F;
@@ -180,7 +180,7 @@ i16 throw_tail_y_offset(const ProjectileSlot& projectile, i16 rise_px) {
 }
 
 // The bridge's ids count down from a dipped tile to the first id of its run; a run that starts at
-// tile 0 goes on to FFFFh, FFFEh, ..., which read the end of GroundTypeTable, the table before
+// tile 0 goes on to 0xFFFF, 0xFFFE, ..., which read the end of GroundTypeTable, the table before
 // TileFlagsTable in the level's state block.
 u8 tile_flags_wide(const Sim& g, u16 id) {
     if (id < 0x100) return g.st.level.tables.tile_flags_table[id];

@@ -138,7 +138,7 @@ st('RenderSlot2X', S + 'slots.projectiles[0].x', 'i16', 'slot 2 header (intro sc
 st('RenderSlot2Y', S + 'slots.projectiles[0].y', 'i16', '')
 st('RenderSlot2Frame', S + 'slots.projectiles[0].frame', 'u16', '')
 st('RenderSlot2Owner', S + 'screens.intro[0].owner', 'u16', 'X: intro scene body (Render slot aliasing)')
-st('RenderSlot2Facing', S + 'screens.intro[0].facing', 'u16', 'X')
+st('RenderSlot2Facing', S + 'screens.intro[0].faces_left', 'bool', 'X; the word 0 or -1 (true)')
 st('RenderSlot2Script', S + 'screens.intro[0].script', 'ChildScriptRef', 'X; kIntroSceneChildScript')
 st('RenderSlot2State', S + 'screens.intro[0].hop_vel', 'u16', 'X; +0Eh hop velocity')
 st('RenderSlot3X', S + 'slots.projectiles[1].x', 'i16', 'slot 3')

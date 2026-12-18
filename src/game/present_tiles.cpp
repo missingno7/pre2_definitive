@@ -405,8 +405,6 @@ void animate_tiles(Sim& g) {
 void copy_ring_window_to_page(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    ps.shake_offset_bytes = static_cast<u16>(kPageBytesPerLine * (s.per_life.shake_rows & 0xFF));
-
     PresentImage& img = composing(g);
     img.transition = Transition{};
     GameplayScene& gs = img.game;

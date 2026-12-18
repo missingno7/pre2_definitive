@@ -1,6 +1,6 @@
 // PresentState: presentation bookkeeping kept by the simulation side: the displayed
 // tile grid model (tile ring, ring rows/columns, the camera the ring was drawn for, redraw
-// counters), HUD displayed values and dirty count, display/draw page roles, the composing and
+// counters), HUD displayed values, display/draw page roles, the composing and
 // shown Scene image records and the render-slot generations (game/scene.hpp recording contract).
 //
 // Two kinds of fields:
@@ -49,13 +49,11 @@ struct PresentState {
     u8 visible_tile_flags = 0;       // VisibleTileFlags: OR of TileFlagsTable over the view
     u8 scroll_anim_counter = 0;      // ScrollAnimCounter: vertical scroll steps since the last redraw
     u16 backdrop_cursor = 0;         // BackdropCursor, relative to the backdrop
-    u16 shake_offset_bytes = 0;      // ShakeOffsetBytes: 40 * low byte of ShakeRows
     u16 hud_cache_score_low = 0;     // HudCacheScoreLow..HudCacheBonus (6CA0..6CA6): last drawn values
     u16 hud_cache_score_high = 0;
     u8 hud_cache_lives = 0;
     u8 hud_cache_energy = 0;
     u8 hud_cache_bonus = 0;
-    u8 hud_dirty_count = 0;          // HudDirtyCount
 
     // ---- bookkeeping for the Scene ------------------------------------------------------------
     // The tile ring as painted, indexed [ring_row * 20 + ring_col] like the original's VRAM ring.

@@ -44,7 +44,7 @@ void step_sprite_animation(Sim& g, unsigned slot) {
     const ScriptWord step = read_script_step(body.script.index, FollowJumps::One,
                                              [](int i) { return tables::kChildScripts[static_cast<std::size_t>(i)]; });
     u16 frame = static_cast<u16>(frame_number(step.word) + kCreatureFrameBase);
-    if (body.facing & 0x80) frame |= kFrameMirror;
+    if (body.faces_left) frame |= kFrameMirror;
     set_slot_frame(g, slot, frame);
     body.script.index = static_cast<u16>(step.index + 1);
 }
@@ -90,7 +90,7 @@ void begin_run_level_intro_scene(Sim& g) {
     bump_slot_generation(g, kCreatureSlot0);   // the slot now shows the creature
     creature.x = kCreatureStartX;
     creature.y = kGroundY;
-    s.screens.intro[0].facing = 0;
+    s.screens.intro[0].faces_left = false;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneChildScript;
     s.per_life.has_glider = 0;
@@ -123,7 +123,7 @@ Pace step_run_level_intro_scene(Sim& g) {
             // The hero turns; the creature faces left too and is copied into slots 3..9 (the
             // original's overlapping forward copy repeats the one record); three of them start
             // ahead of the hero, each 30 pixels further and 3 higher.
-            s.screens.intro[0].facing = 0xFFFF;
+            s.screens.intro[0].faces_left = true;
             s.screens.intro[0].hop_vel = 0;
             hero.facing = -1;
             const SlotHeader first = s.slots.header(kCreatureSlot0);

@@ -15,9 +15,9 @@
 //  - tables that carry the bytes read past their end as extra entries: kBonusItemClass entry 70h
 //    (the low byte of StompPopupFrames, tables/items.hpp), the player state handler 8 ('LE' of a
 //    text, run as a bare return: the glider's hurt state, tables/player.hpp), the projectile kinds
-//    2 and 3 (data words 0022h, 003Ah; no shipped weapon: traps), kVScrollStepReadWindow
+//    2 and 3 (data words 0x0022, 0x003A; no shipped weapon: traps), kVScrollStepReadWindow
 //    (tables/camera.hpp);
-//  - the stray tile graphic: a TileIndexTable word FFFFh reads 128 bytes of sprite frame 19Fh
+//  - the stray tile graphic: a TileIndexTable word 0xFFFF reads 128 bytes of sprite frame 19Fh
 //    (game/level_load.cpp stray_tile_graphic, tables/level.hpp kStrayTileGraphic*);
 //  - the level segment past the map: map reads below MapRows read the backdrop's planar bytes
 //    (game/level_load.cpp fill_level_segment, overlay_backdrop; DEVIATIONS.md "Cells above the
@@ -45,11 +45,11 @@ struct ProjectileSlot;
 
 // ---- the word at the start of the data segment ---------------------------------------------------
 //
-// The original's data segment starts with the last two words of its code segment: 5651h, 5756h.
+// The original's data segment starts with the last two words of its code segment: 0x5651, 0x5756.
 // Two of its pointers are 0 until set, and they address those words: the player's animation
 // cursor before the first script of a life (STATE_MAP.md open question 1), and the ceiling push
-// record (CeilingPushPtr), which is never set. An unset animation cursor reads 5651h as its frame
-// word (non-negative: not a jump); the ceiling push reads 5651h as its X and 5756h as its Y and
+// record (CeilingPushPtr), which is never set. An unset animation cursor reads 0x5651 as its frame
+// word (non-negative: not a jump); the ceiling push reads 0x5651 as its X and 0x5756 as its Y and
 // can move the X by 16 px (physics-and-collision.md 9). The X is session state
 // (SessionState::null_record_x), never reset; nothing writes the Y.
 inline constexpr u16 kNullRecordImageX = 0x5651;

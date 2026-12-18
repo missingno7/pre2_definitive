@@ -471,7 +471,7 @@ void test_levels(const AssetStore& store) {
         const LevelAssets l = store.load_level(lv);
         const bool want = (lv == 0 || lv == 1 || lv == 2 || lv == 5);
         bool any = false;
-        for (u8 f : l.file.tile_props.flags) any = any || (f & kTileFlagAnimatedStart);
+        for (u8 f : l.file.tile_props.flags) any = any || (f & kTileFlagAnimStart);
         CHECK(any == want);
         CHECK(l.tiles.anim_visible == any);
     }

@@ -79,12 +79,7 @@ struct StateSectionInfo {
 
 const StateSectionInfo& state_section_info(StateSection s);
 
-// TileFlagsTable bits (level-format.md 4.1).
-constexpr u8 kTileFlagCeilingHandler = 0x0F;   // ceiling handler index
-constexpr u8 kTileFlagWallSolid = 0x10;
-constexpr u8 kTileFlagDipping = 0x20;
-// 40h foreground: kTileFlagForeground (level_records.hpp), redrawn over sprites with TileForegroundGraphic
-constexpr u8 kTileFlagAnimatedStart = 0x80;    // first tile of an animated triple
+// TileFlagsTable bits: kTileFlag* (level_records.hpp).
 
 // The scalar words of the state block (level-format.md 5.1).
 struct LevelFileHeader {

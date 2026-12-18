@@ -38,9 +38,8 @@ constexpr u16 kFrameHardLanding = 0x0C;
 constexpr u8 kLandingDustFall = 4;      // longer falls raise dust on landing
 constexpr u8 kLastLevel = 0x0E;         // falling out of view here is the ending, not a death
 
-u8 map_at(const Sim& g, u16 cell) { return g.st.level.map[cell]; }
 u8 side_class_of(const Sim& g, u8 tile) { return g.st.level.tables.side_tile_class_table[tile]; }
-bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, map_at(g, cell)) & kSideClassSolidBit) != 0; }
+bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, g.st.level.tile_at(cell)) & kSideClassSolidBit) != 0; }
 
 // Neighbouring cells; wrapping at 16 bits.
 u16 cell_beside(u16 cell, int columns) { return static_cast<u16>(cell + columns); }
@@ -69,7 +68,7 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
     u16& dipped_cell = g.st.session.bridge_dip_cell;
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
-        u16 tile = map_at(g, cell);
+        u16 tile = g.st.level.tile_at(cell);
         for (;;) {
             --tile;
             if ((tile_flags_wide(g, tile) & assets::kTileFlagDip) == 0) {
@@ -80,7 +79,7 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
             refresh_changed_tile(g, cell, tile);
         }
     }
-    const u16 tile = map_at(g, ground_cell);
+    const u16 tile = g.st.level.tile_at(ground_cell);
     if ((g.st.level.tables.tile_flags_table[tile] & assets::kTileFlagDip) != 0) {
         dipped_cell = ground_cell;
         const u16 dipped_tile = tile + 1;
@@ -107,7 +106,7 @@ void spawn_fly_at_player(Sim& g) {
 // Original: SideTileWallImpactHandler. Side class 0 (open): a tile with the wall-impact flag
 // releases a fly.
 void side_tile_wall_impact_handler(Sim& g, u16 cell) {
-    if ((g.st.level.tables.tile_flags_table[map_at(g, cell)] & assets::kTileFlagWallImpact) != 0) {
+    if ((g.st.level.tables.tile_flags_table[g.st.level.tile_at(cell)] & assets::kTileFlagWallImpact) != 0) {
         spawn_fly_at_player(g);
     }
 }
@@ -118,10 +117,10 @@ i16 surface_offset(const Sim& g, i16 property) { return surface_depth(property, 
 
 // The surface property of the tile in `cell`, as a signed byte.
 i16 signed_surface_property(const Sim& g, u16 cell) {
-    return static_cast<i8>(g.st.live.tile_solid_props[map_at(g, cell)]);
+    return static_cast<i8>(g.st.live.tile_solid_props[g.st.level.tile_at(cell)]);
 }
 // The same, as an unsigned byte: some readers zero-extend it.
-i16 unsigned_surface_property(const Sim& g, u16 cell) { return g.st.live.tile_solid_props[map_at(g, cell)]; }
+i16 unsigned_surface_property(const Sim& g, u16 cell) { return g.st.live.tile_solid_props[g.st.level.tile_at(cell)]; }
 
 // Original: LandPlayerOnGround. Lands on the ground cell (unless rising through it): the feet go
 // to the tile's surface, sinking at most one fall step into it. A long fall raises dust; a long,
@@ -248,7 +247,7 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
 // wall, or deadly. The caller's scan height is kept. quirk: classes 3..12 would alias the ground
 // and ceiling tables (physics-and-collision.md 8); shipped maps use 0..2.
 void dispatch_side_tile_handler(Sim& g, u16 cell) {
-    const u8 side_class = side_class_of(g, map_at(g, cell));
+    const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
     if (side_class >= tables::kSideTileHandlers.size()) unreachable_quirk("side tile class past the aliased handler tables");
     u8 discarded_scan_height = 0;
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
@@ -256,7 +255,7 @@ void dispatch_side_tile_handler(Sim& g, u16 cell) {
 
 // Original: DispatchSideTileClass24. Above the foot row only classes 2 (deadly) and 4 count.
 void dispatch_side_tile_class24(Sim& g, u16 cell) {
-    const u8 side_class = side_class_of(g, map_at(g, cell));
+    const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
     if (side_class != 4 && side_class != 2) return;
     u8 discarded_scan_height = 0;
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
@@ -276,7 +275,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     }
     const u16 ground_cell = cell_below(foot_cell);
     // rows below the map read as tile 0 (the row is the cell's high byte, compared unsigned)
-    const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? map_at(g, ground_cell) : 0;
+    const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? g.st.level.tile_at(ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
     if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
     // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read L5Projectile state
@@ -287,7 +286,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     if (foot_cell < kMapRow) return;   // no row above
     const u16 head_cell = cell_above(foot_cell);
     if (p.vel_y > 0) return;
-    const u8 head_tile = map_at(g, head_cell);
+    const u8 head_tile = g.st.level.tile_at(head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
     // quirk: indices >= 3 would read L5Projectile state (physics-and-collision.md 9; not in data)
@@ -300,10 +299,10 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     // 6, 8).
     const i16 against_motion = p.vel_x > 0 ? -1 : 1;
     const i16 with_motion = -against_motion;
-    if (side_class_of(g, map_at(g, cell_beside(foot_cell, against_motion))) == 0) {
+    if (side_class_of(g, g.st.level.tile_at(cell_beside(foot_cell, against_motion))) == 0) {
         p.x += 2 * against_motion;
         scan_height = against_motion < 0 ? 0xFF : 0x00;
-    } else if (side_class_of(g, map_at(g, cell_beside(foot_cell, with_motion))) == 0) {
+    } else if (side_class_of(g, g.st.level.tile_at(cell_beside(foot_cell, with_motion))) == 0) {
         p.x += 2 * with_motion;
         scan_height = with_motion < 0 ? 0xFF : 0x00;
     } else {

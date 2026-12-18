@@ -271,7 +271,7 @@ Conventions:
 | RenderSlot2Y | 4F30 | F | `s.slots.projectiles[0].y` | `i16` |  |
 | RenderSlot2Frame | 4F32 | F | `s.slots.projectiles[0].frame` | `u16` |  |
 | RenderSlot2Owner | 4F34 | F | `s.screens.intro[0].owner` | `u16` | X: intro scene body (Render slot aliasing) |
-| RenderSlot2Facing | 4F37 | F | `s.screens.intro[0].facing` | `u16` | X |
+| RenderSlot2Facing | 4F37 | F | `s.screens.intro[0].faces_left` | `bool` | X; the word 0 or -1 (true) |
 | RenderSlot2Script | 4F3A | F | `s.screens.intro[0].script` | `ChildScriptRef` | X; kIntroSceneChildScript |
 | RenderSlot2State | 4F3C | F | `s.screens.intro[0].hop_vel` | `u16` | X; +0Eh hop velocity |
 | RenderSlot3X | 4F40 | F | `s.slots.projectiles[1].x` | `i16` | slot 3 |
@@ -561,8 +561,8 @@ Conventions:
 | TimerTickCount | 1D67 | S | `s.clocks.timer_tick_count` | `u16` | |
 | SlowTickDivider | 1D6B | S | `s.clocks.slow_tick_divider` | `u8` | |
 | CameraFixedStep | 6771 | T | not state | | a parameter of UpdateCameraScroll (UpdateCameraFixedStep sets 1, UpdateCameraFollow 0) |
-| HudDirtyCount | 45AE | X | owned by PresentState | | HUD strip copy request |
-| ShakeOffsetBytes | 3A25 | X | owned by PresentState | | derived from ShakeRows at present time |
+| HudDirtyCount | 45AE | X | not state | | a local of update_hud (game/present_hud.cpp): UpdateHud clears it first and alone reads it |
+| ShakeOffsetBytes | 3A25 | X | not state | | 40 * low byte of ShakeRows, for the original's page copy; the Scene carries ShakeRows (`shake_rows`) |
 | FadeEntryCount, FadeEntryIndex | 9153, 9154 | X | owned by FrontendState | | picture-screen fade loop |
 | WipeColumnBase, WipeColumnOffset | 3052, 3050 | X | owned by PlayFlowState | | staggered-block wipe / column reveal cursors |
 | SoundState | 1D6E | S | `s.audio.sound_state` | `u8` | bit 0 output on (F3), bit 1 module started; image 0 |

@@ -170,6 +170,9 @@ struct LevelState {
     i16 checkpoint_x = 0;                             // CheckpointX/Y: the player's position there
     i16 checkpoint_y = 0;
     u8 player_box_spawn_index = 0;                    // PlayerBoxSpawnIndex: entry 0..7 of PlayerBoxSpawnOffsets
+
+    // The tile of map cell `cell` (any of the 64K: past MapRows the segment's other contents).
+    u8 tile_at(u16 cell) const { return map[cell]; }
 };
 
 // ---- F: the per-life block (all 0 after ResetLevelState; game-state.md 4.2) -------------------

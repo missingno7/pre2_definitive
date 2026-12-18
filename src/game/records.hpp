@@ -295,7 +295,7 @@ struct RenderSlots {
 
 struct IntroSpriteBody {        // slots 2..9 in RunLevelIntroScene (RenderSlot2Owner..State)
     u16 owner = 0;              // +6: written 0, not read
-    u16 facing = 0;             // +9: 0 or 0xFFFF; byte read bit 7 = mirror
+    bool faces_left = false;    // +9: the word 0 or -1; bit 7 of its byte mirrors the frame
     ChildScriptRef script{};    // +0Ch: kIntroSceneChildScript at setup (StepSpriteAnimation)
     u16 hop_vel = 0;            // +0Eh: walk-off hop velocity (word)
 };
