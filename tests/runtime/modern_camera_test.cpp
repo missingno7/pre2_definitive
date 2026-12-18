@@ -321,7 +321,7 @@ struct Run {
         prev_x = cam_x;
         prev_y = cam_y;
         // 6. weapons and spawning objects.
-        for (unsigned slot = kSlotPlayer + 1; slot < kSlotTrail0; ++slot) {
+        for (unsigned slot = kSlotPlayer + 1; slot < kSlotDust0; ++slot) {
             const SlotHeader& h = s.slots.header(slot);
             if (!h.is_free()) {
                 weapon_live[slot] = true;

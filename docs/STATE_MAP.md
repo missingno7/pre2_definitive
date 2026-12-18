@@ -619,7 +619,7 @@ Terrain entity (`assets::TerrainEntity`): +0 TERR_X `x`, +2 TERR_Y `y`, +4 TERR_
 Level records: CAVE (7) `CaveTrigger{source_tile +0, camera +2, dest +4, gate +6}`;
 PROX (0Ah) `ProximityTrigger{map_offset +0, cols +2, rows +3, state +4, bank_cursor +6, steps +8}`
 (+9 unread); CELL (5) `CellChange{camouflage_tile +0, saved_tile +1, timer_flags +2, cell +3}`;
-SRC (7) `EffectSource{x +0, y +2, frame +4, sway +6}`.
+SRC (7) `Pickup{x +0, y +2, frame +4, sway +6}`.
 
 Runtime records: DEBRIS (6) `RopeDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
 distance +5 DEBRIS_PHASE}`; L5P (0Bh) `L5Projectile{x +0, y +2, frame +4, vel_y +6, drift +8,
@@ -646,7 +646,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `session.vscroll_dirty_step_ptr` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
 | `session.anim_remap_ptr` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
 | `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.entities.records`) | no sentinel; valid while the child is live |
-| `PoolSlot::link` (+9) | `SourceRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `SourceRef::kNone` (particles) |
+| `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
 | `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |

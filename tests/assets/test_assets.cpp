@@ -698,9 +698,9 @@ void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
         const CellChange& c = b.cell_changes[i];
         put8(out, a, c.camouflage_tile); put8(out, a + 1, c.saved_tile); put8(out, a + 2, c.timer_flags); put16(out, a + 3, c.cell);
     }
-    for (std::size_t i = 0; i < kEffectSourceCount; ++i) {
-        const std::size_t a = sec(StateSection::EffectSources) + 7 * i;
-        const EffectSource& e = b.effect_sources[i];
+    for (std::size_t i = 0; i < kPickupCount; ++i) {
+        const std::size_t a = sec(StateSection::Pickups) + 7 * i;
+        const Pickup& e = b.effect_sources[i];
         put16(out, a, e.x); put16(out, a + 2, e.y); put16(out, a + 4, e.frame); put8(out, a + 6, e.sway);
     }
     for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
@@ -831,7 +831,7 @@ void test_level_state(const AssetStore& store) {
             for (const CaveTrigger& c : b.cave_triggers) cave += c.source_tile != kCaveTriggerUnused;
             for (const ProximityTrigger& p : b.proximity_triggers) prox += p.map_offset != kProximityUnused;
             for (const CellChange& c : b.cell_changes) cells += c.cell != kCellConsumed;
-            for (const EffectSource& e : b.effect_sources) srcs += e.frame != kEffectSourceUnused;
+            for (const Pickup& e : b.effect_sources) srcs += e.frame != kPickupUnused;
             std::printf("SUMMARY level %2d: entities %zu (expert-only %zu) kinds[", lv, n, expert);
             for (int k = 0; k < 13; ++k) std::printf("%s%zu", k ? " " : "", kind_count[k]);
             std::printf("] cave %zu prox %zu cells %zu sources %zu terrain %zu (falling %zu dir %zu) boss_state %02X\n", cave,

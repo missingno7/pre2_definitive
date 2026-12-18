@@ -469,7 +469,7 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     const GameplayScene& gs = present_detail::composing(g).game;
     std::set<u32> ids;
     for (const SceneSprite& sp : gs.sprites) check(ids.insert(sp.id).second, "%s: duplicate id in the full pass", tag);
-    update_effect_particles(g);
+    plot_rope_dots(g);
     std::printf("%s pools: %u children, %u points allocated; render count %u; %zu sprites drawn with every pool full\n", tag, got, points,
                 render_count(s), gs.sprites.size());
 }
@@ -575,9 +575,9 @@ int suite_geometry(const assets::AssetStore& store) {
                 ++caves;
             }
             // Exit contacts: every exit source can be projected and reached in the variant.
-            for (const assets::EffectSource& src : la.state.block.effect_sources) {
+            for (const assets::Pickup& src : la.state.block.effect_sources) {
                 const u16 f = frame_number(src.frame);
-                if (src.frame == assets::kEffectSourceUnused || (f != 0x116 && f != 0x117)) continue;
+                if (src.frame == assets::kPickupUnused || (f != 0x116 && f != 0x117)) continue;
                 const u16 col = static_cast<u16>(as_unsigned(src.x) / 16);
                 const RegionKind kind = level == 5 && col >= 35 ? RegionKind::TowerLower : RegionKind::Main;
                 RegionPolicy q = region_policy(level, hdr, kind, width, col >= 35 ? 35 : 0);

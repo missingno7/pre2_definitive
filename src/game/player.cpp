@@ -121,7 +121,7 @@ bool update_player_begin(Sim& g) {
     if (s.per_life.respawn_state == 0 && s.input.key_down_table[key_index(Key::F1)] != 0) {
         // F1: give up this life. With no life left the request only ends the game, and the
         // respawn state wraps from 0 to FFh.
-        trigger_player_respawn(g);
+        kill_player(g);
         --s.per_life.respawn_state;
         return false;
     }
@@ -198,7 +198,7 @@ void update_player_after_pause(Sim& g) {
     // Y always moves.
     p.y += pixel_step(p.vel_y);
     update_player_collision(g);
-    update_player_render_slot(g);
+    update_glider_pose(g);
     pl.charge_level = sat_dec8(pl.charge_level);
     pl.attack_recovery_timer = sat_dec8(pl.attack_recovery_timer);
     pl.shake_magnitude = sat_dec8(pl.shake_magnitude);
@@ -213,7 +213,7 @@ void update_player_after_pause(Sim& g) {
 // player.md 6). Glider mode only. In flight the body frame shows the speed, or the pitch when it
 // is below level; with neither Up nor Down held the pitch relaxes one step toward level; the glider
 // sprite is placed from the pose of the body frame.
-void update_player_render_slot(Sim& g) {
+void update_glider_pose(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     if (s.per_life.has_glider == 0) return;

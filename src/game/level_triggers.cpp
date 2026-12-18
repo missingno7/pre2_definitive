@@ -137,7 +137,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     redraw_overlay_tiles(g);
     copy_ring_window_to_page(g);
     update_terrain_entities(g);
-    build_effect_draw_list(g);
+    show_pickups_in_view(g);
     update_objects(g);
     draw_sprite_objects(g);
 }

@@ -104,8 +104,8 @@ CellChange parse_cell_change(const Reader& r) {
     return c;
 }
 
-EffectSource parse_effect_source(const Reader& r) {
-    EffectSource e;
+Pickup parse_pickup(const Reader& r) {
+    Pickup e;
     e.x = r.i16_at(0);
     e.y = r.i16_at(2);
     e.frame = r.u16_at(4);
@@ -275,8 +275,8 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
     const Reader solid = section_reader(level, StateSection::TileSolidProps);
     for (std::size_t i = 0; i < kTileIdCount; ++i) b.tile_solid_props[i] = solid.u8_at(i);
 
-    const Reader src = section_reader(level, StateSection::EffectSources);
-    for (std::size_t i = 0; i < kEffectSourceCount; ++i) b.effect_sources[i] = parse_effect_source(src.sub(7 * i, 7));
+    const Reader src = section_reader(level, StateSection::Pickups);
+    for (std::size_t i = 0; i < kPickupCount; ++i) b.effect_sources[i] = parse_pickup(src.sub(7 * i, 7));
 
     const Reader terr = section_reader(level, StateSection::TerrainEntities);
     for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {

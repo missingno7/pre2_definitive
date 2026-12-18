@@ -122,7 +122,7 @@ unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u1
         p.y = burst.y;
         p.vel_x = speed_x;
         p.vel_y = speed_y;
-        p.link = SourceRef{SourceRef::kNone};
+        p.link = PickupRef{PickupRef::kNone};
         // The fan: every particle flies to the other side; after each pair both speeds lose one
         // pixel per frame, and from the 14th particle on the horizontal speed restarts from 0.
         speed_x = -speed_x;
@@ -258,7 +258,7 @@ void move_burst_particle(Sim& g, PoolSlot& p) {
 
 // The sway of a pickup on screen, stepped on even frames: its phase (a signed byte) goes up by one
 // and from +4 turns to -3; the new phase is added to the pickup's Y, so it bobs up and down.
-i16 step_sway(assets::EffectSource& pickup) {
+i16 step_sway(assets::Pickup& pickup) {
     i16 phase = pickup.sway + 1;
     if (static_cast<i8>(phase) >= 4) phase = 1 - phase;   // tested as the byte it is stored as
     pickup.sway = static_cast<i8>(phase);
@@ -266,7 +266,7 @@ i16 step_sway(assets::EffectSource& pickup) {
 }
 
 // Copies `pickup` (number k) into draw-list record `record` (render slot `slot`) with its sway.
-void show_pickup(Sim& g, assets::EffectSource& pickup, u16 k, PoolSlot& record, unsigned slot) {
+void show_pickup(Sim& g, assets::Pickup& pickup, u16 k, PoolSlot& record, unsigned slot) {
     // Identity (scene.hpp (a), (c)): a new record when the slot was empty or the pickup changed.
     const bool new_record = record.is_free() || record.link.index != k;
     record.x = pickup.x;
@@ -274,7 +274,7 @@ void show_pickup(Sim& g, assets::EffectSource& pickup, u16 k, PoolSlot& record, 
     pickup.y += sway;
     record.y = pickup.y;
     record.frame = pickup.frame;
-    record.link = SourceRef{k};
+    record.link = PickupRef{k};
     if (new_record) bump_slot_generation(g, slot);
 }
 
@@ -312,9 +312,9 @@ void tick_score_popups(Sim& g) {
     }
 }
 
-// BuildEffectDrawList: the level's 70 pickups in table order; each one whose tile lies in the
-// camera window fills the next draw-list record, at most 20.
-void build_effect_draw_list(Sim& g) {
+// Original: BuildEffectDrawList. The level's 70 pickups in table order; each one whose tile lies
+// in the camera window fills the next draw-list record, at most 20.
+void show_pickups_in_view(Sim& g) {
     GameState& s = g.st;
     if (s.view.pools_grow()) {
         // c/effects.c BuildEffectDrawList (variant): columns -2..cols + 2 around the camera (the
@@ -323,8 +323,8 @@ void build_effect_draw_list(Sim& g) {
         // 0..43, the region's columns only, every pickup (the 70-record draw list holds all 70,
         // so the original's 20-record freeze and missing terminator do not arise).
         unsigned out = 0;
-        for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
-            assets::EffectSource& pickup = s.live.effect_sources[k];
+        for (u16 k = 0; k < assets::kPickupCount; ++k) {
+            assets::Pickup& pickup = s.live.effect_sources[k];
             if (pickup.is_unused()) continue;
             const u16 col = tile_of(pickup.x);
             const u16 row = tile_of(pickup.y);
@@ -346,8 +346,8 @@ void build_effect_draw_list(Sim& g) {
     // out) and the 16-bit difference signed above. quirk: a pickup left of the map (a negative
     // tile, a word above 0x8000) passes both column tests.
     unsigned out = 0;
-    for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
-        assets::EffectSource& pickup = s.live.effect_sources[k];
+    for (u16 k = 0; k < assets::kPickupCount; ++k) {
+        assets::Pickup& pickup = s.live.effect_sources[k];
         if (pickup.is_unused()) continue;
         const u16 col = tile_of(pickup.x);
         if (col < s.camera.camera_col) continue;

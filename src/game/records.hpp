@@ -35,10 +35,10 @@ struct SpawnerRef {         // a creature's spawner: index into LevelBlock::enti
     u16 index = 0;
     friend constexpr bool operator==(SpawnerRef, SpawnerRef) = default;
 };
-struct SourceRef {           // pool slot +9: index into LevelBlock::effect_sources
+struct PickupRef {           // pool slot +9: index into LevelBlock::effect_sources
     u16 index = kNone;
     static constexpr u16 kNone = 0xFFFF;   // the original 0xFFFF
-    friend constexpr bool operator==(SourceRef, SourceRef) = default;
+    friend constexpr bool operator==(PickupRef, PickupRef) = default;
 };
 struct TerrainRef {          // terrain slot +9: index into LevelBlock::terrain_entities
     u16 index = 0;
@@ -146,8 +146,9 @@ struct ProjectileSlot : SlotHeader {
     i16 vel_y = 0;              // +0Eh: 1/16 px per frame, + = down
 };
 
-// Slots 6..10: the trail ring (PopupRingHead). Header only.
-struct TrailSlot : SlotHeader {};
+// Slots 6..10: the dust puffs, a ring (PopupRingHead) that the player's runs, skids and landings
+// and the weapons' hits on secrets fill. Header only.
+struct DustSlot : SlotHeader {};
 
 // Slots 11..22: enemy children (entities.md 4).
 struct CreatureSlot : SlotHeader {
@@ -169,7 +170,7 @@ inline constexpr u8 kCreatureCommitted = 0x0A;
 // ProcessPlayerContacts walks all 52 with this layout and the tally reuses vel_y.
 struct PoolSlot : SlotHeader {
     i16 vel_x = 0;              // +6: 1/16 px per frame
-    SourceRef link{};           // +9: effect source (draw list) or kNone (particles)
+    PickupRef link{};           // +9: effect source (draw list) or kNone (particles)
     i16 life = 0;               // +0Ch: particle lifetime in frames; never written for the draw list
     i16 vel_y = 0;              // +0Eh: 1/16 px per frame; tally flight fall speed
 };
@@ -193,8 +194,8 @@ inline constexpr unsigned kSlotAttack = 0;
 inline constexpr unsigned kSlotPlayer = 1;
 inline constexpr unsigned kSlotProjectile0 = 2;
 inline constexpr unsigned kProjectileSlots = 4;
-inline constexpr unsigned kSlotTrail0 = 6;
-inline constexpr unsigned kTrailSlots = 5;
+inline constexpr unsigned kSlotDust0 = 6;
+inline constexpr unsigned kDustSlots = 5;
 inline constexpr unsigned kSlotCreature0 = 11;
 inline constexpr unsigned kCreatureSlots = 12;
 inline constexpr unsigned kSlotPool0 = 23;          // particles 23..54, draw list 55..74
@@ -248,7 +249,7 @@ struct RenderSlots {
     AttackSlot attack{};                                      // 0
     PlayerSlot player{};                                      // 1
     std::array<ProjectileSlot, kProjectileSlots> projectiles{};   // 2..5
-    std::array<TrailSlot, kTrailSlots> trail{};               // 6..10
+    std::array<DustSlot, kDustSlots> trail{};                 // 6..10
     std::array<CreatureSlot, kCreatureSlots> children{};         // 11..22
     std::array<PoolSlot, kPoolSlots> pool{};                  // 23..74
     std::array<PopupSlot, kPopupSlots> popups{};              // 75..90
@@ -274,8 +275,8 @@ struct RenderSlots {
         }
         if (slot == kSlotAttack) return attack;
         if (slot == kSlotPlayer) return player;
-        if (slot < kSlotTrail0) return projectiles[slot - kSlotProjectile0];
-        if (slot < kSlotCreature0) return trail[slot - kSlotTrail0];
+        if (slot < kSlotDust0) return projectiles[slot - kSlotProjectile0];
+        if (slot < kSlotCreature0) return trail[slot - kSlotDust0];
         if (slot < kSlotPool0) return children[slot - kSlotCreature0];
         if (slot < kSlotPopup0) return pool[slot - kSlotPool0];
         if (slot < kSlotTerrain0) return popups[slot - kSlotPopup0];

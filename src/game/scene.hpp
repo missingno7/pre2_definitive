@@ -32,7 +32,7 @@
 //   (b) the record is freed (frame word set to 0xFFFF), so a later reuse of the slot cannot keep
 //       the identity even if the original never drew the empty state;
 //   (c) the owner changes: creature slots 11..22 (their SpawnerRef), the effect draw list slots
-//       55..74 (record +9, SourceRef; BuildEffectDrawList rewrites them every frame: bump only
+//       55..74 (record +9, PickupRef; BuildEffectDrawList rewrites them every frame: bump only
 //       when the source differs from the previous occupant's) and the terrain slots 91..97
 //       (record +9, TerrainRef);
 //   (d) ResetRenderSlots (level start, checkpoint respawn) and LoadLevel: every slot.
@@ -89,7 +89,7 @@ constexpr u32 sprite_id(u32 generation, u32 slot) { return (generation << kSprit
 // behind a render slot, so that a widescreen margin representation and the regular sprite that
 // takes over from it can be matched (docs/WIDESCREEN.md). 0 = no authored record (the player,
 // weapons, particles, pop-ups, boss parts). Within one image at most one sprite carries a key.
-enum class WorldObjectKind : u32 { None = 0, EffectSource = 1, Terrain = 2, Spawner = 3 };
+enum class WorldObjectKind : u32 { None = 0, Pickup = 1, Terrain = 2, Spawner = 3 };
 inline constexpr unsigned kWorldObjectKindShift = 24;
 constexpr u32 world_object(WorldObjectKind kind, u32 index) {
     return (static_cast<u32>(kind) << kWorldObjectKindShift) | index;

@@ -42,7 +42,7 @@ void redraw_overlay_tiles(Sim& g);
 void copy_ring_window_to_page(Sim& g);
 
 // UpdateEffectParticles: the 20 rope dots: plotted (XOR) inside the view, then freed.
-void update_effect_particles(Sim& g);
+void plot_rope_dots(Sim& g);
 
 // DrawSpriteObjects: slots 115..0: visibility, drawn bit 0x2000, flash 0x4000 consumed,
 // blink countdown; SpritePassCounter +1. Records the sprites into the composing Scene image.

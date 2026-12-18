@@ -104,7 +104,7 @@ bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 fra
     GameState& s = g.st;
     bool facing_left;
     if (weapon_slot >= kSlotPlayer) {
-        if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotTrail0)
+        if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotDust0)
             unreachable_quirk("effects: secret cell hit from a slot that is not a weapon");
         facing_left = s.slots.projectiles[weapon_slot - kSlotProjectile0].vel_x < 0;
     } else {
@@ -120,7 +120,7 @@ bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 fra
 bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     GameState& s = g.st;
     const u16 cell = secret.cell;
-    emit_player_trail_at(g, cell_column(cell) * 16 + 8, cell_row(cell) * 16 + 12);   // the hit spark
+    emit_dust_at(g, cell_column(cell) * 16 + 8, cell_row(cell) * 16 + 12);   // the hit spark
 
     if (secret.timer_flags & kTreasure) {
         const u8 counter = secret.timer_flags - 1;

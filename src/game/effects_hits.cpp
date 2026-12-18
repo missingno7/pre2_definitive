@@ -149,7 +149,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     }
     // The knockback: up at 8 times the attack power (at most 25), sideways at half that, away from
     // the killer (the direction it faces).
-    skip_script_to_marker(g, c);
+    start_death_animation(g, c);
     constexpr u8 kClimbBits = assets::kSpawnerClimbing | assets::kSpawnerClimber | assets::kSpawnerTerrain;
     if ((spawner.flags & kClimbBits) != (assets::kSpawnerClimbing | assets::kSpawnerTerrain)) spawner.flags &= ~assets::kSpawnerTerrain;
     const u16 power = std::min<u16>(s.game.player_attack_power, kMaxKnockbackPower);
@@ -191,8 +191,8 @@ bool hit_creature_with_weapon(Sim& g, unsigned weapon_slot) {
 
 }  // namespace effects_detail
 
-// UpdateFollowerSlots.
-void update_follower_slots(Sim& g) {
+// Original: UpdateFollowerSlots.
+void hit_with_weapons(Sim& g) {
     GameState& s = g.st;
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         const unsigned slot = kSlotProjectile0 + n;

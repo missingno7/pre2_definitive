@@ -173,7 +173,7 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
             hop = kStandingAttackHop;
         } else {
             hop = kCrouchAttackHop;
-            maybe_emit_player_trail(g);
+            maybe_emit_dust(g);
         }
     }
     if (s.per_life.player_on_platform == 0) p.vel_y += hop;

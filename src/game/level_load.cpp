@@ -205,12 +205,12 @@ void build_animated_tile_tables(Sim& g) {
 inline constexpr u16 kBankAFirstFrame = 0x35;
 inline constexpr u16 kBankBFirstFrame = 0x138;
 
-// ScrollEffectSources: every placed pickup and platform frame moves from bank A's file numbering
+// Original: ScrollEffectSources. Every placed pickup and platform frame moves from bank A's file numbering
 // to frame 35h (the plain difference: frames of bank B move by the same amount; RebaseEntity-
 // SpriteRefs resets SpriteBankA afterwards).
-void scroll_effect_sources(Sim& g) {
+void rebase_pickup_and_platform_frames(Sim& g) {
     const u16 bank_a = g.st.live.sprite_banks.sprite_bank_a;
-    for (assets::EffectSource& pickup : g.st.live.effect_sources) {
+    for (assets::Pickup& pickup : g.st.live.effect_sources) {
         if (!pickup.is_unused()) pickup.frame = pickup.frame - bank_a + kBankAFirstFrame;
     }
     for (assets::TerrainEntity& platform : g.st.live.terrain_entities) {
@@ -263,9 +263,9 @@ void apply_secret_tile_patches(Sim& g) {
 void show_level_code_digits(Sim& g) {
     constexpr u16 kFirstDigitFrame = 0x11B;
     auto& pickups = g.st.live.effect_sources;
-    std::array<u16, assets::kEffectSourceCount> digits{};   // indices into the placed objects
+    std::array<u16, assets::kPickupCount> digits{};   // indices into the placed objects
     std::size_t count = 0;
-    for (u16 i = 0; i < assets::kEffectSourceCount; ++i) {
+    for (u16 i = 0; i < assets::kPickupCount; ++i) {
         const u16 digit = frame_number(pickups[i].frame) - kFirstDigitFrame;   // wraps below 11Bh
         if (digit < 16) digits[count++] = i;
     }
@@ -384,7 +384,7 @@ void load_level(Sim& g, u8 level) {
     s.life.script_frame_counter = 0;
     s.level.checkpoint_x = s.live.header.level_start_x;
     s.level.checkpoint_y = s.live.header.level_start_y;
-    scroll_effect_sources(g);
+    rebase_pickup_and_platform_frames(g);
     rebase_spawner_sprite_refs(g);
     apply_secret_tile_patches(g);
     show_level_code_digits(g);
@@ -392,7 +392,7 @@ void load_level(Sim& g, u8 level) {
     save_rising_block_areas(g);
 
     u16 collectibles = 0;
-    for (const assets::EffectSource& pickup : s.live.effect_sources)
+    for (const assets::Pickup& pickup : s.live.effect_sources)
         if (is_collectible(pickup.frame)) ++collectibles;
     s.level.level_item_total += collectibles;
     // Levels 1, 2, 3, 6 and 9 (WarpLevelTable entry not FFh: a second part or a bonus room)

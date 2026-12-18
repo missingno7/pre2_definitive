@@ -268,8 +268,8 @@ void face_player(Sim& g, unsigned c) {
 using namespace objects_detail;
 
 // The creature's script jumps to its death animation. Original: SkipScriptToMarker.
-void skip_script_to_marker(Sim& g, unsigned child) {
-    CreatureSlot& creature = creature_slot(g, child);
+void start_death_animation(Sim& g, unsigned c) {
+    CreatureSlot& creature = creature_slot(g, c);
     int index = creature.script.index;
     do {
         ++index;
@@ -291,7 +291,7 @@ void drain_player_energy(Sim& g) {
     if (static_cast<i8>(s.per_life.energy_pieces) < 0) {
         s.per_life.energy_pieces = kFullHeartPieces;
         --s.life.energy;
-        if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
+        if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
     }
     const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kBonesBurstFrame};
     spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
@@ -329,7 +329,7 @@ void spawn_drifting_rock(Sim& g) {
     p.y = 88;
     p.blink = 0;
     p.life = 132;
-    p.link = SourceRef{SourceRef::kNone};
+    p.link = PickupRef{PickupRef::kNone};
     const int drift = next_wind_random(g) & 0x0F;
     p.vel_x = wrap16(-drift * 8);
     p.vel_y = 0;
@@ -347,7 +347,7 @@ void spawn_falling_chandelier(Sim& g) {
     p.y = 0;
     p.blink = 0;
     p.life = 66;
-    p.link = SourceRef{SourceRef::kNone};
+    p.link = PickupRef{PickupRef::kNone};
     p.vel_x = 0;
     p.vel_y = 0;
 }

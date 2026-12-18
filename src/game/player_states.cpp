@@ -1,4 +1,4 @@
-// Player state handlers (all but the attack), the motion helpers, the dust trail and the respawn
+// Player state handlers (all but the attack), the motion helpers, the dust and the player's death
 // request (recon c/player.c; player.md 2-3, 5.3, 7; physics-and-collision.md 3-4).
 #include <cstdlib>
 
@@ -27,7 +27,7 @@ constexpr u8 kFrameFalling = 0x0C;
 constexpr u8 kFrameFallingLong = 0x0D;   // from the 12th frame of falling
 constexpr u8 kFrameGliderRising = 0x2D;
 constexpr u8 kFrameGliderFalling = 0x2E;
-constexpr u16 kFrameTrail = 0x35;
+constexpr u16 kDustFrame = 0x35;
 
 // Speed limits (1/16 px per frame) the handlers accelerate toward.
 constexpr i16 kRunSpeed = 80;
@@ -40,7 +40,7 @@ constexpr i16 kWindFloorSpeed = -96;   // the wind never pushes faster than this
 constexpr u8 kJumpArcFrames = 9;       // tables::kJumpArcVelTable; later jump frames fall
 constexpr u8 kJumpCooldown = 6;        // frames on the ground before the next jump
 constexpr u8 kOutOfBreathTicks = 30;   // run and attack frames that leave the player out of breath
-constexpr u8 kRunUpTrailFrame = 23;    // the glider's run-up leaves dust on this frame
+constexpr u8 kRunUpDustFrame = 23;    // the glider's run-up leaves dust on this frame
 constexpr i16 kGliderRunUpSpeed = 64;
 constexpr int kSkidSpeed = 8;
 constexpr u8 kChargeCap = 48;          // the charge grows by 2 while at most this
@@ -112,7 +112,7 @@ void update_player_state_idle(Sim& g, u8 script) {
         if (body_mirrored(p) == moving_left) {
             set_player_anim_locked(g, kAnimSkid, kAnimSkid);
             advance_player_anim(g);
-            maybe_emit_player_trail(g);
+            maybe_emit_dust(g);
         } else {
             show_first_frame_of_script(g, script);
         }
@@ -239,7 +239,7 @@ void update_player_state_run(Sim& g, u8 key, u8 script) {
     const i16 speed = wrap16(std::abs(s.slots.player.vel_x));
     if (speed >= kGliderRunUpSpeed && s.per_life.has_glider != 0) {
         s.per_life.glider_run_up = sat_inc8(s.per_life.glider_run_up);
-        if (s.per_life.glider_run_up == kRunUpTrailFrame) emit_player_trail(g);
+        if (s.per_life.glider_run_up == kRunUpDustFrame) emit_dust(g);
     }
     s.per_life.player_action_ticks = sat_inc8(s.per_life.player_action_ticks);
     apply_player_acceleration(g, kRunSpeed);
@@ -365,37 +365,34 @@ void increment_charge_level(Sim& g) {
     if (charge <= kChargeCap) charge += 2;
 }
 
-// ---- dust trail ----------------------------------------------------------------------------
+// ---- dust --------------------------------------------------------------------------------
 
 // Original: MaybeEmitPlayerTrail. Dust on every fourth frame (of the sprite pass counter).
-void maybe_emit_player_trail(Sim& g) {
+void maybe_emit_dust(Sim& g) {
     if ((g.st.per_life.sprite_pass_counter & 3) != 0) return;
-    emit_player_trail(g);
+    emit_dust(g);
 }
 
 // Original: EmitPlayerTrail.
-void emit_player_trail(Sim& g) { emit_player_trail_at(g, g.st.slots.player.x, g.st.slots.player.y); }
+void emit_dust(Sim& g) { emit_dust_at(g, g.st.slots.player.x, g.st.slots.player.y); }
 
 // Original: EmitPlayerTrailAt. A dust record at the ring head; the head steps back one record,
 // from the first to the last.
-void emit_player_trail_at(Sim& g, i16 x, i16 y) {
+void emit_dust_at(Sim& g, i16 x, i16 y) {
     u8& head = g.st.life.popup_ring_head;
-    if (head >= kTrailSlots) unreachable_quirk("PopupRingHead outside the trail ring");
-    TrailSlot& t = g.st.slots.trail[head];
+    if (head >= kDustSlots) unreachable_quirk("PopupRingHead outside the dust ring");
+    DustSlot& t = g.st.slots.trail[head];
     t.x = x;
     t.y = y;
-    t.frame = kFrameTrail;
-    bump_slot_generation(g, kSlotTrail0 + head);   // a ring record handed out (scene.hpp (a))
-    head = head == 0 ? kTrailSlots - 1 : head - 1;
+    t.frame = kDustFrame;
+    bump_slot_generation(g, kSlotDust0 + head);   // a ring record handed out (scene.hpp (a))
+    head = head == 0 ? kDustSlots - 1 : head - 1;
 }
 
 // ---- respawn and landing tail --------------------------------------------------------------
 
-// Original: TriggerPlayerRespawn.
-void trigger_player_respawn(Sim& g) { trigger_player_respawn_core(g); }
-
-// Original: TriggerPlayerRespawnCore.
-void trigger_player_respawn_core(Sim& g) {
+// Original: TriggerPlayerRespawnCore (TriggerPlayerRespawn only calls it).
+void kill_player(Sim& g) {
     GameState& s = g.st;
     if (s.per_life.respawn_state != 0) return;
     if (s.game.lives == 0) {

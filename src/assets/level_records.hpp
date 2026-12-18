@@ -218,16 +218,16 @@ struct CellChange {
 
 // ---- effect sources, 70 x 7 (level-format.md 5.6, items-and-scoring.md) --------------------
 
-inline constexpr std::size_t kEffectSourceCount = 70;
-inline constexpr u16 kEffectSourceUnused = 0xFFFF;   // the frame word of an unused or collected pickup
+inline constexpr std::size_t kPickupCount = 70;
+inline constexpr u16 kPickupUnused = 0xFFFF;   // the frame word of an unused or collected pickup
 
-struct EffectSource {
+struct Pickup {
     i16 x = 0;      // +0
     i16 y = 0;      // +2: sway is added in place by BuildEffectDrawList
-    u16 frame = 0;  // +4: a render slot's frame word (game/records.hpp), or kEffectSourceUnused
+    u16 frame = 0;  // +4: a render slot's frame word (game/records.hpp), or kPickupUnused
     i8 sway = 0;    // +6: phase -3..3
 
-    constexpr bool is_unused() const { return frame == kEffectSourceUnused; }
+    constexpr bool is_unused() const { return frame == kPickupUnused; }
 };
 
 // ---- terrain entities, 16 x 0Fh (level-format.md 5.8, entities.md 11) ----------------------
@@ -293,7 +293,7 @@ struct LevelBlock {
     SpriteBanks sprite_banks{};
     std::array<CellChange, kCellChangeCount> cell_changes{};
     std::array<u8, kTileIdCount> tile_solid_props{};             // TileSolidProps: s8 per tile (sign-extended at use)
-    std::array<EffectSource, kEffectSourceCount> effect_sources{};
+    std::array<Pickup, kPickupCount> effect_sources{};
     std::array<TerrainEntity, kTerrainEntityCount> terrain_entities{};
     BossBlock boss{};
 };

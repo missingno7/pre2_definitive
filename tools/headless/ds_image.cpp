@@ -129,7 +129,7 @@ const Scalar kScalars[] = {
     RW16("ScriptFrameCounter", s.life.script_frame_counter),
     // misc
     RW16("BridgeDipTile", s.session.bridge_dip_cell),
-    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotTrail0 + s.life.popup_ring_head))),
+    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotDust0 + s.life.popup_ring_head))),
     // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
     // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.
     {"FollowerOverlapMode", 1, [](const GameState&) -> u32 { return 0; }, nullptr},
@@ -287,7 +287,7 @@ void put_slots(const GameState& s, DsImage& d) {
         const PoolSlot& p = rs.pool[k];
         const u16 r = slot_addr(kSlotPool0 + k);
         d.w16(static_cast<u16>(r + 6), p.vel_x);
-        d.w16(static_cast<u16>(r + 9), p.link == SourceRef{} ? u16{0xFFFF} : static_cast<u16>(kEffectSources + 7 * p.link.index));
+        d.w16(static_cast<u16>(r + 9), p.link == PickupRef{} ? u16{0xFFFF} : static_cast<u16>(kEffectSources + 7 * p.link.index));
         d.w16(static_cast<u16>(r + 0x0C), p.life);
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
     }
@@ -439,7 +439,7 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     }
     for (unsigned i = 0; i < b.tile_solid_props.size(); ++i) d.w8(static_cast<u16>(0x8E1D + i), b.tile_solid_props[i]);
     for (unsigned i = 0; i < b.effect_sources.size(); ++i) {
-        const assets::EffectSource& e = b.effect_sources[i];
+        const assets::Pickup& e = b.effect_sources[i];
         const u16 r = static_cast<u16>(kEffectSources + 7 * i);
         d.w16(r, e.x);
         d.w16(static_cast<u16>(r + 2), e.y);

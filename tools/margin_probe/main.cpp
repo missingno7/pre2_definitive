@@ -243,8 +243,8 @@ private:
             if (gone_.mark(object, gone, frame) && present_.count(object)) ++count;
             if (!gone && started) present_.insert(object);
         };
-        for (u32 k = 0; k < assets::kEffectSourceCount; ++k)
-            track(world_object(WorldObjectKind::EffectSource, k), s.live.effect_sources[k].frame == assets::kEffectSourceUnused, collected);
+        for (u32 k = 0; k < assets::kPickupCount; ++k)
+            track(world_object(WorldObjectKind::Pickup, k), s.live.effect_sources[k].frame == assets::kPickupUnused, collected);
         for (u32 i = 0; i < s.live.entities.count; ++i)
             track(world_object(WorldObjectKind::Spawner, i), s.live.entities.records[i].sprite == assets::kSpawnerRetired, retired);
     }
@@ -428,7 +428,7 @@ void inventory(const assets::AssetStore& store) {
             if (e.kind & assets::kSpawnerExpertOnly) ++expert[e.kind & assets::kSpawnerKindMask];
         }
         int sources = 0, falling = 0, directional = 0, caves = 0, prox = 0, cells = 0;
-        for (const assets::EffectSource& s : b.effect_sources) sources += s.frame != assets::kEffectSourceUnused;
+        for (const assets::Pickup& s : b.effect_sources) sources += s.frame != assets::kPickupUnused;
         for (const assets::TerrainEntity& t : b.terrain_entities)
             if (t.sprite != assets::kTerrainFree) (t.falling() ? falling : directional) += 1;
         for (const assets::CaveTrigger& c : b.cave_triggers) caves += c.source_tile != assets::kCaveTriggerUnused;

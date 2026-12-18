@@ -36,7 +36,7 @@ u32 slot_object(const GameState& s, unsigned slot) {
     const PoolSlot* listed = nullptr;
     if (slot >= kSlotDrawList0 && slot < kSlotDrawList0 + kDrawListSlots) listed = &s.slots.pool[slot - kSlotPool0];
     else if (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0) listed = &s.slots.wide.draw_list[slot - kSlotWideDrawList0];
-    if (listed) return listed->link.index == SourceRef::kNone ? 0 : world_object(WorldObjectKind::EffectSource, listed->link.index);
+    if (listed) return listed->link.index == PickupRef::kNone ? 0 : world_object(WorldObjectKind::Pickup, listed->link.index);
     if (slot >= kSlotTerrain0 && slot < kSlotTerrain0 + kTerrainDrawSlots)
         return world_object(WorldObjectKind::Terrain, s.slots.terrain[slot - kSlotTerrain0].link.index);
     if (slot >= kSlotWideTerrain0 && slot < kWideSlotCount)
@@ -162,7 +162,7 @@ void draw_object(Sim& g, unsigned slot) {
 constexpr u32 kMarginSourceOrdinal = 0;      // effect sources: ordinals 0..69
 constexpr u32 kMarginTerrainOrdinal = 70;    // terrain entities: 70..85
 constexpr u32 kMarginSpawnerOrdinal = 86;    // spawners: 86..242
-static_assert(kMarginTerrainOrdinal == kMarginSourceOrdinal + assets::kEffectSourceCount);
+static_assert(kMarginTerrainOrdinal == kMarginSourceOrdinal + assets::kPickupCount);
 static_assert(kMarginSpawnerOrdinal == kMarginTerrainOrdinal + assets::kTerrainEntityCount);
 static_assert(kMarginSpawnerOrdinal + assets::kSpawnerCapacity < 0x1000);
 
@@ -239,15 +239,15 @@ struct MarginCapture {
 
     void sources() {
         const unsigned listed_count = pool_count(s, PoolKind::DrawList);
-        for (u16 k = 0; k < assets::kEffectSourceCount; ++k) {
-            const assets::EffectSource& src = s.live.effect_sources[k];
+        for (u16 k = 0; k < assets::kPickupCount; ++k) {
+            const assets::Pickup& src = s.live.effect_sources[k];
             if (src.is_unused()) continue;
             bool listed = false;
             for (unsigned n = 0; n < listed_count && !listed; ++n) {
                 const PoolSlot& d = draw_list_at(s, n);
                 listed = !d.is_free() && d.link.index == k;
             }
-            if (!listed) push_record(src.frame, src.x, src.y, kMarginSourceOrdinal + k, world_object(WorldObjectKind::EffectSource, k));
+            if (!listed) push_record(src.frame, src.x, src.y, kMarginSourceOrdinal + k, world_object(WorldObjectKind::Pickup, k));
         }
     }
 

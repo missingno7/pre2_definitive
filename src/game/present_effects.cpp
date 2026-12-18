@@ -102,9 +102,9 @@ u8 next_wind_random(Sim& g) {
     return r.wind_rand_b;
 }
 
-// UpdateEffectParticles: the rope dots. Each live dot steps along its angle by its distance,
+// Original: UpdateEffectParticles. The rope dots: each live dot steps along its angle by its distance,
 // is plotted where it lands, and is freed: a dot lives for one frame.
-void update_effect_particles(Sim& g) {
+void plot_rope_dots(Sim& g) {
     GameState& s = g.st;
     // The widescreen simulation's point pool at its current capacity (20 dots in the original).
     for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n) {

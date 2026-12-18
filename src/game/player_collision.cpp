@@ -152,7 +152,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
         }
     }
     if (pl.fall_counter > kLandingDustFall) {
-        emit_player_trail(g);
+        emit_dust(g);
         const i16 drop = p.y - pl.last_land_y;
         if (drop >= kHardLandingDrop && p.vel_y >= kHardLandingSpeed) {
             pl.last_land_y = p.y;
@@ -231,7 +231,7 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
     switch (h) {
     case TileHandler::OpenSide: side_tile_wall_impact_handler(g, cell); return;
     case TileHandler::Wall: block_player_horizontal(g); return;
-    case TileHandler::Deadly: trigger_player_respawn(g); return;
+    case TileHandler::Deadly: kill_player(g); return;
     case TileHandler::NoGround: ground_tile_snap_or_fall(g, cell); return;
     case TileHandler::Ground: land_player_on_ground(g, cell); return;
     case TileHandler::Slippery1: ground_tile_land_traction(g, cell, 1); return;
@@ -338,7 +338,7 @@ void update_player_collision(Sim& g) {
     if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
         if (s.game.current_level == kLastLevel) pl.end_signal = 0xFF;
-        else trigger_player_respawn(g);
+        else kill_player(g);
     }
 
     pl.airborne_flag = 0;

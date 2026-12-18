@@ -128,7 +128,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     hi["flight"] = num(s.session.glider_pitch) + "," + num(f.glider_lift) + "," + num(f.glider_run_up);
     for (std::size_t i = 0; i < s.live.effect_sources.size(); ++i) {
         const auto& e = s.live.effect_sources[i];
-        if (e.frame != assets::kEffectSourceUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
+        if (e.frame != assets::kPickupUnused) ev["item" + num(static_cast<long>(i))] = hex(item_type(e.frame));
     }
     for (std::size_t i = 0; i < s.live.cell_changes.size(); ++i) {
         const auto& c = s.live.cell_changes[i];

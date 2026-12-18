@@ -234,7 +234,7 @@ struct PerLifeBlock {
 
 struct LifeState {
     u8 energy = 0;                    // Energy (3 after ResetLevelState)
-    u8 popup_ring_head = 0;           // PopupRingHead: trail slot 0..4 (render slot 6 = trail 0)
+    u8 popup_ring_head = 0;           // PopupRingHead: dust slot 0..4 (render slot 6 = dust slot 0)
     WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
     u16 script_frame_counter = 0;     // ScriptFrameCounter
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
@@ -319,7 +319,7 @@ struct Scratch {
 // of its own (STATE_MAP.md "Aliasing").
 
 struct RespawnSnapshot {
-    std::array<u16, assets::kEffectSourceCount> source_frames{};   // effect source +4 words
+    std::array<u16, assets::kPickupCount> source_frames{};   // effect source +4 words
     std::array<u8, assets::kCellChangeCount> cell_live{};          // 1 = cell word != 0xFFFF
 };
 
@@ -423,7 +423,7 @@ inline void reset_flies(GameState& s) {
 }
 
 // The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,
-// PopupRingHead = trail 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
+// PopupRingHead = dust slot 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
 // LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
 inline void reset_level_scalars(GameState& s) {
     s.slots.player.sub_anim_key = 0;

@@ -63,7 +63,7 @@ enum class StateSection {
     SpriteBanks,          // 2 x u16 (SpriteBankA, SpriteBankB)
     CellChanges,          // 80 x 5
     TileSolidProps,       // 256 x i8
-    EffectSources,        // 70 x 7
+    Pickups,              // 70 x 7
     TerrainEntities,      // 16 x 15
     Boss,                 // 12 bytes
 };

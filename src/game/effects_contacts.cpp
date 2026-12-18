@@ -56,7 +56,7 @@ void hurt_by_creature(Sim& g, unsigned c) {
     s.per_life.has_glider = 0;
     if (had_glider != 0) return;
     --s.life.energy;
-    if (static_cast<i8>(s.life.energy) < 0) trigger_player_respawn_core(g);
+    if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
 }
 
 // The player touches creature c (alive, drawn, can be hit; `touch` is the hitbox test's result).
@@ -104,7 +104,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
     // The third stomp: the creature flies up and away from the player, three times as fast
     // sideways as the player fell.
     creature.state = kCreatureDying;
-    skip_script_to_marker(g, c);
+    start_death_animation(g, c);
     spawner_of(g.st, c).flags &= ~assets::kSpawnerTerrain;
     creature.vel_y = kStompedFlightSpeed;
     const bool right_of_player = creature.x > player.x;
@@ -187,7 +187,7 @@ struct PickupContact {
         ++s.game.item_tally_counts[index];
         ++s.game.item_total;
         const u16 popup = kFirstScoreFrame + tables::kBonusItemClass[index];
-        if (p.link.index != SourceRef::kNone) ++s.level.level_items_collected;
+        if (p.link.index != PickupRef::kNone) ++s.level.level_items_collected;
         return popup_and_next(popup);
     }
 
@@ -196,7 +196,7 @@ struct PickupContact {
     Pass hazard() {
         GameState& s = g.st;
         if (s.life.energy < 1) {
-            trigger_player_respawn_core(g);
+            kill_player(g);
             return Pass::Next;
         }
         sound(Sfx::Hurt);
@@ -228,9 +228,9 @@ struct PickupContact {
         GameState& s = g.st;
         s.level.checkpoint_x = s.slots.player.x;
         s.level.checkpoint_y = s.slots.player.y;
-        for (assets::EffectSource& src : s.live.effect_sources)
+        for (assets::Pickup& src : s.live.effect_sources)
             if (src.frame == kUsedCheckpointFrame) src.frame = kCheckpointFrame;
-        if (p.link.index != SourceRef::kNone) --s.live.effect_sources[p.link.index].frame;
+        if (p.link.index != PickupRef::kNone) --s.live.effect_sources[p.link.index].frame;
         return Pass::End;
     }
 
@@ -326,7 +326,7 @@ struct PickupContact {
             const unsigned bit = type - pickup::kFirstSpecialItem;
             s.game.special_item_mask |= 1u << bit;
             if (bit == pickup::kLighterBit) {
-                for (assets::EffectSource& src : s.live.effect_sources)
+                for (assets::Pickup& src : s.live.effect_sources)
                     if (src.frame == kDormantExitFrame) src.frame = kOpenExitFrame;
             }
             return retire_and_next();
