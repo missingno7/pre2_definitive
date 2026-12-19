@@ -128,12 +128,12 @@ void update_player_after_pause(Sim& g) {
 
     // X moves only when the new position stays inside the level (signed compares); speed is kept
     // either way. The classic right edge is that of the furthest camera position (its column + the
-    // view's 20 columns), a 16-bit word as in the original. c/player.c: the widescreen simulation
+    // view's kViewColumns), a 16-bit word as in the original. c/player.c: the widescreen simulation
     // uses the region's authored right edge (pre2_view.logical_right_px) instead. Own rule (not in
     // recon): never left of the classic edge. A locked screen's own right edge is no wall in the
     // original: the player walks or rides through it and the out-of-view rule kills the player.
     const i16 new_x = p.x + pixel_step(p.vel_x);
-    const i16 classic_right = wrap16((s.live.header.camera_right_limit_col + 20) * 16);
+    const i16 classic_right = wrap16((s.live.header.camera_right_limit_col + kViewColumns) * 16);
     const i16 logical_right = static_cast<i16>(s.view.logical_right_px);
     const i16 right_edge = s.view.has_region() && logical_right > classic_right ? logical_right : classic_right;
     if (new_x < right_edge && new_x >= kMinPlayerX && new_x < kMaxPlayerX) p.x = new_x;

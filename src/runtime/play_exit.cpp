@@ -179,7 +179,7 @@ Step exit_iris(Sim& g, const FlowHooks& hooks) {
     if (w != Pace::Done) return w;
     activate_resource_slot(g, kMusicLevelComplete);
     // From here on the hero is in screen coordinates: the camera goes to the origin.
-    hero.y = wrap16(hero.y - s.camera.camera_row * 16);
+    hero.y = wrap16(hero.y - s.camera.row_px());
     hero.x = wrap16(hero.x - camera_px_x(s));
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;

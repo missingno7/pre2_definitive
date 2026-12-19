@@ -195,7 +195,7 @@ void begin_iris_close(Sim& g) {
     for (unsigned slot = kSlotProjectile0; slot < kSlotCount; ++slot) set_slot_frame(g, slot, kSlotFree);
 
     f.iris_center_x = wrap16(s.slots.player.x - camera_px_x(s));
-    f.iris_center_y = wrap16(s.slots.player.y - s.camera.camera_row * 16 - 16 - s.per_life.follow.fine_scroll);
+    f.iris_center_y = wrap16(s.slots.player.y - camera_px_y(s) - 16);
     // The scan starts at twice the centre's row, at least at row 240 (an unsigned compare).
     const u16 bottom = static_cast<u16>(as_unsigned(f.iris_center_y) << 1);
     f.iris_bottom_row = bottom < kIrisMinBottomRow ? kIrisMinBottomRow : bottom;

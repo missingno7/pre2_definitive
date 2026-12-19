@@ -27,10 +27,9 @@ constexpr int kPageBytesPerLine = 40;
 constexpr u16 kTileBytes = 2;                     // a tile's width in page bytes
 constexpr u16 kRingRowBytes = 16 * 40;            // a tile row: 16 lines of 40 bytes
 constexpr u16 kColumnWalkStep = 64;               // DrawTileColumn's cursor step (see draw_tile_column)
-constexpr unsigned kViewRows = 11;                // the rows the classic view shows (176 lines)
 constexpr unsigned kRingBottomRow = kRingRows - 1;
 constexpr unsigned kRingRightColumn = kRingColumns - 1;
-constexpr u16 kFarRightLimitCol = 236;            // the last camera column of the map (256 - 20)
+constexpr u16 kFarRightLimitCol = 256 - kViewColumns;   // the last camera column of the map (236)
 constexpr u16 kForegroundPageLimit = 160 * 40;    // foreground tiles start in the first 160 lines
 constexpr u16 kStrongWind = 20;                   // tiles animate twice as fast from this wind on
 // The minotaur (level 9) is a picture of 6x7 tiles in the fixed view, one per pose, kept in the

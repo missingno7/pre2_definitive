@@ -162,9 +162,9 @@ RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind k
     return p;
 }
 
-u16 camera_px_x(const GameState& s) { return static_cast<u16>(s.camera.camera_col * 16 + s.view.modern.fine_x); }
+u16 camera_px_x(const GameState& s) { return static_cast<u16>(s.camera.col_px() + s.view.modern.fine_x); }
 
-u16 camera_px_y(const GameState& s) { return static_cast<u16>(s.camera.camera_row * 16 + s.per_life.follow.fine_scroll); }
+u16 camera_px_y(const GameState& s) { return static_cast<u16>(s.camera.row_px() + s.per_life.follow.fine_scroll); }
 
 void latch_modern_camera(Sim& g, bool note_cut) {
     ModernCamera& m = g.st.view.modern;
@@ -238,7 +238,7 @@ void view_stage(Sim& g) {
         // consume camera-relative coordinates. The composing image (the picture the iris
         // freezes) moves with the camera and becomes the 320 window.
         const u16 player_x = as_unsigned(s.slots.player.x);   // this own rule reads the word unsigned
-        const u16 camera_x = static_cast<u16>(s.camera.camera_col * 16);
+        const u16 camera_x = static_cast<u16>(s.camera.col_px());
         u16 delta = 0;
         if (player_x > static_cast<u16>(camera_x + 312u)) {
             u16 col = static_cast<u16>((player_x - 160u) / 16u);

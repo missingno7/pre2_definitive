@@ -37,10 +37,10 @@ inline constexpr u16 kWideViewStep = 16;
 // defaults are the original's (camera.md 3.1, 3.4; player.c idle look; EnterLevelView).
 struct ViewGeometry {
     u16 width_px = kClassicViewWidth;
-    u16 height_px = 176;
-    u16 cols = 20;               // tile columns of the view
-    u16 rows = 11;               // tile rows of the view
-    u16 summary_rows = 12;       // rows of the 20x12 ring the tile summaries cover
+    u16 height_px = kViewHeight;
+    u16 cols = kViewColumns;     // tile columns of the view
+    u16 rows = kViewRows;        // tile rows of the view
+    u16 summary_rows = kPaintRows;   // rows of the 20x12 ring the tile summaries cover
     // UpdateHorizontalCamera: measured on the original 20-column window centred in the view.
     u16 follow_center = 10;
     u16 follow_start_left = 4;
@@ -150,8 +150,8 @@ struct ViewState {
 
 // The camera's world pixel at the view's top-left: CameraCol * 16 + the modern camera's fine X,
 // CameraRow * 16 + FineScroll (16-bit, as the original's camera arithmetic). With the modern
-// camera off, CameraCol * 16. (Readers that take the tile row alone, CameraRow * 16, or read
-// FineScroll as signed, as the rope dots do, say so where they compute it.)
+// camera off, CameraCol * 16. Readers that take the tile row alone (Camera::row_px: the flies, the
+// platforms, the exit walk) or read FineScroll as signed (the rope dots) say so where they do.
 u16 camera_px_x(const GameState& s);
 u16 camera_px_y(const GameState& s);
 

@@ -36,16 +36,16 @@ inline constexpr u8 kCavePanRowStep = 16;             // the pan moves whole row
 // scroll's limit report: a target the scroll cannot reach makes the original loop forever.
 void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
     GameState& s = g.st;
-    while ((s.camera.camera_row & 0xFF) != target_row) {
-        const bool down = (s.camera.camera_row & 0xFF) < target_row;
+    while (s.camera.row_byte() != target_row) {
+        const bool down = s.camera.row_byte() < target_row;
         const bool scrolled = down ? scroll_view_down(g, kCavePanRowStep) : scroll_view_up(g, kCavePanRowStep);
         if (!scrolled) {
             unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera row target out of scroll range"
                                          : "TryCaveTrigger: camera row target out of scroll range (endless pan)");
         }
     }
-    while ((s.camera.camera_col & 0xFF) != target_col) {
-        const bool right = (s.camera.camera_col & 0xFF) < target_col;
+    while (s.camera.col_byte() != target_col) {
+        const bool right = s.camera.col_byte() < target_col;
         const bool scrolled = right ? scroll_view_right(g) : scroll_view_left(g);
         if (!scrolled) {
             unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera column target out of the region's interval"

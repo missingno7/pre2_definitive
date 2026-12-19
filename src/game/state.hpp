@@ -373,8 +373,16 @@ struct LifeState {
 };
 
 struct Camera {                       // camera.md; F/L
-    u16 camera_col = 0;               // CameraCol: tile column (byte reads = low byte)
-    u16 camera_row = 0;               // CameraRow
+    u16 camera_col = 0;               // CameraCol: the view's left tile column
+    u16 camera_row = 0;               // CameraRow: the tile row at the view's top (the view starts FineScroll px below it)
+
+    // The column and row as the original's byte reads take them (a map column or row is a byte).
+    constexpr u8 col_byte() const { return lo8(camera_col); }
+    constexpr u8 row_byte() const { return lo8(camera_row); }
+    // The world pixel of the camera's tile column and row: the view's top-left without the fine
+    // scroll and the modern camera's fine X (camera_px_x/y in view.hpp add them). Not wrapped.
+    constexpr int col_px() const { return camera_col * 16; }
+    constexpr int row_px() const { return camera_row * 16; }
 };
 
 // ---- L*: boss fight workspace (never reset; bosses.md 2) --------------------------------------

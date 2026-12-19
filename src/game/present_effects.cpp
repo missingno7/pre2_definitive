@@ -107,7 +107,7 @@ void plot_rope_dots(Sim& g) {
         // The fine scroll is read as a signed byte here (it is 0..15 between scroll steps).
         const int fine_scroll = static_cast<i8>(s.per_life.follow.fine_scroll);
         const i16 screen_x = wrap16(d.x - camera_px_x(s));
-        const i16 screen_y = wrap16(d.y - fine_scroll - s.camera.camera_row * 16);
+        const i16 screen_y = wrap16(d.y - fine_scroll - s.camera.row_px());
         plot_or_margin(g, screen_x, screen_y, kDotColour, DotKind::Particle);
         // quirk: every processed dot is freed after its plot (level.c UpdateEffectParticles).
         d.x = kRopeDotFree;
@@ -151,7 +151,10 @@ void update_flies(Sim& g) {
         // The plot XORs through the colour planes: an odd timer shows colour 15, an even one 14.
         const u8 colour = (f.timer & 1) ? kDotColour : kFlyEvenColour;
         const i16 screen_x = wrap16((f.x >> 3) - camera_px_x(s));
-        const i16 screen_y = wrap16((f.y >> 3) - s.camera.camera_row * 16);
+        // quirk: a fly is placed against the camera's tile row without the fine scroll (the rope
+        // dots take it off, c/level.c UpdateFireflies does not): while the view is scrolled down
+        // by FineScroll pixels, the flies show that much lower than where they are.
+        const i16 screen_y = wrap16((f.y >> 3) - s.camera.row_px());
         plot_or_margin(g, screen_x, screen_y, colour, DotKind::Fly);
     }
 }

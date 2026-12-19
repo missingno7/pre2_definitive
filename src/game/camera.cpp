@@ -25,9 +25,9 @@ namespace {
 
 constexpr u8 kRowStep = 16;      // a whole tile row: the fixed step of the level entry
 
-// The camera band holds the player while his Y is at most 11 rows below the band's top row
-// (compared unsigned).
-u16 band_floor_y(u16 band_top_row) { return static_cast<u16>((band_top_row + 11) << 4); }
+// The camera band holds the player while his Y is at most a view's height (kViewRows) below the
+// band's top row (compared unsigned).
+u16 band_floor_y(u16 band_top_row) { return static_cast<u16>((band_top_row + kViewRows) << 4); }
 
 // The vertical step table (Original: VScrollStepTable / VScrollCoarseStepTable, picked through
 // VScrollDirtyStepPtr): a pixel distance to the target row gives the step of this frame's
@@ -209,19 +209,19 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
 void move_camera_x(Sim& g, int target) {
     GameState& s = g.st;
     u8& fine = s.view.modern.fine_x;
-    while (target >= (s.camera.camera_col + 1) * 16) {
+    while (target >= s.camera.col_px() + 16) {
         if (!scroll_view_right(g)) {
             fine = 0;
             return;
         }
     }
-    while (target < s.camera.camera_col * 16) {
+    while (target < s.camera.col_px()) {
         if (!scroll_view_left(g)) {
             fine = 0;
             return;
         }
     }
-    fine = static_cast<u8>(target - s.camera.camera_col * 16);
+    fine = static_cast<u8>(target - s.camera.col_px());
     if (s.camera.camera_col >= scroll_right_limit_col(g)) fine = 0;
 }
 
@@ -232,7 +232,7 @@ void move_camera_y(Sim& g, int target) {
     GameState& s = g.st;
     u8& fine = s.per_life.follow.fine_scroll;
     for (;;) {
-        const int y = s.camera.camera_row * 16 + fine;
+        const int y = s.camera.row_px() + fine;
         if (y < target) {
             const int step = std::min(target - y, std::max(1, 16 - fine));
             if (!scroll_view_down(g, static_cast<u8>(step))) return;
