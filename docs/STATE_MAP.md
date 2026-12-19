@@ -245,14 +245,14 @@ Conventions:
 | CurrentObject | 2DEE | F/L | not state |  | DrawSpriteObjects local (slot being drawn) |
 | VisibleTileFlags | 2DF2 | F/L | owned by PresentState |  | overlay redraw flags |
 | MixedTileCount | 2DF3 | F/L | not state |  | ClassifyTileCache writes it; never read |
-| GridDirtyFlag | 2DF4 | T (tick-to-tick) | `s.camera.grid_dirty_flag` | `u8` | read by the camera step choice |
+| GridDirtyFlag | 2DF4 | T (tick-to-tick) | `s.present.overlay_tiles_in_view` | `u8` | read by the camera step choice |
 | ScrollAnimCounter | 2DF5 | F/L | owned by PresentState |  | scroll redraw counter |
 | BackdropCursor | 2DF6 | L | owned by PresentState |  | backdrop restore pointer |
 | TileClassTable | 4DF8 | L | `s.level.tile_class_table` | `u8[256]` | read by player.c (head bump) |
-| RenderSlots | 4F0A | F | `s.slots.attack.x` | `i16` | slot 0 +0; table base: slots.header(i) |
-| PlayerRenderY | 4F0C | F | `s.slots.attack.y` | `i16` | slot 0 +2 |
-| PlayerSprite | 4F0E | F | `s.slots.attack.frame` | `u16` | slot 0 +4 |
-| PlayerOverlayBlink | 4F1B | F | `s.slots.attack.blink` | `u8` | slot 0 +11h |
+| RenderSlots | 4F0A | F | `s.slots.overlay.x` | `i16` | slot 0 +0; table base: slots.header(i) |
+| PlayerRenderY | 4F0C | F | `s.slots.overlay.y` | `i16` | slot 0 +2 |
+| PlayerSprite | 4F0E | F | `s.slots.overlay.frame` | `u16` | slot 0 +4 |
+| PlayerOverlayBlink | 4F1B | F | `s.slots.overlay.blink` | `u8` | slot 0 +11h |
 | PlayerX | 4F1C | F | `s.slots.player.x` | `i16` | slot 1 |
 | PlayerY | 4F1E | F | `s.slots.player.y` | `i16` |  |
 | PlayerFrameWord | 4F20 | F | `s.slots.player.frame` | `u16` |  |
@@ -261,11 +261,11 @@ Conventions:
 | PlayerVelXHigh | 4F23 | F | high byte of `s.slots.player.vel_x` | `u8` |  |
 | MotionShift | 4F24 | F | `s.slots.player.motion_shift` | `u8` |  |
 | PlayerFacing | 4F25 | F | `s.slots.player.facing` | `i16` | +1 right, -1 left; 0 before the first choice of a life |
-| CurrentAnimId | 4F27 | F | `s.slots.player.current_anim_id` | `u8` |  |
+| CurrentAnimId | 4F27 | F | `s.slots.player.current_anim_id` | `PlayerAnim` |  |
 | PlayerAnimPtr | 4F28 | F | `s.slots.player.anim_ptr` | `PlayerAnimRef` | see Pointer-valued fields |
 | PlayerVelY | 4F2A | F | `s.slots.player.vel_y` | `i16` |  |
 | PlayerVelYHigh | 4F2B | F | high byte of `s.slots.player.vel_y` | `u8` |  |
-| SubAnimKey | 4F2C | F | `s.slots.player.sub_anim_key` | `u8` |  |
+| SubAnimKey | 4F2C | F | `s.slots.player.sub_anim_key` | `PlayerAnim` |  |
 | PlayerHurtTimer | 4F2D | F | `s.slots.player.blink` | `u8` | slot 1 +11h |
 | RenderSlot2X | 4F2E | F | `s.slots.projectiles[0].x` | `i16` | slot 2 header (intro scene and gameplay) |
 | RenderSlot2Y | 4F30 | F | `s.slots.projectiles[0].y` | `i16` |  |
@@ -322,7 +322,7 @@ Conventions:
 | CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `i16` |  |
 | CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `i16` |  |
 | CeilingPushPtr | 6BB1 | U | not state |  | never written (0); the head-bump push branch reads a record at ds:0000 (constant bytes of the image, no-op with shipped data): the translator uses those constants |
-| AnimVisibleFlag | 6BBD | T | `s.camera.anim_visible_flag` | `u8` |  |
+| AnimVisibleFlag | 6BBD | T | `s.present.animated_tiles_in_view` | `u8` |  |
 | PopupRingHead | 6BBE | F | `s.life.dust_head` | `u8` | dust slot index 0..4; see Pointer-valued fields |
 | WanderStepX | 6BC0 | T | not state |  | scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6) |
 | WanderStepY | 6BC1 | T | not state |  | as WanderStepX |
@@ -377,8 +377,8 @@ Conventions:
 | BossVelY | 6C08 | F | `s.boss.fight.vel_y` | `i16` | per-life block |
 | BossAnimLatch | 6C0A | F | `s.boss.fight.anim_latch` | `BossAnimRef` | per-life block; 0000h -> kNoBossAnim |
 | ExtraLifeBlocks | 6C0C | G | `s.game.extra_life_blocks` | `u16` |  |
-| ScoreLow | 6C0E | G | `s.game.score_low` | `u16` |  |
-| ScoreHigh | 6C10 | G | `s.game.score_high` | `u16` |  |
+| ScoreLow | 6C0E | G | `s.game.score` | `u32` | low word |
+| ScoreHigh | 6C10 | G | `s.game.score` | `u32` | high word |
 | ItemTallyCounts | 6C12 | G (per level) | `s.game.item_tally_counts` | `u8[71h]` | also holds the respawn snapshot in the original (Aliasing) |
 | ItemTotal | 6C9E | G (per level) | `s.game.item_total` | `u16` |  |
 | HudCacheScoreLow | 6CA0 | X | owned by PresentState |  | last drawn HUD value |
@@ -473,7 +473,7 @@ Conventions:
 | KillPopupCounts | A3F1 | C | table -> see TABLE_MAP |  | emitted: kKillPopupCounts |
 | BossStateTimer | A3F7 | L* | `s.boss.boss_state_timer` | `u16` | L* |
 | BossOpByte | A3F9 | L* | `s.boss.boss_op_byte` | `u8` | L* |
-| BossMirrored | A3FA | L* | `s.boss.boss_mirrored` | `u8` | L* |
+| BossMirrored | A3FA | L* | `s.boss.boss_mirrored` | `bool` | L* |
 | BossDistX | A3FB | L* | `s.boss.boss_dist_x` | `u16` | L* |
 | BossHitTick | A3FD | L* | `s.boss.boss_hit_tick` | `u16` | L* |
 | BossAnimCursor | A3FF | L* | `s.boss.boss_anim_cursor` | `BossAnimRef` | image A427h = kBossAnimDormant |

@@ -26,7 +26,8 @@ if extra:
     print('rows without a DS_ label:', sorted(extra))
     bad += 1
 hdr = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in
-              ['game/state.hpp', 'game/records.hpp', 'assets/level_records.hpp', 'game/config.hpp', 'game/output.hpp'])
+              ['game/state.hpp', 'game/present_state.hpp', 'game/records.hpp', 'assets/level_records.hpp', 'game/config.hpp',
+               'game/output.hpp'])
 idents = set(re.findall(r'\b[a-z_][a-z0-9_]*\b', hdr))
 for expr in re.findall(r'`((?:s|cfg)\.[^`]+)`', doc):
     for part in re.findall(r'\.([a-z_][a-z0-9_]*)', expr):

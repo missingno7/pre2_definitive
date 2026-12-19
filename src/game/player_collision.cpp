@@ -21,9 +21,6 @@ namespace {
 using tables::TileHandler;
 
 
-// BridgeDipTile when no bridge cell is dipped.
-
-
 // Side tile classes: bit 0 marks a solid wall (class 1; the head push and the corner push read
 // only this bit); classes 2 and 4 are the ones checked above the foot row.
 constexpr u8 kSideClassSolidBit = 0x01;
@@ -33,8 +30,9 @@ constexpr i16 kHardLandingSpeed = 80;
 constexpr u8 kHardLandingFall = 10;     // frames of falling: more bounces
 constexpr u8 kQuakeLandingFall = 20;    // frames of falling with kQuakeLandingSpeed: a quake
 constexpr i16 kQuakeLandingSpeed = 160;
-constexpr u16 kLandingBounceSpeed = static_cast<u16>(-32);
-constexpr u16 kFrameHardLanding = 0x0C;
+constexpr u8 kQuakeShake = 8;           // ShakeMagnitude of a quake landing
+constexpr i16 kLandingBounceSpeed = -32;
+constexpr u16 kFrameHardLanding = kFrameFalling;   // a hard landing keeps the falling body
 constexpr u8 kLandingDustFall = 4;      // longer falls raise dust on landing
 
 u8 side_class_of(const Sim& g, u8 tile) { return g.st.level.tables.side_tile_class_table[tile]; }
@@ -155,7 +153,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
         const i16 drop = p.y - pl.player.last_land_y;
         if (drop >= kHardLandingDrop && p.vel_y >= kHardLandingSpeed) {
             pl.player.last_land_y = p.y;
-            if (pl.player.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake.magnitude = 8;
+            if (pl.player.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake.magnitude = kQuakeShake;
             if (pl.player.fall_counter > kHardLandingFall) {
                 // a bounce: no landing this frame (the speed only where the level lets hard
                 // landings bounce)
@@ -211,7 +209,7 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
         return;
     }
     const u8 body = p.frame & 0xFF;
-    if (body == 0x0A || body == 0x15) return;
+    if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
     // quirk: a standing player would be pushed along by a record the original never set up: its
     // pointer is 0, so the record is the first two words of its data (X 0x5651, Y 0x5756), cell
     // 0x7565 in the shipped image (physics-and-collision.md 9, STATE_MAP.md CeilingPushPtr; the
@@ -253,8 +251,9 @@ void dispatch_side_tile_handler(Sim& g, u16 cell) {
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
 }
 
-// Original: DispatchSideTileClass24. Above the foot row only classes 2 (deadly) and 4 count.
-void dispatch_side_tile_class24(Sim& g, u16 cell) {
+// A side cell above the foot row (the body's cells): only classes 2 (deadly) and 4 (the ground
+// handler) act there. Original: DispatchSideTileClass24.
+void dispatch_upper_body_side_tile(Sim& g, u16 cell) {
     const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
     if (side_class != 4 && side_class != 2) return;
     u8 discarded_scan_height = 0;
@@ -364,7 +363,7 @@ void update_player_collision(Sim& g) {
     for (u16 cell = side_cell; cell >= kMapRow && scan_height > 16;) {
         cell = cell_above(cell);
         scan_height -= 16;
-        dispatch_side_tile_class24(g, cell);
+        dispatch_upper_body_side_tile(g, cell);
     }
 }
 

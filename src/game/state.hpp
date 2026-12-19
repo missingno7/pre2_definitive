@@ -104,8 +104,7 @@ inline constexpr std::size_t kItemTallyCount = 0x71;
 struct GameProgress {
     u8 lives = 0;                     // Lives (new game 2)
     u16 extra_life_blocks = 0;        // ExtraLifeBlocks
-    u16 score_low = 0;                // ScoreLow / ScoreHigh
-    u16 score_high = 0;
+    u32 score = 0;                    // ScoreHigh:ScoreLow (two words in the original)
     std::array<u8, kItemTallyCount> item_tally_counts{};  // ItemTallyCounts (per level; ResetItemTally)
     u16 item_total = 0;               // ItemTotal
     u8 bonus_letter_mask = 0;         // BonusLetterMask
@@ -115,13 +114,8 @@ struct GameProgress {
     u8 current_level = 0;             // CurrentLevel
     u8 expert_mode = 0;               // ExpertMode
 
-    // The score is a 32-bit count kept in two words; it wraps at 2^32 like the original's add/adc.
-    constexpr u32 score() const { return u32{score_high} << 16 | score_low; }
-    constexpr void add_score(u16 points) {
-        const u32 sum = score() + points;
-        score_low = static_cast<u16>(sum);
-        score_high = static_cast<u16>(sum >> 16);
-    }
+    // The score wraps at 2^32 like the original's add/adc on its two words.
+    constexpr void add_score(u16 points) { score += points; }
 };
 
 // ---- L: level (LoadLevel / LevelStart; never restored by a respawn) ----------------------------
@@ -375,8 +369,8 @@ struct GorillaFight {
 struct BossWorkspace {
     GorillaFight fight{};
     u16 boss_state_timer = 0;
-    u8 boss_op_byte = 0;
-    u8 boss_mirrored = 0;
+    u8 boss_op_byte = 0;              // BossOpByte: the animation op last run (its pose | kLoweredPose)
+    bool boss_mirrored = false;       // BossMirrored: the player is to the right (the parts mirror)
     u16 boss_dist_x = 0;
     u16 boss_hit_tick = 0;
     BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image: kBossAnimDormant
@@ -389,25 +383,27 @@ struct BossWorkspace {
 
 // ---- L5: level-5 sequence (TryCaveTrigger level 5; bosses.md 3) -------------------------------
 
+// The tree (game/boss_level5.cpp).
 struct Level5State {
-    u8 tree_hit_recoil = 0;
-    u8 tree_hits_left = 0;
-    u16 tree_phase = 0;
-    u8 tree_foliage_frame = 0;
-    u8 tree_branch_b_pose = 0;
+    u8 tree_hit_recoil = 0;      // frames left of the recoil after a hit (6 down)
+    u8 tree_hits_left = 0;       // hits that end this phase (5, then 7)
+    u16 tree_phase = 0;          // 0 foliage, 1 branch B, 2 branch A is the target; 3 defeated
+    u8 tree_foliage_frame = 0;   // the foliage's frame 0..2 (it sways every 4 sprite passes)
+    u8 tree_branch_b_pose = 0;   // the branches' poses: 0..2 in the cycle, 3 after a hit
     u8 tree_branch_a_pose = 0;
-    u8 tree_step_timer = 0;
-    u8 tree_steps_left = 0;
+    u8 tree_step_timer = 0;      // frames to the next pose step (or of the rest)
+    u8 tree_steps_left = 0;      // pose steps before the next rest
 };
 
 // ---- F*: level-9 script workspace (bosses.md 4) ---------------------------------------------
 
+// The minotaur's script (game/boss_level9.cpp).
 struct Level9State {
-    Level9ScheduleRef level9_schedule_cursor{};               // image: entry 0
-    u8 level9_repeats_left = 0;
-    u8 level9_hit_cycle = 0;
-    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // image: kLevel9ScriptIdle; 0xFFFF after the reset
-    u16 level9_boss_energy = 0;       // byte decrement on the low byte
+    Level9ScheduleRef level9_schedule_cursor{};   // the schedule entry next run (image: entry 0)
+    u8 level9_repeats_left = 0;                   // runs of the current script still to go
+    u8 level9_hit_cycle = 0;                      // hits mod 4: every fourth runs its own script
+    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // the script running (image: kLevel9ScriptIdle; 0xFFFF after the reset)
+    u16 level9_boss_energy = 0;                   // the hits decrement the low byte only
 };
 
 // ---- T: the original's parameter and result words -------------------------------------------
@@ -597,13 +593,12 @@ inline void reset_item_tally(GameState& s, bool clear_counts = true) {
     s.game.item_total = 0;
 }
 
-// GameOverPath: PlayerFrameWord = 0Dh, CurrentLevel = 0, Score = 0, ExtraLifeBlocks = 0,
+// GameOverPath: PlayerFrameWord = 0Dh (the long fall's body, unmirrored), CurrentLevel = 0, Score = 0, ExtraLifeBlocks = 0,
 // then ResetItemTally (into the game's data).
 inline void game_over_path_reset(GameState& s) {
-    s.slots.player.frame = 0x000D;
+    s.slots.player.frame = kFrameFallingLong;
     s.game.current_level = 0;
-    s.game.score_low = 0;
-    s.game.score_high = 0;
+    s.game.score = 0;
     s.game.extra_life_blocks = 0;
     reset_item_tally(s);
 }

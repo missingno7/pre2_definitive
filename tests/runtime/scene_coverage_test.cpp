@@ -246,7 +246,7 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
             const SlotHeader& sh = s.slots.header(slot);
             for (const u16 w : {as_unsigned(sh.x), as_unsigned(sh.y), sh.frame}) h = (h ^ w) * 16777619u;
         }
-        trace.push_back(TickState{as_unsigned(s.slots.player.x), as_unsigned(s.slots.player.y), s.camera.camera_col, s.camera.camera_row, s.game.score_low, s.rng.random_seed,
+        trace.push_back(TickState{as_unsigned(s.slots.player.x), as_unsigned(s.slots.player.y), s.camera.camera_col, s.camera.camera_row, static_cast<u16>(s.game.score), s.rng.random_seed,
                                   s.per_life.follow.fine_scroll, s.game.lives, s.life.energy, h});
         // A new set of keys every eight ticks: mostly right, often a jump, sometimes fire, down,
         // left, or left + right together (the idle look-around).

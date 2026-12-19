@@ -647,7 +647,7 @@ What of the original machine is still modelled after batches 4 and 5, where, and
   E0 prefixes or typematic timing.
 - **The VGA DAC as last programmed** (`VideoState::dac`, the BIOS palettes of `bios_mode_set`).
   The fades read the DAC back and the mode set leaves the BIOS's colours, so the pictures show them.
-- **The display's blanking and pixel pan** (`FrontendState::display_blanked`, `ring_pixel_pan`):
+- **The display's blanking and pixel pan** (`VideoState::display_blanked`, `ring_pixel_pan`):
   the picture is black while the original has the video output off, and the map screens' ring is
   shifted by the pan register's last value (its first frame keeps the old one).
 - **The CRTC start in the map screens' ring** (`screen_start_offset`, `prev_screen_start_offset`)

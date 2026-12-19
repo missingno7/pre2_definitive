@@ -54,8 +54,7 @@ struct PresentState {
     u8 animated_tiles_in_view = 0;   // AnimVisibleFlag: OR of AnimTileFlags over the view (AnimateTiles runs)
     u8 scroll_anim_counter = 0;      // ScrollAnimCounter: vertical scroll steps since the last redraw
     u16 backdrop_cursor = 0;         // BackdropCursor, relative to the backdrop
-    u16 hud_cache_score_low = 0;     // HudCacheScoreLow..HudCacheBonus: last drawn values
-    u16 hud_cache_score_high = 0;
+    u32 hud_cache_score = 0;         // HudCacheScoreLow/High..HudCacheBonus: last drawn values
     u8 hud_cache_lives = 0;
     u8 hud_cache_energy = 0;
     u8 hud_cache_bonus = 0;

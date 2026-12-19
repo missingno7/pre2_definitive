@@ -272,7 +272,7 @@ struct MarginCapture {
                 // native/enh_margin.c: the early return of the directional update.
                 if (t.falling()) continue;
                 const assets::MovingPlatform& m = std::get<assets::MovingPlatform>(t.motion);
-                if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & 0xC0) != 0) continue;
+                if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & (assets::kPlatformRidden | assets::kPlatformAlways)) != 0) continue;
             }
             push_record(t.sprite, t.x, wrap16(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
         }

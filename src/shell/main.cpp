@@ -766,8 +766,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                         static_cast<int>(session->game().scene().game.camera_y));
         platform::print_out("selftest: final scene %s, level %u, expert %u, lives %u, score %lu (ScoreHigh:ScoreLow %04X:%04X), demo %u, quit %s\n",
                     scene_name(session->game().scene()), gs.game.current_level, gs.game.expert_mode, gs.game.lives,
-                    static_cast<unsigned long>(gs.game.score()), gs.game.score_high,
-                    gs.game.score_low, gs.input_log.demo_playback, host.quit_requested() ? "yes" : "no");
+                    static_cast<unsigned long>(gs.game.score), static_cast<unsigned>(gs.game.score >> 16),
+                    static_cast<unsigned>(gs.game.score & 0xFFFF), gs.input_log.demo_playback, host.quit_requested() ? "yes" : "no");
         if (!o.selftest_menu.empty()) {
             platform::print_out("selftest: %s open for %d frames, game time %s (%.4f s)\n", o.selftest_menu.c_str(), menu_frames,
                         menu_time_kept ? "frozen" : "MOVED", session->game().now().seconds());

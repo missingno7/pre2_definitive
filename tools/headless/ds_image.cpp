@@ -95,8 +95,11 @@ const Scalar kScalars[] = {
     RW8("DemoRepeatCount", s.input_log.demo_repeat_count),
     RW8("Energy", s.life.energy),
     RW8("Lives", s.game.lives),
-    RW16("ScoreHigh", s.game.score_high),
-    RW16("ScoreLow", s.game.score_low),
+    // The score's two words, as the original keeps it.
+    {"ScoreHigh", 2, [](const GameState& s) -> u32 { return s.game.score >> 16; },
+     [](GameState& s, u32 v) { s.game.score = (s.game.score & 0xFFFFu) | u32{static_cast<u16>(v)} << 16; }},
+    {"ScoreLow", 2, [](const GameState& s) -> u32 { return s.game.score & 0xFFFFu; },
+     [](GameState& s, u32 v) { s.game.score = (s.game.score & 0xFFFF0000u) | static_cast<u16>(v); }},
     RW16("ExtraLifeBlocks", s.game.extra_life_blocks),
     RW8("BonusLetterMask", s.game.bonus_letter_mask),
     RW8("SpecialItemMask", s.game.special_item_mask),

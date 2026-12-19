@@ -14,9 +14,8 @@ namespace {
 
 using tables::PlayerStateHandler;
 
-// Fixed body frames shown in the air, and the dust frame.
-constexpr u8 kFrameFalling = 0x0C;
-constexpr u8 kFrameFallingLong = 0x0D;   // from the 12th frame of falling
+// Fixed body frames shown in the air (and kFrameFalling, kFrameFallingLong: records.hpp), and the
+// dust frame.
 constexpr u8 kFrameGliderRising = 0x2D;
 constexpr u8 kFrameGliderFalling = 0x2E;
 constexpr u16 kDustFrame = 0x35;

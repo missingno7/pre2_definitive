@@ -37,7 +37,7 @@ constexpr u16 kRemapFrameBase = 0x35;       // the transformed frames are number
 
 u16 creature_script_word(int index) {
     if (index < 0 || static_cast<std::size_t>(index) >= tables::kCreatureScripts.size())
-        unreachable_quirk("objects: child script walk left ChildScriptTable (entities.md 5)");
+        unreachable_quirk("objects: a creature script walk left the script table (entities.md 5)");
     return tables::kCreatureScripts[static_cast<std::size_t>(index)];
 }
 
@@ -125,7 +125,7 @@ RopeDot* alloc_rope_dot(Sim& g) {
 
 // Whether a world point lies in the tile window around the camera where spawners may place a
 // creature: the view's tiles (20 x 11) and 2 tiles beyond each edge, measured from last frame's
-// camera tile (fine scroll ignored). Original: IsInCameraWindow (carry set = outside).
+// camera tile (fine scroll ignored). Original: IsInCameraWindow.
 // Widescreen simulation (c/objects.c IsInCameraWindow): the view's own columns and rows with
 // the same margin, and the point must lie in the region's columns (pre2_view_candidate).
 bool is_in_camera_window(Sim& g, i16 x, i16 y) {
@@ -143,7 +143,7 @@ bool is_in_camera_window(Sim& g, i16 x, i16 y) {
 
 // Advances the spawner's frame timer (saturating at 255) and tells whether its period, counted
 // in units of 4 frames, has elapsed. A period above 63 therefore never elapses; period 0 elapses
-// at once. Original: TickEntityTimer (carry set = not yet).
+// at once. Original: TickEntityTimer.
 bool tick_spawner_period(assets::Spawner& spawner) {
     if (spawner.timer != 0xFF) ++spawner.timer;
     return (spawner.timer >> 2) >= spawner.period;
@@ -416,7 +416,7 @@ void update_creature(Sim& g, unsigned c) {
     // 0x80..0xFF behave as kind & 0x7F.
     const unsigned kind = spawner_of(g.st, c).kind & assets::kSpawnerKindMask;
     if (kind >= tables::kCreatureHandlers.size())
-        unreachable_quirk("objects: child of an entity kind above 12 (ChildHandlerTable overrun, entities.md 5)");
+        unreachable_quirk("objects: a creature of a spawner kind above 12 (past the creature handler table, entities.md 5)");
     run_creature_handler(g, tables::kCreatureHandlers[kind], c, step.events);
 }
 
@@ -444,7 +444,7 @@ void update_objects(Sim& g) {
     GameState& s = g.st;
     if (s.live.boss.boss_state != assets::kBossInactive) update_boss_fight(g);
     // The tree fight runs once the player has entered its arena (the cave trigger clears every
-    // level flag but the dead zone) until the tree is beaten (phase 3).
+    // level flag but the close vertical follow) until the tree is beaten (phase 3).
     if (s.game.current_level == kLevelTower && s.live.header.level_flags.descent_over() && s.level5.tree_phase != 3)
         update_level5_sequence(g);
     if (s.game.current_level == kLevelMinotaur) run_level9_script(g);

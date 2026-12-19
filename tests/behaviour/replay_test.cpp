@@ -111,7 +111,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["lives"] = num(g.lives);
     ev["energy"] = num(s.life.energy);
     ev["food"] = num(f.player.energy_pieces);
-    ev["score"] = std::to_string(g.score());
+    ev["score"] = std::to_string(g.score);
     ev["bonus-lives"] = num(g.extra_life_blocks);
     ev["weapon"] = num(g.player_weapon_type);
     ev["letters"] = hex(g.bonus_letter_mask);
@@ -224,8 +224,8 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     if (n == "lives") s.game.lives = b;
     else if (n == "energy") s.life.energy = b;
     else if (n == "energy_pieces") s.per_life.player.energy_pieces = b;
-    else if (n == "score_low") s.game.score_low = w;
-    else if (n == "score_high") s.game.score_high = w;
+    else if (n == "score_low") s.game.score = (s.game.score & 0xFFFF0000u) | w;
+    else if (n == "score_high") s.game.score = (s.game.score & 0xFFFFu) | u32{w} << 16;
     else if (n == "extra_life_blocks") s.game.extra_life_blocks = w;
     else if (n == "weapon") s.game.player_weapon_type = b;
     else if (n == "bonus_letters") s.game.bonus_letter_mask = b;
