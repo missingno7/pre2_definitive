@@ -233,6 +233,29 @@ writers and their check, the phase enums, the comments on the bosses' workspaces
 phases' constants moved to screen_state.hpp, sequence_of is gone. Shell hex 9 -> 10: the self-test's
 score print splits the u32.
 
+### After batch 8 (one home per rule)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 0 | 1 | 1 |
+| assets | 2655 | 0 | 6 | 28 | 140 | 0 | 1 | 0 |
+| game | 13872 | 7 | 26 | 361 | 326 | 3 | 0 | 75 |
+| audio | 2672 | 0 | 3 | 121 | 563 | 2 | 0 | 0 |
+| runtime | 4542 | 0 | 1 | 113 | 67 | 0 | 0 | 9 |
+| render | 2614 | 0 | 0 | 55 | 316 | 0 | 0 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 10 | 0 | 0 | 0 |
+| **src** | 34973 | 16 | 54 | 723 | 2614 | 5 | 2 | 85 |
+
+Against batch 7's end (2201b89, measured again: src 34,760 lines, audio 2,672): hex 2,626 -> 2,614
+(the tile flag, the level boundaries, the warp sentinel, the camera's low bytes), narrowing casts
+724 -> 723. Helpers 50 -> 54: `lo8` now names the low byte where code took it with `& 0xFF`
+(`Camera::col_byte` / `row_byte`, the two low-byte frame compares). Addrs 4 -> 5 is a false match:
+the head bump's comment names the null walk's frame 1651h. Lines +213 in game: the new types
+(PlayerHealth, WindEntry, TreePhase, AnimKey, TraceOnlyLife), the level rules and their comments,
+the quirk notes.
+
 ## Performance and memory
 
 **Method.** An in-process benchmark built against a tree's libraries (the same source for v0.1.1
@@ -787,6 +810,94 @@ on) passes ctest 59 of 59. At the end: every family in full, 11,279 scenarios, 0
 (19.44) /W4 /WX clean (every target but the SDL app). Two comments changed after the sweep (a
 pickup's and a free dust puff's), and the gate ran again on the final commit.
 
+### Batch 8: one home per rule
+
+From a third, independent readability review of main: every finding was checked in the code
+first. Eight commits (f5c42e3..b3d6f65).
+
+- **The hero's health** (f5c42e3): `PlayerHealth` (`per_life.health`: `hearts`, `pieces`) with
+  its numbers once: `kFullHearts` 3, `kPiecesPerHeart` 6 (food per heart, bones per heart in the
+  scatter) and `kPiecesOfBrokenHeart` 5, the drain's refill: a heart broken into its six pieces
+  less the one the drain takes. That is the 5 against 6 of the review: one rule, not two numbers.
+  `below_zero` names the signed-byte test. The resets stay where they were (the per-life clear,
+  then hearts = 3 in reset_level_state; kill_player zeroes the hearts only); the struct's comment
+  says so. The unused `reset_level_scalars` (a copy of reset_level_state's tail) is gone; the HUD's
+  pips read `kFullHearts`.
+- **Random generators and the wind** (e342e21): `next_wind_random` / `step_random_seed` are
+  game/random.{hpp,cpp}. The wind script's step is `step_wind` (game/wind.{hpp,cpp}), split from
+  UpdateWindAndFlakes and called at the same point, right before `update_snow` (the three callers,
+  frame, bounce and cave frame, call the two in turn); an entry is a `WindEntry` view (start frame,
+  step, limit, the next entry's start) instead of `script[entry + 1/2/3]`; ScriptPointer and
+  ScriptFrameCounter are `life.wind.entry` / `life.wind.frames`.
+- **The tree's fight** (d195ae2): `TreePhase` (Foliage, BranchB, BranchA, Defeated; still a
+  word) and `Level5State::tree_defeated()` for the two bare `== 3`; `start_tree_fight`
+  (boss_level5.cpp) holds the fight's start values and the original's FFh fill of the platform
+  slots 91..96 (`fill_platform_slots`, was state.hpp's `level5_fill_terrain_slots`) with its
+  generation bumps, in the same order. The start's `&= 0xFF00` writes the whole word: the high
+  byte is never non-zero (the image's 0; only the start and the 0..3 increment write the word;
+  the scenarios poke 1 and 2). L5Projectile is `TreeLeaf` (`life.tree_leaves`): the leaf drop is
+  its only writer (frame 1B3h); the "L5 mirror" slots are the leaves' (`kSlotLeaf0`,
+  `SlotRole::Leaf`).
+- **Camera position and the view's size** (2d32acc): `Camera::col_byte` / `row_byte` for the byte
+  reads, `col_px` / `row_px` for the tile position in pixels. The flies' missing fine scroll is
+  the original's (recon c/level.c UpdateFireflies subtracts `CameraRow << 4` alone,
+  UpdateEffectParticles also the signed FineScroll): a quirk note at the flies. `kViewColumns` 20
+  and `kViewRows` 11 (scene.hpp) and the ring as the view plus one row (`kPaintRows`) replace the
+  20 of the player's right edge, the 11 of the camera band, present_tiles.cpp's own `kViewRows`,
+  the ViewGeometry defaults and the map's last camera column; the secret's ring test reads
+  `kRingColumns` / `kRingRows`. The side scan's 9 px is not a view size but the hero's leading
+  edge (`kSideScanReach`); the upper-body side classes are `kSideClassDeadly` and
+  `kSideClassGroundAlias`.
+- **Never-reset values, masks, level rules** (8731b9f): `bridge_dip_cell` and `glider_pitch` are
+  quirks at field and use (game-state.md 4.3 lists both as never reset). A bridge dipped when a
+  level ends stays recorded, and the first ground contact of the next level steps that cell back in
+  the new map while the id below its new tile carries the dip flag; the glider's tilt carries to
+  the next glider. `kTileFlagAnimStart` for `& 0x80`; the two low-byte frame compares say why the
+  low byte is the frame. game/levels.hpp: `level_after_exit`, `keeps_half_of_previous_totals` (a
+  level above 10: the quirk that bonus room 10 is not, items-and-scoring.md 7),
+  `doubles_percent_totals`, `has_warp_entry` / `kNoWarpEntry`, `warp_destination`,
+  `warp_return_level` (the R11 scan).
+- **AnimKey** (a1d5f71): CurrentAnimId holds a state, an animation id or a speed. `AnimKey` holds
+  the byte; a `PlayerAnim` converts to it implicitly, a speed only through `AnimKey::speed`, and
+  nothing converts back. `speed_key` is gone. SubAnimKey stays a PlayerAnim (only the idle
+  variations' ids go there).
+- **The slot identity check in the release build's tests** (da4ef96): `check_slot_identities` is
+  always compiled and switched by `set_slot_identity_check` (on without NDEBUG, off in Release
+  until a test turns it on). The corpus replay, wide_sim (every mode) and scene_coverage turn it
+  on, so ctest fails in the release build when a frame write frees or fills a slot without a new
+  generation. Chosen over encapsulating the 51 frame writes (most keep the occupancy and are hot)
+  and over a second, debug-built copy of the game library (build time): the writes are unchanged,
+  and an unchecked game pays one relaxed atomic load per sprite pass. Checked by mutation: a
+  `set_slot_frame` that does not bump on free fails wide_sim, scene_coverage and the corpus at once
+  in the release build.
+- **Cosmetic** (b3d6f65): the index fields lose their `_ptr` (`anim_cursor`, `boss_anim_request`,
+  `level9_script`, `vscroll_step_table`, `tile_anim_phase`); `boss_state_timer`, `boss_dist_x`,
+  `boss_hit_tick` are commented; StateFrameCounter, UnusedCountdown, VerticalInputHeld and
+  BonusCompleteFlag are `TraceOnlyLife` (`per_life.trace_only`), labelled as kept for the trace.
+
+Looked at and left:
+
+- **The quirks of the never-reset values are not DEVIATIONS entries**: that file lists where this
+  program differs from the original, and these are the original's behaviour, kept. They are
+  `quirk:` notes at the field and the use, as every other kept quirk.
+- **The five upper-body and side classes stay in player_collision.cpp**: only its dispatch reads
+  them.
+- **`dispatch_player_state`'s key stays a PlayerAnim**: it is always the state; only the attack
+  handler, which also runs under the current key, takes an AnimKey.
+- **No hearts-and-pieces accessor beyond the struct**: the scatter and the HUD read the two fields
+  of one struct now.
+
+Verification. Gate after every commit (sample 20: build, ctest 58 of 58, run_all 34 of 34, 564
+scenarios, 0 not equal, anywhere 33 equal and 1 known), and the probes of batch 7 equal to the
+baseline (2201b89) after every commit; the simulation probe now also hashes, every tick, the
+slot generations, every render slot's header, the hearts and pieces, the wind's entry, clock,
+strength, flakes and generator, the tree's fields and leaves, the flies, the bridge cell, the
+glider's pitch, the animation keys and cursor, the item total, the levels and the life's outcome.
+At b3d6f65: the full sweep (11,279 scenarios, 0 not equal; anywhere 694 equal and 2 known, cave
+263 equal and 1 known), render_fades, run_all `--pictures` and `--frames` (34 of 34 each), MSVC
+/W4 /WX (build without the app, no warning), a build without NDEBUG (ctest 59 of 59, the identity
+check on everywhere), `check_state_map.py` 0 problems with STATE_MAP and ROUTINE_MAP regenerated.
+
 ## Historical dependencies kept
 
 What of the original machine is still modelled after batches 4 and 5, where, and why it stays.
@@ -826,9 +937,9 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   `hop_vel`, `GameOverItemBody::dy`, `iris_center_x/y`; STATE_MAP regenerated). Still:
   `PlayerSlot::vel_x_high()/vel_y_high()` have no reader in code (records.hpp:109).
   `KindWanderer::replan` became `i8` too (its one test is signed).
-- **Written, never read** (remove once the trace writer stops printing them):
-  `vertical_input_held`, `unused_countdown`, `state_frame_counter`. Recomputed before every use, so
-  a local: `horizontal_input_held`.
+- **Written, never read** (remove once the trace writer stops printing them): grouped in batch 8
+  as `TraceOnlyLife` (`vertical_input_held`, `unused_countdown`, `state_frame_counter`,
+  `bonus_complete`). Recomputed before every use, so a local: `horizontal_input_held`.
 - **Reads into neighbouring original data, now each in one named function** (done in batch 4,
   game/original_layout.hpp):
   `null_record_x`, `frame_height_as_read` (past the frame-height table), `player_anim_cursor_low_byte`
