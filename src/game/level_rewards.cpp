@@ -35,7 +35,7 @@ void update_dust(Sim& g) {
         // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
         const u16 next = t.frame_number() + 1;
         --t.y;
-        // (a free slot's 2000h is past the end, so a free puff stays free)
+        // (a free slot's masked frame plus one is past the end, so a free puff stays free)
         set_slot_frame(g, kSlotDust0 + k, next >= kDustEndFrame ? kSlotFree : next);
         k = k == 0 ? kDustSlots - 1 : k - 1;
     }

@@ -31,6 +31,8 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | the hero | `player` | PlayerX.., render slot 1 | `objects[1]`, `player_t` |
+| what the hero is doing, and the animation that shows it: idle, run, jump, attack, crouch walk, crouch, jump attack, crouch attack, hurt (00h..08h), and the handlers' own 10h..13h | `PlayerAnim` (`current_anim_id`, `sub_anim_key`; `index_of` for the table index) | player state, animation id | |
+| the sprite drawn over the hero: the weapon in his hand, the glider's upper half | `overlay` (`PlayerOverlaySlot`, `slots.overlay`, `set_player_overlay`) | PlayerSprite, render slot 0 | |
 | club: weapon 0, the one the hero starts with (frames 41h, 42h) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
 | the four weapons, by their pickup sprite: club (42h), hammer (EBh, swung: EBh..F0h), axe (61h, thrown: 43h..45h, 5Bh), double axe (115h, thrown: 112h..115h) | `weapon` 0..3 | weapon index | |
 | a thrown axe or double axe | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |
@@ -40,7 +42,8 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | flying, gliding, diving | `flight` (`PlayerAirFlags` bits) | flight / glide | `player_flying_flag` |
 | hang glider (the owner's word: rogalo); picked up as types 41h..4Ah = frames 76h..7Fh | `glider` mode | alt mode, "flying vehicle" | flying |
 | the hero holding the glider: lower body 27h..34h, upper body with the glider 77h..7Fh (its tilt: `pitch`) | `glider` body and overlay frames | alt-mode frames | |
-| walking crouched (Down held), also walking into the wind on a slippery floor (the snow level): frame 15h | `crouch_walk` | crawl | |
+| walking crouched (Down held), also walking into the wind on a slippery floor (the snow level): frame 15h | `crouch_walk` (`kFrameCrouchWalk`) | crawl | |
+| falling: frame 0Ch, from the 12th frame of a fall 0Dh (also the frame a game over leaves) | `kFrameFalling`, `kFrameFallingLong` | | |
 | bones the hero drops when hurt (46h..49h) | `bones` | energy scatter debris | |
 | standing still: out of breath after running or fighting (anim 10h, frames 06h, 07h: a puff of breath) | `out_of_breath` | anim 10h | |
 | standing still: the idle fidget, played at fixed times (anim 11h: grin, fist, thumbs up 09h, 0Ah, 08h) | `idle_fidget` | anim 11h | |
@@ -134,6 +137,9 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | game over | `game_over` | game over |
 | game over: the creatures circling the screen (a bear, a green dinosaur, a penguin) and the fallen hero (1C4h) | `orbiting_creatures`, `fallen_hero` | orbiting creatures |
 | "my game is still working in <year>" page | `late_year_page` | late-year credits |
+| where the level loop goes after a level: the next level or the front end | `LevelRestart` (`EnterLevel`, `FrontEnd`; `flow.level_restart`) | LevelRestart's argument (AX) |
+| the nested frames a level-state sequence runs in: the exit, a bounce, the cave passage, the game over | `SequenceKind` | nested kind |
+| the map's memory: the 64K the map lives in, with the level's data past its last row | `level.map`, `fill_map_memory`, `decode_picture_into_map_memory` | the level segment |
 
 ## Settled by looking at the sprites
 

@@ -271,7 +271,7 @@ void show_pickup(Sim& g, assets::Pickup& pickup, u16 k, PoolSlot& record, unsign
     const i16 sway = (g.st.per_life.clock.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
     pickup.y += sway;
     record.y = pickup.y;
-    show_in_render_slot(g, slot, pickup.frame, new_owner);   // a shown pickup is never unused (FFFFh)
+    show_in_render_slot(g, slot, pickup.frame, new_owner);   // a shown pickup is never kSlotFree
     record.link = PickupRef{k};
 }
 
