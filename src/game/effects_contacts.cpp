@@ -200,16 +200,11 @@ struct PickupContact {
         return Pass::Next;
     }
 
-    // The open exit ends the level. A level in two parts leaves its first part through a level
-    // number one below the second part (the level advances by one afterwards), and its second
-    // part returns to the first part's number for the tally (level-progression.md 3).
+    // The open exit ends the level (a stage in two parts changes the level number: levels.hpp
+    // level_after_exit).
     Pass open_exit() {
         GameState& s = g.st;
-        const u8 level = s.game.current_level;
-        if (level == kLevelGorilla) s.game.current_level = kLevelGorillaPart2 - 1;
-        else if (level == kLevelGorillaPart2) s.game.current_level = kLevelGorilla;
-        if (level == kLevelSnow) s.game.current_level = kLevelSnowPart2 - 1;
-        if (level == kLevelSnowPart2) s.game.current_level = kLevelSnow;
+        s.game.current_level = level_after_exit(s.game.current_level);
         s.per_life.outcome.level_end = LevelEnd::Exit;
         return Pass::End;
     }

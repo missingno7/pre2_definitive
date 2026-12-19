@@ -19,7 +19,8 @@ namespace {
 constexpr i16 kMinPlayerX = 8;
 constexpr i16 kMaxPlayerX = 256 * 16 - 8;   // exclusive
 
-// Glider mode: the pitch (session.glider_pitch) runs 0..6; 3 is level flight.
+// Glider mode: the pitch (session.glider_pitch) runs 0..6; 3 is level flight. quirk: it is never
+// reset, so a new glider starts at the tilt the last flight left (SessionState::glider_pitch).
 constexpr u8 kLevelPitch = 3;
 constexpr u8 kMaxPitch = 6;
 constexpr i16 kGliderClimbSpeed = -64;                      // 4 px per frame upward
@@ -185,7 +186,9 @@ void update_glider_pose(Sim& g) {
             frame |= kFrameMirror;
             offset_x = -offset_x;
         }
-        if (s.per_life.player.glider_run_up > kGliderTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
+        // The original compares the low byte: the mirror bit is in the high byte, and the overlay
+        // frames (77h..7Fh) are below 100h.
+        if (s.per_life.player.glider_run_up > kGliderTakeOffRunUp && lo8(frame) < kPitchPoseFrame) ++frame;
         set_player_overlay(g, frame);
         s.slots.overlay.x = p.x + offset_x;
         s.slots.overlay.y = p.y + pose.dy;

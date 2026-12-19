@@ -98,7 +98,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | rising block that slides up when the hero nears | `rising_block` | proximity trigger | |
 | hidden passage entered by crouching | `cave` | cave trigger | |
 | checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
-| exit, warp to another level | `exit`, `warp` (`LevelEnd::Exit`, `LevelEnd::Warp`) | level end mode | |
+| exit, warp to another level; a stage in two parts; the percent totals | `exit`, `warp` (`LevelEnd::Exit`, `LevelEnd::Warp`); `level_after_exit`, `warp_destination`, `warp_return_level`, `has_warp_entry`, `keeps_half_of_previous_totals`, `doubles_percent_totals` (game/levels.hpp) | level end mode, WarpLevelTable | |
 | the levels the rules single out: the gorilla (2, and its second part 13), the night forest (3), the tower with the tree (5), the snow level (6, and its second part 15), the ice cave (7), the gorilla's castle (8, expert only like 9), the minotaur (9), the final run (14); 10..15 are not on the world map | `kLevelGorilla`, `kLevelGorillaPart2`, `kLevelNightForest`, `kLevelTower`, `kLevelSnow`, `kLevelSnowPart2`, `kLevelIceCave`, `kLevelCastleGorilla`, `kLevelMinotaur`, `kLevelFinalRun`, `on_world_map` (game/levels.hpp) | level numbers | |
 | what a level's header asks of the camera: a close vertical follow of a standing hero (and no bounce on a hard landing), no horizontal follow, a view that sinks | `LevelFlags`: `close_vertical_follow`, `hard_landings_bounce`, `follows_horizontally`, `view_sinks` | LevelFlags bits 0, 1, 2 | |
 | how a life or the level ends: the game over, the ending, the respawn after a lost life | `GameEnd`, `LevelEnd`, `RespawnCountdown` (`LifeOutcome`) | EndSignal, LevelEndMode, RespawnState | |

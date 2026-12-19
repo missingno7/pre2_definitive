@@ -5,6 +5,7 @@
 #pragma once
 
 #include "core/int.hpp"
+#include "game/tables/level.hpp"
 
 namespace pre2 {
 
@@ -27,5 +28,47 @@ inline constexpr u8 kFirstExpertOnlyLevel = kLevelCastleGorilla;
 // from one of them, entered without the map and left without the exit sequence.
 inline constexpr u8 kWorldMapLevels = 10;
 constexpr bool on_world_map(unsigned level) { return level < kWorldMapLevels; }
+
+// ---- stages in two parts, bonus rooms, the percent totals (level-progression.md 3) -----------
+
+// tables::kWarpLevelTable's entry of a stage that has neither a bonus room nor a second part.
+inline constexpr u8 kNoWarpEntry = 0xFF;
+
+// Stages 1, 2, 3, 6 and 9 have an entry (a second part or a bonus room; stage 6's 0 only marks
+// it as two-part). `level` is on the world map.
+constexpr bool has_warp_entry(unsigned level) { return tables::kWarpLevelTable[level] != kNoWarpEntry; }
+
+// Where a warp from the stage `level` (on the world map) leads: its bonus room (10..12, 14),
+// or the table's entry when it has none (no warp exists there).
+constexpr u8 warp_destination(unsigned level) { return tables::kWarpLevelTable[level]; }
+
+// The stage a warp from level `level` (10..15) returns to. quirk (unresolved.md R11): the original
+// finds it with an unbounded equality scan of WarpLevelTable and takes the scan distance
+// (tables::kWarpReverseScan); from levels 13 and 15, which have no warp, the scan ends outside
+// the table, past the world map.
+constexpr u8 warp_return_level(unsigned level) { return tables::kWarpReverseScan[level - kWorldMapLevels]; }
+
+// The level number the open exit leaves in CurrentLevel. The first part of a two-part stage
+// leaves through the number below its second part (the level then advances by one, without the
+// exit sequence, into the second part); the second part leaves through the first part's number,
+// whose tally and world map follow. Every other level keeps its number.
+constexpr u8 level_after_exit(u8 level) {
+    if (level == kLevelGorilla) return kLevelGorillaPart2 - 1;
+    if (level == kLevelGorillaPart2) return kLevelGorilla;
+    if (level == kLevelSnow) return kLevelSnowPart2 - 1;
+    if (level == kLevelSnowPart2) return kLevelSnow;
+    return level;
+}
+
+// LoadLevel's percent totals (items-and-scoring.md 7). A level above 10 (the bonus rooms 11 and
+// 12, the second parts 13 and 15, the final run 14) keeps half the item and secret totals of the
+// level before it, and the counts collected there; every other level starts from 0. quirk: bonus
+// room 10 is not above 10, so it starts from 0 although stage 3, which leads there, doubled its
+// totals: back on stage 3 the percent covers the room alone.
+constexpr bool keeps_half_of_previous_totals(unsigned level) { return level > kWorldMapLevels; }
+
+// A stage with a second part or a bonus room counts its totals twice, so that what the next level
+// halves is the stage's own share.
+constexpr bool doubles_percent_totals(unsigned level) { return on_world_map(level) && has_warp_entry(level); }
 
 }  // namespace pre2

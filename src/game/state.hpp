@@ -47,9 +47,17 @@ struct Rng {                          // random.md
 inline constexpr u16 kNoBridgeDip = 0x55AA;
 
 struct SessionState {                 // S, never reset (game-state.md 4.3)
-    u16 bridge_dip_cell = kNoBridgeDip;  // BridgeDipTile: the map cell of the dipped bridge tile
+    // BridgeDipTile: the map cell of the dipped bridge tile. quirk: never reset, not even by a
+    // level load (game-state.md 4.3). A bridge the hero stands on as a level ends stays recorded,
+    // and his first ground contact in the next level steps that cell back in the new map: while
+    // the tile id below the new map's tile there carries the dip flag, the cell is rewritten
+    // (update_bridge_dip, player_collision.cpp).
+    u16 bridge_dip_cell = kNoBridgeDip;
     AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image: phase table 0)
-    u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
+    // AltMomentumStep: the hang glider's tilt 0..6, 3 = level. quirk: never reset (game-state.md
+    // 4.3): the next glider, in this life, the next or the next level, starts at the tilt the last
+    // flight left (player.cpp control_glider_flight, update_glider_pose).
+    u8 glider_pitch = 0x03;
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
     VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
     // The word a null record pointer addresses (original_layout.hpp): the unset animation

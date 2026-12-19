@@ -71,6 +71,8 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
 // cell with the dip flag becomes the dipped cell and shows the next id.
 void update_bridge_dip(Sim& g, u16 ground_cell) {
     u16& dipped_cell = g.st.session.bridge_dip_cell;
+    // quirk: the dipped cell is never reset (SessionState::bridge_dip_cell); after a level change
+    // it is a cell of the previous level's map, stepped back here in the new one.
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
         u16 tile = g.st.level.tile_at(cell);
@@ -216,7 +218,10 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
         p.y = wrap16((p.y & ~0x0F) + 16);
         return;
     }
-    const u8 body = p.frame & 0xFF;
+    // The original compares the frame word's low byte. Its flags are in the high byte and the
+    // hero's body frames are below 100h (the null animation walk's 1651h reads as 51h, neither of
+    // the two), so this is the body frame.
+    const u8 body = lo8(p.frame);
     if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
     // quirk: a standing player would be pushed along by a record the original never set up: its
     // pointer is 0, so the record is the first two words of its data (X 0x5651, Y 0x5756), cell
