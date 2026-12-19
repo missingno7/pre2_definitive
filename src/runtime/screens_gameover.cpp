@@ -167,7 +167,7 @@ void begin_run_game_over_screen(Sim& g) {
     // picture after them rather than over them, so the scrolled source is 200 black rows, then
     // the picture. The file is decoded into the memory the level map used (screens.c
     // RunGameOverScreen): it overwrites the map.
-    decode_picture_into_level_segment(g, g.game_assets().game_over.image, 0);
+    decode_picture_into_map_memory(g, g.game_assets().game_over.image, 0);
     set_dac_block_0_15(g, tables::kGameOverPalette);
     for (unsigned k = 0; k < kSlotCount; ++k) set_slot_frame(g, k, kSlotFree);
     // "GAMEOVER": a sprite per letter, 24 pixels apart, 48 more between the words; each letter

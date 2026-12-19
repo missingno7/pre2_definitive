@@ -20,7 +20,7 @@
 //  - the stray tile graphic: a TileIndexTable word 0xFFFF reads 128 bytes of sprite frame 19Fh
 //    (game/level_load.cpp stray_tile_graphic, tables/level.hpp kStrayTileGraphic*);
 //  - the level segment past the map: map reads below MapRows read the backdrop's planar bytes
-//    (game/level_load.cpp fill_level_segment, overlay_backdrop; DEVIATIONS.md "Cells above the
+//    (game/level_load.cpp fill_map_memory, overlay_backdrop; DEVIATIONS.md "Cells above the
 //    map" for the rows above it);
 //  - the cells a rising trap block vacates: the scene heap's residue as tables
 //    (tables/level.hpp, decision D1);

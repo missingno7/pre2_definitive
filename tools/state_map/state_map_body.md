@@ -237,7 +237,7 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
    offset 0 of the 64K segment, so the content beyond MapRows is level data, not zero; the
    BACKn load then decodes the backdrop into the variant block (NextFreeSegment = LevelSegment +
    MapRows*16), so rows MapRows.. hold its 32000 planar bytes. The native loader reproduces both
-   (`fill_level_segment`, `overlay_backdrop`; the VRAM word popped to +2875h is not modelled).
+   (`fill_map_memory`, `overlay_backdrop`; the VRAM word popped to +2875h is not modelled).
 4. Terrain overflow terminator (R2): trapped, not reproduced. Chain-dot overflow (R1): a dot
    past the pool is dropped; the original's writes over the foreground-tile table and beyond
    are not reproduced (DEVIATIONS.md "Rope overflow").

@@ -106,7 +106,7 @@ The map has no row above row 0, and the original does not check for one: a row o
 
 So the original reads a "solid" or "empty" cell there by accident, and the same level behaves
 differently on a machine with another sound card. Here every cell above the map is empty
-(`fill_level_segment`, `game/level_load.cpp`).
+(`fill_map_memory`, `game/level_load.cpp`).
 
 Four routines look at such cells: the creatures' and the loose pieces' wall and floor tests, the
 thrown weapon's, and the hero's when a jump takes him above the top row. It is gameplay, not only
