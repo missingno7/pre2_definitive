@@ -390,7 +390,7 @@ void kill_player(Sim& g) {
         return;
     }
     --s.game.lives;
-    s.life.energy = 0;
+    s.per_life.health.hearts = 0;   // the pieces stay until the respawn clears them
     s.per_life.outcome.respawn.start();
 }
 

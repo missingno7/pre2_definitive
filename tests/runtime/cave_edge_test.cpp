@@ -229,7 +229,7 @@ std::vector<Tick> random_play(const assets::AssetStore& store, int level, int re
             return;
         }
         trace.push_back(Tick{as_unsigned(s.slots.player.x), as_unsigned(s.slots.player.y), s.camera.camera_col, s.camera.camera_row, static_cast<u16>(s.game.score), s.rng.random_seed,
-                             s.game.lives, s.life.energy});
+                             s.game.lives, s.per_life.health.hearts});
         // A new set of keys every eight ticks: mostly a direction, often a jump, sometimes fire.
         if (trace.size() % 8 == 1) {
             lcg = lcg * 1664525u + 1013904223u;

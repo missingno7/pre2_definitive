@@ -282,21 +282,20 @@ void start_death_animation(Sim& g, unsigned c) {
     creature.script.index = static_cast<u16>(index + 1);
 }
 
-// The player loses one energy piece; past the last piece of a heart a heart goes (the pieces
-// refill), and with no heart left the player dies. Then one bone flies up from the player, to the
-// left on odd piece counts. Original: DrainPlayerEnergy.
+// The player loses one piece of energy; with no piece left a heart breaks into its pieces and one
+// of them goes, and with no heart left the player dies. Then one bone flies up from the player, to
+// the left on odd piece counts. Original: DrainPlayerEnergy.
 void drain_player_energy(Sim& g) {
-    constexpr u8 kFullHeartPieces = 5;
     GameState& s = g.st;
-    // Both counters are bytes read as signed: going below zero is the wrap to 255.
-    --s.per_life.player.energy_pieces;
-    if (static_cast<i8>(s.per_life.player.energy_pieces) < 0) {
-        s.per_life.player.energy_pieces = kFullHeartPieces;
-        --s.life.energy;
-        if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
+    PlayerHealth& health = s.per_life.health;
+    --health.pieces;
+    if (PlayerHealth::below_zero(health.pieces)) {
+        health.pieces = PlayerHealth::kPiecesOfBrokenHeart;
+        --health.hearts;
+        if (PlayerHealth::below_zero(health.hearts)) kill_player(g);
     }
     const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameDrawn | kBonesFrame};
-    spawn_effect_burst(g, bone, directed(kBonesSpeedX, (s.per_life.player.energy_pieces & 1) != 0), kBonesSpeedY, 1);
+    spawn_effect_burst(g, bone, directed(kBonesSpeedX, (health.pieces & 1) != 0), kBonesSpeedY, 1);
 }
 
 namespace {

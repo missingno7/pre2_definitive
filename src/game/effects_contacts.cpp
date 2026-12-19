@@ -54,8 +54,8 @@ void hurt_by_creature(Sim& g, unsigned c) {
     const bool had_glider = s.per_life.player.has_glider;
     s.per_life.player.has_glider = false;
     if (had_glider) return;
-    --s.life.energy;
-    if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
+    --s.per_life.health.hearts;
+    if (PlayerHealth::below_zero(s.per_life.health.hearts)) kill_player(g);
 }
 
 // The player touches creature c (alive, drawn, can be hit; `touch` is the hitbox test's result).
@@ -128,9 +128,7 @@ inline constexpr u16 kHeartPopupFrame = 0xE2, kYuckPopupFrame = 0xE4, kSuperPopu
 inline constexpr i16 kExitMinPlayerY = 32;   // an exit in the top two tile rows does not work
 inline constexpr i16 kFallingBonusSpeed = 128;   // a big bonus falling this fast bounces off the player
 inline constexpr i16 kBonusBounceSpeedX = 32;
-inline constexpr u8 kFullEnergy = 3;
 inline constexpr u8 kFlyFlee = 7;       // Fly::flee: the flies scatter
-inline constexpr u8 kPiecesPerHeart = 6;
 inline constexpr u8 kAllBonusLetters = 5;
 
 // The player has taken the record in render slot `slot` (its frame word was `taken_frame`); it
@@ -189,13 +187,14 @@ struct PickupContact {
     // scatter as bones; with no heart left the player dies.
     Pass hazard() {
         GameState& s = g.st;
-        if (s.life.energy < 1) {
+        PlayerHealth& health = s.per_life.health;
+        if (health.hearts < 1) {
             kill_player(g);
             return Pass::Next;
         }
         sound(Sfx::Hurt);
         hurt_pose();
-        --s.life.energy;
+        --health.hearts;
         scatter_player_energy(g, 1);   // the heart lost, with the loose pieces
         return Pass::Next;
     }
@@ -230,11 +229,12 @@ struct PickupContact {
         GameState& s = g.st;
         sound(Sfx::Pickup);
         retire_pickup();
-        ++s.per_life.player.energy_pieces;
-        if (s.per_life.player.energy_pieces < kPiecesPerHeart) return Pass::Next;
-        if (s.life.energy == kFullEnergy) return Pass::Next;
-        ++s.life.energy;
-        s.per_life.player.energy_pieces = 0;
+        PlayerHealth& health = s.per_life.health;
+        ++health.pieces;
+        if (health.pieces < PlayerHealth::kPiecesPerHeart) return Pass::Next;
+        if (health.hearts == PlayerHealth::kFullHearts) return Pass::Next;   // the pieces keep counting
+        ++health.hearts;
+        health.pieces = 0;
         return popup_and_next(kHeartPopupFrame);
     }
 
@@ -269,7 +269,7 @@ struct PickupContact {
         GameState& s = g.st;
         sound(Sfx::Hurt);
         hurt_pose();
-        if (scatter_player_energy(g, s.life.energy)) s.life.energy = 0;
+        if (scatter_player_energy(g, s.per_life.health.hearts)) s.per_life.health.hearts = 0;
         s.per_life.shake.magnitude = kShakeSmall;
         retire_pickup();
         return popup_and_next(kYuckPopupFrame);
@@ -336,8 +336,8 @@ struct PickupContact {
         }
         if (type == pickup::kEnergy) {
             // At full energy it stays, and the pass ends.
-            if (s.life.energy >= kFullEnergy) return Pass::End;
-            ++s.life.energy;
+            if (s.per_life.health.hearts >= PlayerHealth::kFullHearts) return Pass::End;
+            ++s.per_life.health.hearts;
             sound(Sfx::Bonus);
             return retire_and_next();
         }

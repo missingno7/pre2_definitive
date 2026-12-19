@@ -47,7 +47,6 @@ constexpr u8 kHudCacheInvalidByte = 0xFF;
 constexpr u8 kGlyphHeartFull = 10;
 constexpr u8 kGlyphHeartEmpty = 11;
 constexpr u8 kGlyphLetterB = 12;          // B, O, N, U, S: 12..16
-constexpr unsigned kHearts = 3;
 constexpr u8 kLivesShownMax = 9;
 constexpr u8 kSpriteGlyphPercent = 26;    // the '%' sprite glyph, after 'Z'
 
@@ -140,7 +139,7 @@ void draw_status_bar_background(Sim& g) {
     PresentState& ps = g.st.present;
     ps.hud_cache_score = (ps.hud_cache_score & 0xFFFF) | kHudCacheInvalidHigh;
     ps.hud_cache_lives = kHudCacheInvalidByte;
-    ps.hud_cache_energy = kHudCacheInvalidByte;
+    ps.hud_cache_hearts = kHudCacheInvalidByte;
     ps.hud_cache_bonus = kHudCacheInvalidByte;
     if (!composing(g).game.hud.draw(HudArt::Background, 0, 0, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
     copy_hud_to_shown(g);
@@ -175,17 +174,17 @@ void update_hud(Sim& g) {
         counted_glyph(g, 0, end);
     }
 
-    const u8 energy = s.life.energy;
-    if (ps.hud_cache_energy != energy) {
-        ps.hud_cache_energy = energy;
-        // A full pip per heart, then empty pips up to three.
-        // quirk: the empty count is the byte 3 - Energy: above 3 hearts it wraps to 256 - (Energy - 3).
+    const u8 hearts = s.per_life.health.hearts;
+    if (ps.hud_cache_hearts != hearts) {
+        ps.hud_cache_hearts = hearts;
+        // A full pip per heart, then empty pips up to kFullHearts.
+        // quirk: the empty count is the byte 3 - hearts: above 3 hearts it wraps to 256 - (hearts - 3).
         u16 at = kHeartsAt;
-        for (unsigned k = 0; k < energy; ++k) {
+        for (unsigned k = 0; k < hearts; ++k) {
             counted_glyph(g, kGlyphHeartFull, at);
             at = static_cast<u16>(at + kGlyphAdvance);
         }
-        for (u8 empty = static_cast<u8>(kHearts - energy); empty != 0; --empty) {
+        for (u8 empty = static_cast<u8>(PlayerHealth::kFullHearts - hearts); empty != 0; --empty) {
             counted_glyph(g, kGlyphHeartEmpty, at);
             at = static_cast<u16>(at + kGlyphAdvance);
         }

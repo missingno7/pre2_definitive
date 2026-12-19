@@ -93,7 +93,7 @@ const Scalar kScalars[] = {
     RW16("InputLogCursor", s.input_log.input_log_cursor),
     RW8("DemoInputValue", s.input_log.demo_input_value),
     RW8("DemoRepeatCount", s.input_log.demo_repeat_count),
-    RW8("Energy", s.life.energy),
+    RW8("Energy", s.per_life.health.hearts),
     RW8("Lives", s.game.lives),
     // The score's two words, as the original keeps it.
     {"ScoreHigh", 2, [](const GameState& s) -> u32 { return s.game.score >> 16; },
@@ -155,7 +155,7 @@ const Scalar kScalars[] = {
     RW8("MomentumCounter", s.per_life.player.glider_lift),
     RW8("PlayerAirFlags", s.per_life.player.flight),
     RW8("StrokeCounter", s.per_life.player.glider_run_up),
-    RW8("EnergyPieces", s.per_life.player.energy_pieces),
+    RW8("EnergyPieces", s.per_life.health.pieces),
     RW16("LastLandY", s.per_life.player.last_land_y),
     RW8("SpawnSideToggle", s.per_life.world.spawn_side_toggle),
     RW8("AttackRecoveryTimer", s.per_life.player.attack_recovery_timer),

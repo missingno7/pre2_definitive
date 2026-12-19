@@ -129,7 +129,7 @@ Conventions:
 | ProtectionBestDetail | 27D2 | P/U | not state |  | platform: not needed |
 | ProtectionMediaFlag | 27D4 | P/U | not state |  | platform: not needed |
 | DecimalLeadingZeroFlag | 27D5 | P/U | not state |  | platform: not needed |
-| Energy | 27D6 | F | `s.life.energy` | `u8` | 3 after ResetLevelState; word gap, byte accesses only |
+| Energy | 27D6 | F | `s.per_life.health.hearts` | `u8` | kFullHearts (3) after ResetLevelState; word gap, byte accesses only |
 | Lives | 27D8 | G | `s.game.lives` | `u8` | new game 2 |
 | JoystickInhibit | 27D9 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
 | JoystickTimeout | 27DA | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
@@ -332,7 +332,7 @@ Conventions:
 | MomentumCounter | 6BC6 | F | `s.per_life.player.glider_lift` | `u8` | per-life block |
 | PlayerAirFlags | 6BC7 | F | `s.per_life.player.flight` | `u8` | per-life block |
 | StrokeCounter | 6BC8 | F | `s.per_life.player.glider_run_up` | `u8` | per-life block |
-| EnergyPieces | 6BC9 | F | `s.per_life.player.energy_pieces` | `u8` | per-life block |
+| EnergyPieces | 6BC9 | F | `s.per_life.health.pieces` | `u8` | per-life block |
 | LastLandY | 6BCA | F | `s.per_life.player.last_land_y` | `i16` | per-life block |
 | SpawnSideToggle | 6BCC | F | `s.per_life.world.spawn_side_toggle` | `u8` | per-life block |
 | AttackRecoveryTimer | 6BCD | F | `s.per_life.player.attack_recovery_timer` | `u8` | per-life block |
@@ -760,7 +760,7 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
    offset 0 of the 64K segment, so the content beyond MapRows is level data, not zero; the
    BACKn load then decodes the backdrop into the variant block (NextFreeSegment = LevelSegment +
    MapRows*16), so rows MapRows.. hold its 32000 planar bytes. The native loader reproduces both
-   (`fill_level_segment`, `overlay_backdrop`; the VRAM word popped to +2875h is not modelled).
+   (`fill_map_memory`, `overlay_backdrop`; the VRAM word popped to +2875h is not modelled).
 4. Terrain overflow terminator (R2): trapped, not reproduced. Chain-dot overflow (R1): a dot
    past the pool is dropped; the original's writes over the foreground-tile table and beyond
    are not reproduced (DEVIATIONS.md "Rope overflow").

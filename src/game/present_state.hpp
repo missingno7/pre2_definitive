@@ -56,7 +56,7 @@ struct PresentState {
     u16 backdrop_cursor = 0;         // BackdropCursor, relative to the backdrop
     u32 hud_cache_score = 0;         // HudCacheScoreLow/High..HudCacheBonus: last drawn values
     u8 hud_cache_lives = 0;
-    u8 hud_cache_energy = 0;
+    u8 hud_cache_hearts = 0;
     u8 hud_cache_bonus = 0;
 
     // ---- bookkeeping for the Scene ------------------------------------------------------------

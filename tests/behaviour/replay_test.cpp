@@ -109,8 +109,8 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["glide"] = num(f.player.flight != 0);   // soaring: speed and pitch instead of actions
     ev["hurt"] = num(p.blink != 0);
     ev["lives"] = num(g.lives);
-    ev["energy"] = num(s.life.energy);
-    ev["food"] = num(f.player.energy_pieces);
+    ev["energy"] = num(s.per_life.health.hearts);
+    ev["food"] = num(f.health.pieces);
     ev["score"] = std::to_string(g.score);
     ev["bonus-lives"] = num(g.extra_life_blocks);
     ev["weapon"] = num(g.player_weapon_type);
@@ -222,8 +222,8 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     const u8 b = static_cast<u8>(v);
     const u16 w = static_cast<u16>(v);
     if (n == "lives") s.game.lives = b;
-    else if (n == "energy") s.life.energy = b;
-    else if (n == "energy_pieces") s.per_life.player.energy_pieces = b;
+    else if (n == "energy") s.per_life.health.hearts = b;
+    else if (n == "energy_pieces") s.per_life.health.pieces = b;
     else if (n == "score_low") s.game.score = (s.game.score & 0xFFFF0000u) | w;
     else if (n == "score_high") s.game.score = (s.game.score & 0xFFFFu) | u32{w} << 16;
     else if (n == "extra_life_blocks") s.game.extra_life_blocks = w;

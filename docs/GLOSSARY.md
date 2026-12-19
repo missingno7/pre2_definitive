@@ -36,7 +36,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | club: weapon 0, the one the hero starts with (frames 41h, 42h) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
 | the four weapons, by their pickup sprite: club (42h), hammer (EBh, swung: EBh..F0h), axe (61h, thrown: 43h..45h, 5Bh), double axe (115h, thrown: 112h..115h) | `weapon` 0..3 | weapon index | |
 | a thrown axe or double axe | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |
-| energy: hearts and pieces | `energy` (hearts 0..3), `energy_pieces` (0..5, six per heart) | Energy, EnergyPieces | `player_energy` |
+| energy: hearts and pieces of food | `PlayerHealth` (`per_life.health`): `hearts` 0..3 (`kFullHearts`), `pieces` 0..5 (`kPiecesPerHeart` = 6 make a heart) | Energy, EnergyPieces | `player_energy` |
 | lives | `lives` | Lives | `player_lifes` |
 | charging a strike | `charge_level` | ChargeLevel | |
 | flying, gliding, diving | `flight` (`PlayerAirFlags` bits) | flight / glide | `player_flying_flag` |

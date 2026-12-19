@@ -63,7 +63,7 @@ st('InputLogCursor', S + 'input_log.input_log_cursor', 'u16', 'byte offset = 2 x
 st('DemoInputValue', S + 'input_log.demo_input_value', 'u8', '')
 st('DemoRepeatCount', S + 'input_log.demo_repeat_count', 'u8', '')
 # lives
-st('Energy', S + 'life.energy', 'u8', '3 after ResetLevelState; word gap, byte accesses only')
+st('Energy', S + 'per_life.health.hearts', 'u8', 'kFullHearts (3) after ResetLevelState; word gap, byte accesses only')
 st('Lives', S + 'game.lives', 'u8', 'new game 2')
 for n, _, _ in [('JoystickInhibit', 'joystick_inhibit', 'u8'), ('JoystickTimeout', 'joystick_timeout', 'u16'),
                 ('JoyLeftLimit', 'joy_left_limit', 'u16'), ('JoyUpLimit', 'joy_up_limit', 'u16'),
@@ -175,7 +175,7 @@ st('AnimRemapPtr', S + 'session.anim_remap_ptr', 'AnimPhaseRef', 'see Pointer-va
 # per-life block: PerLifeBlock's groups, and the gorilla's part (boss.fight), reset together
 plb = [('FineScroll', 'follow.fine_scroll', 'u8'), ('PlayerAltModeFlag', 'player.has_glider', 'bool'),
        ('MomentumCounter', 'player.glider_lift', 'u8'), ('PlayerAirFlags', 'player.flight', 'u8'),
-       ('StrokeCounter', 'player.glider_run_up', 'u8'), ('EnergyPieces', 'player.energy_pieces', 'u8'),
+       ('StrokeCounter', 'player.glider_run_up', 'u8'), ('EnergyPieces', 'health.pieces', 'u8'),
        ('LastLandY', 'player.last_land_y', 'i16'), ('SpawnSideToggle', 'world.spawn_side_toggle', 'u8'),
        ('AttackRecoveryTimer', 'player.attack_recovery_timer', 'u8'), ('ChargeLevel', 'player.charge_level', 'u8'),
        ('FrameFlagsRaw', 'player.frame_flags_raw', 'u8'), ('AttackAnimLock', 'player.attack_anim_lock', 'u8'),

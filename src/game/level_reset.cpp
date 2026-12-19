@@ -67,7 +67,7 @@ void reset_level_state(Sim& g) {
     restore_rising_blocks(g);
     free_chain_dots(s);
     free_l5_projectiles(s);
-    s.life.energy = 3;
+    s.per_life.health.hearts = PlayerHealth::kFullHearts;   // the block's clear zeroed both counts
     s.level9.level9_script_ptr = kLevel9NotStarted;
     s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
     s.life.script_frame_counter = 0;

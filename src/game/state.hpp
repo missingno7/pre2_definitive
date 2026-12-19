@@ -202,10 +202,30 @@ enum class GroundContact : u8 {
     AboveMap = 0xFF,  // above the map: no tile to touch
 };
 
+// The hero's health: whole hearts (the HUD's three) and the pieces of food toward the next one.
+// Six pieces make a heart (the food pickup); a drain takes one piece, and with none left a heart
+// breaks into its six pieces and one of them goes. When each part is reset is the reset
+// routines' business, not this struct's: the hearts are set to kFullHearts at every level start
+// and respawn (reset_level_state; the original keeps Energy outside the per-life block) and to 0
+// when a life is lost (kill_player); the pieces are cleared with the per-life block and by the
+// energy scatter, and a lost life keeps them until the respawn.
+struct PlayerHealth {
+    static constexpr u8 kFullHearts = 3;       // a life starts with them; food and the energy pickup stop there
+    static constexpr u8 kPiecesPerHeart = 6;   // food pieces per heart, and bones per heart in the scatter
+    // What a drain past the last piece leaves: a heart broken into its pieces, less the one taken.
+    static constexpr u8 kPiecesOfBrokenHeart = kPiecesPerHeart - 1;
+
+    u8 hearts = 0;   // Energy: 0..3
+    u8 pieces = 0;   // EnergyPieces: 0..5; at full hearts the food keeps counting them (wrapping at 256)
+
+    // Both counts are bytes the original reads as signed: one taken from 0 wraps to FFh, which
+    // is "below zero".
+    static constexpr bool below_zero(u8 count) { return static_cast<i8>(count) < 0; }
+};
+
 // The hero's movement, actions and glider.
 struct PlayerLife {
-    u8 energy_pieces = 0;             // EnergyPieces: 0..5, six per heart (LifeState::energy)
-    u8 flight = 0;                    // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
+    u8 flight = 0;                   // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
     bool has_glider = false;          // PlayerAltModeFlag: the hero carries the hang glider
     u8 glider_lift = 0;               // MomentumCounter: the glider's frames of climb left after take-off
     u8 glider_run_up = 0;             // StrokeCounter: the glider's take-off run, frames at speed
@@ -321,6 +341,7 @@ struct WorldLife {
 };
 
 struct PerLifeBlock {
+    PlayerHealth health{};
     PlayerLife player{};
     CameraFollow follow{};
     ScreenShake shake{};
@@ -334,7 +355,6 @@ struct PerLifeBlock {
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
 
 struct LifeState {
-    u8 energy = 0;                    // Energy (3 after ResetLevelState)
     u8 dust_head = 0;                 // PopupRingHead: the dust's next slot 0..4 (render slot 6 = dust slot 0)
     WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
     u16 script_frame_counter = 0;     // ScriptFrameCounter
@@ -551,18 +571,6 @@ inline void free_l5_projectiles(GameState& s) {
 // ResetLevelState: flies 50h words 0x55AA, so each byte field holds AAh (-56h) or 55h.
 inline void reset_flies(GameState& s) {
     for (Fly& f : s.life.flies) f = Fly{kFlyFree, kFlyFree, -0x56, 0x55, -0x56, 0x55};
-}
-
-// The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,
-// PopupRingHead = dust slot 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
-// LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
-inline void reset_level_scalars(GameState& s) {
-    s.slots.player.sub_anim_key = kNoIdleVariation;
-    s.life.dust_head = 0;
-    s.life.energy = 3;
-    s.level9.level9_script_ptr = kLevel9NotStarted;
-    s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
-    s.life.script_frame_counter = 0;
 }
 
 // LevelStart tail: PlayerBoxSpawnIndex = 0, SpawnSideToggle = 0, wind generator re-seeded,

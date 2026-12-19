@@ -156,10 +156,10 @@ bool scatter_player_energy(Sim& g, u8 hearts) {
     // only (no carry), and a low byte of 0 scatters nothing. That is not always the plain sum:
     // at full energy the food pieces keep counting past five (food in effects_contacts.cpp), so
     // three hearts and 238 pieces scatter nothing and 250 pieces scatter 12 bones.
-    const u16 heart_bones = 6 * hearts;
-    const u8 count_low = static_cast<u8>(heart_bones + s.per_life.player.energy_pieces);
+    const u16 heart_bones = PlayerHealth::kPiecesPerHeart * hearts;
+    const u8 count_low = static_cast<u8>(heart_bones + s.per_life.health.pieces);
     if (count_low == 0) return false;
-    s.per_life.player.energy_pieces = 0;
+    s.per_life.health.pieces = 0;
     spawn_effect_burst(g, bones, kBonesSpeedX, kBonesSpeedY, (heart_bones & 0xFF00) | count_low);
     return true;
 }
