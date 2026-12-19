@@ -145,7 +145,9 @@ void clear_display_page(Sim& g);
 // animation frame, the mirror, the flash, the drawn bit) keep the slot's identity. Outside them
 // only the allocators (which hand out a free record and leave the frame to their caller), the
 // reset helpers (followed by bump_all_slot_generations) and a few named places that settle the
-// identity themselves call bump_slot_generation.
+// identity themselves call bump_slot_generation. check_slot_identities enforces the rule; the
+// tests that play the game turn it on in every build (set_slot_identity_check), so a direct
+// frame write that frees or fills a slot fails ctest, while the writes themselves stay plain.
 
 // Identity rules (a), (b), (c): render slot `slot` (0..626) gets a new generation (handed out,
 // freed, owner changed, frame word 0xFFFF <-> a frame). Slot 0 follows rule (e) instead.
@@ -169,9 +171,12 @@ void hand_out_render_slot(Sim& g, unsigned slot, u16 frame);
 // word could, and no shown pickup or platform has one).
 void show_in_render_slot(Sim& g, unsigned slot, u16 frame, bool new_owner);
 
-// Debug builds (NDEBUG off) only: every render slot whose occupancy changed since the last call
-// has a new generation. Called by the sprite pass; nothing in a release build.
+// The identity check: when on, every render slot whose occupancy changed since the game's
+// previous sprite pass must have a new generation, or the program stops with a message. Called by
+// the sprite pass. On from the start in a build without NDEBUG, off in a release build until a
+// test turns it on; off, it costs one flag test per sprite pass.
 void check_slot_identities(GameState& s);
+void set_slot_identity_check(bool on);
 
 // Identity rule (d): every render slot gets a new generation (a level load, a slot reset).
 void bump_all_slot_generations(Sim& g);

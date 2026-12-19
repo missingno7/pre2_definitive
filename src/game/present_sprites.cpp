@@ -1,10 +1,11 @@
-// Present: the sprite pass (recon c/sprites.c DrawSpriteObjects / draw_object, StepRandomSeed) and
+// Present: the sprite pass (recon c/sprites.c DrawSpriteObjects / draw_object) and
 // the render-slot generations of the Scene identity rules (game/scene.hpp).
 //
 // The pass keeps every state effect of the original: the drawn bit (cleared, then set for a slot
 // that passes the window tests), the flash request consumed at the same point, the blink
 // countdown and SpritePassCounter. The pixel work (clipping, mirrored or straight blits) is the
 // renderer's: a slot that passes the window tests is recorded as a SceneSprite.
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <unordered_map>
@@ -375,21 +376,27 @@ void show_in_render_slot(Sim& g, unsigned slot, u16 frame, bool new_owner) {
     if (fills || new_owner) bump_slot_generation(g, slot);
 }
 
-#ifndef NDEBUG
 namespace {
-// What check_slot_identities saw at a game's previous sprite pass. Kept outside GameState so that
-// the state's layout does not depend on NDEBUG (a tool built with other flags shares it).
+// What check_slot_identities saw at a game's previous sprite pass. Kept outside GameState, so the
+// state's layout is the same whether the check runs or not.
 struct SlotIdentitySnapshot {
     u32 sim_step = 0;
     std::array<bool, kWideSlotCount> live{};
     std::array<u32, kWideSlotCount> generation{};
 };
 thread_local std::unordered_map<const GameState*, SlotIdentitySnapshot> t_slot_identities;
-}  // namespace
-#endif
 
-void check_slot_identities([[maybe_unused]] GameState& s) {
-#ifndef NDEBUG
+#ifdef NDEBUG
+std::atomic<bool> g_slot_identity_check{false};
+#else
+std::atomic<bool> g_slot_identity_check{true};
+#endif
+}  // namespace
+
+void set_slot_identity_check(bool on) { g_slot_identity_check.store(on, std::memory_order_relaxed); }
+
+void check_slot_identities(GameState& s) {
+    if (!g_slot_identity_check.load(std::memory_order_relaxed)) return;
     SlotIdentitySnapshot& last = t_slot_identities[&s];
     // Only consecutive passes of one game are compared (a new game at the same address starts over).
     const bool compare = last.sim_step != 0 && last.sim_step + 1 == s.present.sim_step;
@@ -406,7 +413,6 @@ void check_slot_identities([[maybe_unused]] GameState& s) {
         last.generation[slot] = generation;
     }
     last.sim_step = s.present.sim_step;
-#endif
 }
 
 void bump_all_slot_generations(Sim& g) {

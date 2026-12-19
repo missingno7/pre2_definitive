@@ -815,6 +815,7 @@ int suite_progression(const assets::AssetStore& store, u16 width) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     if (argc < 3) {
         std::fprintf(stderr, "usage: pre2-wide-sim-test DATA sim WIDTH | pools | geometry | regions | progression WIDTH\n");
         return 2;

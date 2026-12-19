@@ -29,6 +29,7 @@
 #include "assets/store.hpp"
 #include "core/logical_time.hpp"
 #include "game/pools.hpp"
+#include "game/present.hpp"
 #include "game/scene.hpp"
 #include "game/state.hpp"
 #include "game/tables/sprites.hpp"
@@ -286,6 +287,7 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
 }  // namespace
 
 int main(int argc, char** argv) {
+    set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     const char* env = std::getenv("PRE2_GAME_DATA");
     std::string dir = env ? env : "";
     if (argc > 1) dir = argv[1];

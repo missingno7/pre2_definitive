@@ -30,6 +30,7 @@
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
+#include "game/present.hpp"
 #include "runtime/game.hpp"
 
 namespace {
@@ -556,6 +557,7 @@ std::string fnv64(const std::vector<u8>& d) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    pre2::set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     std::string data, only;
     std::vector<std::string> paths;
     bool print = false, quick = false;
