@@ -6,6 +6,90 @@ is the game's; its form still carries the original's machine: register-named var
 This phase removes that form while the behaviour stays exactly the same. It is the working record
 of that phase: read it before continuing the work, and update it with every batch.
 
+## Outcome (after batch 8)
+
+The phase is finished. An independent review after batch 7 found one bounded pass of moving and
+naming left, and batch 8 did it; what that review called cosmetic remains (comment density,
+provenance notes on most comments), and some state waits on the trace format (below). Gameplay is unchanged:
+every comparison with the reconstruction and with v0.1.1 is equal, as it was before the phase.
+
+**Architecture.**
+
+- One authoritative simulation: every routine is a free function on `Sim` (the game state, the
+  immutable assets, the configuration, the step's outputs). The state is grouped by subsystem and
+  owner (the player, the follow camera, the shake, the lights, the bonus, the life's outcome, the
+  clock, the world; health, wind, the tree fight), not by the original's memory blocks; when a
+  group is reset is said by the reset functions.
+- Typed state: signed positions and speeds; enums for the player's states and animation keys,
+  the front-end phases, the sequences, the level flags, the ends of a game and a level, the slot
+  roles; bools for flags; one `u32` score; the sprite frame word's bits by name.
+- One allocation convention for the pools; "nothing here" sentinels gone where only code read
+  them.
+- The original machine in named places only: reads past tables in `game/original_layout.hpp`,
+  the sound core's layout quirks in `audio/core/quirks.hpp`, the display hardware in
+  `VideoState`, keys as scan-code identities (the joystick code is gone).
+- The modern modes (widescreen simulation, modern camera) behind one policy, `ViewState`, instead
+  of branches in gameplay routines.
+- Rules with one home each: level progression (`game/levels.hpp`), the random generators
+  (`game/random.hpp`), the wind, the tree fight, the hero's health, the camera's position, the
+  spawners' activity, the render-slot identity (four writers, checked by the tests in every
+  build).
+- Names from the game, not the executable: settled from the sprites, the code's use, blues (p2)
+  and the owner (docs/GLOSSARY.md); docs/ARCHITECTURE.md describes the engine as it is.
+
+**Debt** (`tools/modernize/debt_metrics.sh`, src):
+
+| | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| v0.1.1 | 32,959 | 2,253 | 1,171 | 925 | 3,336 | 976 | 36 | 91 |
+| after batch 8 | 34,973 | 16 | 54 | 723 | 2,614 | 5 | 2 | 85 |
+
+What is left is meant: the 16 "registers" are `dx` for a horizontal distance, `ch` for a channel
+and a character, and `cl` in a scene comment; the 54 helpers are byte halves where a quirk works
+on one byte; most hex literals are bit masks, tile and frame ids and table data; the 5 addresses
+are provenance notes of extracted tables (and one false match); the 85 traps mark original paths
+the shipped game cannot reach. Lines grew by 6%: comments that explain rules, named constants,
+the identity check and its tests.
+
+**Verification of the final tree** (main after batch 8): the gate (build with warnings as errors,
+ctest 58 of 58, the corpus, run_all 34 of 34, 564 sampled scenarios equal); every generated
+scenario (11,279, 0 not equal, 3 known: the documented null-animation walk); run_all
+`--pictures` and `--frames` 34 of 34 each; `--soak 3000` 16 of 16; the fade test; MSVC /W4 /WX; a
+build without NDEBUG (ctest 59 of 59); the state map 0 problems. Mutation (300 faults, seed 23):
+195 of the 297 that build noticed, against 214 of 300 at v0.1.1. The sample is drawn from the
+lines as they are now, so it is not the same faults: the wind moved out of a presentation file the
+tool skips and four of its faults survive (the corpus does not hold the wind's timing), and others
+are writes that only the trace reads, drawing in the runtime and boundary flips no case reaches.
+The sweep, not the mutation sample, shows that behaviour is unchanged; the sample shows where the
+corpus is thin. The state probes (simulation hash of every tick in all modes, widescreen, cave
+edge, modern camera, scene coverage) were equal to their baseline after every commit of batches
+6b to 8.
+
+**Performance and memory:** about 4% slower than v0.1.1 in the classic mode (3% at 640 pixels,
+4.5% with the modern camera), spread over the typed accessors, with no hotspot; 8,000 times
+faster than real time either way. Memory the same (state 283,768 bytes against 283,864; peak
+working set unchanged). Details: "Performance and memory".
+
+**Kept from the original machine, and why:** "Historical dependencies kept" below.
+
+**Uncertain, and future work:**
+
+- Names chosen from the code's use without a picture: `boss_anim_request`, `tile_anim_phase`,
+  `vscroll_step_table`, `TreeLeaf`. Two small hoppers (155h, 156h) have no known species.
+- `tree_phase`'s high byte is never set: from reading every writer, not a proof.
+- Six latent edges (the review after batch 5, items 2 to 7) are equal for every value the shipped
+  game produces and rest on a stated invariant.
+- State kept only because the reference trace prints it (`TraceOnlyLife`, `Scratch`,
+  `FollowerOverlapMode`): it goes when the trace format stops printing it, which means changing
+  the reference tracer's output too.
+- The modern modes have no reference program: they are held by the comparison with v0.1.1, the
+  probes and their tests. The mutation sample's filter skips lines that mention "wide" or
+  "modern" in lower case only, so a few faults in renamed widescreen code count as survivors.
+- The corpus is thin on the wind (its timing and limits) and on the camera's fine scroll: cases
+  for them would raise the mutation sample's rate.
+- The PNG writer and crc32 are copied in the shell, the headless tool, three probes and a test.
+- A worktree skips `audio_parity` unless `PRE2_RECON_DIR` is given.
+
 ## The rule
 
 Behaviour is kept; implementation is free.
@@ -296,10 +380,18 @@ dispatch. Inlining the four identity writers was tried and measured within noise
 was not kept. Both trees run 16 levels of 300 s, 80 minutes of play, in about 0.6 s, roughly
 8,000 times faster than real time, so the difference is not visible in play.
 
+**After batch 8** (merge of batch 8, three alternating rounds): classic 606-609 ms (+4.2% on
+v0.1.1, +0.8% on batch 7), wide640 1,166-1,173 ms (+3%), modern 616-619 ms (+4.5%); digests
+equal. The profile is as flat as before; keeping the slot identity check out of line was tried
+(`noinline`) and measured the same, so the extra 0.8% is the new named helpers spread thin like
+the rest.
+
 **Memory.** `sizeof(GameState)` 283,864 -> 283,776 bytes; the identity check's snapshot lives
 outside the state, so its layout does not depend on NDEBUG. `Sim` is 32 bytes (four references). Peak working set, measured before batch 7: about 24 MiB for a
 level run and 59 MiB from start-up, the same in both trees within 0.5 MiB. Headless executable
-1,175,873 -> 1,171,361 bytes.
+1,175,873 -> 1,171,361 bytes after batch 7, 1,190,355 after batch 8 (the slot identity check is
+compiled into every build since then, switched on by the tests). `sizeof(GameState)` after batch
+8: 283,768.
 
 ## Inventory
 
@@ -934,8 +1026,8 @@ What of the original machine is still modelled after batches 4 and 5, where, and
 Collected from the batch reports; each has a file:line and evidence in the report it came from.
 
 - **Left by batch 2** (signed fields): done in batch 6b (`level_start_x/y`, `Level5Pose` x/y,
-  `hop_vel`, `GameOverItemBody::dy`, `iris_center_x/y`; STATE_MAP regenerated). Still:
-  `PlayerSlot::vel_x_high()/vel_y_high()` have no reader in code (records.hpp:109).
+  `hop_vel`, `GameOverItemBody::dy`, `iris_center_x/y`; STATE_MAP regenerated).
+  `PlayerSlot::vel_x_high()/vel_y_high()` are gone (checked after batch 8).
   `KindWanderer::replan` became `i8` too (its one test is signed).
 - **Written, never read** (remove once the trace writer stops printing them): grouped in batch 8
   as `TraceOnlyLife` (`vertical_input_held`, `unused_countdown`, `state_frame_counter`,
@@ -982,11 +1074,11 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   utensils), the weapons club/hammer/axe/double axe.
 - ~~**Open: frame E5h.**~~ Settled in batch 6a: the wall really throws "EXTRA!" signs
   (`kExtraSignFrame`).
-- **Effects/level findings:** the 32-bit score add is repeated in play_exit.cpp:85-87 (`add_score`);
-  `tile_of`/`cell_at` exist in both effects_internal.hpp and level_internal.hpp (belong by the map
-  dimensions); `enemy_transform_timer` is said to be read by its low byte but every read takes the
-  word; the
-  ROUTINE_MAP still names `terrain_directional`/`terrain_falling`, which no longer exist.
+- ~~**Effects/level findings**~~ (all settled, checked after batch 8): the score is one `u32`
+  with one `add_score` (batch 7); `tile_of`/`cell_at` have one home; `enemy_transform_timer` has
+  one byte read, the event flags' quirk in objects.cpp, and its comment says so; ROUTINE_MAP's
+  first column is the reconstruction's routine names, and `terrain_directional`/`terrain_falling`
+  map to `update_moving_platform`/`update_falling_platform`.
 - **Creatures findings:** `kEntClimbing` (80h)
   also means "dies keeping its terrain response" for kinds that cannot climb. Scratch that is a
   local: `script_frame_flags`, `last_spawned_child`. Duplicates: `child_render_slot`/`owner_of`
