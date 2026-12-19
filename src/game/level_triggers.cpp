@@ -7,6 +7,7 @@
 #include <array>
 
 #include "core/trap.hpp"
+#include "game/boss.hpp"
 #include "game/effects.hpp"
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
@@ -14,6 +15,7 @@
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/level.hpp"
+#include "game/wind.hpp"
 
 namespace pre2 {
 
@@ -34,16 +36,16 @@ inline constexpr u8 kCavePanRowStep = 16;             // the pan moves whole row
 // scroll's limit report: a target the scroll cannot reach makes the original loop forever.
 void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
     GameState& s = g.st;
-    while ((s.camera.camera_row & 0xFF) != target_row) {
-        const bool down = (s.camera.camera_row & 0xFF) < target_row;
+    while (s.camera.row_byte() != target_row) {
+        const bool down = s.camera.row_byte() < target_row;
         const bool scrolled = down ? scroll_view_down(g, kCavePanRowStep) : scroll_view_up(g, kCavePanRowStep);
         if (!scrolled) {
             unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera row target out of scroll range"
                                          : "TryCaveTrigger: camera row target out of scroll range (endless pan)");
         }
     }
-    while ((s.camera.camera_col & 0xFF) != target_col) {
-        const bool right = (s.camera.camera_col & 0xFF) < target_col;
+    while (s.camera.col_byte() != target_col) {
+        const bool right = s.camera.col_byte() < target_col;
         const bool scrolled = right ? scroll_view_right(g) : scroll_view_left(g);
         if (!scrolled) {
             unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera column target out of the region's interval"
@@ -52,24 +54,11 @@ void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
     }
 }
 
-// The level-5 tree: entering its cave resets the fight (bosses.md 3).
+// The level-5 tree: entering its cave ends the tower's descent and starts the fight anew
+// (bosses.md 3).
 void enter_level5_tree_cave(Sim& g) {
-    GameState& s = g.st;
-    s.live.header.level_flags.end_descent();
-    s.level5.tree_hit_recoil = 0;
-    s.level5.tree_hits_left = 5;
-    s.level5.tree_phase &= 0xFF00;   // only the low byte is written
-    s.level5.tree_foliage_frame = 0;
-    s.level5.tree_branch_a_pose = 1;
-    s.level5.tree_branch_b_pose = 0;
-    s.level5.tree_step_timer = 110;
-    s.level5.tree_steps_left = 8;
-    // The original fills 69h bytes with FFh from slot 91 on: slots 91..96 lose their frames
-    // (identity rule (b)).
-    for (unsigned i = 0; i < 6; ++i) {
-        if (!s.slots.terrain[i].is_free()) bump_slot_generation(g, kSlotTerrain0 + i);
-    }
-    level5_fill_terrain_slots(s);
+    g.st.live.header.level_flags.end_descent();
+    start_tree_fight(g);
 }
 
 }  // namespace
@@ -147,7 +136,8 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
 void try_cave_trigger_finish_tail(Sim& g) {
     draw_foreground_over_sprites(g);
     update_flies(g);
-    update_wind_and_flakes(g);
+    step_wind(g);
+    update_snow(g);
 }
 
 // ---- rising blocks (UpdateProximityTriggers) ---------------------------------------------------

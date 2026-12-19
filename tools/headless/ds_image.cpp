@@ -29,11 +29,11 @@ u16 projectile_script_ptr(tables::ProjectileScriptRef r) {
 u16 creature_script_ptr(tables::CreatureScriptRef r) { return static_cast<u16>(0xA863 + 2 * r.index); }
 u16 game_over_path_ptr(tables::GameOverPathRef r) { return static_cast<u16>(0xB020 + 2 * r.index); }
 u16 wind_script_ptr(tables::WindScriptRef r) { return static_cast<u16>(0x2D60 + 2 * r.index); }
-u16 boss_anim_ptr(tables::BossAnimRef r) {
+u16 boss_anim_request(tables::BossAnimRef r) {
     if (r == kNoBossAnim) return 0x0000;
     return static_cast<u16>(0xA427 + r.index);
 }
-u16 level9_script_ptr(tables::Level9ScriptRef r) {
+u16 level9_script(tables::Level9ScriptRef r) {
     if (r == kLevel9NotStarted) return 0xFFFF;
     return static_cast<u16>(0xA51B + r.index);
 }
@@ -93,7 +93,7 @@ const Scalar kScalars[] = {
     RW16("InputLogCursor", s.input_log.input_log_cursor),
     RW8("DemoInputValue", s.input_log.demo_input_value),
     RW8("DemoRepeatCount", s.input_log.demo_repeat_count),
-    RW8("Energy", s.life.energy),
+    RW8("Energy", s.per_life.health.hearts),
     RW8("Lives", s.game.lives),
     // The score's two words, as the original keeps it.
     {"ScoreHigh", 2, [](const GameState& s) -> u32 { return s.game.score >> 16; },
@@ -125,11 +125,11 @@ const Scalar kScalars[] = {
     RW8("GridDirtyFlag", s.present.overlay_tiles_in_view),
     RW8("ScrollAnimCounter", s.present.scroll_anim_counter),
     RW8("AnimVisibleFlag", s.present.animated_tiles_in_view),
-    RO("AnimRemapPtr", 2, static_cast<u16>(0x6688 + 0x100 * s.session.anim_remap_ptr.index)),
-    RO("VScrollDirtyStepPtr", 2, static_cast<u16>(0x78C6 + s.session.vscroll_dirty_step_ptr.index)),
+    RO("AnimRemapPtr", 2, static_cast<u16>(0x6688 + 0x100 * s.session.tile_anim_phase.index)),
+    RO("VScrollDirtyStepPtr", 2, static_cast<u16>(0x78C6 + s.session.vscroll_step_table.index)),
     RW8("MapRows", s.level.map_rows),
-    RO("ScriptPointer", 2, wind_script_ptr(s.life.script_pointer)),
-    RW16("ScriptFrameCounter", s.life.script_frame_counter),
+    RO("ScriptPointer", 2, wind_script_ptr(s.life.wind.entry)),
+    RW16("ScriptFrameCounter", s.life.wind.frames),
     // misc
     RW16("BridgeDipTile", s.session.bridge_dip_cell),
     RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotDust0 + s.life.dust_head))),
@@ -151,11 +151,11 @@ const Scalar kScalars[] = {
     // the per-life block 6BC4h..6C0Bh
     RW8("FineScroll", s.per_life.follow.fine_scroll),
     RW8("PlayerAltModeFlag", s.per_life.player.has_glider),
-    RW8("CurrentAnimId", s.slots.player.current_anim_id),
+    RW8("CurrentAnimId", s.slots.player.current_anim_id.value),
     RW8("MomentumCounter", s.per_life.player.glider_lift),
     RW8("PlayerAirFlags", s.per_life.player.flight),
     RW8("StrokeCounter", s.per_life.player.glider_run_up),
-    RW8("EnergyPieces", s.per_life.player.energy_pieces),
+    RW8("EnergyPieces", s.per_life.health.pieces),
     RW16("LastLandY", s.per_life.player.last_land_y),
     RW8("SpawnSideToggle", s.per_life.world.spawn_side_toggle),
     RW8("AttackRecoveryTimer", s.per_life.player.attack_recovery_timer),
@@ -169,7 +169,7 @@ const Scalar kScalars[] = {
     RW16("SpritePassCounter", s.per_life.clock.sprite_pass_counter),
     RW8("ScrollFollowGate", s.per_life.follow.scroll_follow_gate),
     RW8("HorizontalInputHeld", s.per_life.player.horizontal_input_held),
-    RW8("VerticalInputHeld", s.per_life.player.vertical_input_held),
+    RW8("VerticalInputHeld", s.per_life.trace_only.vertical_input_held),
     RW8("JumpCooldown", s.per_life.player.jump_cooldown),
     RW8("LandingBlockTimer", s.per_life.player.landing_block_timer),
     RW16("EnemyTransformTimer", s.per_life.world.enemy_transform_timer),
@@ -177,9 +177,9 @@ const Scalar kScalars[] = {
     RW8("EndSignal", s.per_life.outcome.game_end),
     RW8("LevelEndMode", s.per_life.outcome.level_end),
     RW8("FrameKeptPace", s.per_life.clock.frame_kept_pace),
-    RW8("UnusedCountdown", s.per_life.player.unused_countdown),
+    RW8("UnusedCountdown", s.per_life.trace_only.unused_countdown),
     RW8("ShakeMagnitude", s.per_life.shake.magnitude),
-    RW16("StateFrameCounter", s.per_life.player.state_frame_counter),
+    RW16("StateFrameCounter", s.per_life.trace_only.state_frame_counter),
     RW8("HScrollDir", s.per_life.follow.h_scroll_dir),
     RW8("VScrollActive", s.per_life.follow.v_scroll_active),
     RW16("VScrollTargetRow", s.per_life.follow.v_scroll_target_row),
@@ -189,7 +189,7 @@ const Scalar kScalars[] = {
     RW16("PlatformDeltaX", s.per_life.player.platform_delta_x),
     RW16("PlatformDeltaY", s.per_life.player.platform_delta_y),
     RW8("PlayerOnPlatform", s.per_life.player.on_platform),
-    RW8("BonusCompleteFlag", s.per_life.bonus.complete),
+    RW8("BonusCompleteFlag", s.per_life.trace_only.bonus_complete),
     RW8("BonusFlashTimer", s.per_life.bonus.flash_timer),
     RW8("FadeOutActive", s.per_life.lights.fading_out),
     RW8("FadeInActive", s.per_life.lights.fading_in),
@@ -200,15 +200,15 @@ const Scalar kScalars[] = {
     // the level block's boss record (91F7h..9202h), for scenario pokes
     RW16("BossEnergy", s.live.boss.boss_energy),
     RW16("BossVelY", s.boss.fight.vel_y),
-    RO("BossAnimLatch", 2, boss_anim_ptr(s.boss.fight.anim_latch)),
+    RO("BossAnimLatch", 2, boss_anim_request(s.boss.fight.anim_latch)),
     // boss workspace A3F7h..A426h
     RW16("BossStateTimer", s.boss.boss_state_timer),
     RW8("BossOpByte", s.boss.boss_op_byte),
     RW8("BossMirrored", s.boss.boss_mirrored),
     RW16("BossDistX", s.boss.boss_dist_x),
     RW16("BossHitTick", s.boss.boss_hit_tick),
-    RO("BossAnimCursor", 2, boss_anim_ptr(s.boss.boss_anim_cursor)),
-    RO("BossAnimPtr", 2, boss_anim_ptr(s.boss.boss_anim_ptr)),
+    RO("BossAnimCursor", 2, boss_anim_request(s.boss.boss_anim_cursor)),
+    RO("BossAnimPtr", 2, boss_anim_request(s.boss.boss_anim_request)),
     RW16("BossPart0X", s.boss.boss_pose[0].x), RW16("BossPart0Y", s.boss.boss_pose[0].y), RW16("BossPart0Frame", s.boss.boss_pose[0].frame),
     RW16("BossPart1X", s.boss.boss_pose[1].x), RW16("BossPart1Y", s.boss.boss_pose[1].y), RW16("BossPart1Frame", s.boss.boss_pose[1].frame),
     RW16("BossPart2X", s.boss.boss_pose[2].x), RW16("BossPart2Y", s.boss.boss_pose[2].y), RW16("BossPart2Frame", s.boss.boss_pose[2].frame),
@@ -230,7 +230,7 @@ const Scalar kScalars[] = {
     RO("Level9ScheduleCursor", 2, static_cast<u16>(0xA4F9 + 4 * s.level9.level9_schedule_cursor.index)),
     RW8("Level9RepeatsLeft", s.level9.level9_repeats_left),
     RW8("Level9HitCycle", s.level9.level9_hit_cycle),
-    RO("Level9ScriptPtr", 2, level9_script_ptr(s.level9.level9_script_ptr)),
+    RO("Level9ScriptPtr", 2, level9_script(s.level9.level9_script)),
     RW16("Level9BossEnergy", s.level9.level9_boss_energy),
 };
 
@@ -262,8 +262,8 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 6), p.vel_x);
         d.w8(static_cast<u16>(r + 8), p.motion_shift);
         d.w16(static_cast<u16>(r + 9), p.facing);
-        d.w8(static_cast<u16>(r + 0x0B), index_of(p.current_anim_id));
-        d.w16(static_cast<u16>(r + 0x0C), player_anim_ptr(p.anim_ptr));
+        d.w8(static_cast<u16>(r + 0x0B), p.current_anim_id.value);
+        d.w16(static_cast<u16>(r + 0x0C), player_anim_ptr(p.anim_cursor));
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
         d.w8(static_cast<u16>(r + 0x10), index_of(p.sub_anim_key));
     }
@@ -505,8 +505,8 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImag
         d.w8(static_cast<u16>(r + 7), f.flee);
     }
     const u16 l5p = label_off("L5Projectile");
-    for (unsigned i = 0; i < kL5ProjectileCount; ++i) {
-        const L5Projectile& p = s.life.l5_projectiles[i];
+    for (unsigned i = 0; i < kTreeLeafCount; ++i) {
+        const TreeLeaf& p = s.life.tree_leaves[i];
         const u16 r = static_cast<u16>(l5p + 0x0B * i);
         d.w16(r, p.x);
         d.w16(static_cast<u16>(r + 2), p.y);

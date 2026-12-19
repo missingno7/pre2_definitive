@@ -77,7 +77,7 @@ void apply_direct_start(Sim& g) {
     s.input_log.demo_start_level = s.game.current_level;
     s.game.expert_mode = s.frontend.expert_flag;
     s.input_log.demo_expert_flag = s.frontend.expert_flag;
-    if (g.cfg.cpu_class >= 3) s.session.vscroll_dirty_step_ptr = VScrollStepRef{VScrollStepRef::kFine};
+    if (g.cfg.cpu_class >= 3) s.session.vscroll_step_table = VScrollStepRef{VScrollStepRef::kFine};
     f.direct_start = false;
 }
 

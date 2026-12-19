@@ -84,7 +84,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.slots.player.y = kGroundY;
     s.slots.player.facing = 0;
     s.slots.player.vel_x = 0;
-    s.slots.player.anim_ptr = tables::kPlayerAnimWalkOut;
+    s.slots.player.anim_cursor = tables::kPlayerAnimWalkOut;
     SlotHeader& creature = s.slots.header(kChaserSlot0);
     bump_slot_generation(g, kChaserSlot0);   // the slot now shows the creature
     creature.x = kCreatureStartX;
@@ -191,7 +191,7 @@ void start_game(Sim& g) {
     s.input_log.demo_start_level = s.game.current_level;
     s.game.expert_mode = s.frontend.expert_flag;
     s.input_log.demo_expert_flag = s.frontend.expert_flag;
-    if (g.cfg.cpu_class >= 3) s.session.vscroll_dirty_step_ptr = VScrollStepRef{VScrollStepRef::kFine};
+    if (g.cfg.cpu_class >= 3) s.session.vscroll_step_table = VScrollStepRef{VScrollStepRef::kFine};
     begin_fade_out_palette_to_black(g);
 }
 

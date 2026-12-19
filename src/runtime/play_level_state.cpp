@@ -12,7 +12,7 @@
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/sound.hpp"
-#include "game/tables/level.hpp"
+#include "game/wind.hpp"
 #include "runtime/play.hpp"
 #include "runtime/screens.hpp"
 
@@ -134,18 +134,16 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
         const u8 level = s.game.current_level;
         if (on_world_map(level)) {
             // A warp into a bonus room: no exit sequence, the bands close and the room starts.
-            const u8 destination = tables::kWarpLevelTable[level];
+            const u8 destination = warp_destination(level);
             if (destination >= kLevelCount) unreachable_quirk("UpdateLevelState: warp from a level without a WarpLevelTable destination");
             s.game.current_level = destination;
             begin_staggered_blocks(g);
             f.level_state = LevelStatePhase::ClearThenFinish;
             return true;
         }
-        // The way back out of a bonus room: the level that warps there.
-        // quirk (unresolved.md R11): the original finds it with an unbounded equality scan of
-        // WarpLevelTable; its result is the scan distance (tables::kWarpReverseScan). From levels
-        // 13 and 15 the scan ends outside the table: no warp exists on those levels.
-        const u8 back = tables::kWarpReverseScan[static_cast<std::size_t>(level - kWorldMapLevels)];
+        // The way back out of a bonus room: the level that warps there (warp_return_level's quirk:
+        // from levels 13 and 15 it is no stage, and no warp exists there).
+        const u8 back = warp_return_level(level);
         if (!on_world_map(back)) unreachable_quirk("UpdateLevelState: warp return scan past WarpLevelTable (R11)");
         s.game.current_level = back;
     }
@@ -278,7 +276,8 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             nested_sprite_pass(g, hooks);
             draw_foreground_over_sprites(g);
             update_flies(g);
-            update_wind_and_flakes(g);
+            step_wind(g);
+            update_snow(g);
             present_frame_begin(g);
             f.bounce = BouncePhase::Present;
             break;

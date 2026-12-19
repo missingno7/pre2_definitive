@@ -19,7 +19,8 @@ namespace {
 constexpr i16 kMinPlayerX = 8;
 constexpr i16 kMaxPlayerX = 256 * 16 - 8;   // exclusive
 
-// Glider mode: the pitch (session.glider_pitch) runs 0..6; 3 is level flight.
+// Glider mode: the pitch (session.glider_pitch) runs 0..6; 3 is level flight. quirk: it is never
+// reset, so a new glider starts at the tilt the last flight left (SessionState::glider_pitch).
 constexpr u8 kLevelPitch = 3;
 constexpr u8 kMaxPitch = 6;
 constexpr i16 kGliderClimbSpeed = -64;                      // 4 px per frame upward
@@ -85,17 +86,17 @@ void update_player_after_pause(Sim& g) {
     const InputState& in = s.input;
 
     pl.player.horizontal_input_held = in.held_byte(in.input_left || in.input_right);
-    pl.player.vertical_input_held = in.held_byte(in.input_up || in.input_down);
+    pl.trace_only.vertical_input_held = in.held_byte(in.input_up || in.input_down);   // observed by the trace
 
     // Right alone turns right, left alone turns left; both or neither keep the facing.
     if (in.input_right) {
         if (!in.input_left && p.facing != 1) {
             p.facing = 1;
-            pl.player.state_frame_counter = 0;
+            pl.trace_only.state_frame_counter = 0;
         }
     } else if (in.input_left && p.facing != -1) {
         p.facing = -1;
-        pl.player.state_frame_counter = 0;
+        pl.trace_only.state_frame_counter = 0;
     }
 
     // The state from the input combination (player.md 2); none during an attack's recovery, the
@@ -109,10 +110,10 @@ void update_player_after_pause(Sim& g) {
     if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;   // the first half of the hurt blink
 
     if (p.current_anim_id != state) {
-        pl.player.state_frame_counter = 0;
+        pl.trace_only.state_frame_counter = 0;
         p.sub_anim_key = kNoIdleVariation;
     }
-    pl.player.state_frame_counter = sat_inc16(pl.player.state_frame_counter);
+    pl.trace_only.state_frame_counter = sat_inc16(pl.trace_only.state_frame_counter);
 
     if (!pl.player.has_glider) {
         dispatch_player_state(g, tables::kStateHandlers[index_of(state)], state, state);
@@ -128,12 +129,12 @@ void update_player_after_pause(Sim& g) {
 
     // X moves only when the new position stays inside the level (signed compares); speed is kept
     // either way. The classic right edge is that of the furthest camera position (its column + the
-    // view's 20 columns), a 16-bit word as in the original. c/player.c: the widescreen simulation
+    // view's kViewColumns), a 16-bit word as in the original. c/player.c: the widescreen simulation
     // uses the region's authored right edge (pre2_view.logical_right_px) instead. Own rule (not in
     // recon): never left of the classic edge. A locked screen's own right edge is no wall in the
     // original: the player walks or rides through it and the out-of-view rule kills the player.
     const i16 new_x = p.x + pixel_step(p.vel_x);
-    const i16 classic_right = wrap16((s.live.header.camera_right_limit_col + 20) * 16);
+    const i16 classic_right = wrap16((s.live.header.camera_right_limit_col + kViewColumns) * 16);
     const i16 logical_right = static_cast<i16>(s.view.logical_right_px);
     const i16 right_edge = s.view.has_region() && logical_right > classic_right ? logical_right : classic_right;
     if (new_x < right_edge && new_x >= kMinPlayerX && new_x < kMaxPlayerX) p.x = new_x;
@@ -144,7 +145,7 @@ void update_player_after_pause(Sim& g) {
     pl.player.charge_level = sat_dec8(pl.player.charge_level);
     pl.player.attack_recovery_timer = sat_dec8(pl.player.attack_recovery_timer);
     pl.shake.magnitude = sat_dec8(pl.shake.magnitude);
-    pl.player.unused_countdown = sat_dec8(pl.player.unused_countdown);
+    pl.trace_only.unused_countdown = sat_dec8(pl.trace_only.unused_countdown);   // observed by the trace
     pl.outcome.respawn.tick();
     pl.player.landing_block_timer = sat_dec8(pl.player.landing_block_timer);
     pl.bonus.flash_timer = sat_dec8(pl.bonus.flash_timer);
@@ -185,7 +186,9 @@ void update_glider_pose(Sim& g) {
             frame |= kFrameMirror;
             offset_x = -offset_x;
         }
-        if (s.per_life.player.glider_run_up > kGliderTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
+        // The original compares the low byte: the mirror bit is in the high byte, and the overlay
+        // frames (77h..7Fh) are below 100h.
+        if (s.per_life.player.glider_run_up > kGliderTakeOffRunUp && lo8(frame) < kPitchPoseFrame) ++frame;
         set_player_overlay(g, frame);
         s.slots.overlay.x = p.x + offset_x;
         s.slots.overlay.y = p.y + pose.dy;

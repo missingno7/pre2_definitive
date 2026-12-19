@@ -179,7 +179,7 @@ Step exit_iris(Sim& g, const FlowHooks& hooks) {
     if (w != Pace::Done) return w;
     activate_resource_slot(g, kMusicLevelComplete);
     // From here on the hero is in screen coordinates: the camera goes to the origin.
-    hero.y = wrap16(hero.y - s.camera.camera_row * 16);
+    hero.y = wrap16(hero.y - s.camera.row_px());
     hero.x = wrap16(hero.x - camera_px_x(s));
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;
@@ -189,7 +189,7 @@ Step exit_iris(Sim& g, const FlowHooks& hooks) {
     render_tally_panel(g);
     s.per_life.player.has_glider = false;
     set_slot_frame(g, kSlotOverlay, kSlotFree);
-    hero.anim_ptr = tables::kPlayerAnimWalkOut;
+    hero.anim_cursor = tables::kPlayerAnimWalkOut;
     s.flow.exit = ExitPhase::Walk;
     return std::nullopt;
 }
@@ -252,7 +252,7 @@ Step exit_props_in(Sim& g, const FlowHooks& hooks) {
     }
     if (s.game.item_total != 0) {
         // Original: ItemTallyPath. The hero slides to the pot.
-        hero.anim_ptr = tables::kPlayerAnimTallyWalk;
+        hero.anim_cursor = tables::kPlayerAnimTallyWalk;
         hero.vel_x = kSlideSpeed;
         hero.motion_shift = kSlideMotionShift;
         f.exit = ExitPhase::Slide;
@@ -282,7 +282,7 @@ Step exit_slide(Sim& g, const FlowHooks& hooks) {
         f.exit = ExitPhase::Slide;
         return std::nullopt;
     }
-    hero.anim_ptr = tables::kPlayerAnimTallyCheer;
+    hero.anim_cursor = tables::kPlayerAnimTallyCheer;
     f.tally_cursor = 0;
     f.exit = ExitPhase::Tally;
     return std::nullopt;
@@ -318,7 +318,7 @@ Step exit_walk_off(Sim& g, const FlowHooks& hooks) {
         f.exit = ExitPhase::WalkOffWait2;
         return Pace::Retrace;
     case ExitPhase::WalkOffWait2:
-        hero.anim_ptr = tables::kPlayerAnimWalkOut;
+        hero.anim_cursor = tables::kPlayerAnimWalkOut;
         f.exit = ExitPhase::WalkOff;
         return std::nullopt;
     case ExitPhase::WalkOff:

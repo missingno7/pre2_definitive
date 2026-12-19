@@ -21,6 +21,7 @@
 #include "game/effects_internal.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 
 namespace pre2 {
 
@@ -64,14 +65,14 @@ void open_secret(Sim& g, CellChange& secret) {
     s.level.map[cell] = tile;
     const unsigned col = cell_column(cell);
     const unsigned row = cell_row(cell);
-    const unsigned cam_col = s.camera.camera_col & 0xFF;   // the camera's column and row as bytes
-    const unsigned cam_row = s.camera.camera_row & 0xFF;
+    const unsigned cam_col = s.camera.col_byte();
+    const unsigned cam_row = s.camera.row_byte();
     // c/effects.c cell_change_apply (variant): the view's columns and summary rows.
     if (col < cam_col || col - cam_col >= s.view.geo.cols) return;
     if (row < cam_row || row - cam_row >= s.view.geo.summary_rows) return;
     // The ring models the original 20x12 window: the widescreen simulation paints only its cells
     // (presentation bookkeeping; the wide view is drawn from the map).
-    if (col - cam_col < 20 && row - cam_row < 12) blit_tile_to_ring(g, tile, cell);
+    if (col - cam_col < kRingColumns && row - cam_row < kRingRows) blit_tile_to_ring(g, tile, cell);
     s.present.animated_tiles_in_view = 1;
     s.present.overlay_tiles_in_view = 1;
     s.present.request_full_redraw();

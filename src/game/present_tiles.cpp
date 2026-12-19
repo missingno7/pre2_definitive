@@ -27,10 +27,9 @@ constexpr int kPageBytesPerLine = 40;
 constexpr u16 kTileBytes = 2;                     // a tile's width in page bytes
 constexpr u16 kRingRowBytes = 16 * 40;            // a tile row: 16 lines of 40 bytes
 constexpr u16 kColumnWalkStep = 64;               // DrawTileColumn's cursor step (see draw_tile_column)
-constexpr unsigned kViewRows = 11;                // the rows the classic view shows (176 lines)
 constexpr unsigned kRingBottomRow = kRingRows - 1;
 constexpr unsigned kRingRightColumn = kRingColumns - 1;
-constexpr u16 kFarRightLimitCol = 236;            // the last camera column of the map (256 - 20)
+constexpr u16 kFarRightLimitCol = 256 - kViewColumns;   // the last camera column of the map (236)
 constexpr u16 kForegroundPageLimit = 160 * 40;    // foreground tiles start in the first 160 lines
 constexpr u16 kStrongWind = 20;                   // tiles animate twice as fast from this wind on
 // The minotaur (level 9) is a picture of 6x7 tiles in the fixed view, one per pose, kept in the
@@ -367,9 +366,9 @@ void animate_tiles(Sim& g) {
     const unsigned frame_mask = s.per_life.world.snow_wind >= kStrongWind ? 1u : 3u;
     s.per_life.clock.anim_tick_counter = static_cast<u8>(s.per_life.clock.anim_tick_counter + 1);
     if (s.per_life.clock.anim_tick_counter & frame_mask) return;
-    u8 phase = static_cast<u8>(s.session.anim_remap_ptr.index + 1);
+    u8 phase = static_cast<u8>(s.session.tile_anim_phase.index + 1);
     if (phase == AnimPhaseRef::kPhaseCount) phase = 0;
-    s.session.anim_remap_ptr.index = phase;
+    s.session.tile_anim_phase.index = phase;
     ps.visible_tile_flags = 0;
     s.present.animated_tiles_in_view = 0;
     const bool wide = s.view.summaries_from_map();
@@ -431,7 +430,7 @@ void copy_ring_window_to_page(Sim& g) {
     gs.modern = s.view.modern_camera() ? s.view.modern.view : ModernCameraView{};
     gs.foreground_enabled = g.cfg.foreground_tiles;
     gs.map = refresh_map_snapshot(g);
-    gs.anim_phase = s.session.anim_remap_ptr.index;
+    gs.anim_phase = s.session.tile_anim_phase.index;
     // A view wider than the ring is drawn from the map and the animation phase: the ring's
     // paints (edge loads not yet animated, restored backdrop origins) cover only its left 20
     // columns.

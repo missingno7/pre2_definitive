@@ -63,14 +63,16 @@ inline constexpr int kScreenWidth = 320;      // the original output
 inline constexpr int kScreenHeight = 200;
 inline constexpr int kViewWidth = 320;        // the simulation's play field (sprite window)
 inline constexpr int kViewHeight = 176;
+inline constexpr int kViewColumns = kViewWidth / 16;   // the classic view in tiles: 20 columns,
+inline constexpr int kViewRows = kViewHeight / 16;     // 11 rows (the ring below is a row taller)
 inline constexpr int kHudTop = 176;           // screen row of HUD strip row 0
 inline constexpr int kHudHeight = 24;         // rows 176..199 (the art covers 23; row 23 is only cleared/copied)
 inline constexpr int kMaxSceneWidth = 2048;   // the widest presentation (render kMaxPresentWidth)
 inline constexpr int kMarginReach = kMaxSceneWidth - kViewWidth;   // margin sources recorded this far beside the window:
                                                                    // a picture up to kMaxSceneWidth wide can rest with the 320 window at one end
 inline constexpr int kMarginReachY = kScreenHeight - kViewHeight;  // and this far above and below it: a picture is at most 200 rows (HUD none)
-inline constexpr int kPaintColumns = 20;      // the tile window the original keeps drawn
-inline constexpr int kPaintRows = 12;
+inline constexpr int kPaintColumns = kViewColumns;   // the tile window the original keeps drawn (its
+inline constexpr int kPaintRows = kViewRows + 1;     // ring): the view and the row a fine scroll reveals
 
 // Every render slot once (116; the widescreen simulation up to 627) + the margin records no slot
 // holds (70 pickups, 16 platforms, 157 spawners): at most 359 / 870.

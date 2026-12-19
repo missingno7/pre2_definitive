@@ -1,6 +1,6 @@
 // Runtime-only records of the game state: typed references that replace the original DATA
-// pointers, the 116 render slots, and the small pools (rope dots, flies, level-5
-// projectiles, boss pose, input log, pristine bank). Layout sources: include/RECORDS.INC,
+// pointers, the 116 render slots, and the small pools (rope dots, flies, the tree's leaves, boss
+// pose, input log, pristine bank). Layout sources: include/RECORDS.INC,
 // entities.md 4 and 10, effects.md 1 and 5, bosses.md 2-4, input.md 6. docs/STATE_MAP.md maps
 // every original label and record offset to these fields.
 #pragma once
@@ -130,10 +130,9 @@ struct PlayerOverlaySlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY
 // The player's states and animations (player.md 2, 3, 9). A state is what the input asks for
 // (tables::kInputAnimTable: 0..7; Hurt while the hurt timer is high); it selects the state's
 // handler (tables::kStateHandlers, kGliderStateHandlers) and is also the animation id of its
-// script (tables::kAnimSeqPtrTable index) and the key the script runs under
-// (PlayerSlot::current_anim_id: the same key on the next frame lets the script continue). The
-// handlers choose a few animations of their own (10h..13h); in glider mode a state's script is
-// the one at glider_script(state).
+// script (tables::kAnimSeqPtrTable index) and, mostly, the key the script runs under (AnimKey).
+// The handlers choose a few animations of their own (10h..13h); in glider mode a state's script
+// is the one at glider_script(state).
 enum class PlayerAnim : u8 {
     Idle = 0,           // standing; also the refused jump and the crouched walk's overspeed
     Run = 1,            // Left or Right
@@ -149,7 +148,7 @@ enum class PlayerAnim : u8 {
     Skid = 0x12,
     LookAround = 0x13,
     GliderScripts = 0x20,   // the first glider script: glider_script(state)
-    // An id no state has (the glider pickup writes it): the next state's script starts afresh
+    // A key no state has (the glider pickup writes it): the next state's script starts afresh
     // (unless it is the hurt state's speed key FFh, a speed of -1).
     Restart = 0xFF,
 };
@@ -157,12 +156,27 @@ constexpr u8 index_of(PlayerAnim a) { return static_cast<u8>(a); }
 constexpr PlayerAnim glider_script(PlayerAnim state) {
     return static_cast<PlayerAnim>(index_of(PlayerAnim::GliderScripts) + index_of(state));
 }
-// quirk: the crouched walk and the hurt state run their script under a speed instead of their
-// state: the crouched walk's speed before its acceleration (0..32), the low byte of the hurt
-// state's speed after friction. The script restarts whenever that speed changes (player.md 3),
-// and a speed equal to another id counts as that id (the camera's shake reads 20h, the crouched
-// walk at full speed).
-constexpr PlayerAnim speed_key(u8 speed) { return static_cast<PlayerAnim>(speed); }
+
+// CurrentAnimId: the key the running player script runs under. The same key on the next frame
+// lets the script continue; another restarts it (set_player_anim). A state or an animation id
+// is a key (the conversion is implicit), but a key need not be one of them, so there is no
+// conversion back: quirk: the crouched walk and the hurt state run their script under a speed
+// instead of their state (AnimKey::speed): the crouched walk's speed before its acceleration
+// (0..32), the low byte of the hurt state's speed after friction. The script restarts whenever
+// that speed changes (player.md 3), and a speed equal to another id counts as that id (the
+// camera's shake reads 20h, the crouched walk at full speed).
+struct AnimKey {
+    u8 value = 0;   // the byte the original stores (and the trace prints)
+
+    constexpr AnimKey() = default;
+    constexpr AnimKey(PlayerAnim a) : value(index_of(a)) {}   // implicit: every id is a key
+    static constexpr AnimKey speed(u8 speed) {
+        AnimKey k;
+        k.value = speed;
+        return k;
+    }
+    friend constexpr bool operator==(AnimKey, AnimKey) = default;
+};
 // SubAnimKey when no idle variation runs (0: no variation is keyed Idle).
 inline constexpr PlayerAnim kNoIdleVariation = PlayerAnim::Idle;
 
@@ -177,8 +191,8 @@ struct PlayerSlot : SlotHeader {
     i16 vel_x = 0;              // PlayerVelX: 1/16 px per frame, + = right
     u8 motion_shift = 0;        // MotionShift
     i16 facing = 0;             // PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
-    PlayerAnim current_anim_id = PlayerAnim::Idle;   // CurrentAnimId: the key the script runs under
-    PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
+    AnimKey current_anim_id = PlayerAnim::Idle;      // CurrentAnimId: the key the script runs under
+    PlayerAnimRef anim_cursor = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
     i16 vel_y = 0;              // PlayerVelY: 1/16 px per frame, + = down
     PlayerAnim sub_anim_key = kNoIdleVariation;      // SubAnimKey: the idle variation's key (10h..13h)
 };
@@ -226,7 +240,8 @@ struct PopupSlot : SlotHeader {
     u16 life = 0;               // freed when it reaches exactly 0
 };
 
-// Slots 91..97: visible platforms (+ 0xFFFF terminator); 98..102: level-5 projectile mirrors.
+// Slots 91..97: visible platforms (+ 0xFFFF terminator); 98..102: the tree's leaves (level 5),
+// each showing its TreeLeaf record (the slot the player is tested against).
 struct TerrainSlot : SlotHeader {
     TerrainRef link{};          // written by UpdateTerrainEntities, never read back
 };
@@ -251,11 +266,11 @@ inline constexpr unsigned kPoolSlots = kParticleSlots + kDrawListSlots;   // the
 inline constexpr unsigned kSlotDrawList0 = kSlotPool0 + kParticleSlots;   // 55
 inline constexpr unsigned kSlotPopup0 = 75;
 inline constexpr unsigned kPopupSlots = 16;
-inline constexpr unsigned kSlotTerrain0 = 91;       // terrain 91..97, L5 mirrors 98..102
+inline constexpr unsigned kSlotTerrain0 = 91;       // terrain 91..97, the tree's leaves 98..102
 inline constexpr unsigned kTerrainDrawSlots = 7;
-inline constexpr unsigned kL5MirrorSlots = 5;
-inline constexpr unsigned kTerrainSlots = kTerrainDrawSlots + kL5MirrorSlots;
-inline constexpr unsigned kSlotL5Mirror0 = kSlotTerrain0 + kTerrainDrawSlots;  // 98
+inline constexpr unsigned kLeafSlots = 5;
+inline constexpr unsigned kTerrainSlots = kTerrainDrawSlots + kLeafSlots;
+inline constexpr unsigned kSlotLeaf0 = kSlotTerrain0 + kTerrainDrawSlots;  // 98
 inline constexpr unsigned kSlotBossPart0 = 103;
 inline constexpr unsigned kBossPartSlots = 5;
 inline constexpr unsigned kSlotGauge0 = 108;
@@ -285,7 +300,7 @@ inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax 
 
 // What a render slot holds. The widescreen extension slots (116..626) continue the roles of the
 // growable pools.
-enum class SlotRole : u8 { Overlay, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
+enum class SlotRole : u8 { Overlay, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, Leaf, BossPart, Gauge };
 
 // A render slot's role and its record's index among that role's records: the original records
 // first, the widescreen extension's after them (slot 116 holds creature 12). The inverse of
@@ -311,8 +326,8 @@ constexpr SlotPlace role_of(unsigned slot) {
     if (slot < kSlotDrawList0) return {SlotRole::Particle, slot - kSlotPool0};
     if (slot < kSlotPopup0) return {SlotRole::DrawList, slot - kSlotDrawList0};
     if (slot < kSlotTerrain0) return {SlotRole::Popup, slot - kSlotPopup0};
-    if (slot < kSlotL5Mirror0) return {SlotRole::Terrain, slot - kSlotTerrain0};
-    if (slot < kSlotBossPart0) return {SlotRole::L5Mirror, slot - kSlotL5Mirror0};
+    if (slot < kSlotLeaf0) return {SlotRole::Terrain, slot - kSlotTerrain0};
+    if (slot < kSlotBossPart0) return {SlotRole::Leaf, slot - kSlotLeaf0};
     if (slot < kSlotGauge0) return {SlotRole::BossPart, slot - kSlotBossPart0};
     return {SlotRole::Gauge, slot - kSlotGauge0};
 }
@@ -340,7 +355,7 @@ struct RenderSlots {
 
     PoolSlot& particle(unsigned i) { return pool[i]; }
     PoolSlot& draw_list(unsigned i) { return pool[kParticleSlots + i]; }
-    TerrainSlot& l5_mirror(unsigned i) { return terrain[kTerrainDrawSlots + i]; }
+    TerrainSlot& leaf(unsigned i) { return terrain[kTerrainDrawSlots + i]; }
 
     // Common header of slot 0..115 (and of the widescreen extension slots 116..626), for the
     // generic walks (DrawSpriteObjects, visibility, hitbox tests on mixed groups, whole-table
@@ -357,7 +372,7 @@ struct RenderSlots {
         case SlotRole::DrawList: return i < kDrawListSlots ? draw_list(i) : wide.draw_list[i - kDrawListSlots];
         case SlotRole::Popup: return i < kPopupSlots ? popups[i] : wide.popups[i - kPopupSlots];
         case SlotRole::Terrain: return i < kTerrainDrawSlots ? terrain[i] : wide.terrain[i - kTerrainDrawSlots];
-        case SlotRole::L5Mirror: return l5_mirror(i);
+        case SlotRole::Leaf: return leaf(i);
         case SlotRole::BossPart: return boss_parts[i];
         case SlotRole::Gauge: break;
         }
@@ -404,9 +419,11 @@ inline constexpr std::size_t kRopeDotCount = 20;
 inline constexpr i16 kRopeDotFree = -1;   // the X of a free rope dot
 constexpr bool RopeDot::is_free() const { return x == kRopeDotFree; }
 
-// ---- level-5 projectiles: L5Projectile, 5 x 0Bh (bosses.md 3.2) ----------------------------
+// ---- the tree's falling leaves: L5Projectile, 5 x 0Bh (bosses.md 3.2) ----------------------
+//
+// The only writer is the tree's leaf drop (boss_level5.cpp); render slots kSlotLeaf0.. show them.
 
-struct L5Projectile {
+struct TreeLeaf {
     i16 x = 0;
     i16 y = 0;
     u16 frame = 0;       // base frame; kSlotFree = free (the mirror slot shows it)
@@ -416,7 +433,7 @@ struct L5Projectile {
 
     constexpr bool is_free() const { return frame == kSlotFree; }
 };
-inline constexpr std::size_t kL5ProjectileCount = 5;
+inline constexpr std::size_t kTreeLeafCount = 5;
 
 // ---- flies, 20 x 8 (effects.md 1); also wall-impact markers --------------------------
 

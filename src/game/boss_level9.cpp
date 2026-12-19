@@ -63,7 +63,7 @@ void start_next_scheduled_script(Level9State& l9) {
         index = static_cast<u16>(index + entry->count);   // the wrap entry's count is a move in entries
         entry = &schedule_entry(index);
     }
-    l9.level9_script_ptr = entry->script;
+    l9.level9_script = entry->script;
     l9.level9_repeats_left = static_cast<u8>(entry->count);   // a byte
     l9.level9_schedule_cursor = Level9ScheduleRef{static_cast<u16>(index + 1)};
 }
@@ -77,14 +77,14 @@ void check_weapon_hits(Sim& g) {
         // The original compares the position unsigned (a negative one is far right / below).
         if (as_unsigned(p.x) < kWindowLeft || as_unsigned(p.x) >= kWindowLeft + kWindowSize) continue;
         if (as_unsigned(p.y) < kWindowTop || as_unsigned(p.y) >= kWindowTop + kWindowSize) continue;
-        l9.level9_script_ptr = tables::kLevel9ScriptHit;
+        l9.level9_script = tables::kLevel9ScriptHit;
         // The energy is the word's low byte (the high byte is kept): down by one, not below 0.
         const unsigned energy = l9.level9_boss_energy & 0xFFu;
         const unsigned left = energy == 0 ? 0 : energy - 1;
         l9.level9_boss_energy = static_cast<u16>((l9.level9_boss_energy & 0xFF00u) | left);
         if (left == 0) emit_sparkles(g);
         l9.level9_hit_cycle = static_cast<u8>((l9.level9_hit_cycle + 1) & 3);
-        if (l9.level9_hit_cycle == 0) l9.level9_script_ptr = tables::kLevel9ScriptEveryFourthHit;
+        if (l9.level9_hit_cycle == 0) l9.level9_script = tables::kLevel9ScriptEveryFourthHit;
         return;
     }
 }
@@ -92,7 +92,7 @@ void check_weapon_hits(Sim& g) {
 // Runs the script from Level9ScriptPtr up to the next glyph, which the panel shows.
 void run_script(Sim& g) {
     Level9State& l9 = g.st.level9;
-    u16 cursor = l9.level9_script_ptr.index;
+    u16 cursor = l9.level9_script.index;
     for (;;) {
         const u8 op = script_byte(cursor);
         // quirk: the three opcodes advance only the local cursor; Level9ScriptPtr stays on the
@@ -113,7 +113,7 @@ void run_script(Sim& g) {
             continue;
         }
         if (!(op & kJumpBit)) {
-            ++l9.level9_script_ptr.index;
+            ++l9.level9_script.index;
             draw_panel(g, op);
             return;
         }
@@ -121,7 +121,7 @@ void run_script(Sim& g) {
         // quirk: the original skips the decrement for byte 03h, which a jump byte never is.
         if (l9.level9_repeats_left != 0) --l9.level9_repeats_left;
         cursor = static_cast<u16>(cursor + (op - 256));
-        l9.level9_script_ptr.index = cursor;
+        l9.level9_script.index = cursor;
     }
 }
 
@@ -130,7 +130,7 @@ void run_script(Sim& g) {
 // Original: RunLevel9Script.
 void run_level9_script(Sim& g) {
     Level9State& l9 = g.st.level9;
-    if (l9.level9_script_ptr == kLevel9NotStarted) {
+    if (l9.level9_script == kLevel9NotStarted) {
         l9.level9_schedule_cursor = Level9ScheduleRef{0};
         l9.level9_boss_energy = kStartEnergy;
         l9.level9_repeats_left = 0;

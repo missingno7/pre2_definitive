@@ -100,9 +100,10 @@ DECLARED = {
     'ApplyCollectionRewards': 'level.hpp: apply_collection_rewards',
     'IncrementPlayerLives': 'level.hpp: increment_player_lives',
     'TryCaveTrigger': 'level.hpp: try_cave_trigger_begin + try_cave_trigger_finish',
+    # random.hpp
+    'NextWindRandom': 'random.hpp: next_wind_random',
+    'StepRandomSeed': 'random.hpp: step_random_seed',
     # present.hpp
-    'NextWindRandom': 'present.hpp: next_wind_random',
-    'StepRandomSeed': 'present.hpp: step_random_seed',
     'AnimateTiles': 'present.hpp: animate_tiles',
     'RedrawOverlayTiles': 'present.hpp: redraw_overlay_tiles',
     'CopyRingWindowToPage': 'present.hpp: copy_ring_window_to_page',
@@ -110,7 +111,7 @@ DECLARED = {
     'DrawSpriteObjects': 'present.hpp: draw_sprite_objects',
     'DrawForegroundOverSprites': 'present.hpp: draw_foreground_over_sprites',
     'UpdateFireflies': 'present.hpp: update_flies',
-    'UpdateWindAndFlakes': 'present.hpp: update_wind_and_flakes',
+    'UpdateWindAndFlakes': 'wind.hpp: step_wind, then present.hpp: update_snow',
     'UpdateHud': 'present.hpp: update_hud (head: level.hpp award_extra_lives)',
     'StepPaletteFade': 'present.hpp: step_palette_fade',
     'ScrollViewUp': 'present.hpp: scroll_view_up',

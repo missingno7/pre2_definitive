@@ -197,8 +197,8 @@ void update_player_state_charge(Sim& g, PlayerAnim script) {
         return;
     }
     apply_player_acceleration(g, kCrouchWalkSpeed);
-    // quirk: the key is the speed before the acceleration (speed_key)
-    set_player_anim(g, speed_key(static_cast<u8>(speed)), script);
+    // quirk: the key is the speed before the acceleration (AnimKey)
+    set_player_anim(g, AnimKey::speed(static_cast<u8>(speed)), script);
     advance_player_anim(g);
 }
 
@@ -241,8 +241,8 @@ void update_player_state_run(Sim& g, PlayerAnim key, PlayerAnim script) {
 void update_player_state_hurt(Sim& g, PlayerAnim script) {
     apply_wind_drift(g);
     apply_player_friction(g);
-    // quirk: the key is the low byte of the speed after friction (speed_key)
-    set_player_anim(g, speed_key(lo8(as_unsigned(g.st.slots.player.vel_x))), script);
+    // quirk: the key is the low byte of the speed after friction (AnimKey)
+    set_player_anim(g, AnimKey::speed(lo8(as_unsigned(g.st.slots.player.vel_x))), script);
     advance_player_anim(g);
 }
 
@@ -390,7 +390,7 @@ void kill_player(Sim& g) {
         return;
     }
     --s.game.lives;
-    s.life.energy = 0;
+    s.per_life.health.hearts = 0;   // the pieces stay until the respawn clears them
     s.per_life.outcome.respawn.start();
 }
 

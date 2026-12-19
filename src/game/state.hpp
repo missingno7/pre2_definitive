@@ -47,11 +47,19 @@ struct Rng {                          // random.md
 inline constexpr u16 kNoBridgeDip = 0x55AA;
 
 struct SessionState {                 // S, never reset (game-state.md 4.3)
-    u16 bridge_dip_cell = kNoBridgeDip;  // BridgeDipTile: the map cell of the dipped bridge tile
-    AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image: phase table 0)
-    u8 glider_pitch = 0x03;           // AltMomentumStep: the hang glider's tilt 0..6, 3 = level
+    // BridgeDipTile: the map cell of the dipped bridge tile. quirk: never reset, not even by a
+    // level load (game-state.md 4.3). A bridge the hero stands on as a level ends stays recorded,
+    // and his first ground contact in the next level steps that cell back in the new map: while
+    // the tile id below the new map's tile there carries the dip flag, the cell is rewritten
+    // (update_bridge_dip, player_collision.cpp).
+    u16 bridge_dip_cell = kNoBridgeDip;
+    AnimPhaseRef tile_anim_phase{};   // AnimRemapPtr: the animated tiles' phase table 0..2 (image: 0)
+    // AltMomentumStep: the hang glider's tilt 0..6, 3 = level. quirk: never reset (game-state.md
+    // 4.3): the next glider, in this life, the next or the next level, starts at the tilt the last
+    // flight left (player.cpp control_glider_flight, update_glider_pose).
+    u8 glider_pitch = 0x03;
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
-    VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
+    VScrollStepRef vscroll_step_table{};  // VScrollDirtyStepPtr: the step table with overlay tiles in view (image coarse; kFine when CpuClass >= 3)
     // The word a null record pointer addresses (original_layout.hpp): the unset animation
     // cursor's frame word and the ceiling-push record's X, which CeilingTileHeadBump can move.
     u16 null_record_x = kNullRecordImageX;
@@ -78,7 +86,7 @@ struct InputState {
 
     // A held input as the original stores it: the source's byte. Every game rule reads only
     // whether an input is held; the byte shows only in the trace and in the per-life copies of
-    // the last poll (PlayerLife::horizontal_input_held, vertical_input_held).
+    // the last poll (PlayerLife::horizontal_input_held, TraceOnlyLife::vertical_input_held).
     constexpr u8 held_byte(bool held) const {
         if (!held) return 0x00;
         return source == InputSource::Keyboard ? u8{0xFF} : u8{0x01};
@@ -202,9 +210,29 @@ enum class GroundContact : u8 {
     AboveMap = 0xFF,  // above the map: no tile to touch
 };
 
+// The hero's health: whole hearts (the HUD's three) and the pieces of food toward the next one.
+// Six pieces make a heart (the food pickup); a drain takes one piece, and with none left a heart
+// breaks into its six pieces and one of them goes. When each part is reset is the reset
+// routines' business, not this struct's: the hearts are set to kFullHearts at every level start
+// and respawn (reset_level_state; the original keeps Energy outside the per-life block) and to 0
+// when a life is lost (kill_player); the pieces are cleared with the per-life block and by the
+// energy scatter, and a lost life keeps them until the respawn.
+struct PlayerHealth {
+    static constexpr u8 kFullHearts = 3;       // a life starts with them; food and the energy pickup stop there
+    static constexpr u8 kPiecesPerHeart = 6;   // food pieces per heart, and bones per heart in the scatter
+    // What a drain past the last piece leaves: a heart broken into its pieces, less the one taken.
+    static constexpr u8 kPiecesOfBrokenHeart = kPiecesPerHeart - 1;
+
+    u8 hearts = 0;   // Energy: 0..3
+    u8 pieces = 0;   // EnergyPieces: 0..5; at full hearts the food keeps counting them (wrapping at 256)
+
+    // Both counts are bytes the original reads as signed: one taken from 0 wraps to FFh, which
+    // is "below zero".
+    static constexpr bool below_zero(u8 count) { return static_cast<i8>(count) < 0; }
+};
+
 // The hero's movement, actions and glider.
 struct PlayerLife {
-    u8 energy_pieces = 0;             // EnergyPieces: 0..5, six per heart (LifeState::energy)
     u8 flight = 0;                    // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
     bool has_glider = false;          // PlayerAltModeFlag: the hero carries the hang glider
     u8 glider_lift = 0;               // MomentumCounter: the glider's frames of climb left after take-off
@@ -223,13 +251,10 @@ struct PlayerLife {
     u8 frame_flags_raw = 0;           // FrameFlagsRaw: the flags of the last animation step
     u8 attack_anim_lock = 0;          // AttackAnimLock: an attack's script runs on (its release flag)
     u8 action_ticks = 0;              // PlayerActionTicks: run and attack frames (out of breath)
-    u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current state (only the trace reads it)
-    u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set (only the trace reads it)
-    // HorizontalInputHeld / VerticalInputHeld: left or right, up or down, held at the last update,
-    // as InputState::held_byte (the byte, not a bool: the source can change before the trace
-    // prints them, a demo's last poll and the front end's next one, with no reset in between).
-    u8 horizontal_input_held = 0;     // the game reads only whether it is 0
-    u8 vertical_input_held = 0;       // only the trace reads it
+    // HorizontalInputHeld: left or right held at the last update, as InputState::held_byte (the
+    // byte, not a bool: the source can change before the trace prints it, a demo's last poll and
+    // the front end's next one, with no reset in between). The game reads only whether it is 0.
+    u8 horizontal_input_held = 0;
 };
 
 // HScrollDir: the side the original camera's horizontal follow scrolls toward.
@@ -264,7 +289,6 @@ struct Lights {
 
 // The BONUS letters' reward (level_rewards.cpp).
 struct BonusReward {
-    bool complete = false;            // BonusCompleteFlag: all five letters taken (only the trace reads it)
     u8 flash_timer = 0;               // BonusFlashTimer: the BONUS letters flash while set
 };
 
@@ -320,7 +344,18 @@ struct WorldLife {
     u16 snow_wind = 0;                // SnowWind: the wind's strength
 };
 
+// Kept for the trace: per-life values the original writes and nothing in the game reads. They
+// are written where the original writes them only because the trace prints them; they go when
+// it stops printing them.
+struct TraceOnlyLife {
+    u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current player state
+    u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set
+    u8 vertical_input_held = 0;       // VerticalInputHeld: up or down held at the last update (as horizontal_input_held)
+    bool bonus_complete = false;      // BonusCompleteFlag: all five BONUS letters taken
+};
+
 struct PerLifeBlock {
+    PlayerHealth health{};
     PlayerLife player{};
     CameraFollow follow{};
     ScreenShake shake{};
@@ -329,26 +364,40 @@ struct PerLifeBlock {
     LifeOutcome outcome{};
     FrameClock clock{};
     WorldLife world{};
+    TraceOnlyLife trace_only{};
 };
 
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
 
+// The wind script's place (wind.hpp): set to the level's script at every level load, level start
+// and respawn.
+struct WindLife {
+    WindScriptRef entry{};   // ScriptPointer: the running entry (tables::kLevelWindScript[level] at the start)
+    u16 frames = 0;          // ScriptFrameCounter: frames since the start, +1 per wind step (wraps)
+};
+
 struct LifeState {
-    u8 energy = 0;                    // Energy (3 after ResetLevelState)
     u8 dust_head = 0;                 // PopupRingHead: the dust's next slot 0..4 (render slot 6 = dust slot 0)
-    WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
-    u16 script_frame_counter = 0;     // ScriptFrameCounter
+    WindLife wind{};
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
     std::array<Fly, kFlyCount> flies{};      // 0x55AA words when free
     std::array<RopeDot, kRopeDotCount> rope_dots{};   // DebrisRecord
     // The widescreen simulation's one-pass point records after the 20 originals (pools.hpp).
     std::array<RopeDot, kWidePointMax - kRopeDotCount> wide_rope_dots{};
-    std::array<L5Projectile, kL5ProjectileCount> l5_projectiles{};  // L5Projectile
+    std::array<TreeLeaf, kTreeLeafCount> tree_leaves{};  // L5Projectile: the level-5 tree's falling leaves
 };
 
 struct Camera {                       // camera.md; F/L
-    u16 camera_col = 0;               // CameraCol: tile column (byte reads = low byte)
-    u16 camera_row = 0;               // CameraRow
+    u16 camera_col = 0;               // CameraCol: the view's left tile column
+    u16 camera_row = 0;               // CameraRow: the tile row at the view's top (the view starts FineScroll px below it)
+
+    // The column and row as the original's byte reads take them (a map column or row is a byte).
+    constexpr u8 col_byte() const { return lo8(camera_col); }
+    constexpr u8 row_byte() const { return lo8(camera_row); }
+    // The world pixel of the camera's tile column and row: the view's top-left without the fine
+    // scroll and the modern camera's fine X (camera_px_x/y in view.hpp add them). Not wrapped.
+    constexpr int col_px() const { return camera_col * 16; }
+    constexpr int row_px() const { return camera_row * 16; }
 };
 
 // ---- L*: boss fight workspace (never reset; bosses.md 2) --------------------------------------
@@ -368,13 +417,13 @@ struct GorillaFight {
 
 struct BossWorkspace {
     GorillaFight fight{};
-    u16 boss_state_timer = 0;
+    u16 boss_state_timer = 0;         // BossStateTimer: frames in the gorilla's current state
     u8 boss_op_byte = 0;              // BossOpByte: the animation op last run (its pose | kLoweredPose)
     bool boss_mirrored = false;       // BossMirrored: the player is to the right (the parts mirror)
-    u16 boss_dist_x = 0;
-    u16 boss_hit_tick = 0;
-    BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image: kBossAnimDormant
-    BossAnimRef boss_anim_ptr = kNoBossAnim;                  // image 0x0000
+    u16 boss_dist_x = 0;              // BossDistX: |player X - gorilla X| this frame (16-bit), read by its states
+    u16 boss_hit_tick = 0;            // BossHitTick: SpritePassCounter at the last hit on the head (the hit cooldown)
+    BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // the animation script's next op (image: kBossAnimDormant)
+    BossAnimRef boss_anim_request = kNoBossAnim;              // BossAnimPtr: the script the state asks for this frame (image 0x0000)
     std::array<BossPose, kBossPoseCount> boss_pose{};         // BossPart0..4 X/Y/Frame
     u8 boss_strike_arm_slot = kBossPartUnset;   // render slot number 103..107 (image 0x0000)
     u8 boss_guard_arm_slot = kBossPartUnset;
@@ -383,16 +432,30 @@ struct BossWorkspace {
 
 // ---- L5: level-5 sequence (TryCaveTrigger level 5; bosses.md 3) -------------------------------
 
-// The tree (game/boss_level5.cpp).
+// Level5Phase: the part of the tree the hero must hit, in the fight's order. The original's
+// word has only its low byte written, and its high byte is always 0 (the image's 0, then only a
+// fight's start and the step from one phase to the next change it, 0..3), so a fight's start
+// writes the whole word here.
+enum class TreePhase : u16 {
+    Foliage = 0,
+    BranchB = 1,
+    BranchA = 2,      // the last phase
+    Defeated = 3,     // the fight is over: its update, and the tower's chargers, stop
+};
+constexpr unsigned index_of(TreePhase p) { return static_cast<unsigned>(p); }
+
+// The tree (game/boss_level5.cpp; start_tree_fight sets these when the hero enters its arena).
 struct Level5State {
     u8 tree_hit_recoil = 0;      // frames left of the recoil after a hit (6 down)
     u8 tree_hits_left = 0;       // hits that end this phase (5, then 7)
-    u16 tree_phase = 0;          // 0 foliage, 1 branch B, 2 branch A is the target; 3 defeated
+    TreePhase tree_phase = TreePhase::Foliage;
     u8 tree_foliage_frame = 0;   // the foliage's frame 0..2 (it sways every 4 sprite passes)
     u8 tree_branch_b_pose = 0;   // the branches' poses: 0..2 in the cycle, 3 after a hit
     u8 tree_branch_a_pose = 0;
     u8 tree_step_timer = 0;      // frames to the next pose step (or of the rest)
     u8 tree_steps_left = 0;      // pose steps before the next rest
+
+    constexpr bool tree_defeated() const { return tree_phase == TreePhase::Defeated; }
 };
 
 // ---- F*: level-9 script workspace (bosses.md 4) ---------------------------------------------
@@ -402,7 +465,7 @@ struct Level9State {
     Level9ScheduleRef level9_schedule_cursor{};   // the schedule entry next run (image: entry 0)
     u8 level9_repeats_left = 0;                   // runs of the current script still to go
     u8 level9_hit_cycle = 0;                      // hits mod 4: every fourth runs its own script
-    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // the script running (image: kLevel9ScriptIdle; 0xFFFF after the reset)
+    Level9ScriptRef level9_script = tables::kLevel9ScriptIdle;  // the script running (image: kLevel9ScriptIdle; 0xFFFF after the reset)
     u16 level9_boss_energy = 0;                   // the hits decrement the low byte only
 };
 
@@ -529,7 +592,7 @@ inline void reset_render_slots(GameState& s) {
         h.frame = kSlotFree;
         h.blink = 0;
     }
-    s.slots.player.anim_ptr = tables::kNoPlayerAnim;   // PlayerAnimPtr 0x0000
+    s.slots.player.anim_cursor = tables::kNoPlayerAnim;   // PlayerAnimPtr 0x0000
     s.slots.player.x = s.live.header.level_start_x;
     s.slots.player.y = s.live.header.level_start_y;
 }
@@ -544,25 +607,13 @@ inline void free_chain_dots(GameState& s) {
 }
 
 // ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame 0xFFFF = free).
-inline void free_l5_projectiles(GameState& s) {
-    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, kSlotFree, -1, -1, -1};
+inline void free_tree_leaves(GameState& s) {
+    for (TreeLeaf& p : s.life.tree_leaves) p = TreeLeaf{-1, -1, kSlotFree, -1, -1, -1};
 }
 
 // ResetLevelState: flies 50h words 0x55AA, so each byte field holds AAh (-56h) or 55h.
 inline void reset_flies(GameState& s) {
     for (Fly& f : s.life.flies) f = Fly{kFlyFree, kFlyFree, -0x56, 0x55, -0x56, 0x55};
-}
-
-// The scalar part of ResetLevelState (after the block and slot steps): SubAnimKey = 0,
-// PopupRingHead = dust slot 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
-// LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
-inline void reset_level_scalars(GameState& s) {
-    s.slots.player.sub_anim_key = kNoIdleVariation;
-    s.life.dust_head = 0;
-    s.life.energy = 3;
-    s.level9.level9_script_ptr = kLevel9NotStarted;
-    s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
-    s.life.script_frame_counter = 0;
 }
 
 // LevelStart tail: PlayerBoxSpawnIndex = 0, SpawnSideToggle = 0, wind generator re-seeded,
@@ -609,22 +660,6 @@ inline void fill_input_log_marker(GameState& s) {
     for (InputLogEntry& e : s.input_log.entries) e = InputLogEntry{0xAA, 0x55};
     s.input_log.demo_expert_flag = 0xAA;
     s.input_log.demo_start_level = 0x55;
-}
-
-// TryCaveTrigger level 5: 69h bytes FFh at render slot 91 = slots 91..95 whole, slot 96 bytes +0..+0Eh
-// (x, y, frame, link; its blink at +11h is kept).
-inline void level5_fill_terrain_slots(GameState& s) {
-    for (unsigned i = 0; i < 5; ++i) {
-        TerrainSlot& t = s.slots.terrain[i];
-        t.x = t.y = -1;
-        t.frame = kSlotFree;
-        t.link = TerrainRef{TerrainRef::kNone};
-        t.blink = 0xFF;
-    }
-    TerrainSlot& t = s.slots.terrain[5];
-    t.x = t.y = -1;
-    t.frame = kSlotFree;
-    t.link = TerrainRef{TerrainRef::kNone};
 }
 
 }  // namespace pre2

@@ -30,6 +30,7 @@
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
+#include "game/present.hpp"
 #include "runtime/game.hpp"
 
 namespace {
@@ -100,7 +101,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     const PerLifeBlock& f = s.per_life;
     const GameProgress& g = s.game;
     const int px = sx(p.x), py = sx(p.y);
-    const u8 action = index_of(p.current_anim_id);
+    const u8 action = p.current_anim_id.value;
     ev["action"] = action < std::size(kActions) ? kActions[action] : "none";
     const GroundContact contact = f.player.ground_contact;
     ev["air"] = contact == GroundContact::None || contact == GroundContact::Landed ? "0" : contact == GroundContact::InAir ? "1" : "above";
@@ -109,8 +110,8 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["glide"] = num(f.player.flight != 0);   // soaring: speed and pitch instead of actions
     ev["hurt"] = num(p.blink != 0);
     ev["lives"] = num(g.lives);
-    ev["energy"] = num(s.life.energy);
-    ev["food"] = num(f.player.energy_pieces);
+    ev["energy"] = num(s.per_life.health.hearts);
+    ev["food"] = num(f.health.pieces);
     ev["score"] = std::to_string(g.score);
     ev["bonus-lives"] = num(g.extra_life_blocks);
     ev["weapon"] = num(g.player_weapon_type);
@@ -185,7 +186,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
         mo["loot"] = num(static_cast<long>(loot.size()));
         hi["loot"] = all;
     }
-    for (unsigned i = 0; i < kL5MirrorSlots; ++i) {
+    for (unsigned i = 0; i < kLeafSlots; ++i) {
         const TerrainSlot& q = s.slots.terrain[kTerrainDrawSlots + i];
         if (!over && !q.is_free()) mo["leaf" + num(i)] = xy(sx(q.x), sx(q.y));
     }
@@ -206,7 +207,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
         mo["boss@"] = xy(sx(b.boss_x), sx(b.boss_y));
     }
     if (g.current_level == 5 && s.level5.tree_hits_left) {   // set when the fight starts
-        ev["tree"] = num(s.level5.tree_phase) + ",hp" + num(s.level5.tree_hits_left);
+        ev["tree"] = num(index_of(s.level5.tree_phase)) + ",hp" + num(s.level5.tree_hits_left);
         mo["tree@"] = xy(s.level5.tree_step_timer, s.level5.tree_steps_left) + "," + num(s.level5.tree_hit_recoil);
     }
     if (g.current_level == 9) {
@@ -222,8 +223,8 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     const u8 b = static_cast<u8>(v);
     const u16 w = static_cast<u16>(v);
     if (n == "lives") s.game.lives = b;
-    else if (n == "energy") s.life.energy = b;
-    else if (n == "energy_pieces") s.per_life.player.energy_pieces = b;
+    else if (n == "energy") s.per_life.health.hearts = b;
+    else if (n == "energy_pieces") s.per_life.health.pieces = b;
     else if (n == "score_low") s.game.score = (s.game.score & 0xFFFF0000u) | w;
     else if (n == "score_high") s.game.score = (s.game.score & 0xFFFFu) | u32{w} << 16;
     else if (n == "extra_life_blocks") s.game.extra_life_blocks = w;
@@ -239,7 +240,7 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "boss_energy") s.live.boss.boss_energy = w;
     else if (n == "level9_boss_energy") s.level9.level9_boss_energy = w;
     else if (n == "level5_hits_left") s.level5.tree_hits_left = b;
-    else if (n == "level5_phase") s.level5.tree_phase = w;
+    else if (n == "level5_phase") s.level5.tree_phase = static_cast<TreePhase>(w);
     else if (n == "slow_ticks") s.clocks.slow_tick_count = w;
     else if (n == "random_seed") s.rng.random_seed = w;
     else if (n == "exit_level") s.game.current_level = b;
@@ -556,6 +557,7 @@ std::string fnv64(const std::vector<u8>& d) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    pre2::set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     std::string data, only;
     std::vector<std::string> paths;
     bool print = false, quick = false;

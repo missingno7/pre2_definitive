@@ -108,7 +108,7 @@ unsigned render_count(const GameState& s) {
     if (!s.view.pools_grow()) return kSlotCount;
     // The slots outside the growable roles: 0..10 (weapons, player, dust) and 98..115 (the
     // tree's leaves, the boss parts, the gauge).
-    constexpr unsigned kFixedSlots = kSlotCreature0 + (kSlotCount - kSlotL5Mirror0);
+    constexpr unsigned kFixedSlots = kSlotCreature0 + (kSlotCount - kSlotLeaf0);
     return kFixedSlots + pool_count(s, PoolKind::Creature) + pool_count(s, PoolKind::Particle) + pool_count(s, PoolKind::DrawList) +
            pool_count(s, PoolKind::Popup) + pool_count(s, PoolKind::Terrain);
 }
@@ -132,7 +132,7 @@ unsigned render_slot(const GameState& s, unsigned index) {
     n = pool_count(s, PoolKind::Terrain);
     if (index < n) return terrain_slot_number(index);
     index -= n;
-    return kSlotL5Mirror0 + index;   // 98..115
+    return kSlotLeaf0 + index;   // 98..115
 }
 
 PoolSlot* pool_record(GameState& s, unsigned slot) {

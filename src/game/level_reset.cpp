@@ -8,6 +8,7 @@
 #include "game/level_internal.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/sim.hpp"
 #include "game/tables/level.hpp"
 
@@ -66,11 +67,10 @@ void reset_level_state(Sim& g) {
     reset_flies(s);
     restore_rising_blocks(g);
     free_chain_dots(s);
-    free_l5_projectiles(s);
-    s.life.energy = 3;
-    s.level9.level9_script_ptr = kLevel9NotStarted;
-    s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
-    s.life.script_frame_counter = 0;
+    free_tree_leaves(s);
+    s.per_life.health.hearts = PlayerHealth::kFullHearts;   // the block's clear zeroed both counts
+    s.level9.level9_script = kLevel9NotStarted;
+    s.life.wind = WindLife{tables::kLevelWindScript[s.game.current_level], 0};
 }
 
 }  // namespace pre2

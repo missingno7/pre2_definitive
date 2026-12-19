@@ -21,9 +21,17 @@ namespace {
 using tables::TileHandler;
 
 
-// Side tile classes: bit 0 marks a solid wall (class 1; the head push and the corner push read
-// only this bit); classes 2 and 4 are the ones checked above the foot row.
+// Side tile classes (SideTileClassTable): 0 open, 1 a wall, 2 deadly. Bit 0 marks the solid wall
+// (the head push and the corner push read only this bit). Above the foot row only classes 2 and 4
+// act; quirk: class 4 runs the ground handler through the side table's overlap with the ground
+// handlers (physics-and-collision.md 8), and no shipped tile has it.
 constexpr u8 kSideClassSolidBit = 0x01;
+constexpr u8 kSideClassDeadly = 2;
+constexpr u8 kSideClassGroundAlias = 4;
+
+// The side scan looks this many pixels ahead of the hero's X in the direction he moves (at rest,
+// at his X): the hero's leading edge, not a view size.
+constexpr i16 kSideScanReach = 9;
 
 constexpr i16 kHardLandingDrop = 32;    // px below the last landing
 constexpr i16 kHardLandingSpeed = 80;
@@ -63,6 +71,8 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
 // cell with the dip flag becomes the dipped cell and shows the next id.
 void update_bridge_dip(Sim& g, u16 ground_cell) {
     u16& dipped_cell = g.st.session.bridge_dip_cell;
+    // quirk: the dipped cell is never reset (SessionState::bridge_dip_cell); after a level change
+    // it is a cell of the previous level's map, stepped back here in the new one.
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
         u16 tile = g.st.level.tile_at(cell);
@@ -208,7 +218,10 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
         p.y = wrap16((p.y & ~0x0F) + 16);
         return;
     }
-    const u8 body = p.frame & 0xFF;
+    // The original compares the frame word's low byte. Its flags are in the high byte and the
+    // hero's body frames are below 100h (the null animation walk's 1651h reads as 51h, neither of
+    // the two), so this is the body frame.
+    const u8 body = lo8(p.frame);
     if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
     // quirk: a standing player would be pushed along by a record the original never set up: its
     // pointer is 0, so the record is the first two words of its data (X 0x5651, Y 0x5756), cell
@@ -251,11 +264,11 @@ void dispatch_side_tile_handler(Sim& g, u16 cell) {
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
 }
 
-// A side cell above the foot row (the body's cells): only classes 2 (deadly) and 4 (the ground
-// handler) act there. Original: DispatchSideTileClass24.
+// A side cell above the foot row (the body's cells): only the deadly class and the ground alias
+// act there. Original: DispatchSideTileClass24.
 void dispatch_upper_body_side_tile(Sim& g, u16 cell) {
     const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
-    if (side_class != 4 && side_class != 2) return;
+    if (side_class != kSideClassGroundAlias && side_class != kSideClassDeadly) return;
     u8 discarded_scan_height = 0;
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
 }
@@ -277,7 +290,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? g.st.level.tile_at(ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
     if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
-    // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read L5Projectile state
+    // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read the tree leaves' records (L5Projectile)
     // (physics-and-collision.md 7; not in shipped data)
     if (ground_type >= tables::kGroundTileHandlers.size()) unreachable_quirk("ground type past the aliased handler tables");
     run_tile_handler(g, tables::kGroundTileHandlers[ground_type], ground_cell, scan_height);
@@ -288,7 +301,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 head_tile = g.st.level.tile_at(head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
-    // quirk: indices >= 3 would read L5Projectile state (physics-and-collision.md 9; not in data)
+    // quirk: indices >= 3 would read the tree leaves' records (L5Projectile) (physics-and-collision.md 9; not in data)
     if (ceiling >= tables::kCeilingTileHandlers.size()) unreachable_quirk("ceiling index past CeilingTileHandlers");
     run_tile_handler(g, tables::kCeilingTileHandlers[ceiling], head_cell, scan_height);
     if (!foot_in_wall || p.y <= 0) return;
@@ -325,7 +338,7 @@ void update_player_collision(Sim& g) {
     const u16 foot_row = static_cast<u16>(tile_of(p.y) - 1);
     const u16 foot_row_cells = static_cast<u16>(foot_row << 8 | foot_row >> 8);
     u8 scan_height = frame_height_as_read(g, p.frame);
-    const i16 leading_edge = p.vel_x > 0 ? 9 : p.vel_x < 0 ? -9 : 0;
+    const i16 leading_edge = p.vel_x > 0 ? kSideScanReach : p.vel_x < 0 ? -kSideScanReach : 0;
 
     // Out of view: more than the view's rows / columns from the camera (absolute values compared
     // unsigned), above the camera in a level whose view sinks (LevelFlags bit 2), or below
@@ -333,7 +346,7 @@ void update_player_collision(Sim& g) {
     const i16 rows_off = static_cast<i16>(tile_of(p.y) - s.camera.camera_row);
     const i16 cols_off = static_cast<i16>(tile_of(p.x) - s.camera.camera_col);
     bool out = std::abs(rows_off) > s.view.geo.rows || std::abs(cols_off) > s.view.geo.cols;
-    if (!out && s.live.header.level_flags.view_sinks()) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
+    if (!out && s.live.header.level_flags.view_sinks()) out = p.y < static_cast<i16>(s.camera.row_px());
     if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
         if (s.game.current_level == kLevelFinalRun) pl.outcome.game_end = GameEnd::Ending;

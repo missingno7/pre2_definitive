@@ -221,7 +221,7 @@ void update_platforms(Sim& g) {
         const unsigned slot = grows ? terrain_slot_number(shown) : kSlotTerrain0 + shown;
         SlotHeader& h = s.slots.header(slot);
         h.x = e.x;   // X is written before the Y test
-        const i16 screen_y = e.y - s.camera.camera_row * 16;
+        const i16 screen_y = static_cast<i16>(e.y - s.camera.row_px());
         if (screen_y >= view.height_px + kPlatformMarginPx || screen_y <= -kPlatformMarginPx) continue;
         pool_note_use(s, PoolKind::Terrain, shown);
         bool new_owner = false;

@@ -25,18 +25,20 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Speed | 1/16 pixel per frame (`vel_x >> 4` is the pixel step) | `vel` without the unit in a comment |
 | Frame | one simulation step, three timer ticks (24.28 Hz on the reference machine) | `tick` for a frame |
 | Tick | one timer interrupt, 72.8 Hz; a slow tick is every 4th | |
+| Random draw | `next_wind_random` (the wind generator: most draws), `step_random_seed` (game/random.hpp); the order of the draws is behaviour | |
 
 ## The hero
 
 | Player's word | Code name | Reconstruction | blues |
 |---|---|---|---|
 | the hero | `player` | PlayerX.., render slot 1 | `objects[1]`, `player_t` |
-| what the hero is doing, and the animation that shows it: idle, run, jump, attack, crouch walk, crouch, jump attack, crouch attack, hurt (00h..08h), and the handlers' own 10h..13h | `PlayerAnim` (`current_anim_id`, `sub_anim_key`; `index_of` for the table index) | player state, animation id | |
+| what the hero is doing, and the animation that shows it: idle, run, jump, attack, crouch walk, crouch, jump attack, crouch attack, hurt (00h..08h), and the handlers' own 10h..13h | `PlayerAnim` (`sub_anim_key`; `index_of` for the table index) | player state, animation id | |
+| the key the running animation script runs under: a state, an animation id, or (the crouched walk, the hurt state) a speed | `AnimKey` (`current_anim_id`; `AnimKey::speed`) | CurrentAnimId | |
 | the sprite drawn over the hero: the weapon in his hand, the glider's upper half | `overlay` (`PlayerOverlaySlot`, `slots.overlay`, `set_player_overlay`) | PlayerSprite, render slot 0 | |
 | club: weapon 0, the one the hero starts with (frames 41h, 42h) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
 | the four weapons, by their pickup sprite: club (42h), hammer (EBh, swung: EBh..F0h), axe (61h, thrown: 43h..45h, 5Bh), double axe (115h, thrown: 112h..115h) | `weapon` 0..3 | weapon index | |
 | a thrown axe or double axe | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |
-| energy: hearts and pieces | `energy` (hearts 0..3), `energy_pieces` (0..5, six per heart) | Energy, EnergyPieces | `player_energy` |
+| energy: hearts and pieces of food | `PlayerHealth` (`per_life.health`): `hearts` 0..3 (`kFullHearts`), `pieces` 0..5 (`kPiecesPerHeart` = 6 make a heart) | Energy, EnergyPieces | `player_energy` |
 | lives | `lives` | Lives | `player_lifes` |
 | charging a strike | `charge_level` | ChargeLevel | |
 | flying, gliding, diving | `flight` (`PlayerAirFlags` bits) | flight / glide | `player_flying_flag` |
@@ -97,7 +99,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | rising block that slides up when the hero nears | `rising_block` | proximity trigger | |
 | hidden passage entered by crouching | `cave` | cave trigger | |
 | checkpoint | `checkpoint` | checkpoint | `tilemap_start_x_pos` |
-| exit, warp to another level | `exit`, `warp` (`LevelEnd::Exit`, `LevelEnd::Warp`) | level end mode | |
+| exit, warp to another level; a stage in two parts; the percent totals | `exit`, `warp` (`LevelEnd::Exit`, `LevelEnd::Warp`); `level_after_exit`, `warp_destination`, `warp_return_level`, `has_warp_entry`, `keeps_half_of_previous_totals`, `doubles_percent_totals` (game/levels.hpp) | level end mode, WarpLevelTable | |
 | the levels the rules single out: the gorilla (2, and its second part 13), the night forest (3), the tower with the tree (5), the snow level (6, and its second part 15), the ice cave (7), the gorilla's castle (8, expert only like 9), the minotaur (9), the final run (14); 10..15 are not on the world map | `kLevelGorilla`, `kLevelGorillaPart2`, `kLevelNightForest`, `kLevelTower`, `kLevelSnow`, `kLevelSnowPart2`, `kLevelIceCave`, `kLevelCastleGorilla`, `kLevelMinotaur`, `kLevelFinalRun`, `on_world_map` (game/levels.hpp) | level numbers | |
 | what a level's header asks of the camera: a close vertical follow of a standing hero (and no bounce on a hard landing), no horizontal follow, a view that sinks | `LevelFlags`: `close_vertical_follow`, `hard_landings_bounce`, `follows_horizontally`, `view_sinks` | LevelFlags bits 0, 1, 2 | |
 | how a life or the level ends: the game over, the ending, the respawn after a lost life | `GameEnd`, `LevelEnd`, `RespawnCountdown` (`LifeOutcome`) | EndSignal, LevelEndMode, RespawnState | |
@@ -106,7 +108,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | rope dots: the thread a spider hangs from | `rope_dots` (`plot_rope_dots`) | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
 | flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
 | spider web (13Dh): the sprite of a kind-1 creature, which never moves; also in the attract scene | `web` | passive creature | |
-| snow, wind | `snow`, `wind` | flakes, wind | |
+| snow, wind (only the snow level's second part has a wind script that blows) | `update_snow`; `step_wind`, `WindEntry`, `life.wind` (the script's entry and clock), `snow_wind` (its strength) (game/wind.hpp) | flakes, wind, ScriptPointer | |
 | lights off, dark zones | `lights_off`, `dark_fade` | lights off, dark-zone fade | |
 | the end-of-level count of items: they fall into a cooking pot (62h) on a gas stove (64h) with its flame (68h..6Dh) | `tally`, `pot`, `stove`, `flame` | tally flight, tally props | |
 
@@ -117,9 +119,9 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
 | how provoked the gorilla is (the hero's swings nearby raise it, time calms it; high, it attacks) | `aggression` (`BossWorkspace::fight`) | BossCounter | |
 | its parts (the body is the gorilla's chest and shoulders) | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
-| the tree (level 5) | `tree` (`boss.level5.tree_*`, `TreePose`) | level 5 tree, Level5Phase | `boss_level5` |
+| the tree (level 5); the fight's phases by the part to hit: foliage, branch B, branch A, then beaten | `tree` (`level5.tree_*`, `TreePose`, `TreePhase`, `start_tree_fight`) | level 5 tree, Level5Phase | `boss_level5` |
 | its parts: two branches ending in a knot (A 1A4h..1A9h, the one the hero bounces on; B 1AAh..1AFh) and its foliage (C 1B0h..1B2h) | `branch_a`, `branch_b`, `foliage` | parts A, B, C | |
-| falling leaves | `leaves` | leaf, L5Projectile | `leaf_tbl` |
+| falling leaves (1B3h..1B5h) | `TreeLeaf` (`life.tree_leaves`), shown in render slots 98..102 (`kSlotLeaf0`, `SlotRole::Leaf`) | leaf, L5Projectile, the L5 mirror slots | `leaf_tbl` |
 | the minotaur (level 9, the last opponent) | `minotaur` | level 9 boss | `boss_level9` |
 | its hazards: a drifting rock (1CAh) and a falling chandelier (1CBh) | `rock`, `chandelier` | | rock, chandelier |
 | the boss's energy bar | `gauge` | gauge, slots 108..115 | boss energy bars |

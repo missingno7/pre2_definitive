@@ -192,13 +192,13 @@ void classify_tile_cache(Sim& g, const assets::LevelFile& file) {
 }
 
 // BuildAnimatedTileTables: every tile is its own frame in the three phase tables, except an
-// animated triple: a tile t with TileFlagsTable bit 80h and the two after it cycle t -> t+1 -> t+2
+// animated triple: a tile t with kTileFlagAnimStart and the two after it cycle t -> t+1 -> t+2
 // (phase p shows t + (i + p) mod 3 for tile t + i). AnimVisibleFlag = 1 when any triple exists.
 void build_animated_tile_tables(Sim& g) {
     LevelState& lv = g.st.level;
     bool any_animated = false;
     for (unsigned t = 0; t < assets::kTileIdCount; ++t) {
-        if ((lv.tables.tile_flags_table[t] & 0x80) == 0) {
+        if ((lv.tables.tile_flags_table[t] & assets::kTileFlagAnimStart) == 0) {
             for (auto& phase : lv.anim_phase_tables) phase[t] = static_cast<u8>(t);
             lv.anim_tile_flags[t] = 0;
             continue;
@@ -366,9 +366,7 @@ void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture,
 void load_level(Sim& g, u8 level) {
     GameState& s = g.st;
     s.game.current_level = level;
-    // A level after 0Ah (bonus rooms, second parts) keeps half the totals of the level before it,
-    // which doubled them; the others start from 0.
-    if (level > 0x0A) {
+    if (keeps_half_of_previous_totals(level)) {
         s.level.level_item_total >>= 1;
         s.level.secret_cell_total >>= 1;
     } else {
@@ -398,8 +396,7 @@ void load_level(Sim& g, u8 level) {
     overlay_backdrop(g, la.backdrop);
     build_animated_tile_tables(g);
     classify_tile_cache(g, la.file);
-    s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
-    s.life.script_frame_counter = 0;
+    s.life.wind = WindLife{tables::kLevelWindScript[s.game.current_level], 0};
     s.level.checkpoint_x = s.live.header.level_start_x;
     s.level.checkpoint_y = s.live.header.level_start_y;
     rebase_pickup_and_platform_frames(g);
@@ -413,10 +410,7 @@ void load_level(Sim& g, u8 level) {
     for (const assets::Pickup& pickup : s.live.pickups)
         if (is_collectible(pickup.frame)) ++collectibles;
     s.level.level_item_total += collectibles;
-    // Levels 1, 2, 3, 6 and 9 (WarpLevelTable entry not FFh: a second part or a bonus room)
-    // double the totals; the level after them halves them again.
-    const u8 current = s.game.current_level;
-    if (current < 0x0A && tables::kWarpLevelTable[current] != 0xFF) {
+    if (doubles_percent_totals(s.game.current_level)) {
         s.level.level_item_total <<= 1;
         s.level.secret_cell_total <<= 1;
     }
