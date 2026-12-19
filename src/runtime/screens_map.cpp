@@ -346,12 +346,6 @@ void update_code_entry_frame(Sim& g) {
 
 // ---- MODE / ENTER CODE screen loop -------------------------------------------------------------
 
-enum MapScreenPhase : u8 {
-    kMapScreenIdle = 0,
-    kMapScreenShowFrame,    // set the display start, wait for the retrace
-    kMapScreenNextFrame,    // the frame's callback and the background repair
-    kMapScreenFadeOut,
-};
 
 // MOTIF.SQZ: two planes (the background uses colours 0..3) of 200 rows.
 constexpr unsigned kMotifBytes = kScreenRows * kRowPitch;
@@ -432,7 +426,7 @@ void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     f.screen_first_frame = 1;
     set_dac_block_0_15(g, tables::kMapScreenPalette);
     start_ring_display(g.st, callback == MapScreenCallback::ModeSelect ? RingScreen::ModeSelect : RingScreen::CodeEntry);
-    f.map_screen.phase = kMapScreenShowFrame;
+    f.map_screen.phase = MapScreenPhase::ShowFrame;
 }
 
 Pace step_run_callback_map_screen(Sim& g) {
@@ -440,13 +434,13 @@ Pace step_run_callback_map_screen(Sim& g) {
     MapScreenMachine& m = f.map_screen;
     for (;;) {
         switch (m.phase) {
-        case kMapScreenShowFrame:
+        case MapScreenPhase::ShowFrame:
             set_screen_start(f);
             sync_ring_view(f);
             publish_screen(g);
-            m.phase = kMapScreenNextFrame;
+            m.phase = MapScreenPhase::NextFrame;
             return Pace::Retrace;
-        case kMapScreenNextFrame: {
+        case MapScreenPhase::NextFrame: {
             const bool first_frame = f.screen_first_frame != 0;
             f.screen_first_frame = 0;
             if (!first_frame) {
@@ -463,18 +457,18 @@ Pace step_run_callback_map_screen(Sim& g) {
             if ((f.prev_map_scroll_x & 8) != (f.map_scroll_x & 8)) repair_entering_column(f);
             repair_entering_rows(f);
             if (f.screen_exit_requested == 0) {
-                m.phase = kMapScreenShowFrame;
+                m.phase = MapScreenPhase::ShowFrame;
                 continue;
             }
             sync_ring_view(f);
             begin_fade_out_palette_to_black(g);
-            m.phase = kMapScreenFadeOut;
+            m.phase = MapScreenPhase::FadeOut;
             [[fallthrough]];
         }
-        case kMapScreenFadeOut: {
+        case MapScreenPhase::FadeOut: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            m.phase = kMapScreenIdle;
+            m.phase = MapScreenPhase::Idle;
             return Pace::Done;
         }
         default: return Pace::Done;
@@ -488,14 +482,6 @@ Pace step_run_callback_map_screen(Sim& g) {
 
 namespace {
 
-enum WorldMapPhase : u8 {
-    kWorldMapIdle = 0,
-    kWorldMapScrollShow,    // set the display start, wait for the retrace
-    kWorldMapScrollStep,    // one pixel of scroll, a new map column every 8
-    kWorldMapHoldShow,
-    kWorldMapHoldStep,
-    kWorldMapFadeOut,
-};
 
 constexpr u16 kWorldMapScrollStart = 8;
 constexpr u16 kWorldMapScrollEnd = 640;   // the map's width
@@ -557,7 +543,7 @@ void begin_show_world_map_scroll_in(Sim& g) {
     f.display.ring.marker_x = m.marker_x;
     f.display.ring.marker_y = m.marker_y;
     f.display.ring.marker_frame = tables::kMapMarkerFrame;
-    m.phase = kWorldMapScrollShow;
+    m.phase = WorldMapPhase::ScrollShow;
 }
 
 Pace step_show_world_map_scroll_in(Sim& g) {
@@ -565,14 +551,14 @@ Pace step_show_world_map_scroll_in(Sim& g) {
     WorldMapMachine& m = f.world_map;
     for (;;) {
         switch (m.phase) {
-        case kWorldMapScrollShow:
+        case WorldMapPhase::ScrollShow:
             set_screen_start(f);
             poll_input_state(g);
             sync_ring_view(f);
             publish_screen(g);
-            m.phase = kWorldMapScrollStep;
+            m.phase = WorldMapPhase::ScrollStep;
             return Pace::Retrace;
-        case kWorldMapScrollStep: {
+        case WorldMapPhase::ScrollStep: {
             g.st.video.ring_pixel_pan = static_cast<u8>(f.map_scroll_x & 7);
             g.st.video.display_blanked = false;
             f.display.ring.start = f.screen_start_offset;
@@ -581,39 +567,39 @@ Pace step_show_world_map_scroll_in(Sim& g) {
             ++f.map_scroll_x;
             if (scroll_x % 8 == 0) copy_world_map_column(g, scroll_x / 8 - 1);
             if (g.st.input.input_fire) {
-                m.phase = kWorldMapFadeOut;
+                m.phase = WorldMapPhase::FadeOut;
                 begin_fade_out_palette_to_black(g);
                 break;
             }
             if (f.map_scroll_x >= kWorldMapScrollEnd) {
                 m.hold = kWorldMapHoldRetraces;
-                m.phase = kWorldMapHoldShow;
+                m.phase = WorldMapPhase::HoldShow;
                 break;
             }
-            m.phase = kWorldMapScrollShow;
+            m.phase = WorldMapPhase::ScrollShow;
             break;
         }
-        case kWorldMapHoldShow:
+        case WorldMapPhase::HoldShow:
             sync_ring_view(f);
             publish_screen(g);
-            m.phase = kWorldMapHoldStep;
+            m.phase = WorldMapPhase::HoldStep;
             return Pace::Retrace;
-        case kWorldMapHoldStep:
+        case WorldMapPhase::HoldStep:
             poll_input_state(g);
             --m.hold;
             if (g.st.input.input_fire || m.hold == 0) {
-                m.phase = kWorldMapFadeOut;
+                m.phase = WorldMapPhase::FadeOut;
                 begin_fade_out_palette_to_black(g);
                 break;
             }
-            m.phase = kWorldMapHoldShow;
+            m.phase = WorldMapPhase::HoldShow;
             break;
-        case kWorldMapFadeOut: {
+        case WorldMapPhase::FadeOut: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
             g.st.input.last_scan_code = 0;
             g.st.per_life.outcome.game_end = GameEnd::None;
-            m.phase = kWorldMapIdle;
+            m.phase = WorldMapPhase::Idle;
             return Pace::Done;
         }
         default: return Pace::Done;

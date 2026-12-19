@@ -225,7 +225,7 @@ struct Run {
             break;
         case Phase::Cave:
             keys(false, false, false, false, false);
-            if (s.per_life.follow.scroll_follow_gate == cave_gate && pt > 2 && s.flow.nested == NestedKind::None &&
+            if (s.per_life.follow.scroll_follow_gate == cave_gate && pt > 2 && s.flow.nested == SequenceKind::None &&
                 (cave_gate != 0 || s.slots.player.x == static_cast<u16>((s.live.cave_triggers[static_cast<std::size_t>(cave_rec)].dest & 0xFF) << 4))) {
                 ++tot.caves;
                 next(Phase::CaveInside);
@@ -289,7 +289,7 @@ struct Run {
         cut_pending = false;
         if (m.active) {
             // 2. the start.
-            const bool controlled = s.per_life.follow.scroll_follow_gate == 0 && s.flow.nested == NestedKind::None && !s.per_life.outcome.respawn.running() &&
+            const bool controlled = s.per_life.follow.scroll_follow_gate == 0 && s.flow.nested == SequenceKind::None && !s.per_life.outcome.respawn.running() &&
                                     s.per_life.outcome.game_end == GameEnd::None && s.per_life.outcome.level_end == LevelEnd::None && !s.slots.player.is_free();
             const bool in_x = px - cam_x >= 0 && px - cam_x < vw;
             // The feet: the body (32 rows above them) in the picture, or the camera at its lowest.

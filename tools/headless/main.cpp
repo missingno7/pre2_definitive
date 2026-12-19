@@ -422,7 +422,7 @@ void Runner::on_event(const FlowEvent& e) {
     }
     case FlowEventKind::LevelEnd:
         if (stopped_ || !in_tick_) break;
-        marker("levelend ax=%04X CurrentLevel=%02X Lives=%02X ScoreHigh=%04X ScoreLow=%04X", e.restart_value, s.game.current_level,
+        marker("levelend ax=%04X CurrentLevel=%02X Lives=%02X ScoreHigh=%04X ScoreLow=%04X", static_cast<unsigned>(e.level_restart), s.game.current_level,
                s.game.lives, s.game.score_high, s.game.score_low);
         record('T', tick_key(), false);
         if (opt_.ppm_every > 0 && tick_ % opt_.ppm_every == 0) picture(tick_key());

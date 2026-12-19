@@ -124,8 +124,6 @@ void show_credits_screen(Sim& g) {
     print(g, c, t[8]);
 }
 
-enum TextPagePhase : u8 { kTextPageIdle = 0, kTextPageWait };
-
 }  // namespace
 
 // ---- the late-year page ----------------------------------------------------------------------------
@@ -150,18 +148,18 @@ bool begin_show_late_year_credits(Sim& g) {
     print(g, c, t[4]);
     publish_screen(g);
     begin_wait_for_button_press_release(g);
-    g.st.frontend.late_year_credits.phase = kTextPageWait;
+    g.st.frontend.late_year_credits.phase = TextPagePhase::Wait;
     return true;
 }
 
 Pace step_show_late_year_credits(Sim& g) {
-    SequenceMachine& m = g.st.frontend.late_year_credits;
-    if (m.phase != kTextPageWait) return Pace::Done;
+    TextPageMachine& m = g.st.frontend.late_year_credits;
+    if (m.phase != TextPagePhase::Wait) return Pace::Done;
     const Pace p = step_wait_for_button_press_release(g);
     if (p != Pace::Done) return p;
     clear_text_page(g);
     publish_screen(g);
-    m.phase = kTextPageIdle;
+    m.phase = TextPagePhase::Idle;
     return Pace::Done;
 }
 
@@ -173,19 +171,19 @@ bool begin_try_show_credits(Sim& g) {
     show_credits_screen(g);
     publish_screen(g);
     begin_wait_for_button_press_release(g);
-    g.st.frontend.credits.phase = kTextPageWait;
+    g.st.frontend.credits.phase = TextPagePhase::Wait;
     return true;
 }
 
 Pace step_try_show_credits(Sim& g) {
-    SequenceMachine& m = g.st.frontend.credits;
-    if (m.phase != kTextPageWait) return Pace::Done;
+    TextPageMachine& m = g.st.frontend.credits;
+    if (m.phase != TextPagePhase::Wait) return Pace::Done;
     const Pace p = step_wait_for_button_press_release(g);
     if (p != Pace::Done) return p;
     clear_text_page(g);
     set_level_palette(g);
     publish_screen(g);
-    m.phase = kTextPageIdle;
+    m.phase = TextPagePhase::Idle;
     return Pace::Done;
 }
 

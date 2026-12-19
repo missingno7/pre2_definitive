@@ -351,7 +351,7 @@ Step exit_walk_off(Sim& g, const FlowHooks& hooks) {
     reset_item_tally(s, false);
     level_finish(g);
     f.frame_restart = true;
-    f.restart_value = 0;
+    f.level_restart = LevelRestart::EnterLevel;
     f.exit = ExitPhase::Start;
     return Pace::Done;
 }
@@ -362,7 +362,7 @@ Step exit_game_over(Sim& g, const FlowHooks& hooks) {
     const Pace w = step_game_over_path(g, hooks);
     if (w != Pace::Done) return w;
     f.frame_restart = true;
-    f.restart_value = 1;
+    f.level_restart = LevelRestart::FrontEnd;
     f.exit = ExitPhase::Start;
     return Pace::Done;
 }

@@ -184,8 +184,8 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.flying = s.per_life.player.has_glider;
     // Not under control: a nested Bounce / Exit / GameOver sequence, or RespawnState, EndSignal or
     // LevelEndMode set (the frame that requested them).
-    const NestedKind nested = s.flow.nested;
-    v.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
+    const SequenceKind nested = s.flow.nested;
+    v.held = nested == SequenceKind::Bounce || nested == SequenceKind::Exit || nested == SequenceKind::GameOver ||
              s.per_life.outcome.respawn.running() || s.per_life.outcome.game_end != GameEnd::None ||
              s.per_life.outcome.level_end != LevelEnd::None;
     v.look = s.view.modern.look;
