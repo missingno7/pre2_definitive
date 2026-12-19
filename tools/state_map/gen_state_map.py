@@ -228,7 +228,7 @@ st('VScrollDirtyStepPtr', S + 'session.vscroll_dirty_step_ptr', 'VScrollStepRef'
 st('PlayerWeaponType', S + 'game.player_weapon_type', 'u8', 'image 3, new game 0')
 st('PlayerAttackPower', S + 'game.player_attack_power', 'u8', 'image 0, new game 14h')
 st('AltMomentumStep', S + 'session.glider_pitch', 'u8', 'image 3')
-st('L5Projectile', S + 'life.l5_projectiles', 'L5Projectile[5]', 'FFh fill on reset')
+st('L5Projectile', S + 'life.tree_leaves', 'L5Projectile[5]', 'FFh fill on reset')
 st('DebrisRecord', S + 'life.rope_dots', 'RopeDot[20]', 'FFh fill on reset; overflow: Aliasing')
 st('SideTileClassTable', S + 'level.tables.side_tile_class_table', 'u8[256]', 'L')
 st('GroundTypeTable', S + 'level.tables.ground_type_table', 'u8[256]', 'L')
@@ -252,7 +252,7 @@ ns('WanderDistSqLow', 'UpdateWanderingChild local (written before read)')
 ns('WanderDistSqHigh', 'UpdateWanderingChild local')
 ns('FollowerOverlapMode', 'the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0)')
 for lab, f, t in [('Level5HitRecoil', 'tree_hit_recoil', 'u8'), ('Level5HitsLeft', 'tree_hits_left', 'u8'),
-                  ('Level5Phase', 'tree_phase', 'u16'), ('Level5PartCFrame', 'tree_foliage_frame', 'u8'),
+                  ('Level5Phase', 'tree_phase', 'TreePhase'), ('Level5PartCFrame', 'tree_foliage_frame', 'u8'),
                   ('Level5PartBPose', 'tree_branch_b_pose', 'u8'), ('Level5PartAPose', 'tree_branch_a_pose', 'u8'),
                   ('Level5StepTimer', 'tree_step_timer', 'u8'), ('Level5StepsLeft', 'tree_steps_left', 'u8')]:
     st(lab, S + 'level5.' + f, t, 'L5')

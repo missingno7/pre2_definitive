@@ -185,7 +185,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
         mo["loot"] = num(static_cast<long>(loot.size()));
         hi["loot"] = all;
     }
-    for (unsigned i = 0; i < kL5MirrorSlots; ++i) {
+    for (unsigned i = 0; i < kLeafSlots; ++i) {
         const TerrainSlot& q = s.slots.terrain[kTerrainDrawSlots + i];
         if (!over && !q.is_free()) mo["leaf" + num(i)] = xy(sx(q.x), sx(q.y));
     }
@@ -206,7 +206,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
         mo["boss@"] = xy(sx(b.boss_x), sx(b.boss_y));
     }
     if (g.current_level == 5 && s.level5.tree_hits_left) {   // set when the fight starts
-        ev["tree"] = num(s.level5.tree_phase) + ",hp" + num(s.level5.tree_hits_left);
+        ev["tree"] = num(index_of(s.level5.tree_phase)) + ",hp" + num(s.level5.tree_hits_left);
         mo["tree@"] = xy(s.level5.tree_step_timer, s.level5.tree_steps_left) + "," + num(s.level5.tree_hit_recoil);
     }
     if (g.current_level == 9) {
@@ -239,7 +239,7 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "boss_energy") s.live.boss.boss_energy = w;
     else if (n == "level9_boss_energy") s.level9.level9_boss_energy = w;
     else if (n == "level5_hits_left") s.level5.tree_hits_left = b;
-    else if (n == "level5_phase") s.level5.tree_phase = w;
+    else if (n == "level5_phase") s.level5.tree_phase = static_cast<TreePhase>(w);
     else if (n == "slow_ticks") s.clocks.slow_tick_count = w;
     else if (n == "random_seed") s.rng.random_seed = w;
     else if (n == "exit_level") s.game.current_level = b;

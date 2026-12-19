@@ -30,10 +30,8 @@ inline constexpr unsigned kSlotBranchB1 = kSlotBossPart0 + 2;  // 105
 inline constexpr unsigned kSlotBranchA2 = kSlotBossPart0 + 3;  // 106
 inline constexpr unsigned kSlotBranchA1 = kSlotBossPart0 + 4;  // 107
 
-// Level5Phase: the fight's phase; the tree is defeated when it reaches 3.
-constexpr u16 kLastPhase = 2;
-constexpr u16 kDefeatedPhase = 3;
-constexpr u8 kHitsPerLaterPhase = 7;   // the first phase's 5 are set when the fight starts
+constexpr u8 kHitsInFirstPhase = 5;
+constexpr u8 kHitsPerLaterPhase = 7;
 constexpr u8 kHitRecoilFrames = 6;
 constexpr u8 kHitPose = 3;             // the pose of both branches after a hit
 
@@ -48,9 +46,9 @@ constexpr i16 kRightWallX = 984;       // the hurting wall at the right of the a
 
 // The leaves and their mirror render slots 98..102 (the slots the player is tested against).
 void update_leaves(Sim& g) {
-    for (unsigned n = 0; n < kL5MirrorSlots; ++n) {
-        L5Projectile& leaf = g.st.life.l5_projectiles[n];
-        const unsigned mirror = kSlotL5Mirror0 + n;
+    for (unsigned n = 0; n < kLeafSlots; ++n) {
+        TreeLeaf& leaf = g.st.life.tree_leaves[n];
+        const unsigned mirror = kSlotLeaf0 + n;
         if (leaf.is_free()) continue;
         u16 shown_frame = leaf.frame;
         // quirk: the first test of a new leaf uses the mirror slot's stale position and frame
@@ -102,7 +100,7 @@ void place_parts(Sim& g) {
     const Level5State& l5 = g.st.level5;
     u16 b1_frame = kSlotFree;
     u16 b2_frame = kSlotFree;
-    if (l5.tree_phase < kLastPhase) {
+    if (l5.tree_phase < TreePhase::BranchA) {
         if (l5.tree_branch_b_pose >= tables::kTreeBranchBPoses.size())
             unreachable_quirk("Level5PartBPose outside 0..3");
         const auto& row = tables::kTreeBranchBPoses[l5.tree_branch_b_pose];
@@ -123,7 +121,7 @@ void place_parts(Sim& g) {
     if (l5.tree_foliage_frame >= tables::kTreeFoliageFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
     const tables::TreePose& c = tables::kTreeFoliageFrames[l5.tree_foliage_frame];
     place_part(g, kSlotFoliage, c);
-    set_slot_frame(g, kSlotFoliage, l5.tree_phase == 0 ? c.frame : kSlotFree);
+    set_slot_frame(g, kSlotFoliage, l5.tree_phase == TreePhase::Foliage ? c.frame : kSlotFree);
 }
 
 // The pose cycle 0, 1, 2, 0, ...; any other value (the hit pose, a wrapped pose) goes back to 0.
@@ -133,7 +131,7 @@ u8 next_in_cycle(u8 pose) { return pose >= 2 ? 0 : static_cast<u8>(pose + 1); }
 // the first free leaf record (none when all five fall).
 void drop_leaf(Sim& g) {
     const PlayerSlot& player = g.st.slots.player;
-    for (L5Projectile& leaf : g.st.life.l5_projectiles) {
+    for (TreeLeaf& leaf : g.st.life.tree_leaves) {
         if (!leaf.is_free()) continue;
         leaf.frame = kLeafFrame;
         leaf.y = wrap16(player.y - kLeafDropHeight);
@@ -212,7 +210,7 @@ void branch_a_contact(Sim& g, bool step_frame) {
 // full-width boxes. Every overlap is one hit: no damage amount, no cooldown.
 void check_weapon_hits(Sim& g) {
     Level5State& l5 = g.st.level5;
-    const unsigned target = kSlotBossPart0 + 2u * l5.tree_phase;
+    const unsigned target = kSlotBossPart0 + 2u * index_of(l5.tree_phase);   // 103, 105, 107
     auto hits_target = [&](unsigned slot) {
         if (g.st.slots.header(slot).is_free()) return false;
         return static_cast<bool>(test_hitbox_overlap(g, target, slot, Reach::Weapon));
@@ -227,34 +225,65 @@ void check_weapon_hits(Sim& g) {
 
     // The target flashes (in phases 1 and 2 with the slot before it, the other half of its part).
     set_slot_frame(g, target, flash_flipped(g.st.slots.header(target).frame));
-    if (l5.tree_phase != 0)
+    if (l5.tree_phase != TreePhase::Foliage)
         set_slot_frame(g, target - 1, flash_flipped(g.st.slots.header(target - 1).frame));
     set_slot_frame(g, weapon, kSlotFree);
     l5.tree_hit_recoil = kHitRecoilFrames;
-    if (l5.tree_phase < kLastPhase) {
+    if (l5.tree_phase < TreePhase::BranchA) {
         l5.tree_branch_b_pose = kHitPose;
         l5.tree_branch_a_pose = kHitPose;
     }
     --l5.tree_hits_left;
     if (l5.tree_hits_left != 0) return;
     l5.tree_hits_left = kHitsPerLaterPhase;
-    ++l5.tree_phase;
-    if (l5.tree_phase != kDefeatedPhase) return;
+    l5.tree_phase = static_cast<TreePhase>(index_of(l5.tree_phase) + 1);
+    if (!l5.tree_defeated()) return;
 
     // Defeated: the pickups and the lighter, left of the foliage.
     boss_detail::spawn_defeat_pickups(g, wrap16(g.st.slots.header(kSlotFoliage).x - 200), g.st.slots.header(kSlotFoliage).y);
-    for (unsigned n = 0; n < kL5MirrorSlots; ++n) set_slot_frame(g, kSlotL5Mirror0 + n, kSlotFree);
+    for (unsigned n = 0; n < kLeafSlots; ++n) set_slot_frame(g, kSlotLeaf0 + n, kSlotFree);
     for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
+}
+
+// TryCaveTrigger's level-5 fill: 69h bytes FFh from render slot 91, so slots 91..95 whole and
+// slot 96's x, y, frame and link (bytes +0..+0Eh; its blink at +11h is kept). Every platform slot
+// the fill empties gets a new generation (identity rule (b)); the arena has no platforms.
+void fill_platform_slots(Sim& g) {
+    GameState& s = g.st;
+    constexpr unsigned kWholeSlots = 5;
+    for (unsigned i = 0; i <= kWholeSlots; ++i) {
+        if (!s.slots.terrain[i].is_free()) bump_slot_generation(g, kSlotTerrain0 + i);
+    }
+    for (unsigned i = 0; i <= kWholeSlots; ++i) {
+        TerrainSlot& t = s.slots.terrain[i];
+        t.x = t.y = -1;
+        t.frame = kSlotFree;
+        t.link = TerrainRef{TerrainRef::kNone};
+        if (i < kWholeSlots) t.blink = 0xFF;
+    }
 }
 
 }  // namespace
 
+void start_tree_fight(Sim& g) {
+    Level5State& l5 = g.st.level5;
+    l5.tree_hit_recoil = 0;
+    l5.tree_hits_left = kHitsInFirstPhase;
+    l5.tree_phase = TreePhase::Foliage;
+    l5.tree_foliage_frame = 0;
+    l5.tree_branch_a_pose = 1;
+    l5.tree_branch_b_pose = 0;
+    l5.tree_step_timer = 110;   // the first step after the arrival
+    l5.tree_steps_left = 8;
+    fill_platform_slots(g);
+}
+
 // Original: UpdateLevel5Sequence.
 void update_level5_sequence(Sim& g) {
     Level5State& l5 = g.st.level5;
-    if (l5.tree_phase > kLastPhase) unreachable_quirk("UpdateLevel5Sequence with Level5Phase > 2");
+    if (l5.tree_phase > TreePhase::BranchA) unreachable_quirk("UpdateLevel5Sequence with Level5Phase > 2");
 
-    boss_detail::set_gauge_sprites(g, 2u * (kLastPhase - l5.tree_phase));   // 4, 2, 0
+    boss_detail::set_gauge_sprites(g, 2u * (index_of(TreePhase::BranchA) - index_of(l5.tree_phase)));   // 4, 2, 0
     update_leaves(g);
     place_parts(g);
     if ((g.st.per_life.clock.sprite_pass_counter & 3) == 0) l5.tree_foliage_frame = next_in_cycle(l5.tree_foliage_frame);

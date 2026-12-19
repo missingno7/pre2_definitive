@@ -420,7 +420,7 @@ Conventions:
 | SideTileHandlers | 7D95 | C | table -> see TABLE_MAP |  | emitted: kSideTileHandlers |
 | GroundTileHandlers | 7D9B | C | table -> see TABLE_MAP |  | emitted: kGroundTileHandlers |
 | CeilingTileHandlers | 7DA9 | C | table -> see TABLE_MAP |  | emitted: kCeilingTileHandlers |
-| L5Projectile | 7DAF | F | `s.life.l5_projectiles` | `L5Projectile[5]` | FFh fill on reset |
+| L5Projectile | 7DAF | F | `s.life.tree_leaves` | `L5Projectile[5]` | FFh fill on reset |
 | DebrisRecord | 7DE6 | F | `s.life.rope_dots` | `RopeDot[20]` | FFh fill on reset; overflow: Aliasing |
 | SideTileClassTable | 7E5E | L | `s.level.tables.side_tile_class_table` | `u8[256]` | L |
 | GroundTypeTable | 7F5E | L | `s.level.tables.ground_type_table` | `u8[256]` | L |
@@ -448,7 +448,7 @@ Conventions:
 | FollowerOverlapMode | A312 | T | not state |  | the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0) |
 | Level5HitRecoil | A324 | L5 | `s.level5.tree_hit_recoil` | `u8` | L5 |
 | Level5HitsLeft | A325 | L5 | `s.level5.tree_hits_left` | `u8` | L5 |
-| Level5Phase | A326 | L5 | `s.level5.tree_phase` | `u16` | L5 |
+| Level5Phase | A326 | L5 | `s.level5.tree_phase` | `TreePhase` | L5 |
 | Level5PartCFrame | A328 | L5 | `s.level5.tree_foliage_frame` | `u8` | L5 |
 | Level5PartBPose | A329 | L5 | `s.level5.tree_branch_b_pose` | `u8` | L5 |
 | Level5PartAPose | A32A | L5 | `s.level5.tree_branch_a_pose` | `u8` | L5 |
@@ -622,7 +622,7 @@ PROX (0Ah) `ProximityTrigger{map_offset +0, cols +2, rows +3, state +4, bank_cur
 SRC (7) `Pickup{x +0, y +2, frame +4, sway +6}`.
 
 Runtime records: DEBRIS (6) `RopeDot{x +0 DEBRIS_X, y +2 DEBRIS_Y, angle +4 DEBRIS_KIND,
-distance +5 DEBRIS_PHASE}`; L5P (0Bh) `L5Projectile{x +0, y +2, frame +4, vel_y +6, drift +8,
+distance +5 DEBRIS_PHASE}`; L5P (0Bh) `TreeLeaf{x +0, y +2, frame +4, vel_y +6, drift +8,
 drift_step +0Ah}`; BP (6) `BossPose{x +0 BP_X, y +2 BP_Y, frame +4 BP_FRAME}`; fly (8)
 `Fly{x +0, y +2, vel_x +4, vel_y +5, timer +6, flee +7}`; input log entry (2)
 `InputLogEntry{value +0, count +1}`.
@@ -681,7 +681,7 @@ expression and the effective behaviour:
   ResetRenderSlots runs before any gameplay).
 - **Exit tally.** Slots 2/3/4 headers (`slots.projectiles[0..2]`); FLIGHT_TABLE = draw-list
   slots 55..74 (`slots.draw_list(i)`) with `vel_y` as the fall speed. Same types, no aliasing.
-- **Level-5 FFh fill** of 5570h..55D8h: `level5_fill_terrain_slots` (slots 91..95 whole, slot 96
+- **Level-5 FFh fill** of 5570h..55D8h: `fill_platform_slots` in boss_level5.cpp, called by `start_tree_fight` (slots 91..95 whole, slot 96
   +0..+0Eh: header words and link; blink kept).
 - **Terrain overflow.** More than 7 visible terrain records write slots 98..106 in order: use
   `slots.header(i)` (+9 link only on 98..102; on 103..106 it is never read). Exactly 7 visible

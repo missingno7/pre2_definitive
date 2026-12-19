@@ -505,8 +505,8 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImag
         d.w8(static_cast<u16>(r + 7), f.flee);
     }
     const u16 l5p = label_off("L5Projectile");
-    for (unsigned i = 0; i < kL5ProjectileCount; ++i) {
-        const L5Projectile& p = s.life.l5_projectiles[i];
+    for (unsigned i = 0; i < kTreeLeafCount; ++i) {
+        const TreeLeaf& p = s.life.tree_leaves[i];
         const u16 r = static_cast<u16>(l5p + 0x0B * i);
         d.w16(r, p.x);
         d.w16(static_cast<u16>(r + 2), p.y);

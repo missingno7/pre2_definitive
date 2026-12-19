@@ -151,7 +151,7 @@ std::optional<u16> charger_landing_cell(Sim& g, i16 x) {
 // tower level none appears while the screen shakes or after the tree is beaten. Original:
 // SpawnChildOnPlayerBox.
 Placed spawn_charger(Sim& g, SpawnerRef ref) {
-    if (g.st.game.current_level == kLevelTower && (g.st.per_life.shake.magnitude != 0 || g.st.level5.tree_phase == 3))
+    if (g.st.game.current_level == kLevelTower && (g.st.per_life.shake.magnitude != 0 || g.st.level5.tree_defeated()))
         return std::nullopt;
     assets::Spawner& spawner = spawner_at(g, ref);
     if (!tick_spawner_period(spawner)) return std::nullopt;

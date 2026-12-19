@@ -277,7 +277,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? g.st.level.tile_at(ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
     if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
-    // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read L5Projectile state
+    // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read the tree leaves' records (L5Projectile)
     // (physics-and-collision.md 7; not in shipped data)
     if (ground_type >= tables::kGroundTileHandlers.size()) unreachable_quirk("ground type past the aliased handler tables");
     run_tile_handler(g, tables::kGroundTileHandlers[ground_type], ground_cell, scan_height);
@@ -288,7 +288,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 head_tile = g.st.level.tile_at(head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
-    // quirk: indices >= 3 would read L5Projectile state (physics-and-collision.md 9; not in data)
+    // quirk: indices >= 3 would read the tree leaves' records (L5Projectile) (physics-and-collision.md 9; not in data)
     if (ceiling >= tables::kCeilingTileHandlers.size()) unreachable_quirk("ceiling index past CeilingTileHandlers");
     run_tile_handler(g, tables::kCeilingTileHandlers[ceiling], head_cell, scan_height);
     if (!foot_in_wall || p.y <= 0) return;

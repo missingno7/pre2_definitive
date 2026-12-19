@@ -118,9 +118,9 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | the gorilla (levels 2 and 8) | `boss` (sprite boss) | sprite boss, BossState, parts P0..P4 | boss, "gorilla" |
 | how provoked the gorilla is (the hero's swings nearby raise it, time calms it; high, it attacks) | `aggression` (`BossWorkspace::fight`) | BossCounter | |
 | its parts (the body is the gorilla's chest and shoulders) | `anchor`, `body` (199h..19Bh), `head` (195h..198h, the only part weapons hurt), `guard_arm` (19Ch..19Fh, blocks weapons), `strike_arm` (1A0h) | P0, P1, P2, P3, P4 | `parts[5]` |
-| the tree (level 5) | `tree` (`boss.level5.tree_*`, `TreePose`) | level 5 tree, Level5Phase | `boss_level5` |
+| the tree (level 5); the fight's phases by the part to hit: foliage, branch B, branch A, then beaten | `tree` (`level5.tree_*`, `TreePose`, `TreePhase`, `start_tree_fight`) | level 5 tree, Level5Phase | `boss_level5` |
 | its parts: two branches ending in a knot (A 1A4h..1A9h, the one the hero bounces on; B 1AAh..1AFh) and its foliage (C 1B0h..1B2h) | `branch_a`, `branch_b`, `foliage` | parts A, B, C | |
-| falling leaves | `leaves` | leaf, L5Projectile | `leaf_tbl` |
+| falling leaves (1B3h..1B5h) | `TreeLeaf` (`life.tree_leaves`), shown in render slots 98..102 (`kSlotLeaf0`, `SlotRole::Leaf`) | leaf, L5Projectile, the L5 mirror slots | `leaf_tbl` |
 | the minotaur (level 9, the last opponent) | `minotaur` | level 9 boss | `boss_level9` |
 | its hazards: a drifting rock (1CAh) and a falling chandelier (1CBh) | `rock`, `chandelier` | | rock, chandelier |
 | the boss's energy bar | `gauge` | gauge, slots 108..115 | boss energy bars |

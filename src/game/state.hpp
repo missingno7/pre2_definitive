@@ -369,7 +369,7 @@ struct LifeState {
     std::array<RopeDot, kRopeDotCount> rope_dots{};   // DebrisRecord
     // The widescreen simulation's one-pass point records after the 20 originals (pools.hpp).
     std::array<RopeDot, kWidePointMax - kRopeDotCount> wide_rope_dots{};
-    std::array<L5Projectile, kL5ProjectileCount> l5_projectiles{};  // L5Projectile
+    std::array<TreeLeaf, kTreeLeafCount> tree_leaves{};  // L5Projectile: the level-5 tree's falling leaves
 };
 
 struct Camera {                       // camera.md; F/L
@@ -409,16 +409,30 @@ struct BossWorkspace {
 
 // ---- L5: level-5 sequence (TryCaveTrigger level 5; bosses.md 3) -------------------------------
 
-// The tree (game/boss_level5.cpp).
+// Level5Phase: the part of the tree the hero must hit, in the fight's order. The original's
+// word has only its low byte written, and its high byte is always 0 (the image's 0, then only a
+// fight's start and the step from one phase to the next change it, 0..3), so a fight's start
+// writes the whole word here.
+enum class TreePhase : u16 {
+    Foliage = 0,
+    BranchB = 1,
+    BranchA = 2,      // the last phase
+    Defeated = 3,     // the fight is over: its update, and the tower's chargers, stop
+};
+constexpr unsigned index_of(TreePhase p) { return static_cast<unsigned>(p); }
+
+// The tree (game/boss_level5.cpp; start_tree_fight sets these when the hero enters its arena).
 struct Level5State {
     u8 tree_hit_recoil = 0;      // frames left of the recoil after a hit (6 down)
     u8 tree_hits_left = 0;       // hits that end this phase (5, then 7)
-    u16 tree_phase = 0;          // 0 foliage, 1 branch B, 2 branch A is the target; 3 defeated
+    TreePhase tree_phase = TreePhase::Foliage;
     u8 tree_foliage_frame = 0;   // the foliage's frame 0..2 (it sways every 4 sprite passes)
     u8 tree_branch_b_pose = 0;   // the branches' poses: 0..2 in the cycle, 3 after a hit
     u8 tree_branch_a_pose = 0;
     u8 tree_step_timer = 0;      // frames to the next pose step (or of the rest)
     u8 tree_steps_left = 0;      // pose steps before the next rest
+
+    constexpr bool tree_defeated() const { return tree_phase == TreePhase::Defeated; }
 };
 
 // ---- F*: level-9 script workspace (bosses.md 4) ---------------------------------------------
@@ -570,8 +584,8 @@ inline void free_chain_dots(GameState& s) {
 }
 
 // ResetLevelState: L5Projectile 37h bytes FFh (every field -1, the frame 0xFFFF = free).
-inline void free_l5_projectiles(GameState& s) {
-    for (L5Projectile& p : s.life.l5_projectiles) p = L5Projectile{-1, -1, kSlotFree, -1, -1, -1};
+inline void free_tree_leaves(GameState& s) {
+    for (TreeLeaf& p : s.life.tree_leaves) p = TreeLeaf{-1, -1, kSlotFree, -1, -1, -1};
 }
 
 // ResetLevelState: flies 50h words 0x55AA, so each byte field holds AAh (-56h) or 55h.
@@ -623,22 +637,6 @@ inline void fill_input_log_marker(GameState& s) {
     for (InputLogEntry& e : s.input_log.entries) e = InputLogEntry{0xAA, 0x55};
     s.input_log.demo_expert_flag = 0xAA;
     s.input_log.demo_start_level = 0x55;
-}
-
-// TryCaveTrigger level 5: 69h bytes FFh at render slot 91 = slots 91..95 whole, slot 96 bytes +0..+0Eh
-// (x, y, frame, link; its blink at +11h is kept).
-inline void level5_fill_terrain_slots(GameState& s) {
-    for (unsigned i = 0; i < 5; ++i) {
-        TerrainSlot& t = s.slots.terrain[i];
-        t.x = t.y = -1;
-        t.frame = kSlotFree;
-        t.link = TerrainRef{TerrainRef::kNone};
-        t.blink = 0xFF;
-    }
-    TerrainSlot& t = s.slots.terrain[5];
-    t.x = t.y = -1;
-    t.frame = kSlotFree;
-    t.link = TerrainRef{TerrainRef::kNone};
 }
 
 }  // namespace pre2

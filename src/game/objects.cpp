@@ -444,8 +444,8 @@ void update_objects(Sim& g) {
     GameState& s = g.st;
     if (s.live.boss.boss_state != assets::kBossInactive) update_boss_fight(g);
     // The tree fight runs once the player has entered its arena (the cave trigger clears every
-    // level flag but the close vertical follow) until the tree is beaten (phase 3).
-    if (s.game.current_level == kLevelTower && s.live.header.level_flags.descent_over() && s.level5.tree_phase != 3)
+    // level flag but the close vertical follow) until the tree is beaten.
+    if (s.game.current_level == kLevelTower && s.live.header.level_flags.descent_over() && !s.level5.tree_defeated())
         update_level5_sequence(g);
     if (s.game.current_level == kLevelMinotaur) run_level9_script(g);
 

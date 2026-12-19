@@ -45,7 +45,7 @@ void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture,
 // ResetLevelState: game-state.md 2 in order: reset_life_block, restore_level_block,
 // SubAnimKey 0, PrevCameraCol 0x55AA (present state), PopupRingHead = dust slot 0, reset_render_slots,
 // SetLevelPalette (present set_level_palette), FlakeTable (512 NextWindRandom draws),
-// reset_flies, the rising blocks back in place, free_chain_dots, free_l5_projectiles,
+// reset_flies, the rising blocks back in place, free_chain_dots, free_tree_leaves,
 // the hearts full (Energy = PlayerHealth::kFullHearts), Level9ScriptPtr = kLevel9NotStarted, the
 // wind script at its start (life.wind). ShakeRows is reset with the per-life block (game-state.md 4.2).
 void reset_level_state(Sim& g);
@@ -130,12 +130,11 @@ CaveTriggerHit try_cave_trigger_begin(Sim& g);
 
 // Body after ClearStaggeredBlocks, up to the RevealLevelColumns call: the right scroll limit
 // lifted during the pan, the player to the destination cell, the camera pan rows then columns
-// (present scroll_view_*), ScrollFollowGate = record gate, LandingBlockTimer 0, the level-5 tree
-// reset (LevelFlags &= 1, Level5* values, the low byte of Level5Phase = 0,
-// level5_fill_terrain_slots), then one frame: RedrawOverlayTiles, CopyRingWindowToPage,
-// UpdateTerrainEntities, BuildEffectDrawList, UpdateObjects, DrawSpriteObjects; then
-// try_cave_trigger_finish_tail: DrawForegroundOverSprites, UpdateFireflies, UpdateWindAndFlakes
-// (split at the sprite pass, the nested-frame point).
+// (present scroll_view_*), ScrollFollowGate = record gate, LandingBlockTimer 0, on level 5 the
+// descent's end (LevelFlags &= 1) and start_tree_fight (boss.hpp), then one frame:
+// RedrawOverlayTiles, CopyRingWindowToPage, UpdateTerrainEntities, BuildEffectDrawList,
+// UpdateObjects, DrawSpriteObjects; then try_cave_trigger_finish_tail: DrawForegroundOverSprites,
+// UpdateFireflies, UpdateWindAndFlakes (split at the sprite pass, the nested-frame point).
 void try_cave_trigger_finish(Sim& g, u8 index);
 void try_cave_trigger_finish_tail(Sim& g);
 
