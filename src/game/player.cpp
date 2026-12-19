@@ -86,17 +86,17 @@ void update_player_after_pause(Sim& g) {
     const InputState& in = s.input;
 
     pl.player.horizontal_input_held = in.held_byte(in.input_left || in.input_right);
-    pl.player.vertical_input_held = in.held_byte(in.input_up || in.input_down);
+    pl.trace_only.vertical_input_held = in.held_byte(in.input_up || in.input_down);   // observed by the trace
 
     // Right alone turns right, left alone turns left; both or neither keep the facing.
     if (in.input_right) {
         if (!in.input_left && p.facing != 1) {
             p.facing = 1;
-            pl.player.state_frame_counter = 0;
+            pl.trace_only.state_frame_counter = 0;
         }
     } else if (in.input_left && p.facing != -1) {
         p.facing = -1;
-        pl.player.state_frame_counter = 0;
+        pl.trace_only.state_frame_counter = 0;
     }
 
     // The state from the input combination (player.md 2); none during an attack's recovery, the
@@ -110,10 +110,10 @@ void update_player_after_pause(Sim& g) {
     if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;   // the first half of the hurt blink
 
     if (p.current_anim_id != state) {
-        pl.player.state_frame_counter = 0;
+        pl.trace_only.state_frame_counter = 0;
         p.sub_anim_key = kNoIdleVariation;
     }
-    pl.player.state_frame_counter = sat_inc16(pl.player.state_frame_counter);
+    pl.trace_only.state_frame_counter = sat_inc16(pl.trace_only.state_frame_counter);
 
     if (!pl.player.has_glider) {
         dispatch_player_state(g, tables::kStateHandlers[index_of(state)], state, state);
@@ -145,7 +145,7 @@ void update_player_after_pause(Sim& g) {
     pl.player.charge_level = sat_dec8(pl.player.charge_level);
     pl.player.attack_recovery_timer = sat_dec8(pl.player.attack_recovery_timer);
     pl.shake.magnitude = sat_dec8(pl.shake.magnitude);
-    pl.player.unused_countdown = sat_dec8(pl.player.unused_countdown);
+    pl.trace_only.unused_countdown = sat_dec8(pl.trace_only.unused_countdown);   // observed by the trace
     pl.outcome.respawn.tick();
     pl.player.landing_block_timer = sat_dec8(pl.player.landing_block_timer);
     pl.bonus.flash_timer = sat_dec8(pl.bonus.flash_timer);

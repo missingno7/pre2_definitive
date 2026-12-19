@@ -69,7 +69,7 @@ void reset_level_state(Sim& g) {
     free_chain_dots(s);
     free_tree_leaves(s);
     s.per_life.health.hearts = PlayerHealth::kFullHearts;   // the block's clear zeroed both counts
-    s.level9.level9_script_ptr = kLevel9NotStarted;
+    s.level9.level9_script = kLevel9NotStarted;
     s.life.wind = WindLife{tables::kLevelWindScript[s.game.current_level], 0};
 }
 

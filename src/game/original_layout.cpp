@@ -40,7 +40,7 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index) {
     constexpr unsigned kPointerBytes = 2, kTerminatorBytes = 2;
     const unsigned hot_bytes = 2 * static_cast<unsigned>(tables::kFrameMetrics.size());
     if (bytes_before <= kPointerBytes) {
-        const u16 pointer = static_cast<u16>(kVScrollStepTableOffset + g.st.session.vscroll_dirty_step_ptr.index);
+        const u16 pointer = static_cast<u16>(kVScrollStepTableOffset + g.st.session.vscroll_step_table.index);
         return bytes_before == 2 ? lo8(pointer) : hi8(pointer);
     }
     if (bytes_before <= kPointerBytes + kTerminatorBytes) return 0;
@@ -144,7 +144,7 @@ u8 frame_height_as_read(const Sim& g, u16 frame) {
 // word) and the one after it 2. Read by the attack tail for the hammer.
 u8 player_anim_cursor_low_byte(const Sim& g) {
     constexpr u16 kScriptsAddress = 0x7B9F;
-    const tables::PlayerAnimRef cursor = g.st.slots.player.anim_ptr;
+    const tables::PlayerAnimRef cursor = g.st.slots.player.anim_cursor;
     if (cursor == tables::kNoPlayerAnim) return 0x00;
     if (cursor == kPlayerAnimPastNullRecord) return 0x02;
     return lo8(static_cast<u16>(kScriptsAddress + 2 * cursor.index));

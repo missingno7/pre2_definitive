@@ -262,7 +262,7 @@ Conventions:
 | MotionShift | 4F24 | F | `s.slots.player.motion_shift` | `u8` |  |
 | PlayerFacing | 4F25 | F | `s.slots.player.facing` | `i16` | +1 right, -1 left; 0 before the first choice of a life |
 | CurrentAnimId | 4F27 | F | `s.slots.player.current_anim_id` | `AnimKey` | a state, an animation id or a speed (AnimKey::speed) |
-| PlayerAnimPtr | 4F28 | F | `s.slots.player.anim_ptr` | `PlayerAnimRef` | see Pointer-valued fields |
+| PlayerAnimPtr | 4F28 | F | `s.slots.player.anim_cursor` | `PlayerAnimRef` | see Pointer-valued fields |
 | PlayerVelY | 4F2A | F | `s.slots.player.vel_y` | `i16` |  |
 | PlayerVelYHigh | 4F2B | F | high byte of `s.slots.player.vel_y` | `u8` |  |
 | SubAnimKey | 4F2C | F | `s.slots.player.sub_anim_key` | `PlayerAnim` |  |
@@ -326,7 +326,7 @@ Conventions:
 | PopupRingHead | 6BBE | F | `s.life.dust_head` | `u8` | dust slot index 0..4; see Pointer-valued fields |
 | WanderStepX | 6BC0 | T | not state |  | scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6) |
 | WanderStepY | 6BC1 | T | not state |  | as WanderStepX |
-| AnimRemapPtr | 6BC2 | S (never reset) | `s.session.anim_remap_ptr` | `AnimPhaseRef` | see Pointer-valued fields |
+| AnimRemapPtr | 6BC2 | S (never reset) | `s.session.tile_anim_phase` | `AnimPhaseRef` | see Pointer-valued fields |
 | FineScroll | 6BC4 | F | `s.per_life.follow.fine_scroll` | `u8` | per-life block |
 | PlayerAltModeFlag | 6BC5 | F | `s.per_life.player.has_glider` | `bool` | per-life block; the game writes 0 and 1 only |
 | MomentumCounter | 6BC6 | F | `s.per_life.player.glider_lift` | `u8` | per-life block |
@@ -346,7 +346,7 @@ Conventions:
 | SpritePassCounter | 6BD5 | F | `s.per_life.clock.sprite_pass_counter` | `u16` | per-life block; byte reads = low byte |
 | ScrollFollowGate | 6BD9 | F | `s.per_life.follow.scroll_follow_gate` | `u8` | per-life block |
 | HorizontalInputHeld | 6BDB | F | `s.per_life.player.horizontal_input_held` | `u8` | per-life block; InputState::held_byte (FFh or 01h) |
-| VerticalInputHeld | 6BDC | F | `s.per_life.player.vertical_input_held` | `u8` | per-life block |
+| VerticalInputHeld | 6BDC | F | `s.per_life.trace_only.vertical_input_held` | `u8` | per-life block |
 | JumpCooldown | 6BE0 | F | `s.per_life.player.jump_cooldown` | `u8` | per-life block |
 | LandingBlockTimer | 6BE1 | F | `s.per_life.player.landing_block_timer` | `u8` | per-life block |
 | EnemyTransformTimer | 6BE2 | F | `s.per_life.world.enemy_transform_timer` | `u16` | per-life block; byte reads = low byte |
@@ -354,9 +354,9 @@ Conventions:
 | EndSignal | 6BE5 | F | `s.per_life.outcome.game_end` | `GameEnd` | per-life block |
 | LevelEndMode | 6BE6 | F | `s.per_life.outcome.level_end` | `LevelEnd` | per-life block |
 | FrameKeptPace | 6BE7 | F | `s.per_life.clock.frame_kept_pace` | `u8` | per-life block |
-| UnusedCountdown | 6BE8 | F | `s.per_life.player.unused_countdown` | `u8` | per-life block; written, never read |
+| UnusedCountdown | 6BE8 | F | `s.per_life.trace_only.unused_countdown` | `u8` | per-life block; written, never read |
 | ShakeMagnitude | 6BEA | F | `s.per_life.shake.magnitude` | `u8` | per-life block |
-| StateFrameCounter | 6BEB | F | `s.per_life.player.state_frame_counter` | `u16` | per-life block |
+| StateFrameCounter | 6BEB | F | `s.per_life.trace_only.state_frame_counter` | `u16` | per-life block |
 | HScrollDir | 6BED | F | `s.per_life.follow.h_scroll_dir` | `FollowDir` | per-life block |
 | VScrollActive | 6BEE | F | `s.per_life.follow.v_scroll_active` | `u8` | per-life block |
 | VScrollTargetRow | 6BF1 | F | `s.per_life.follow.v_scroll_target_row` | `i16` | per-life block |
@@ -366,7 +366,7 @@ Conventions:
 | PlatformDeltaX | 6BFA | F | `s.per_life.player.platform_delta_x` | `i16` | per-life block |
 | PlatformDeltaY | 6BFC | F | `s.per_life.player.platform_delta_y` | `i16` | per-life block |
 | PlayerOnPlatform | 6BFE | F | `s.per_life.player.on_platform` | `bool` | per-life block; the game writes 0 and 1 only |
-| BonusCompleteFlag | 6BFF | F | `s.per_life.bonus.complete` | `bool` | per-life block; the game writes 0 and 1 only |
+| BonusCompleteFlag | 6BFF | F | `s.per_life.trace_only.bonus_complete` | `bool` | per-life block; the game writes 0 and 1 only |
 | BonusFlashTimer | 6C00 | F | `s.per_life.bonus.flash_timer` | `u8` | per-life block |
 | FadeOutActive | 6C01 | F | `s.per_life.lights.fading_out` | `bool` | per-life block; the game writes 0 and 1 only |
 | FadeInActive | 6C02 | F | `s.per_life.lights.fading_in` | `bool` | per-life block; the game writes 0 and 1 only |
@@ -399,7 +399,7 @@ Conventions:
 | MapMarkerFrameSize | 7522 | C | table -> see TABLE_MAP |  | emitted: kFrameMetrics |
 | FrameHotX | 752A | C | table -> see TABLE_MAP |  | emitted: kFrameMetrics |
 | FrameHotY | 752B | C | table -> see TABLE_MAP |  | emitted: kFrameMetrics |
-| VScrollDirtyStepPtr | 78C4 | S (front end) | `s.session.vscroll_dirty_step_ptr` | `VScrollStepRef` | see Pointer-valued fields |
+| VScrollDirtyStepPtr | 78C4 | S (front end) | `s.session.vscroll_step_table` | `VScrollStepRef` | see Pointer-valued fields |
 | VScrollStepTable | 78C6 | C | table -> see TABLE_MAP |  | emitted: kVScrollStepTable |
 | VScrollCoarseStepTable | 794A | - | table -> see TABLE_MAP |  | emitted: kVScrollCoarseStepTable |
 | JumpArcVelTable | 79CE | C | table -> see TABLE_MAP |  | emitted: kJumpArcVelTable |
@@ -477,7 +477,7 @@ Conventions:
 | BossDistX | A3FB | L* | `s.boss.boss_dist_x` | `u16` | L* |
 | BossHitTick | A3FD | L* | `s.boss.boss_hit_tick` | `u16` | L* |
 | BossAnimCursor | A3FF | L* | `s.boss.boss_anim_cursor` | `BossAnimRef` | image A427h = kBossAnimDormant |
-| BossAnimPtr | A401 | L* | `s.boss.boss_anim_ptr` | `BossAnimRef` | image 0000h = kNoBossAnim |
+| BossAnimPtr | A401 | L* | `s.boss.boss_anim_request` | `BossAnimRef` | image 0000h = kNoBossAnim |
 | BossPart0X | A403 | L* | `s.boss.boss_pose[0].x` | `i16` | L* |
 | BossPart0Y | A405 | L* | `s.boss.boss_pose[0].y` | `i16` |  |
 | BossPart0Frame | A407 | L* | `s.boss.boss_pose[0].frame` | `u16` |  |
@@ -509,7 +509,7 @@ Conventions:
 | Level9Schedule | A4F9 | - | table -> see TABLE_MAP |  | emitted: kLevel9Schedule |
 | Level9RepeatsLeft | A515 | F* | `s.level9.level9_repeats_left` | `u8` | F* |
 | Level9HitCycle | A516 | F* | `s.level9.level9_hit_cycle` | `u8` | F* |
-| Level9ScriptPtr | A517 | F* | `s.level9.level9_script_ptr` | `Level9ScriptRef` | F* |
+| Level9ScriptPtr | A517 | F* | `s.level9.level9_script` | `Level9ScriptRef` | F* |
 | Level9BossEnergy | A519 | F* | `s.level9.level9_boss_energy` | `u16` | byte decrement of the low byte |
 | Level9Scripts | A51B | - | table -> see TABLE_MAP |  | emitted: kLevel9Scripts |
 | BossOpTable | A571 | - | table -> see TABLE_MAP |  | emitted: kBossOpTable |
@@ -594,7 +594,7 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 | Offset | Group (slots) | Field |
 |---|---|---|
 | +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame` (its high byte: `drawn()`, `flashing()`, `mirrored()`), `blink` |
-| +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
+| +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_cursor` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
 | +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | creatures (11..22) | `CreatureSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
 | +6 RS_PVELX, +9 RS_PLINK, +0Ch RS_LIFE, +0Eh RS_PVELY | particles (23..54), draw list (55..74) | `PoolSlot::vel_x`, `link`, `life`, `vel_y` |
@@ -639,16 +639,16 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 
 | Field | Type | Original pointer p | Index | Sentinel / notes |
 |---|---|---|---|---|
-| `slots.player.anim_ptr` (PlayerAnimPtr) | `tables::PlayerAnimRef` | into ds:7B9F..7CDE | (p - 7B9Fh) / 2 | 0000h -> `tables::kNoPlayerAnim` (FFFFh), left by ResetRenderSlots; see open question 1 |
+| `slots.player.anim_cursor` (PlayerAnimPtr) | `tables::PlayerAnimRef` | into ds:7B9F..7CDE | (p - 7B9Fh) / 2 | 0000h -> `tables::kNoPlayerAnim` (FFFFh), left by ResetRenderSlots; see open question 1 |
 | `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | `kNoProjectileScript` = 0000h (ResetRenderSlots; the tally and game-over screen reuse slots 2..5 without writing it) |
 | `CreatureSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.wind.entry` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
-| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
-| `level9.level9_script_ptr` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
+| `boss.boss_anim_cursor`, `boss.boss_anim_request`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
+| `level9.level9_script` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |
-| `session.vscroll_dirty_step_ptr` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
-| `session.anim_remap_ptr` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
+| `session.vscroll_step_table` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
+| `session.tile_anim_phase` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
 | `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.spawners.records`) | no sentinel; valid while the child is live |
 | `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
@@ -730,7 +730,7 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
    first-frame paths load a real script (IdleAnimFromDispatch, SetPlayerAnimLocked with a new
    key, SetPlayerAnim with AL != 0). AdvancePlayerAnim then reads the word at ds:0000 =
    **5651h** (the image bytes 51 56; non-negative, no jump): FrameFlagsRaw = 56h, PlayerFrameWord
-   = 1651h | (PlayerFacing & 80h) << 8, anim_ptr = ds:0002. Frame 1651h is outside the sprite
+   = 1651h | (PlayerFacing & 80h) << 8, anim_cursor = ds:0002. Frame 1651h is outside the sprite
    tables: its width, height, HotX and HotY come from the level template (DATA 9203h + 0C2Fh,
    + 0C30h, + 0FC9h, + 0FCAh, per level). The tables spec carries the word and the per-level
    metrics (`kNoPlayerAnim` step: one constant script word 5651h). A second step from ds:0002
@@ -751,7 +751,7 @@ Resolved from the ASM / recon C (questions 1, 2, 3, 5, 7):
      weapons (0, 1) reach it with si = 4F1Ch (the player slot); throwing weapons (2, 3) only
      after a failed FindFreeProjectileSlot, with si = 4F76h (slot 6):
      w 0: `slots.player.vel_x`;
-     w 1: `slots.player.current_anim_id | lo8(7B9Fh + 2 x anim_ptr.index) << 8` (low byte of the
+     w 1: `slots.player.current_anim_id | lo8(7B9Fh + 2 x anim_cursor.index) << 8` (low byte of the
      original pointer; `kNoPlayerAnim`: 00h);
      w 2: slot 6 +10h: `0 | slots.header(6).blink << 8` (+10h of a trail slot is never written
      after the zero fill);

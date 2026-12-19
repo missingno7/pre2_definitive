@@ -53,13 +53,13 @@ struct SessionState {                 // S, never reset (game-state.md 4.3)
     // the tile id below the new map's tile there carries the dip flag, the cell is rewritten
     // (update_bridge_dip, player_collision.cpp).
     u16 bridge_dip_cell = kNoBridgeDip;
-    AnimPhaseRef anim_remap_ptr{};    // AnimRemapPtr (image: phase table 0)
+    AnimPhaseRef tile_anim_phase{};   // AnimRemapPtr: the animated tiles' phase table 0..2 (image: 0)
     // AltMomentumStep: the hang glider's tilt 0..6, 3 = level. quirk: never reset (game-state.md
     // 4.3): the next glider, in this life, the next or the next level, starts at the tilt the last
     // flight left (player.cpp control_glider_flight, update_glider_pose).
     u8 glider_pitch = 0x03;
     u16 last_effect_tick = 0;         // LastEffectTick: SpritePassCounter of the last cell-change effect
-    VScrollStepRef vscroll_dirty_step_ptr{};  // VScrollDirtyStepPtr: image coarse; kFine when CpuClass >= 3
+    VScrollStepRef vscroll_step_table{};  // VScrollDirtyStepPtr: the step table with overlay tiles in view (image coarse; kFine when CpuClass >= 3)
     // The word a null record pointer addresses (original_layout.hpp): the unset animation
     // cursor's frame word and the ceiling-push record's X, which CeilingTileHeadBump can move.
     u16 null_record_x = kNullRecordImageX;
@@ -86,7 +86,7 @@ struct InputState {
 
     // A held input as the original stores it: the source's byte. Every game rule reads only
     // whether an input is held; the byte shows only in the trace and in the per-life copies of
-    // the last poll (PlayerLife::horizontal_input_held, vertical_input_held).
+    // the last poll (PlayerLife::horizontal_input_held, TraceOnlyLife::vertical_input_held).
     constexpr u8 held_byte(bool held) const {
         if (!held) return 0x00;
         return source == InputSource::Keyboard ? u8{0xFF} : u8{0x01};
@@ -233,7 +233,7 @@ struct PlayerHealth {
 
 // The hero's movement, actions and glider.
 struct PlayerLife {
-    u8 flight = 0;                   // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
+    u8 flight = 0;                    // PlayerAirFlags: kFlying, kFlightDive (player_internal.hpp)
     bool has_glider = false;          // PlayerAltModeFlag: the hero carries the hang glider
     u8 glider_lift = 0;               // MomentumCounter: the glider's frames of climb left after take-off
     u8 glider_run_up = 0;             // StrokeCounter: the glider's take-off run, frames at speed
@@ -251,13 +251,10 @@ struct PlayerLife {
     u8 frame_flags_raw = 0;           // FrameFlagsRaw: the flags of the last animation step
     u8 attack_anim_lock = 0;          // AttackAnimLock: an attack's script runs on (its release flag)
     u8 action_ticks = 0;              // PlayerActionTicks: run and attack frames (out of breath)
-    u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current state (only the trace reads it)
-    u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set (only the trace reads it)
-    // HorizontalInputHeld / VerticalInputHeld: left or right, up or down, held at the last update,
-    // as InputState::held_byte (the byte, not a bool: the source can change before the trace
-    // prints them, a demo's last poll and the front end's next one, with no reset in between).
-    u8 horizontal_input_held = 0;     // the game reads only whether it is 0
-    u8 vertical_input_held = 0;       // only the trace reads it
+    // HorizontalInputHeld: left or right held at the last update, as InputState::held_byte (the
+    // byte, not a bool: the source can change before the trace prints it, a demo's last poll and
+    // the front end's next one, with no reset in between). The game reads only whether it is 0.
+    u8 horizontal_input_held = 0;
 };
 
 // HScrollDir: the side the original camera's horizontal follow scrolls toward.
@@ -292,7 +289,6 @@ struct Lights {
 
 // The BONUS letters' reward (level_rewards.cpp).
 struct BonusReward {
-    bool complete = false;            // BonusCompleteFlag: all five letters taken (only the trace reads it)
     u8 flash_timer = 0;               // BonusFlashTimer: the BONUS letters flash while set
 };
 
@@ -348,6 +344,16 @@ struct WorldLife {
     u16 snow_wind = 0;                // SnowWind: the wind's strength
 };
 
+// Kept for the trace: per-life values the original writes and nothing in the game reads. They
+// are written where the original writes them only because the trace prints them; they go when
+// it stops printing them.
+struct TraceOnlyLife {
+    u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current player state
+    u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set
+    u8 vertical_input_held = 0;       // VerticalInputHeld: up or down held at the last update (as horizontal_input_held)
+    bool bonus_complete = false;      // BonusCompleteFlag: all five BONUS letters taken
+};
+
 struct PerLifeBlock {
     PlayerHealth health{};
     PlayerLife player{};
@@ -358,6 +364,7 @@ struct PerLifeBlock {
     LifeOutcome outcome{};
     FrameClock clock{};
     WorldLife world{};
+    TraceOnlyLife trace_only{};
 };
 
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
@@ -410,13 +417,13 @@ struct GorillaFight {
 
 struct BossWorkspace {
     GorillaFight fight{};
-    u16 boss_state_timer = 0;
+    u16 boss_state_timer = 0;         // BossStateTimer: frames in the gorilla's current state
     u8 boss_op_byte = 0;              // BossOpByte: the animation op last run (its pose | kLoweredPose)
     bool boss_mirrored = false;       // BossMirrored: the player is to the right (the parts mirror)
-    u16 boss_dist_x = 0;
-    u16 boss_hit_tick = 0;
-    BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image: kBossAnimDormant
-    BossAnimRef boss_anim_ptr = kNoBossAnim;                  // image 0x0000
+    u16 boss_dist_x = 0;              // BossDistX: |player X - gorilla X| this frame (16-bit), read by its states
+    u16 boss_hit_tick = 0;            // BossHitTick: SpritePassCounter at the last hit on the head (the hit cooldown)
+    BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // the animation script's next op (image: kBossAnimDormant)
+    BossAnimRef boss_anim_request = kNoBossAnim;              // BossAnimPtr: the script the state asks for this frame (image 0x0000)
     std::array<BossPose, kBossPoseCount> boss_pose{};         // BossPart0..4 X/Y/Frame
     u8 boss_strike_arm_slot = kBossPartUnset;   // render slot number 103..107 (image 0x0000)
     u8 boss_guard_arm_slot = kBossPartUnset;
@@ -458,7 +465,7 @@ struct Level9State {
     Level9ScheduleRef level9_schedule_cursor{};   // the schedule entry next run (image: entry 0)
     u8 level9_repeats_left = 0;                   // runs of the current script still to go
     u8 level9_hit_cycle = 0;                      // hits mod 4: every fourth runs its own script
-    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // the script running (image: kLevel9ScriptIdle; 0xFFFF after the reset)
+    Level9ScriptRef level9_script = tables::kLevel9ScriptIdle;  // the script running (image: kLevel9ScriptIdle; 0xFFFF after the reset)
     u16 level9_boss_energy = 0;                   // the hits decrement the low byte only
 };
 
@@ -585,7 +592,7 @@ inline void reset_render_slots(GameState& s) {
         h.frame = kSlotFree;
         h.blink = 0;
     }
-    s.slots.player.anim_ptr = tables::kNoPlayerAnim;   // PlayerAnimPtr 0x0000
+    s.slots.player.anim_cursor = tables::kNoPlayerAnim;   // PlayerAnimPtr 0x0000
     s.slots.player.x = s.live.header.level_start_x;
     s.slots.player.y = s.live.header.level_start_y;
 }

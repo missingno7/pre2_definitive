@@ -366,9 +366,9 @@ void animate_tiles(Sim& g) {
     const unsigned frame_mask = s.per_life.world.snow_wind >= kStrongWind ? 1u : 3u;
     s.per_life.clock.anim_tick_counter = static_cast<u8>(s.per_life.clock.anim_tick_counter + 1);
     if (s.per_life.clock.anim_tick_counter & frame_mask) return;
-    u8 phase = static_cast<u8>(s.session.anim_remap_ptr.index + 1);
+    u8 phase = static_cast<u8>(s.session.tile_anim_phase.index + 1);
     if (phase == AnimPhaseRef::kPhaseCount) phase = 0;
-    s.session.anim_remap_ptr.index = phase;
+    s.session.tile_anim_phase.index = phase;
     ps.visible_tile_flags = 0;
     s.present.animated_tiles_in_view = 0;
     const bool wide = s.view.summaries_from_map();
@@ -430,7 +430,7 @@ void copy_ring_window_to_page(Sim& g) {
     gs.modern = s.view.modern_camera() ? s.view.modern.view : ModernCameraView{};
     gs.foreground_enabled = g.cfg.foreground_tiles;
     gs.map = refresh_map_snapshot(g);
-    gs.anim_phase = s.session.anim_remap_ptr.index;
+    gs.anim_phase = s.session.tile_anim_phase.index;
     // A view wider than the ring is drawn from the map and the animation phase: the ring's
     // paints (edge loads not yet animated, restored backdrop origins) cover only its left 20
     // columns.

@@ -192,7 +192,7 @@ struct PlayerSlot : SlotHeader {
     u8 motion_shift = 0;        // MotionShift
     i16 facing = 0;             // PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
     AnimKey current_anim_id = PlayerAnim::Idle;      // CurrentAnimId: the key the script runs under
-    PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
+    PlayerAnimRef anim_cursor = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
     i16 vel_y = 0;              // PlayerVelY: 1/16 px per frame, + = down
     PlayerAnim sub_anim_key = kNoIdleVariation;      // SubAnimKey: the idle variation's key (10h..13h)
 };

@@ -38,7 +38,7 @@ u16 band_floor_y(u16 band_top_row) { return static_cast<u16>((band_top_row + kVi
 // (vertical_scroll_step_as_read, original_layout.hpp).
 u8 vertical_scroll_step(const Sim& g, u16 distance) {
     const u16 table_start =
-        g.st.present.overlay_tiles_in_view == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_dirty_step_ptr.index;
+        g.st.present.overlay_tiles_in_view == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_step_table.index;
     return vertical_scroll_step_as_read(g, static_cast<u16>(table_start + distance));
 }
 

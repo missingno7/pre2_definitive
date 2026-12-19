@@ -292,7 +292,7 @@ void dormant(const GorillaFrame& f) {
         f.enter(kWatching);
     } else {
         f.fight.aggression = 0;
-        f.w.boss_anim_ptr = tables::kBossAnimDormant;
+        f.w.boss_anim_request = tables::kBossAnimDormant;
     }
 }
 
@@ -307,7 +307,7 @@ void watching(const GorillaFrame& f) {
         f.boss.boss_state = kLeaping;   // quirk: the timer is kept (bosses.md 2.4)
         return;
     }
-    f.w.boss_anim_ptr = tables::kBossAnimWatch;
+    f.w.boss_anim_request = tables::kBossAnimWatch;
     if (f.w.boss_state_timer >= kWatchFrames) {
         f.enter(kLeaping);
         increment_aggression(f.g);
@@ -328,7 +328,7 @@ void leaping(const GorillaFrame& f) {
         // The approach: close enough, it attacks instead.
         check_player_contact(f.g);
         if (f.distance >= 75) {
-            w.boss_anim_ptr = tables::kBossAnimApproach;
+            w.boss_anim_request = tables::kBossAnimApproach;
         } else {
             f.enter(kAttacking);
         }
@@ -339,12 +339,12 @@ void leaping(const GorillaFrame& f) {
         check_player_contact(f.g);
         f.fight.vel_y = kLeapVelY;
         if (f.energy_unsigned < 40 && f.distance < 80) f.enter(kPounding);
-        w.boss_anim_ptr = tables::kBossAnimLeap;
+        w.boss_anim_request = tables::kBossAnimLeap;
         return;
     }
     // In the air after the leap.
     if (f.falling) {
-        w.boss_anim_ptr = f.boss.boss_energy >= 100 ? tables::kBossAnimFallStrong : tables::kBossAnimFallWeak;
+        w.boss_anim_request = f.boss.boss_energy >= 100 ? tables::kBossAnimFallStrong : tables::kBossAnimFallWeak;
     }
     if (f.distance <= 80) {
         f.enter(kAttacking);
@@ -353,7 +353,7 @@ void leaping(const GorillaFrame& f) {
     }
     if (w.boss_state_timer < kAimedJumpFrame) return;
     if (w.boss_state_timer == kAimedJumpFrame) {
-        w.boss_anim_ptr = tables::kBossAnimLeap;
+        w.boss_anim_request = tables::kBossAnimLeap;
         aimed_jump(f.g, f.player_x);
         return;
     }
@@ -375,7 +375,7 @@ void attacking(const GorillaFrame& f) {
         return;
     }
     if (!f.grounded) {
-        w.boss_anim_ptr = f.falling ? tables::kBossAnimAttackFall : tables::kBossAnimLeap;
+        w.boss_anim_request = f.falling ? tables::kBossAnimAttackFall : tables::kBossAnimLeap;
         return;
     }
     if (f.distance >= 100) {
@@ -385,7 +385,7 @@ void attacking(const GorillaFrame& f) {
         return;
     }
     if (f.distance <= 25) {
-        w.boss_anim_ptr = tables::kBossAnimAttackClose;
+        w.boss_anim_request = tables::kBossAnimAttackClose;
         return;
     }
     if (f.distance <= 35) {
@@ -393,7 +393,7 @@ void attacking(const GorillaFrame& f) {
         return;
     }
     if (f.fight.aggression == 0) f.enter(kRetreating);   // calmed down: it backs off
-    w.boss_anim_ptr = tables::kBossAnimAttackMid;
+    w.boss_anim_request = tables::kBossAnimAttackMid;
 }
 
 void pounding(const GorillaFrame& f) {
@@ -403,7 +403,7 @@ void pounding(const GorillaFrame& f) {
         f.enter(kAttacking);
         return;
     }
-    f.w.boss_anim_ptr = tables::kBossAnimPound;
+    f.w.boss_anim_request = tables::kBossAnimPound;
     if (f.grounded) f.g.st.per_life.shake.magnitude = boss_detail::kStompShake;
 }
 
@@ -413,13 +413,13 @@ void staggered(const GorillaFrame& f) {
         f.enter(kWatching);
         return;
     }
-    f.w.boss_anim_ptr = tables::kBossAnimStagger;
+    f.w.boss_anim_request = tables::kBossAnimStagger;
 }
 
 // Returns false at the top of the rise, the frame of the defeat.
 bool defeated(const GorillaFrame& f) {
     Sim& g = f.g;
-    f.w.boss_anim_ptr = tables::kBossAnimDefeatRise;
+    f.w.boss_anim_request = tables::kBossAnimDefeatRise;
     if (f.vel_y < 0) return true;
     // At the top of the rise: the gorilla bursts into pickups and leaves the lighter. Slot 103
     // always holds the strike arm.
@@ -436,13 +436,13 @@ void retreating(const GorillaFrame& f) {
         f.boss.boss_state = kWatching;   // the timer is not reset
         return;
     }
-    w.boss_anim_ptr = tables::kBossAnimLeap;
+    w.boss_anim_request = tables::kBossAnimLeap;
     if (f.grounded) {
         f.fight.vel_y = -97;
         f.fight.vel_x = f.player_x > f.boss_x ? -48 : 48;
         return;
     }
-    if (f.falling) w.boss_anim_ptr = tables::kBossAnimFallStrong;
+    if (f.falling) w.boss_anim_request = tables::kBossAnimFallStrong;
 }
 
 // One frame of the state machine (UpdateBossFight's state dispatch). Returns false on the frame
@@ -501,7 +501,7 @@ void move_gorilla(Sim& g) {
 // machine restarts the cursor.
 u8 next_animation_op(Sim& g) {
     BossWorkspace& w = g.st.boss;
-    const BossAnimRef script = w.boss_anim_ptr;
+    const BossAnimRef script = w.boss_anim_request;
     if (g.st.boss.fight.anim_latch != script) {
         g.st.boss.fight.anim_latch = script;
         w.boss_anim_cursor = script;
