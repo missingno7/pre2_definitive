@@ -402,9 +402,11 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     // word in EffectFrame, observed by the trace.
     const u16 taken_frame = p.frame;
     g.st.scratch.effect_frame = taken_frame;
+    // The identity is settled once the handler has decided (scene.hpp (b)): the record is gone
+    // unless the handler put it back, and one put back keeps its identity. So the word is
+    // written here without set_slot_frame.
     p.frame = kSlotFree;
     const Pass r = PickupContact{g, p, slot, taken_frame}.act(frame_number);
-    // Identity (scene.hpp (b)): the record is gone unless the handler restored it.
     if (p.is_free()) bump_slot_generation(g, slot);
     return r;
 }

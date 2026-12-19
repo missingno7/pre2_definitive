@@ -68,8 +68,7 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
 
     PopupSlot& popup = popup_at(s, n);
     const SlotHeader& source = s.slots.header(source_slot);
-    popup.frame = frame;
-    bump_slot_generation(g, popup_slot_number(n));
+    hand_out_render_slot(g, popup_slot_number(n), frame);
     popup.x = source.x;
     popup.y = source.y;
     popup.life = kScorePopupLife;   // the blink is not reset: stale from the previous occupant
@@ -114,8 +113,7 @@ unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u1
         PoolSlot& p = particle_at(s, n);
         if (!p.is_free()) continue;
         pool_note_use(s, PoolKind::Particle, n);
-        p.frame = burst.frame;
-        bump_slot_generation(g, particle_slot_number(n));
+        hand_out_render_slot(g, particle_slot_number(n), burst.frame);
         p.blink = 0;
         p.life = kParticleLife;
         p.x = burst.x;
@@ -267,15 +265,13 @@ i16 step_sway(assets::Pickup& pickup) {
 
 // Copies `pickup` (number k) into draw-list record `record` (render slot `slot`) with its sway.
 void show_pickup(Sim& g, assets::Pickup& pickup, u16 k, PoolSlot& record, unsigned slot) {
-    // Identity (scene.hpp (a), (c)): a new record when the slot was empty or the pickup changed.
-    const bool new_record = record.is_free() || record.link.index != k;
+    const bool new_owner = record.link.index != k;
     record.x = pickup.x;
     const i16 sway = (g.st.per_life.clock.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
     pickup.y += sway;
     record.y = pickup.y;
-    record.frame = pickup.frame;
+    show_in_render_slot(g, slot, pickup.frame, new_owner);   // a shown pickup is never unused (FFFFh)
     record.link = PickupRef{k};
-    if (new_record) bump_slot_generation(g, slot);
 }
 
 }  // namespace

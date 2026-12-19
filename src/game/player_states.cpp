@@ -376,8 +376,7 @@ void emit_dust_at(Sim& g, i16 x, i16 y) {
     DustSlot& t = g.st.slots.dust[head];
     t.x = x;
     t.y = y;
-    t.frame = kDustFrame;
-    bump_slot_generation(g, kSlotDust0 + head);   // a ring record handed out (scene.hpp (a))
+    hand_out_render_slot(g, kSlotDust0 + head, kDustFrame);
     head = head == 0 ? kDustSlots - 1 : head - 1;
 }
 

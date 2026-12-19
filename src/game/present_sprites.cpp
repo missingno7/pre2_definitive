@@ -6,6 +6,9 @@
 // countdown and SpritePassCounter. The pixel work (clipping, mirrored or straight blits) is the
 // renderer's: a slot that passes the window tests is recorded as a SceneSprite.
 #include <bit>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
 #include "game/original_layout.hpp"
 #include "game/pools.hpp"
@@ -336,6 +339,7 @@ void draw_sprite_objects(Sim& g) {
     if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
     else img.game.sprites.clear();
     s.per_life.clock.sprite_pass_counter = static_cast<u16>(s.per_life.clock.sprite_pass_counter + 1);
+    check_slot_identities(s);
     // Identity of the player's overlay (scene.hpp rule (e)).
     const bool overlay = !s.slots.overlay.is_free();
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotOverlay];
@@ -365,6 +369,52 @@ void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
     const bool was_free = h.is_free();
     h.frame = frame;
     if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
+}
+
+void hand_out_render_slot(Sim& g, unsigned slot, u16 frame) {
+    g.st.slots.header(slot).frame = frame;
+    bump_slot_generation(g, slot);
+}
+
+void show_in_render_slot(Sim& g, unsigned slot, u16 frame, bool new_owner) {
+    SlotHeader& h = g.st.slots.header(slot);
+    const bool fills = h.is_free() && frame != kSlotFree;
+    h.frame = frame;
+    if (fills || new_owner) bump_slot_generation(g, slot);
+}
+
+#ifndef NDEBUG
+namespace {
+// What check_slot_identities saw at a game's previous sprite pass. Kept outside GameState so that
+// the state's layout does not depend on NDEBUG (a tool built with other flags shares it).
+struct SlotIdentitySnapshot {
+    u32 sim_step = 0;
+    std::array<bool, kWideSlotCount> live{};
+    std::array<u32, kWideSlotCount> generation{};
+};
+thread_local std::unordered_map<const GameState*, SlotIdentitySnapshot> t_slot_identities;
+}  // namespace
+#endif
+
+void check_slot_identities([[maybe_unused]] GameState& s) {
+#ifndef NDEBUG
+    SlotIdentitySnapshot& last = t_slot_identities[&s];
+    // Only consecutive passes of one game are compared (a new game at the same address starts over).
+    const bool compare = last.sim_step != 0 && last.sim_step + 1 == s.present.sim_step;
+    for (unsigned n = 0; n < render_count(s); ++n) {
+        const unsigned slot = render_slot(s, n);
+        if (slot == kSlotOverlay) continue;   // rule (e): the sprite pass itself decides
+        const bool live = !s.slots.header(slot).is_free();
+        const u32 generation = s.present.slot_generation[slot];
+        if (compare && last.live[slot] != live && last.generation[slot] == generation) {
+            std::fprintf(stderr, "render slot %u %s without a new generation\n", slot, live ? "filled" : "freed");
+            std::abort();
+        }
+        last.live[slot] = live;
+        last.generation[slot] = generation;
+    }
+    last.sim_step = s.present.sim_step;
+#endif
 }
 
 void bump_all_slot_generations(Sim& g) {

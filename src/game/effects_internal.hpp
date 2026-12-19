@@ -68,9 +68,6 @@ inline void retire_pickup(GameState& s, PickupRef link) {
     if (link.index != PickupRef::kNone) s.live.pickups[link.index].frame = assets::kPickupUnused;
 }
 
-// Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).
-inline void free_render_slot(Sim& g, unsigned slot) { set_slot_frame(g, slot, kSlotFree); }
-
 // ---- bursts (effects_pools.cpp) --------------------------------------------------------------
 
 // RandomDebrisFrame: a random pickup sprite for a burst (frames 80h..DEh, drawn bit set).

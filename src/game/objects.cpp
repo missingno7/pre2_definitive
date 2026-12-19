@@ -150,8 +150,13 @@ bool tick_spawner_period(assets::Spawner& spawner) {
 }
 
 void free_creature_slot(Sim& g, unsigned c) {
-    creature_slot(g, c).frame = kSlotFree;
-    bump_slot_generation(g, creature_slot_number(c));
+    const unsigned slot = creature_slot_number(c);
+    // A creature can be freed twice in one update (a dropper culled while it waits, then retired
+    // when its period of 0 has elapsed and the player is far above): the second free still counts
+    // a generation, as it always has. A free slot's generation is never published, and a live
+    // slot gets a new one either way, so the pictures and their interpolation do not depend on it.
+    if (creature_slot(g, c).is_free()) bump_slot_generation(g, slot);
+    free_render_slot(g, slot);
 }
 
 // The creature is gone for good: its spawner's timer restarts, and the spawner is retired for the
@@ -323,8 +328,7 @@ void spawn_drifting_rock(Sim& g) {
     const std::optional<unsigned> n = alloc_particle(g);
     if (!n) return;
     PoolSlot& p = particle_at(g.st, *n);
-    p.frame = 0x1CA;
-    bump_slot_generation(g, particle_slot_number(*n));
+    hand_out_render_slot(g, particle_slot_number(*n), 0x1CA);
     p.x = 200;
     p.y = 88;
     p.blink = 0;
@@ -341,8 +345,7 @@ void spawn_falling_chandelier(Sim& g) {
     const std::optional<unsigned> n = alloc_particle(g);
     if (!n) return;
     PoolSlot& p = particle_at(g.st, *n);
-    p.frame = 0x1CB;
-    bump_slot_generation(g, particle_slot_number(*n));
+    hand_out_render_slot(g, particle_slot_number(*n), 0x1CB);
     p.x = wrap16((next_wind_random(g) & 0x7F) - 16);
     p.y = 0;
     p.blink = 0;
