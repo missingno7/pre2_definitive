@@ -631,8 +631,11 @@ Verification. Gate after each commit (sample 20: 564 scenarios, 0 not equal, any
 and 1 known; ctest 57 of 57, 58 with the new test), and the two probes of batch 5 (simulation and
 modes) with the output of wide_sim (sim 480/640, pools, geometry, regions, progression 480/640),
 cave_edge, modern_camera and scene_coverage, equal to the baseline (9d7bc80) after every commit.
-At the end: FULLSWEEP; render_fades FADES; pictures PICS, frames FRAMES; MSVC 2022 (19.44) /W4
-/WX clean (every target but the SDL app).
+After the merge with batch 6a (9dcd747) the gate again (58 of 58, 34 of 34, 564 scenarios, 0
+not equal) and the probes equal to the baseline. At the end, on the merged result: every family
+in full, 11,279 scenarios, 0 not equal, 3 known (the null animation walk: anywhere 2, cave 1);
+render_fades passes; pictures 34 PASS, frames 34 PASS; MSVC 2022 (19.44) /W4 /WX clean (every
+target but the SDL app).
 
 ## Historical dependencies kept
 
