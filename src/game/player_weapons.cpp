@@ -144,7 +144,7 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
 // progress (continue_attack_anim). Each frame steps the attack script; the swing frames show the
 // club; the release frame sets the recovery, plays the sound, hops, and throws a projectile
 // when the weapon throws and a slot is free.
-void update_player_state_attack(Sim& g, PlayerAnim key, PlayerAnim script) {
+void update_player_state_attack(Sim& g, AnimKey key, PlayerAnim script) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     set_player_anim(g, key, script);

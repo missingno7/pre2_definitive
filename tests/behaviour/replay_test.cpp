@@ -100,7 +100,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     const PerLifeBlock& f = s.per_life;
     const GameProgress& g = s.game;
     const int px = sx(p.x), py = sx(p.y);
-    const u8 action = index_of(p.current_anim_id);
+    const u8 action = p.current_anim_id.value;
     ev["action"] = action < std::size(kActions) ? kActions[action] : "none";
     const GroundContact contact = f.player.ground_contact;
     ev["air"] = contact == GroundContact::None || contact == GroundContact::Landed ? "0" : contact == GroundContact::InAir ? "1" : "above";

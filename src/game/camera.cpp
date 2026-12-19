@@ -340,8 +340,8 @@ void update_camera_shake(Sim& g) {
         return;
     }
     // Crouching and walking crouched at full speed (that walk's animation key is its speed:
-    // speed_key) keep the player on the ground.
-    constexpr PlayerAnim kCrouchWalkFullSpeed = speed_key(static_cast<u8>(kCrouchWalkSpeed));
+    // AnimKey::speed) keep the player on the ground.
+    constexpr AnimKey kCrouchWalkFullSpeed = AnimKey::speed(static_cast<u8>(kCrouchWalkSpeed));
     i16 rows = 0;
     if ((pl.clock.sprite_pass_counter & 1) != 0) {
         PlayerSlot& player = s.slots.player;

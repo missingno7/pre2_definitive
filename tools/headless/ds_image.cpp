@@ -151,7 +151,7 @@ const Scalar kScalars[] = {
     // the per-life block 6BC4h..6C0Bh
     RW8("FineScroll", s.per_life.follow.fine_scroll),
     RW8("PlayerAltModeFlag", s.per_life.player.has_glider),
-    RW8("CurrentAnimId", s.slots.player.current_anim_id),
+    RW8("CurrentAnimId", s.slots.player.current_anim_id.value),
     RW8("MomentumCounter", s.per_life.player.glider_lift),
     RW8("PlayerAirFlags", s.per_life.player.flight),
     RW8("StrokeCounter", s.per_life.player.glider_run_up),
@@ -262,7 +262,7 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 6), p.vel_x);
         d.w8(static_cast<u16>(r + 8), p.motion_shift);
         d.w16(static_cast<u16>(r + 9), p.facing);
-        d.w8(static_cast<u16>(r + 0x0B), index_of(p.current_anim_id));
+        d.w8(static_cast<u16>(r + 0x0B), p.current_anim_id.value);
         d.w16(static_cast<u16>(r + 0x0C), player_anim_ptr(p.anim_ptr));
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
         d.w8(static_cast<u16>(r + 0x10), index_of(p.sub_anim_key));

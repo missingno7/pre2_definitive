@@ -63,7 +63,7 @@ void advance_player_anim(Sim& g) {
 
 // Original: SetPlayerAnim. Starts the script `script` when `key` differs from the current
 // animation key; the same key lets the running script continue.
-void set_player_anim(Sim& g, PlayerAnim key, PlayerAnim script) {
+void set_player_anim(Sim& g, AnimKey key, PlayerAnim script) {
     PlayerSlot& p = g.st.slots.player;
     if (p.current_anim_id == key) {
         // deviation (DEVIATIONS.md, "null animation walk"): with no script loaded since

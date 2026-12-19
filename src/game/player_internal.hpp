@@ -52,7 +52,7 @@ inline void set_player_overlay(Sim& g, u16 frame) { g.st.slots.overlay.frame = f
 // ---- animation (player_anim.cpp) --------------------------------------------------------------
 
 // `script` is the AnimSeqPtrTable index: the state, or glider_script(state) in glider mode.
-void set_player_anim(Sim& g, PlayerAnim key, PlayerAnim script);          // SetPlayerAnim (keyed by CurrentAnimId)
+void set_player_anim(Sim& g, AnimKey key, PlayerAnim script);             // SetPlayerAnim (keyed by CurrentAnimId)
 void set_player_anim_locked(Sim& g, PlayerAnim key, PlayerAnim script);   // SetPlayerAnimLocked (keyed by SubAnimKey)
 void show_first_frame_of_script(Sim& g, PlayerAnim script);               // IdleAnimFromDispatch
 // ---- physics and small helpers (player_states.cpp) -------------------------------------------
@@ -72,7 +72,7 @@ void emit_dust(Sim& g);
 // Runs the handler of the selected state. `key` is the animation key the handler passes on (the
 // state), `script` the animation script index (see set_player_anim).
 void dispatch_player_state(Sim& g, tables::PlayerStateHandler handler, PlayerAnim key, PlayerAnim script);
-void update_player_state_attack(Sim& g, PlayerAnim key, PlayerAnim script);
+void update_player_state_attack(Sim& g, AnimKey key, PlayerAnim script);
 
 // ---- collision (player_collision.cpp) --------------------------------------------------------
 

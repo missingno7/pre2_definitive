@@ -130,10 +130,9 @@ struct PlayerOverlaySlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY
 // The player's states and animations (player.md 2, 3, 9). A state is what the input asks for
 // (tables::kInputAnimTable: 0..7; Hurt while the hurt timer is high); it selects the state's
 // handler (tables::kStateHandlers, kGliderStateHandlers) and is also the animation id of its
-// script (tables::kAnimSeqPtrTable index) and the key the script runs under
-// (PlayerSlot::current_anim_id: the same key on the next frame lets the script continue). The
-// handlers choose a few animations of their own (10h..13h); in glider mode a state's script is
-// the one at glider_script(state).
+// script (tables::kAnimSeqPtrTable index) and, mostly, the key the script runs under (AnimKey).
+// The handlers choose a few animations of their own (10h..13h); in glider mode a state's script
+// is the one at glider_script(state).
 enum class PlayerAnim : u8 {
     Idle = 0,           // standing; also the refused jump and the crouched walk's overspeed
     Run = 1,            // Left or Right
@@ -149,7 +148,7 @@ enum class PlayerAnim : u8 {
     Skid = 0x12,
     LookAround = 0x13,
     GliderScripts = 0x20,   // the first glider script: glider_script(state)
-    // An id no state has (the glider pickup writes it): the next state's script starts afresh
+    // A key no state has (the glider pickup writes it): the next state's script starts afresh
     // (unless it is the hurt state's speed key FFh, a speed of -1).
     Restart = 0xFF,
 };
@@ -157,12 +156,27 @@ constexpr u8 index_of(PlayerAnim a) { return static_cast<u8>(a); }
 constexpr PlayerAnim glider_script(PlayerAnim state) {
     return static_cast<PlayerAnim>(index_of(PlayerAnim::GliderScripts) + index_of(state));
 }
-// quirk: the crouched walk and the hurt state run their script under a speed instead of their
-// state: the crouched walk's speed before its acceleration (0..32), the low byte of the hurt
-// state's speed after friction. The script restarts whenever that speed changes (player.md 3),
-// and a speed equal to another id counts as that id (the camera's shake reads 20h, the crouched
-// walk at full speed).
-constexpr PlayerAnim speed_key(u8 speed) { return static_cast<PlayerAnim>(speed); }
+
+// CurrentAnimId: the key the running player script runs under. The same key on the next frame
+// lets the script continue; another restarts it (set_player_anim). A state or an animation id
+// is a key (the conversion is implicit), but a key need not be one of them, so there is no
+// conversion back: quirk: the crouched walk and the hurt state run their script under a speed
+// instead of their state (AnimKey::speed): the crouched walk's speed before its acceleration
+// (0..32), the low byte of the hurt state's speed after friction. The script restarts whenever
+// that speed changes (player.md 3), and a speed equal to another id counts as that id (the
+// camera's shake reads 20h, the crouched walk at full speed).
+struct AnimKey {
+    u8 value = 0;   // the byte the original stores (and the trace prints)
+
+    constexpr AnimKey() = default;
+    constexpr AnimKey(PlayerAnim a) : value(index_of(a)) {}   // implicit: every id is a key
+    static constexpr AnimKey speed(u8 speed) {
+        AnimKey k;
+        k.value = speed;
+        return k;
+    }
+    friend constexpr bool operator==(AnimKey, AnimKey) = default;
+};
 // SubAnimKey when no idle variation runs (0: no variation is keyed Idle).
 inline constexpr PlayerAnim kNoIdleVariation = PlayerAnim::Idle;
 
@@ -177,7 +191,7 @@ struct PlayerSlot : SlotHeader {
     i16 vel_x = 0;              // PlayerVelX: 1/16 px per frame, + = right
     u8 motion_shift = 0;        // MotionShift
     i16 facing = 0;             // PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
-    PlayerAnim current_anim_id = PlayerAnim::Idle;   // CurrentAnimId: the key the script runs under
+    AnimKey current_anim_id = PlayerAnim::Idle;      // CurrentAnimId: the key the script runs under
     PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
     i16 vel_y = 0;              // PlayerVelY: 1/16 px per frame, + = down
     PlayerAnim sub_anim_key = kNoIdleVariation;      // SubAnimKey: the idle variation's key (10h..13h)

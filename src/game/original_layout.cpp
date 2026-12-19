@@ -163,7 +163,7 @@ i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed) {
     const RenderSlots& sl = g.st.slots;
     u16 word = 0;
     if (!throw_failed && weapon == kWeaponClub) word = as_unsigned(sl.player.vel_x);
-    else if (!throw_failed && weapon == kWeaponHammer) word = make16(index_of(sl.player.current_anim_id), player_anim_cursor_low_byte(g));
+    else if (!throw_failed && weapon == kWeaponHammer) word = make16(sl.player.current_anim_id.value, player_anim_cursor_low_byte(g));
     else if (throw_failed && weapon == kWeaponAxe) word = make16(0, sl.dust[0].blink);
     else if (throw_failed && weapon == kWeaponDoubleAxe) word = make16(hi8(as_unsigned(sl.dust[1].y)), lo8(sl.dust[1].frame));
     else unreachable_quirk("attack tail: weapon / record combination without a throw flag match");

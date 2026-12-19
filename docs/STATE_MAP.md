@@ -261,7 +261,7 @@ Conventions:
 | PlayerVelXHigh | 4F23 | F | high byte of `s.slots.player.vel_x` | `u8` |  |
 | MotionShift | 4F24 | F | `s.slots.player.motion_shift` | `u8` |  |
 | PlayerFacing | 4F25 | F | `s.slots.player.facing` | `i16` | +1 right, -1 left; 0 before the first choice of a life |
-| CurrentAnimId | 4F27 | F | `s.slots.player.current_anim_id` | `PlayerAnim` |  |
+| CurrentAnimId | 4F27 | F | `s.slots.player.current_anim_id` | `AnimKey` | a state, an animation id or a speed (AnimKey::speed) |
 | PlayerAnimPtr | 4F28 | F | `s.slots.player.anim_ptr` | `PlayerAnimRef` | see Pointer-valued fields |
 | PlayerVelY | 4F2A | F | `s.slots.player.vel_y` | `i16` |  |
 | PlayerVelYHigh | 4F2B | F | high byte of `s.slots.player.vel_y` | `u8` |  |
