@@ -274,7 +274,7 @@ private:
         h_.put(cs.camera.camera_col);
         h_.put(cs.camera.camera_row);
         h_.put(cs.rng.random_seed);
-        h_.put(cs.game.score_low);
+        h_.put(static_cast<u16>(cs.game.score));
         h_.put(cs.game.lives);
         h_.put(cs.game.current_level);
         h_.put(cs.view.pool_count);

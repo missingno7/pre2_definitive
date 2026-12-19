@@ -14,24 +14,14 @@ namespace {
 
 using tables::PlayerStateHandler;
 
-// Animations chosen by the handlers themselves (AnimSeqPtrTable ids, also their keys; player.md
-// 9). The others are the state's own: the key and script index the dispatch passes.
-constexpr u8 kAnimJump = 2;
-constexpr u8 kAnimOutOfBreath = 0x10;
-constexpr u8 kAnimIdleFidget = 0x11;
-constexpr u8 kAnimSkid = 0x12;
-constexpr u8 kAnimLookAround = 0x13;
-
-// Fixed body frames shown in the air, and the dust frame.
-constexpr u8 kFrameFalling = 0x0C;
-constexpr u8 kFrameFallingLong = 0x0D;   // from the 12th frame of falling
+// Fixed body frames shown in the air (and kFrameFalling, kFrameFallingLong: records.hpp), and the
+// dust frame.
 constexpr u8 kFrameGliderRising = 0x2D;
 constexpr u8 kFrameGliderFalling = 0x2E;
 constexpr u16 kDustFrame = 0x35;
 
 // Speed limits (1/16 px per frame) the handlers accelerate toward.
 constexpr i16 kRunSpeed = 80;
-constexpr i16 kCrouchWalkSpeed = 32;
 constexpr i16 kAirSpeed = 80;
 constexpr i16 kJumpSpeed = 48;
 constexpr i16 kFallSpeed = 192;        // terminal fall speed (the gravity cap)
@@ -58,11 +48,11 @@ bool idle_fidget_due(u16 slow_ticks) {
     return false;
 }
 
-void update_player_state_idle(Sim& g, u8 script);
+void update_player_state_idle(Sim& g, PlayerAnim script);
 
 // Original: ContinueAttackAnim. While an attack is in progress the other states run the attack
 // body with the attack's own key, so the attack script continues.
-void continue_attack_anim(Sim& g, u8 script) {
+void continue_attack_anim(Sim& g, PlayerAnim script) {
     update_player_state_attack(g, g.st.slots.player.current_anim_id, script);
 }
 
@@ -71,7 +61,7 @@ void continue_attack_anim(Sim& g, u8 script) {
 void look_around(Sim& g) {
     GameState& s = g.st;
     const PlayerSlot& p = s.slots.player;
-    set_player_anim_locked(g, kAnimLookAround, kAnimLookAround);
+    set_player_anim_locked(g, PlayerAnim::LookAround, PlayerAnim::LookAround);
     advance_player_anim(g);
     if (!s.live.header.level_flags.follows_horizontally() || s.per_life.follow.scroll_follow_gate != 0) return;
     if (look_with_modern_camera(g, body_mirrored(p))) return;
@@ -88,7 +78,7 @@ void look_around(Sim& g) {
 
 // Original: UpdatePlayerStateIdle. State 0; also entered from the refused jump and the crouched
 // walk's overspeed, with their own script index (which only the static first frame uses).
-void update_player_state_idle(Sim& g, u8 script) {
+void update_player_state_idle(Sim& g, PlayerAnim script) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     PerLifeBlock& pl = s.per_life;
@@ -110,7 +100,7 @@ void update_player_state_idle(Sim& g, u8 script) {
         // backwards: the standing frame
         const bool moving_left = p.vel_x < 0;
         if (body_mirrored(p) == moving_left) {
-            set_player_anim_locked(g, kAnimSkid, kAnimSkid);
+            set_player_anim_locked(g, PlayerAnim::Skid, PlayerAnim::Skid);
             advance_player_anim(g);
             maybe_emit_dust(g);
         } else {
@@ -124,18 +114,18 @@ void update_player_state_idle(Sim& g, u8 script) {
         const bool look_held = in.input_look || (in.input_right && in.input_left);
         if (!look_held && pl.player.action_ticks >= kOutOfBreathTicks) {
             pl.player.action_ticks -= 3;
-            set_player_anim_locked(g, kAnimOutOfBreath, kAnimOutOfBreath);
+            set_player_anim_locked(g, PlayerAnim::OutOfBreath, PlayerAnim::OutOfBreath);
             advance_player_anim(g);
         } else if (look_held && !pl.player.on_platform) {
             look_around(g);
         } else if (idle_fidget_due(s.clocks.slow_tick_count)) {
-            set_player_anim_locked(g, kAnimIdleFidget, kAnimIdleFidget);
+            set_player_anim_locked(g, PlayerAnim::IdleFidget, PlayerAnim::IdleFidget);
             advance_player_anim(g);
         } else {
             show_first_frame_of_script(g, script);
         }
     }
-    p.current_anim_id = 0;
+    p.current_anim_id = PlayerAnim::Idle;
 }
 
 // The jump arc (Original: the body of UpdatePlayerStateJump, also the glider's hop).
@@ -155,14 +145,14 @@ void jump_body(Sim& g) {
     // (physics-and-collision.md 4)
     if (as_unsigned(p.vel_x) < kJumpSpeed) apply_player_acceleration(g, kJumpSpeed);
     else apply_player_friction(g);
-    set_player_anim(g, kAnimJump, kAnimJump);
+    set_player_anim(g, PlayerAnim::Jump, PlayerAnim::Jump);
     advance_player_anim(g);
     apply_wind_drift(g);
     apply_wind_drift(g);
 }
 
 // Original: UpdatePlayerStateJump. State 2; refused (idle instead) while the jump cooldown runs.
-void update_player_state_jump(Sim& g, u8 script) {
+void update_player_state_jump(Sim& g, PlayerAnim script) {
     if (g.st.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
         return;
@@ -192,7 +182,7 @@ void update_player_glider_up(Sim& g) {
 }
 
 // Original: UpdatePlayerStateCharge. State 4 (crouch_walk: Down with left or right); charges the club.
-void update_player_state_charge(Sim& g, u8 script) {
+void update_player_state_charge(Sim& g, PlayerAnim script) {
     GameState& s = g.st;
     if (s.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
@@ -207,14 +197,13 @@ void update_player_state_charge(Sim& g, u8 script) {
         return;
     }
     apply_player_acceleration(g, kCrouchWalkSpeed);
-    // quirk: the animation key is the speed before the acceleration, not the state 4, so the
-    // crouched walk's script restarts while the speed changes (player.md 3)
-    set_player_anim(g, static_cast<u8>(speed), script);
+    // quirk: the key is the speed before the acceleration (speed_key)
+    set_player_anim(g, speed_key(static_cast<u8>(speed)), script);
     advance_player_anim(g);
 }
 
 // Original: UpdatePlayerStateCrouch. State 5; glider states 0 and 3..7 (standing).
-void update_player_state_crouch(Sim& g, u8 key, u8 script) {
+void update_player_state_crouch(Sim& g, PlayerAnim key, PlayerAnim script) {
     GameState& s = g.st;
     if (s.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
@@ -229,7 +218,7 @@ void update_player_state_crouch(Sim& g, u8 key, u8 script) {
 }
 
 // Original: UpdatePlayerStateRun. State 1 (both modes); the glider counts its run-up at speed.
-void update_player_state_run(Sim& g, u8 key, u8 script) {
+void update_player_state_run(Sim& g, PlayerAnim key, PlayerAnim script) {
     GameState& s = g.st;
     if (s.per_life.player.attack_anim_lock != 0) {
         continue_attack_anim(g, script);
@@ -249,19 +238,18 @@ void update_player_state_run(Sim& g, u8 key, u8 script) {
 }
 
 // Original: UpdatePlayerStateHurt. State 8 (normal mode). Runs even during an attack.
-void update_player_state_hurt(Sim& g, u8 script) {
+void update_player_state_hurt(Sim& g, PlayerAnim script) {
     apply_wind_drift(g);
     apply_player_friction(g);
-    // quirk: the animation key is the low byte of the speed after friction, not the state 8
-    // (player.md 3)
-    set_player_anim(g, lo8(as_unsigned(g.st.slots.player.vel_x)), script);
+    // quirk: the key is the low byte of the speed after friction (speed_key)
+    set_player_anim(g, speed_key(lo8(as_unsigned(g.st.slots.player.vel_x))), script);
     advance_player_anim(g);
 }
 
 }  // namespace
 
 // Original: the state handler call of UpdatePlayer (StateHandlers / AltStateHandlers).
-void dispatch_player_state(Sim& g, PlayerStateHandler handler, u8 key, u8 script) {
+void dispatch_player_state(Sim& g, PlayerStateHandler handler, PlayerAnim key, PlayerAnim script) {
     switch (handler) {
     case PlayerStateHandler::Idle: update_player_state_idle(g, script); return;
     case PlayerStateHandler::Run: update_player_state_run(g, key, script); return;
@@ -387,8 +375,7 @@ void emit_dust_at(Sim& g, i16 x, i16 y) {
     DustSlot& t = g.st.slots.dust[head];
     t.x = x;
     t.y = y;
-    t.frame = kDustFrame;
-    bump_slot_generation(g, kSlotDust0 + head);   // a ring record handed out (scene.hpp (a))
+    hand_out_render_slot(g, kSlotDust0 + head, kDustFrame);
     head = head == 0 ? kDustSlots - 1 : head - 1;
 }
 

@@ -28,7 +28,6 @@ using namespace screens_detail;
 
 namespace {
 
-enum GameOverPhase : u8 { kGameOverIdle = 0, kGameOverFrame, kGameOverFrameWait, kGameOverRetrace, kGameOverFadeOut };
 
 constexpr unsigned kLetterSlot0 = 1;
 constexpr unsigned kLetterCount = 8;
@@ -157,7 +156,7 @@ Pace present_game_over_frame(Sim& g) {
 void begin_run_game_over_screen(Sim& g) {
     GameState& s = g.st;
     GameOverMachine& m = s.frontend.game_over;
-    m.phase = kGameOverIdle;
+    m.phase = GameOverScreenPhase::Idle;
     if (s.input_log.demo_playback != 0) return;   // a demo ends without it
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;
@@ -168,7 +167,7 @@ void begin_run_game_over_screen(Sim& g) {
     // picture after them rather than over them, so the scrolled source is 200 black rows, then
     // the picture. The file is decoded into the memory the level map used (screens.c
     // RunGameOverScreen): it overwrites the map.
-    decode_picture_into_level_segment(g, g.game_assets().game_over.image, 0);
+    decode_picture_into_map_memory(g, g.game_assets().game_over.image, 0);
     set_dac_block_0_15(g, tables::kGameOverPalette);
     for (unsigned k = 0; k < kSlotCount; ++k) set_slot_frame(g, k, kSlotFree);
     // "GAMEOVER": a sprite per letter, 24 pixels apart, 48 more between the words; each letter
@@ -202,7 +201,7 @@ void begin_run_game_over_screen(Sim& g) {
         s.screens.game_over_items[k].path = kPath[k];
     }
     s.clocks.slow_tick_count = 0;
-    m.phase = kGameOverFrame;
+    m.phase = GameOverScreenPhase::Frame;
 }
 
 Pace step_run_game_over_screen(Sim& g) {
@@ -210,28 +209,28 @@ Pace step_run_game_over_screen(Sim& g) {
     GameOverMachine& m = s.frontend.game_over;
     for (;;) {
         switch (m.phase) {
-        case kGameOverFrame:
+        case GameOverScreenPhase::Frame:
             update_game_over_sprites(g);
-            m.phase = kGameOverFrameWait;
+            m.phase = GameOverScreenPhase::FrameWait;
             return present_game_over_frame(g);
-        case kGameOverFrameWait:
+        case GameOverScreenPhase::FrameWait:
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             poll_input_state(g);
-            m.phase = kGameOverRetrace;
+            m.phase = GameOverScreenPhase::Retrace;
             return Pace::Retrace;
-        case kGameOverRetrace:
+        case GameOverScreenPhase::Retrace:
             // No release wait: fire held from play ends the screen after its first frame.
             if (s.clocks.slow_tick_count >= kTimeoutSlowTicks || s.input.input_fire) {
                 begin_fade_out_palette_to_black(g);
-                m.phase = kGameOverFadeOut;
+                m.phase = GameOverScreenPhase::FadeOut;
                 break;
             }
-            m.phase = kGameOverFrame;
+            m.phase = GameOverScreenPhase::Frame;
             break;
-        case kGameOverFadeOut: {
+        case GameOverScreenPhase::FadeOut: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            m.phase = kGameOverIdle;
+            m.phase = GameOverScreenPhase::Idle;
             return Pace::Done;
         }
         default: return Pace::Done;

@@ -37,7 +37,7 @@ constexpr u16 kRemapFrameBase = 0x35;       // the transformed frames are number
 
 u16 creature_script_word(int index) {
     if (index < 0 || static_cast<std::size_t>(index) >= tables::kCreatureScripts.size())
-        unreachable_quirk("objects: child script walk left ChildScriptTable (entities.md 5)");
+        unreachable_quirk("objects: a creature script walk left the script table (entities.md 5)");
     return tables::kCreatureScripts[static_cast<std::size_t>(index)];
 }
 
@@ -125,7 +125,7 @@ RopeDot* alloc_rope_dot(Sim& g) {
 
 // Whether a world point lies in the tile window around the camera where spawners may place a
 // creature: the view's tiles (20 x 11) and 2 tiles beyond each edge, measured from last frame's
-// camera tile (fine scroll ignored). Original: IsInCameraWindow (carry set = outside).
+// camera tile (fine scroll ignored). Original: IsInCameraWindow.
 // Widescreen simulation (c/objects.c IsInCameraWindow): the view's own columns and rows with
 // the same margin, and the point must lie in the region's columns (pre2_view_candidate).
 bool is_in_camera_window(Sim& g, i16 x, i16 y) {
@@ -143,15 +143,20 @@ bool is_in_camera_window(Sim& g, i16 x, i16 y) {
 
 // Advances the spawner's frame timer (saturating at 255) and tells whether its period, counted
 // in units of 4 frames, has elapsed. A period above 63 therefore never elapses; period 0 elapses
-// at once. Original: TickEntityTimer (carry set = not yet).
+// at once. Original: TickEntityTimer.
 bool tick_spawner_period(assets::Spawner& spawner) {
     if (spawner.timer != 0xFF) ++spawner.timer;
     return (spawner.timer >> 2) >= spawner.period;
 }
 
 void free_creature_slot(Sim& g, unsigned c) {
-    creature_slot(g, c).frame = kSlotFree;
-    bump_slot_generation(g, creature_slot_number(c));
+    const unsigned slot = creature_slot_number(c);
+    // A creature can be freed twice in one update (a dropper culled while it waits, then retired
+    // when its period of 0 has elapsed and the player is far above): the second free still counts
+    // a generation, as it always has. A free slot's generation is never published, and a live
+    // slot gets a new one either way, so the pictures and their interpolation do not depend on it.
+    if (creature_slot(g, c).is_free()) bump_slot_generation(g, slot);
+    free_render_slot(g, slot);
 }
 
 // The creature is gone for good: its spawner's timer restarts, and the spawner is retired for the
@@ -282,9 +287,6 @@ void start_death_animation(Sim& g, unsigned c) {
 // left on odd piece counts. Original: DrainPlayerEnergy.
 void drain_player_energy(Sim& g) {
     constexpr u8 kFullHeartPieces = 5;
-    constexpr u16 kBurstAbovePlayer = 48;
-    constexpr i16 kBurstSpeedX = 0x30;
-    constexpr i16 kBurstSpeedY = -0x80;
     GameState& s = g.st;
     // Both counters are bytes read as signed: going below zero is the wrap to 255.
     --s.per_life.player.energy_pieces;
@@ -293,8 +295,8 @@ void drain_player_energy(Sim& g) {
         --s.life.energy;
         if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
     }
-    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kFrameDrawn | kBonesFrame};
-    spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.player.energy_pieces & 1) != 0), kBurstSpeedY, 1);
+    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameDrawn | kBonesFrame};
+    spawn_effect_burst(g, bone, directed(kBonesSpeedX, (s.per_life.player.energy_pieces & 1) != 0), kBonesSpeedY, 1);
 }
 
 namespace {
@@ -316,37 +318,39 @@ std::optional<unsigned> alloc_particle(Sim& g) {
 
 }  // namespace
 
-// Level 9: the minotaur's rock (a particle of frame 0x1CA) appears at (200, 88) and drifts left at
+// Level 9: the minotaur's rock (a particle of kRockFrame) appears at (200, 88) and drifts left at
 // a random 0..15 half pixels per frame, for 132 frames. Pool full: nothing. Original:
 // SpawnDriftParticle.
 void spawn_drifting_rock(Sim& g) {
+    constexpr i16 kRockX = 200, kRockY = 88;   // world pixels: the arena's right, above the floor
+    constexpr i16 kRockLife = 132;             // frames
     const std::optional<unsigned> n = alloc_particle(g);
     if (!n) return;
     PoolSlot& p = particle_at(g.st, *n);
-    p.frame = 0x1CA;
-    bump_slot_generation(g, particle_slot_number(*n));
-    p.x = 200;
-    p.y = 88;
+    hand_out_render_slot(g, particle_slot_number(*n), kRockFrame);
+    p.x = kRockX;
+    p.y = kRockY;
     p.blink = 0;
-    p.life = 132;
+    p.life = kRockLife;
     p.link = PickupRef{PickupRef::kNone};
     const int drift = next_wind_random(g) & 0x0F;
-    p.vel_x = wrap16(-drift * 8);
+    p.vel_x = wrap16(-drift * 8);   // 1/16 px per frame: drift / 2 px
     p.vel_y = 0;
 }
 
-// Level 9: a chandelier (a particle of frame 0x1CB) appears at the top at a random X from -16 to
-// 111, at rest, for 66 frames. Pool full: nothing. Original: SpawnFallingParticle.
+// Level 9: a chandelier (a particle of kChandelierFrame) appears at the top at a random X from -16
+// to 111, at rest, for 66 frames. Pool full: nothing. Original: SpawnFallingParticle.
 void spawn_falling_chandelier(Sim& g) {
+    constexpr int kChandelierLeftX = -16;      // the random X (0..127) is shifted left this far
+    constexpr i16 kChandelierLife = 66;        // frames
     const std::optional<unsigned> n = alloc_particle(g);
     if (!n) return;
     PoolSlot& p = particle_at(g.st, *n);
-    p.frame = 0x1CB;
-    bump_slot_generation(g, particle_slot_number(*n));
-    p.x = wrap16((next_wind_random(g) & 0x7F) - 16);
+    hand_out_render_slot(g, particle_slot_number(*n), kChandelierFrame);
+    p.x = wrap16((next_wind_random(g) & 0x7F) + kChandelierLeftX);
     p.y = 0;
     p.blink = 0;
-    p.life = 66;
+    p.life = kChandelierLife;
     p.link = PickupRef{PickupRef::kNone};
     p.vel_x = 0;
     p.vel_y = 0;
@@ -412,7 +416,7 @@ void update_creature(Sim& g, unsigned c) {
     // 0x80..0xFF behave as kind & 0x7F.
     const unsigned kind = spawner_of(g.st, c).kind & assets::kSpawnerKindMask;
     if (kind >= tables::kCreatureHandlers.size())
-        unreachable_quirk("objects: child of an entity kind above 12 (ChildHandlerTable overrun, entities.md 5)");
+        unreachable_quirk("objects: a creature of a spawner kind above 12 (past the creature handler table, entities.md 5)");
     run_creature_handler(g, tables::kCreatureHandlers[kind], c, step.events);
 }
 
@@ -440,7 +444,7 @@ void update_objects(Sim& g) {
     GameState& s = g.st;
     if (s.live.boss.boss_state != assets::kBossInactive) update_boss_fight(g);
     // The tree fight runs once the player has entered its arena (the cave trigger clears every
-    // level flag but the dead zone) until the tree is beaten (phase 3).
+    // level flag but the close vertical follow) until the tree is beaten (phase 3).
     if (s.game.current_level == kLevelTower && s.live.header.level_flags.descent_over() && s.level5.tree_phase != 3)
         update_level5_sequence(g);
     if (s.game.current_level == kLevelMinotaur) run_level9_script(g);
@@ -457,9 +461,7 @@ void update_objects(Sim& g) {
         assets::Spawner& spawner = list.records[i];
         const u8 stride = spawner.stride;
         if (stride >= assets::kSpawnerEndStride) break;   // the loader ends the list here already
-        const bool active = !spawner.is_retired() && !(spawner.flags & assets::kSpawnerBusy) &&
-                            (s.game.expert_mode == 1 || !(spawner.kind & assets::kSpawnerExpertOnly));
-        if (active) {
+        if (spawner_active(s, spawner)) {
             const unsigned kind = spawner.kind & assets::kSpawnerKindMask;
             if (kind >= tables::kSpawnerHandlers.size())
                 unreachable_quirk("objects: entity kind above 12 (EntityHandlerTable overrun, entities.md 5)");

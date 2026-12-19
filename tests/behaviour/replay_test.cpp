@@ -100,7 +100,8 @@ Tick facts(const GameState& s, bool over, bool ending) {
     const PerLifeBlock& f = s.per_life;
     const GameProgress& g = s.game;
     const int px = sx(p.x), py = sx(p.y);
-    ev["action"] = p.current_anim_id < std::size(kActions) ? kActions[p.current_anim_id] : "none";
+    const u8 action = index_of(p.current_anim_id);
+    ev["action"] = action < std::size(kActions) ? kActions[action] : "none";
     const GroundContact contact = f.player.ground_contact;
     ev["air"] = contact == GroundContact::None || contact == GroundContact::Landed ? "0" : contact == GroundContact::InAir ? "1" : "above";
     ev["ride"] = num(f.player.on_platform);
@@ -110,7 +111,7 @@ Tick facts(const GameState& s, bool over, bool ending) {
     ev["lives"] = num(g.lives);
     ev["energy"] = num(s.life.energy);
     ev["food"] = num(f.player.energy_pieces);
-    ev["score"] = std::to_string(g.score());
+    ev["score"] = std::to_string(g.score);
     ev["bonus-lives"] = num(g.extra_life_blocks);
     ev["weapon"] = num(g.player_weapon_type);
     ev["letters"] = hex(g.bonus_letter_mask);
@@ -223,8 +224,8 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     if (n == "lives") s.game.lives = b;
     else if (n == "energy") s.life.energy = b;
     else if (n == "energy_pieces") s.per_life.player.energy_pieces = b;
-    else if (n == "score_low") s.game.score_low = w;
-    else if (n == "score_high") s.game.score_high = w;
+    else if (n == "score_low") s.game.score = (s.game.score & 0xFFFF0000u) | w;
+    else if (n == "score_high") s.game.score = (s.game.score & 0xFFFFu) | u32{w} << 16;
     else if (n == "extra_life_blocks") s.game.extra_life_blocks = w;
     else if (n == "weapon") s.game.player_weapon_type = b;
     else if (n == "bonus_letters") s.game.bonus_letter_mask = b;
@@ -246,7 +247,7 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "checkpoint_y") s.level.checkpoint_y = w;
     else if (n == "flying") {   // as the wings item does it: the action is chosen anew
         s.per_life.player.has_glider = b != 0;
-        if (b) s.slots.player.current_anim_id = 0xFF;
+        if (b) s.slots.player.current_anim_id = PlayerAnim::Restart;
     } else throw std::runtime_error("unknown setup: " + n);
 }
 

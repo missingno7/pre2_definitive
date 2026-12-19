@@ -68,18 +68,17 @@ inline void retire_pickup(GameState& s, PickupRef link) {
     if (link.index != PickupRef::kNone) s.live.pickups[link.index].frame = assets::kPickupUnused;
 }
 
-// Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).
-inline void free_render_slot(Sim& g, unsigned slot) { set_slot_frame(g, slot, kSlotFree); }
-
 // ---- bursts (effects_pools.cpp) --------------------------------------------------------------
 
 // RandomDebrisFrame: a random pickup sprite for a burst (frames 80h..DEh, drawn bit set).
 u16 random_pickup_frame(Sim& g);
 
-// SpawnPlayerBurst: the player's energy flies off as bones (six per heart plus the loose pieces)
-// from 48 pixels above the player's feet, to be collected again; the energy becomes 0. Nothing
-// without energy.
-void scatter_player_energy(Sim& g);
+// SpawnPlayerBurst: `hearts` hearts and the loose pieces fly off as bones (six per heart, one per
+// piece) from kBonesAbovePlayer above the player's feet, to be collected again; the pieces become
+// 0. True when bones flew; false (pieces kept) when the count's low byte is 0, which is also the
+// case for a count of 256 (see the definition). What happens to the hearts is the caller's: the
+// skull takes them all, a hazard one.
+bool scatter_player_energy(Sim& g, u8 hearts);
 
 // ---- weapon hits (effects_hits.cpp) ----------------------------------------------------------
 

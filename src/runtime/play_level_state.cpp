@@ -33,13 +33,13 @@ constexpr int kBounceMaxFallSpeed = 16;
 constexpr i16 kBounceDriftSpeed = 5;
 
 // The routine's answer to the frame: whether the frame ends with a restart of the level loop,
-// and the restart value (0 the next level, 1 the front end).
-void finish(Sim& g, bool restart, u16 restart_value) {
+// and where it goes.
+void finish(Sim& g, bool restart, LevelRestart level_restart) {
     PlayFlowState& f = g.st.flow;
     f.frame_restart = restart;
-    f.restart_value = restart_value;
+    f.level_restart = level_restart;
     f.level_state = LevelStatePhase::Head;
-    f.nested = NestedKind::None;
+    f.nested = SequenceKind::None;
 }
 
 // Pickups that come back after a death even when collected: the four weapons, the first hang
@@ -113,7 +113,7 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     e.sequence = level_ends ? SequenceKind::Exit : SequenceKind::Bounce;
     e.path = path;
     hooks.fire(e);
-    f.nested = level_ends ? NestedKind::Exit : NestedKind::Bounce;
+    f.nested = level_ends ? SequenceKind::Exit : SequenceKind::Bounce;
     f.level_state_ran_sequence = true;
 
     if (!level_ends) {
@@ -173,7 +173,7 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
             const Pace p = step_wipe(g);
             if (p != Pace::Done) return p;
             level_finish(g);
-            finish(g, true, 0);
+            finish(g, true, LevelRestart::EnterLevel);
             return Pace::Done;
         }
         case LevelStatePhase::ClearIncrementFinish: {
@@ -181,13 +181,13 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
             if (p != Pace::Done) return p;
             ++s.game.current_level;
             level_finish(g);
-            finish(g, true, 0);
+            finish(g, true, LevelRestart::EnterLevel);
             return Pace::Done;
         }
         case LevelStatePhase::Exit: {
             const Pace p = step_level_exit(g, hooks);
             if (p != Pace::Done) return p;
-            finish(g, f.frame_restart, f.restart_value);
+            finish(g, f.frame_restart, f.level_restart);
             return Pace::Done;
         }
         case LevelStatePhase::RespawnBounce: {
@@ -216,19 +216,19 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
             const Pace p = step_enter_view(g);
             if (p != Pace::Done) return p;
             finish_checkpoint_restart(g);
-            finish(g, false, 0);
+            finish(g, false, LevelRestart::EnterLevel);
             return Pace::Done;
         }
         case LevelStatePhase::GameOver: {
             const Pace p = step_game_over_path(g, hooks);
             if (p != Pace::Done) return p;
-            finish(g, true, 1);
+            finish(g, true, LevelRestart::FrontEnd);
             return Pace::Done;
         }
         case LevelStatePhase::Ending: {
             const Pace p = step_show_ending_picture(g);
             if (p != Pace::Done) return p;
-            finish(g, true, static_cast<u16>(ending_restart_value(g)));
+            finish(g, true, ending_restart_value(g));
             return Pace::Done;
         }
         }
@@ -265,7 +265,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             begin_death_bounce(g);
             break;
         case BouncePhase::Frame:
-            set_slot_frame(g, kSlotAttack, kSlotFree);
+            set_slot_frame(g, kSlotOverlay, kSlotFree);
             update_dust(g);
             update_objects(g);
             update_player_projectiles(g);
@@ -325,7 +325,7 @@ void fire_game_over_screen(const FlowHooks& hooks) {
 
 void start_game_over_screen(Sim& g, const FlowHooks& hooks) {
     activate_resource_slot(g, kMusicGameOver);
-    g.st.flow.nested = NestedKind::GameOver;
+    g.st.flow.nested = SequenceKind::GameOver;
     fire_game_over_screen(hooks);
     begin_run_game_over_screen(g);
     g.st.flow.game_over = GameOverPhase::Screen;

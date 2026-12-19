@@ -40,7 +40,7 @@ constexpr u16 kTallyCompletedTextAt = page_offset(0, 26);
 constexpr u16 kTallyPercentAt = page_offset(256, 26);
 constexpr int kHudCopyRows = 23;          // the strip, 23 lines of 40 bytes
 // Cache values the fields do not hold in play: the next update_hud redraws the field.
-constexpr u16 kHudCacheInvalidWord = 0xFFFF;
+constexpr u32 kHudCacheInvalidHigh = 0xFFFF0000;   // the original invalidates the high word only
 constexpr u8 kHudCacheInvalidByte = 0xFF;
 
 // HUD glyphs (HudArt::Glyph): 0..9 the digits, then the heart pips and the BONUS letters.
@@ -94,8 +94,7 @@ void blit_hud_sprite_glyph(Sim& g, u8 index, u16 at) { record_glyph(g, HudArt::S
 
 // Original: FormatDecimal32. The ten ASCII digits of high:low (repeated subtraction of the powers
 // of ten).
-Digits format_decimal32(u16 high, u16 low) {
-    u32 v = static_cast<u32>(high) << 16 | low;
+Digits format_decimal32(u32 v) {
     Digits out{};
     for (std::size_t k = 0; k < out.size(); ++k) {
         const tables::PowerOfTen& p = tables::kPowersOfTen[out.size() - 1 - k];
@@ -139,7 +138,7 @@ void copy_hud_to_shown(Sim& g) {
 // update_hud redraws every field.
 void draw_status_bar_background(Sim& g) {
     PresentState& ps = g.st.present;
-    ps.hud_cache_score_high = kHudCacheInvalidWord;
+    ps.hud_cache_score = (ps.hud_cache_score & 0xFFFF) | kHudCacheInvalidHigh;
     ps.hud_cache_lives = kHudCacheInvalidByte;
     ps.hud_cache_energy = kHudCacheInvalidByte;
     ps.hud_cache_bonus = kHudCacheInvalidByte;
@@ -169,13 +168,10 @@ void update_hud(Sim& g) {
         counted_glyph(g, lives <= kLivesShownMax ? lives : kLivesShownMax, kLivesAt);
     }
 
-    const u16 score_low = s.game.score_low;
-    const u16 score_high = s.game.score_high;
-    if (ps.hud_cache_score_low != score_low || ps.hud_cache_score_high != score_high) {
-        ps.hud_cache_score_low = score_low;
-        ps.hud_cache_score_high = score_high;
+    if (ps.hud_cache_score != s.game.score) {
+        ps.hud_cache_score = s.game.score;
         // The six low digits and a fixed trailing 0.
-        const u16 end = draw_digits(g, format_decimal32(score_high, score_low), kSixLowDigits, kScoreAt, counted_glyph);
+        const u16 end = draw_digits(g, format_decimal32(s.game.score), kSixLowDigits, kScoreAt, counted_glyph);
         counted_glyph(g, 0, end);
     }
 
@@ -231,7 +227,7 @@ void render_tally_percent(Sim& g) {
         // quirk: the low byte of the found count times 100, in 16 bits (level.c RenderTallyPercent).
         percent = static_cast<u16>(static_cast<u16>((found & 0xFF) * 100) / total);
     }
-    const Digits digits = format_decimal32(0, percent);
+    const Digits digits = format_decimal32(percent);
     // Three digits; a zero hundreds digit is not drawn (a percentage below 10 shows a leading 0).
     std::size_t first = kThreeLowDigits;
     if (digits[first] == '0') ++first;
@@ -243,7 +239,7 @@ void render_tally_percent(Sim& g) {
 // percentage.
 void render_tally_panel(Sim& g) {
     draw_hud_text(g, tables::kTextScore, kTallyScoreTextAt);
-    const Digits digits = format_decimal32(g.st.game.score_high, g.st.game.score_low);
+    const Digits digits = format_decimal32(g.st.game.score);
     const u16 end = draw_digits(g, digits, kSixLowDigits, kTallyScoreAt, blit_hud_digit);
     blit_hud_digit(g, 0, end);
     render_tally_percent(g);

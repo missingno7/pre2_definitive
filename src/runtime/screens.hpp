@@ -66,10 +66,10 @@ void begin_run_game_over_screen(Sim& g);
 Pace step_run_game_over_screen(Sim& g);
 
 // The ending (original: ShowEndingPicture, at the end of the final run): THEEND, a button wait,
-// a fade out, the intro picture. After Done the level loop restarts with ending_restart_value.
+// a fade out, the intro picture. After Done the level loop restarts toward ending_restart_value.
 void begin_show_ending_picture(Sim& g);
 Pace step_show_ending_picture(Sim& g);
-unsigned ending_restart_value(const Sim& g);
+LevelRestart ending_restart_value(const Sim& g);
 
 // The credits page when Ctrl + Alt + W are held alone during play (original: TryShowCredits),
 // until a button press; begin returns false otherwise.

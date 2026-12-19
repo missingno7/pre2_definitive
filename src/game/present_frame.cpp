@@ -113,7 +113,7 @@ void publish_gameplay_scene(Sim& g) {
     // it before the wipe / exit frames).
     sc.level = s.level.loaded_level < kLevelCount ? s.level.loaded_level : s.game.current_level;
     sc.level_epoch = s.present.level_epoch;
-    sc.blank = s.frontend.display_blanked;
+    sc.blank = s.video.display_blanked;
     sc.palette = s.video.dac;
     const PresentImage& img = shown(g);
     sc.transition = img.transition;
@@ -149,8 +149,8 @@ void set_level_video_mode(Sim& g) {
     for (unsigned i = 0; i < s.video.dac.size(); ++i) s.video.dac[i] = i < kCgaDacEntries ? bios_cga_dac(i) : assets::Rgb6{};
     g.out.palette_cut = true;
     for (PresentImage& img : ps.images) start_cleared_image(img);
-    s.frontend.display_blanked = false;
-    s.frontend.ring_pixel_pan = 0;
+    s.video.display_blanked = false;
+    s.video.ring_pixel_pan = 0;
     ps.composing = 1;
     set_level_palette(g);
 }

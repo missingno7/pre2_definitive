@@ -27,7 +27,6 @@ using namespace screens_detail;
 
 namespace {
 
-enum AttractScenePhase : u8 { kSceneIdle = 0, kSceneRunRight, kSceneRunRightPresent, kSceneRunLeft, kSceneRunLeftPresent };
 
 constexpr unsigned kChaserSlot0 = 2;     // render slots 2..9; the scene moves 2..4
 constexpr unsigned kChaserSlots = 8;
@@ -95,7 +94,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.screens.intro[0].script = tables::kIntroSceneCreatureScript;
     s.per_life.player.has_glider = false;
     s.frontend.intro_scene.run_frames = 0;
-    s.frontend.intro_scene.phase = kSceneRunRight;
+    s.frontend.intro_scene.phase = AttractScenePhase::RunRight;
 }
 
 Pace step_run_level_intro_scene(Sim& g) {
@@ -104,20 +103,20 @@ Pace step_run_level_intro_scene(Sim& g) {
     PlayerSlot& hero = s.slots.player;
     for (;;) {
         switch (m.phase) {
-        case kSceneRunRight:
+        case AttractScenePhase::RunRight:
             ++m.run_frames;
             advance_player_anim(g);
             step_sprite_animation(g, kChaserSlot0);
-            m.phase = kSceneRunRightPresent;
+            m.phase = AttractScenePhase::RunRightPresent;
             return present_attract_frame(g);
-        case kSceneRunRightPresent: {
+        case AttractScenePhase::RunRightPresent: {
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             hero.x += 5;
             SlotHeader& creature = s.slots.header(kChaserSlot0);
             creature.x += m.run_frames % 4 == 0 ? 4 : 5;   // falls behind a little
             // Until the hero is no longer drawn: off the right edge.
             if (hero.drawn()) {
-                m.phase = kSceneRunRight;
+                m.phase = AttractScenePhase::RunRight;
                 break;
             }
             // The hero turns; the creature faces left too and is copied into slots 3..9 (the
@@ -139,10 +138,10 @@ Pace step_run_level_intro_scene(Sim& g) {
                 s.slots.header(kChaserSlot0 + k).x = x;
                 s.slots.header(kChaserSlot0 + k).y = y;
             }
-            m.phase = kSceneRunLeft;
+            m.phase = AttractScenePhase::RunLeft;
             break;
         }
-        case kSceneRunLeft:
+        case AttractScenePhase::RunLeft:
             advance_player_anim(g);
             for (unsigned k = 0; k < kHoppingCreatures; ++k) {
                 SlotHeader& h = s.slots.header(kChaserSlot0 + k);
@@ -154,16 +153,16 @@ Pace step_run_level_intro_scene(Sim& g) {
                 b.hop_vel = wrap16(b.hop_vel + kHopGravity);
                 h.y += b.hop_vel >> 4;
             }
-            m.phase = kSceneRunLeftPresent;
+            m.phase = AttractScenePhase::RunLeftPresent;
             return present_attract_frame(g);
-        case kSceneRunLeftPresent:
+        case AttractScenePhase::RunLeftPresent:
             if (play::wait_sound_ticks(g) == Pace::Frame) return Pace::Frame;
             hero.x -= 7;
             if (hero.x >= 0) {   // until the hero is off the left edge
-                m.phase = kSceneRunLeft;
+                m.phase = AttractScenePhase::RunLeft;
                 break;
             }
-            m.phase = kSceneIdle;
+            m.phase = AttractScenePhase::Idle;
             return Pace::Done;
         default: return Pace::Done;
         }
@@ -176,20 +175,6 @@ Pace step_run_level_intro_scene(Sim& g) {
 
 namespace {
 
-enum FrontEndPhase : u8 {
-    kFrontEndIdle = 0,
-    kFrontEndTop,            // the restart point (also after a cancelled ENTER CODE)
-    kFrontEndMenuPicture,    // the MENU picture fades in
-    kFrontEndMenuWait,       // the menu waits for a key or the idle timeout
-    kFrontEndModeScreen,
-    kFrontEndCodeScreen,
-    kFrontEndStartFade,      // a game starts: fade out
-    kFrontEndAttractFade,    // the idle timeout: fade out before MENU2
-    kFrontEndAttractPicture,
-    kFrontEndAttractScene,
-    kFrontEndDemoFade,
-    kFrontEndDemoFinalFade,
-};
 
 constexpr u8 kMenuFadeEntries = 160;
 constexpr u16 kMenuIdleSlowTicks = 270;   // about 15 seconds
@@ -217,35 +202,35 @@ void open_map_screen(Sim& g, MapScreenCallback screen) {
 
 }  // namespace
 
-void begin_run_front_end(Sim& g) { g.st.frontend.front_end.phase = kFrontEndTop; }
+void begin_run_front_end(Sim& g) { g.st.frontend.front_end.phase = FrontEndPhase::Top; }
 
 Pace step_run_front_end(Sim& g) {
     GameState& s = g.st;
     FrontEndMachine& m = s.frontend.front_end;
     for (;;) {
         switch (m.phase) {
-        case kFrontEndTop:
+        case FrontEndPhase::Top:
             s.input_log.demo_playback = 0;
             s.input_log.input_log_cursor = 0;
             s.input_log.demo_input_value = 0;
             s.input_log.demo_repeat_count = 0;
             begin_show_mode13_picture_fade_in(g, kMenuFadeEntries, ScreenPicture::Menu);
-            m.phase = kFrontEndMenuPicture;
+            m.phase = FrontEndPhase::MenuPicture;
             break;
-        case kFrontEndMenuPicture: {
+        case FrontEndPhase::MenuPicture: {
             const Pace p = step_show_mode13_picture_fade_in(g);
             if (p != Pace::Done) return p;
             s.clocks.slow_tick_count = 0;
             s.clocks.slow_tick_count_high = 0;
-            m.phase = kFrontEndMenuWait;
+            m.phase = FrontEndPhase::MenuWait;
             break;
         }
-        case kFrontEndMenuWait:
+        case FrontEndPhase::MenuWait:
             // Keys are read as held (no input poll); one turn per pass.
             if (key_down(g, Key::N1)) {
                 s.game.current_level = 0;
                 open_map_screen(g, MapScreenCallback::ModeSelect);
-                m.phase = kFrontEndModeScreen;
+                m.phase = FrontEndPhase::ModeScreen;
                 break;
             }
             if (key_down(g, Key::N2)) {
@@ -253,68 +238,68 @@ Pace step_run_front_end(Sim& g) {
                 level_video_mode(g);
                 s.game.current_level = kNoLevelChosen;
                 begin_run_callback_map_screen(g, MapScreenCallback::CodeEntry);
-                m.phase = kFrontEndCodeScreen;
+                m.phase = FrontEndPhase::CodeScreen;
                 break;
             }
             if (key_down(g, Key::Space) || key_down(g, Key::Enter)) {
                 s.game.current_level = 0;
                 open_map_screen(g, MapScreenCallback::ModeSelect);
-                m.phase = kFrontEndModeScreen;
+                m.phase = FrontEndPhase::ModeScreen;
                 break;
             }
             if (s.clocks.slow_tick_count >= kMenuIdleSlowTicks) {
                 begin_fade_out_palette_to_black(g);
-                m.phase = kFrontEndAttractFade;
+                m.phase = FrontEndPhase::AttractFade;
                 break;
             }
             return Pace::Turn;
-        case kFrontEndModeScreen: {
+        case FrontEndPhase::ModeScreen: {
             const Pace p = step_run_callback_map_screen(g);
             if (p != Pace::Done) return p;
             s.game.current_level = 0;
             start_game(g);
-            m.phase = kFrontEndStartFade;
+            m.phase = FrontEndPhase::StartFade;
             break;
         }
-        case kFrontEndCodeScreen: {
+        case FrontEndPhase::CodeScreen: {
             const Pace p = step_run_callback_map_screen(g);
             if (p != Pace::Done) return p;
             if (static_cast<i8>(s.game.current_level) < 0) {   // cancelled: the front end again
-                m.phase = kFrontEndTop;
+                m.phase = FrontEndPhase::Top;
                 break;
             }
             start_game(g);
-            m.phase = kFrontEndStartFade;
+            m.phase = FrontEndPhase::StartFade;
             break;
         }
-        case kFrontEndStartFade: {
+        case FrontEndPhase::StartFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            m.phase = kFrontEndIdle;
+            m.phase = FrontEndPhase::Idle;
             return Pace::Done;
         }
-        case kFrontEndAttractFade: {
+        case FrontEndPhase::AttractFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
             begin_show_planar_picture(g);
-            m.phase = kFrontEndAttractPicture;
+            m.phase = FrontEndPhase::AttractPicture;
             break;
         }
-        case kFrontEndAttractPicture: {
+        case FrontEndPhase::AttractPicture: {
             const Pace p = step_show_planar_picture(g);
             if (p != Pace::Done) return p;
             begin_run_level_intro_scene(g);
-            m.phase = kFrontEndAttractScene;
+            m.phase = FrontEndPhase::AttractScene;
             break;
         }
-        case kFrontEndAttractScene: {
+        case FrontEndPhase::AttractScene: {
             const Pace p = step_run_level_intro_scene(g);
             if (p != Pace::Done) return p;
             begin_fade_out_palette_to_black(g);
-            m.phase = kFrontEndDemoFade;
+            m.phase = FrontEndPhase::DemoFade;
             break;
         }
-        case kFrontEndDemoFade: {
+        case FrontEndPhase::DemoFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
             // The demo: playback of the input log, at the level and difficulty it was recorded
@@ -323,13 +308,13 @@ Pace step_run_front_end(Sim& g) {
             s.game.current_level = s.input_log.demo_start_level;
             s.game.expert_mode = s.input_log.demo_expert_flag;
             begin_fade_out_palette_to_black(g);   // a second fade, over a black palette
-            m.phase = kFrontEndDemoFinalFade;
+            m.phase = FrontEndPhase::DemoFinalFade;
             break;
         }
-        case kFrontEndDemoFinalFade: {
+        case FrontEndPhase::DemoFinalFade: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            m.phase = kFrontEndIdle;
+            m.phase = FrontEndPhase::Idle;
             return Pace::Done;
         }
         default: return Pace::Done;

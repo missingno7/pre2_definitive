@@ -95,8 +95,11 @@ const Scalar kScalars[] = {
     RW8("DemoRepeatCount", s.input_log.demo_repeat_count),
     RW8("Energy", s.life.energy),
     RW8("Lives", s.game.lives),
-    RW16("ScoreHigh", s.game.score_high),
-    RW16("ScoreLow", s.game.score_low),
+    // The score's two words, as the original keeps it.
+    {"ScoreHigh", 2, [](const GameState& s) -> u32 { return s.game.score >> 16; },
+     [](GameState& s, u32 v) { s.game.score = (s.game.score & 0xFFFFu) | u32{static_cast<u16>(v)} << 16; }},
+    {"ScoreLow", 2, [](const GameState& s) -> u32 { return s.game.score & 0xFFFFu; },
+     [](GameState& s, u32 v) { s.game.score = (s.game.score & 0xFFFF0000u) | static_cast<u16>(v); }},
     RW16("ExtraLifeBlocks", s.game.extra_life_blocks),
     RW8("BonusLetterMask", s.game.bonus_letter_mask),
     RW8("SpecialItemMask", s.game.special_item_mask),
@@ -119,9 +122,9 @@ const Scalar kScalars[] = {
     RW16("RowRing", s.present.row_ring),
     RW8("VisibleTileFlags", s.present.visible_tile_flags),
     RO("MixedTileCount", 1, mixed_tile_count(s)),
-    RW8("GridDirtyFlag", s.camera.grid_dirty_flag),
+    RW8("GridDirtyFlag", s.present.overlay_tiles_in_view),
     RW8("ScrollAnimCounter", s.present.scroll_anim_counter),
-    RW8("AnimVisibleFlag", s.camera.anim_visible_flag),
+    RW8("AnimVisibleFlag", s.present.animated_tiles_in_view),
     RO("AnimRemapPtr", 2, static_cast<u16>(0x6688 + 0x100 * s.session.anim_remap_ptr.index)),
     RO("VScrollDirtyStepPtr", 2, static_cast<u16>(0x78C6 + s.session.vscroll_dirty_step_ptr.index)),
     RW8("MapRows", s.level.map_rows),
@@ -259,10 +262,10 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 6), p.vel_x);
         d.w8(static_cast<u16>(r + 8), p.motion_shift);
         d.w16(static_cast<u16>(r + 9), p.facing);
-        d.w8(static_cast<u16>(r + 0x0B), p.current_anim_id);
+        d.w8(static_cast<u16>(r + 0x0B), index_of(p.current_anim_id));
         d.w16(static_cast<u16>(r + 0x0C), player_anim_ptr(p.anim_ptr));
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
-        d.w8(static_cast<u16>(r + 0x10), p.sub_anim_key);
+        d.w8(static_cast<u16>(r + 0x10), index_of(p.sub_anim_key));
     }
     for (unsigned k = 0; k < kProjectileSlots; ++k) {
         const ProjectileSlot& p = rs.projectiles[k];

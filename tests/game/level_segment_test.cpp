@@ -1,4 +1,4 @@
-// fill_level_segment on a level whose file graphics outlast the backdrop: the segment must hold
+// fill_map_memory on a level whose file graphics outlast the backdrop: the segment must hold
 // what the code before batch 4 wrote (the map, TileIndexTable, every file graphic in the planar
 // layout, the state block). No shipped level has that many graphics, so the level is synthesised:
 // 20 map rows and 256 graphics put the last ones past MapRows * 256 + 32000, where the backdrop
@@ -86,7 +86,7 @@ int main() {
     }
 
     auto state = std::make_unique<pre2::GameState>();
-    pre2::fill_level_segment(state->level, file);
+    pre2::fill_map_memory(state->level, file);
     auto expected = std::make_unique<std::array<u8, pre2::kMapBytes>>();
     reference_fill(*expected, file);
 

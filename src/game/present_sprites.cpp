@@ -6,7 +6,11 @@
 // countdown and SpritePassCounter. The pixel work (clipping, mirrored or straight blits) is the
 // renderer's: a slot that passes the window tests is recorded as a SceneSprite.
 #include <bit>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
+#include "game/objects.hpp"
 #include "game/original_layout.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
@@ -102,7 +106,7 @@ void draw_object(Sim& g, unsigned slot) {
     sp.mirror = mirror;
     sp.pass = pass;
     sp.screen_space = frame == kFrameGauge;
-    sp.attached = slot == kSlotAttack;
+    sp.attached = slot == kSlotOverlay;
     if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
     sp.world_x = h.x;
     sp.world_y = h.y;
@@ -198,7 +202,7 @@ struct MarginCapture {
 
     void push(SceneSprite& sp, unsigned slot) {
         sp.margin_only = true;
-        sp.attached = slot == kSlotAttack;
+        sp.attached = slot == kSlotOverlay;
         if (!full && !out.sprites.push_back(sp)) full = true;   // presentation extra: dropped when full
     }
 
@@ -268,7 +272,7 @@ struct MarginCapture {
                 // native/enh_margin.c: the early return of the directional update.
                 if (t.falling()) continue;
                 const assets::MovingPlatform& m = std::get<assets::MovingPlatform>(t.motion);
-                if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & 0xC0) != 0) continue;
+                if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & (assets::kPlatformRidden | assets::kPlatformAlways)) != 0) continue;
             }
             push_record(t.sprite, t.x, wrap16(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
         }
@@ -278,10 +282,7 @@ struct MarginCapture {
         const assets::SpawnerList& list = s.live.spawners;
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Spawner& e = list.records[i];
-            if (e.is_retired() || (e.flags & assets::kSpawnerBusy)) continue;
-            if (s.game.expert_mode != 1 && (e.kind & assets::kSpawnerExpertOnly)) continue;
-            const unsigned kind = e.kind & assets::kSpawnerKindMask;
-            if (kind < 1 || kind > 9) continue;
+            if (!spawner_active(s, e) || !spawns_from_camera_window(e.kind & assets::kSpawnerKindMask)) continue;
             push_record(e.sprite, e.x, e.y, kMarginSpawnerOrdinal + i, world_object(WorldObjectKind::Spawner, i));
         }
     }
@@ -336,9 +337,10 @@ void draw_sprite_objects(Sim& g) {
     if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
     else img.game.sprites.clear();
     s.per_life.clock.sprite_pass_counter = static_cast<u16>(s.per_life.clock.sprite_pass_counter + 1);
+    check_slot_identities(s);
     // Identity of the player's overlay (scene.hpp rule (e)).
-    const bool overlay = !s.slots.attack.is_free();
-    if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];
+    const bool overlay = !s.slots.overlay.is_free();
+    if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotOverlay];
     s.present.overlay_seen = overlay;
     // Slot 115 down to 0; c/sprites.c DrawSpriteObjects (variant): descending role order, each
     // role's extension at its own position in the original painter order (render_slot is the
@@ -356,7 +358,7 @@ void bump_slot_generation(Sim& g, unsigned slot) {
     if (slot >= kWideSlotCount) unreachable_quirk("bump_slot_generation: render slot out of range");
     // Slot 0 is freed and rewritten inside every update (UpdatePlayer's head, a hit of the
     // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
-    if (slot == kSlotAttack) return;
+    if (slot == kSlotOverlay) return;
     ++g.st.present.slot_generation[slot];
 }
 
@@ -365,6 +367,52 @@ void set_slot_frame(Sim& g, unsigned slot, u16 frame) {
     const bool was_free = h.is_free();
     h.frame = frame;
     if (was_free != (frame == kSlotFree)) bump_slot_generation(g, slot);
+}
+
+void hand_out_render_slot(Sim& g, unsigned slot, u16 frame) {
+    g.st.slots.header(slot).frame = frame;
+    bump_slot_generation(g, slot);
+}
+
+void show_in_render_slot(Sim& g, unsigned slot, u16 frame, bool new_owner) {
+    SlotHeader& h = g.st.slots.header(slot);
+    const bool fills = h.is_free() && frame != kSlotFree;
+    h.frame = frame;
+    if (fills || new_owner) bump_slot_generation(g, slot);
+}
+
+#ifndef NDEBUG
+namespace {
+// What check_slot_identities saw at a game's previous sprite pass. Kept outside GameState so that
+// the state's layout does not depend on NDEBUG (a tool built with other flags shares it).
+struct SlotIdentitySnapshot {
+    u32 sim_step = 0;
+    std::array<bool, kWideSlotCount> live{};
+    std::array<u32, kWideSlotCount> generation{};
+};
+thread_local std::unordered_map<const GameState*, SlotIdentitySnapshot> t_slot_identities;
+}  // namespace
+#endif
+
+void check_slot_identities([[maybe_unused]] GameState& s) {
+#ifndef NDEBUG
+    SlotIdentitySnapshot& last = t_slot_identities[&s];
+    // Only consecutive passes of one game are compared (a new game at the same address starts over).
+    const bool compare = last.sim_step != 0 && last.sim_step + 1 == s.present.sim_step;
+    for (unsigned n = 0; n < render_count(s); ++n) {
+        const unsigned slot = render_slot(s, n);
+        if (slot == kSlotOverlay) continue;   // rule (e): the sprite pass itself decides
+        const bool live = !s.slots.header(slot).is_free();
+        const u32 generation = s.present.slot_generation[slot];
+        if (compare && last.live[slot] != live && last.generation[slot] == generation) {
+            std::fprintf(stderr, "render slot %u %s without a new generation\n", slot, live ? "filled" : "freed");
+            std::abort();
+        }
+        last.live[slot] = live;
+        last.generation[slot] = generation;
+    }
+    last.sim_step = s.present.sim_step;
+#endif
 }
 
 void bump_all_slot_generations(Sim& g) {

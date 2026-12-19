@@ -27,7 +27,7 @@ void timer_tick(Sim& g);
 // keyboard (the reference machine has no joystick), recorded into the log while it has room.
 void poll_input_state(Sim& g);
 
-// The life keys, which the original reads in UpdatePlayer right after hiding the player sprite:
+// The life keys, which the original reads in UpdatePlayer right after hiding the player's overlay:
 // F1 (while no respawn is running) gives up this life, F2 abandons the game. Returns true when one
 // of them ended the player update for this frame (the credits gate, the pause and the rest of
 // the update are skipped).

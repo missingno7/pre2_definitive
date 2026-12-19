@@ -118,11 +118,10 @@ void set_fade_transition(Sim& g, TransitionPhase phase, u16 step) {
 // nothing. Besides the palette, the fade leaves the green and blue it last read behind, and the
 // PRESENT title's morph starts its retrace counter from that green.
 
-enum FadePhase : u8 { kFadeIdle = 0, kFadeRunning = 1 };
 
 void begin_fade_in_passes(Sim& g, const std::array<assets::Rgb6, 256>& target) {
     FadeInMachine& m = g.st.frontend.fade_in;
-    m.phase = kFadeRunning;
+    m.phase = FadePhase::Running;
     m.target = target;
     m.last_green = 0;   // none read yet
     m.last_blue = 0;
@@ -136,7 +135,7 @@ void begin_fade_in_passes(Sim& g, const std::array<assets::Rgb6, 256>& target) {
 Pace step_fade_in_passes(Sim& g) {
     FrontendState& f = g.st.frontend;
     FadeInMachine& m = f.fade_in;
-    if (m.phase == kFadeIdle) return Pace::Done;
+    if (m.phase == FadePhase::Idle) return Pace::Done;
     for (;;) {
         if (f.fade_entry_index % kFadeEntriesPerRetrace == 0 && !m.waited) {
             m.waited = true;
@@ -148,7 +147,7 @@ Pace step_fade_in_passes(Sim& g) {
             // Fades disabled: 160 entries at once, whatever the entry count; nothing read.
             for (unsigned i = 0; i < kInstantFadeEntries; ++i) g.st.video.dac[i] = m.target[i];
             g.out.palette_cut = true;
-            m.phase = kFadeIdle;
+            m.phase = FadePhase::Idle;
             f.transition_kind = 0;
             publish_palette(g);
             return Pace::Done;
@@ -170,7 +169,7 @@ Pace step_fade_in_passes(Sim& g) {
         // The end of a pass.
         ++m.pass;
         if (m.moved_in_pass == 0) {
-            m.phase = kFadeIdle;
+            m.phase = FadePhase::Idle;
             f.transition_kind = 0;
             publish_palette(g);
             return Pace::Done;
@@ -189,9 +188,9 @@ std::shared_ptr<const PaletteAhead> fade_ahead(const Sim& g) {
     const FrontendState& f = g.st.frontend;
     const auto& dac = g.st.video.dac;
     enum class Rule { None, In, Out, Morph } rule = Rule::None;
-    if (f.fade_in.phase != kFadeIdle) rule = g.cfg.fades ? Rule::In : Rule::None;   // fades off: a snap, a cut
-    else if (f.fade_out.phase != kFadeIdle) rule = Rule::Out;
-    else if (f.present.phase == 2) rule = Rule::Morph;   // the morph phase of ShowPresentTitle
+    if (f.fade_in.phase != FadePhase::Idle) rule = g.cfg.fades ? Rule::In : Rule::None;   // fades off: a snap, a cut
+    else if (f.fade_out.phase != FadePhase::Idle) rule = Rule::Out;
+    else if (f.present.phase == PresentPhase::Morph) rule = Rule::Morph;   // the morph phase of ShowPresentTitle
     if (rule == Rule::None) return nullptr;
 
     auto ahead = std::make_shared<PaletteAhead>();
@@ -287,7 +286,7 @@ void publish_screen(Sim& g) {
     s.kind = SceneKind::Screen;
     s.screen = f.display;
     s.palette = g.st.video.dac;
-    s.blank = f.display_blanked;
+    s.blank = g.st.video.display_blanked;
     s.transition = Transition{};
     if (f.display.kind == ScreenKind::Ring) {
         s.screen.ring.pixels = std::make_shared<const DisplayRingPixels>(f.ring);
@@ -319,8 +318,8 @@ void bios_mode_set(Sim& g, VideoMode mode) {
         else g.st.video.dac[i] = i < 64 ? dac_ega(i) : assets::Rgb6{};
     }
     g.out.palette_cut = true;
-    f.display_blanked = false;   // a mode set turns the video output on
-    f.ring_pixel_pan = 0;
+    g.st.video.display_blanked = false;   // a mode set turns the video output on
+    g.st.video.ring_pixel_pan = 0;
     f.display = ScreenScene{};
     if (mode == VideoMode::HighRes16) {
         f.display.width = 640;
@@ -340,13 +339,6 @@ void level_video_mode(Sim& g) {
 
 // ---- a full-screen picture with a fade in --------------------------------------------------------
 
-enum PictureFadeInPhase : u8 {
-    kPictureIdle = 0,
-    kPictureModeSet,     // the mode set is on screen; wait a retrace
-    kPictureShown,       // the palette black, the picture drawn; wait a retrace
-    kPictureStartFade,
-    kPictureFadeIn,
-};
 
 void begin_show_mode13_picture_fade_in(Sim& g, u8 entry_count, ScreenPicture picture) {
     FrontendState& f = g.st.frontend;
@@ -354,39 +346,39 @@ void begin_show_mode13_picture_fade_in(Sim& g, u8 entry_count, ScreenPicture pic
     bios_mode_set(g, VideoMode::Colours256);
     f.mode13.picture = picture;
     f.mode13.fade_last_green = 0;
-    f.mode13.phase = kPictureModeSet;
+    f.mode13.phase = PictureFadeInPhase::ModeSet;
 }
 
 Pace step_show_mode13_picture_fade_in(Sim& g) {
     FrontendState& f = g.st.frontend;
     Mode13PictureMachine& m = f.mode13;
     switch (m.phase) {
-    case kPictureModeSet:
+    case PictureFadeInPhase::ModeSet:
         publish_screen(g);
-        m.phase = kPictureShown;
+        m.phase = PictureFadeInPhase::Shown;
         return Pace::Retrace;
-    case kPictureShown:
+    case PictureFadeInPhase::Shown:
         g.st.video.dac.fill(assets::Rgb6{});
         g.out.palette_cut = true;
         show_picture(g, m.picture);
         publish_screen(g);
-        m.phase = kPictureStartFade;
+        m.phase = PictureFadeInPhase::StartFade;
         return Pace::Retrace;
-    case kPictureStartFade: {
-        f.display_blanked = false;
+    case PictureFadeInPhase::StartFade: {
+        g.st.video.display_blanked = false;
         std::array<assets::Rgb6, 256> target{};
         const assets::Palette& pal = picture_of(g, m.picture).palette;
         std::copy_n(pal.begin(), std::min<std::size_t>(pal.size(), target.size()), target.begin());
         begin_fade_in_passes(g, target);
-        m.phase = kPictureFadeIn;
+        m.phase = PictureFadeInPhase::FadeIn;
         [[fallthrough]];
     }
-    case kPictureFadeIn: {
+    case PictureFadeInPhase::FadeIn: {
         const Pace p = step_fade_in_passes(g);
         if (p != Pace::Done) return p;
         const FadeInMachine& fade = f.fade_in;
         m.fade_last_green = fade.last_green;
-        m.phase = kPictureIdle;
+        m.phase = PictureFadeInPhase::Idle;
         return Pace::Done;
     }
     default: return Pace::Done;
@@ -397,22 +389,21 @@ u8 mode13_picture_last_green(const Sim& g) { return g.st.frontend.mode13.fade_la
 
 // ---- the MENU2 picture ---------------------------------------------------------------------------
 
-enum PlanarPicturePhase : u8 { kPlanarIdle = 0, kPlanarModeSet, kPlanarShow, kPlanarFadeIn };
 
 void begin_show_planar_picture(Sim& g) {
     level_video_mode(g);
-    g.st.frontend.planar.phase = kPlanarModeSet;
+    g.st.frontend.planar.phase = PlanarPicturePhase::ModeSet;
 }
 
 Pace step_show_planar_picture(Sim& g) {
     FrontendState& f = g.st.frontend;
     PlanarPictureMachine& m = f.planar;
     switch (m.phase) {
-    case kPlanarModeSet:
+    case PlanarPicturePhase::ModeSet:
         publish_screen(g);
-        m.phase = kPlanarShow;
+        m.phase = PlanarPicturePhase::Show;
         return Pace::Retrace;
-    case kPlanarShow: {
+    case PlanarPicturePhase::Show: {
         // The palette black, the four planes drawn; the fade in toward the picture's 16 colours
         // (the rest of the target is black) over the entry count the last fade left.
         g.st.video.dac.fill(assets::Rgb6{});
@@ -422,13 +413,13 @@ Pace step_show_planar_picture(Sim& g) {
         const assets::Palette& pal = g.game_assets().menu2.palette;
         std::copy_n(pal.begin(), std::min<std::size_t>(pal.size(), 16), target.begin());
         begin_fade_in_passes(g, target);
-        m.phase = kPlanarFadeIn;
+        m.phase = PlanarPicturePhase::FadeIn;
         [[fallthrough]];
     }
-    case kPlanarFadeIn: {
+    case PlanarPicturePhase::FadeIn: {
         const Pace p = step_fade_in_passes(g);
         if (p != Pace::Done) return p;
-        m.phase = kPlanarIdle;
+        m.phase = PlanarPicturePhase::Idle;
         return Pace::Done;
     }
     default: return Pace::Done;
@@ -446,9 +437,9 @@ Pace step_show_planar_picture(Sim& g) {
 void begin_fade_out_palette_to_black(Sim& g) {
     FrontendState& f = g.st.frontend;
     FadeOutMachine& m = f.fade_out;
-    m.phase = screens_detail::kFadeIdle;
+    m.phase = FadePhase::Idle;
     if (!g.cfg.fades) return;
-    m.phase = screens_detail::kFadeRunning;
+    m.phase = FadePhase::Running;
     m.lit_in_pass = 0;
     m.waited = false;
     m.pass = 0;
@@ -460,7 +451,7 @@ Pace step_fade_out_palette_to_black(Sim& g) {
     using namespace screens_detail;
     FrontendState& f = g.st.frontend;
     FadeOutMachine& m = f.fade_out;
-    if (m.phase == kFadeIdle) return Pace::Done;
+    if (m.phase == FadePhase::Idle) return Pace::Done;
     for (;;) {
         if (f.fade_entry_index % kFadeEntriesPerRetrace == 0 && !m.waited) {
             m.waited = true;
@@ -482,7 +473,7 @@ Pace step_fade_out_palette_to_black(Sim& g) {
         ++m.pass;
         set_fade_transition(g, TransitionPhase::Closing, m.pass);
         if (m.lit_in_pass == 0) {
-            m.phase = kFadeIdle;
+            m.phase = FadePhase::Idle;
             publish_palette(g);
             return Pace::Done;
         }
@@ -495,7 +486,6 @@ Pace step_fade_out_palette_to_black(Sim& g) {
 
 namespace {
 
-enum ButtonWaitPhase : u8 { kButtonFirstTurn = 0, kButtonWaitPress, kButtonWaitRelease, kButtonDone };
 
 bool button_down(const Sim& g) {
     return g.st.input.key_down_table[key_index(Key::F4)] != 0 || g.st.input.input_fire;
@@ -503,24 +493,24 @@ bool button_down(const Sim& g) {
 
 }  // namespace
 
-void begin_wait_for_button_press_release(Sim& g) { g.st.frontend.button_wait.phase = kButtonFirstTurn; }
+void begin_wait_for_button_press_release(Sim& g) { g.st.frontend.button_wait.phase = ButtonWaitPhase::FirstTurn; }
 
 // Original: WaitForButtonPressRelease. Two busy loops without a clock (timing.md 7 "Button
 // waits"): each iteration is one turn, first until F4 or fire is down, then until both are up.
 Pace step_wait_for_button_press_release(Sim& g) {
     ButtonWaitMachine& m = g.st.frontend.button_wait;
     switch (m.phase) {
-    case kButtonFirstTurn:
-        m.phase = kButtonWaitPress;
+    case ButtonWaitPhase::FirstTurn:
+        m.phase = ButtonWaitPhase::WaitPress;
         return Pace::Turn;
-    case kButtonWaitPress:
+    case ButtonWaitPhase::WaitPress:
         poll_input_state(g);
-        if (button_down(g)) m.phase = kButtonWaitRelease;
+        if (button_down(g)) m.phase = ButtonWaitPhase::WaitRelease;
         return Pace::Turn;
-    case kButtonWaitRelease:
+    case ButtonWaitPhase::WaitRelease:
         poll_input_state(g);
         if (button_down(g)) return Pace::Turn;
-        m.phase = kButtonDone;
+        m.phase = ButtonWaitPhase::Done;
         return Pace::Done;
     default: return Pace::Done;
     }

@@ -26,9 +26,56 @@ namespace pre2 {
 // the CS offset of UpdateModeSelectFrame / UpdateCodeEntryFrame).
 enum class MapScreenCallback : u8 { ModeSelect, CodeEntry };
 
+// The machines' phases (runtime/screens_*.cpp; Idle: not running, or done).
+enum class FadePhase : u8 { Idle = 0, Running = 1 };
+enum class ButtonWaitPhase : u8 { FirstTurn = 0, WaitPress, WaitRelease, Done };
+enum class PictureFadeInPhase : u8 {
+    Idle = 0,
+    ModeSet,     // the mode set is on screen; wait a retrace
+    Shown,       // the palette black, the picture drawn; wait a retrace
+    StartFade,
+    FadeIn,
+};
+enum class PlanarPicturePhase : u8 { Idle = 0, ModeSet, Show, FadeIn };
+enum class TitusPhase : u8 { Idle = 0, FadeIn, Hold, FadeOut };
+enum class PresentPhase : u8 { Idle = 0, FadeIn, Morph };
+enum class MapScreenPhase : u8 {
+    Idle = 0,
+    ShowFrame,    // set the display start, wait for the retrace
+    NextFrame,    // the frame's callback and the background repair
+    FadeOut,
+};
+enum class WorldMapPhase : u8 {
+    Idle = 0,
+    ScrollShow,    // set the display start, wait for the retrace
+    ScrollStep,    // one pixel of scroll, a new map column every 8
+    HoldShow,
+    HoldStep,
+    FadeOut,
+};
+enum class AttractScenePhase : u8 { Idle = 0, RunRight, RunRightPresent, RunLeft, RunLeftPresent };
+enum class GameOverScreenPhase : u8 { Idle = 0, Frame, FrameWait, Retrace, FadeOut };
+enum class FrontEndPhase : u8 {
+    Idle = 0,
+    Top,            // the restart point (also after a cancelled ENTER CODE)
+    MenuPicture,    // the MENU picture fades in
+    MenuWait,       // the menu waits for a key or the idle timeout
+    ModeScreen,
+    CodeScreen,
+    StartFade,      // a game starts: fade out
+    AttractFade,    // the idle timeout: fade out before MENU2
+    AttractPicture,
+    AttractScene,
+    DemoFade,
+    DemoFinalFade,
+};
+enum class TextPagePhase : u8 { Idle = 0, Wait };
+enum class PictureWaitPhase : u8 { Idle = 0, FadeIn, Button, FadeOut, Intro };
+enum class IntroPicturePhase : u8 { Idle = 0, Wait };
+
 // FadeOutPaletteToBlack (MODULE3).
 struct FadeOutMachine {
-    u8 phase = 0;               // 0 idle / done, 1 running
+    FadePhase phase = FadePhase::Idle;
     u16 lit_in_pass = 0;        // OR of (red << 8) | result over the pass: 0 = all black
     bool waited = false;        // the retrace wait of the current 32-entry group is over
     u16 pass = 0;               // completed passes (presentation)
@@ -36,7 +83,7 @@ struct FadeOutMachine {
 
 // fade_in_passes, of ShowMode13PictureFadeIn and ShowPlanarPicture.
 struct FadeInMachine {
-    u8 phase = 0;               // 0 idle / done, 1 running
+    FadePhase phase = FadePhase::Idle;
     std::array<assets::Rgb6, 256> target{};   // the palette at pal:0 (entries past the file's: 0)
     u8 last_green = 0;          // the green and blue of the last entry read (before its step)
     u8 last_blue = 0;
@@ -47,24 +94,24 @@ struct FadeInMachine {
 
 // WaitForButtonPressRelease (system.c).
 struct ButtonWaitMachine {
-    u8 phase = 0;               // 0 first poll pending, 1 wait for press, 2 wait for release, 3 done
+    ButtonWaitPhase phase = ButtonWaitPhase::FirstTurn;
 };
 
 // ShowMode13PictureFadeIn (MODULE3).
 struct Mode13PictureMachine {
-    u8 phase = 0;
+    PictureFadeInPhase phase = PictureFadeInPhase::Idle;
     ScreenPicture picture = ScreenPicture::None;
     u8 fade_last_green = 0;     // the last green the fade read: the PRESENT morph's first count
 };
 
 // ShowPlanarPicture (MENU2).
 struct PlanarPictureMachine {
-    u8 phase = 0;
+    PlanarPicturePhase phase = PlanarPicturePhase::Idle;
 };
 
 // ShowTitusScreen.
 struct TitusMachine {
-    u8 phase = 0;
+    TitusPhase phase = TitusPhase::Idle;
     u8 hold = 0;                // retraces waited of the 46h hold
 };
 
@@ -72,7 +119,7 @@ struct TitusMachine {
 // point: it is read from the DAC and every component written to both), so only the loop
 // counters live here.
 struct PresentMachine {
-    u8 phase = 0;
+    PresentPhase phase = PresentPhase::Idle;
     u16 k = 0;                  // component 0..2FFh of the pass
     u8 writes_since_retrace = 0;   // the 82-write retrace counter (continuous across passes)
     u16 snapped_in_pass = 0;    // components snapped in the pass
@@ -81,12 +128,12 @@ struct PresentMachine {
 
 // RunCallbackMapScreen.
 struct MapScreenMachine {
-    u8 phase = 0;
+    MapScreenPhase phase = MapScreenPhase::Idle;
 };
 
 // ShowWorldMapScrollIn.
 struct WorldMapMachine {
-    u8 phase = 0;
+    WorldMapPhase phase = WorldMapPhase::Idle;
     u8 hold = 0;                // retraces left in the hold (from 46h down)
     i16 marker_x = 0;           // the stamped marker's top-left in map pixels ((x >> 3) * 8,
     i16 marker_y = 0;           // (y - 20h) & FFh)
@@ -95,23 +142,29 @@ struct WorldMapMachine {
 
 // RunLevelIntroScene.
 struct IntroSceneMachine {
-    u8 phase = 0;
+    AttractScenePhase phase = AttractScenePhase::Idle;
     u16 run_frames = 0;         // frames of the run to the right
 };
 
 // RunGameOverScreen.
 struct GameOverMachine {
-    u8 phase = 0;
+    GameOverScreenPhase phase = GameOverScreenPhase::Idle;
 };
 
 // RunFrontEnd.
 struct FrontEndMachine {
-    u8 phase = 0;
+    FrontEndPhase phase = FrontEndPhase::Idle;
 };
 
 // The text screens and the picture sequences with one phase each.
-struct SequenceMachine {
-    u8 phase = 0;
+struct TextPageMachine {
+    TextPagePhase phase = TextPagePhase::Idle;
+};
+struct PictureWaitMachine {
+    PictureWaitPhase phase = PictureWaitPhase::Idle;
+};
+struct IntroPictureMachine {
+    IntroPicturePhase phase = IntroPicturePhase::Idle;
 };
 
 struct FrontendState {
@@ -143,15 +196,7 @@ struct FrontendState {
     u8 fade_entry_count = 0;            // FadeEntryCount, image 0
     u8 fade_entry_index = 0;            // FadeEntryIndex
 
-    // ---- the video state the screens program ---------------------------------------------------
-    // What the original sets in the VGA and the pictures show (ScreenScene::blank, RingView::pel).
-    // The picture is black while the original has the video output off (DisableVideoOutput, the
-    // attribute controller's PAS bit clear) until a mode set or a pel panning write turns it on.
-    bool display_blanked = false;
-    // The pixels (0..7) the map screens' ring view is shifted left beyond its byte start: the
-    // attribute controller's pel panning register as last written. Its first frame keeps the
-    // previous value.
-    u8 ring_pixel_pan = 0;
+    // ---- what the screens show (the display's blanking and pel pan: VideoState) ----------------
     // MODE / ENTER CODE: the MOTIF pixel that MapScrollX / MapScrollY put at the window's
     // top-left (bookkeeping for RingView::motif_x / motif_y; nothing reads it back).
     u16 motif_x = 0;
@@ -176,11 +221,11 @@ struct FrontendState {
     IntroSceneMachine intro_scene;
     GameOverMachine game_over;
     FrontEndMachine front_end;
-    SequenceMachine late_year_credits;
-    SequenceMachine credits;
-    SequenceMachine intro_body;         // ShowIntroBody (TryShowIntroKeyed, ShowIntroPicture)
-    SequenceMachine ending;
-    SequenceMachine castle;
+    TextPageMachine late_year_credits;
+    TextPageMachine credits;
+    IntroPictureMachine intro_body;     // ShowIntroBody (TryShowIntroKeyed, ShowIntroPicture)
+    PictureWaitMachine ending;
+    PictureWaitMachine castle;
 };
 
 }  // namespace pre2

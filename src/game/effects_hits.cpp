@@ -144,7 +144,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     creature.state = kCreatureDying;
 
     if (!(spawner.flags & assets::kSpawnerFall)) {
-        spawn_effect_burst(g, Burst{creature.x, creature.y, kFrameDrawn | kBonesFrame}, 48, -128, 6);
+        spawn_effect_burst(g, Burst{creature.x, creature.y, kFrameDrawn | kBonesFrame}, kBonesSpeedX, kBonesSpeedY, 6);
         return;
     }
     // The knockback: up at 8 times the attack power (at most 25), sideways at half that, away from
@@ -199,8 +199,8 @@ void hit_with_weapons(Sim& g) {
         if (s.slots.header(slot).is_free()) continue;
         if (!hit_creature_with_weapon(g, slot)) hit_secret_cells(g, slot);
     }
-    if (!s.per_life.player.has_glider && !s.slots.attack.is_free()) {
-        const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
+    if (!s.per_life.player.has_glider && !s.slots.overlay.is_free()) {
+        const bool hit = hit_creature_with_weapon(g, kSlotOverlay) || hit_secret_cells(g, kSlotOverlay);
         if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }
 }

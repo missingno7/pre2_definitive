@@ -187,7 +187,7 @@ void scenario(Probe& p, const std::string& name) {
         begin_run_front_end(g);
         int frame0 = -1, menu = -1;
         p.run(step_run_front_end, [&](int i) {
-            if (menu < 0 && p.st->frontend.front_end.phase == 3) menu = i;   // the menu wait
+            if (menu < 0 && p.st->frontend.front_end.phase == FrontEndPhase::MenuWait) menu = i;   // the menu wait
             if (menu >= 0 && i == menu + 2) {
                 p.shot("menu_0");
                 p.key(Key::N1, true);
@@ -225,7 +225,7 @@ void scenario(Probe& p, const std::string& name) {
         begin_run_front_end(g);
         int frame0 = -1, menu = -1;
         p.run(step_run_front_end, [&](int i) {
-            if (menu < 0 && p.st->frontend.front_end.phase == 3) menu = i;
+            if (menu < 0 && p.st->frontend.front_end.phase == FrontEndPhase::MenuWait) menu = i;
             if (menu >= 0 && i == menu + 2) p.key(Key::N2, true);
             if (menu >= 0 && i == menu + 3) {
                 p.key(Key::N2, false);
@@ -247,7 +247,7 @@ void scenario(Probe& p, const std::string& name) {
         begin_run_front_end(g);
         int frame0 = -1, menu = -1;
         p.run(step_run_front_end, [&](int i) {
-            if (menu < 0 && p.st->frontend.front_end.phase == 3) menu = i;
+            if (menu < 0 && p.st->frontend.front_end.phase == FrontEndPhase::MenuWait) menu = i;
             if (menu >= 0 && i == menu + 2) p.key(Key::N2, true);
             if (menu >= 0 && i == menu + 3) {
                 p.key(Key::N2, false);
@@ -346,7 +346,7 @@ void scenario(Probe& p, const std::string& name) {
         begin_show_castle_picture(g);
         p.run(step_show_castle_picture, [&](int i) {
             static int pressed = -1;
-            if (pressed < 0 && p.st->frontend.castle.phase == 2 && p.st->frontend.button_wait.phase == 1) {
+            if (pressed < 0 && p.st->frontend.castle.phase == PictureWaitPhase::Button && p.st->frontend.button_wait.phase == ButtonWaitPhase::WaitPress) {
                 p.shot("castle_0");
                 p.key(Key::Space, true);
                 pressed = i;
@@ -357,7 +357,7 @@ void scenario(Probe& p, const std::string& name) {
         begin_show_ending_picture(g);
         p.run(step_show_ending_picture, [&](int i) {
             static int pressed = -1;
-            if (pressed < 0 && p.st->frontend.ending.phase == 2 && p.st->frontend.button_wait.phase == 1) {
+            if (pressed < 0 && p.st->frontend.ending.phase == PictureWaitPhase::Button && p.st->frontend.button_wait.phase == ButtonWaitPhase::WaitPress) {
                 p.shot("ending_0");
                 p.key(Key::Space, true);
                 pressed = i;

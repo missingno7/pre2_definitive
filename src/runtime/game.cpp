@@ -31,14 +31,13 @@ namespace {
 // the left edge to +1 at the right edge. Sources in screen space (the exit tally's flying
 // records) are pixels of the 320-pixel screen; the others are world pixels, so the camera's left
 // edge is taken off and the view is the simulation's own (wider in the widescreen simulation).
-constexpr int kViewWidth = 320;
 
 AudioEvent audio_event(const AudioCommand& c, LogicalTime at, const GameState& st) {
     AudioEvent e;
     e.at = at;
     e.command = c;
     if (c.kind != AudioCommandKind::SoundEffect || c.source.kind == AudioSourceKind::None) return e;
-    const i32 camera_x = static_cast<i32>(st.camera.camera_col) * 16 + st.view.modern.fine_x;
+    const i32 camera_x = camera_px_x(st);
     const i32 screen_x = c.source.screen_space ? c.source.x : c.source.x - camera_x;
     const float half = static_cast<float>(c.source.screen_space ? kViewWidth : std::max<int>(st.view.geo.width_px, kViewWidth)) / 2.0f;
     e.pan = std::clamp((static_cast<float>(screen_x) - half) / half, -1.0f, 1.0f);

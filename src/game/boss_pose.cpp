@@ -43,7 +43,7 @@ void attach(BossPose& child, const BossPose& parent, bool mirrored) {
 // The five parts of `op` from the anchor's position (Original: ComputeBossPose).
 void compute_pose(Sim& g, const tables::BossOp& op) {
     auto& pose = g.st.boss.boss_pose;
-    const bool mirrored = g.st.boss.boss_mirrored != 0;
+    const bool mirrored = g.st.boss.boss_mirrored;
 
     pose[kAnchor].frame = op.frames[kAnchor];
     pose[kBody].frame = op.frames[kBody];

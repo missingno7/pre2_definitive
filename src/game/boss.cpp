@@ -230,8 +230,8 @@ void gorilla_hit(Sim& g, unsigned slot) {
 // The player's weapons against the gorilla (Original: CheckBossHits): the club (slot 0), then
 // the thrown weapons (slots 2..5); at most one hit per frame.
 void check_weapon_hits(Sim& g) {
-    if (weapon_hits_gorilla(g, kSlotAttack)) {
-        gorilla_hit(g, kSlotAttack);
+    if (weapon_hits_gorilla(g, kSlotOverlay)) {
+        gorilla_hit(g, kSlotOverlay);
         return;
     }
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
@@ -538,7 +538,7 @@ void update_boss_fight(Sim& g) {
 
     // Facing and distance. BossMirrored compares the positions unsigned, as the original does.
     const i16 player_x = g.st.slots.player.x;
-    w.boss_mirrored = as_unsigned(boss.boss_x) < as_unsigned(player_x) ? 1 : 0;
+    w.boss_mirrored = as_unsigned(boss.boss_x) < as_unsigned(player_x);
     const int distance = std::abs(wrap16(player_x - boss.boss_x));
     w.boss_dist_x = static_cast<u16>(distance);
     if (distance > kActiveRangeX) return;

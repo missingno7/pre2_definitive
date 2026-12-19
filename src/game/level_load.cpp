@@ -86,7 +86,7 @@ Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
     return t;
 }
 
-// ---- the level segment ---------------------------------------------------------------------------
+// ---- the map's memory (the original's level segment) --------------------------------------------
 
 // The planar byte of colour bit `plane` of pixels 8 * half .. 8 * half + 7 of a tile row.
 u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half) {
@@ -99,8 +99,9 @@ u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half)
 
 }  // namespace
 
-// The 64K of the level segment as LoadLevel leaves it. The original stashes it in video memory
-// while UNION.SQZ is decoded over it and copies it back so that every byte gets back its value:
+// The 64K of the map's memory (the original's level segment) as LoadLevel leaves it. The original
+// stashes it in video memory while UNION.SQZ is decoded over it and copies it back so that every
+// byte gets back its value:
 // the decoded level file (level-format.md 7 step 6): the map (MapRows x 256), TileIndexTable (256
 // little-endian words), the file graphics (128 planar bytes each: plane 0..3, 16 rows x 2 bytes)
 // and the level's state block. The backdrop load then overwrites it from row MapRows on
@@ -116,7 +117,7 @@ u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half)
 // map's top (loose pieces, creatures, thrown weapons, the player) asks for a cell of row -1 and
 // below, and the 16-bit offset wraps to the segment end: the original reads these leftovers, here
 // the sky is empty (docs/DEVIATIONS.md, "Cells above the map").
-void fill_level_segment(LevelState& level, const assets::LevelFile& file) {
+void fill_map_memory(LevelState& level, const assets::LevelFile& file) {
     std::array<u8, kMapBytes>& seg = level.map;
     seg.fill(0);
     std::size_t pos = 0;
@@ -146,7 +147,7 @@ namespace {
 // rows) overwrite the segment from offset MapRows * 256. Not modelled: one word 40 rows past
 // MapRows that LoadLevel then overwrites with a word of video memory, beyond any view or map read.
 void overlay_backdrop(Sim& g, const assets::IndexedImage& back) {
-    decode_picture_into_level_segment(g, back, std::size_t{g.st.level.map_rows} << 8);
+    decode_picture_into_map_memory(g, back, std::size_t{g.st.level.map_rows} << 8);
 }
 
 // ---- tile cache classification -------------------------------------------------------------------
@@ -180,11 +181,11 @@ void classify_tile_cache(Sim& g, const assets::LevelFile& file) {
             g.st.level.tile_class_table[t] = 0;
         } else if (transparent == static_cast<std::ptrdiff_t>(gfx.pixels.size())) {
             g.st.level.tile_class_table[t] = 1;
-            g.st.camera.grid_dirty_flag = 1;
+            g.st.present.overlay_tiles_in_view = 1;
         } else {
             ++masked_class;
             g.st.level.tile_class_table[t] = masked_class;
-            g.st.camera.grid_dirty_flag = 1;
+            g.st.present.overlay_tiles_in_view = 1;
         }
     }
     g.st.present.prev_camera_col = kRedrawRequestAtLoad;   // the next frame redraws everything
@@ -212,7 +213,7 @@ void build_animated_tile_tables(Sim& g) {
         for (unsigned i = 0; i < 3; ++i) lv.anim_tile_flags[t + i] = 1;
         t += 2;
     }
-    g.st.camera.anim_visible_flag = any_animated ? 1 : 0;
+    g.st.present.animated_tiles_in_view = any_animated ? 1 : 0;
 }
 
 // ---- level fix-ups ---------------------------------------------------------------------------------
@@ -344,8 +345,8 @@ bool is_collectible(u16 frame) { return (frame >= 0x6E && frame <= 0x75) || (fra
 
 }  // namespace
 
-// LoadSqzFile of a planar picture into the level segment.
-void decode_picture_into_level_segment(Sim& g, const assets::IndexedImage& picture, std::size_t offset) {
+// LoadSqzFile of a planar picture into the map's memory (the level segment).
+void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture, std::size_t offset) {
     std::array<u8, kMapBytes>& seg = g.st.level.map;
     for (unsigned plane = 0; plane < 4; ++plane) {
         for (int y = 0; y < picture.height; ++y) {
@@ -386,7 +387,7 @@ void load_level(Sim& g, u8 level) {
     // LoadSqzFile(LEVELn) + LoadLevelTileSet: MapRows from LevelMapRowsTable[CurrentLevel].
     s.level.map_rows = tables::kLevelMapRowsTable[s.game.current_level];
     if (s.level.map_rows != la.file.map_rows) unreachable_quirk("LoadLevel: level file rows differ from LevelMapRowsTable");
-    fill_level_segment(g.st.level, la.file);
+    fill_map_memory(g.st.level, la.file);
 
     // The level's state block.
     s.level.tables = la.state.tables;

@@ -104,8 +104,7 @@ inline constexpr std::size_t kItemTallyCount = 0x71;
 struct GameProgress {
     u8 lives = 0;                     // Lives (new game 2)
     u16 extra_life_blocks = 0;        // ExtraLifeBlocks
-    u16 score_low = 0;                // ScoreLow / ScoreHigh
-    u16 score_high = 0;
+    u32 score = 0;                    // ScoreHigh:ScoreLow (two words in the original)
     std::array<u8, kItemTallyCount> item_tally_counts{};  // ItemTallyCounts (per level; ResetItemTally)
     u16 item_total = 0;               // ItemTotal
     u8 bonus_letter_mask = 0;         // BonusLetterMask
@@ -115,13 +114,8 @@ struct GameProgress {
     u8 current_level = 0;             // CurrentLevel
     u8 expert_mode = 0;               // ExpertMode
 
-    // The score is a 32-bit count kept in two words; it wraps at 2^32 like the original's add/adc.
-    constexpr u32 score() const { return u32{score_high} << 16 | score_low; }
-    constexpr void add_score(u16 points) {
-        const u32 sum = score() + points;
-        score_low = static_cast<u16>(sum);
-        score_high = static_cast<u16>(sum >> 16);
-    }
+    // The score wraps at 2^32 like the original's add/adc on its two words.
+    constexpr void add_score(u16 points) { score += points; }
 };
 
 // ---- L: level (LoadLevel / LevelStart; never restored by a respawn) ----------------------------
@@ -355,8 +349,6 @@ struct LifeState {
 struct Camera {                       // camera.md; F/L
     u16 camera_col = 0;               // CameraCol: tile column (byte reads = low byte)
     u16 camera_row = 0;               // CameraRow
-    u8 grid_dirty_flag = 0;           // GridDirtyFlag (T, tick to tick)
-    u8 anim_visible_flag = 0;         // AnimVisibleFlag (T): an animated tile is in view (AnimateTiles)
 };
 
 // ---- L*: boss fight workspace (never reset; bosses.md 2) --------------------------------------
@@ -377,8 +369,8 @@ struct GorillaFight {
 struct BossWorkspace {
     GorillaFight fight{};
     u16 boss_state_timer = 0;
-    u8 boss_op_byte = 0;
-    u8 boss_mirrored = 0;
+    u8 boss_op_byte = 0;              // BossOpByte: the animation op last run (its pose | kLoweredPose)
+    bool boss_mirrored = false;       // BossMirrored: the player is to the right (the parts mirror)
     u16 boss_dist_x = 0;
     u16 boss_hit_tick = 0;
     BossAnimRef boss_anim_cursor = tables::kBossAnimDormant;  // image: kBossAnimDormant
@@ -391,25 +383,27 @@ struct BossWorkspace {
 
 // ---- L5: level-5 sequence (TryCaveTrigger level 5; bosses.md 3) -------------------------------
 
+// The tree (game/boss_level5.cpp).
 struct Level5State {
-    u8 tree_hit_recoil = 0;
-    u8 tree_hits_left = 0;
-    u16 tree_phase = 0;
-    u8 tree_foliage_frame = 0;
-    u8 tree_branch_b_pose = 0;
+    u8 tree_hit_recoil = 0;      // frames left of the recoil after a hit (6 down)
+    u8 tree_hits_left = 0;       // hits that end this phase (5, then 7)
+    u16 tree_phase = 0;          // 0 foliage, 1 branch B, 2 branch A is the target; 3 defeated
+    u8 tree_foliage_frame = 0;   // the foliage's frame 0..2 (it sways every 4 sprite passes)
+    u8 tree_branch_b_pose = 0;   // the branches' poses: 0..2 in the cycle, 3 after a hit
     u8 tree_branch_a_pose = 0;
-    u8 tree_step_timer = 0;
-    u8 tree_steps_left = 0;
+    u8 tree_step_timer = 0;      // frames to the next pose step (or of the rest)
+    u8 tree_steps_left = 0;      // pose steps before the next rest
 };
 
 // ---- F*: level-9 script workspace (bosses.md 4) ---------------------------------------------
 
+// The minotaur's script (game/boss_level9.cpp).
 struct Level9State {
-    Level9ScheduleRef level9_schedule_cursor{};               // image: entry 0
-    u8 level9_repeats_left = 0;
-    u8 level9_hit_cycle = 0;
-    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // image: kLevel9ScriptIdle; 0xFFFF after the reset
-    u16 level9_boss_energy = 0;       // byte decrement on the low byte
+    Level9ScheduleRef level9_schedule_cursor{};   // the schedule entry next run (image: entry 0)
+    u8 level9_repeats_left = 0;                   // runs of the current script still to go
+    u8 level9_hit_cycle = 0;                      // hits mod 4: every fourth runs its own script
+    Level9ScriptRef level9_script_ptr = tables::kLevel9ScriptIdle;  // the script running (image: kLevel9ScriptIdle; 0xFFFF after the reset)
+    u16 level9_boss_energy = 0;                   // the hits decrement the low byte only
 };
 
 // ---- T: the original's parameter and result words -------------------------------------------
@@ -446,8 +440,16 @@ struct RespawnSnapshot {
 
 // ---- presentation state the simulation drives (DAC) ------------------------------------------
 
-struct VideoState {                   // S: the VGA DAC as last programmed (fades read it back)
-    std::array<assets::Rgb6, 256> dac{};
+struct VideoState {                   // S: the display as the game last programmed it
+    std::array<assets::Rgb6, 256> dac{};   // the VGA DAC (the fades read it back)
+    // The picture is black while the original has the video output off (DisableVideoOutput, the
+    // attribute controller's PAS bit clear) until a mode set or a pel panning write turns it on
+    // (ScreenScene::blank).
+    bool display_blanked = false;
+    // The pixels (0..7) the map screens' ring view is shifted left beyond its byte start: the
+    // attribute controller's pel panning register as last written (RingView::pel). Its first frame
+    // keeps the previous value.
+    u8 ring_pixel_pan = 0;
 };
 
 // ---- S: audio device state the game logic reads (audio.md 5) ---------------------------------
@@ -517,11 +519,11 @@ inline void reset_life_block(GameState& s) {
 // ResetRenderSlots: slots 1..115 all 0, then every frame word 0xFFFF and blink 0, then
 // PlayerX/Y = LevelStartX/Y. Slot 0 keeps x, y (and its body, which it does not have).
 inline void reset_render_slots(GameState& s) {
-    const SlotHeader keep0 = s.slots.attack;
+    const SlotHeader keep0 = s.slots.overlay;
     s.slots = RenderSlots{};
     s.screens = ScreenSlotBodies{};
-    s.slots.attack.x = keep0.x;
-    s.slots.attack.y = keep0.y;
+    s.slots.overlay.x = keep0.x;
+    s.slots.overlay.y = keep0.y;
     for (unsigned i = 0; i < kWideSlotCount; ++i) {   // the widescreen extensions with them
         SlotHeader& h = s.slots.header(i);
         h.frame = kSlotFree;
@@ -555,7 +557,7 @@ inline void reset_flies(GameState& s) {
 // PopupRingHead = dust slot 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
 // LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
 inline void reset_level_scalars(GameState& s) {
-    s.slots.player.sub_anim_key = 0;
+    s.slots.player.sub_anim_key = kNoIdleVariation;
     s.life.dust_head = 0;
     s.life.energy = 3;
     s.level9.level9_script_ptr = kLevel9NotStarted;
@@ -591,13 +593,12 @@ inline void reset_item_tally(GameState& s, bool clear_counts = true) {
     s.game.item_total = 0;
 }
 
-// GameOverPath: PlayerFrameWord = 0Dh, CurrentLevel = 0, Score = 0, ExtraLifeBlocks = 0,
+// GameOverPath: PlayerFrameWord = 0Dh (the long fall's body, unmirrored), CurrentLevel = 0, Score = 0, ExtraLifeBlocks = 0,
 // then ResetItemTally (into the game's data).
 inline void game_over_path_reset(GameState& s) {
-    s.slots.player.frame = 0x000D;
+    s.slots.player.frame = kFrameFallingLong;
     s.game.current_level = 0;
-    s.game.score_low = 0;
-    s.game.score_high = 0;
+    s.game.score = 0;
     s.game.extra_life_blocks = 0;
     reset_item_tally(s);
 }

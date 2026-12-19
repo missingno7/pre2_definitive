@@ -73,8 +73,8 @@ Summary summarize(Game& game, const std::vector<AudioBlock>& audio) {
     put(r.bytes, s.rng.random_seed);
     put(r.bytes, s.game.current_level);
     put(r.bytes, s.game.lives);
-    put(r.bytes, s.game.score_low);
-    put(r.bytes, s.game.score_high);
+    put(r.bytes, static_cast<u16>(s.game.score));
+    put(r.bytes, static_cast<u16>(s.game.score >> 16));
     put(r.bytes, s.game.item_total);
     put(r.bytes, s.input_log.input_log_cursor);
     put(r.bytes, s.input_log.demo_playback);

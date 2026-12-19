@@ -53,7 +53,7 @@ void reset_level_state(Sim& g) {
     GameState& s = g.st;
     reset_life_block(s);
     restore_level_block(s);     // the level's state block from its template
-    s.slots.player.sub_anim_key = 0;
+    s.slots.player.sub_anim_key = kNoIdleVariation;
     s.present.request_full_redraw();
     s.life.dust_head = 0;                 // the dust starts at its first slot
     reset_render_slots(g);

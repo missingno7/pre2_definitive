@@ -25,38 +25,37 @@ constexpr u8 kFadeEntriesAll = 255;
 // ---- TITUS ---------------------------------------------------------------------------------------
 
 namespace {
-enum TitusPhase : u8 { kTitusIdle = 0, kTitusFadeIn, kTitusHold, kTitusFadeOut };
 constexpr u8 kTitusHoldRetraces = 70;   // one second
 }  // namespace
 
 // Original: ShowTitusScreen. The TITUS picture fades in, stays a second and fades out.
 void begin_show_titus_screen(Sim& g) {
     begin_show_mode13_picture_fade_in(g, kFadeEntries16, ScreenPicture::Titus);
-    g.st.frontend.titus.phase = kTitusFadeIn;
+    g.st.frontend.titus.phase = TitusPhase::FadeIn;
 }
 
 Pace step_show_titus_screen(Sim& g) {
     TitusMachine& m = g.st.frontend.titus;
     switch (m.phase) {
-    case kTitusFadeIn: {
+    case TitusPhase::FadeIn: {
         const Pace p = step_show_mode13_picture_fade_in(g);
         if (p != Pace::Done) return p;
         m.hold = 0;
-        m.phase = kTitusHold;
+        m.phase = TitusPhase::Hold;
         [[fallthrough]];
     }
-    case kTitusHold:
+    case TitusPhase::Hold:
         if (m.hold < kTitusHoldRetraces) {
             ++m.hold;
             return Pace::Retrace;
         }
         begin_fade_out_palette_to_black(g);
-        m.phase = kTitusFadeOut;
+        m.phase = TitusPhase::FadeOut;
         [[fallthrough]];
-    case kTitusFadeOut: {
+    case TitusPhase::FadeOut: {
         const Pace p = step_fade_out_palette_to_black(g);
         if (p != Pace::Done) return p;
-        m.phase = kTitusIdle;
+        m.phase = TitusPhase::Idle;
         return Pace::Done;
     }
     default: return Pace::Done;
@@ -66,7 +65,6 @@ Pace step_show_titus_screen(Sim& g) {
 // ---- PRESENT -------------------------------------------------------------------------------------
 
 namespace {
-enum PresentPhase : u8 { kPresentIdle = 0, kPresentFadeIn, kPresentMorph };
 constexpr u16 kMorphComponents = 3 * 256;
 constexpr u8 kMorphWritesPerRetrace = 82;
 }  // namespace
@@ -75,14 +73,14 @@ constexpr u8 kMorphWritesPerRetrace = 82;
 // and the whole palette morphs toward the title's own colours.
 void begin_show_present_title(Sim& g) {
     begin_show_mode13_picture_fade_in(g, kFadeEntriesAll, ScreenPicture::Present);
-    g.st.frontend.present.phase = kPresentFadeIn;
+    g.st.frontend.present.phase = PresentPhase::FadeIn;
 }
 
 Pace step_show_present_title(Sim& g) {
     FrontendState& f = g.st.frontend;
     PresentMachine& m = f.present;
     switch (m.phase) {
-    case kPresentFadeIn: {
+    case PresentPhase::FadeIn: {
         const Pace p = step_show_mode13_picture_fade_in(g);
         if (p != Pace::Done) return p;
         // The 320x93 logo strip over the top rows (under the palette the fade left).
@@ -95,10 +93,10 @@ Pace step_show_present_title(Sim& g) {
         f.transition_phase = static_cast<u8>(TransitionPhase::Opening);
         f.transition_step = 0;
         publish_screen(g);
-        m.phase = kPresentMorph;
+        m.phase = PresentPhase::Morph;
         [[fallthrough]];
     }
-    case kPresentMorph:
+    case PresentPhase::Morph:
         // Passes over the 768 components toward the morph palette; a retrace after every 82
         // writes, counted across passes.
         for (;;) {
@@ -106,7 +104,7 @@ Pace step_show_present_title(Sim& g) {
                 ++m.pass;
                 f.transition_step = m.pass;
                 if (m.snapped_in_pass == 0) {   // quirk: ends on the first pass without a snap (frontend.md 2.4)
-                    m.phase = kPresentIdle;
+                    m.phase = PresentPhase::Idle;
                     f.transition_kind = 0;
                     publish_screen(g);
                     return Pace::Done;
@@ -134,31 +132,27 @@ Pace step_show_present_title(Sim& g) {
 
 // ---- CASTLE (before levels 8 and 9 in beginner mode) ---------------------------------------------
 
-namespace {
-enum PictureWaitPhase : u8 { kPictureWaitIdle = 0, kPictureWaitFadeIn, kPictureWaitButton, kPictureWaitFadeOut, kPictureWaitIntro };
-}  // namespace
-
 // The beginner game ends after level 7: the CASTLE picture until a button press, then the front
 // end again.
 void begin_show_castle_picture(Sim& g) {
     begin_show_mode13_picture_fade_in(g, kFadeEntriesAll, ScreenPicture::Castle);
-    g.st.frontend.castle.phase = kPictureWaitFadeIn;
+    g.st.frontend.castle.phase = PictureWaitPhase::FadeIn;
 }
 
 Pace step_show_castle_picture(Sim& g) {
-    SequenceMachine& m = g.st.frontend.castle;
+    PictureWaitMachine& m = g.st.frontend.castle;
     switch (m.phase) {
-    case kPictureWaitFadeIn: {
+    case PictureWaitPhase::FadeIn: {
         const Pace p = step_show_mode13_picture_fade_in(g);
         if (p != Pace::Done) return p;
         begin_wait_for_button_press_release(g);
-        m.phase = kPictureWaitButton;
+        m.phase = PictureWaitPhase::Button;
         [[fallthrough]];
     }
-    case kPictureWaitButton: {
+    case PictureWaitPhase::Button: {
         const Pace p = step_wait_for_button_press_release(g);
         if (p != Pace::Done) return p;
-        m.phase = kPictureWaitIdle;
+        m.phase = PictureWaitPhase::Idle;
         return Pace::Done;
     }
     default: return Pace::Done;
@@ -169,7 +163,6 @@ Pace step_show_castle_picture(Sim& g) {
 
 namespace {
 
-enum IntroPicturePhase : u8 { kIntroPictureIdle = 0, kIntroPictureWait };
 
 // Original: ShowIntroBody. The 640x480 picture in 16 greys until a button press.
 void begin_show_intro_body(Sim& g) {
@@ -185,17 +178,17 @@ void begin_show_intro_body(Sim& g) {
     f.display.picture = ScreenPicture::Intro;
     publish_screen(g);
     begin_wait_for_button_press_release(g);
-    f.intro_body.phase = kIntroPictureWait;
+    f.intro_body.phase = IntroPicturePhase::Wait;
 }
 
 Pace step_show_intro_body(Sim& g) {
-    SequenceMachine& m = g.st.frontend.intro_body;
-    if (m.phase != kIntroPictureWait) return Pace::Done;
+    IntroPictureMachine& m = g.st.frontend.intro_body;
+    if (m.phase != IntroPicturePhase::Wait) return Pace::Done;
     const Pace p = step_wait_for_button_press_release(g);
     if (p != Pace::Done) return p;
     level_video_mode(g);
     publish_screen(g);
-    m.phase = kIntroPictureIdle;
+    m.phase = IntroPicturePhase::Idle;
     return Pace::Done;
 }
 
@@ -242,46 +235,46 @@ Pace step_show_intro_picture(Sim& g) { return step_show_intro_body(g); }
 void begin_show_ending_picture(Sim& g) {
     level_video_mode(g);
     begin_show_mode13_picture_fade_in(g, kFadeEntries16, ScreenPicture::TheEnd);
-    g.st.frontend.ending.phase = kPictureWaitFadeIn;
+    g.st.frontend.ending.phase = PictureWaitPhase::FadeIn;
 }
 
 Pace step_show_ending_picture(Sim& g) {
-    SequenceMachine& m = g.st.frontend.ending;
+    PictureWaitMachine& m = g.st.frontend.ending;
     switch (m.phase) {
-    case kPictureWaitFadeIn: {
+    case PictureWaitPhase::FadeIn: {
         const Pace p = step_show_mode13_picture_fade_in(g);
         if (p != Pace::Done) return p;
         begin_wait_for_button_press_release(g);
-        m.phase = kPictureWaitButton;
+        m.phase = PictureWaitPhase::Button;
         [[fallthrough]];
     }
-    case kPictureWaitButton: {
+    case PictureWaitPhase::Button: {
         const Pace p = step_wait_for_button_press_release(g);
         if (p != Pace::Done) return p;
         begin_fade_out_palette_to_black(g);
-        m.phase = kPictureWaitFadeOut;
+        m.phase = PictureWaitPhase::FadeOut;
         [[fallthrough]];
     }
-    case kPictureWaitFadeOut: {
+    case PictureWaitPhase::FadeOut: {
         const Pace p = step_fade_out_palette_to_black(g);
         if (p != Pace::Done) return p;
         if (!begin_show_intro_picture(g)) {
-            m.phase = kPictureWaitIdle;
+            m.phase = PictureWaitPhase::Idle;
             return Pace::Done;
         }
-        m.phase = kPictureWaitIntro;
+        m.phase = PictureWaitPhase::Intro;
         [[fallthrough]];
     }
-    case kPictureWaitIntro: {
+    case PictureWaitPhase::Intro: {
         const Pace p = step_show_intro_picture(g);
         if (p != Pace::Done) return p;
-        m.phase = kPictureWaitIdle;
+        m.phase = PictureWaitPhase::Idle;
         return Pace::Done;
     }
     default: return Pace::Done;
     }
 }
 
-unsigned ending_restart_value(const Sim&) { return 1; }
+LevelRestart ending_restart_value(const Sim&) { return LevelRestart::FrontEnd; }
 
 }  // namespace pre2

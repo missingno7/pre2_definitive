@@ -123,7 +123,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         v.camera_min_col = min_col;
         v.camera_max_col = max_col;
         s.present.request_full_redraw();
-        s.camera.grid_dirty_flag = 1;
+        s.present.overlay_tiles_in_view = 1;
     }
     pan_camera(g, target_col, target_row, false);   // the variant has arrived: nothing to do
     s.live.header.camera_right_limit_col = saved_limit;

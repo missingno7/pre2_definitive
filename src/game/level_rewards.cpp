@@ -35,9 +35,8 @@ void update_dust(Sim& g) {
         // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
         const u16 next = t.frame_number() + 1;
         --t.y;
-        const u16 frame = next >= kDustEndFrame ? kSlotFree : next;
-        if (frame == kSlotFree && !t.is_free()) bump_slot_generation(g, kSlotDust0 + k);   // rule (b)
-        t.frame = frame;
+        // (a free slot's masked frame plus one is past the end, so a free puff stays free)
+        set_slot_frame(g, kSlotDust0 + k, next >= kDustEndFrame ? kSlotFree : next);
         k = k == 0 ? kDustSlots - 1 : k - 1;
     }
 }
@@ -58,7 +57,7 @@ void increment_player_lives(Sim& g) {
 // that found new ones.
 void award_extra_lives(Sim& g) {
     GameState& s = g.st;
-    const u32 blocks = s.game.score() / kPointsPerExtraLife;
+    const u32 blocks = s.game.score / kPointsPerExtraLife;
     if (blocks > 0xFFFFu) unreachable_quirk("UpdateHud: score / 25000 above 0xFFFF (DIV fault)");
     const u16 new_blocks = static_cast<u16>(blocks) - s.game.extra_life_blocks;
     if (new_blocks == 0) return;

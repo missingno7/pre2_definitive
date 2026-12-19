@@ -12,11 +12,13 @@
 #include <array>
 
 #include "core/int.hpp"
+#include "game/records.hpp"
 #include "game/scene.hpp"
 #include "game/tables/refs.hpp"
 
 namespace pre2 {
 
+struct GameState;
 struct Sim;
 
 // ---- random generators ---------------------------------------------------------------------------
@@ -148,13 +150,38 @@ void clear_display_page(Sim& g);
 
 // ---- Scene bookkeeping (game/scene.hpp recording contract) ------------------------------------
 
-// Identity rules (a), (b), (c): render slot `slot` (0..115) gets a new generation (handed out,
-// freed, owner changed, frame word 0xFFFF <-> a frame).
+// Render-slot identity (scene.hpp "Identity of sprites"). Every write that frees or fills a
+// render slot goes through one of the four writers below; the other frame-word writes (a new
+// animation frame, the mirror, the flash, the drawn bit) keep the slot's identity. Outside them
+// only the allocators (which hand out a free record and leave the frame to their caller), the
+// reset helpers (followed by bump_all_slot_generations) and a few named places that settle the
+// identity themselves call bump_slot_generation.
+
+// Identity rules (a), (b), (c): render slot `slot` (0..626) gets a new generation (handed out,
+// freed, owner changed, frame word 0xFFFF <-> a frame). Slot 0 follows rule (e) instead.
 void bump_slot_generation(Sim& g, unsigned slot);
 
 // Writes the frame word of render slot `slot`: a write that frees a live slot or fills a free
 // one bumps its generation (rules (a), (b)). The frame word's other changes keep the identity.
 void set_slot_frame(Sim& g, unsigned slot, u16 frame);
+
+// Frees render slot `slot`; its generation moves when it held a sprite (rule (b)).
+inline void free_render_slot(Sim& g, unsigned slot) { set_slot_frame(g, slot, kSlotFree); }
+
+// An allocator's record: render slot `slot` shows `frame` with a new identity (rule (a)),
+// whatever the slot held before (the dust ring overwrites its oldest puff, live or not).
+void hand_out_render_slot(Sim& g, unsigned slot, u16 frame);
+
+// A slot rebuilt every frame from a record outside the slots (the effect draw list from the
+// pickups, the terrain slots from the platforms) shows `frame`: a new identity when an empty
+// slot starts to show something, or when the record behind it changed (`new_owner`; rules (a),
+// (c)). A live slot that a source turns free keeps its generation (only a source's 0xFFFF frame
+// word could, and no shown pickup or platform has one).
+void show_in_render_slot(Sim& g, unsigned slot, u16 frame, bool new_owner);
+
+// Debug builds (NDEBUG off) only: every render slot whose occupancy changed since the last call
+// has a new generation. Called by the sprite pass; nothing in a release build.
+void check_slot_identities(GameState& s);
 
 // Identity rule (d): every render slot gets a new generation (a level load, a slot reset).
 void bump_all_slot_generations(Sim& g);

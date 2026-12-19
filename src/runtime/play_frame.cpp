@@ -25,17 +25,6 @@ u16 frame_tick_distance(const GameState& s) {
     return static_cast<u16>(d < 0 ? -d : d);
 }
 
-SequenceKind sequence_of(NestedKind k) {
-    switch (k) {
-    case NestedKind::None: return SequenceKind::None;
-    case NestedKind::Bounce: return SequenceKind::Bounce;
-    case NestedKind::Exit: return SequenceKind::Exit;
-    case NestedKind::Cave: return SequenceKind::Cave;
-    case NestedKind::GameOver: return SequenceKind::GameOver;
-    }
-    return SequenceKind::None;
-}
-
 bool pause_key_down(const Sim& g) { return g.st.input.key_down_table[key_index(Key::P)] != 0; }
 
 }  // namespace
@@ -66,7 +55,7 @@ void nested_sprite_pass(Sim& g, const FlowHooks& hooks) {
     draw_sprite_objects(g);
     FlowEvent e;
     e.kind = FlowEventKind::NestedFrameEnd;
-    e.sequence = sequence_of(g.st.flow.nested);
+    e.sequence = g.st.flow.nested;
     hooks.fire(e);
 }
 
@@ -145,7 +134,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
                 break;
             }
             f.cave_index = hit.index;
-            f.nested = NestedKind::Cave;
+            f.nested = SequenceKind::Cave;
             FlowEvent e;
             e.kind = FlowEventKind::SequenceBegin;
             e.sequence = SequenceKind::Cave;
@@ -174,7 +163,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
         case FramePhase::CaveReveal: {
             const Pace p = step_wipe(g);
             if (p != Pace::Done) return p;
-            f.nested = NestedKind::None;
+            f.nested = SequenceKind::None;
             f.frame = FramePhase::Draw;
             break;
         }
@@ -202,10 +191,10 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             if (f.frame_restart) {
                 FlowEvent e;
                 e.kind = FlowEventKind::LevelEnd;
-                e.restart_value = f.restart_value;
+                e.level_restart = f.level_restart;
                 hooks.fire(e);
                 f.frame = FramePhase::Head;
-                return Pace::Done;   // the level loop restarts with restart_value
+                return Pace::Done;   // the level loop restarts (level_restart)
             }
             if (f.level_state_ran_sequence) {
                 FlowEvent e;

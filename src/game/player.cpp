@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "core/trap.hpp"
+#include "game/effects.hpp"
 #include "game/input.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
@@ -13,10 +14,6 @@
 namespace pre2 {
 
 namespace {
-
-// The player hurt timer (the body's blink countdown) starts at 44 on a hit; while it is still at
-// 22 or more the hurt state overrides the input (player.md 1.1).
-constexpr u8 kHurtStateTimer = 22;
 
 // The player's X stays inside the 256-tile map, 8 px from either end.
 constexpr i16 kMinPlayerX = 8;
@@ -77,7 +74,7 @@ void control_glider_flight(Sim& g) {
 }  // namespace
 
 // Original: the head of UpdatePlayer.
-void update_player_begin(Sim& g) { set_player_sprite(g, kSlotFree); }
+void update_player_begin(Sim& g) { set_player_overlay(g, kSlotFree); }
 
 // Original: UpdatePlayer after WaitWhilePaused.
 void update_player_after_pause(Sim& g) {
@@ -106,26 +103,26 @@ void update_player_after_pause(Sim& g) {
     unsigned combination = unsigned{in.input_right} << 4 | unsigned{in.input_left} << 3 | unsigned{in.input_up} << 2 |
                            unsigned{in.input_down} << 1 | unsigned{in.input_fire};
     if (pl.player.attack_recovery_timer != 0) combination = 0;
-    u8 state = tables::kInputAnimTable[combination];
+    PlayerAnim state = static_cast<PlayerAnim>(tables::kInputAnimTable[combination]);
     const u8 hurt_timer = p.blink;
-    s.slots.attack.blink = hurt_timer;   // the player sprite blinks with the body
-    if (hurt_timer >= kHurtStateTimer) state = kStateHurt;
+    s.slots.overlay.blink = hurt_timer;   // the overlay blinks with the body
+    if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;   // the first half of the hurt blink
 
     if (p.current_anim_id != state) {
         pl.player.state_frame_counter = 0;
-        p.sub_anim_key = 0;
+        p.sub_anim_key = kNoIdleVariation;
     }
     pl.player.state_frame_counter = sat_inc16(pl.player.state_frame_counter);
 
     if (!pl.player.has_glider) {
-        dispatch_player_state(g, tables::kStateHandlers[state], state, state);
+        dispatch_player_state(g, tables::kStateHandlers[index_of(state)], state, state);
     } else {
         pl.player.flight &= kFlying;   // the dive bit lasts one frame
         if (pl.player.flight != 0) {
             control_glider_flight(g);
         } else {
             if (p.vel_y > kGliderFlightFallSpeed) pl.player.flight = kFlying;
-            dispatch_player_state(g, tables::kGliderStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
+            dispatch_player_state(g, tables::kGliderStateHandlers[index_of(state)], state, glider_script(state));
         }
     }
 
@@ -189,9 +186,9 @@ void update_glider_pose(Sim& g) {
             offset_x = -offset_x;
         }
         if (s.per_life.player.glider_run_up > kGliderTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
-        set_player_sprite(g, frame);
-        s.slots.attack.x = p.x + offset_x;
-        s.slots.attack.y = p.y + pose.dy;
+        set_player_overlay(g, frame);
+        s.slots.overlay.x = p.x + offset_x;
+        s.slots.overlay.y = p.y + pose.dy;
         return;
     }
 }

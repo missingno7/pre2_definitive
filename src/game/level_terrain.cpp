@@ -224,7 +224,6 @@ void update_platforms(Sim& g) {
         const i16 screen_y = e.y - s.camera.camera_row * 16;
         if (screen_y >= view.height_px + kPlatformMarginPx || screen_y <= -kPlatformMarginPx) continue;
         pool_note_use(s, PoolKind::Terrain, shown);
-        const bool fresh = h.is_free() && e.sprite != kSlotFree;
         bool new_owner = false;
         if (grows) {
             TerrainSlot& ts = terrain_at(s, shown);
@@ -236,8 +235,7 @@ void update_platforms(Sim& g) {
             ts.link = TerrainRef{k};
         }
         h.y = e.y;
-        h.frame = e.sprite;
-        if (fresh || new_owner) bump_slot_generation(g, slot);   // identity rules (a), (c)
+        show_in_render_slot(g, slot, e.sprite, new_owner);
         if (s.slots.player.vel_y > kRideMinSpeedY) {
             e.flags |= assets::kPlatformRidden;   // kept only when the player lands on it
             if (try_land_on_platform(g, slot)) {
@@ -252,22 +250,14 @@ void update_platforms(Sim& g) {
     if (grows) {
         // c/level.c (variant): all sixteen platforms fit; the unused records are freed, no
         // terminator quirk.
-        for (; shown < pool_count(s, PoolKind::Terrain); ++shown) {
-            SlotHeader& h = s.slots.header(terrain_slot_number(shown));
-            if (!h.is_free()) bump_slot_generation(g, terrain_slot_number(shown));
-            h.frame = kSlotFree;
-        }
+        for (; shown < pool_count(s, PoolKind::Terrain); ++shown) free_render_slot(g, terrain_slot_number(shown));
         return;
     }
     // The rest of slots 91..97 are freed. quirk: the original counts the free slots down from
     // 7 - shown and tests after the decrement, so with 7 or more visible platforms it wraps and
     // writes 0xFFFF every 12h bytes across DATA (R2, entities.md 11): not reproducible.
     if (shown >= kTerrainDrawSlots) unreachable_quirk("UpdateTerrainEntities: 7 or more visible platforms (R2 terminator wipe)");
-    for (unsigned slot = kSlotTerrain0 + shown; slot < kSlotTerrain0 + kTerrainDrawSlots; ++slot) {
-        SlotHeader& h = s.slots.header(slot);
-        if (!h.is_free()) bump_slot_generation(g, slot);   // identity rule (b)
-        h.frame = kSlotFree;
-    }
+    for (unsigned slot = kSlotTerrain0 + shown; slot < kSlotTerrain0 + kTerrainDrawSlots; ++slot) free_render_slot(g, slot);
 }
 
 }  // namespace pre2

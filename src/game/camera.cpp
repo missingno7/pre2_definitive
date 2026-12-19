@@ -14,6 +14,7 @@
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
 #include "game/original_layout.hpp"
+#include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/camera.hpp"
@@ -37,7 +38,7 @@ u16 band_floor_y(u16 band_top_row) { return static_cast<u16>((band_top_row + 11)
 // (vertical_scroll_step_as_read, original_layout.hpp).
 u8 vertical_scroll_step(const Sim& g, u16 distance) {
     const u16 table_start =
-        g.st.camera.grid_dirty_flag == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_dirty_step_ptr.index;
+        g.st.present.overlay_tiles_in_view == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_dirty_step_ptr.index;
     return vertical_scroll_step_as_read(g, static_cast<u16>(table_start + distance));
 }
 
@@ -183,8 +184,8 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.flying = s.per_life.player.has_glider;
     // Not under control: a nested Bounce / Exit / GameOver sequence, or RespawnState, EndSignal or
     // LevelEndMode set (the frame that requested them).
-    const NestedKind nested = s.flow.nested;
-    v.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
+    const SequenceKind nested = s.flow.nested;
+    v.held = nested == SequenceKind::Bounce || nested == SequenceKind::Exit || nested == SequenceKind::GameOver ||
              s.per_life.outcome.respawn.running() || s.per_life.outcome.game_end != GameEnd::None ||
              s.per_life.outcome.level_end != LevelEnd::None;
     v.look = s.view.modern.look;
@@ -338,14 +339,13 @@ void update_camera_shake(Sim& g) {
         pl.shake.rows = 0;
         return;
     }
-    // Crouching (state 5) and walking crouched at full speed (that walk's animation key is the low byte
-    // of its speed, 20h: player.md 3) keep the player on the ground.
-    constexpr u8 kAnimCrouch = 5;
-    constexpr u8 kAnimCrouchWalkFullSpeed = 0x20;
+    // Crouching and walking crouched at full speed (that walk's animation key is its speed:
+    // speed_key) keep the player on the ground.
+    constexpr PlayerAnim kCrouchWalkFullSpeed = speed_key(static_cast<u8>(kCrouchWalkSpeed));
     i16 rows = 0;
     if ((pl.clock.sprite_pass_counter & 1) != 0) {
         PlayerSlot& player = s.slots.player;
-        if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrouchWalkFullSpeed) player.y -= 3;
+        if (player.current_anim_id != PlayerAnim::Crouch && player.current_anim_id != kCrouchWalkFullSpeed) player.y -= 3;
         ++pl.shake.magnitude;   // a byte: wraps to 0 (no shake) after 255
         rows = pl.shake.magnitude;
     }

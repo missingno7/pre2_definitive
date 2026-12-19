@@ -17,6 +17,11 @@ struct Sim;
 // The bones a hit throws out (a creature killed by a weapon, the player's lost energy): frame 46h,
 // the first of the four spinning bone frames. The bursts start them with the drawn bit set.
 inline constexpr u16 kBonesFrame = 0x46;
+// Every burst of bones starts at this speed (1/16 px per frame; a fan spreads it), the player's
+// from this far above his feet.
+inline constexpr i16 kBonesSpeedX = 48;
+inline constexpr i16 kBonesSpeedY = -128;
+inline constexpr i16 kBonesAbovePlayer = 48;
 
 // The weapons' hits of this frame: each thrown weapon (slots 2..5), then the swung club or hammer
 // (slot 0) unless the player has the glider, against the creatures and, when it hits none, the
@@ -92,6 +97,9 @@ void spawn_four_pickups(Sim& g, i16 x, i16 y);
 void spawn_four_particles(Sim& g, i16 x, i16 y, u16 frame);
 
 inline constexpr u8 kHurtBlink = 44;   // PlayerHurtTimer: frames of blinking invulnerability
+// While the hurt timer is still at this or more (the first half of the blink), the hurt state
+// overrides the input (player.md 1.1).
+inline constexpr u8 kHurtStateTimer = kHurtBlink / 2;
 
 // The player is hurt and thrown at (`vel_x`, `vel_y`) (1/16 pixel per frame): kHurtBlink frames of
 // blinking, and an attack under way is released. A creature's touch and the bosses' parts throw

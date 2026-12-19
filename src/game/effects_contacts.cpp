@@ -19,7 +19,6 @@ using namespace effects_detail;
 
 namespace {
 
-inline constexpr u8 kHurtAnim = 8;     // CurrentAnimId of the hurt pose
 inline constexpr u8 kShakeSmall = 7;   // ShakeMagnitude of a bump, a scatter or a bouncing bonus
 inline constexpr u8 kShakeBomb = 9;
 
@@ -120,8 +119,6 @@ enum class Pass { Next, End };
 // type does not depend on the level.
 
 // Frame numbers (not types) the contact pass knows.
-// The minotaur's hazards (level 9): touching one hurts.
-inline constexpr u16 kRockFrame = 0x1CA, kChandelierFrame = 0x1CB;
 inline constexpr u16 kDormantExitFrame = 0x116, kOpenExitFrame = 0x117;
 inline constexpr u16 kUsedCheckpointFrame = 0x118, kCheckpointFrame = 0x119;
 // Popups: a heart (six pieces of food made one), and the words YUCK!! (skull), SUPER! (grenade)
@@ -133,7 +130,6 @@ inline constexpr i16 kFallingBonusSpeed = 128;   // a big bonus falling this fas
 inline constexpr i16 kBonusBounceSpeedX = 32;
 inline constexpr u8 kFullEnergy = 3;
 inline constexpr u8 kFlyFlee = 7;       // Fly::flee: the flies scatter
-inline constexpr u8 kAnimRestart = 0xFF;    // CurrentAnimId matching no state: forces an animation reload
 inline constexpr u8 kPiecesPerHeart = 6;
 inline constexpr u8 kAllBonusLetters = 5;
 
@@ -200,10 +196,7 @@ struct PickupContact {
         sound(Sfx::Hurt);
         hurt_pose();
         --s.life.energy;
-        const u8 left = s.life.energy;
-        s.life.energy = 1;   // scatter one heart's worth
-        scatter_player_energy(g);
-        s.life.energy = left;
+        scatter_player_energy(g, 1);   // the heart lost, with the loose pieces
         return Pass::Next;
     }
 
@@ -267,8 +260,8 @@ struct PickupContact {
     void hurt_pose() {
         PlayerSlot& player = g.st.slots.player;
         player.blink = kHurtBlink;
-        player.sub_anim_key = 0;
-        player.current_anim_id = kHurtAnim;
+        player.sub_anim_key = kNoIdleVariation;
+        player.current_anim_id = PlayerAnim::Hurt;
     }
 
     // The poison skull: hurts and throws all the energy away as bones.
@@ -276,7 +269,7 @@ struct PickupContact {
         GameState& s = g.st;
         sound(Sfx::Hurt);
         hurt_pose();
-        scatter_player_energy(g);
+        if (scatter_player_energy(g, s.life.energy)) s.life.energy = 0;
         s.per_life.shake.magnitude = kShakeSmall;
         retire_pickup();
         return popup_and_next(kYuckPopupFrame);
@@ -334,7 +327,7 @@ struct PickupContact {
             sound(Sfx::Pickup);
             if (s.per_life.player.has_glider) return Pass::Next;   // already gliding: it stays
             s.per_life.player.has_glider = true;
-            s.slots.player.current_anim_id = kAnimRestart;
+            s.slots.player.current_anim_id = PlayerAnim::Restart;
             return retire_and_next();
         }
         if (type <= pickup::kLastTallyItem) {
@@ -404,9 +397,11 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     // word in EffectFrame, observed by the trace.
     const u16 taken_frame = p.frame;
     g.st.scratch.effect_frame = taken_frame;
+    // The identity is settled once the handler has decided (scene.hpp (b)): the record is gone
+    // unless the handler put it back, and one put back keeps its identity. So the word is
+    // written here without set_slot_frame.
     p.frame = kSlotFree;
     const Pass r = PickupContact{g, p, slot, taken_frame}.act(frame_number);
-    // Identity (scene.hpp (b)): the record is gone unless the handler restored it.
     if (p.is_free()) bump_slot_generation(g, slot);
     return r;
 }

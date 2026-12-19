@@ -160,7 +160,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             if (f.direct_start) {
                 // Verification direct start: no start-up screens.
                 init_sound_devices(g);
-                f.restart_value = 1;
+                f.level_restart = LevelRestart::FrontEnd;
                 f.program = ProgramPhase::Restart;
                 break;
             }
@@ -187,7 +187,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         }
         case ProgramPhase::Titus: {
             if (intro_skip_requested(g)) {
-                f.restart_value = 1;
+                f.level_restart = LevelRestart::FrontEnd;
                 f.program = ProgramPhase::Restart;
                 break;
             }
@@ -200,7 +200,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         }
         case ProgramPhase::PresentTitle: {
             if (intro_skip_requested(g)) {
-                f.restart_value = 1;
+                f.level_restart = LevelRestart::FrontEnd;
                 f.program = ProgramPhase::Restart;
                 break;
             }
@@ -208,13 +208,13 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             if (p != Pace::Done) return p;
             // The original loads the sprites here (no game state) and enters the level loop
             // with a non-zero value: the front end.
-            f.restart_value = 1;
+            f.level_restart = LevelRestart::FrontEnd;
             f.program = ProgramPhase::Restart;
             break;
         }
         case ProgramPhase::Restart:
-            // Original: LevelRestart. A non-zero restart value goes through the front end.
-            if (f.restart_value != 0) {
+            // Original: LevelRestart. Any restart but EnterLevel goes through the front end.
+            if (f.level_restart != LevelRestart::EnterLevel) {
                 begin_fade_out_palette_to_black(g);
                 f.program = ProgramPhase::FadeOut;
             } else {
@@ -273,7 +273,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         case ProgramPhase::Castle: {
             const Pace p = step_show_castle_picture(g);
             if (p != Pace::Done) return p;
-            f.restart_value = 1;
+            f.level_restart = LevelRestart::FrontEnd;
             f.program = ProgramPhase::Restart;
             break;
         }

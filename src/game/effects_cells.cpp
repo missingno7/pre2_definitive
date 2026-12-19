@@ -72,8 +72,8 @@ void open_secret(Sim& g, CellChange& secret) {
     // The ring models the original 20x12 window: the widescreen simulation paints only its cells
     // (presentation bookkeeping; the wide view is drawn from the map).
     if (col - cam_col < 20 && row - cam_row < 12) blit_tile_to_ring(g, tile, cell);
-    s.camera.anim_visible_flag = 1;
-    s.camera.grid_dirty_flag = 1;
+    s.present.animated_tiles_in_view = 1;
+    s.present.overlay_tiles_in_view = 1;
     s.present.request_full_redraw();
 }
 

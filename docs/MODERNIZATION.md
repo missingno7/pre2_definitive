@@ -212,6 +212,27 @@ lo8/hi8, written again). Hex 2,627 -> 2,632: the new enums give their original b
 (`GameEnd::Ending = 0xFF`) on purpose. Lines +317: the state types and their comments, the
 per-state and per-stage functions, the level names, role_of.
 
+### After batch 7 (player state, slot identity, one rule each)
+
+| dir | lines | regs | helpers | narrow | hex | addrs | asmcmt | quirks |
+|---|---|---|---|---|---|---|---|---|
+| core | 269 | 0 | 18 | 27 | 106 | 0 | 1 | 1 |
+| assets | 2655 | 0 | 6 | 28 | 140 | 0 | 1 | 0 |
+| game | 13661 | 7 | 22 | 362 | 338 | 2 | 0 | 75 |
+| audio | 2667 | 0 | 3 | 121 | 563 | 2 | 0 | 0 |
+| runtime | 4540 | 0 | 1 | 113 | 67 | 0 | 0 | 9 |
+| render | 2614 | 0 | 0 | 55 | 316 | 0 | 0 | 0 |
+| app | 4305 | 0 | 0 | 7 | 1086 | 0 | 0 | 0 |
+| platform | 2805 | 2 | 0 | 1 | 0 | 0 | 0 | 0 |
+| shell | 1239 | 7 | 0 | 10 | 10 | 0 | 0 | 0 |
+| **src** | 34755 | 16 | 50 | 724 | 2626 | 4 | 2 | 85 |
+
+Against batch 6b's end: hex 2,632 -> 2,626 (the frames and the platform bits by name), narrowing
+casts 727 -> 724 (the landing bounce, the score's add, the restart value), lines +116 (the identity
+writers and their check, the phase enums, the comments on the bosses' workspaces). Runtime -63: the
+phases' constants moved to screen_state.hpp, sequence_of is gone. Shell hex 9 -> 10: the self-test's
+score print splits the u32.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
@@ -637,6 +658,90 @@ in full, 11,279 scenarios, 0 not equal, 3 known (the null animation walk: anywhe
 render_fades passes; pictures 34 PASS, frames 34 PASS; MSVC 2022 (19.44) /W4 /WX clean (every
 target but the SDL app).
 
+### Batch 7: the player's state, the slots' identity, one rule each
+
+From the second readability review: one type for what the hero is doing, every render slot's
+identity through one writer, the rules that had two copies in one place, the residue. Eight
+commits (21b016b..ebe17be).
+
+- **PlayerAnim** (records.hpp): one `enum class` for the player state and the animation ids,
+  which are the same number in the original (the state picks the handler, the script and the
+  key the script runs under): Idle .. Hurt (00h..08h), the handlers' OutOfBreath, IdleFidget,
+  Skid, LookAround (10h..13h), GliderScripts (20h) and Restart (FFh). `current_anim_id` and
+  `sub_anim_key` are typed by it; `index_of` gives the table index, `glider_script(state)` the
+  glider's script, `speed_key` the run speed's key (its quirk comment kept). The private
+  `kAnim*` / `kState*` copies of five files are gone, and `kCrouchWalkSpeed` is player.hpp's.
+- **Slot 0 is the player's overlay**: `PlayerOverlaySlot`, `slots.overlay`, `kSlotOverlay`,
+  `SlotRole::Overlay`, `set_player_overlay` / `place_player_overlay` (was AttackSlot and
+  `slots.attack`: the slot also holds the glider's upper half). player.hpp opens with where the
+  player's state lives (slots.player, slots.overlay, slots.projectiles, per_life.player,
+  life.energy, game, session.glider_pitch).
+- **Render-slot identity** (present.hpp): every free goes through `free_render_slot`, every fill
+  through `hand_out_render_slot` (a new owner: always a new generation) or
+  `show_in_render_slot` (a new generation when a free slot fills or the owner changes). The rock,
+  the chandelier, the popups, the bursts, the dust, the pickups and the platforms use them. The
+  skips are named where they stay: `free_creature_slot` bumps when the slot is free already (a
+  dropper culled, then retired: both reach it), the pickup contact's deferred free, level 5's
+  fill-terrain reset. In a build without NDEBUG `check_slot_identities` (called once per sprite
+  pass) aborts when a slot was freed or filled between two consecutive passes without a new
+  generation; its snapshot is a thread_local map in present_sprites.cpp, not a GameState member,
+  so the state's layout is the same in every build. Checked by mutation: a `set_slot_frame` that
+  does not bump on free aborts wide_sim_480/640 and scene_coverage at once.
+- **One rule each**: `spawner_active(state, spawner)` and `spawns_from_camera_window(kind)`
+  (objects.hpp) for update_objects and the margin capture; `scatter_player_energy(g, hearts)`
+  takes the hearts it scatters and says whether it did (the skull zeroes them only then); the
+  rock and chandelier frames, positions and lifetimes, the bones' height (48) and speeds, the hurt
+  state's 22 frames (`kHurtBlink / 2`) once each.
+- **Where things belong**: `camera_px_x/y` for the Scene's camera and the sound pan; one
+  `kViewWidth` (scene.hpp; `kClassicViewWidth` is it); GridDirtyFlag and AnimVisibleFlag are the
+  tile renderer's summaries of the view (`PresentState::overlay_tiles_in_view`,
+  `animated_tiles_in_view`; they were in Camera); the display's blanking and pel pan are
+  `VideoState::display_blanked` / `ring_pixel_pan`, beside the DAC (they were in FrontendState).
+- **Enums**: NestedKind merged into SequenceKind (flow_state.hpp; the trace's and the corpus's
+  order); `LevelRestart { EnterLevel, FrontEnd }` for restart_value; the front-end machines'
+  phases are `enum class`es in screen_state.hpp (the screens' unscoped constants were their
+  values), and SequenceMachine split into TextPageMachine, PictureWaitMachine and
+  IntroPictureMachine by what they run.
+- **The score is one u32** (`GameProgress::score`, ScoreHigh:ScoreLow): `add_score` is a plain
+  add (it wraps at 2^32 as the add/adc did), the HUD formats the u32, and its cache invalidates
+  only the high word as the original does. The trace writer, the headless and self-test prints
+  and the tests split it back into the two words.
+- **Residue**: the body frames 0Ah (the idle fist), 0Ch / 0Dh (falling, falling long) and 15h
+  (the crouch walk) are named in records.hpp (the ceiling bump's exceptions, GameOverPath's frame,
+  the hard landing, which keeps the falling body); `kLandingBounceSpeed` is i16, the quake shake
+  is `kQuakeShake`; `dispatch_upper_body_side_tile` (was `dispatch_side_tile_class24`); the
+  platform's ridden/always bits by name in the margin capture; `boss_mirrored` is a bool and
+  `boss_op_byte`, Level5State and Level9State are commented; the "carry set" comments, the
+  dangling BridgeDipTile line and the "dead zone" (it is the close vertical follow) are gone; the
+  creature traps say creature.
+- **The map's memory**: `fill_map_memory` and `decode_picture_into_map_memory` (were
+  `fill_level_segment` / `decode_picture_into_level_segment`); the level segment stays in their
+  comments.
+
+Looked at and left:
+
+- **The energy scatter's byte-wise count is not the sum.** Pieces keep counting past 5 at full
+  energy, so `hearts * 6 + pieces` in 8 bits is not what the original adds; the loop stays and
+  its quirk comment now says why.
+- **The slow-tick counter stays two words.** Every reader compares the low word only (the idle
+  fidget, the menu's idle timeout, the game-over timeout) and the game-over screen clears only
+  the low word: one u32 would need `& 0xFFFF` at each of them.
+- **No accessor for the hearts and pieces together**: only the scatter and the HUD read both.
+- **The tree's leaves** (L5Projectile) are records, not render slots: the identity rules do not
+  apply to them.
+- `boss_op_byte` stays the op byte, not pose flags: the trace prints the whole byte, and only its
+  lowered bit is read (boss_pose.cpp).
+
+Verification. Gate after each commit (sample 20: build, ctest 58 of 58, run_all 34 of 34, 564
+scenarios, 0 not equal, anywhere 33 equal and 1 known), and the probes of batch 6b (simulation,
+modes, wide_sim, cave_edge, modern_camera, scene_coverage) equal to the baseline (a7a8458) after
+every commit; the simulation probe hashes the slot ids with their generations, so every bump the
+identity writers make is the one the code made before. A build without NDEBUG (the identity check
+on) passes ctest 59 of 59. At the end: every family in full, 11,279 scenarios, 0 not equal, 3 known
+(anywhere 2, cave 1, as before); render_fades passes; pictures 34 PASS, frames 34 PASS; MSVC 2022
+(19.44) /W4 /WX clean (every target but the SDL app). Two comments changed after the sweep (a
+pickup's and a free dust puff's), and the gate ran again on the final commit.
+
 ## Historical dependencies kept
 
 What of the original machine is still modelled after batches 4 and 5, where, and why it stays.
@@ -647,7 +752,7 @@ What of the original machine is still modelled after batches 4 and 5, where, and
   E0 prefixes or typematic timing.
 - **The VGA DAC as last programmed** (`VideoState::dac`, the BIOS palettes of `bios_mode_set`).
   The fades read the DAC back and the mode set leaves the BIOS's colours, so the pictures show them.
-- **The display's blanking and pixel pan** (`FrontendState::display_blanked`, `ring_pixel_pan`):
+- **The display's blanking and pixel pan** (`VideoState::display_blanked`, `ring_pixel_pan`):
   the picture is black while the original has the video output off, and the map screens' ring is
   shifted by the pan register's last value (its first frame keeps the old one).
 - **The CRTC start in the map screens' ring** (`screen_start_offset`, `prev_screen_start_offset`)

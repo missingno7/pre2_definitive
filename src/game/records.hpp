@@ -123,18 +123,64 @@ struct SlotHeader {
     friend constexpr bool operator==(const SlotHeader&, const SlotHeader&) = default;
 };
 
-// Slot 0: the player's attack overlay, or the glider over the body.
-struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
+// Slot 0: the player's overlay, a sprite drawn over the body: the swung weapon, or the hang
+// glider and the upper body that holds it.
+struct PlayerOverlaySlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
+
+// The player's states and animations (player.md 2, 3, 9). A state is what the input asks for
+// (tables::kInputAnimTable: 0..7; Hurt while the hurt timer is high); it selects the state's
+// handler (tables::kStateHandlers, kGliderStateHandlers) and is also the animation id of its
+// script (tables::kAnimSeqPtrTable index) and the key the script runs under
+// (PlayerSlot::current_anim_id: the same key on the next frame lets the script continue). The
+// handlers choose a few animations of their own (10h..13h); in glider mode a state's script is
+// the one at glider_script(state).
+enum class PlayerAnim : u8 {
+    Idle = 0,           // standing; also the refused jump and the crouched walk's overspeed
+    Run = 1,            // Left or Right
+    Jump = 2,           // Up
+    Attack = 3,         // Fire
+    CrouchWalk = 4,     // Down with Left or Right: walking crouched, charging the club
+    Crouch = 5,         // Down
+    JumpAttack = 6,     // Up + Fire
+    CrouchAttack = 7,   // Down + Fire
+    Hurt = 8,           // the hurt timer is still high (not from the input)
+    OutOfBreath = 0x10,
+    IdleFidget = 0x11,
+    Skid = 0x12,
+    LookAround = 0x13,
+    GliderScripts = 0x20,   // the first glider script: glider_script(state)
+    // An id no state has (the glider pickup writes it): the next state's script starts afresh
+    // (unless it is the hurt state's speed key FFh, a speed of -1).
+    Restart = 0xFF,
+};
+constexpr u8 index_of(PlayerAnim a) { return static_cast<u8>(a); }
+constexpr PlayerAnim glider_script(PlayerAnim state) {
+    return static_cast<PlayerAnim>(index_of(PlayerAnim::GliderScripts) + index_of(state));
+}
+// quirk: the crouched walk and the hurt state run their script under a speed instead of their
+// state: the crouched walk's speed before its acceleration (0..32), the low byte of the hurt
+// state's speed after friction. The script restarts whenever that speed changes (player.md 3),
+// and a speed equal to another id counts as that id (the camera's shake reads 20h, the crouched
+// walk at full speed).
+constexpr PlayerAnim speed_key(u8 speed) { return static_cast<PlayerAnim>(speed); }
+// SubAnimKey when no idle variation runs (0: no variation is keyed Idle).
+inline constexpr PlayerAnim kNoIdleVariation = PlayerAnim::Idle;
+
+// Body frames the game names (the frame number of PlayerSlot::frame; docs/GLOSSARY.md).
+inline constexpr u8 kFrameIdleFist = 0x0A;      // the idle fidget's raised fist (anim 11h: 09h, 0Ah, 08h)
+inline constexpr u8 kFrameFalling = 0x0C;
+inline constexpr u8 kFrameFallingLong = 0x0D;   // from the 12th frame of falling
+inline constexpr u8 kFrameCrouchWalk = 0x15;
 
 // Slot 1: the player record. blink is PlayerHurtTimer.
 struct PlayerSlot : SlotHeader {
     i16 vel_x = 0;              // PlayerVelX: 1/16 px per frame, + = right
     u8 motion_shift = 0;        // MotionShift
     i16 facing = 0;             // PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
-    u8 current_anim_id = 0;     // CurrentAnimId
+    PlayerAnim current_anim_id = PlayerAnim::Idle;   // CurrentAnimId: the key the script runs under
     PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
     i16 vel_y = 0;              // PlayerVelY: 1/16 px per frame, + = down
-    u8 sub_anim_key = 0;        // SubAnimKey
+    PlayerAnim sub_anim_key = kNoIdleVariation;      // SubAnimKey: the idle variation's key (10h..13h)
 };
 
 // Slots 2..5: thrown weapons ("followers").
@@ -190,7 +236,7 @@ struct BossPartSlot : SlotHeader {};
 struct GaugeSlot : SlotHeader {};
 
 inline constexpr unsigned kSlotCount = 116;
-inline constexpr unsigned kSlotAttack = 0;
+inline constexpr unsigned kSlotOverlay = 0;
 inline constexpr unsigned kSlotPlayer = 1;
 inline constexpr unsigned kSlotProjectile0 = 2;
 inline constexpr unsigned kProjectileSlots = 4;
@@ -239,7 +285,7 @@ inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax 
 
 // What a render slot holds. The widescreen extension slots (116..626) continue the roles of the
 // growable pools.
-enum class SlotRole : u8 { Attack, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
+enum class SlotRole : u8 { Overlay, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
 
 // A render slot's role and its record's index among that role's records: the original records
 // first, the widescreen extension's after them (slot 116 holds creature 12). The inverse of
@@ -257,7 +303,7 @@ constexpr SlotPlace role_of(unsigned slot) {
         if (slot < kSlotWideTerrain0) return {SlotRole::Popup, kPopupSlots + (slot - kSlotWidePopup0)};
         return {SlotRole::Terrain, kTerrainDrawSlots + (slot - kSlotWideTerrain0)};
     }
-    if (slot == kSlotAttack) return {SlotRole::Attack, 0};
+    if (slot == kSlotOverlay) return {SlotRole::Overlay, 0};
     if (slot == kSlotPlayer) return {SlotRole::Player, 0};
     if (slot < kSlotDust0) return {SlotRole::Projectile, slot - kSlotProjectile0};
     if (slot < kSlotCreature0) return {SlotRole::Dust, slot - kSlotDust0};
@@ -280,7 +326,7 @@ struct WideSlots {
 };
 
 struct RenderSlots {
-    AttackSlot attack{};                                      // 0
+    PlayerOverlaySlot overlay{};                                      // 0
     PlayerSlot player{};                                      // 1
     std::array<ProjectileSlot, kProjectileSlots> projectiles{};   // 2..5
     std::array<DustSlot, kDustSlots> dust{};                  // 6..10
@@ -302,7 +348,7 @@ struct RenderSlots {
     SlotHeader& header(unsigned slot) {
         const auto [role, i] = role_of(slot);
         switch (role) {
-        case SlotRole::Attack: return attack;
+        case SlotRole::Overlay: return overlay;
         case SlotRole::Player: return player;
         case SlotRole::Projectile: return projectiles[i];
         case SlotRole::Dust: return dust[i];

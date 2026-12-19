@@ -24,8 +24,8 @@ enum class ProgramPhase : u8 {
     LateYearCredits,  // in ShowLateYearCredits
     Titus,            // in ShowTitusScreen
     PresentTitle,     // in ShowPresentTitle
-    Restart,          // restart_to_level loop head (restart_value)
-    FadeOut,          // a new game's restart (restart value 1): in FadeOutPaletteToBlack
+    Restart,          // restart_to_level loop head (level_restart)
+    FadeOut,          // a new game's restart (LevelRestart::FrontEnd): in FadeOutPaletteToBlack
     FrontEnd,         // in RunFrontEnd
     LevelCheck,       // after the front end: castle gate, world map, LevelStart
     Castle,           // in the CASTLE picture and its button wait
@@ -108,15 +108,21 @@ enum class ExitPhase : u8 {
 // GameOverPath (level.c).
 enum class GameOverPhase : u8 { Start, IntroKeyed, Screen };
 
-// The nested-frame kind the trace observer reports (TRACE.md "N" records).
-enum class NestedKind : u8 { None, Bounce, Exit, Cave, GameOver };
+// The nested-frame family a level-state sequence runs in (TRACE.md "N" records): the exit or a
+// bounce of the level-state sequence, the cave passage, the game over. The order is the
+// behaviour corpus's (tests/behaviour/replay_test.cpp counts frames by it).
+enum class SequenceKind : u8 { None, Exit, Bounce, Cave, GameOver };
+
+// Where the level loop goes when it restarts (LevelRestart's argument; the original passes a
+// word and takes any non-zero one for the front end, the game passes 0 and 1).
+enum class LevelRestart : u16 { EnterLevel = 0, FrontEnd = 1 };
 
 inline constexpr std::size_t kIrisPointCount = 70;   // IrisPointX / IrisPointY: 70 words each
 
 struct PlayFlowState {
     // ---- root ----------------------------------------------------------------------------
     ProgramPhase program = ProgramPhase::Entry;
-    u16 restart_value = 0;           // LevelRestart's argument: 0 = enter CurrentLevel, else front end
+    LevelRestart level_restart = LevelRestart::EnterLevel;   // where the level loop goes next
     // Verification direct start (Game::Options): replaces the start-up screens and one
     // RunFrontEnd by the state a live game start leaves (play_program.cpp).
     bool direct_start = false;
@@ -179,7 +185,7 @@ struct PlayFlowState {
     GameOverPhase game_over = GameOverPhase::Start;
 
     // ---- observer bookkeeping (never read by the game) ------------------------------------
-    NestedKind nested = NestedKind::None;
+    SequenceKind nested = SequenceKind::None;
 };
 
 }  // namespace pre2

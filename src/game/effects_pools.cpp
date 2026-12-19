@@ -28,7 +28,6 @@ inline constexpr u16 kMapWidthPx = 256 * 16;
 inline constexpr i16 kGravity = 9;              // 1/16 pixel per frame, every frame
 inline constexpr i16 kMaxFallSpeed = 256;       // gravity stops adding at this speed
 inline constexpr i16 kGroundFriction = 8;       // speed lost at each bounce on the ground
-inline constexpr int kBonesHeight = 48; // the bones of lost energy start this far above the feet
 // Pickups on screen (classic): tile columns 0..22 and rows 0..43 from the camera's top-left tile.
 inline constexpr int kPickupWindowCols = 22;
 inline constexpr int kPickupWindowRows = 43;
@@ -68,8 +67,7 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
 
     PopupSlot& popup = popup_at(s, n);
     const SlotHeader& source = s.slots.header(source_slot);
-    popup.frame = frame;
-    bump_slot_generation(g, popup_slot_number(n));
+    hand_out_render_slot(g, popup_slot_number(n), frame);
     popup.x = source.x;
     popup.y = source.y;
     popup.life = kScorePopupLife;   // the blink is not reset: stale from the previous occupant
@@ -114,8 +112,7 @@ unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u1
         PoolSlot& p = particle_at(s, n);
         if (!p.is_free()) continue;
         pool_note_use(s, PoolKind::Particle, n);
-        p.frame = burst.frame;
-        bump_slot_generation(g, particle_slot_number(n));
+        hand_out_render_slot(g, particle_slot_number(n), burst.frame);
         p.blink = 0;
         p.life = kParticleLife;
         p.x = burst.x;
@@ -148,21 +145,23 @@ u16 random_pickup_frame(Sim& g) {
 }
 
 // SpawnPlayerBurst.
-void scatter_player_energy(Sim& g) {
+bool scatter_player_energy(Sim& g, u8 hearts) {
     GameState& s = g.st;
-    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesHeight), kFrameDrawn | kBonesFrame};
+    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameDrawn | kBonesFrame};
     // The origin is set before the energy is looked at (observed by the trace also when there is
     // none to scatter).
     s.scratch.effect_origin_x = bones.x;
     s.scratch.effect_origin_y = bones.y;
-    // Six bones per heart plus one per loose piece. The pieces are added to the low byte only (no
-    // carry); with at most three hearts and five pieces that is simply the sum.
-    const u16 heart_bones = 6 * s.life.energy;
+    // Six bones per heart plus one per loose piece. quirk: the pieces are added to the low byte
+    // only (no carry), and a low byte of 0 scatters nothing. That is not always the plain sum:
+    // at full energy the food pieces keep counting past five (food in effects_contacts.cpp), so
+    // three hearts and 238 pieces scatter nothing and 250 pieces scatter 12 bones.
+    const u16 heart_bones = 6 * hearts;
     const u8 count_low = static_cast<u8>(heart_bones + s.per_life.player.energy_pieces);
-    if (count_low == 0) return;
-    s.life.energy = 0;
+    if (count_low == 0) return false;
     s.per_life.player.energy_pieces = 0;
-    spawn_effect_burst(g, bones, 48, -128, (heart_bones & 0xFF00) | count_low);
+    spawn_effect_burst(g, bones, kBonesSpeedX, kBonesSpeedY, (heart_bones & 0xFF00) | count_low);
+    return true;
 }
 
 }  // namespace effects_detail
@@ -267,15 +266,13 @@ i16 step_sway(assets::Pickup& pickup) {
 
 // Copies `pickup` (number k) into draw-list record `record` (render slot `slot`) with its sway.
 void show_pickup(Sim& g, assets::Pickup& pickup, u16 k, PoolSlot& record, unsigned slot) {
-    // Identity (scene.hpp (a), (c)): a new record when the slot was empty or the pickup changed.
-    const bool new_record = record.is_free() || record.link.index != k;
+    const bool new_owner = record.link.index != k;
     record.x = pickup.x;
     const i16 sway = (g.st.per_life.clock.sprite_pass_counter & 1) == 0 ? step_sway(pickup) : 0;
     pickup.y += sway;
     record.y = pickup.y;
-    record.frame = pickup.frame;
+    show_in_render_slot(g, slot, pickup.frame, new_owner);   // a shown pickup is never kSlotFree
     record.link = PickupRef{k};
-    if (new_record) bump_slot_generation(g, slot);
 }
 
 }  // namespace

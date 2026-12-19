@@ -232,10 +232,7 @@ void view_stage(Sim& g) {
     if (v.variant) {
         for (unsigned n = 2; n < render_count(s); ++n) {
             const unsigned slot = render_slot(s, n);
-            SlotHeader& h = s.slots.header(slot);
-            if (h.is_free()) continue;
-            h.frame = kSlotFree;
-            bump_slot_generation(g, slot);
+            free_render_slot(g, slot);
         }
         // Reframe the authored 320 stage around the player before its iris and exit walk
         // consume camera-relative coordinates. The composing image (the picture the iris
