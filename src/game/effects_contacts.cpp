@@ -10,6 +10,7 @@
 #include "game/pickups.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/sound.hpp"
 #include "game/tables/items.hpp"
 

@@ -13,6 +13,7 @@
 #include "game/input.hpp"
 #include "game/level.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/scene.hpp"
 #include "game/script.hpp"
 #include "game/sim.hpp"

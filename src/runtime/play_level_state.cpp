@@ -13,6 +13,7 @@
 #include "game/sim.hpp"
 #include "game/sound.hpp"
 #include "game/tables/level.hpp"
+#include "game/wind.hpp"
 #include "runtime/play.hpp"
 #include "runtime/screens.hpp"
 
@@ -278,7 +279,8 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             nested_sprite_pass(g, hooks);
             draw_foreground_over_sprites(g);
             update_flies(g);
-            update_wind_and_flakes(g);
+            step_wind(g);
+            update_snow(g);
             present_frame_begin(g);
             f.bounce = BouncePhase::Present;
             break;

@@ -15,6 +15,7 @@
 #include "game/effects.hpp"
 #include "game/objects.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/sim.hpp"
 #include "game/tables/boss.hpp"
 

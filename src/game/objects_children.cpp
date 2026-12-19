@@ -11,6 +11,7 @@
 #include "core/trap.hpp"
 #include "game/objects_internal.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 
 namespace pre2 {
 namespace objects_detail {

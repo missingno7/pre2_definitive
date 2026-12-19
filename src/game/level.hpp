@@ -27,8 +27,8 @@ struct LevelState;
 // copy; the 64K map exactly as the original's copy-back leaves its level segment (content beyond
 // MapRows is level data, then the backdrop, not zero); MapRows; tile classes, animated-tile
 // tables, secret cells, sprite rebasing, the level-code digits (effects compute_password_code),
-// the pristine bank of the rising blocks, CheckpointX/Y = LevelStartX/Y, ScriptPointer and
-// ScriptFrameCounter.
+// the pristine bank of the rising blocks, CheckpointX/Y = LevelStartX/Y, the wind script at its
+// start (life.wind: ScriptPointer, ScriptFrameCounter).
 void load_level(Sim& g, u8 level);
 
 // The map's memory (level.map: 64 KiB, the original's level segment) as LoadLevel's copy-back
@@ -46,8 +46,8 @@ void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture,
 // SubAnimKey 0, PrevCameraCol 0x55AA (present state), PopupRingHead = dust slot 0, reset_render_slots,
 // SetLevelPalette (present set_level_palette), FlakeTable (512 NextWindRandom draws),
 // reset_flies, the rising blocks back in place, free_chain_dots, free_l5_projectiles,
-// Energy 3, Level9ScriptPtr = kLevel9NotStarted, ScriptPointer = kLevelWindScript[CurrentLevel],
-// ScriptFrameCounter 0. ShakeRows is reset with the per-life block (game-state.md 4.2).
+// the hearts full (Energy = PlayerHealth::kFullHearts), Level9ScriptPtr = kLevel9NotStarted, the
+// wind script at its start (life.wind). ShakeRows is reset with the per-life block (game-state.md 4.2).
 void reset_level_state(Sim& g);
 
 // ResetRenderSlots: the data reset of state.hpp reset_render_slots plus the generation bump of

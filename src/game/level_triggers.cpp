@@ -14,6 +14,7 @@
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/level.hpp"
+#include "game/wind.hpp"
 
 namespace pre2 {
 
@@ -147,7 +148,8 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
 void try_cave_trigger_finish_tail(Sim& g) {
     draw_foreground_over_sprites(g);
     update_flies(g);
-    update_wind_and_flakes(g);
+    step_wind(g);
+    update_snow(g);
 }
 
 // ---- rising blocks (UpdateProximityTriggers) ---------------------------------------------------

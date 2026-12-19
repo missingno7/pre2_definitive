@@ -96,8 +96,8 @@ st('CurrentLevel', S + 'game.current_level', 'u8', '')
 own('LevelFileChar', 'runtime/loader', 'file-name character, derived from CurrentLevel')
 own('BackFileChar', 'runtime/loader', 'file-name character, derived from CurrentLevel')
 own('RingTileOffset', 'PresentState', 'VRAM tile-ring bookkeeping')
-st('ScriptPointer', S + 'life.script_pointer', 'WindScriptRef', 'see Pointer-valued fields')
-st('ScriptFrameCounter', S + 'life.script_frame_counter', 'u16', '')
+st('ScriptPointer', S + 'life.wind.entry', 'WindScriptRef', 'see Pointer-valued fields')
+st('ScriptFrameCounter', S + 'life.wind.frames', 'u16', '')
 for n, o in syms:
     if n.startswith('Iris'):
         own(n, 'PlayFlowState', 'iris close workspace')

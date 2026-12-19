@@ -128,8 +128,8 @@ const Scalar kScalars[] = {
     RO("AnimRemapPtr", 2, static_cast<u16>(0x6688 + 0x100 * s.session.anim_remap_ptr.index)),
     RO("VScrollDirtyStepPtr", 2, static_cast<u16>(0x78C6 + s.session.vscroll_dirty_step_ptr.index)),
     RW8("MapRows", s.level.map_rows),
-    RO("ScriptPointer", 2, wind_script_ptr(s.life.script_pointer)),
-    RW16("ScriptFrameCounter", s.life.script_frame_counter),
+    RO("ScriptPointer", 2, wind_script_ptr(s.life.wind.entry)),
+    RW16("ScriptFrameCounter", s.life.wind.frames),
     // misc
     RW16("BridgeDipTile", s.session.bridge_dip_cell),
     RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotDust0 + s.life.dust_head))),

@@ -288,7 +288,7 @@ or a callee waits for a frame, a key or a timer.
 | FlipDisplayPage | render.c | present.hpp: flip_display_page | no |
 | LoadLevel | render.c | level.hpp: load_level | no |
 | LoadLevelTileSet | render.c | private to level.hpp | no |
-| NextWindRandom | render.c | present.hpp: next_wind_random | no |
+| NextWindRandom | render.c | random.hpp: next_wind_random | no |
 | PresentFrame | render.c | runtime play flow | contains wait |
 | ProbeVideoMemory | render.c | machine: dropped | no |
 | RebaseEntitySpriteRefs | render.c | private to level.hpp | no |
@@ -305,7 +305,7 @@ or a callee waits for a frame, a key or a timer.
 | SetCpuWriteMode | render.c | machine: dropped | no |
 | SetLatchCopyMode | render.c | machine: dropped | no |
 | SetLevelVideoMode | render.c | present.hpp | no |
-| UpdateWindAndFlakes | render.c | present.hpp: update_wind_and_flakes | no |
+| UpdateWindAndFlakes | render.c | wind.hpp: step_wind, then present.hpp: update_snow | no |
 | UploadSpriteTiles | render.c | renderer only: no state effect | no |
 | WaitVerticalRetrace | render.c | machine: dropped | contains wait |
 | copy_bytes | render.c | private to level.hpp | no |
@@ -373,7 +373,7 @@ or a callee waits for a frame, a key or a timer.
 | ExpandSpriteFrames | sprites.c | machine: dropped (asset pipeline) | no |
 | LoadSpriteSheet | sprites.c | machine: dropped (asset pipeline) | no |
 | MoveSpriteDataUp | sprites.c | machine: dropped (asset pipeline) | no |
-| StepRandomSeed | sprites.c | present.hpp: step_random_seed | no |
+| StepRandomSeed | sprites.c | random.hpp: step_random_seed | no |
 | bitrev | sprites.c | renderer only: no state effect | no |
 | blit_bp | sprites.c | renderer only: no state effect | no |
 | draw_object | sprites.c | renderer only: no state effect | no |

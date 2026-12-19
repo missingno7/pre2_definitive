@@ -12,6 +12,7 @@
 #include "game/objects_internal.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/script.hpp"
 #include "game/tables/entities.hpp"
 #include "game/tables/math.hpp"

@@ -354,10 +354,16 @@ struct PerLifeBlock {
 
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
 
+// The wind script's place (wind.hpp): set to the level's script at every level load, level start
+// and respawn.
+struct WindLife {
+    WindScriptRef entry{};   // ScriptPointer: the running entry (tables::kLevelWindScript[level] at the start)
+    u16 frames = 0;          // ScriptFrameCounter: frames since the start, +1 per wind step (wraps)
+};
+
 struct LifeState {
     u8 dust_head = 0;                 // PopupRingHead: the dust's next slot 0..4 (render slot 6 = dust slot 0)
-    WindScriptRef script_pointer{};   // ScriptPointer = kLevelWindScript[level]
-    u16 script_frame_counter = 0;     // ScriptFrameCounter
+    WindLife wind{};
     std::array<u16, kFlakeCount> flake_table{};          // FlakeTable (512 wind draws)
     std::array<Fly, kFlyCount> flies{};      // 0x55AA words when free
     std::array<RopeDot, kRopeDotCount> rope_dots{};   // DebrisRecord

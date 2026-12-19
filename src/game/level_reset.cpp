@@ -8,6 +8,7 @@
 #include "game/level_internal.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/sim.hpp"
 #include "game/tables/level.hpp"
 
@@ -69,8 +70,7 @@ void reset_level_state(Sim& g) {
     free_l5_projectiles(s);
     s.per_life.health.hearts = PlayerHealth::kFullHearts;   // the block's clear zeroed both counts
     s.level9.level9_script_ptr = kLevel9NotStarted;
-    s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
-    s.life.script_frame_counter = 0;
+    s.life.wind = WindLife{tables::kLevelWindScript[s.game.current_level], 0};
 }
 
 }  // namespace pre2

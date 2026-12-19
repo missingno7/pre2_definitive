@@ -5,7 +5,6 @@
 // that passes the window tests), the flash request consumed at the same point, the blink
 // countdown and SpritePassCounter. The pixel work (clipping, mirrored or straight blits) is the
 // renderer's: a slot that passes the window tests is recorded as a SceneSprite.
-#include <bit>
 #include <cstdio>
 #include <cstdlib>
 #include <unordered_map>
@@ -323,11 +322,6 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
 }  // namespace
 
 // Original: StepRandomSeed. The seed generator (the flies, the wanderer's moves).
-u16 step_random_seed(Sim& g) {
-    g.st.rng.random_seed = std::rotr(static_cast<u16>(g.st.rng.random_seed + 0x9248), 3);
-    return g.st.rng.random_seed;
-}
-
 // Original: DrawSpriteObjects. The sprite pass, render slot 115 (drawn first, at the back) down to
 // 0.
 void draw_sprite_objects(Sim& g) {

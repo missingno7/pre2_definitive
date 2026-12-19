@@ -21,6 +21,7 @@
 #include "game/effects_internal.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 
 namespace pre2 {
 

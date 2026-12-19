@@ -219,8 +219,8 @@ Conventions:
 | ScreenRowBytes | 2DB0 | P | not state |  | platform: not needed |
 | SpriteDataSegment | 2DB4 | S | not state |  | segment of a loaded resource; the asset store owns the data |
 | RingTileOffset | 2DBA | T | owned by PresentState |  | VRAM tile-ring bookkeeping |
-| ScriptPointer | 2DBC | F | `s.life.script_pointer` | `WindScriptRef` | see Pointer-valued fields |
-| ScriptFrameCounter | 2DBE | F | `s.life.script_frame_counter` | `u16` |  |
+| ScriptPointer | 2DBC | F | `s.life.wind.entry` | `WindScriptRef` | see Pointer-valued fields |
+| ScriptFrameCounter | 2DBE | F | `s.life.wind.frames` | `u16` |  |
 | IrisSpeed | 2DC0 | C/L/X | owned by PlayFlowState |  | iris close workspace |
 | IrisSpeedCounter | 2DC2 | C/L/X | owned by PlayFlowState |  | iris close workspace |
 | IrisBottomRow | 2DC4 | C/L/X | owned by PlayFlowState |  | iris close workspace |
@@ -643,7 +643,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `ProjectileSlot::script` (+0Ch) | `tables::ProjectileScriptRef` | into WeaponOverlayRows | TABLE_MAP (extracted scripts) | `kNoProjectileScript` = 0000h (ResetRenderSlots; the tally and game-over screen reuse slots 2..5 without writing it) |
 | `CreatureSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
-| `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
+| `life.wind.entry` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
 | `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
 | `level9.level9_script_ptr` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |

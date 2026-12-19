@@ -2,8 +2,8 @@
 // The sprite pass (which sprites are inside the view, blinking or flashing, and the pass counter
 // the simulation reads), the tile view (the ring of painted tiles, its scrolls and edge loads, the
 // overlay and animated tiles, the copy into the picture), the foreground over the sprites, the
-// rope dots, the flies, the wind and the snow (they move, and draw on the random generators), the
-// HUD, the exit tally's panel and the palette.
+// rope dots, the flies and the snow (they move, and draw on the random generators), the HUD, the
+// exit tally's panel and the palette.
 // Recon sources: c/render.c, c/sprites.c, c/level.c (HUD, particles, flies), c/player.c
 // (StepPaletteFade, RedrawTileIfVisible), c/system.c (SetLevelPalette).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
@@ -20,17 +20,6 @@ namespace pre2 {
 
 struct GameState;
 struct Sim;
-
-// ---- random generators ---------------------------------------------------------------------------
-
-// The wind generator, which most of the game's chance draws on: word += a; a += 3 + the high byte
-// of word; b = 2 * (b + c) + a; c ^= a ^ b (bytes wrap). Returns the new b. Original:
-// NextWindRandom.
-u8 next_wind_random(Sim& g);
-
-// The seed generator (the flies, the wanderer's moves): seed = (seed + 0x9248) rotated right by 3.
-// Returns the new seed. Original: StepRandomSeed.
-u16 step_random_seed(Sim& g);
 
 // ---- the frame's drawing, in the order of the frame loop -----------------------------------------
 
@@ -66,9 +55,10 @@ void draw_foreground_over_sprites(Sim& g);
 // is drawn. Original: UpdateFireflies.
 void update_flies(Sim& g);
 
-// The wind (its script steps every 4th frame) and the snow it blows: the flakes move and are drawn
-// while there is wind. Original: UpdateWindAndFlakes.
-void update_wind_and_flakes(Sim& g);
+// The snow the wind blows: as many flakes as the wind's strength move and are drawn, and one is
+// put in a new random place. Called right after step_wind (wind.hpp). Original: UpdateWindAndFlakes
+// after its wind step.
+void update_snow(Sim& g);
 
 // The HUD: nothing while the player is dying; extra lives are awarded first; then each field that
 // changed (lives, score, hearts, BONUS letters) is redrawn. Original: UpdateHud.

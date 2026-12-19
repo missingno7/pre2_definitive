@@ -8,6 +8,7 @@
 #include "core/trap.hpp"
 #include "game/objects_internal.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/tables/entities.hpp"
 
 namespace pre2 {

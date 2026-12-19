@@ -25,6 +25,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | Speed | 1/16 pixel per frame (`vel_x >> 4` is the pixel step) | `vel` without the unit in a comment |
 | Frame | one simulation step, three timer ticks (24.28 Hz on the reference machine) | `tick` for a frame |
 | Tick | one timer interrupt, 72.8 Hz; a slow tick is every 4th | |
+| Random draw | `next_wind_random` (the wind generator: most draws), `step_random_seed` (game/random.hpp); the order of the draws is behaviour | |
 
 ## The hero
 
@@ -106,7 +107,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | rope dots: the thread a spider hangs from | `rope_dots` (`plot_rope_dots`) | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
 | flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
 | spider web (13Dh): the sprite of a kind-1 creature, which never moves; also in the attract scene | `web` | passive creature | |
-| snow, wind | `snow`, `wind` | flakes, wind | |
+| snow, wind (only the snow level's second part has a wind script that blows) | `update_snow`; `step_wind`, `WindEntry`, `life.wind` (the script's entry and clock), `snow_wind` (its strength) (game/wind.hpp) | flakes, wind, ScriptPointer | |
 | lights off, dark zones | `lights_off`, `dark_fade` | lights off, dark-zone fade | |
 | the end-of-level count of items: they fall into a cooking pot (62h) on a gas stove (64h) with its flame (68h..6Dh) | `tally`, `pot`, `stove`, `flame` | tally flight, tally props | |
 

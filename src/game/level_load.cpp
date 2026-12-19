@@ -398,8 +398,7 @@ void load_level(Sim& g, u8 level) {
     overlay_backdrop(g, la.backdrop);
     build_animated_tile_tables(g);
     classify_tile_cache(g, la.file);
-    s.life.script_pointer = tables::kLevelWindScript[s.game.current_level];
-    s.life.script_frame_counter = 0;
+    s.life.wind = WindLife{tables::kLevelWindScript[s.game.current_level], 0};
     s.level.checkpoint_x = s.live.header.level_start_x;
     s.level.checkpoint_y = s.live.header.level_start_y;
     rebase_pickup_and_platform_frames(g);

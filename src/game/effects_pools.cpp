@@ -13,6 +13,7 @@
 #include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/present.hpp"
+#include "game/random.hpp"
 #include "game/tables/items.hpp"
 
 namespace pre2 {

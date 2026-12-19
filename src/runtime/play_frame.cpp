@@ -10,6 +10,7 @@
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
+#include "game/wind.hpp"
 #include "runtime/play.hpp"
 #include "runtime/screens.hpp"
 
@@ -182,7 +183,8 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             draw_sprite_objects(g);
             draw_foreground_over_sprites(g);
             update_flies(g);
-            update_wind_and_flakes(g);
+            step_wind(g);
+            update_snow(g);
             f.frame = begin_level_state(g, hooks) ? FramePhase::LevelState : FramePhase::Hud;
             break;
         case FramePhase::LevelState: {
