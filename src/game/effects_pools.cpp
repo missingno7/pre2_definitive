@@ -28,7 +28,6 @@ inline constexpr u16 kMapWidthPx = 256 * 16;
 inline constexpr i16 kGravity = 9;              // 1/16 pixel per frame, every frame
 inline constexpr i16 kMaxFallSpeed = 256;       // gravity stops adding at this speed
 inline constexpr i16 kGroundFriction = 8;       // speed lost at each bounce on the ground
-inline constexpr int kBonesHeight = 48; // the bones of lost energy start this far above the feet
 // Pickups on screen (classic): tile columns 0..22 and rows 0..43 from the camera's top-left tile.
 inline constexpr int kPickupWindowCols = 22;
 inline constexpr int kPickupWindowRows = 43;
@@ -146,21 +145,23 @@ u16 random_pickup_frame(Sim& g) {
 }
 
 // SpawnPlayerBurst.
-void scatter_player_energy(Sim& g) {
+bool scatter_player_energy(Sim& g, u8 hearts) {
     GameState& s = g.st;
-    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesHeight), kFrameDrawn | kBonesFrame};
+    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameDrawn | kBonesFrame};
     // The origin is set before the energy is looked at (observed by the trace also when there is
     // none to scatter).
     s.scratch.effect_origin_x = bones.x;
     s.scratch.effect_origin_y = bones.y;
-    // Six bones per heart plus one per loose piece. The pieces are added to the low byte only (no
-    // carry); with at most three hearts and five pieces that is simply the sum.
-    const u16 heart_bones = 6 * s.life.energy;
+    // Six bones per heart plus one per loose piece. quirk: the pieces are added to the low byte
+    // only (no carry), and a low byte of 0 scatters nothing. That is not always the plain sum:
+    // at full energy the food pieces keep counting past five (food in effects_contacts.cpp), so
+    // three hearts and 238 pieces scatter nothing and 250 pieces scatter 12 bones.
+    const u16 heart_bones = 6 * hearts;
     const u8 count_low = static_cast<u8>(heart_bones + s.per_life.player.energy_pieces);
-    if (count_low == 0) return;
-    s.life.energy = 0;
+    if (count_low == 0) return false;
     s.per_life.player.energy_pieces = 0;
-    spawn_effect_burst(g, bones, 48, -128, (heart_bones & 0xFF00) | count_low);
+    spawn_effect_burst(g, bones, kBonesSpeedX, kBonesSpeedY, (heart_bones & 0xFF00) | count_low);
+    return true;
 }
 
 }  // namespace effects_detail

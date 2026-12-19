@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "core/trap.hpp"
+#include "game/effects.hpp"
 #include "game/input.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
@@ -13,10 +14,6 @@
 namespace pre2 {
 
 namespace {
-
-// The player hurt timer (the body's blink countdown) starts at 44 on a hit; while it is still at
-// 22 or more the hurt state overrides the input (player.md 1.1).
-constexpr u8 kHurtStateTimer = 22;
 
 // The player's X stays inside the 256-tile map, 8 px from either end.
 constexpr i16 kMinPlayerX = 8;
@@ -109,7 +106,7 @@ void update_player_after_pause(Sim& g) {
     PlayerAnim state = static_cast<PlayerAnim>(tables::kInputAnimTable[combination]);
     const u8 hurt_timer = p.blink;
     s.slots.overlay.blink = hurt_timer;   // the overlay blinks with the body
-    if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;
+    if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;   // the first half of the hurt blink
 
     if (p.current_anim_id != state) {
         pl.player.state_frame_counter = 0;

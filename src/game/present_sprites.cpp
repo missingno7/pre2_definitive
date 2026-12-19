@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <unordered_map>
 
+#include "game/objects.hpp"
 #include "game/original_layout.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
@@ -281,10 +282,7 @@ struct MarginCapture {
         const assets::SpawnerList& list = s.live.spawners;
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Spawner& e = list.records[i];
-            if (e.is_retired() || (e.flags & assets::kSpawnerBusy)) continue;
-            if (s.game.expert_mode != 1 && (e.kind & assets::kSpawnerExpertOnly)) continue;
-            const unsigned kind = e.kind & assets::kSpawnerKindMask;
-            if (kind < 1 || kind > 9) continue;
+            if (!spawner_active(s, e) || !spawns_from_camera_window(e.kind & assets::kSpawnerKindMask)) continue;
             push_record(e.sprite, e.x, e.y, kMarginSpawnerOrdinal + i, world_object(WorldObjectKind::Spawner, i));
         }
     }

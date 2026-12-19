@@ -119,8 +119,6 @@ enum class Pass { Next, End };
 // type does not depend on the level.
 
 // Frame numbers (not types) the contact pass knows.
-// The minotaur's hazards (level 9): touching one hurts.
-inline constexpr u16 kRockFrame = 0x1CA, kChandelierFrame = 0x1CB;
 inline constexpr u16 kDormantExitFrame = 0x116, kOpenExitFrame = 0x117;
 inline constexpr u16 kUsedCheckpointFrame = 0x118, kCheckpointFrame = 0x119;
 // Popups: a heart (six pieces of food made one), and the words YUCK!! (skull), SUPER! (grenade)
@@ -198,10 +196,7 @@ struct PickupContact {
         sound(Sfx::Hurt);
         hurt_pose();
         --s.life.energy;
-        const u8 left = s.life.energy;
-        s.life.energy = 1;   // scatter one heart's worth
-        scatter_player_energy(g);
-        s.life.energy = left;
+        scatter_player_energy(g, 1);   // the heart lost, with the loose pieces
         return Pass::Next;
     }
 
@@ -274,7 +269,7 @@ struct PickupContact {
         GameState& s = g.st;
         sound(Sfx::Hurt);
         hurt_pose();
-        scatter_player_energy(g);
+        if (scatter_player_energy(g, s.life.energy)) s.life.energy = 0;
         s.per_life.shake.magnitude = kShakeSmall;
         retire_pickup();
         return popup_and_next(kYuckPopupFrame);
