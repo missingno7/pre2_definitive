@@ -22,10 +22,6 @@ using tables::ProjectileKindHandler;
 using tables::ProjectileScriptRef;
 using tables::WeaponRecord;
 
-// The attack states (InputAnimTable values, also the attack animation keys).
-constexpr u8 kStateAttack = 3;       // Fire standing
-constexpr u8 kStateJumpAttack = 6;   // Up + Fire
-
 // Script flag of the frame on which the swing lands (bit 6 of the frame word's high byte).
 constexpr u8 kReleaseFrameFlag = 0x40;
 
@@ -148,7 +144,7 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
 // progress (continue_attack_anim). Each frame steps the attack script; the swing frames show the
 // club; the release frame sets the recovery, plays the sound, hops, and throws a projectile
 // when the weapon throws and a slot is free.
-void update_player_state_attack(Sim& g, u8 key, u8 script) {
+void update_player_state_attack(Sim& g, PlayerAnim key, PlayerAnim script) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     set_player_anim(g, key, script);
@@ -168,8 +164,8 @@ void update_player_state_attack(Sim& g, u8 key, u8 script) {
     s.per_life.player.attack_recovery_timer = weapon.recovery_time;
     start_sound_effect(g, attack_sound(weapon_number), AudioSource{AudioSourceKind::Player, false, p.x, p.y});
     i16 hop = 0;
-    if (p.current_anim_id != kStateJumpAttack) {
-        if (p.current_anim_id == kStateAttack) {
+    if (p.current_anim_id != PlayerAnim::JumpAttack) {
+        if (p.current_anim_id == PlayerAnim::Attack) {
             hop = kStandingAttackHop;
         } else {
             hop = kCrouchAttackHop;

@@ -14,6 +14,7 @@
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
 #include "game/original_layout.hpp"
+#include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/camera.hpp"
@@ -338,14 +339,13 @@ void update_camera_shake(Sim& g) {
         pl.shake.rows = 0;
         return;
     }
-    // Crouching (state 5) and walking crouched at full speed (that walk's animation key is the low byte
-    // of its speed, 20h: player.md 3) keep the player on the ground.
-    constexpr u8 kAnimCrouch = 5;
-    constexpr u8 kAnimCrouchWalkFullSpeed = 0x20;
+    // Crouching and walking crouched at full speed (that walk's animation key is its speed:
+    // speed_key) keep the player on the ground.
+    constexpr PlayerAnim kCrouchWalkFullSpeed = speed_key(static_cast<u8>(kCrouchWalkSpeed));
     i16 rows = 0;
     if ((pl.clock.sprite_pass_counter & 1) != 0) {
         PlayerSlot& player = s.slots.player;
-        if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrouchWalkFullSpeed) player.y -= 3;
+        if (player.current_anim_id != PlayerAnim::Crouch && player.current_anim_id != kCrouchWalkFullSpeed) player.y -= 3;
         ++pl.shake.magnitude;   // a byte: wraps to 0 (no shake) after 255
         rows = pl.shake.magnitude;
     }

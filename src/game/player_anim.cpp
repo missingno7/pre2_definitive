@@ -27,9 +27,9 @@ u16 script_word(int index) {
     return kPlayerAnimScripts[static_cast<std::size_t>(index)];
 }
 
-PlayerAnimRef script_start(u8 script) {
-    if (script >= kAnimSeqPtrTable.size()) unreachable_quirk("AnimSeqPtrTable index past the table");
-    return kAnimSeqPtrTable[script];
+PlayerAnimRef script_start(PlayerAnim script) {
+    if (index_of(script) >= kAnimSeqPtrTable.size()) unreachable_quirk("AnimSeqPtrTable index past the table");
+    return kAnimSeqPtrTable[index_of(script)];
 }
 
 }  // namespace
@@ -63,7 +63,7 @@ void advance_player_anim(Sim& g) {
 
 // Original: SetPlayerAnim. Starts the script `script` when `key` differs from the current
 // animation key; the same key lets the running script continue.
-void set_player_anim(Sim& g, u8 key, u8 script) {
+void set_player_anim(Sim& g, PlayerAnim key, PlayerAnim script) {
     PlayerSlot& p = g.st.slots.player;
     if (p.current_anim_id == key) {
         // deviation (DEVIATIONS.md, "null animation walk"): with no script loaded since
@@ -82,7 +82,7 @@ void set_player_anim(Sim& g, u8 key, u8 script) {
 
 // Original: SetPlayerAnimLocked. As set_player_anim, for the idle variations, keyed by their own
 // key (sub_anim_key, cleared on every state change).
-void set_player_anim_locked(Sim& g, u8 key, u8 script) {
+void set_player_anim_locked(Sim& g, PlayerAnim key, PlayerAnim script) {
     PlayerSlot& p = g.st.slots.player;
     if (p.sub_anim_key == key) return;
     p.sub_anim_key = key;
@@ -92,7 +92,7 @@ void set_player_anim_locked(Sim& g, u8 key, u8 script) {
 // Original: IdleAnimFromDispatch (inside UpdatePlayerStateIdle). Loads the script and shows its
 // first word as the frame, as it is: mirrored from the facing, flag bits not stripped, no jump
 // followed, the script flags not reported. Clears the idle-variation key.
-void show_first_frame_of_script(Sim& g, u8 script) {
+void show_first_frame_of_script(Sim& g, PlayerAnim script) {
     PlayerSlot& p = g.st.slots.player;
     const PlayerAnimRef start = script_start(script);
     p.anim_ptr = start;
@@ -100,7 +100,7 @@ void show_first_frame_of_script(Sim& g, u8 script) {
     // scripts 0, 2 and 4 that reach this all have words; kept for completeness)
     const u16 word = (start == kNoPlayerAnim) ? null_record_x(g) : script_word(start.index);
     p.frame = word | mirror_bit(faces_left(p));
-    p.sub_anim_key = 0;
+    p.sub_anim_key = kNoIdleVariation;
 }
 
 }  // namespace pre2

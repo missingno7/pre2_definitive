@@ -126,15 +126,54 @@ struct SlotHeader {
 // Slot 0: the player's attack overlay, or the glider over the body.
 struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
 
+// The player's states and animations (player.md 2, 3, 9). A state is what the input asks for
+// (tables::kInputAnimTable: 0..7; Hurt while the hurt timer is high); it selects the state's
+// handler (tables::kStateHandlers, kGliderStateHandlers) and is also the animation id of its
+// script (tables::kAnimSeqPtrTable index) and the key the script runs under
+// (PlayerSlot::current_anim_id: the same key on the next frame lets the script continue). The
+// handlers choose a few animations of their own (10h..13h); in glider mode a state's script is
+// the one at glider_script(state).
+enum class PlayerAnim : u8 {
+    Idle = 0,           // standing; also the refused jump and the crouched walk's overspeed
+    Run = 1,            // Left or Right
+    Jump = 2,           // Up
+    Attack = 3,         // Fire
+    CrouchWalk = 4,     // Down with Left or Right: walking crouched, charging the club
+    Crouch = 5,         // Down
+    JumpAttack = 6,     // Up + Fire
+    CrouchAttack = 7,   // Down + Fire
+    Hurt = 8,           // the hurt timer is still high (not from the input)
+    OutOfBreath = 0x10,
+    IdleFidget = 0x11,
+    Skid = 0x12,
+    LookAround = 0x13,
+    GliderScripts = 0x20,   // the first glider script: glider_script(state)
+    // An id no state has (the glider pickup writes it): the next state's script starts afresh
+    // (unless it is the hurt state's speed key FFh, a speed of -1).
+    Restart = 0xFF,
+};
+constexpr u8 index_of(PlayerAnim a) { return static_cast<u8>(a); }
+constexpr PlayerAnim glider_script(PlayerAnim state) {
+    return static_cast<PlayerAnim>(index_of(PlayerAnim::GliderScripts) + index_of(state));
+}
+// quirk: the crouched walk and the hurt state run their script under a speed instead of their
+// state: the crouched walk's speed before its acceleration (0..32), the low byte of the hurt
+// state's speed after friction. The script restarts whenever that speed changes (player.md 3),
+// and a speed equal to another id counts as that id (the camera's shake reads 20h, the crouched
+// walk at full speed).
+constexpr PlayerAnim speed_key(u8 speed) { return static_cast<PlayerAnim>(speed); }
+// SubAnimKey when no idle variation runs (0: no variation is keyed Idle).
+inline constexpr PlayerAnim kNoIdleVariation = PlayerAnim::Idle;
+
 // Slot 1: the player record. blink is PlayerHurtTimer.
 struct PlayerSlot : SlotHeader {
     i16 vel_x = 0;              // PlayerVelX: 1/16 px per frame, + = right
     u8 motion_shift = 0;        // MotionShift
     i16 facing = 0;             // PlayerFacing: +1 right, -1 left, 0 not chosen yet in this life
-    u8 current_anim_id = 0;     // CurrentAnimId
+    PlayerAnim current_anim_id = PlayerAnim::Idle;   // CurrentAnimId: the key the script runs under
     PlayerAnimRef anim_ptr = tables::kNoPlayerAnim;  // PlayerAnimPtr (0x0000 -> kNoPlayerAnim)
     i16 vel_y = 0;              // PlayerVelY: 1/16 px per frame, + = down
-    u8 sub_anim_key = 0;        // SubAnimKey
+    PlayerAnim sub_anim_key = kNoIdleVariation;      // SubAnimKey: the idle variation's key (10h..13h)
 };
 
 // Slots 2..5: thrown weapons ("followers").

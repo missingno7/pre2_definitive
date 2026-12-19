@@ -27,11 +27,6 @@ inline bool body_mirrored(const SlotHeader& r) { return r.mirrored(); }
 
 // ---- states, scripts and flight bits -----------------------------------------------------------
 
-// Player states (InputAnimTable values; also the animation key the handlers pass on).
-inline constexpr u8 kStateHurt = 8;
-// In glider mode the state's animation script is AnimSeqPtrTable[state + kGliderScripts].
-inline constexpr u8 kGliderScripts = 0x20;
-
 // per_life.player.flight in glider mode (normal mode never sets them).
 inline constexpr u8 kFlying = 0x01;      // in flight: glide gravity (+4 per frame, 1/8 the cap)
 inline constexpr u8 kFlightDive = 0x02;  // diving or stalling this frame: full gravity
@@ -56,10 +51,10 @@ inline void set_player_sprite(Sim& g, u16 frame) { g.st.slots.attack.frame = fra
 
 // ---- animation (player_anim.cpp) --------------------------------------------------------------
 
-// `script` is the AnimSeqPtrTable index: the state, plus kGliderScripts in glider mode.
-void set_player_anim(Sim& g, u8 key, u8 script);          // SetPlayerAnim (keyed by CurrentAnimId)
-void set_player_anim_locked(Sim& g, u8 key, u8 script);   // SetPlayerAnimLocked (keyed by SubAnimKey)
-void show_first_frame_of_script(Sim& g, u8 script);       // IdleAnimFromDispatch
+// `script` is the AnimSeqPtrTable index: the state, or glider_script(state) in glider mode.
+void set_player_anim(Sim& g, PlayerAnim key, PlayerAnim script);          // SetPlayerAnim (keyed by CurrentAnimId)
+void set_player_anim_locked(Sim& g, PlayerAnim key, PlayerAnim script);   // SetPlayerAnimLocked (keyed by SubAnimKey)
+void show_first_frame_of_script(Sim& g, PlayerAnim script);               // IdleAnimFromDispatch
 // ---- physics and small helpers (player_states.cpp) -------------------------------------------
 
 void apply_player_acceleration(Sim& g, i16 speed_limit);
@@ -76,8 +71,8 @@ void emit_dust(Sim& g);
 
 // Runs the handler of the selected state. `key` is the animation key the handler passes on (the
 // state), `script` the animation script index (see set_player_anim).
-void dispatch_player_state(Sim& g, tables::PlayerStateHandler handler, u8 key, u8 script);
-void update_player_state_attack(Sim& g, u8 key, u8 script);
+void dispatch_player_state(Sim& g, tables::PlayerStateHandler handler, PlayerAnim key, PlayerAnim script);
+void update_player_state_attack(Sim& g, PlayerAnim key, PlayerAnim script);
 
 // ---- collision (player_collision.cpp) --------------------------------------------------------
 

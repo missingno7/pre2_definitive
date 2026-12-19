@@ -106,26 +106,26 @@ void update_player_after_pause(Sim& g) {
     unsigned combination = unsigned{in.input_right} << 4 | unsigned{in.input_left} << 3 | unsigned{in.input_up} << 2 |
                            unsigned{in.input_down} << 1 | unsigned{in.input_fire};
     if (pl.player.attack_recovery_timer != 0) combination = 0;
-    u8 state = tables::kInputAnimTable[combination];
+    PlayerAnim state = static_cast<PlayerAnim>(tables::kInputAnimTable[combination]);
     const u8 hurt_timer = p.blink;
     s.slots.attack.blink = hurt_timer;   // the player sprite blinks with the body
-    if (hurt_timer >= kHurtStateTimer) state = kStateHurt;
+    if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;
 
     if (p.current_anim_id != state) {
         pl.player.state_frame_counter = 0;
-        p.sub_anim_key = 0;
+        p.sub_anim_key = kNoIdleVariation;
     }
     pl.player.state_frame_counter = sat_inc16(pl.player.state_frame_counter);
 
     if (!pl.player.has_glider) {
-        dispatch_player_state(g, tables::kStateHandlers[state], state, state);
+        dispatch_player_state(g, tables::kStateHandlers[index_of(state)], state, state);
     } else {
         pl.player.flight &= kFlying;   // the dive bit lasts one frame
         if (pl.player.flight != 0) {
             control_glider_flight(g);
         } else {
             if (p.vel_y > kGliderFlightFallSpeed) pl.player.flight = kFlying;
-            dispatch_player_state(g, tables::kGliderStateHandlers[state], state, static_cast<u8>(state + kGliderScripts));
+            dispatch_player_state(g, tables::kGliderStateHandlers[index_of(state)], state, glider_script(state));
         }
     }
 

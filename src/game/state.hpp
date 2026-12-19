@@ -555,7 +555,7 @@ inline void reset_flies(GameState& s) {
 // PopupRingHead = dust slot 0, Energy = 3, Level9ScriptPtr = 0xFFFF, ScriptPointer =
 // LevelScriptTable[level], ScriptFrameCounter = 0. (SubAnimKey is already 0 from the slot reset.)
 inline void reset_level_scalars(GameState& s) {
-    s.slots.player.sub_anim_key = 0;
+    s.slots.player.sub_anim_key = kNoIdleVariation;
     s.life.dust_head = 0;
     s.life.energy = 3;
     s.level9.level9_script_ptr = kLevel9NotStarted;

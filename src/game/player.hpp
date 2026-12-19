@@ -15,6 +15,9 @@ struct Sim;
 // what the attack tail reads for weapon 1; a further step from it is not reachable and traps.
 inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 
+// The crouched walk's top speed (1/16 px per frame).
+inline constexpr i16 kCrouchWalkSpeed = 32;
+
 // ---- the player update (Original: UpdatePlayer), split at its two waits -----------------------
 //
 // The original body runs: hide the player sprite; the F1 / F2 keys; the credits gate (credits

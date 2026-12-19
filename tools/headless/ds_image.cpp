@@ -259,10 +259,10 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 6), p.vel_x);
         d.w8(static_cast<u16>(r + 8), p.motion_shift);
         d.w16(static_cast<u16>(r + 9), p.facing);
-        d.w8(static_cast<u16>(r + 0x0B), p.current_anim_id);
+        d.w8(static_cast<u16>(r + 0x0B), index_of(p.current_anim_id));
         d.w16(static_cast<u16>(r + 0x0C), player_anim_ptr(p.anim_ptr));
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
-        d.w8(static_cast<u16>(r + 0x10), p.sub_anim_key);
+        d.w8(static_cast<u16>(r + 0x10), index_of(p.sub_anim_key));
     }
     for (unsigned k = 0; k < kProjectileSlots; ++k) {
         const ProjectileSlot& p = rs.projectiles[k];

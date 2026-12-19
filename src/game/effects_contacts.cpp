@@ -19,7 +19,6 @@ using namespace effects_detail;
 
 namespace {
 
-inline constexpr u8 kHurtAnim = 8;     // CurrentAnimId of the hurt pose
 inline constexpr u8 kShakeSmall = 7;   // ShakeMagnitude of a bump, a scatter or a bouncing bonus
 inline constexpr u8 kShakeBomb = 9;
 
@@ -133,7 +132,6 @@ inline constexpr i16 kFallingBonusSpeed = 128;   // a big bonus falling this fas
 inline constexpr i16 kBonusBounceSpeedX = 32;
 inline constexpr u8 kFullEnergy = 3;
 inline constexpr u8 kFlyFlee = 7;       // Fly::flee: the flies scatter
-inline constexpr u8 kAnimRestart = 0xFF;    // CurrentAnimId matching no state: forces an animation reload
 inline constexpr u8 kPiecesPerHeart = 6;
 inline constexpr u8 kAllBonusLetters = 5;
 
@@ -267,8 +265,8 @@ struct PickupContact {
     void hurt_pose() {
         PlayerSlot& player = g.st.slots.player;
         player.blink = kHurtBlink;
-        player.sub_anim_key = 0;
-        player.current_anim_id = kHurtAnim;
+        player.sub_anim_key = kNoIdleVariation;
+        player.current_anim_id = PlayerAnim::Hurt;
     }
 
     // The poison skull: hurts and throws all the energy away as bones.
@@ -334,7 +332,7 @@ struct PickupContact {
             sound(Sfx::Pickup);
             if (s.per_life.player.has_glider) return Pass::Next;   // already gliding: it stays
             s.per_life.player.has_glider = true;
-            s.slots.player.current_anim_id = kAnimRestart;
+            s.slots.player.current_anim_id = PlayerAnim::Restart;
             return retire_and_next();
         }
         if (type <= pickup::kLastTallyItem) {

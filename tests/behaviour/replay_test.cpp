@@ -100,7 +100,8 @@ Tick facts(const GameState& s, bool over, bool ending) {
     const PerLifeBlock& f = s.per_life;
     const GameProgress& g = s.game;
     const int px = sx(p.x), py = sx(p.y);
-    ev["action"] = p.current_anim_id < std::size(kActions) ? kActions[p.current_anim_id] : "none";
+    const u8 action = index_of(p.current_anim_id);
+    ev["action"] = action < std::size(kActions) ? kActions[action] : "none";
     const GroundContact contact = f.player.ground_contact;
     ev["air"] = contact == GroundContact::None || contact == GroundContact::Landed ? "0" : contact == GroundContact::InAir ? "1" : "above";
     ev["ride"] = num(f.player.on_platform);
@@ -246,7 +247,7 @@ void apply(GameState& s, const std::string& n, unsigned v) {
     else if (n == "checkpoint_y") s.level.checkpoint_y = w;
     else if (n == "flying") {   // as the wings item does it: the action is chosen anew
         s.per_life.player.has_glider = b != 0;
-        if (b) s.slots.player.current_anim_id = 0xFF;
+        if (b) s.slots.player.current_anim_id = PlayerAnim::Restart;
     } else throw std::runtime_error("unknown setup: " + n);
 }
 
