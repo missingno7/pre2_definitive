@@ -29,7 +29,7 @@ namespace pre2 {
 struct Sim;
 struct GameState;
 
-inline constexpr u16 kClassicViewWidth = 320;
+inline constexpr u16 kClassicViewWidth = kViewWidth;   // the original's window (scene.hpp)
 inline constexpr u16 kWideViewMaxWidth = 640;
 inline constexpr u16 kWideViewStep = 16;
 

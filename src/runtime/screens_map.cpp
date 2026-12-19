@@ -170,12 +170,13 @@ void sync_ring_view(FrontendState& f) {
     v.code_state = f.code_entry_state;
 }
 
-void start_ring_display(FrontendState& f, RingScreen screen) {
+void start_ring_display(GameState& s, RingScreen screen) {
+    FrontendState& f = s.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::Ring;
     f.display.ring.screen = screen;
     f.display.ring.start = f.screen_start_offset;
-    f.display.ring.pel = f.ring_pixel_pan;
+    f.display.ring.pel = s.video.ring_pixel_pan;
     f.transition_kind = 0;
 }
 
@@ -408,7 +409,7 @@ void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     // The loads below (CODE.TRK, MOTIF.SQZ) outlast the key press that led here (config.hpp).
     if (g.cfg.load_outlasts_key) g.st.input.last_scan_code |= kKeyReleasedBit;
     activate_resource_slot(g, kMusicFrontEndScreens);
-    f.display_blanked = true;
+    g.st.video.display_blanked = true;
     // MOTIF.SQZ: planes 0 and 1 (8000 bytes each) at the ring's start. The caller's video mode
     // set has just cleared display memory, so planes 2-3 and the bytes past 8000 are 0.
     const assets::IndexedImage& motif = g.game_assets().motif.image;
@@ -430,7 +431,7 @@ void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     f.wave_phase = 2;
     f.screen_first_frame = 1;
     set_dac_block_0_15(g, tables::kMapScreenPalette);
-    start_ring_display(f, callback == MapScreenCallback::ModeSelect ? RingScreen::ModeSelect : RingScreen::CodeEntry);
+    start_ring_display(g.st, callback == MapScreenCallback::ModeSelect ? RingScreen::ModeSelect : RingScreen::CodeEntry);
     f.map_screen.phase = kMapScreenShowFrame;
 }
 
@@ -450,11 +451,11 @@ Pace step_run_callback_map_screen(Sim& g) {
             f.screen_first_frame = 0;
             if (!first_frame) {
                 // The pel panning write also turns the video output back on.
-                f.ring_pixel_pan = static_cast<u8>(f.map_scroll_x & 7);
-                f.display_blanked = false;
+                g.st.video.ring_pixel_pan = static_cast<u8>(f.map_scroll_x & 7);
+                g.st.video.display_blanked = false;
             }
             f.display.ring.start = f.screen_start_offset;
-            f.display.ring.pel = f.ring_pixel_pan;
+            f.display.ring.pel = g.st.video.ring_pixel_pan;
             f.display.ring.motif_x = f.motif_x;   // of the scroll this start and pel were made from
             f.display.ring.motif_y = f.motif_y;
             if (f.frame_callback == MapScreenCallback::ModeSelect) update_mode_select_frame(g);
@@ -534,7 +535,7 @@ void copy_world_map_column(Sim& g, unsigned col) {
 void begin_show_world_map_scroll_in(Sim& g) {
     FrontendState& f = g.st.frontend;
     WorldMapMachine& m = f.world_map;
-    f.display_blanked = true;
+    g.st.video.display_blanked = true;
     activate_resource_slot(g, kMusicWorldMap);
     // MAP.SQZ with the marker (sprite frame 457) stamped at byte column x / 8, row (y - 32) mod
     // 256 of the level's map node. Every node keeps the stamp inside the 640x200 map.
@@ -547,11 +548,11 @@ void begin_show_world_map_scroll_in(Sim& g) {
     f.prev_map_scroll_y = 0;
     f.map_scroll_x = kWorldMapScrollStart;
     set_dac_block_0_15(g, tables::kWorldMapPalette);
-    f.display_blanked = false;
+    g.st.video.display_blanked = false;
     // The play flow sets the video mode right before: display memory is clear, so the ring starts
     // black.
     f.ring.fill(0);
-    start_ring_display(f, RingScreen::WorldMap);
+    start_ring_display(g.st, RingScreen::WorldMap);
     f.display.ring.marker_level = m.marker_level;
     f.display.ring.marker_x = m.marker_x;
     f.display.ring.marker_y = m.marker_y;
@@ -572,10 +573,10 @@ Pace step_show_world_map_scroll_in(Sim& g) {
             m.phase = kWorldMapScrollStep;
             return Pace::Retrace;
         case kWorldMapScrollStep: {
-            f.ring_pixel_pan = static_cast<u8>(f.map_scroll_x & 7);
-            f.display_blanked = false;
+            g.st.video.ring_pixel_pan = static_cast<u8>(f.map_scroll_x & 7);
+            g.st.video.display_blanked = false;
             f.display.ring.start = f.screen_start_offset;
-            f.display.ring.pel = f.ring_pixel_pan;
+            f.display.ring.pel = g.st.video.ring_pixel_pan;
             const unsigned scroll_x = f.map_scroll_x;
             ++f.map_scroll_x;
             if (scroll_x % 8 == 0) copy_world_map_column(g, scroll_x / 8 - 1);

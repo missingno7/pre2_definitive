@@ -287,7 +287,7 @@ void publish_screen(Sim& g) {
     s.kind = SceneKind::Screen;
     s.screen = f.display;
     s.palette = g.st.video.dac;
-    s.blank = f.display_blanked;
+    s.blank = g.st.video.display_blanked;
     s.transition = Transition{};
     if (f.display.kind == ScreenKind::Ring) {
         s.screen.ring.pixels = std::make_shared<const DisplayRingPixels>(f.ring);
@@ -319,8 +319,8 @@ void bios_mode_set(Sim& g, VideoMode mode) {
         else g.st.video.dac[i] = i < 64 ? dac_ega(i) : assets::Rgb6{};
     }
     g.out.palette_cut = true;
-    f.display_blanked = false;   // a mode set turns the video output on
-    f.ring_pixel_pan = 0;
+    g.st.video.display_blanked = false;   // a mode set turns the video output on
+    g.st.video.ring_pixel_pan = 0;
     f.display = ScreenScene{};
     if (mode == VideoMode::HighRes16) {
         f.display.width = 640;
@@ -373,7 +373,7 @@ Pace step_show_mode13_picture_fade_in(Sim& g) {
         m.phase = kPictureStartFade;
         return Pace::Retrace;
     case kPictureStartFade: {
-        f.display_blanked = false;
+        g.st.video.display_blanked = false;
         std::array<assets::Rgb6, 256> target{};
         const assets::Palette& pal = picture_of(g, m.picture).palette;
         std::copy_n(pal.begin(), std::min<std::size_t>(pal.size(), target.size()), target.begin());
