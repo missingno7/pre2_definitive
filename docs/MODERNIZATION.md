@@ -233,6 +233,51 @@ writers and their check, the phase enums, the comments on the bosses' workspaces
 phases' constants moved to screen_state.hpp, sequence_of is gone. Shell hex 9 -> 10: the self-test's
 score print splits the u32.
 
+## Performance and memory
+
+**Method.** An in-process benchmark built against a tree's libraries (the same source for v0.1.1
+and main, since the `Game` API did not change): each of the 16 levels is started directly and run
+for 300 s of logical time in 10 ms steps, with the faithful sound mixed and taken every step and a
+fixed pseudo-random input (walk, jump, fire, crouch, changed every 7 steps). Three modes: classic,
+widescreen simulation at 640 pixels, modern camera. Each figure is the best of 5 runs, and the
+trees run alternately so a busy machine shows in both. A digest of every level's last player
+position and level number must be equal between the trees: it was, in every mode and at every
+merge (classic f940b41d3a4536fb, wide640 4bf3ebcc74d38523, modern 65765e7710edab1c). Hotspots were
+found with a 1 kHz sampling profiler (suspend the thread, read its instruction pointer, symbolize
+with nm). A process-level timing is no use: start-up dominates, and a level run ends at the level
+clock's 900 s.
+
+**The regression and its cause.** Before batch 7, main was about 11% slower than v0.1.1 (classic
+584 -> 649 ms, wide640 1,141 -> 1,237, modern 595 -> 666). A bisect over the merges put about 6%
+at the sound core on typed state (9018d01) and the rest at batches 4 and 5. The profile showed the
+mixer 364 -> 574 samples, 309 of them in `scaled_sample`. The core's typed rewrite had moved the
+volume-table lookup, done for every output byte of every channel, behind an out-of-line call that
+also checked for the read past the table. e49fe62 puts the table read back inline; only a volume
+past the table (a damaged module) takes the call. The PCM is unchanged (`audio_parity`,
+`audio_faithful_quirks`).
+
+**After batch 7** (00db0bd, quiet machine, three alternating rounds):
+
+| mode | v0.1.1 | main | change |
+|---|---|---|---|
+| classic | 579-581 ms | 601-604 ms | +3.7% |
+| wide640 | 1,128-1,131 ms | 1,147-1,161 ms | +2% |
+| modern | 588-594 ms | 609-614 ms | +3.5% |
+
+Rebuilt with fixed alignment (`-falign-functions=64 -falign-loops=32 -falign-jumps=32`, both
+trees) the gap is 3.0%, 1.6% and 2.6%, so code placement is not the whole of it. The profile is
+flat: no routine gained more than about 1% of the samples. The small gains are spread over the
+typed accessors: `RenderSlots::header` decodes the slot's role where the original indexed one
+table, the identity writers are calls, and so are the scheduler's peek and the spawner handlers'
+dispatch. Inlining the four identity writers was tried and measured within noise (0.3%), so it
+was not kept. Both trees run 16 levels of 300 s, 80 minutes of play, in about 0.6 s, roughly
+8,000 times faster than real time, so the difference is not visible in play.
+
+**Memory.** `sizeof(GameState)` 283,864 -> 283,776 bytes; the identity check's snapshot lives
+outside the state, so its layout does not depend on NDEBUG. `Sim` is 32 bytes (four references). Peak working set, measured before batch 7: about 24 MiB for a
+level run and 59 MiB from start-up, the same in both trees within 0.5 MiB. Headless executable
+1,175,873 -> 1,171,361 bytes.
+
 ## Inventory
 
 Ordered by what a reader gains, then by risk. Status is kept current.
