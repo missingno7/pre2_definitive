@@ -118,7 +118,7 @@ or a callee waits for a frame, a key or a timer.
 | UpdatePlayerRenderSlot | level.c | private to player.hpp | no |
 | UpdatePopupRing | level.c | level.hpp: update_dust | no |
 | UpdateProximityTriggers | level.c | level.hpp: update_proximity_triggers | no |
-| UpdateTerrainEntities | level.c | level.hpp: update_terrain_entities | no |
+| UpdateTerrainEntities | level.c | level.hpp: update_platforms | no |
 | UpdateVerticalCamera | level.c | private to level.hpp | no |
 | hud_dirty_inc | level.c | private to present.hpp | no |
 | level_finish | level.c | runtime play flow | no |

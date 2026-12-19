@@ -704,7 +704,7 @@ void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
         put16(out, a, e.x); put16(out, a + 2, e.y); put16(out, a + 4, e.frame); put8(out, a + 6, e.sway);
     }
     for (std::size_t i = 0; i < kPlatformCount; ++i) {
-        const std::size_t a = sec(StateSection::TerrainEntities) + 15 * i;
+        const std::size_t a = sec(StateSection::Platforms) + 15 * i;
         const Platform& t = b.platforms[i];
         put16(out, a, t.x); put16(out, a + 2, t.y); put16(out, a + 4, t.sprite); put8(out, a + 6, t.flags);
         if (const auto* f = std::get_if<FallingPlatform>(&t.motion)) {

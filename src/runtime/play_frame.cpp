@@ -98,7 +98,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_player_projectiles(g);
             update_burst_particles(g);
             tick_score_popups(g);
-            update_terrain_entities(g);
+            update_platforms(g);
             // The start of the hero's update; an F1 / F2 key ends it for this frame (the credits,
             // the pause and the rest are skipped).
             update_player_begin(g);

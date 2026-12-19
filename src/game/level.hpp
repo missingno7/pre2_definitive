@@ -60,7 +60,7 @@ void update_dust(Sim& g);
 
 // UpdateTerrainEntities: the 16 platforms (falling / moving, the player landing on them) and their
 // render slots 91.. (the rest freed; overflow into 98.. per STATE_MAP).
-void update_terrain_entities(Sim& g);
+void update_platforms(Sim& g);
 
 // UpdateProximityTriggers: rising blocks; a block fires when the player's cell comes within 8 of
 // its trigger cell (ShakeMagnitude 7); a fired block rises one row every 4th frame, the row it

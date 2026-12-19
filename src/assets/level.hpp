@@ -64,7 +64,7 @@ enum class StateSection {
     CellChanges,          // 80 x 5
     TileSolidProps,       // 256 x i8
     Pickups,              // 70 x 7
-    TerrainEntities,      // 16 x 15
+    Platforms,            // 16 x 15
     Boss,                 // 12 bytes
 };
 

@@ -29,7 +29,7 @@ constexpr StateSectionInfo kSections[] = {
     {StateSection::CellChanges, "cell-change records", 0x0E2F, 5, 80},
     {StateSection::TileSolidProps, "TileSolidProps", 0x0FBF, 1, 256},
     {StateSection::Pickups, "effect sources", 0x10BF, 7, 70},
-    {StateSection::TerrainEntities, "terrain entities", 0x12A9, 15, 16},
+    {StateSection::Platforms, "platforms", 0x12A9, 15, 16},
     {StateSection::Boss, "boss block", 0x1399, 1, 12},
 };
 static_assert(sizeof(kSections) / sizeof(kSections[0]) == 18);

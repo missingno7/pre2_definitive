@@ -180,7 +180,7 @@ struct PopupSlot : SlotHeader {
     u16 life = 0;               // freed when it reaches exactly 0
 };
 
-// Slots 91..97: visible terrain entities (+ 0xFFFF terminator); 98..102: level-5 projectile mirrors.
+// Slots 91..97: visible platforms (+ 0xFFFF terminator); 98..102: level-5 projectile mirrors.
 struct TerrainSlot : SlotHeader {
     TerrainRef link{};          // written by UpdateTerrainEntities, never read back
 };
@@ -228,7 +228,7 @@ inline constexpr unsigned kWideParticleMax = 256;
 inline constexpr unsigned kWideDrawListMax = 70;    // every authored effect source
 inline constexpr unsigned kWidePopupMax = 128;
 inline constexpr unsigned kWidePointMax = 256;
-inline constexpr unsigned kWideTerrainMax = 16;     // every authored terrain entity
+inline constexpr unsigned kWideTerrainMax = 16;     // every authored platform
 
 inline constexpr unsigned kSlotWideCreature0 = kSlotCount;                                       // 116
 inline constexpr unsigned kSlotWideParticle0 = kSlotWideCreature0 + (kWideCreatureMax - kCreatureSlots);         // 232

@@ -136,7 +136,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     // One frame of the arrival, drawn before the reveal.
     redraw_overlay_tiles(g);
     copy_ring_window_to_page(g);
-    update_terrain_entities(g);
+    update_platforms(g);
     show_pickups_in_view(g);
     update_objects(g);
     draw_sprite_objects(g);

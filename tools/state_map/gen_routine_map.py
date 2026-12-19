@@ -92,7 +92,7 @@ DECLARED = {
     'ResetLevelState': 'level.hpp: reset_level_state',
     'ResetRenderSlots': 'level.hpp: reset_render_slots',
     'UpdatePopupRing': 'level.hpp: update_dust',
-    'UpdateTerrainEntities': 'level.hpp: update_terrain_entities',
+    'UpdateTerrainEntities': 'level.hpp: update_platforms',
     'UpdateProximityTriggers': 'level.hpp: update_proximity_triggers',
     'UpdateCameraFollow': 'level.hpp: update_camera_follow',
     'UpdateCameraFixedStep': 'level.hpp: update_camera_fixed_step',

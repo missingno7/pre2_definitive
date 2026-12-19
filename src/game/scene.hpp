@@ -73,7 +73,7 @@ inline constexpr int kPaintColumns = 20;      // the tile window the original ke
 inline constexpr int kPaintRows = 12;
 
 // Every render slot once (116; the widescreen simulation up to 627) + the margin records no slot
-// holds (70 sources, 16 terrain entities, 157 spawners): at most 359 / 870.
+// holds (70 pickups, 16 platforms, 157 spawners): at most 359 / 870.
 inline constexpr std::size_t kMaxSceneSprites = 1024;
 // 255 flakes x 3 + the particles (20; the widescreen simulation's point pool up to 256) + 20 flies.
 inline constexpr std::size_t kMaxSceneDots = 255 * 3 + 256 + 20;
@@ -99,7 +99,7 @@ constexpr WorldObjectKind world_object_kind(u32 key) { return static_cast<WorldO
 constexpr u32 world_object_index(u32 key) { return key & ((1u << kWorldObjectKindShift) - 1u); }
 
 // A margin sprite that shows an authored record not held by any render slot (effect source,
-// terrain entity, spawner: present_sprites.cpp) has slot kMarginSlotBase + ordinal and id
+// platform, spawner: present_sprites.cpp) has slot kMarginSlotBase + ordinal and id
 // kMarginIdBit | ordinal, gen = level_epoch. A margin sprite of a render slot keeps the slot's
 // own slot, id and gen.
 inline constexpr u16 kMarginSlotBase = 0xF000;

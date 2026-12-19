@@ -202,7 +202,7 @@ struct LevelState {
 enum class GroundContact : u8 {
     None = 0,         // no landing and no fall: the hard-landing bounce, a deadly tile, a ceiling
     InAir = 0x01,     // SetPlayerAirborne: nothing under the feet, or rising through the ground
-    Landed = 0x02,    // FinishPlayerLanding: on a ground tile or a terrain entity
+    Landed = 0x02,    // FinishPlayerLanding: on a ground tile or a platform
     // 03h (Landed | InAir): a side tile's ground handler lifted a hero who had landed in the same
     // pass. No reader takes it as either.
     AboveMap = 0xFF,  // above the map: no tile to touch

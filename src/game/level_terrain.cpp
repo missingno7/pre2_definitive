@@ -191,7 +191,7 @@ inline constexpr i16 kRideMinSpeedY = -16;     // a player rising faster than 1 
 }  // namespace
 
 // UpdateTerrainEntities.
-void update_terrain_entities(Sim& g) {
+void update_platforms(Sim& g) {
     GameState& s = g.st;
     unsigned shown = 0;   // render slots written from 91
     const bool grows = s.view.pools_grow();
@@ -262,7 +262,7 @@ void update_terrain_entities(Sim& g) {
     // The rest of slots 91..97 are freed. quirk: the original counts the free slots down from
     // 7 - shown and tests after the decrement, so with 7 or more visible platforms it wraps and
     // writes 0xFFFF every 12h bytes across DATA (R2, entities.md 11): not reproducible.
-    if (shown >= kTerrainDrawSlots) unreachable_quirk("UpdateTerrainEntities: 7 or more visible terrain entities (R2 terminator wipe)");
+    if (shown >= kTerrainDrawSlots) unreachable_quirk("UpdateTerrainEntities: 7 or more visible platforms (R2 terminator wipe)");
     for (unsigned slot = kSlotTerrain0 + shown; slot < kSlotTerrain0 + kTerrainDrawSlots; ++slot) {
         SlotHeader& h = s.slots.header(slot);
         if (!h.is_free()) bump_slot_generation(g, slot);   // identity rule (b)

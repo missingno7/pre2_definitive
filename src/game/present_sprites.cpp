@@ -26,7 +26,7 @@ constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
 constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
 
 // The authored record a render slot shows (SceneSprite::object): a creature's spawner, a draw
-// list record's pickup (effect source), a terrain slot's platform (terrain entity) (the widescreen simulation's
+// list record's pickup (effect source), a terrain slot's platform (the widescreen simulation's
 // extension records of those roles included).
 u32 slot_object(const GameState& s, unsigned slot) {
     const auto [role, i] = role_of(slot);
@@ -141,7 +141,7 @@ void draw_object(Sim& g, unsigned slot) {
 //           record: frozen there (Y and sway are not stepped while a source is out of the list),
 //           shown at its frame word and its current X/Y, which is exactly where the draw list
 //           resumes it.
-//   terrain a platform (terrain entity) UpdateTerrainEntities did not project into a terrain slot: it moves
+//   terrain a platform UpdateTerrainEntities did not project into a terrain slot: it moves
 //           every tick regardless of the camera; shown at its current X and Y - 2 (the unridden
 //           projection) with its frame.
 //   spawner a creature spawner of kind 1..9 (the spawners that place their creature when the
@@ -157,7 +157,7 @@ void draw_object(Sim& g, unsigned slot) {
 // NextWindRandom, hidden first state), 12 (spawned by the player's distance, not by the camera:
 // the original shows nothing before the spawn, inside its window too).
 constexpr u32 kMarginSourceOrdinal = 0;      // effect sources: ordinals 0..69
-constexpr u32 kMarginTerrainOrdinal = 70;    // terrain entities: 70..85
+constexpr u32 kMarginTerrainOrdinal = 70;    // platforms: 70..85
 constexpr u32 kMarginSpawnerOrdinal = 86;    // spawners: 86..242
 static_assert(kMarginTerrainOrdinal == kMarginSourceOrdinal + assets::kPickupCount);
 static_assert(kMarginSpawnerOrdinal == kMarginTerrainOrdinal + assets::kPlatformCount);
@@ -292,7 +292,7 @@ struct MarginCapture {
 //
 // Worst case of the sprite list: every render slot once (regular or margin: 116 classic, 627 in
 // the widescreen simulation at every pool maximum), plus the records no slot holds (at most 70
-// effect sources, 16 terrain entities and kSpawnerCapacity spawners): 116 + 70 + 16 + 157
+// effect sources, 16 platforms and kSpawnerCapacity spawners): 116 + 70 + 16 + 157
 // = 359 classic, 627 + 243 = 870 wide, below kMaxSceneSprites. The drop-when-full rule of push()
 // is therefore never reached.
 void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplayScene& out) {

@@ -132,7 +132,7 @@ MovingPlatform parse_terrain_directional(const Reader& r) {
     return d;
 }
 
-Platform parse_terrain_entity(const Reader& r) {
+Platform parse_platform(const Reader& r) {
     Platform t;
     t.x = r.i16_at(0);
     t.y = r.i16_at(2);
@@ -278,9 +278,9 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
     const Reader src = section_reader(level, StateSection::Pickups);
     for (std::size_t i = 0; i < kPickupCount; ++i) b.pickups[i] = parse_pickup(src.sub(7 * i, 7));
 
-    const Reader terr = section_reader(level, StateSection::TerrainEntities);
+    const Reader terr = section_reader(level, StateSection::Platforms);
     for (std::size_t i = 0; i < kPlatformCount; ++i) {
-        b.platforms[i] = parse_terrain_entity(terr.sub(0x0F * i, 0x0F));
+        b.platforms[i] = parse_platform(terr.sub(0x0F * i, 0x0F));
     }
 
     b.boss = parse_boss(section_reader(level, StateSection::Boss));
