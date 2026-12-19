@@ -265,7 +265,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             begin_death_bounce(g);
             break;
         case BouncePhase::Frame:
-            set_slot_frame(g, kSlotAttack, kSlotFree);
+            set_slot_frame(g, kSlotOverlay, kSlotFree);
             update_dust(g);
             update_objects(g);
             update_player_projectiles(g);

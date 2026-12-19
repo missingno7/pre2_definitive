@@ -188,7 +188,7 @@ Step exit_iris(Sim& g, const FlowHooks& hooks) {
     hero.vel_x = 0;
     render_tally_panel(g);
     s.per_life.player.has_glider = false;
-    set_slot_frame(g, kSlotAttack, kSlotFree);
+    set_slot_frame(g, kSlotOverlay, kSlotFree);
     hero.anim_ptr = tables::kPlayerAnimWalkOut;
     s.flow.exit = ExitPhase::Walk;
     return std::nullopt;

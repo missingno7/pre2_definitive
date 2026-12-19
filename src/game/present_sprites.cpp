@@ -102,7 +102,7 @@ void draw_object(Sim& g, unsigned slot) {
     sp.mirror = mirror;
     sp.pass = pass;
     sp.screen_space = frame == kFrameGauge;
-    sp.attached = slot == kSlotAttack;
+    sp.attached = slot == kSlotOverlay;
     if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
     sp.world_x = h.x;
     sp.world_y = h.y;
@@ -198,7 +198,7 @@ struct MarginCapture {
 
     void push(SceneSprite& sp, unsigned slot) {
         sp.margin_only = true;
-        sp.attached = slot == kSlotAttack;
+        sp.attached = slot == kSlotOverlay;
         if (!full && !out.sprites.push_back(sp)) full = true;   // presentation extra: dropped when full
     }
 
@@ -337,8 +337,8 @@ void draw_sprite_objects(Sim& g) {
     else img.game.sprites.clear();
     s.per_life.clock.sprite_pass_counter = static_cast<u16>(s.per_life.clock.sprite_pass_counter + 1);
     // Identity of the player's overlay (scene.hpp rule (e)).
-    const bool overlay = !s.slots.attack.is_free();
-    if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];
+    const bool overlay = !s.slots.overlay.is_free();
+    if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotOverlay];
     s.present.overlay_seen = overlay;
     // Slot 115 down to 0; c/sprites.c DrawSpriteObjects (variant): descending role order, each
     // role's extension at its own position in the original painter order (render_slot is the
@@ -356,7 +356,7 @@ void bump_slot_generation(Sim& g, unsigned slot) {
     if (slot >= kWideSlotCount) unreachable_quirk("bump_slot_generation: render slot out of range");
     // Slot 0 is freed and rewritten inside every update (UpdatePlayer's head, a hit of the
     // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
-    if (slot == kSlotAttack) return;
+    if (slot == kSlotOverlay) return;
     ++g.st.present.slot_generation[slot];
 }
 

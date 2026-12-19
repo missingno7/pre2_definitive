@@ -77,7 +77,7 @@ void control_glider_flight(Sim& g) {
 }  // namespace
 
 // Original: the head of UpdatePlayer.
-void update_player_begin(Sim& g) { set_player_sprite(g, kSlotFree); }
+void update_player_begin(Sim& g) { set_player_overlay(g, kSlotFree); }
 
 // Original: UpdatePlayer after WaitWhilePaused.
 void update_player_after_pause(Sim& g) {
@@ -108,7 +108,7 @@ void update_player_after_pause(Sim& g) {
     if (pl.player.attack_recovery_timer != 0) combination = 0;
     PlayerAnim state = static_cast<PlayerAnim>(tables::kInputAnimTable[combination]);
     const u8 hurt_timer = p.blink;
-    s.slots.attack.blink = hurt_timer;   // the player sprite blinks with the body
+    s.slots.overlay.blink = hurt_timer;   // the overlay blinks with the body
     if (hurt_timer >= kHurtStateTimer) state = PlayerAnim::Hurt;
 
     if (p.current_anim_id != state) {
@@ -189,9 +189,9 @@ void update_glider_pose(Sim& g) {
             offset_x = -offset_x;
         }
         if (s.per_life.player.glider_run_up > kGliderTakeOffRunUp && (frame & 0xFF) < kPitchPoseFrame) ++frame;
-        set_player_sprite(g, frame);
-        s.slots.attack.x = p.x + offset_x;
-        s.slots.attack.y = p.y + pose.dy;
+        set_player_overlay(g, frame);
+        s.slots.overlay.x = p.x + offset_x;
+        s.slots.overlay.y = p.y + pose.dy;
         return;
     }
 }

@@ -118,7 +118,7 @@ void check_scene(const PassView& v, const GameplayScene& g, bool all, int level,
         if (sp.margin_only) margin_seen = true;
         else if (margin_seen) fail("(b) a regular sprite after a margin sprite", level, width, tick, sp.slot);
         if (!ids.insert(sp.id).second) fail("(b) sprite id twice", level, width, tick, sp.slot);
-        if (sp.attached != (sp.slot == kSlotAttack)) fail("(b) attached flag", level, width, tick, sp.slot);
+        if (sp.attached != (sp.slot == kSlotOverlay)) fail("(b) attached flag", level, width, tick, sp.slot);
         if (sp.slot >= kMarginSlotBase) {
             ++st.record_margin;
             if (!sp.margin_only) fail("(b) a record sprite not margin_only", level, width, tick, sp.slot);
@@ -218,7 +218,7 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
                 const SlotHeader& h = s.slots.header(slot);
                 SlotView sv{slot, h.frame, h.x, h.y, s.present.slot_generation[slot]};
                 // DrawSpriteObjects' own bump of slot 0 (scene.hpp rule (e)).
-                if (slot == kSlotAttack && !h.is_free() && !s.present.overlay_seen) ++sv.gen;
+                if (slot == kSlotOverlay && !h.is_free() && !s.present.overlay_seen) ++sv.gen;
                 view.slots.push_back(sv);
             }
             view.player_present = !s.slots.player.is_free();

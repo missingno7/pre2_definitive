@@ -50,14 +50,14 @@ const WeaponRecord& current_weapon(const Sim& g) {
     return kWeapons[w];
 }
 
-// Shows the player sprite `frame` (or hides it with kSlotFree) at the player's position after
+// Shows the overlay `frame` (or hides it with kSlotFree) at the player's position after
 // this frame's move, minus the offset (Original: the attack tail of UpdatePlayerStateAttack).
 // The position is written even when the sprite is hidden: the next throw starts there.
-void place_player_sprite(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
+void place_player_overlay(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
     const PlayerSlot& p = g.st.slots.player;
-    set_player_sprite(g, frame);
-    g.st.slots.attack.x = p.x + pixel_step(p.vel_x) - offset_x;
-    g.st.slots.attack.y = p.y + pixel_step(p.vel_y) - offset_y;
+    set_player_overlay(g, frame);
+    g.st.slots.overlay.x = p.x + pixel_step(p.vel_x) - offset_x;
+    g.st.slots.overlay.y = p.y + pixel_step(p.vel_y) - offset_y;
 }
 
 // The club sprite for the body frame being shown: the weapon's row for that frame gives the
@@ -75,7 +75,7 @@ void show_club(Sim& g, const WeaponRecord& weapon) {
             frame |= kFrameMirror;
             offset_x = -offset_x;
         }
-        place_player_sprite(g, frame, offset_x, row.dy);
+        place_player_overlay(g, frame, offset_x, row.dy);
         return;
     }
 }
@@ -129,13 +129,13 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     }
     set_slot_frame(g, kSlotProjectile0 + n, frame);
     ps.vel_x = vel_x;
-    // quirk: the throw starts from the player sprite's position of the previous frame
+    // quirk: the throw starts from the overlay's position of the previous frame
     // (player.md 4.4)
-    ps.x = s.slots.attack.x + pixel_step(vel_x);
-    ps.y = s.slots.attack.y + pixel_step(launch.vel_y);
-    // quirk: the sprite is hidden, with a Y offset read from the projectile's record
+    ps.x = s.slots.overlay.x + pixel_step(vel_x);
+    ps.y = s.slots.overlay.y + pixel_step(launch.vel_y);
+    // quirk: the overlay is hidden, with a Y offset read from the projectile's record
     // (throw_tail_y_offset, original_layout.hpp)
-    place_player_sprite(g, kSlotFree, pixel_step(vel_x), throw_tail_y_offset(ps, pixel_step(launch.vel_y)));
+    place_player_overlay(g, kSlotFree, pixel_step(vel_x), throw_tail_y_offset(ps, pixel_step(launch.vel_y)));
 }
 
 }  // namespace
@@ -184,9 +184,9 @@ void update_player_state_attack(Sim& g, PlayerAnim key, PlayerAnim script) {
         throw_failed = true;
     }
     if (s.per_life.player.fall_counter != 0) {
-        // quirk: falling, the sprite is hidden, with a Y offset the original reads from a record
+        // quirk: falling, the overlay is hidden, with a Y offset the original reads from a record
         // it never meant to (attack_tail_y_offset, original_layout.hpp)
-        place_player_sprite(g, kSlotFree, 0, attack_tail_y_offset(g, weapon_number, throw_failed));
+        place_player_overlay(g, kSlotFree, 0, attack_tail_y_offset(g, weapon_number, throw_failed));
         return;
     }
     show_club(g, weapon);

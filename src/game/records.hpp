@@ -123,8 +123,9 @@ struct SlotHeader {
     friend constexpr bool operator==(const SlotHeader&, const SlotHeader&) = default;
 };
 
-// Slot 0: the player's attack overlay, or the glider over the body.
-struct AttackSlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
+// Slot 0: the player's overlay, a sprite drawn over the body: the swung weapon, or the hang
+// glider and the upper body that holds it.
+struct PlayerOverlaySlot : SlotHeader {};  // x = RenderSlots, y = PlayerRenderY, frame = PlayerSprite, blink = PlayerOverlayBlink
 
 // The player's states and animations (player.md 2, 3, 9). A state is what the input asks for
 // (tables::kInputAnimTable: 0..7; Hurt while the hurt timer is high); it selects the state's
@@ -229,7 +230,7 @@ struct BossPartSlot : SlotHeader {};
 struct GaugeSlot : SlotHeader {};
 
 inline constexpr unsigned kSlotCount = 116;
-inline constexpr unsigned kSlotAttack = 0;
+inline constexpr unsigned kSlotOverlay = 0;
 inline constexpr unsigned kSlotPlayer = 1;
 inline constexpr unsigned kSlotProjectile0 = 2;
 inline constexpr unsigned kProjectileSlots = 4;
@@ -278,7 +279,7 @@ inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax 
 
 // What a render slot holds. The widescreen extension slots (116..626) continue the roles of the
 // growable pools.
-enum class SlotRole : u8 { Attack, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
+enum class SlotRole : u8 { Overlay, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
 
 // A render slot's role and its record's index among that role's records: the original records
 // first, the widescreen extension's after them (slot 116 holds creature 12). The inverse of
@@ -296,7 +297,7 @@ constexpr SlotPlace role_of(unsigned slot) {
         if (slot < kSlotWideTerrain0) return {SlotRole::Popup, kPopupSlots + (slot - kSlotWidePopup0)};
         return {SlotRole::Terrain, kTerrainDrawSlots + (slot - kSlotWideTerrain0)};
     }
-    if (slot == kSlotAttack) return {SlotRole::Attack, 0};
+    if (slot == kSlotOverlay) return {SlotRole::Overlay, 0};
     if (slot == kSlotPlayer) return {SlotRole::Player, 0};
     if (slot < kSlotDust0) return {SlotRole::Projectile, slot - kSlotProjectile0};
     if (slot < kSlotCreature0) return {SlotRole::Dust, slot - kSlotDust0};
@@ -319,7 +320,7 @@ struct WideSlots {
 };
 
 struct RenderSlots {
-    AttackSlot attack{};                                      // 0
+    PlayerOverlaySlot overlay{};                                      // 0
     PlayerSlot player{};                                      // 1
     std::array<ProjectileSlot, kProjectileSlots> projectiles{};   // 2..5
     std::array<DustSlot, kDustSlots> dust{};                  // 6..10
@@ -341,7 +342,7 @@ struct RenderSlots {
     SlotHeader& header(unsigned slot) {
         const auto [role, i] = role_of(slot);
         switch (role) {
-        case SlotRole::Attack: return attack;
+        case SlotRole::Overlay: return overlay;
         case SlotRole::Player: return player;
         case SlotRole::Projectile: return projectiles[i];
         case SlotRole::Dust: return dust[i];

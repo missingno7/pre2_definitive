@@ -216,7 +216,7 @@ void check_weapon_hits(Sim& g) {
         if (g.st.slots.header(slot).is_free()) return false;
         return static_cast<bool>(test_hitbox_overlap(g, target, slot, Reach::Weapon));
     };
-    unsigned weapon = kSlotAttack;
+    unsigned weapon = kSlotOverlay;
     if (!hits_target(weapon)) {
         unsigned n = 0;
         while (n < kProjectileSlots && !hits_target(kSlotProjectile0 + n)) ++n;

@@ -230,8 +230,8 @@ void gorilla_hit(Sim& g, unsigned slot) {
 // The player's weapons against the gorilla (Original: CheckBossHits): the club (slot 0), then
 // the thrown weapons (slots 2..5); at most one hit per frame.
 void check_weapon_hits(Sim& g) {
-    if (weapon_hits_gorilla(g, kSlotAttack)) {
-        gorilla_hit(g, kSlotAttack);
+    if (weapon_hits_gorilla(g, kSlotOverlay)) {
+        gorilla_hit(g, kSlotOverlay);
         return;
     }
     for (unsigned n = 0; n < kProjectileSlots; ++n) {

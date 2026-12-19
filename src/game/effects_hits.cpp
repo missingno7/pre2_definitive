@@ -199,8 +199,8 @@ void hit_with_weapons(Sim& g) {
         if (s.slots.header(slot).is_free()) continue;
         if (!hit_creature_with_weapon(g, slot)) hit_secret_cells(g, slot);
     }
-    if (!s.per_life.player.has_glider && !s.slots.attack.is_free()) {
-        const bool hit = hit_creature_with_weapon(g, kSlotAttack) || hit_secret_cells(g, kSlotAttack);
+    if (!s.per_life.player.has_glider && !s.slots.overlay.is_free()) {
+        const bool hit = hit_creature_with_weapon(g, kSlotOverlay) || hit_secret_cells(g, kSlotOverlay);
         if (hit && s.slots.player.vel_y != 0) s.slots.player.vel_y = kClubBounceSpeed;
     }
 }

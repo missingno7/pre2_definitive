@@ -10,6 +10,25 @@ namespace pre2 {
 
 struct Sim;
 
+// ---- where the player's state lives ------------------------------------------------------------
+//
+// The hero's state is spread over the game state by when the original resets it:
+//
+//   slots.player          the body (render slot 1): position, speeds, facing, the body frame and
+//                         its animation (PlayerAnim key, script cursor), the hurt timer (blink)
+//   slots.overlay         the sprite over the body (render slot 0): the swung weapon or the hang
+//                         glider; hidden and redrawn by every player update (set_player_overlay)
+//   slots.projectiles     the thrown axes (render slots 2..5)
+//   per_life.player       per life: the jump, the fall, the attack's timers and charge, the glider
+//                         mode and its run-up and lift, the ground contact, the food pieces toward
+//                         the next heart (energy_pieces)
+//   life.energy           the hearts (0..3; 3 at the start of a life)
+//   game                  for the whole game: lives, the weapon, its attack power, the score
+//   session.glider_pitch  the glider's tilt (0..6, 3 is level flight); never reset
+//
+// The hearts and the pieces are read together only by the energy scatter (effects_pools.cpp) and
+// the HUD, so they have no shared accessor.
+
 // The animation cursor after one step from kNoPlayerAnim (no script loaded): the original
 // pointer to the second word of its data (STATE_MAP.md open question 1). Its low byte (02h) is
 // what the attack tail reads for weapon 1; a further step from it is not reachable and traps.
@@ -20,7 +39,7 @@ inline constexpr i16 kCrouchWalkSpeed = 32;
 
 // ---- the player update (Original: UpdatePlayer), split at its two waits -----------------------
 //
-// The original body runs: hide the player sprite; the F1 / F2 keys; the credits gate (credits
+// The original body runs: hide the player's overlay; the F1 / F2 keys; the credits gate (credits
 // screen, waits); the pause (P key, waits); input polling, facing, the state, the move,
 // collision, the glider sprite, the timers. The runtime sequences it as:
 //
@@ -34,7 +53,7 @@ inline constexpr i16 kCrouchWalkSpeed = 32;
 //       update_player_after_pause(g);
 //   }
 
-// The head of the player update: hides the player sprite.
+// The head of the player update: hides the player's overlay (slots.overlay).
 void update_player_begin(Sim& g);
 
 // The rest of the player update: polls the input (input::poll_input_state), turns the player,

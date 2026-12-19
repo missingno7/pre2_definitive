@@ -517,11 +517,11 @@ inline void reset_life_block(GameState& s) {
 // ResetRenderSlots: slots 1..115 all 0, then every frame word 0xFFFF and blink 0, then
 // PlayerX/Y = LevelStartX/Y. Slot 0 keeps x, y (and its body, which it does not have).
 inline void reset_render_slots(GameState& s) {
-    const SlotHeader keep0 = s.slots.attack;
+    const SlotHeader keep0 = s.slots.overlay;
     s.slots = RenderSlots{};
     s.screens = ScreenSlotBodies{};
-    s.slots.attack.x = keep0.x;
-    s.slots.attack.y = keep0.y;
+    s.slots.overlay.x = keep0.x;
+    s.slots.overlay.y = keep0.y;
     for (unsigned i = 0; i < kWideSlotCount; ++i) {   // the widescreen extensions with them
         SlotHeader& h = s.slots.header(i);
         h.frame = kSlotFree;

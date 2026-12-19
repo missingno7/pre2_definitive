@@ -42,12 +42,12 @@ inline constexpr u8 kGliderTakeOffLift = 24;
 // the club, the axe and the double axe are thrown.
 inline constexpr u8 kWeaponClub = 0, kWeaponHammer = 1, kWeaponAxe = 2, kWeaponDoubleAxe = 3;
 
-// The player sprite (slot 0): the swung club, or the hang glider drawn over the body.
+// The player's overlay (slot 0): the swung weapon, or the hang glider drawn over the body.
 // update_player_begin hides it and the attack or glider code shows it again later in the same
 // update, every frame, so the hidden state between the two writes is never drawn. The identity of
 // this slot therefore follows what the sprite pass sees, not these writes (scene.hpp rule (e);
 // draw_sprite_objects).
-inline void set_player_sprite(Sim& g, u16 frame) { g.st.slots.attack.frame = frame; }
+inline void set_player_overlay(Sim& g, u16 frame) { g.st.slots.overlay.frame = frame; }
 
 // ---- animation (player_anim.cpp) --------------------------------------------------------------
 
