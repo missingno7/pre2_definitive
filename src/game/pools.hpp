@@ -41,7 +41,7 @@ TerrainSlot& terrain_at(GameState& s, unsigned n);   // terrain projections only
 unsigned terrain_slot_number(unsigned n);
 RopeDot& point_at(GameState& s, unsigned n);
 // The spawner that placed creature c.
-inline assets::Spawner& spawner_of(GameState& s, unsigned c) { return s.live.entities.records[creature_at(s, c).owner.index]; }
+inline assets::Spawner& spawner_of(GameState& s, unsigned c) { return s.live.spawners.records[creature_at(s, c).owner.index]; }
 // Read-only views of the same records (presentation readers such as the margin capture).
 const CreatureSlot& creature_at(const GameState& s, unsigned c);
 const PoolSlot& draw_list_at(const GameState& s, unsigned n);

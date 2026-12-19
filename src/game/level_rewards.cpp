@@ -28,9 +28,9 @@ inline constexpr u16 kTransformFrames = 660;       // creatures stay transformed
 // each rises one pixel and steps its frame; past frame 39h it is gone.
 void update_dust(Sim& g) {
     GameState& s = g.st;
-    unsigned k = s.life.popup_ring_head;
+    unsigned k = s.life.dust_head;
     for (unsigned n = 0; n < kDustSlots; ++n) {
-        DustSlot& t = s.slots.trail[k];
+        DustSlot& t = s.slots.dust[k];
         // quirk: the original masks the frame before its free test, so the test never holds and
         // a free slot is processed too: its Y drops and its frame (0xFFFF -> 0x2000) stays 0xFFFF.
         const u16 next = t.frame_number() + 1;
@@ -78,13 +78,13 @@ void apply_collection_rewards(Sim& g) {
     if (s.game.bonus_letter_mask == kAllBonusLetters) {
         spawn_effect_burst(g, Burst{s.slots.player.x, wrap16(s.slots.player.y - kFridgeDropHeight), kFridgeFrame}, 0, 0, 1);
         s.game.bonus_letter_mask = 0;
-        s.per_life.bonus_complete_flag = 1;
-        s.per_life.bonus_flash_timer = kBonusFlashFrames;
+        s.per_life.bonus.complete = true;
+        s.per_life.bonus.flash_timer = kBonusFlashFrames;
         return;
     }
     if ((s.game.special_item_mask & kUtensilBits) == kUtensilBits) {
         s.game.special_item_mask &= ~kUtensilBits;
-        s.per_life.enemy_transform_timer = kTransformFrames;
+        s.per_life.world.enemy_transform_timer = kTransformFrames;
     }
 }
 

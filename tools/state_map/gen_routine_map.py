@@ -58,8 +58,8 @@ FILE_OWNER = {
 # ---- declared in the module headers --------------------------------------------------------------
 DECLARED = {
     # player.hpp
-    'UpdatePlayer': 'player.hpp: update_player_begin + update_player_after_pause',
-    'UpdatePlayerBody': 'player.hpp: update_player_begin + update_player_after_pause',
+    'UpdatePlayer': 'player.hpp: update_player_begin + input.hpp: life_keys_end_frame + player.hpp: update_player_after_pause',
+    'UpdatePlayerBody': 'player.hpp: update_player_begin + input.hpp: life_keys_end_frame + player.hpp: update_player_after_pause',
     'UpdatePlayerProjectiles': 'player.hpp: update_player_projectiles',
     'AdvancePlayerAnim': 'player.hpp: advance_player_anim',
     'ApplyPlayerFriction': 'player.hpp: apply_player_friction',
@@ -211,7 +211,7 @@ OVERRIDE = {
 
 # blocking routines declared as game functions: the split description
 SPLITS = {
-    'UpdatePlayer': 'contains wait: split update_player_begin -> runtime TryShowCredits gate, WaitWhilePaused -> update_player_after_pause',
+    'UpdatePlayer': 'contains wait: split update_player_begin, life_keys_end_frame -> runtime TryShowCredits gate, WaitWhilePaused -> update_player_after_pause',
     'UpdatePlayerBody': 'contains wait: split as UpdatePlayer',
     'TryCaveTrigger': 'contains wait: split try_cave_trigger_begin -> runtime ClearStaggeredBlocks -> try_cave_trigger_finish -> runtime RevealLevelColumns',
     'EnterLevelView': 'contains wait: split runtime ClearStaggeredBlocks -> enter_level_view -> runtime RevealLevelColumns',

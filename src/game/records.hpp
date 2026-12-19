@@ -35,12 +35,12 @@ struct SpawnerRef {         // a creature's spawner: index into LevelBlock::enti
     u16 index = 0;
     friend constexpr bool operator==(SpawnerRef, SpawnerRef) = default;
 };
-struct PickupRef {           // a pool slot's link: index into LevelBlock::effect_sources
+struct PickupRef {           // a pool slot's link: index into LevelBlock::pickups
     u16 index = kNone;
     static constexpr u16 kNone = 0xFFFF;   // the original 0xFFFF
     friend constexpr bool operator==(PickupRef, PickupRef) = default;
 };
-struct TerrainRef {          // a terrain slot's link: index into LevelBlock::terrain_entities
+struct TerrainRef {          // a terrain slot's link: index into LevelBlock::platforms
     u16 index = 0;
     static constexpr u16 kNone = 0xFFFF;   // the original 0xFFFF (ResetRenderSlots' level-5 fill)
     friend constexpr bool operator==(TerrainRef, TerrainRef) = default;
@@ -150,7 +150,7 @@ struct ProjectileSlot : SlotHeader {
 // and the weapons' hits on secrets fill. Header only.
 struct DustSlot : SlotHeader {};
 
-// Slots 11..22: enemy children (entities.md 4).
+// Slots 11..22: the creatures (entities.md 4).
 struct CreatureSlot : SlotHeader {
     SpawnerRef owner{};          // no sentinel; valid while the slot is live
     i16 vel_x = 0;              // 1/16 px per frame; -1 = face left, no X step (kFaceLeft)
@@ -237,8 +237,42 @@ inline constexpr unsigned kSlotWidePopup0 = kSlotWideDrawList0 + (kWideDrawListM
 inline constexpr unsigned kSlotWideTerrain0 = kSlotWidePopup0 + (kWidePopupMax - kPopupSlots);            // 618
 inline constexpr unsigned kWideSlotCount = kSlotWideTerrain0 + (kWideTerrainMax - kTerrainDrawSlots);     // 627
 
+// What a render slot holds. The widescreen extension slots (116..626) continue the roles of the
+// growable pools.
+enum class SlotRole : u8 { Attack, Player, Projectile, Dust, Creature, Particle, DrawList, Popup, Terrain, L5Mirror, BossPart, Gauge };
+
+// A render slot's role and its record's index among that role's records: the original records
+// first, the widescreen extension's after them (slot 116 holds creature 12). The inverse of
+// pools.hpp's *_slot_number.
+struct SlotPlace {
+    SlotRole role;
+    unsigned index;
+};
+
+constexpr SlotPlace role_of(unsigned slot) {
+    if (slot >= kSlotCount) {
+        if (slot < kSlotWideParticle0) return {SlotRole::Creature, kCreatureSlots + (slot - kSlotWideCreature0)};
+        if (slot < kSlotWideDrawList0) return {SlotRole::Particle, kParticleSlots + (slot - kSlotWideParticle0)};
+        if (slot < kSlotWidePopup0) return {SlotRole::DrawList, kDrawListSlots + (slot - kSlotWideDrawList0)};
+        if (slot < kSlotWideTerrain0) return {SlotRole::Popup, kPopupSlots + (slot - kSlotWidePopup0)};
+        return {SlotRole::Terrain, kTerrainDrawSlots + (slot - kSlotWideTerrain0)};
+    }
+    if (slot == kSlotAttack) return {SlotRole::Attack, 0};
+    if (slot == kSlotPlayer) return {SlotRole::Player, 0};
+    if (slot < kSlotDust0) return {SlotRole::Projectile, slot - kSlotProjectile0};
+    if (slot < kSlotCreature0) return {SlotRole::Dust, slot - kSlotDust0};
+    if (slot < kSlotPool0) return {SlotRole::Creature, slot - kSlotCreature0};
+    if (slot < kSlotDrawList0) return {SlotRole::Particle, slot - kSlotPool0};
+    if (slot < kSlotPopup0) return {SlotRole::DrawList, slot - kSlotDrawList0};
+    if (slot < kSlotTerrain0) return {SlotRole::Popup, slot - kSlotPopup0};
+    if (slot < kSlotL5Mirror0) return {SlotRole::Terrain, slot - kSlotTerrain0};
+    if (slot < kSlotBossPart0) return {SlotRole::L5Mirror, slot - kSlotL5Mirror0};
+    if (slot < kSlotGauge0) return {SlotRole::BossPart, slot - kSlotBossPart0};
+    return {SlotRole::Gauge, slot - kSlotGauge0};
+}
+
 struct WideSlots {
-    std::array<CreatureSlot, kWideCreatureMax - kCreatureSlots> children{};
+    std::array<CreatureSlot, kWideCreatureMax - kCreatureSlots> creatures{};
     std::array<PoolSlot, kWideParticleMax - kParticleSlots> particles{};
     std::array<PoolSlot, kWideDrawListMax - kDrawListSlots> draw_list{};
     std::array<PopupSlot, kWidePopupMax - kPopupSlots> popups{};
@@ -249,8 +283,8 @@ struct RenderSlots {
     AttackSlot attack{};                                      // 0
     PlayerSlot player{};                                      // 1
     std::array<ProjectileSlot, kProjectileSlots> projectiles{};   // 2..5
-    std::array<DustSlot, kDustSlots> trail{};                 // 6..10
-    std::array<CreatureSlot, kCreatureSlots> children{};         // 11..22
+    std::array<DustSlot, kDustSlots> dust{};                  // 6..10
+    std::array<CreatureSlot, kCreatureSlots> creatures{};        // 11..22
     std::array<PoolSlot, kPoolSlots> pool{};                  // 23..74
     std::array<PopupSlot, kPopupSlots> popups{};              // 75..90
     std::array<TerrainSlot, kTerrainSlots> terrain{};         // 91..102
@@ -266,23 +300,22 @@ struct RenderSlots {
     // generic walks (DrawSpriteObjects, visibility, hitbox tests on mixed groups, whole-table
     // fills).
     SlotHeader& header(unsigned slot) {
-        if (slot >= kSlotCount) {
-            if (slot < kSlotWideParticle0) return wide.children[slot - kSlotWideCreature0];
-            if (slot < kSlotWideDrawList0) return wide.particles[slot - kSlotWideParticle0];
-            if (slot < kSlotWidePopup0) return wide.draw_list[slot - kSlotWideDrawList0];
-            if (slot < kSlotWideTerrain0) return wide.popups[slot - kSlotWidePopup0];
-            return wide.terrain[slot - kSlotWideTerrain0];
+        const auto [role, i] = role_of(slot);
+        switch (role) {
+        case SlotRole::Attack: return attack;
+        case SlotRole::Player: return player;
+        case SlotRole::Projectile: return projectiles[i];
+        case SlotRole::Dust: return dust[i];
+        case SlotRole::Creature: return i < kCreatureSlots ? creatures[i] : wide.creatures[i - kCreatureSlots];
+        case SlotRole::Particle: return i < kParticleSlots ? particle(i) : wide.particles[i - kParticleSlots];
+        case SlotRole::DrawList: return i < kDrawListSlots ? draw_list(i) : wide.draw_list[i - kDrawListSlots];
+        case SlotRole::Popup: return i < kPopupSlots ? popups[i] : wide.popups[i - kPopupSlots];
+        case SlotRole::Terrain: return i < kTerrainDrawSlots ? terrain[i] : wide.terrain[i - kTerrainDrawSlots];
+        case SlotRole::L5Mirror: return l5_mirror(i);
+        case SlotRole::BossPart: return boss_parts[i];
+        case SlotRole::Gauge: break;
         }
-        if (slot == kSlotAttack) return attack;
-        if (slot == kSlotPlayer) return player;
-        if (slot < kSlotDust0) return projectiles[slot - kSlotProjectile0];
-        if (slot < kSlotCreature0) return trail[slot - kSlotDust0];
-        if (slot < kSlotPool0) return children[slot - kSlotCreature0];
-        if (slot < kSlotPopup0) return pool[slot - kSlotPool0];
-        if (slot < kSlotTerrain0) return popups[slot - kSlotPopup0];
-        if (slot < kSlotBossPart0) return terrain[slot - kSlotTerrain0];
-        if (slot < kSlotGauge0) return boss_parts[slot - kSlotBossPart0];
-        return gauge[slot - kSlotGauge0];
+        return gauge[i];
     }
     const SlotHeader& header(unsigned slot) const { return const_cast<RenderSlots*>(this)->header(slot); }
 };
@@ -298,10 +331,10 @@ struct IntroSpriteBody {        // slots 2..9 in RunLevelIntroScene (RenderSlot2
     u16 owner = 0;              // written 0, not read
     bool faces_left = false;    // the word 0 or -1; bit 7 of its byte mirrors the frame
     CreatureScriptRef script{};    // kIntroSceneCreatureScript at setup (StepSpriteAnimation)
-    u16 hop_vel = 0;            // walk-off hop velocity (word)
+    i16 hop_vel = 0;            // walk-off hop velocity, 1/16 px per frame (y: negative is up)
 };
 struct GameOverItemBody {       // slots 31..33 (pool 8..10) in RunGameOverScreen
-    u16 dy = 0;                 // orbit Y offset
+    i16 dy = 0;                 // orbit Y offset, pixels
     u8 phase = 0;               // orbit phase
     GameOverPathRef path{};     // kGameOverOrbitPath0..2
 };

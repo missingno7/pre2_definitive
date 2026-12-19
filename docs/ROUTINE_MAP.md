@@ -241,9 +241,9 @@ or a callee waits for a frame, a key or a timer.
 | TriggerPlayerRespawn | player.c | player.hpp: kill_player (it only calls TriggerPlayerRespawnCore) | no |
 | TriggerPlayerRespawnCore | player.c | player.hpp: kill_player | no |
 | UpdateBurstParticles | player.c | effects.hpp: update_burst_particles | no |
-| UpdatePlayer | player.c | player.hpp: update_player_begin + update_player_after_pause | contains wait: split update_player_begin -> runtime TryShowCredits gate, WaitWhilePaused -> update_player_after_pause |
+| UpdatePlayer | player.c | player.hpp: update_player_begin + input.hpp: life_keys_end_frame + player.hpp: update_player_after_pause | contains wait: split update_player_begin, life_keys_end_frame -> runtime TryShowCredits gate, WaitWhilePaused -> update_player_after_pause |
 | UpdatePlayerAltStateBounce | player.c | private to player.hpp | no |
-| UpdatePlayerBody | player.c | player.hpp: update_player_begin + update_player_after_pause | contains wait: split as UpdatePlayer |
+| UpdatePlayerBody | player.c | player.hpp: update_player_begin + input.hpp: life_keys_end_frame + player.hpp: update_player_after_pause | contains wait: split as UpdatePlayer |
 | UpdatePlayerCollision | player.c | private to player.hpp | no |
 | UpdatePlayerProjectiles | player.c | player.hpp: update_player_projectiles | no |
 | UpdatePlayerStateAttack | player.c | private to player.hpp | no |

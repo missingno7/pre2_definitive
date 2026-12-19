@@ -36,7 +36,6 @@ constexpr i16 kQuakeLandingSpeed = 160;
 constexpr u16 kLandingBounceSpeed = static_cast<u16>(-32);
 constexpr u16 kFrameHardLanding = 0x0C;
 constexpr u8 kLandingDustFall = 4;      // longer falls raise dust on landing
-constexpr u8 kLastLevel = 0x0E;         // falling out of view here is the ending, not a death
 
 u8 side_class_of(const Sim& g, u8 tile) { return g.st.level.tables.side_tile_class_table[tile]; }
 bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, g.st.level.tile_at(cell)) & kSideClassSolidBit) != 0; }
@@ -135,7 +134,7 @@ void land_player_on_ground(Sim& g, u16 cell) {
         set_player_airborne(g);
         return;
     }
-    pl.player_air_flags = 0;
+    pl.player.flight = 0;
     p.y &= ~0x0F;   // the top of the cell row the feet are in
     const i16 property = signed_surface_property(g, cell);
     if (property != 0) {
@@ -151,17 +150,18 @@ void land_player_on_ground(Sim& g, u16 cell) {
             if (offset < 16) p.y += offset - 16;
         }
     }
-    if (pl.fall_counter > kLandingDustFall) {
+    if (pl.player.fall_counter > kLandingDustFall) {
         emit_dust(g);
-        const i16 drop = p.y - pl.last_land_y;
+        const i16 drop = p.y - pl.player.last_land_y;
         if (drop >= kHardLandingDrop && p.vel_y >= kHardLandingSpeed) {
-            pl.last_land_y = p.y;
-            if (pl.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake_magnitude = 8;
-            if (pl.fall_counter > kHardLandingFall) {
-                // a bounce: no landing this frame (except in levels with LevelFlags bit 0)
-                if ((s.live.header.level_flags & 1) == 0) p.vel_y = kLandingBounceSpeed;
+            pl.player.last_land_y = p.y;
+            if (pl.player.fall_counter >= kQuakeLandingFall && p.vel_y > kQuakeLandingSpeed) pl.shake.magnitude = 8;
+            if (pl.player.fall_counter > kHardLandingFall) {
+                // a bounce: no landing this frame (the speed only where the level lets hard
+                // landings bounce)
+                if (s.live.header.level_flags.hard_landings_bounce()) p.vel_y = kLandingBounceSpeed;
                 p.frame = with_frame_number(p.frame, kFrameHardLanding);
-                pl.fall_counter = 0;
+                pl.player.fall_counter = 0;
                 return;
             }
         }
@@ -191,7 +191,7 @@ void ground_tile_snap_or_fall(Sim& g, u16 cell) {
 // held in the last four frames.
 void ground_tile_release_land(Sim& g, u16 cell) {
     g.st.slots.player.motion_shift = 0;
-    if (g.st.per_life.landing_block_timer != 0) set_player_airborne(g);
+    if (g.st.per_life.player.landing_block_timer != 0) set_player_airborne(g);
     else land_player_on_ground(g, cell);
 }
 
@@ -270,7 +270,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     if (p.y <= -1) {
         // above the map: nothing to touch
         apply_air_motion_anim(g);
-        s.per_life.airborne_flag = 0xFF;
+        s.per_life.player.ground_contact = GroundContact::AboveMap;
         return;
     }
     const u16 ground_cell = cell_below(foot_cell);
@@ -329,31 +329,31 @@ void update_player_collision(Sim& g) {
     const i16 leading_edge = p.vel_x > 0 ? 9 : p.vel_x < 0 ? -9 : 0;
 
     // Out of view: more than the view's rows / columns from the camera (absolute values compared
-    // unsigned), above the camera in a level that scrolls only down (LevelFlags bit 2), or below
+    // unsigned), above the camera in a level whose view sinks (LevelFlags bit 2), or below
     // the map. c/player.c UpdatePlayerCollision: the view's rows (11) and columns (20).
     const i16 rows_off = static_cast<i16>(tile_of(p.y) - s.camera.camera_row);
     const i16 cols_off = static_cast<i16>(tile_of(p.x) - s.camera.camera_col);
     bool out = std::abs(rows_off) > s.view.geo.rows || std::abs(cols_off) > s.view.geo.cols;
-    if (!out && (s.live.header.level_flags & 4) != 0) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
+    if (!out && s.live.header.level_flags.view_sinks()) out = p.y < static_cast<i16>(s.camera.camera_row * 16);
     if (!out && p.y >= 0) out = p.y > (s.level.map_rows + 1) * 16;
     if (out) {
-        if (s.game.current_level == kLastLevel) pl.end_signal = 0xFF;
+        if (s.game.current_level == kLevelFinalRun) pl.outcome.game_end = GameEnd::Ending;
         else kill_player(g);
     }
 
-    pl.airborne_flag = 0;
+    pl.player.ground_contact = GroundContact::None;
     update_player_tile_contact(g, cell_beside(foot_row_cells, tile_of(p.x)), scan_height);
 
-    if (pl.airborne_flag == 1) {
-        if (pl.player_on_platform == 0) {
+    if (pl.player.ground_contact == GroundContact::InAir) {
+        if (!pl.player.on_platform) {
             apply_air_motion_anim(g);
-            if (p.vel_y > 0) ++pl.fall_counter;
+            if (p.vel_y > 0) ++pl.player.fall_counter;
         } else {
             finish_player_landing(g);
-            pl.fall_counter = 0;
+            pl.player.fall_counter = 0;
         }
     } else {
-        pl.fall_counter = 0;
+        pl.player.fall_counter = 0;
     }
 
     if (p.y <= 0) return;

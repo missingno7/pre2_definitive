@@ -92,8 +92,8 @@ Placed spawn_dropper(Sim& g, SpawnerRef ref) {
     const ViewGeometry& v = g.st.view.geo;
     const i16 side = static_cast<i16>(v.width_px / 2 + 32);
     const u16 above = v.height_px;
-    g.st.per_life.spawn_side_toggle ^= 1;
-    const bool left = g.st.per_life.spawn_side_toggle != 0;
+    g.st.per_life.world.spawn_side_toggle ^= 1;
+    const bool left = g.st.per_life.world.spawn_side_toggle != 0;
     init_creature(g, *c, ref, wrap16(g.st.slots.player.x + directed(side, left)), wrap16(g.st.slots.player.y - above));
     spawner.flags = kFlagsDropper;
     return c;
@@ -104,23 +104,23 @@ Placed spawn_dropper(Sim& g, SpawnerRef ref) {
 Placed spawn_pendulum(Sim& g, SpawnerRef ref) {
     const Placed c = spawn_when_visible_with_flags(g, ref, kFlagsOneShot);
     if (!c) return std::nullopt;
-    auto& p = std::get<assets::KindOrbit>(spawner_at(g, ref).params);
+    auto& p = std::get<assets::KindPendulum>(spawner_at(g, ref).params);
     p.angle = 0;
     p.rate = 0;
     return c;
 }
 
 // Kind 9, the patroller: its speed restarts at 0 on every call, placed or not. A visible spawn
-// that keeps the spawner's own flags (only kind 9 does), | kFlagsOneShot, and on level 6 dies
-// keeping its terrain. Original: SpawnChildWithFlags.
+// that keeps the spawner's own flags (only kind 9 does), | kFlagsOneShot, and in the snow level
+// dies keeping its terrain. Original: SpawnChildWithFlags.
 Placed spawn_patroller(Sim& g, SpawnerRef ref) {
     assets::Spawner& spawner = spawner_at(g, ref);
-    std::get<assets::KindPatrol>(spawner.params).speed = 0;
+    std::get<assets::KindPatroller>(spawner.params).speed = 0;
     const u8 template_flags = spawner.flags;
     const Placed c = spawn_when_visible(g, ref);
     if (!c) return std::nullopt;
     u8 flags = static_cast<u8>(template_flags | kFlagsOneShot);
-    if (g.st.game.current_level == 6) flags = static_cast<u8>(flags | kDiesKeepingTerrain);
+    if (g.st.game.current_level == kLevelSnow) flags = static_cast<u8>(flags | kDiesKeepingTerrain);
     spawner.flags = flags;
     return c;
 }
@@ -146,11 +146,11 @@ std::optional<u16> charger_landing_cell(Sim& g, i16 x) {
 }
 
 // Kind 10, the charger: with the player in the tile box and the period elapsed, a creature at the
-// player's X plus the next of the 8 spawn offsets, on the ground (charger_landing_cell). On level
-// 5 none appears while the screen shakes or after the tree is beaten. Original:
+// player's X plus the next of the 8 spawn offsets, on the ground (charger_landing_cell). In the
+// tower level none appears while the screen shakes or after the tree is beaten. Original:
 // SpawnChildOnPlayerBox.
 Placed spawn_charger(Sim& g, SpawnerRef ref) {
-    if (g.st.game.current_level == 5 && (g.st.per_life.shake_magnitude != 0 || g.st.level5.level5_phase == 3))
+    if (g.st.game.current_level == kLevelTower && (g.st.per_life.shake.magnitude != 0 || g.st.level5.tree_phase == 3))
         return std::nullopt;
     assets::Spawner& spawner = spawner_at(g, ref);
     if (!tick_spawner_period(spawner)) return std::nullopt;

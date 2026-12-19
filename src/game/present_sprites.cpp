@@ -29,19 +29,16 @@ constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
 // list record's pickup (effect source), a terrain slot's platform (terrain entity) (the widescreen simulation's
 // extension records of those roles included).
 u32 slot_object(const GameState& s, unsigned slot) {
-    const CreatureSlot* creature = nullptr;
-    if (slot >= kSlotCreature0 && slot < kSlotCreature0 + kCreatureSlots) creature = &s.slots.children[slot - kSlotCreature0];
-    else if (slot >= kSlotWideCreature0 && slot < kSlotWideParticle0) creature = &s.slots.wide.children[slot - kSlotWideCreature0];
-    if (creature) return world_object(WorldObjectKind::Spawner, creature->owner.index);
-    const PoolSlot* listed = nullptr;
-    if (slot >= kSlotDrawList0 && slot < kSlotDrawList0 + kDrawListSlots) listed = &s.slots.pool[slot - kSlotPool0];
-    else if (slot >= kSlotWideDrawList0 && slot < kSlotWidePopup0) listed = &s.slots.wide.draw_list[slot - kSlotWideDrawList0];
-    if (listed) return listed->link.index == PickupRef::kNone ? 0 : world_object(WorldObjectKind::Pickup, listed->link.index);
-    if (slot >= kSlotTerrain0 && slot < kSlotTerrain0 + kTerrainDrawSlots)
-        return world_object(WorldObjectKind::Terrain, s.slots.terrain[slot - kSlotTerrain0].link.index);
-    if (slot >= kSlotWideTerrain0 && slot < kWideSlotCount)
-        return world_object(WorldObjectKind::Terrain, s.slots.wide.terrain[slot - kSlotWideTerrain0].link.index);
-    return 0;
+    const auto [role, i] = role_of(slot);
+    switch (role) {
+    case SlotRole::Creature: return world_object(WorldObjectKind::Spawner, creature_at(s, i).owner.index);
+    case SlotRole::DrawList: {
+        const PickupRef link = draw_list_at(s, i).link;
+        return link.index == PickupRef::kNone ? 0 : world_object(WorldObjectKind::Pickup, link.index);
+    }
+    case SlotRole::Terrain: return world_object(WorldObjectKind::Terrain, terrain_at(s, i).link.index);
+    default: return 0;
+    }
 }
 
 // draw_object (sprites.c): one render slot of the pass. Clears the drawn bit and ticks the blink
@@ -57,7 +54,7 @@ void draw_object(Sim& g, unsigned slot) {
     // A blinking sprite is drawn black except on every 4th pass.
     h.blink = sat_dec8(h.blink);
     SpritePass pass;
-    if (h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0) {
+    if (h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0) {
         pass = frame_flashing(frame_word) ? SpritePass::Flash : SpritePass::Normal;
     } else {
         pass = SpritePass::Black;
@@ -88,7 +85,7 @@ void draw_object(Sim& g, unsigned slot) {
         if (left >= s.view.geo.width_px) return;
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
         if (static_cast<i16>(left + m.width) < 0) return;
-        bottom = wrap16(h.y + hot_y + s.per_life.shake_rows - camera_px_y(s));
+        bottom = wrap16(h.y + hot_y + s.per_life.shake.rows - camera_px_y(s));
         if (bottom <= 0) return;
     }
     const i16 top = static_cast<i16>(bottom - m.height);
@@ -163,7 +160,7 @@ constexpr u32 kMarginSourceOrdinal = 0;      // effect sources: ordinals 0..69
 constexpr u32 kMarginTerrainOrdinal = 70;    // terrain entities: 70..85
 constexpr u32 kMarginSpawnerOrdinal = 86;    // spawners: 86..242
 static_assert(kMarginTerrainOrdinal == kMarginSourceOrdinal + assets::kPickupCount);
-static_assert(kMarginSpawnerOrdinal == kMarginTerrainOrdinal + assets::kTerrainEntityCount);
+static_assert(kMarginSpawnerOrdinal == kMarginTerrainOrdinal + assets::kPlatformCount);
 static_assert(kMarginSpawnerOrdinal + assets::kSpawnerCapacity < 0x1000);
 
 struct MarginCapture {
@@ -188,7 +185,7 @@ struct MarginCapture {
         const u8 hot_x = sp.mirror ? static_cast<u8>(fm->width - fm->hot_x) : fm->hot_x;
         // 32-bit placement from the signed world words (see the coverage note above).
         const i32 left = i32{x} - i32{static_cast<i8>(hot_x)} - camera_x;
-        const i32 bottom = i32{y} + i32{static_cast<i8>(fm->hot_y)} + i32{s.per_life.shake_rows} - camera_y;
+        const i32 bottom = i32{y} + i32{static_cast<i8>(fm->hot_y)} + i32{s.per_life.shake.rows} - camera_y;
         const i32 top = bottom - fm->height;
         if (left >= view_w + kMarginReach || left + fm->width <= -kMarginReach) return false;
         if (rows_only ? (bottom <= 0 || top >= view_h) : (top >= view_h + kMarginReachY || bottom <= -kMarginReachY)) return false;
@@ -232,7 +229,7 @@ struct MarginCapture {
         sp.slot = static_cast<u16>(slot);
         sp.gen = s.present.slot_generation[slot];
         sp.id = sprite_id(sp.gen, slot);
-        sp.pass = h.blink == 0 || (s.per_life.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
+        sp.pass = h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
         sp.object = slot_object(s, slot);
         push(sp, slot);
     }
@@ -240,7 +237,7 @@ struct MarginCapture {
     void sources() {
         const unsigned listed_count = pool_count(s, PoolKind::DrawList);
         for (u16 k = 0; k < assets::kPickupCount; ++k) {
-            const assets::Pickup& src = s.live.effect_sources[k];
+            const assets::Pickup& src = s.live.pickups[k];
             if (src.is_unused()) continue;
             bool listed = false;
             for (unsigned n = 0; n < listed_count && !listed; ++n) {
@@ -264,13 +261,13 @@ struct MarginCapture {
     }
 
     void terrain(bool sleeping_only) {
-        for (u16 k = 0; k < assets::kTerrainEntityCount; ++k) {
-            const assets::TerrainEntity& t = s.live.terrain_entities[k];
+        for (u16 k = 0; k < assets::kPlatformCount; ++k) {
+            const assets::Platform& t = s.live.platforms[k];
             if (t.is_free() || projected(k, sleeping_only)) continue;
             if (sleeping_only) {
                 // native/enh_margin.c: the early return of the directional update.
                 if (t.falling()) continue;
-                const assets::TerrainDirectional& m = std::get<assets::TerrainDirectional>(t.motion);
+                const assets::MovingPlatform& m = std::get<assets::MovingPlatform>(t.motion);
                 if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & 0xC0) != 0) continue;
             }
             push_record(t.sprite, t.x, wrap16(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
@@ -278,7 +275,7 @@ struct MarginCapture {
     }
 
     void spawners() {
-        const assets::SpawnerList& list = s.live.entities;
+        const assets::SpawnerList& list = s.live.spawners;
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Spawner& e = list.records[i];
             if (e.is_retired() || (e.flags & assets::kSpawnerBusy)) continue;
@@ -338,7 +335,7 @@ void draw_sprite_objects(Sim& g) {
     PresentImage& img = composing(g);
     if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
     else img.game.sprites.clear();
-    s.per_life.sprite_pass_counter = static_cast<u16>(s.per_life.sprite_pass_counter + 1);
+    s.per_life.clock.sprite_pass_counter = static_cast<u16>(s.per_life.clock.sprite_pass_counter + 1);
     // Identity of the player's overlay (scene.hpp rule (e)).
     const bool overlay = !s.slots.attack.is_free();
     if (overlay && !s.present.overlay_seen) ++s.present.slot_generation[kSlotAttack];

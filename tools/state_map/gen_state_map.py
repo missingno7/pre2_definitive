@@ -73,7 +73,7 @@ for n, _, _ in [('JoystickInhibit', 'joystick_inhibit', 'u8'), ('JoystickTimeout
     ns(n, 'the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp)')
 for n, f in [('InputFire', 'input_fire'), ('InputLook', 'input_look'), ('InputUp', 'input_up'),
              ('InputDown', 'input_down'), ('InputRight', 'input_right'), ('InputLeft', 'input_left')]:
-    st(n, S + 'input.' + f, 'u8', 'bit 0')
+    st(n, S + 'input.' + f, 'bool', 'the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo')
 st('LastFrameTick', S + 'clocks.last_frame_tick', 'u16', '')
 st('SlowTickCount', S + 'clocks.slow_tick_count', 'u16', '')
 st('SlowTickCountHigh', S + 'clocks.slow_tick_count_high', 'u16', '')
@@ -147,7 +147,7 @@ st('RenderSlot3Frame', S + 'slots.projectiles[1].frame', 'u16', '')
 st('RenderSlot4X', S + 'slots.projectiles[2].x', 'i16', 'slot 4')
 st('RenderSlot4Y', S + 'slots.projectiles[2].y', 'i16', '')
 st('RenderSlot4Frame', S + 'slots.projectiles[2].frame', 'u16', '')
-st('GameOverAnimFrame', S + 'slots.children[10].frame', 'u16', 'X use of slot 21 +4 (game-over decor)')
+st('GameOverAnimFrame', S + 'slots.creatures[10].frame', 'u16', 'X use of slot 21 +4 (game-over decor)')
 for k in range(5):
     sl = 103 + k
     st('BossSlot%dX' % sl, S + 'slots.boss_parts[%d].x' % k, 'i16', '')
@@ -168,36 +168,36 @@ st('CheckpointY', S + 'level.checkpoint_y', 'i16', '')
 ns('CeilingPushPtr', 'never written (0); the head-bump push branch reads a record at ds:0000 '
    '(constant bytes of the image, no-op with shipped data): the translator uses those constants')
 st('AnimVisibleFlag', S + 'camera.anim_visible_flag', 'u8', '')
-st('PopupRingHead', S + 'life.popup_ring_head', 'u8', 'trail index 0..4; see Pointer-valued fields')
+st('PopupRingHead', S + 'life.dust_head', 'u8', 'dust slot index 0..4; see Pointer-valued fields')
 ns('WanderStepX', 'scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6)')
 ns('WanderStepY', 'as WanderStepX')
 st('AnimRemapPtr', S + 'session.anim_remap_ptr', 'AnimPhaseRef', 'see Pointer-valued fields')
-# per-life block
-plb = [('FineScroll', 'fine_scroll', 'u8'), ('PlayerAltModeFlag', 'has_glider', 'u8'),
-       ('MomentumCounter', 'glider_lift', 'u8'), ('PlayerAirFlags', 'player_air_flags', 'u8'),
-       ('StrokeCounter', 'glider_run_up', 'u8'), ('EnergyPieces', 'energy_pieces', 'u8'),
-       ('LastLandY', 'last_land_y', 'i16'), ('SpawnSideToggle', 'spawn_side_toggle', 'u8'),
-       ('AttackRecoveryTimer', 'attack_recovery_timer', 'u8'), ('ChargeLevel', 'charge_level', 'u8'),
-       ('FrameFlagsRaw', 'frame_flags_raw', 'u8'), ('AttackAnimLock', 'attack_anim_lock', 'u8'),
-       ('JumpFrame', 'jump_frame', 'u8'), ('FallCounter', 'fall_counter', 'u8'),
-       ('PlayerActionTicks', 'player_action_ticks', 'u8'), ('AnimTickCounter', 'anim_tick_counter', 'u8'),
-       ('SpritePassCounter', 'sprite_pass_counter', 'u16'), ('ScrollFollowGate', 'scroll_follow_gate', 'u8'),
-       ('HorizontalInputHeld', 'horizontal_input_held', 'u8'), ('VerticalInputHeld', 'vertical_input_held', 'u8'),
-       ('JumpCooldown', 'jump_cooldown', 'u8'), ('LandingBlockTimer', 'landing_block_timer', 'u8'),
-       ('EnemyTransformTimer', 'enemy_transform_timer', 'u16'), ('RespawnState', 'respawn_state', 'u8'),
-       ('EndSignal', 'end_signal', 'u8'), ('LevelEndMode', 'level_end_mode', 'u8'),
-       ('FrameKeptPace', 'frame_kept_pace', 'u8'), ('UnusedCountdown', 'unused_countdown', 'u8'),
-       ('ShakeMagnitude', 'shake_magnitude', 'u8'), ('StateFrameCounter', 'state_frame_counter', 'u16'),
-       ('HScrollDir', 'h_scroll_dir', 'u8'), ('VScrollActive', 'v_scroll_active', 'u8'),
-       ('VScrollTargetRow', 'v_scroll_target_row', 'i16'), ('AirborneFlag', 'airborne_flag', 'u8'),
-       ('SnowWind', 'snow_wind', 'u16'), ('ShakeRows', 'shake_rows', 'i16'),
-       ('PlatformDeltaX', 'platform_delta_x', 'i16'), ('PlatformDeltaY', 'platform_delta_y', 'i16'),
-       ('PlayerOnPlatform', 'player_on_platform', 'u8'), ('BonusCompleteFlag', 'bonus_complete_flag', 'u8'),
-       ('BonusFlashTimer', 'bonus_flash_timer', 'u8'), ('FadeOutActive', 'fade_out_active', 'u8'),
-       ('FadeInActive', 'fade_in_active', 'u8'), ('PaletteFadeStep', 'palette_fade_step', 'u8'),
-       ('LightsOffFlag', 'lights_off_flag', 'u8'), ('BossCounter', 'boss_counter', 'u8'),
-       ('BossVelX', 'boss_vel_x', 'i16'), ('BossVelY', 'boss_vel_y', 'i16'),
-       ('BossAnimLatch', 'boss_anim_latch', 'BossAnimRef')]
+# per-life block: PerLifeBlock's groups, and the gorilla's part (boss.fight), reset together
+plb = [('FineScroll', 'follow.fine_scroll', 'u8'), ('PlayerAltModeFlag', 'player.has_glider', 'bool'),
+       ('MomentumCounter', 'player.glider_lift', 'u8'), ('PlayerAirFlags', 'player.flight', 'u8'),
+       ('StrokeCounter', 'player.glider_run_up', 'u8'), ('EnergyPieces', 'player.energy_pieces', 'u8'),
+       ('LastLandY', 'player.last_land_y', 'i16'), ('SpawnSideToggle', 'world.spawn_side_toggle', 'u8'),
+       ('AttackRecoveryTimer', 'player.attack_recovery_timer', 'u8'), ('ChargeLevel', 'player.charge_level', 'u8'),
+       ('FrameFlagsRaw', 'player.frame_flags_raw', 'u8'), ('AttackAnimLock', 'player.attack_anim_lock', 'u8'),
+       ('JumpFrame', 'player.jump_frame', 'u8'), ('FallCounter', 'player.fall_counter', 'u8'),
+       ('PlayerActionTicks', 'player.action_ticks', 'u8'), ('AnimTickCounter', 'clock.anim_tick_counter', 'u8'),
+       ('SpritePassCounter', 'clock.sprite_pass_counter', 'u16'), ('ScrollFollowGate', 'follow.scroll_follow_gate', 'u8'),
+       ('HorizontalInputHeld', 'player.horizontal_input_held', 'u8'), ('VerticalInputHeld', 'player.vertical_input_held', 'u8'),
+       ('JumpCooldown', 'player.jump_cooldown', 'u8'), ('LandingBlockTimer', 'player.landing_block_timer', 'u8'),
+       ('EnemyTransformTimer', 'world.enemy_transform_timer', 'u16'), ('RespawnState', 'outcome.respawn.frames', 'u8'),
+       ('EndSignal', 'outcome.game_end', 'GameEnd'), ('LevelEndMode', 'outcome.level_end', 'LevelEnd'),
+       ('FrameKeptPace', 'clock.frame_kept_pace', 'u8'), ('UnusedCountdown', 'player.unused_countdown', 'u8'),
+       ('ShakeMagnitude', 'shake.magnitude', 'u8'), ('StateFrameCounter', 'player.state_frame_counter', 'u16'),
+       ('HScrollDir', 'follow.h_scroll_dir', 'FollowDir'), ('VScrollActive', 'follow.v_scroll_active', 'u8'),
+       ('VScrollTargetRow', 'follow.v_scroll_target_row', 'i16'), ('AirborneFlag', 'player.ground_contact', 'GroundContact'),
+       ('SnowWind', 'world.snow_wind', 'u16'), ('ShakeRows', 'shake.rows', 'i16'),
+       ('PlatformDeltaX', 'player.platform_delta_x', 'i16'), ('PlatformDeltaY', 'player.platform_delta_y', 'i16'),
+       ('PlayerOnPlatform', 'player.on_platform', 'bool'), ('BonusCompleteFlag', 'bonus.complete', 'bool'),
+       ('BonusFlashTimer', 'bonus.flash_timer', 'u8'), ('FadeOutActive', 'lights.fading_out', 'bool'),
+       ('FadeInActive', 'lights.fading_in', 'bool'), ('PaletteFadeStep', 'lights.fade_step', 'u8'),
+       ('LightsOffFlag', 'lights.off', 'bool'), ('BossCounter', '@boss.fight.aggression', 'u8'),
+       ('BossVelX', '@boss.fight.vel_x', 'i16'), ('BossVelY', '@boss.fight.vel_y', 'i16'),
+       ('BossAnimLatch', '@boss.fight.anim_latch', 'BossAnimRef')]
 for lab, f, t in plb:
     note = 'per-life block'
     if lab in ('SpritePassCounter', 'EnemyTransformTimer', 'ShakeRows'):
@@ -206,7 +206,13 @@ for lab, f, t in plb:
         note += '; 0000h -> kNoBossAnim'
     if lab == 'UnusedCountdown':
         note += '; written, never read'
-    st(lab, S + 'per_life.' + f, t, note)
+    if t == 'bool':
+        note += '; the game writes 0 and 1 only'
+    if lab == 'RespawnState':
+        note += '; in a RespawnCountdown'
+    if lab == 'HorizontalInputHeld':
+        note += '; InputState::held_byte (FFh or 01h)'
+    st(lab, S + (f[1:] if f.startswith('@') else 'per_life.' + f), t, note)
 st('ExtraLifeBlocks', S + 'game.extra_life_blocks', 'u16', '')
 st('ScoreLow', S + 'game.score_low', 'u16', '')
 st('ScoreHigh', S + 'game.score_high', 'u16', '')
@@ -227,9 +233,9 @@ st('DebrisRecord', S + 'life.rope_dots', 'RopeDot[20]', 'FFh fill on reset; over
 st('SideTileClassTable', S + 'level.tables.side_tile_class_table', 'u8[256]', 'L')
 st('GroundTypeTable', S + 'level.tables.ground_type_table', 'u8[256]', 'L')
 st('TileFlagsTable', S + 'level.tables.tile_flags_table', 'u8[256]', 'L')
-for lab, f, t in [('CameraBandTopRow', 'camera_band_top_row', 'u16'), ('LevelStartX', 'level_start_x', 'u16'),
-                  ('LevelStartY', 'level_start_y', 'u16'), ('CameraRightLimitCol', 'camera_right_limit_col', 'u16'),
-                  ('LevelFlags', 'level_flags', 'u8')]:
+for lab, f, t in [('CameraBandTopRow', 'camera_band_top_row', 'u16'), ('LevelStartX', 'level_start_x', 'i16'),
+                  ('LevelStartY', 'level_start_y', 'i16'), ('CameraRightLimitCol', 'camera_right_limit_col', 'u16'),
+                  ('LevelFlags', 'level_flags', 'assets::LevelFlags')]:
     st(lab, S + 'live.header.' + f, t, 'F: restored from level.block_template')
 st('TileForegroundGraphic', S + 'live.tile_foreground_graphic', 'u16[256]', '')
 st('SpriteBankA', S + 'live.sprite_banks.sprite_bank_a', 'u16', 'image 0035h')
@@ -245,10 +251,10 @@ st('CellChangeMarks', S + 'respawn.cell_live', 'u8[80]',
 ns('WanderDistSqLow', 'UpdateWanderingChild local (written before read)')
 ns('WanderDistSqHigh', 'UpdateWanderingChild local')
 ns('FollowerOverlapMode', 'the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0)')
-for lab, f, t in [('Level5HitRecoil', 'level5_hit_recoil', 'u8'), ('Level5HitsLeft', 'level5_hits_left', 'u8'),
-                  ('Level5Phase', 'level5_phase', 'u16'), ('Level5PartCFrame', 'level5_foliage_frame', 'u8'),
-                  ('Level5PartBPose', 'level5_branch_b_pose', 'u8'), ('Level5PartAPose', 'level5_branch_a_pose', 'u8'),
-                  ('Level5StepTimer', 'level5_step_timer', 'u8'), ('Level5StepsLeft', 'level5_steps_left', 'u8')]:
+for lab, f, t in [('Level5HitRecoil', 'tree_hit_recoil', 'u8'), ('Level5HitsLeft', 'tree_hits_left', 'u8'),
+                  ('Level5Phase', 'tree_phase', 'u16'), ('Level5PartCFrame', 'tree_foliage_frame', 'u8'),
+                  ('Level5PartBPose', 'tree_branch_b_pose', 'u8'), ('Level5PartAPose', 'tree_branch_a_pose', 'u8'),
+                  ('Level5StepTimer', 'tree_step_timer', 'u8'), ('Level5StepsLeft', 'tree_steps_left', 'u8')]:
     st(lab, S + 'level5.' + f, t, 'L5')
 st('LastSpawnedChild', S + 'scratch.last_spawned_child', 'u8', 'child index; see Pointer-valued fields; trace only (the spawners return the creature)')
 st('LandingFlag', S + 'scratch.landing_flag', 'u8', 'trace only (test_hitbox_overlap returns Overlap)')

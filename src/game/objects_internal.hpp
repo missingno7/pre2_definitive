@@ -24,7 +24,7 @@ namespace objects_detail {
 
 // Creature c (pools.hpp creature_at; c/pools.c PRE2_POOL_CHILD).
 inline CreatureSlot& creature_slot(Sim& g, unsigned c) { return creature_at(g.st, c); }
-inline assets::Spawner& spawner_at(Sim& g, SpawnerRef e) { return g.st.live.entities.records[e.index]; }
+inline assets::Spawner& spawner_at(Sim& g, SpawnerRef e) { return g.st.live.spawners.records[e.index]; }
 
 // Spawner flag bits are set and cleared in place.
 inline void set_flags(u8& flags, u8 bits) { flags = static_cast<u8>(flags | bits); }

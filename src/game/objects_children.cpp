@@ -145,7 +145,7 @@ void update_rope_bob(Sim& g, unsigned c) {
     cull_far_creature(g, c);
     CreatureSlot& creature = creature_slot(g, c);
     const assets::Spawner& spawner = spawner_of(g.st, c);
-    const auto& p = std::get<assets::KindBob>(spawner.params);
+    const auto& p = std::get<assets::KindRopeBob>(spawner.params);
     if (creature.state > kRising) {
         if (creature.state == kCreatureDying) update_dying_creature(g, c);
         return;
@@ -179,7 +179,7 @@ void update_rope_walker(Sim& g, unsigned c) {
     switch (creature.state) {
     case kHanging:
         if (!tick_spawner_period(spawner)) return;
-        if (std::get<assets::KindWalker>(spawner.params).range < tile_distance(spawner.x, g.st.slots.player.x)) return;
+        if (std::get<assets::KindRopeWalker>(spawner.params).range < tile_distance(spawner.x, g.st.slots.player.x)) return;
         clear_flags(spawner.flags, assets::kSpawnerNoHit);
         creature.state = kLowering;
         creature.vel_y = kLowerSpeed;
@@ -212,7 +212,7 @@ void update_pendulum(Sim& g, unsigned c) {
     enum : u8 { kLowering = 0, kSwingingOut = 1, kSwinging = 2 };
     CreatureSlot& creature = creature_slot(g, c);
     assets::Spawner& spawner = spawner_of(g.st, c);
-    auto& p = std::get<assets::KindOrbit>(spawner.params);
+    auto& p = std::get<assets::KindPendulum>(spawner.params);
     cull_far_creature(g, c, spawner.x, spawner.y);
     switch (creature.state) {
     case kLowering: {
@@ -256,7 +256,7 @@ void update_pouncer(Sim& g, unsigned c) {
     constexpr u8 kRunning = kCreatureCommitted + 1;
     cull_far_creature(g, c);
     CreatureSlot& creature = creature_slot(g, c);
-    const auto& p = std::get<assets::KindPounce>(spawner_of(g.st, c).params);
+    const auto& p = std::get<assets::KindPouncer>(spawner_of(g.st, c).params);
     switch (creature.state) {
     case 0: {
         face_player(g, c);
@@ -323,7 +323,7 @@ void update_wanderer(Sim& g, unsigned c) {
     const u16 distance_x = pixel_distance(g.st.slots.player.x, creature.x);
     const u16 distance_y = pixel_distance(g.st.slots.player.y, creature.y);
     const u32 distance_sq = u32{distance_x} * distance_x + u32{distance_y} * distance_y;
-    if (distance_sq < kFleeRadiusSq && g.st.per_life.attack_anim_lock != 0) {
+    if (distance_sq < kFleeRadiusSq && g.st.per_life.player.attack_anim_lock != 0) {
         // Flee, changing one speed only.
         if (distance_y >= kFleeUpwardDistance) {
             p.vel_y = kFleeUp;
@@ -365,7 +365,7 @@ void update_wanderer(Sim& g, unsigned c) {
 void update_diver(Sim& g, unsigned c) {
     cull_far_creature(g, c);
     CreatureSlot& creature = creature_slot(g, c);
-    const auto& p = std::get<assets::KindLeaper>(spawner_of(g.st, c).params);
+    const auto& p = std::get<assets::KindDiver>(spawner_of(g.st, c).params);
     switch (creature.state) {
     case 0: {
         face_player(g, c);
@@ -453,7 +453,7 @@ void update_patroller(Sim& g, unsigned c) {
     enum : u8 { kGoingRight = 0, kGoingLeft = 1 };
     CreatureSlot& creature = creature_slot(g, c);
     assets::Spawner& spawner = spawner_of(g.st, c);
-    auto& p = std::get<assets::KindPatrol>(spawner.params);
+    auto& p = std::get<assets::KindPatroller>(spawner.params);
     const i16 left = p.left_x;
     const i16 right = p.right_x;
     if (!creature.drawn() && creature.state != kCreatureDying) {
@@ -496,7 +496,7 @@ void update_patroller(Sim& g, unsigned c) {
 // Kind 10, the charger (the bear 17Dh, a mound first; the snake 172h; the shelled dinosaur 182h):
 // appears on the ground near the player, untouchable, and on its script's charge event charges at
 // the player for 30 countdown steps (one every 4th frame, about 120 frames), stops, and goes away
-// at its next script event. On level 5, while the screen shakes, the countdown is held at 1, so a
+// at its next script event. In the tower level, while the screen shakes, the countdown is held at 1, so a
 // charge ends at its next step. Original: UpdateChargerChild.
 void update_charger(Sim& g, unsigned c, u8 script_events) {
     constexpr u8 kChargeCountdown = 30;
@@ -506,7 +506,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
     CreatureSlot& creature = creature_slot(g, c);
     assets::Spawner& spawner = spawner_of(g.st, c);
     const u8 state = creature.state;
-    if (g.st.game.current_level == 5 && g.st.per_life.shake_magnitude != 0 && state != kStopped && state != kCreatureDying)
+    if (g.st.game.current_level == kLevelTower && g.st.per_life.shake.magnitude != 0 && state != kStopped && state != kCreatureDying)
         spawner.timer = 1;
     switch (state) {
     case kSettling:
@@ -530,7 +530,7 @@ void update_charger(Sim& g, unsigned c, u8 script_events) {
             const i16 speed = std::get<assets::KindCharger>(spawner.params).speed;
             creature.vel_x = directed(speed, !(creature.x < player_x(g)));
         }
-        if (g.st.per_life.sprite_pass_counter & 3) return;
+        if (g.st.per_life.clock.sprite_pass_counter & 3) return;
         if (--spawner.timer != 0) return;
         creature.state = kStopped;
         creature.vel_y = 0;
@@ -559,7 +559,7 @@ void update_ambusher(Sim& g, unsigned c, u8 script_events) {
     cull_far_creature(g, c);
     CreatureSlot& creature = creature_slot(g, c);
     assets::Spawner& spawner = spawner_of(g.st, c);
-    const auto& p = std::get<assets::KindAmbush>(spawner.params);
+    const auto& p = std::get<assets::KindAmbusher>(spawner.params);
     switch (creature.state) {
     case kHidden:
         if (script_events == 0) return;

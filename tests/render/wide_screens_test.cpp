@@ -237,7 +237,7 @@ void overlay_identity(const assets::AssetStore& store, bool flying, OverlayCount
     options.direct_start = Game::DirectStart{2, false};
     options.observer = [poke](const FlowEvent& e, const Game& g) {
         if (poke->game && poke->flying && e.kind == FlowEventKind::TickBegin && g.scene().kind == SceneKind::Gameplay)
-            poke->game->debug_state().per_life.has_glider = 1;
+            poke->game->debug_state().per_life.player.has_glider = true;
     };
     Game game(store, GameConfig{}, options);
     poke->game = &game;
@@ -298,7 +298,7 @@ long exit_interpolation(const assets::AssetStore& store, const render::Presenter
     options.observer = [poke](const FlowEvent& e, const Game&) {
         // The state a reached level exit leaves (LevelEndMode = 1).
         if (poke->game && poke->exit && e.kind == FlowEventKind::TickBegin) {
-            poke->game->debug_state().per_life.level_end_mode = 1;
+            poke->game->debug_state().per_life.outcome.level_end = LevelEnd::Exit;
             poke->exit = false;
         }
     };
@@ -421,7 +421,7 @@ void aperture_visible(const assets::AssetStore& store, int level, bool flying, A
     options.direct_start = Game::DirectStart{static_cast<u8>(level), false};
     options.observer = [poke](const FlowEvent& e, const Game& g) {
         if (poke->game && poke->on && e.kind == FlowEventKind::TickBegin && g.scene().kind == SceneKind::Gameplay)
-            poke->game->debug_state().per_life.has_glider = 1;
+            poke->game->debug_state().per_life.player.has_glider = true;
     };
     Game game(store, GameConfig{}, options);
     poke->game = &game;
@@ -460,7 +460,7 @@ void aperture_visible(const assets::AssetStore& store, int level, bool flying, A
                     if (++reported <= 3)
                         std::printf("    level %d%s t=%.2f width %d: camera %d,%d region %u bounds %d..%d x %d..%d room %d flags %u shown %ld\n", level,
                                     flying ? " flying" : "", p.at.seconds(), w, ax, ay, pw.region.id, pw.region.bounds.x0, pw.region.bounds.x1,
-                                    pw.region.bounds.y0, pw.region.bounds.y1, s.game.room ? 1 : 0, static_cast<unsigned>(s.game.level_flags), shown);
+                                    pw.region.bounds.y0, pw.region.bounds.y1, s.game.room ? 1 : 0, static_cast<unsigned>(s.game.level_flags.bits), shown);
                 }
             }
         }

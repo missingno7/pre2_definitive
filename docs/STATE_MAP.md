@@ -141,12 +141,12 @@ Conventions:
 | JoyCalibrateTries | 27E5 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
 | JoyShiftA | 27E6 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
 | JoyShiftB | 27E7 | S | not state |  | the reference machine has no joystick: CalibrateJoystick selects none, ReadJoystickTimes returns at once (game/input.cpp) |
-| InputFire | 27E8 | T | `s.input.input_fire` | `u8` | bit 0 |
-| InputLook | 27E9 | T | `s.input.input_look` | `u8` | bit 0 |
-| InputUp | 27EA | T | `s.input.input_up` | `u8` | bit 0 |
-| InputDown | 27EB | T | `s.input.input_down` | `u8` | bit 0 |
-| InputRight | 27EC | T | `s.input.input_right` | `u8` | bit 0 |
-| InputLeft | 27ED | T | `s.input.input_left` | `u8` | bit 0 |
+| InputFire | 27E8 | T | `s.input.input_fire` | `bool` | the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo |
+| InputLook | 27E9 | T | `s.input.input_look` | `bool` | the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo |
+| InputUp | 27EA | T | `s.input.input_up` | `bool` | the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo |
+| InputDown | 27EB | T | `s.input.input_down` | `bool` | the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo |
+| InputRight | 27EC | T | `s.input.input_right` | `bool` | the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo |
+| InputLeft | 27ED | T | `s.input.input_left` | `bool` | the trace prints InputState::held_byte: FFh from the keyboard, 01h from a demo |
 | LastFrameTick | 27EE | S | `s.clocks.last_frame_tick` | `u16` |  |
 | SlowTickCount | 27F0 | S | `s.clocks.slow_tick_count` | `u16` |  |
 | SlowTickCountHigh | 27F2 | S | `s.clocks.slow_tick_count_high` | `u16` |  |
@@ -280,7 +280,7 @@ Conventions:
 | RenderSlot4X | 4F52 | F | `s.slots.projectiles[2].x` | `i16` | slot 4 |
 | RenderSlot4Y | 4F54 | F | `s.slots.projectiles[2].y` | `i16` |  |
 | RenderSlot4Frame | 4F56 | F | `s.slots.projectiles[2].frame` | `u16` |  |
-| GameOverAnimFrame | 5088 | F | `s.slots.children[10].frame` | `u16` | X use of slot 21 +4 (game-over decor) |
+| GameOverAnimFrame | 5088 | F | `s.slots.creatures[10].frame` | `u16` | X use of slot 21 +4 (game-over decor) |
 | BossSlot103X | 5648 | F | `s.slots.boss_parts[0].x` | `i16` |  |
 | BossSlot103Y | 564A | F | `s.slots.boss_parts[0].y` | `i16` |  |
 | BossSlot103Frame | 564C | F | `s.slots.boss_parts[0].frame` | `u16` |  |
@@ -323,59 +323,59 @@ Conventions:
 | CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `i16` |  |
 | CeilingPushPtr | 6BB1 | U | not state |  | never written (0); the head-bump push branch reads a record at ds:0000 (constant bytes of the image, no-op with shipped data): the translator uses those constants |
 | AnimVisibleFlag | 6BBD | T | `s.camera.anim_visible_flag` | `u8` |  |
-| PopupRingHead | 6BBE | F | `s.life.popup_ring_head` | `u8` | trail index 0..4; see Pointer-valued fields |
+| PopupRingHead | 6BBE | F | `s.life.dust_head` | `u8` | dust slot index 0..4; see Pointer-valued fields |
 | WanderStepX | 6BC0 | T | not state |  | scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6) |
 | WanderStepY | 6BC1 | T | not state |  | as WanderStepX |
 | AnimRemapPtr | 6BC2 | S (never reset) | `s.session.anim_remap_ptr` | `AnimPhaseRef` | see Pointer-valued fields |
-| FineScroll | 6BC4 | F | `s.per_life.fine_scroll` | `u8` | per-life block |
-| PlayerAltModeFlag | 6BC5 | F | `s.per_life.has_glider` | `u8` | per-life block |
-| MomentumCounter | 6BC6 | F | `s.per_life.glider_lift` | `u8` | per-life block |
-| PlayerAirFlags | 6BC7 | F | `s.per_life.player_air_flags` | `u8` | per-life block |
-| StrokeCounter | 6BC8 | F | `s.per_life.glider_run_up` | `u8` | per-life block |
-| EnergyPieces | 6BC9 | F | `s.per_life.energy_pieces` | `u8` | per-life block |
-| LastLandY | 6BCA | F | `s.per_life.last_land_y` | `i16` | per-life block |
-| SpawnSideToggle | 6BCC | F | `s.per_life.spawn_side_toggle` | `u8` | per-life block |
-| AttackRecoveryTimer | 6BCD | F | `s.per_life.attack_recovery_timer` | `u8` | per-life block |
-| ChargeLevel | 6BCE | F | `s.per_life.charge_level` | `u8` | per-life block |
-| FrameFlagsRaw | 6BCF | F | `s.per_life.frame_flags_raw` | `u8` | per-life block |
-| AttackAnimLock | 6BD0 | F | `s.per_life.attack_anim_lock` | `u8` | per-life block |
-| JumpFrame | 6BD1 | F | `s.per_life.jump_frame` | `u8` | per-life block |
-| FallCounter | 6BD2 | F | `s.per_life.fall_counter` | `u8` | per-life block |
-| PlayerActionTicks | 6BD3 | F | `s.per_life.player_action_ticks` | `u8` | per-life block |
-| AnimTickCounter | 6BD4 | F | `s.per_life.anim_tick_counter` | `u8` | per-life block |
-| SpritePassCounter | 6BD5 | F | `s.per_life.sprite_pass_counter` | `u16` | per-life block; byte reads = low byte |
-| ScrollFollowGate | 6BD9 | F | `s.per_life.scroll_follow_gate` | `u8` | per-life block |
-| HorizontalInputHeld | 6BDB | F | `s.per_life.horizontal_input_held` | `u8` | per-life block |
-| VerticalInputHeld | 6BDC | F | `s.per_life.vertical_input_held` | `u8` | per-life block |
-| JumpCooldown | 6BE0 | F | `s.per_life.jump_cooldown` | `u8` | per-life block |
-| LandingBlockTimer | 6BE1 | F | `s.per_life.landing_block_timer` | `u8` | per-life block |
-| EnemyTransformTimer | 6BE2 | F | `s.per_life.enemy_transform_timer` | `u16` | per-life block; byte reads = low byte |
-| RespawnState | 6BE4 | F | `s.per_life.respawn_state` | `u8` | per-life block |
-| EndSignal | 6BE5 | F | `s.per_life.end_signal` | `u8` | per-life block |
-| LevelEndMode | 6BE6 | F | `s.per_life.level_end_mode` | `u8` | per-life block |
-| FrameKeptPace | 6BE7 | F | `s.per_life.frame_kept_pace` | `u8` | per-life block |
-| UnusedCountdown | 6BE8 | F | `s.per_life.unused_countdown` | `u8` | per-life block; written, never read |
-| ShakeMagnitude | 6BEA | F | `s.per_life.shake_magnitude` | `u8` | per-life block |
-| StateFrameCounter | 6BEB | F | `s.per_life.state_frame_counter` | `u16` | per-life block |
-| HScrollDir | 6BED | F | `s.per_life.h_scroll_dir` | `u8` | per-life block |
-| VScrollActive | 6BEE | F | `s.per_life.v_scroll_active` | `u8` | per-life block |
-| VScrollTargetRow | 6BF1 | F | `s.per_life.v_scroll_target_row` | `i16` | per-life block |
-| AirborneFlag | 6BF3 | F | `s.per_life.airborne_flag` | `u8` | per-life block |
-| SnowWind | 6BF6 | F | `s.per_life.snow_wind` | `u16` | per-life block |
-| ShakeRows | 6BF8 | F | `s.per_life.shake_rows` | `i16` | per-life block; byte reads = low byte |
-| PlatformDeltaX | 6BFA | F | `s.per_life.platform_delta_x` | `i16` | per-life block |
-| PlatformDeltaY | 6BFC | F | `s.per_life.platform_delta_y` | `i16` | per-life block |
-| PlayerOnPlatform | 6BFE | F | `s.per_life.player_on_platform` | `u8` | per-life block |
-| BonusCompleteFlag | 6BFF | F | `s.per_life.bonus_complete_flag` | `u8` | per-life block |
-| BonusFlashTimer | 6C00 | F | `s.per_life.bonus_flash_timer` | `u8` | per-life block |
-| FadeOutActive | 6C01 | F | `s.per_life.fade_out_active` | `u8` | per-life block |
-| FadeInActive | 6C02 | F | `s.per_life.fade_in_active` | `u8` | per-life block |
-| PaletteFadeStep | 6C03 | F | `s.per_life.palette_fade_step` | `u8` | per-life block |
-| LightsOffFlag | 6C04 | F | `s.per_life.lights_off_flag` | `u8` | per-life block |
-| BossCounter | 6C05 | F | `s.per_life.boss_counter` | `u8` | per-life block |
-| BossVelX | 6C06 | F | `s.per_life.boss_vel_x` | `i16` | per-life block |
-| BossVelY | 6C08 | F | `s.per_life.boss_vel_y` | `i16` | per-life block |
-| BossAnimLatch | 6C0A | F | `s.per_life.boss_anim_latch` | `BossAnimRef` | per-life block; 0000h -> kNoBossAnim |
+| FineScroll | 6BC4 | F | `s.per_life.follow.fine_scroll` | `u8` | per-life block |
+| PlayerAltModeFlag | 6BC5 | F | `s.per_life.player.has_glider` | `bool` | per-life block; the game writes 0 and 1 only |
+| MomentumCounter | 6BC6 | F | `s.per_life.player.glider_lift` | `u8` | per-life block |
+| PlayerAirFlags | 6BC7 | F | `s.per_life.player.flight` | `u8` | per-life block |
+| StrokeCounter | 6BC8 | F | `s.per_life.player.glider_run_up` | `u8` | per-life block |
+| EnergyPieces | 6BC9 | F | `s.per_life.player.energy_pieces` | `u8` | per-life block |
+| LastLandY | 6BCA | F | `s.per_life.player.last_land_y` | `i16` | per-life block |
+| SpawnSideToggle | 6BCC | F | `s.per_life.world.spawn_side_toggle` | `u8` | per-life block |
+| AttackRecoveryTimer | 6BCD | F | `s.per_life.player.attack_recovery_timer` | `u8` | per-life block |
+| ChargeLevel | 6BCE | F | `s.per_life.player.charge_level` | `u8` | per-life block |
+| FrameFlagsRaw | 6BCF | F | `s.per_life.player.frame_flags_raw` | `u8` | per-life block |
+| AttackAnimLock | 6BD0 | F | `s.per_life.player.attack_anim_lock` | `u8` | per-life block |
+| JumpFrame | 6BD1 | F | `s.per_life.player.jump_frame` | `u8` | per-life block |
+| FallCounter | 6BD2 | F | `s.per_life.player.fall_counter` | `u8` | per-life block |
+| PlayerActionTicks | 6BD3 | F | `s.per_life.player.action_ticks` | `u8` | per-life block |
+| AnimTickCounter | 6BD4 | F | `s.per_life.clock.anim_tick_counter` | `u8` | per-life block |
+| SpritePassCounter | 6BD5 | F | `s.per_life.clock.sprite_pass_counter` | `u16` | per-life block; byte reads = low byte |
+| ScrollFollowGate | 6BD9 | F | `s.per_life.follow.scroll_follow_gate` | `u8` | per-life block |
+| HorizontalInputHeld | 6BDB | F | `s.per_life.player.horizontal_input_held` | `u8` | per-life block; InputState::held_byte (FFh or 01h) |
+| VerticalInputHeld | 6BDC | F | `s.per_life.player.vertical_input_held` | `u8` | per-life block |
+| JumpCooldown | 6BE0 | F | `s.per_life.player.jump_cooldown` | `u8` | per-life block |
+| LandingBlockTimer | 6BE1 | F | `s.per_life.player.landing_block_timer` | `u8` | per-life block |
+| EnemyTransformTimer | 6BE2 | F | `s.per_life.world.enemy_transform_timer` | `u16` | per-life block; byte reads = low byte |
+| RespawnState | 6BE4 | F | `s.per_life.outcome.respawn.frames` | `u8` | per-life block; in a RespawnCountdown |
+| EndSignal | 6BE5 | F | `s.per_life.outcome.game_end` | `GameEnd` | per-life block |
+| LevelEndMode | 6BE6 | F | `s.per_life.outcome.level_end` | `LevelEnd` | per-life block |
+| FrameKeptPace | 6BE7 | F | `s.per_life.clock.frame_kept_pace` | `u8` | per-life block |
+| UnusedCountdown | 6BE8 | F | `s.per_life.player.unused_countdown` | `u8` | per-life block; written, never read |
+| ShakeMagnitude | 6BEA | F | `s.per_life.shake.magnitude` | `u8` | per-life block |
+| StateFrameCounter | 6BEB | F | `s.per_life.player.state_frame_counter` | `u16` | per-life block |
+| HScrollDir | 6BED | F | `s.per_life.follow.h_scroll_dir` | `FollowDir` | per-life block |
+| VScrollActive | 6BEE | F | `s.per_life.follow.v_scroll_active` | `u8` | per-life block |
+| VScrollTargetRow | 6BF1 | F | `s.per_life.follow.v_scroll_target_row` | `i16` | per-life block |
+| AirborneFlag | 6BF3 | F | `s.per_life.player.ground_contact` | `GroundContact` | per-life block |
+| SnowWind | 6BF6 | F | `s.per_life.world.snow_wind` | `u16` | per-life block |
+| ShakeRows | 6BF8 | F | `s.per_life.shake.rows` | `i16` | per-life block; byte reads = low byte |
+| PlatformDeltaX | 6BFA | F | `s.per_life.player.platform_delta_x` | `i16` | per-life block |
+| PlatformDeltaY | 6BFC | F | `s.per_life.player.platform_delta_y` | `i16` | per-life block |
+| PlayerOnPlatform | 6BFE | F | `s.per_life.player.on_platform` | `bool` | per-life block; the game writes 0 and 1 only |
+| BonusCompleteFlag | 6BFF | F | `s.per_life.bonus.complete` | `bool` | per-life block; the game writes 0 and 1 only |
+| BonusFlashTimer | 6C00 | F | `s.per_life.bonus.flash_timer` | `u8` | per-life block |
+| FadeOutActive | 6C01 | F | `s.per_life.lights.fading_out` | `bool` | per-life block; the game writes 0 and 1 only |
+| FadeInActive | 6C02 | F | `s.per_life.lights.fading_in` | `bool` | per-life block; the game writes 0 and 1 only |
+| PaletteFadeStep | 6C03 | F | `s.per_life.lights.fade_step` | `u8` | per-life block |
+| LightsOffFlag | 6C04 | F | `s.per_life.lights.off` | `bool` | per-life block; the game writes 0 and 1 only |
+| BossCounter | 6C05 | F | `s.boss.fight.aggression` | `u8` | per-life block |
+| BossVelX | 6C06 | F | `s.boss.fight.vel_x` | `i16` | per-life block |
+| BossVelY | 6C08 | F | `s.boss.fight.vel_y` | `i16` | per-life block |
+| BossAnimLatch | 6C0A | F | `s.boss.fight.anim_latch` | `BossAnimRef` | per-life block; 0000h -> kNoBossAnim |
 | ExtraLifeBlocks | 6C0C | G | `s.game.extra_life_blocks` | `u16` |  |
 | ScoreLow | 6C0E | G | `s.game.score_low` | `u16` |  |
 | ScoreHigh | 6C10 | G | `s.game.score_high` | `u16` |  |
@@ -426,10 +426,10 @@ Conventions:
 | GroundTypeTable | 7F5E | L | `s.level.tables.ground_type_table` | `u8[256]` | L |
 | TileFlagsTable | 805E | L | `s.level.tables.tile_flags_table` | `u8[256]` | L |
 | CameraBandTopRow | 815E | L (template copy) | `s.live.header.camera_band_top_row` | `u16` | F: restored from level.block_template |
-| LevelStartX | 8160 | L (template copy) | `s.live.header.level_start_x` | `u16` | F: restored from level.block_template |
-| LevelStartY | 8162 | L (template copy) | `s.live.header.level_start_y` | `u16` | F: restored from level.block_template |
+| LevelStartX | 8160 | L (template copy) | `s.live.header.level_start_x` | `i16` | F: restored from level.block_template |
+| LevelStartY | 8162 | L (template copy) | `s.live.header.level_start_y` | `i16` | F: restored from level.block_template |
 | CameraRightLimitCol | 8164 | F (template) | `s.live.header.camera_right_limit_col` | `u16` | F: restored from level.block_template |
-| LevelFlags | 8166 | F (template) | `s.live.header.level_flags` | `u8` | F: restored from level.block_template |
+| LevelFlags | 8166 | F (template) | `s.live.header.level_flags` | `assets::LevelFlags` | F: restored from level.block_template |
 | TileForegroundGraphic | 8167 | L (template copy) | `s.live.tile_foreground_graphic` | `u16[256]` |  |
 | SpriteBankA | 8C89 | F | `s.live.sprite_banks.sprite_bank_a` | `u16` | image 0035h |
 | SpriteBankB | 8C8B | F | `s.live.sprite_banks.sprite_bank_b` | `u16` | image 0138h |
@@ -446,14 +446,14 @@ Conventions:
 | WanderDistSqLow | A30E | T | not state |  | UpdateWanderingChild local (written before read) |
 | WanderDistSqHigh | A310 | T | not state |  | UpdateWanderingChild local |
 | FollowerOverlapMode | A312 | T | not state |  | the Reach argument of test_hitbox_overlap; 0 at every observation (the trace prints 0) |
-| Level5HitRecoil | A324 | L5 | `s.level5.level5_hit_recoil` | `u8` | L5 |
-| Level5HitsLeft | A325 | L5 | `s.level5.level5_hits_left` | `u8` | L5 |
-| Level5Phase | A326 | L5 | `s.level5.level5_phase` | `u16` | L5 |
-| Level5PartCFrame | A328 | L5 | `s.level5.level5_foliage_frame` | `u8` | L5 |
-| Level5PartBPose | A329 | L5 | `s.level5.level5_branch_b_pose` | `u8` | L5 |
-| Level5PartAPose | A32A | L5 | `s.level5.level5_branch_a_pose` | `u8` | L5 |
-| Level5StepTimer | A32B | L5 | `s.level5.level5_step_timer` | `u8` | L5 |
-| Level5StepsLeft | A32C | L5 | `s.level5.level5_steps_left` | `u8` | L5 |
+| Level5HitRecoil | A324 | L5 | `s.level5.tree_hit_recoil` | `u8` | L5 |
+| Level5HitsLeft | A325 | L5 | `s.level5.tree_hits_left` | `u8` | L5 |
+| Level5Phase | A326 | L5 | `s.level5.tree_phase` | `u16` | L5 |
+| Level5PartCFrame | A328 | L5 | `s.level5.tree_foliage_frame` | `u8` | L5 |
+| Level5PartBPose | A329 | L5 | `s.level5.tree_branch_b_pose` | `u8` | L5 |
+| Level5PartAPose | A32A | L5 | `s.level5.tree_branch_a_pose` | `u8` | L5 |
+| Level5StepTimer | A32B | L5 | `s.level5.tree_step_timer` | `u8` | L5 |
+| Level5StepsLeft | A32C | L5 | `s.level5.tree_steps_left` | `u8` | L5 |
 | LastSpawnedChild | A32E | T | `s.scratch.last_spawned_child` | `u8` | child index; see Pointer-valued fields; trace only (the spawners return the creature) |
 | LandingFlag | A330 | T | `s.scratch.landing_flag` | `u8` | trace only (test_hitbox_overlap returns Overlap) |
 | LandingDepth | A331 | T | `s.scratch.landing_depth` | `u8` | trace only (test_hitbox_overlap returns Overlap) |
@@ -582,7 +582,7 @@ tables"): not state.
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
 | flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |
-| cave triggers 8367h, proximity triggers 83F3h, entity arena 8489h, cell changes 8C8Dh, effect sources 8F1Dh, terrain 9107h (unlabelled) | `s.live.cave_triggers`, `.proximity_triggers`, `.entities`, `.cell_changes`, `.effect_sources`, `.terrain_entities` | typed records | template copies under `s.level.block_template` |
+| cave triggers 8367h, proximity triggers 83F3h, entity arena 8489h, cell changes 8C8Dh, effect sources 8F1Dh, terrain 9107h (unlabelled) | `s.live.cave_triggers`, `.proximity_triggers`, `.spawners`, `.cell_changes`, `.pickups`, `.platforms` | typed records | template copies under `s.level.block_template` |
 | 6C83h..6C9Dh (after ItemTallyCounts) | not state | | written only by the respawn snapshot, never read |
 | DAC (hardware) | `s.video.dac` | `assets::Rgb6[256]` | the palette as programmed; fades compute from it |
 | render-slot bodies of the intro / game-over screens | `s.screens` | `ScreenSlotBodies` | see Render slot aliasing |
@@ -596,23 +596,23 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 | +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame` (its high byte: `drawn()`, `flashing()`, `mirrored()`), `blink` |
 | +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
-| +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `CreatureSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
+| +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | creatures (11..22) | `CreatureSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
 | +6 RS_PVELX, +9 RS_PLINK, +0Ch RS_LIFE, +0Eh RS_PVELY | particles (23..54), draw list (55..74) | `PoolSlot::vel_x`, `link`, `life`, `vel_y` |
 | +0Ch RS_LIFE | popups (75..90) | `PopupSlot::life` |
 | +9 | terrain (91..97), L5 mirrors (98..102) | `TerrainSlot::link` (written, never read) |
 | none | attack (0), trail (6..10), boss parts (103..107), gauge (108..115) | header only |
 
-Entity (`assets::Spawner`, `s.live.entities.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
+Entity (`assets::Spawner`, `s.live.spawners.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
 +2 ENT_SPRITE `sprite`, +4 ENT_FLAGS `flags` (ENTF_* = `assets::kEnt*`), +5 ENT_HP `hp`,
 +6 ENT_PERIOD `period`, +7 ENT_TIMER `timer`, +8 ENT_SCORE `score_class`, +9 ENT_X / ENT_BOX `x`
 (`box_col()`, `box_row()`), +0Bh ENT_Y `y` (`box_cols()`, `box_rows()`), +0Dh.. ENT_PARAM
 `params` (`std::get<assets::KindXxx>`; field offsets in the per-kind structs of
 level_records.hpp).
 
-Terrain entity (`assets::TerrainEntity`): +0 TERR_X `x`, +2 TERR_Y `y`, +4 TERR_SPRITE `sprite`,
-+6 TERR_FLAGS `flags`; falling kind (`TerrainFalling`): +7 TERR_SPEED `fall_speed`,
+Platform (`assets::Platform`, a terrain entity): +0 TERR_X `x`, +2 TERR_Y `y`, +4 TERR_SPRITE `sprite`,
++6 TERR_FLAGS `flags`; falling kind (`FallingPlatform`): +7 TERR_SPEED `fall_speed`,
 +9 TERR_RELOAD `reload`, +0Ah TERR_STATE `state`, +0Bh TERR_DISP `displacement`,
-+0Dh TERR_DELAY `delay`; directional kind (`TerrainDirectional`): +7 TERR_SPEED `target` (word;
++0Dh TERR_DELAY `delay`; directional kind (`MovingPlatform`): +7 TERR_SPEED `target` (word;
 `target_speed()` = low byte), +0Ah TERR_STATE `period`, +0Ch TERR_COUNTER `counter`,
 +0Eh TERR_CURSPEED `cur_speed`. +8 of the falling kind and +0Eh of the falling kind are unread.
 
@@ -644,15 +644,15 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `CreatureSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
-| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `per_life.boss_anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
+| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
 | `level9.level9_script_ptr` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |
 | `session.vscroll_dirty_step_ptr` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
 | `session.anim_remap_ptr` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
-| `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.entities.records`) | no sentinel; valid while the child is live |
+| `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.spawners.records`) | no sentinel; valid while the child is live |
 | `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
-| `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
+| `life.dust_head` | `u8` | dust slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
 | `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
 | `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
@@ -674,7 +674,7 @@ expression and the effective behaviour:
   replicates slot 2 into 3..9 copies header and intro body. Nothing in gameplay reads these
   bodies before ResetRenderSlots (which also clears `s.screens`).
 - **Game-over screen.** Letters in slots 1..8: headers plus `screens.game_over_letter_sway[slot-1]`
-  (+0Eh). Decor in slots 19..22 (headers; GameOverAnimFrame = `slots.children[10].frame`, slot 21).
+  (+0Eh). Decor in slots 19..22 (headers; GameOverAnimFrame = `slots.creatures[10].frame`, slot 21).
   Items in slots 31..33: headers `slots.pool[8..10]` plus `screens.game_over_items[0..2]`; the
   bubble sort swaps header and body together. The archive copy into slots 11/12 copies headers;
   the child body bytes it would overwrite are dead (slots 11..13 get frame FFFFh every frame and
@@ -713,7 +713,7 @@ expression and the effective behaviour:
 - **attack_tail read** of `DW(bx + si + 6)` (PlayerRenderY = PlayerY + (PlayerVelY >> 4) - word):
   the reachable cases and their composed expressions are in open question 2.
 - **SpawnDebrisElement** retires the source when `si >= 50A8h` (pool slot or later): with a
-  draw-list source, `live.effect_sources[link].frame = FFFFh` unless `link == kNone`.
+  draw-list source, `live.pickups[link].frame = FFFFh` unless `link == kNone`.
 - **AllocChildRecord** returns 50A8h (slot 23) with CF on failure; callers return on CF, so it
   is never stored.
 - **Stale fields on allocation** are kept: child and popup blink are not reset by allocation,

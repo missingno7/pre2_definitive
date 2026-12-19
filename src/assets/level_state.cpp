@@ -66,10 +66,10 @@ LevelTileTables parse_tile_tables(const LevelFile& level) {
 LevelHeader parse_header(const LevelFile& level) {
     LevelHeader h;
     h.camera_band_top_row = section_reader(level, StateSection::CameraBandTopRow).u16_at(0);
-    h.level_start_x = section_reader(level, StateSection::LevelStartX).u16_at(0);
-    h.level_start_y = section_reader(level, StateSection::LevelStartY).u16_at(0);
+    h.level_start_x = section_reader(level, StateSection::LevelStartX).i16_at(0);
+    h.level_start_y = section_reader(level, StateSection::LevelStartY).i16_at(0);
     h.camera_right_limit_col = section_reader(level, StateSection::CameraRightLimitCol).u16_at(0);
-    h.level_flags = section_reader(level, StateSection::LevelFlags).u8_at(0);
+    h.level_flags = LevelFlags{section_reader(level, StateSection::LevelFlags).u8_at(0)};
     return h;
 }
 
@@ -113,8 +113,8 @@ Pickup parse_pickup(const Reader& r) {
     return e;
 }
 
-TerrainFalling parse_terrain_falling(const Reader& r) {
-    TerrainFalling f;
+FallingPlatform parse_terrain_falling(const Reader& r) {
+    FallingPlatform f;
     f.fall_speed = r.u8_at(0x07);   // +8 unread
     f.reload = r.u8_at(0x09);
     f.state = r.u8_at(0x0A);
@@ -123,8 +123,8 @@ TerrainFalling parse_terrain_falling(const Reader& r) {
     return f;
 }
 
-TerrainDirectional parse_terrain_directional(const Reader& r) {
-    TerrainDirectional d;
+MovingPlatform parse_terrain_directional(const Reader& r) {
+    MovingPlatform d;
     d.target = r.u16_at(0x07);      // +9 unread
     d.period = r.u16_at(0x0A);
     d.counter = r.u16_at(0x0C);
@@ -132,8 +132,8 @@ TerrainDirectional parse_terrain_directional(const Reader& r) {
     return d;
 }
 
-TerrainEntity parse_terrain_entity(const Reader& r) {
-    TerrainEntity t;
+Platform parse_terrain_entity(const Reader& r) {
+    Platform t;
     t.x = r.i16_at(0);
     t.y = r.i16_at(2);
     t.sprite = r.u16_at(4);
@@ -164,20 +164,20 @@ BossBlock parse_boss(const Reader& r) {
 // hold the kind's stride).
 SpawnerParams parse_spawner_params(u8 kind, const Reader& r) {
     switch (kind) {
-    case 0: return KindGround{};
+    case 0: return KindDropper{};
     case 1: return KindPassive{};
-    case 2: return KindBob{r.i8_at(0x0D), r.i8_at(0x0E)};
-    case 3: return KindWalker{r.u8_at(0x0D)};
-    case 4: return KindOrbit{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F), r.u8_at(0x10)};
-    case 5: return KindPounce{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F)};
+    case 2: return KindRopeBob{r.i8_at(0x0D), r.i8_at(0x0E)};
+    case 3: return KindRopeWalker{r.u8_at(0x0D)};
+    case 4: return KindPendulum{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F), r.u8_at(0x10)};
+    case 5: return KindPouncer{r.u8_at(0x0D), r.u8_at(0x0E), r.u8_at(0x0F)};
     case 6:
         return KindWanderer{r.u8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F),
                             r.i8_at(0x10), r.i16_at(0x11), r.i16_at(0x13)};
-    case 7: return KindLeaper{r.u8_at(0x0D), r.i8_at(0x0E)};
+    case 7: return KindDiver{r.u8_at(0x0D), r.i8_at(0x0E)};
     case 8: return KindHopper{r.u8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F), r.u8_at(0x10)};
-    case 9: return KindPatrol{r.i16_at(0x0D), r.i16_at(0x0F), r.i8_at(0x11), r.u8_at(0x12)};
+    case 9: return KindPatroller{r.i16_at(0x0D), r.i16_at(0x0F), r.i8_at(0x11), r.u8_at(0x12)};
     case 10: return KindCharger{r.u8_at(0x0D)};
-    case 11: return KindAmbush{r.i8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F)};
+    case 11: return KindAmbusher{r.i8_at(0x0D), r.i8_at(0x0E), r.i8_at(0x0F)};
     default: return KindRoller{r.i8_at(0x0D)};   // 12; +0Eh unread
     }
 }
@@ -263,7 +263,7 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
         b.proximity_triggers[i] = parse_proximity_trigger(prox.sub(0x0A * i, 0x0A));
     }
 
-    b.entities = parse_spawner_list(level);
+    b.spawners = parse_spawner_list(level);
 
     const Reader banks = section_reader(level, StateSection::SpriteBanks);
     b.sprite_banks.sprite_bank_a = banks.u16_at(0);
@@ -276,11 +276,11 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
     for (std::size_t i = 0; i < kTileIdCount; ++i) b.tile_solid_props[i] = solid.u8_at(i);
 
     const Reader src = section_reader(level, StateSection::Pickups);
-    for (std::size_t i = 0; i < kPickupCount; ++i) b.effect_sources[i] = parse_pickup(src.sub(7 * i, 7));
+    for (std::size_t i = 0; i < kPickupCount; ++i) b.pickups[i] = parse_pickup(src.sub(7 * i, 7));
 
     const Reader terr = section_reader(level, StateSection::TerrainEntities);
-    for (std::size_t i = 0; i < kTerrainEntityCount; ++i) {
-        b.terrain_entities[i] = parse_terrain_entity(terr.sub(0x0F * i, 0x0F));
+    for (std::size_t i = 0; i < kPlatformCount; ++i) {
+        b.platforms[i] = parse_terrain_entity(terr.sub(0x0F * i, 0x0F));
     }
 
     b.boss = parse_boss(section_reader(level, StateSection::Boss));

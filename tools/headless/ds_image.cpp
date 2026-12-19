@@ -41,7 +41,7 @@ u16 boss_part_slot_ptr(u8 slot) { return slot == kBossPartUnset ? u16{0} : slot_
 
 u16 entity_addr(const GameState& s, u16 index) {
     u32 a = kEntityArena;
-    for (u16 i = 0; i < index && i < s.live.entities.records.size(); ++i) a += s.live.entities.records[i].stride;
+    for (u16 i = 0; i < index && i < s.live.spawners.records.size(); ++i) a += s.live.spawners.records[i].stride;
     return static_cast<u16>(a);
 }
 
@@ -83,12 +83,12 @@ const Scalar kScalars[] = {
     RW16("SlowTickCount", s.clocks.slow_tick_count),
     RW16("SlowTickCountHigh", s.clocks.slow_tick_count_high),
     RW16("LastFrameTick", s.clocks.last_frame_tick),
-    RW8("InputFire", s.input.input_fire),
-    RW8("InputLook", s.input.input_look),
-    RW8("InputUp", s.input.input_up),
-    RW8("InputDown", s.input.input_down),
-    RW8("InputRight", s.input.input_right),
-    RW8("InputLeft", s.input.input_left),
+    RO("InputFire", 1, s.input.held_byte(s.input.input_fire)),
+    RO("InputLook", 1, s.input.held_byte(s.input.input_look)),
+    RO("InputUp", 1, s.input.held_byte(s.input.input_up)),
+    RO("InputDown", 1, s.input.held_byte(s.input.input_down)),
+    RO("InputRight", 1, s.input.held_byte(s.input.input_right)),
+    RO("InputLeft", 1, s.input.held_byte(s.input.input_left)),
     RW8("LastScanCode", s.input.last_scan_code),
     RW16("InputLogCursor", s.input_log.input_log_cursor),
     RW8("DemoInputValue", s.input_log.demo_input_value),
@@ -129,7 +129,7 @@ const Scalar kScalars[] = {
     RW16("ScriptFrameCounter", s.life.script_frame_counter),
     // misc
     RW16("BridgeDipTile", s.session.bridge_dip_cell),
-    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotDust0 + s.life.popup_ring_head))),
+    RO("PopupRingHead", 2, static_cast<u16>(slot_addr(kSlotDust0 + s.life.dust_head))),
     // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
     // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.
     {"FollowerOverlapMode", 1, [](const GameState&) -> u32 { return 0; }, nullptr},
@@ -146,58 +146,58 @@ const Scalar kScalars[] = {
     RW8("ScriptFrameFlags", s.scratch.script_frame_flags),
     RO("PlayerBoxSpawnIndex", 2, static_cast<u16>(2 * s.level.player_box_spawn_index)),
     // the per-life block 6BC4h..6C0Bh
-    RW8("FineScroll", s.per_life.fine_scroll),
-    RW8("PlayerAltModeFlag", s.per_life.has_glider),
+    RW8("FineScroll", s.per_life.follow.fine_scroll),
+    RW8("PlayerAltModeFlag", s.per_life.player.has_glider),
     RW8("CurrentAnimId", s.slots.player.current_anim_id),
-    RW8("MomentumCounter", s.per_life.glider_lift),
-    RW8("PlayerAirFlags", s.per_life.player_air_flags),
-    RW8("StrokeCounter", s.per_life.glider_run_up),
-    RW8("EnergyPieces", s.per_life.energy_pieces),
-    RW16("LastLandY", s.per_life.last_land_y),
-    RW8("SpawnSideToggle", s.per_life.spawn_side_toggle),
-    RW8("AttackRecoveryTimer", s.per_life.attack_recovery_timer),
-    RW8("ChargeLevel", s.per_life.charge_level),
-    RW8("FrameFlagsRaw", s.per_life.frame_flags_raw),
-    RW8("AttackAnimLock", s.per_life.attack_anim_lock),
-    RW8("JumpFrame", s.per_life.jump_frame),
-    RW8("FallCounter", s.per_life.fall_counter),
-    RW8("PlayerActionTicks", s.per_life.player_action_ticks),
-    RW8("AnimTickCounter", s.per_life.anim_tick_counter),
-    RW16("SpritePassCounter", s.per_life.sprite_pass_counter),
-    RW8("ScrollFollowGate", s.per_life.scroll_follow_gate),
-    RW8("HorizontalInputHeld", s.per_life.horizontal_input_held),
-    RW8("VerticalInputHeld", s.per_life.vertical_input_held),
-    RW8("JumpCooldown", s.per_life.jump_cooldown),
-    RW8("LandingBlockTimer", s.per_life.landing_block_timer),
-    RW16("EnemyTransformTimer", s.per_life.enemy_transform_timer),
-    RW8("RespawnState", s.per_life.respawn_state),
-    RW8("EndSignal", s.per_life.end_signal),
-    RW8("LevelEndMode", s.per_life.level_end_mode),
-    RW8("FrameKeptPace", s.per_life.frame_kept_pace),
-    RW8("UnusedCountdown", s.per_life.unused_countdown),
-    RW8("ShakeMagnitude", s.per_life.shake_magnitude),
-    RW16("StateFrameCounter", s.per_life.state_frame_counter),
-    RW8("HScrollDir", s.per_life.h_scroll_dir),
-    RW8("VScrollActive", s.per_life.v_scroll_active),
-    RW16("VScrollTargetRow", s.per_life.v_scroll_target_row),
-    RW8("AirborneFlag", s.per_life.airborne_flag),
-    RW16("SnowWind", s.per_life.snow_wind),
-    RW16("ShakeRows", s.per_life.shake_rows),
-    RW16("PlatformDeltaX", s.per_life.platform_delta_x),
-    RW16("PlatformDeltaY", s.per_life.platform_delta_y),
-    RW8("PlayerOnPlatform", s.per_life.player_on_platform),
-    RW8("BonusCompleteFlag", s.per_life.bonus_complete_flag),
-    RW8("BonusFlashTimer", s.per_life.bonus_flash_timer),
-    RW8("FadeOutActive", s.per_life.fade_out_active),
-    RW8("FadeInActive", s.per_life.fade_in_active),
-    RW8("PaletteFadeStep", s.per_life.palette_fade_step),
-    RW8("LightsOffFlag", s.per_life.lights_off_flag),
-    RW8("BossCounter", s.per_life.boss_counter),
-    RW16("BossVelX", s.per_life.boss_vel_x),
+    RW8("MomentumCounter", s.per_life.player.glider_lift),
+    RW8("PlayerAirFlags", s.per_life.player.flight),
+    RW8("StrokeCounter", s.per_life.player.glider_run_up),
+    RW8("EnergyPieces", s.per_life.player.energy_pieces),
+    RW16("LastLandY", s.per_life.player.last_land_y),
+    RW8("SpawnSideToggle", s.per_life.world.spawn_side_toggle),
+    RW8("AttackRecoveryTimer", s.per_life.player.attack_recovery_timer),
+    RW8("ChargeLevel", s.per_life.player.charge_level),
+    RW8("FrameFlagsRaw", s.per_life.player.frame_flags_raw),
+    RW8("AttackAnimLock", s.per_life.player.attack_anim_lock),
+    RW8("JumpFrame", s.per_life.player.jump_frame),
+    RW8("FallCounter", s.per_life.player.fall_counter),
+    RW8("PlayerActionTicks", s.per_life.player.action_ticks),
+    RW8("AnimTickCounter", s.per_life.clock.anim_tick_counter),
+    RW16("SpritePassCounter", s.per_life.clock.sprite_pass_counter),
+    RW8("ScrollFollowGate", s.per_life.follow.scroll_follow_gate),
+    RW8("HorizontalInputHeld", s.per_life.player.horizontal_input_held),
+    RW8("VerticalInputHeld", s.per_life.player.vertical_input_held),
+    RW8("JumpCooldown", s.per_life.player.jump_cooldown),
+    RW8("LandingBlockTimer", s.per_life.player.landing_block_timer),
+    RW16("EnemyTransformTimer", s.per_life.world.enemy_transform_timer),
+    RW8("RespawnState", s.per_life.outcome.respawn.frames),
+    RW8("EndSignal", s.per_life.outcome.game_end),
+    RW8("LevelEndMode", s.per_life.outcome.level_end),
+    RW8("FrameKeptPace", s.per_life.clock.frame_kept_pace),
+    RW8("UnusedCountdown", s.per_life.player.unused_countdown),
+    RW8("ShakeMagnitude", s.per_life.shake.magnitude),
+    RW16("StateFrameCounter", s.per_life.player.state_frame_counter),
+    RW8("HScrollDir", s.per_life.follow.h_scroll_dir),
+    RW8("VScrollActive", s.per_life.follow.v_scroll_active),
+    RW16("VScrollTargetRow", s.per_life.follow.v_scroll_target_row),
+    RW8("AirborneFlag", s.per_life.player.ground_contact),
+    RW16("SnowWind", s.per_life.world.snow_wind),
+    RW16("ShakeRows", s.per_life.shake.rows),
+    RW16("PlatformDeltaX", s.per_life.player.platform_delta_x),
+    RW16("PlatformDeltaY", s.per_life.player.platform_delta_y),
+    RW8("PlayerOnPlatform", s.per_life.player.on_platform),
+    RW8("BonusCompleteFlag", s.per_life.bonus.complete),
+    RW8("BonusFlashTimer", s.per_life.bonus.flash_timer),
+    RW8("FadeOutActive", s.per_life.lights.fading_out),
+    RW8("FadeInActive", s.per_life.lights.fading_in),
+    RW8("PaletteFadeStep", s.per_life.lights.fade_step),
+    RW8("LightsOffFlag", s.per_life.lights.off),
+    RW8("BossCounter", s.boss.fight.aggression),
+    RW16("BossVelX", s.boss.fight.vel_x),
     // the level block's boss record (91F7h..9202h), for scenario pokes
     RW16("BossEnergy", s.live.boss.boss_energy),
-    RW16("BossVelY", s.per_life.boss_vel_y),
-    RO("BossAnimLatch", 2, boss_anim_ptr(s.per_life.boss_anim_latch)),
+    RW16("BossVelY", s.boss.fight.vel_y),
+    RO("BossAnimLatch", 2, boss_anim_ptr(s.boss.fight.anim_latch)),
     // boss workspace A3F7h..A426h
     RW16("BossStateTimer", s.boss.boss_state_timer),
     RW8("BossOpByte", s.boss.boss_op_byte),
@@ -215,14 +215,14 @@ const Scalar kScalars[] = {
     RO("BossGuardPartSlot", 2, boss_part_slot_ptr(s.boss.boss_guard_arm_slot)),
     RO("BossWeakPartSlot", 2, boss_part_slot_ptr(s.boss.boss_head_slot)),
     // level 5 A324h..A32Dh
-    RW8("Level5HitRecoil", s.level5.level5_hit_recoil),
-    RW8("Level5HitsLeft", s.level5.level5_hits_left),
-    RW16("Level5Phase", s.level5.level5_phase),
-    RW8("Level5PartCFrame", s.level5.level5_foliage_frame),
-    RW8("Level5PartBPose", s.level5.level5_branch_b_pose),
-    RW8("Level5PartAPose", s.level5.level5_branch_a_pose),
-    RW8("Level5StepTimer", s.level5.level5_step_timer),
-    RW8("Level5StepsLeft", s.level5.level5_steps_left),
+    RW8("Level5HitRecoil", s.level5.tree_hit_recoil),
+    RW8("Level5HitsLeft", s.level5.tree_hits_left),
+    RW16("Level5Phase", s.level5.tree_phase),
+    RW8("Level5PartCFrame", s.level5.tree_foliage_frame),
+    RW8("Level5PartBPose", s.level5.tree_branch_b_pose),
+    RW8("Level5PartAPose", s.level5.tree_branch_a_pose),
+    RW8("Level5StepTimer", s.level5.tree_step_timer),
+    RW8("Level5StepsLeft", s.level5.tree_steps_left),
     // level 9
     RO("Level9ScheduleCursor", 2, static_cast<u16>(0xA4F9 + 4 * s.level9.level9_schedule_cursor.index)),
     RW8("Level9RepeatsLeft", s.level9.level9_repeats_left),
@@ -273,7 +273,7 @@ void put_slots(const GameState& s, DsImage& d) {
         d.w16(static_cast<u16>(r + 0x0E), p.vel_y);
     }
     for (unsigned k = 0; k < kCreatureSlots; ++k) {
-        const CreatureSlot& c = rs.children[k];
+        const CreatureSlot& c = rs.creatures[k];
         const u16 r = slot_addr(kSlotCreature0 + k);
         d.w16(static_cast<u16>(r + 6), entity_addr(s, c.owner.index));
         d.w16(static_cast<u16>(r + 8), c.vel_x);
@@ -308,7 +308,7 @@ void put_slots(const GameState& s, DsImage& d) {
         for (unsigned k = 0; k < sb.game_over_items.size(); ++k) {
             const GameOverItemBody& it = sb.game_over_items[k];
             const u16 r = slot_addr(31 + k);
-            d.w16(static_cast<u16>(r + 6), it.dy);
+            d.w16(static_cast<u16>(r + 6), as_unsigned(it.dy));
             d.w8(static_cast<u16>(r + 8), it.phase);
             d.w16(static_cast<u16>(r + 0x0C), game_over_path_ptr(it.path));
         }
@@ -331,17 +331,17 @@ void put_spawner_params(DsImage& d, u16 p, const assets::SpawnerParams& params) 
     std::visit(
         [&](const auto& k) {
             using T = std::decay_t<decltype(k)>;
-            if constexpr (std::is_same_v<T, assets::KindBob>) {
+            if constexpr (std::is_same_v<T, assets::KindRopeBob>) {
                 d.w8(p, k.depth);
                 d.w8(static_cast<u16>(p + 1), k.speed);
-            } else if constexpr (std::is_same_v<T, assets::KindWalker>) {
+            } else if constexpr (std::is_same_v<T, assets::KindRopeWalker>) {
                 d.w8(p, k.range);
-            } else if constexpr (std::is_same_v<T, assets::KindOrbit>) {
+            } else if constexpr (std::is_same_v<T, assets::KindPendulum>) {
                 d.w8(p, k.radius);
                 d.w8(static_cast<u16>(p + 1), k.amplitude);
                 d.w8(static_cast<u16>(p + 2), k.angle);
                 d.w8(static_cast<u16>(p + 3), k.rate);
-            } else if constexpr (std::is_same_v<T, assets::KindPounce>) {
+            } else if constexpr (std::is_same_v<T, assets::KindPouncer>) {
                 d.w8(p, k.range_x);
                 d.w8(static_cast<u16>(p + 1), k.range_y);
                 d.w8(static_cast<u16>(p + 2), k.speed);
@@ -352,7 +352,7 @@ void put_spawner_params(DsImage& d, u16 p, const assets::SpawnerParams& params) 
                 d.w8(static_cast<u16>(p + 3), k.replan);
                 d.w16(static_cast<u16>(p + 4), k.acc_x);
                 d.w16(static_cast<u16>(p + 6), k.acc_y);
-            } else if constexpr (std::is_same_v<T, assets::KindLeaper>) {
+            } else if constexpr (std::is_same_v<T, assets::KindDiver>) {
                 d.w8(p, k.range_x);
                 d.w8(static_cast<u16>(p + 1), k.speed);
             } else if constexpr (std::is_same_v<T, assets::KindHopper>) {
@@ -360,14 +360,14 @@ void put_spawner_params(DsImage& d, u16 p, const assets::SpawnerParams& params) 
                 d.w8(static_cast<u16>(p + 1), k.jump_speed);
                 d.w8(static_cast<u16>(p + 2), k.speed_x);
                 d.w8(static_cast<u16>(p + 3), k.range_y);
-            } else if constexpr (std::is_same_v<T, assets::KindPatrol>) {
+            } else if constexpr (std::is_same_v<T, assets::KindPatroller>) {
                 d.w16(p, k.left_x);
                 d.w16(static_cast<u16>(p + 2), k.right_x);
                 d.w8(static_cast<u16>(p + 4), k.speed);
                 d.w8(static_cast<u16>(p + 5), k.max_speed);
             } else if constexpr (std::is_same_v<T, assets::KindCharger>) {
                 d.w8(p, k.speed);
-            } else if constexpr (std::is_same_v<T, assets::KindAmbush>) {
+            } else if constexpr (std::is_same_v<T, assets::KindAmbusher>) {
                 d.w8(p, k.speed_x);
                 d.w8(static_cast<u16>(p + 1), k.jump_speed);
                 d.w8(static_cast<u16>(p + 2), k.fall_cap);
@@ -385,10 +385,10 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     }
     const assets::LevelBlock& b = s.live;
     d.w16(0x815E, b.header.camera_band_top_row);
-    d.w16(0x8160, b.header.level_start_x);
-    d.w16(0x8162, b.header.level_start_y);
+    d.w16(0x8160, as_unsigned(b.header.level_start_x));
+    d.w16(0x8162, as_unsigned(b.header.level_start_y));
     d.w16(0x8164, b.header.camera_right_limit_col);
-    d.w8(0x8166, b.header.level_flags);
+    d.w8(0x8166, b.header.level_flags.bits);
     for (unsigned i = 0; i < b.tile_foreground_graphic.size(); ++i) d.w16(static_cast<u16>(0x8167 + 2 * i), b.tile_foreground_graphic[i]);
     for (unsigned i = 0; i < b.cave_triggers.size(); ++i) {
         const assets::CaveTrigger& c = b.cave_triggers[i];
@@ -410,8 +410,8 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     }
     {
         u32 a = kEntityArena;
-        for (u16 i = 0; i < b.entities.count; ++i) {
-            const assets::Spawner& e = b.entities.records[i];
+        for (u16 i = 0; i < b.spawners.count; ++i) {
+            const assets::Spawner& e = b.spawners.records[i];
             const u16 r = static_cast<u16>(a);
             d.w8(r, e.stride);
             d.w8(static_cast<u16>(r + 1), e.kind);
@@ -438,28 +438,28 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
         d.w16(static_cast<u16>(r + 3), c.cell);
     }
     for (unsigned i = 0; i < b.tile_solid_props.size(); ++i) d.w8(static_cast<u16>(0x8E1D + i), b.tile_solid_props[i]);
-    for (unsigned i = 0; i < b.effect_sources.size(); ++i) {
-        const assets::Pickup& e = b.effect_sources[i];
+    for (unsigned i = 0; i < b.pickups.size(); ++i) {
+        const assets::Pickup& e = b.pickups[i];
         const u16 r = static_cast<u16>(kEffectSources + 7 * i);
         d.w16(r, e.x);
         d.w16(static_cast<u16>(r + 2), e.y);
         d.w16(static_cast<u16>(r + 4), e.frame);
         d.w8(static_cast<u16>(r + 6), e.sway);
     }
-    for (unsigned i = 0; i < b.terrain_entities.size(); ++i) {
-        const assets::TerrainEntity& t = b.terrain_entities[i];
+    for (unsigned i = 0; i < b.platforms.size(); ++i) {
+        const assets::Platform& t = b.platforms[i];
         const u16 r = static_cast<u16>(kTerrain + 0x0F * i);
         d.w16(r, t.x);
         d.w16(static_cast<u16>(r + 2), t.y);
         d.w16(static_cast<u16>(r + 4), t.sprite);
         d.w8(static_cast<u16>(r + 6), t.flags);
-        if (const auto* f = std::get_if<assets::TerrainFalling>(&t.motion)) {
+        if (const auto* f = std::get_if<assets::FallingPlatform>(&t.motion)) {
             d.w8(static_cast<u16>(r + 7), f->fall_speed);
             d.w8(static_cast<u16>(r + 9), f->reload);
             d.w8(static_cast<u16>(r + 0x0A), f->state);
             d.w16(static_cast<u16>(r + 0x0B), f->displacement);
             d.w8(static_cast<u16>(r + 0x0D), f->delay);
-        } else if (const auto* m = std::get_if<assets::TerrainDirectional>(&t.motion)) {
+        } else if (const auto* m = std::get_if<assets::MovingPlatform>(&t.motion)) {
             d.w16(static_cast<u16>(r + 7), m->target);
             d.w16(static_cast<u16>(r + 0x0A), m->period);
             d.w16(static_cast<u16>(r + 0x0C), m->counter);

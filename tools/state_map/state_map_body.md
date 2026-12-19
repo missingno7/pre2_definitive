@@ -59,7 +59,7 @@ tables"): not state.
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
 | flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |
-| cave triggers 8367h, proximity triggers 83F3h, entity arena 8489h, cell changes 8C8Dh, effect sources 8F1Dh, terrain 9107h (unlabelled) | `s.live.cave_triggers`, `.proximity_triggers`, `.entities`, `.cell_changes`, `.effect_sources`, `.terrain_entities` | typed records | template copies under `s.level.block_template` |
+| cave triggers 8367h, proximity triggers 83F3h, entity arena 8489h, cell changes 8C8Dh, effect sources 8F1Dh, terrain 9107h (unlabelled) | `s.live.cave_triggers`, `.proximity_triggers`, `.spawners`, `.cell_changes`, `.pickups`, `.platforms` | typed records | template copies under `s.level.block_template` |
 | 6C83h..6C9Dh (after ItemTallyCounts) | not state | | written only by the respawn snapshot, never read |
 | DAC (hardware) | `s.video.dac` | `assets::Rgb6[256]` | the palette as programmed; fades compute from it |
 | render-slot bodies of the intro / game-over screens | `s.screens` | `ScreenSlotBodies` | see Render slot aliasing |
@@ -73,23 +73,23 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 | +0 RS_X, +2 RS_Y, +4 RS_FRAME, +5 RS_FLAGS, +11h RS_BLINK | all 0..115 | `SlotHeader::x`, `y`, `frame` (its high byte: `drawn()`, `flashing()`, `mirrored()`), `blink` |
 | +6, +7 / +8 / +9 / +0Bh / +0Ch / +0Eh, +0Fh / +10h | player (1) | `PlayerSlot::vel_x` (+7: its high byte) / `motion_shift` / `facing` (word) / `current_anim_id` / `anim_ptr` / `vel_y` (+0Fh: its high byte) / `sub_anim_key` |
 | +6 / +8 / +0Ch / +0Eh | projectiles (2..5) | `ProjectileSlot::vel_x` / `kind` / `script` / `vel_y` |
-| +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | children (11..22) | `CreatureSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
+| +6 RS_OWNER, +8 RS_XVEL, +9 RS_FACING, +0Ah RS_YVEL, +0Ch RS_SCRIPT, +0Eh RS_STATE, +0Fh RS_AUX, +10h RS_COUNT | creatures (11..22) | `CreatureSlot::owner`, `vel_x`, `facing()`, `vel_y`, `script`, `state`, `hit_points`, `hit_counter` |
 | +6 RS_PVELX, +9 RS_PLINK, +0Ch RS_LIFE, +0Eh RS_PVELY | particles (23..54), draw list (55..74) | `PoolSlot::vel_x`, `link`, `life`, `vel_y` |
 | +0Ch RS_LIFE | popups (75..90) | `PopupSlot::life` |
 | +9 | terrain (91..97), L5 mirrors (98..102) | `TerrainSlot::link` (written, never read) |
 | none | attack (0), trail (6..10), boss parts (103..107), gauge (108..115) | header only |
 
-Entity (`assets::Spawner`, `s.live.entities.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
+Entity (`assets::Spawner`, `s.live.spawners.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
 +2 ENT_SPRITE `sprite`, +4 ENT_FLAGS `flags` (ENTF_* = `assets::kEnt*`), +5 ENT_HP `hp`,
 +6 ENT_PERIOD `period`, +7 ENT_TIMER `timer`, +8 ENT_SCORE `score_class`, +9 ENT_X / ENT_BOX `x`
 (`box_col()`, `box_row()`), +0Bh ENT_Y `y` (`box_cols()`, `box_rows()`), +0Dh.. ENT_PARAM
 `params` (`std::get<assets::KindXxx>`; field offsets in the per-kind structs of
 level_records.hpp).
 
-Terrain entity (`assets::TerrainEntity`): +0 TERR_X `x`, +2 TERR_Y `y`, +4 TERR_SPRITE `sprite`,
-+6 TERR_FLAGS `flags`; falling kind (`TerrainFalling`): +7 TERR_SPEED `fall_speed`,
+Platform (`assets::Platform`, a terrain entity): +0 TERR_X `x`, +2 TERR_Y `y`, +4 TERR_SPRITE `sprite`,
++6 TERR_FLAGS `flags`; falling kind (`FallingPlatform`): +7 TERR_SPEED `fall_speed`,
 +9 TERR_RELOAD `reload`, +0Ah TERR_STATE `state`, +0Bh TERR_DISP `displacement`,
-+0Dh TERR_DELAY `delay`; directional kind (`TerrainDirectional`): +7 TERR_SPEED `target` (word;
++0Dh TERR_DELAY `delay`; directional kind (`MovingPlatform`): +7 TERR_SPEED `target` (word;
 `target_speed()` = low byte), +0Ah TERR_STATE `period`, +0Ch TERR_COUNTER `counter`,
 +0Eh TERR_CURSPEED `cur_speed`. +8 of the falling kind and +0Eh of the falling kind are unread.
 
@@ -121,15 +121,15 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `CreatureSlot::script` (+0Ch), `screens.intro[i].script` | `tables::CreatureScriptRef` | into ds:A863..ACB6 | (p - A863h) / 2 | UpdateObjects' search starts at `kCreatureScriptSearchStart` (A871h); intro `kIntroSceneCreatureScript` |
 | `screens.game_over_items[i].path` | `tables::GameOverPathRef` | into ds:B020..B067 | (p - B020h) / 2 | `kGameOverOrbitPath0..2` |
 | `life.script_pointer` (ScriptPointer) | `tables::WindScriptRef` | into ds:2D60..2D89 | (p - 2D60h) / 2 | set from `kLevelWindScript[CurrentLevel]` |
-| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `per_life.boss_anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
+| `boss.boss_anim_cursor`, `boss.boss_anim_ptr`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
 | `level9.level9_script_ptr` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |
 | `session.vscroll_dirty_step_ptr` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
 | `session.anim_remap_ptr` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
-| `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.entities.records`) | no sentinel; valid while the child is live |
+| `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.spawners.records`) | no sentinel; valid while the child is live |
 | `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
-| `life.popup_ring_head` | `u8` | trail slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
+| `life.dust_head` | `u8` | dust slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
 | `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
 | `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
@@ -151,7 +151,7 @@ expression and the effective behaviour:
   replicates slot 2 into 3..9 copies header and intro body. Nothing in gameplay reads these
   bodies before ResetRenderSlots (which also clears `s.screens`).
 - **Game-over screen.** Letters in slots 1..8: headers plus `screens.game_over_letter_sway[slot-1]`
-  (+0Eh). Decor in slots 19..22 (headers; GameOverAnimFrame = `slots.children[10].frame`, slot 21).
+  (+0Eh). Decor in slots 19..22 (headers; GameOverAnimFrame = `slots.creatures[10].frame`, slot 21).
   Items in slots 31..33: headers `slots.pool[8..10]` plus `screens.game_over_items[0..2]`; the
   bubble sort swaps header and body together. The archive copy into slots 11/12 copies headers;
   the child body bytes it would overwrite are dead (slots 11..13 get frame FFFFh every frame and
@@ -190,7 +190,7 @@ expression and the effective behaviour:
 - **attack_tail read** of `DW(bx + si + 6)` (PlayerRenderY = PlayerY + (PlayerVelY >> 4) - word):
   the reachable cases and their composed expressions are in open question 2.
 - **SpawnDebrisElement** retires the source when `si >= 50A8h` (pool slot or later): with a
-  draw-list source, `live.effect_sources[link].frame = FFFFh` unless `link == kNone`.
+  draw-list source, `live.pickups[link].frame = FFFFh` unless `link == kNone`.
 - **AllocChildRecord** returns 50A8h (slot 23) with CF on failure; callers return on CF, so it
   is never stored.
 - **Stale fields on allocation** are kept: child and popup blink are not reset by allocation,

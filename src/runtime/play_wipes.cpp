@@ -98,7 +98,7 @@ u16 iris_scan(Sim& g, unsigned points) {
     const u16 stale_row = f.iris_point_y[points];
     int remaining = static_cast<int>(points);
     std::size_t next = 0;
-    f.iris_span_x = f.iris_center_x;
+    f.iris_span_x = as_unsigned(f.iris_center_x);
     f.iris_scan_row = f.iris_bottom_row;
     for (;;) {
         if (f.iris_point_y[next] == f.iris_scan_row) {
@@ -119,7 +119,7 @@ u16 iris_scan(Sim& g, unsigned points) {
 // Original: ClearStaggeredBlocks, up to its first step. The vertical fine scroll is reset.
 void begin_staggered_blocks(Sim& g) {
     PlayFlowState& f = g.st.flow;
-    g.st.per_life.fine_scroll = 0;
+    g.st.per_life.follow.fine_scroll = 0;
     f.wipe = WipeKind::StaggeredBlocks;
     f.wipe_phase = WipePhase::Step;
     f.wipe_column_base = 0;   // relative to the page shown
@@ -194,17 +194,17 @@ void begin_iris_close(Sim& g) {
     // The original's second fill reaches one slot past the table (effects.md 7): padding, no state.
     for (unsigned slot = kSlotProjectile0; slot < kSlotCount; ++slot) set_slot_frame(g, slot, kSlotFree);
 
-    f.iris_center_x = static_cast<u16>(s.slots.player.x - camera_px_x(s));
-    f.iris_center_y = static_cast<u16>(s.slots.player.y - s.camera.camera_row * 16 - 16 - s.per_life.fine_scroll);
+    f.iris_center_x = wrap16(s.slots.player.x - camera_px_x(s));
+    f.iris_center_y = wrap16(s.slots.player.y - s.camera.camera_row * 16 - 16 - s.per_life.follow.fine_scroll);
     // The scan starts at twice the centre's row, at least at row 240 (an unsigned compare).
-    const u16 bottom = static_cast<u16>(f.iris_center_y << 1);
+    const u16 bottom = static_cast<u16>(as_unsigned(f.iris_center_y) << 1);
     f.iris_bottom_row = bottom < kIrisMinBottomRow ? kIrisMinBottomRow : bottom;
 
     f.iris_radius = kIrisStartRadius;
     f.iris_speed = kIrisStartSpeed;
     f.iris_speed_counter = 0;
     f.iris = IrisPhase::Frame;
-    record_iris_start(g, static_cast<i16>(f.iris_center_x), static_cast<i16>(f.iris_center_y), f.iris_bottom_row);
+    record_iris_start(g, f.iris_center_x, f.iris_center_y, f.iris_bottom_row);
 }
 
 // A frame per step: the outline, the scan, the speed-up, the sprites, the page flip, a retrace

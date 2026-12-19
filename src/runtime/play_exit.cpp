@@ -6,6 +6,8 @@
 // c/level.c), AnimateTallyPotFlame.
 // level-progression.md 4, items-and-scoring.md 6, timing.md 7 (walks and slides: a gameplay frame
 // per step; the tally: a display retrace per step; the iris: a retrace per step).
+#include <optional>
+
 #include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
@@ -139,7 +141,7 @@ bool spawn_tally_flight(Sim& g) {
 
 // Original: AnimateTallyPotFlame. The flame's next frame every 4th sprite pass.
 void animate_tally_pot_flame(Sim& g) {
-    if (g.st.per_life.sprite_pass_counter % 4 != 0) return;
+    if (g.st.per_life.clock.sprite_pass_counter % 4 != 0) return;
     SlotHeader& flame = prop(g, kPropFlame);
     u16 next = static_cast<u16>(flame.frame_number() + 1);
     if (next >= kFlameEndFrame) next = kFlameFirstFrame;
@@ -148,184 +150,246 @@ void animate_tally_pot_flame(Sim& g) {
 
 void begin_level_exit(Sim& g) { g.st.flow.exit = ExitPhase::Start; }
 
-Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
+namespace {
+
+// The phases of the level-end sequence, one stage each. A stage returns the pace to hand back
+// (a wait, or Done at the end), or nothing to go straight on to the next phase.
+using Step = std::optional<Pace>;
+
+// The widescreen simulation goes back to the authored 320-pixel stage first; a level in the dark
+// fades its lights back on during the iris.
+Step exit_start(Sim& g) {
+    GameState& s = g.st;
+    view_stage(g);
+    if (s.per_life.lights.off) {
+        s.per_life.lights.fading_out = false;
+        s.per_life.lights.fading_in = true;
+        s.per_life.lights.fade_step = 0;
+    }
+    begin_iris_close(g);
+    s.flow.exit = ExitPhase::Iris;
+    return std::nullopt;
+}
+
+// The iris closes; then the tally panel, with the hero in screen coordinates.
+Step exit_iris(Sim& g, const FlowHooks& hooks) {
+    GameState& s = g.st;
+    PlayerSlot& hero = s.slots.player;
+    const Pace w = step_iris_close(g, hooks);
+    if (w != Pace::Done) return w;
+    activate_resource_slot(g, kMusicLevelComplete);
+    // From here on the hero is in screen coordinates: the camera goes to the origin.
+    hero.y = wrap16(hero.y - s.camera.camera_row * 16);
+    hero.x = wrap16(hero.x - camera_px_x(s));
+    s.camera.camera_col = 0;
+    s.view.modern.fine_x = 0;
+    s.camera.camera_row = 0;
+    hero.facing = 0;
+    hero.vel_x = 0;
+    render_tally_panel(g);
+    s.per_life.player.has_glider = false;
+    set_slot_frame(g, kSlotAttack, kSlotFree);
+    hero.anim_ptr = tables::kPlayerAnimWalkOut;
+    s.flow.exit = ExitPhase::Walk;
+    return std::nullopt;
+}
+
+// The hero walks to his place on the panel; then the stove, the pot and the flame are set out.
+Step exit_walk_in(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
     PlayerSlot& hero = s.slots.player;
+    if (f.exit == ExitPhase::Walk) {
+        advance_player_anim(g);
+        u8 moving = 0;
+        hero.x = walk_axis(hero.x, kHeroTargetX, moving);
+        hero.y = walk_axis(hero.y, kHeroTargetY, moving);
+        f.exit_moving = moving;
+        clear_draw_page(g);
+        render_tally_panel(g);
+        nested_sprite_pass(g, hooks);
+        present_frame_begin(g);
+        f.exit = ExitPhase::WalkPresent;
+        return std::nullopt;
+    }
+    const Pace w = wait_sound_ticks(g);
+    if (w != Pace::Now) return w;
+    if (f.exit_moving != 0) {
+        f.exit = ExitPhase::Walk;
+        return std::nullopt;
+    }
+    prop(g, kPropStove).x = kPropStartX;
+    prop(g, kPropStove).y = 175;
+    set_slot_frame(g, kPropStove, kStoveFrame);
+    prop(g, kPropPot).x = kPropStartX;
+    prop(g, kPropPot).y = 148;
+    set_slot_frame(g, kPropPot, kPotFrame);
+    prop(g, kPropFlame).x = kPropStartX;
+    prop(g, kPropFlame).y = 155;
+    set_slot_frame(g, kPropFlame, kFlameFirstFrame);
+    f.exit = ExitPhase::Pot;
+    return std::nullopt;
+}
+
+// The props slide in from the right; then the hero slides to the pot, or, with nothing to
+// count, two retraces and the walk-off.
+Step exit_props_in(Sim& g, const FlowHooks& hooks) {
+    GameState& s = g.st;
+    PlayFlowState& f = s.flow;
+    PlayerSlot& hero = s.slots.player;
+    if (f.exit == ExitPhase::Pot) {
+        tally_scene_frame(g, hooks);
+        present_frame_begin(g);
+        f.exit = ExitPhase::PotPresent;
+        return std::nullopt;
+    }
+    const Pace w = wait_sound_ticks(g);
+    if (w != Pace::Now) return w;
+    move_props_left(g, kPropSlideStep);
+    if (prop(g, kPropStove).x > kPropStopX) {
+        f.exit = ExitPhase::Pot;
+        return std::nullopt;
+    }
+    if (s.game.item_total != 0) {
+        // Original: ItemTallyPath. The hero slides to the pot.
+        hero.anim_ptr = tables::kPlayerAnimTallyWalk;
+        hero.vel_x = kSlideSpeed;
+        hero.motion_shift = kSlideMotionShift;
+        f.exit = ExitPhase::Slide;
+        return std::nullopt;
+    }
+    // Original: LevelExitNoTally. Nothing to count: two retraces, then the walk-off.
+    f.exit = ExitPhase::WalkOffWait1;
+    return Pace::Retrace;
+}
+
+// The hero slides to the pot, slowing down; stopped, he cheers and the tally begins.
+Step exit_slide(Sim& g, const FlowHooks& hooks) {
+    PlayFlowState& f = g.st.flow;
+    PlayerSlot& hero = g.st.slots.player;
+    if (f.exit == ExitPhase::Slide) {
+        tally_scene_frame(g, hooks);
+        present_frame_begin(g);
+        f.exit = ExitPhase::SlidePresent;
+        return std::nullopt;
+    }
+    const Pace w = wait_sound_ticks(g);
+    if (w != Pace::Now) return w;
+    apply_player_friction(g);
+    const i16 step = hero.vel_x >> 4;
+    hero.x += step;
+    if (step != 0) {
+        f.exit = ExitPhase::Slide;
+        return std::nullopt;
+    }
+    hero.anim_ptr = tables::kPlayerAnimTallyCheer;
+    f.tally_cursor = 0;
+    f.exit = ExitPhase::Tally;
+    return std::nullopt;
+}
+
+// The tally, at the display rate (frame, page flip, retrace): the items fly into the pot one
+// after another until all are counted and landed.
+Step exit_tally(Sim& g, const FlowHooks& hooks) {
+    PlayFlowState& f = g.st.flow;
+    if (f.exit == ExitPhase::Tally) {
+        tally_scene_frame(g, hooks);
+        flip_display_page(g);
+        f.exit = ExitPhase::TallyRetrace;
+        return Pace::Retrace;
+    }
+    const unsigned falling = step_tally_flights(g);
+    f.exit = ExitPhase::Tally;
+    if (g.st.per_life.clock.sprite_pass_counter % kTallySpawnPeriod != 0) return std::nullopt;
+    if (spawn_tally_flight(g)) return std::nullopt;
+    if (falling != 0) return std::nullopt;
+    f.exit = ExitPhase::WalkOffWait1;   // all counted and landed
+    return Pace::Retrace;
+}
+
+// The walk-off: the props move off to the left and the hero off to the right. At its end the next
+// level, or, in a demo, the game over.
+Step exit_walk_off(Sim& g, const FlowHooks& hooks) {
+    GameState& s = g.st;
+    PlayFlowState& f = s.flow;
+    PlayerSlot& hero = s.slots.player;
+    switch (f.exit) {
+    case ExitPhase::WalkOffWait1:
+        f.exit = ExitPhase::WalkOffWait2;
+        return Pace::Retrace;
+    case ExitPhase::WalkOffWait2:
+        hero.anim_ptr = tables::kPlayerAnimWalkOut;
+        f.exit = ExitPhase::WalkOff;
+        return std::nullopt;
+    case ExitPhase::WalkOff:
+        tally_scene_frame(g, hooks);
+        present_frame_begin(g);
+        f.exit = ExitPhase::WalkOffPresent;
+        return std::nullopt;
+    default: break;
+    }
+    const Pace w = wait_sound_ticks(g);
+    if (w != Pace::Now) return w;
+    // The props move left 2 pixels a frame; the hero 2 to the right, 3 once the stove has reached
+    // the left edge.
+    move_props_left(g, kPropWalkOffStep);
+    const i16 stove_x = prop(g, kPropStove).x;
+    hero.x += stove_x < 0 ? 3 : 2;
+    if (stove_x > kWalkOffEndX) {
+        f.exit = ExitPhase::WalkOff;
+        return std::nullopt;
+    }
+    if (s.input_log.demo_playback != 0) {
+        begin_game_over_path(g);
+        f.exit = ExitPhase::GameOver;
+        return std::nullopt;
+    }
+    ++s.game.current_level;
+    // quirk (level.c LevelTransitionStart): the original's clear of the tally counts writes to
+    // video memory instead (the wrong segment); only ItemTotal is cleared and the counts survive
+    // into the next level.
+    reset_item_tally(s, false);
+    level_finish(g);
+    f.frame_restart = true;
+    f.restart_value = 0;
+    f.exit = ExitPhase::Start;
+    return Pace::Done;
+}
+
+// A demo's level end: the game over, then the front end.
+Step exit_game_over(Sim& g, const FlowHooks& hooks) {
+    PlayFlowState& f = g.st.flow;
+    const Pace w = step_game_over_path(g, hooks);
+    if (w != Pace::Done) return w;
+    f.frame_restart = true;
+    f.restart_value = 1;
+    f.exit = ExitPhase::Start;
+    return Pace::Done;
+}
+
+}  // namespace
+
+Pace step_level_exit(Sim& g, const FlowHooks& hooks) {
     for (;;) {
-        switch (f.exit) {
-        case ExitPhase::Start:
-            // The widescreen simulation goes back to the authored 320-pixel stage first; a level
-            // in the dark fades its lights back on during the iris.
-            view_stage(g);
-            if (s.per_life.lights_off_flag != 0) {
-                s.per_life.fade_out_active = 0;
-                s.per_life.fade_in_active = 1;
-                s.per_life.palette_fade_step = 0;
-            }
-            begin_iris_close(g);
-            f.exit = ExitPhase::Iris;
-            break;
-        case ExitPhase::Iris: {
-            const Pace w = step_iris_close(g, hooks);
-            if (w != Pace::Done) return w;
-            activate_resource_slot(g, kMusicLevelComplete);
-            // From here on the hero is in screen coordinates: the camera goes to the origin.
-            hero.y = wrap16(hero.y - s.camera.camera_row * 16);
-            hero.x = wrap16(hero.x - camera_px_x(s));
-            s.camera.camera_col = 0;
-            s.view.modern.fine_x = 0;
-            s.camera.camera_row = 0;
-            hero.facing = 0;
-            hero.vel_x = 0;
-            render_tally_panel(g);
-            s.per_life.has_glider = 0;
-            set_slot_frame(g, kSlotAttack, kSlotFree);
-            hero.anim_ptr = tables::kPlayerAnimWalkOut;
-            f.exit = ExitPhase::Walk;
-            break;
-        }
-        case ExitPhase::Walk: {
-            advance_player_anim(g);
-            u8 moving = 0;
-            hero.x = walk_axis(hero.x, kHeroTargetX, moving);
-            hero.y = walk_axis(hero.y, kHeroTargetY, moving);
-            f.exit_moving = moving;
-            clear_draw_page(g);
-            render_tally_panel(g);
-            nested_sprite_pass(g, hooks);
-            present_frame_begin(g);
-            f.exit = ExitPhase::WalkPresent;
-            break;
-        }
-        case ExitPhase::WalkPresent: {
-            const Pace w = wait_sound_ticks(g);
-            if (w != Pace::Now) return w;
-            if (f.exit_moving != 0) {
-                f.exit = ExitPhase::Walk;
-                break;
-            }
-            prop(g, kPropStove).x = kPropStartX;
-            prop(g, kPropStove).y = 175;
-            set_slot_frame(g, kPropStove, kStoveFrame);
-            prop(g, kPropPot).x = kPropStartX;
-            prop(g, kPropPot).y = 148;
-            set_slot_frame(g, kPropPot, kPotFrame);
-            prop(g, kPropFlame).x = kPropStartX;
-            prop(g, kPropFlame).y = 155;
-            set_slot_frame(g, kPropFlame, kFlameFirstFrame);
-            f.exit = ExitPhase::Pot;
-            break;
-        }
+        Step step;
+        switch (g.st.flow.exit) {
+        case ExitPhase::Start: step = exit_start(g); break;
+        case ExitPhase::Iris: step = exit_iris(g, hooks); break;
+        case ExitPhase::Walk:
+        case ExitPhase::WalkPresent: step = exit_walk_in(g, hooks); break;
         case ExitPhase::Pot:
-            tally_scene_frame(g, hooks);
-            present_frame_begin(g);
-            f.exit = ExitPhase::PotPresent;
-            break;
-        case ExitPhase::PotPresent: {
-            const Pace w = wait_sound_ticks(g);
-            if (w != Pace::Now) return w;
-            move_props_left(g, kPropSlideStep);
-            if (prop(g, kPropStove).x > kPropStopX) {
-                f.exit = ExitPhase::Pot;
-                break;
-            }
-            if (s.game.item_total != 0) {
-                // Original: ItemTallyPath. The hero slides to the pot.
-                hero.anim_ptr = tables::kPlayerAnimTallyWalk;
-                hero.vel_x = kSlideSpeed;
-                hero.motion_shift = kSlideMotionShift;
-                f.exit = ExitPhase::Slide;
-                break;
-            }
-            // Original: LevelExitNoTally. Nothing to count: two retraces, then the walk-off.
-            f.exit = ExitPhase::WalkOffWait1;
-            return Pace::Retrace;
-        }
+        case ExitPhase::PotPresent: step = exit_props_in(g, hooks); break;
         case ExitPhase::Slide:
-            tally_scene_frame(g, hooks);
-            present_frame_begin(g);
-            f.exit = ExitPhase::SlidePresent;
-            break;
-        case ExitPhase::SlidePresent: {
-            const Pace w = wait_sound_ticks(g);
-            if (w != Pace::Now) return w;
-            apply_player_friction(g);
-            const i16 step = hero.vel_x >> 4;
-            hero.x += step;
-            if (step != 0) {
-                f.exit = ExitPhase::Slide;
-                break;
-            }
-            hero.anim_ptr = tables::kPlayerAnimTallyCheer;
-            f.tally_cursor = 0;
-            f.exit = ExitPhase::Tally;
-            break;
-        }
+        case ExitPhase::SlidePresent: step = exit_slide(g, hooks); break;
         case ExitPhase::Tally:
-            // The tally runs at the display rate: frame, page flip, retrace.
-            tally_scene_frame(g, hooks);
-            flip_display_page(g);
-            f.exit = ExitPhase::TallyRetrace;
-            return Pace::Retrace;
-        case ExitPhase::TallyRetrace: {
-            const unsigned falling = step_tally_flights(g);
-            f.exit = ExitPhase::Tally;
-            if (s.per_life.sprite_pass_counter % kTallySpawnPeriod != 0) break;
-            if (spawn_tally_flight(g)) break;
-            if (falling != 0) break;
-            f.exit = ExitPhase::WalkOffWait1;   // all counted and landed
-            return Pace::Retrace;
-        }
+        case ExitPhase::TallyRetrace: step = exit_tally(g, hooks); break;
         case ExitPhase::WalkOffWait1:
-            f.exit = ExitPhase::WalkOffWait2;
-            return Pace::Retrace;
         case ExitPhase::WalkOffWait2:
-            hero.anim_ptr = tables::kPlayerAnimWalkOut;
-            f.exit = ExitPhase::WalkOff;
-            break;
         case ExitPhase::WalkOff:
-            tally_scene_frame(g, hooks);
-            present_frame_begin(g);
-            f.exit = ExitPhase::WalkOffPresent;
-            break;
-        case ExitPhase::WalkOffPresent: {
-            const Pace w = wait_sound_ticks(g);
-            if (w != Pace::Now) return w;
-            // The props move left 2 pixels a frame; the hero 2 to the right, 3 once the stove has
-            // reached the left edge.
-            move_props_left(g, kPropWalkOffStep);
-            const i16 stove_x = prop(g, kPropStove).x;
-            hero.x += stove_x < 0 ? 3 : 2;
-            if (stove_x > kWalkOffEndX) {
-                f.exit = ExitPhase::WalkOff;
-                break;
-            }
-            if (s.input_log.demo_playback != 0) {
-                begin_game_over_path(g);
-                f.exit = ExitPhase::GameOver;
-                break;
-            }
-            ++s.game.current_level;
-            // quirk (level.c LevelTransitionStart): the original's clear of the tally counts
-            // writes to video memory instead (the wrong segment); only ItemTotal is cleared and the counts
-            // survive into the next level.
-            reset_item_tally(s, false);
-            level_finish(g);
-            f.frame_restart = true;
-            f.restart_value = 0;
-            f.exit = ExitPhase::Start;
-            return Pace::Done;
+        case ExitPhase::WalkOffPresent: step = exit_walk_off(g, hooks); break;
+        case ExitPhase::GameOver: step = exit_game_over(g, hooks); break;
         }
-        case ExitPhase::GameOver: {
-            const Pace w = step_game_over_path(g, hooks);
-            if (w != Pace::Done) return w;
-            f.frame_restart = true;
-            f.restart_value = 1;
-            f.exit = ExitPhase::Start;
-            return Pace::Done;
-        }
-        }
+        if (step) return *step;
     }
 }
 

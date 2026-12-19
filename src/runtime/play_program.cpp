@@ -22,8 +22,6 @@ namespace pre2 {
 namespace {
 
 constexpr u8 kMusicTitle = 3;                     // resource slot of PRESENTA.TRK
-constexpr u8 kFirstBonusLevel = 10;
-constexpr u8 kFirstCastleLevel = 8;               // levels 8 and 9 are expert only
 constexpr std::size_t kInputLogSeedBytes = 2048;
 
 // The demo shipped with the game (KEYB.SQZ): the input log (value and repeat count per entry,
@@ -103,7 +101,7 @@ void begin_level_start(Sim& g) {
     // c/game.c LevelStart: the widescreen simulation's request is latched here, once per level.
     begin_level_view(g);
     activate_resource_slot(g, tables::kLevelMusicSlot[s.game.current_level]);
-    if (s.game.current_level < kFirstBonusLevel) set_level_video_mode(g);
+    if (on_world_map(s.game.current_level)) set_level_video_mode(g);
     s.flow.level_start = LevelStartPhase::Head;
 }
 
@@ -257,12 +255,12 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         }
         case ProgramPhase::LevelCheck: {
             const u8 level = s.game.current_level;
-            if (level >= kFirstCastleLevel && level < kFirstBonusLevel && s.game.expert_mode == 0) {
+            if (level >= kFirstExpertOnlyLevel && on_world_map(level) && s.game.expert_mode == 0) {
                 begin_show_castle_picture(g);
                 f.program = ProgramPhase::Castle;
                 break;
             }
-            if (level < kFirstBonusLevel) {
+            if (on_world_map(level)) {
                 set_level_video_mode(g);
                 begin_show_world_map_scroll_in(g);
                 f.program = ProgramPhase::WorldMap;

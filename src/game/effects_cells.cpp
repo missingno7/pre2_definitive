@@ -77,12 +77,12 @@ void open_secret(Sim& g, CellChange& secret) {
     s.present.request_full_redraw();
 }
 
-// The rubble of a breakable wall: brown chips on level 3, grey chips on levels 6 and 7, else
-// yellow stars.
+// The rubble of a breakable wall: brown chips in the night forest, grey chips in the snow level
+// and the ice cave, else yellow stars.
 u16 rubble_frame(const Sim& g) {
     const u8 level = g.st.game.current_level;
-    if (level == 3) return kBrownChipFrame;
-    if (level == 6 || level == 7) return kGreyChipFrame;
+    if (level == kLevelNightForest) return kBrownChipFrame;
+    if (level == kLevelSnow || level == kLevelIceCave) return kGreyChipFrame;
     return kYellowStarFrame;
 }
 
@@ -139,7 +139,7 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     }
 
     // Other secrets count at most one hit every six frames (one timestamp for all of them).
-    const u16 now = s.per_life.sprite_pass_counter;
+    const u16 now = s.per_life.clock.sprite_pass_counter;
     const i16 since = now - s.session.last_effect_tick;
     if (std::abs(since) < static_cast<int>(kHitRateLimit)) return false;
     s.session.last_effect_tick = now;
@@ -150,8 +150,8 @@ bool strike_secret(Sim& g, CellChange& secret, unsigned weapon_slot) {
     if (counter == kWallLastHit) {
         secret.timer_flags = 0;
         spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 32, -48, 2);
-        // quirk: level 8 keeps the rubble burst's count of 2 (triggers.md 4).
-        if (s.game.current_level == 8) return throw_at_attacker(g, secret, weapon_slot, kRedStarFrame, 2);
+        // quirk: the castle gorilla's level keeps the rubble burst's count of 2 (triggers.md 4).
+        if (s.game.current_level == kLevelCastleGorilla) return throw_at_attacker(g, secret, weapon_slot, kRedStarFrame, 2);
         return throw_at_attacker(g, secret, weapon_slot, kExtraSignFrame, 4);
     }
     spawn_effect_burst(g, burst_at_cell(secret, rubble_frame(g)), 48, -96, 4);

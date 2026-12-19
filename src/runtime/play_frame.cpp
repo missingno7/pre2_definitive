@@ -4,6 +4,7 @@
 // wipes (c/level.c). timing.md 4-5.
 #include "core/keys.hpp"
 #include "game/effects.hpp"
+#include "game/input.hpp"
 #include "game/level.hpp"
 #include "game/objects.hpp"
 #include "game/player.hpp"
@@ -47,7 +48,7 @@ namespace play {
 // wait.
 void present_frame_begin(Sim& g) {
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;
+    g.st.per_life.clock.frame_kept_pace = 0;
 }
 
 // Original: WaitSoundTicks, after its first step. Waits until three timer ticks have passed since
@@ -56,7 +57,7 @@ Pace wait_sound_ticks(Sim& g) {
     GameState& s = g.st;
     const u16 d = frame_tick_distance(s);
     if (d < kFrameTicks) return Pace::Frame;
-    if (d == kFrameTicks) ++s.per_life.frame_kept_pace;
+    if (d == kFrameTicks) ++s.per_life.clock.frame_kept_pace;
     s.clocks.last_frame_tick = s.clocks.timer_tick_count;
     return Pace::Now;
 }
@@ -98,9 +99,10 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_burst_particles(g);
             tick_score_popups(g);
             update_terrain_entities(g);
-            // The start of the hero's update: false when an F1 / F2 hotkey ended it for this
-            // frame (the credits, the pause and the rest are skipped).
-            if (!update_player_begin(g)) {
+            // The start of the hero's update; an F1 / F2 key ends it for this frame (the credits,
+            // the pause and the rest are skipped).
+            update_player_begin(g);
+            if (life_keys_end_frame(g)) {
                 f.frame = FramePhase::Contacts;
                 break;
             }

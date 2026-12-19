@@ -498,7 +498,7 @@ namespace {
 enum ButtonWaitPhase : u8 { kButtonFirstTurn = 0, kButtonWaitPress, kButtonWaitRelease, kButtonDone };
 
 bool button_down(const Sim& g) {
-    return (g.st.input.key_down_table[key_index(Key::F4)] | g.st.input.input_fire) != 0;
+    return g.st.input.key_down_table[key_index(Key::F4)] != 0 || g.st.input.input_fire;
 }
 
 }  // namespace

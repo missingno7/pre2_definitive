@@ -35,7 +35,7 @@ constexpr unsigned kHoppingCreatures = 3;
 constexpr i16 kGroundY = 169;              // feet of the hero and the creatures
 constexpr i16 kCreatureStartX = 48;
 constexpr u16 kCreatureFrameBase = 0x138;  // the scene's sprite frames follow from here
-constexpr u16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
+constexpr i16 kHopGravity = 8;             // 1/16 pixel per frame, per frame
 
 // Original: StepSpriteAnimation. One step of a creature's animation script: a negative word is a
 // jump back (in bytes); otherwise the word is the frame, mirrored when the creature faces left.
@@ -57,7 +57,7 @@ void step_sprite_animation(Sim& g, unsigned slot) {
 Pace present_attract_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;   // the frame wait's first step
+    g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::IntroScene;
@@ -74,10 +74,10 @@ namespace screens_detail {
 void begin_run_level_intro_scene(Sim& g) {
     GameState& s = g.st;
     // The MENU2 picture on screen is saved as the backdrop every frame restores.
-    s.per_life.fade_out_active = 0;
-    s.per_life.fade_in_active = 1;
-    s.per_life.palette_fade_step = 0;
-    s.per_life.fine_scroll = 0;
+    s.per_life.lights.fading_out = false;
+    s.per_life.lights.fading_in = true;
+    s.per_life.lights.fade_step = 0;
+    s.per_life.follow.fine_scroll = 0;
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
@@ -93,7 +93,7 @@ void begin_run_level_intro_scene(Sim& g) {
     s.screens.intro[0].faces_left = false;
     s.screens.intro[0].owner = 0;
     s.screens.intro[0].script = tables::kIntroSceneCreatureScript;
-    s.per_life.has_glider = 0;
+    s.per_life.player.has_glider = false;
     s.frontend.intro_scene.run_frames = 0;
     s.frontend.intro_scene.phase = kSceneRunRight;
 }
@@ -150,9 +150,9 @@ Pace step_run_level_intro_scene(Sim& g) {
                 h.x -= 5;
                 step_sprite_animation(g, kChaserSlot0 + k);
                 // A hop: below the ground the vertical speed turns over, gravity pulls.
-                if (h.y > kGroundY) b.hop_vel = static_cast<u16>(-b.hop_vel);
-                b.hop_vel = static_cast<u16>(b.hop_vel + kHopGravity);
-                h.y += static_cast<i16>(b.hop_vel) >> 4;
+                if (h.y > kGroundY) b.hop_vel = wrap16(-b.hop_vel);
+                b.hop_vel = wrap16(b.hop_vel + kHopGravity);
+                h.y += b.hop_vel >> 4;
             }
             m.phase = kSceneRunLeftPresent;
             return present_attract_frame(g);

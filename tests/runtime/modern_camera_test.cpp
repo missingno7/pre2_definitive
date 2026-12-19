@@ -225,7 +225,7 @@ struct Run {
             break;
         case Phase::Cave:
             keys(false, false, false, false, false);
-            if (s.per_life.scroll_follow_gate == cave_gate && pt > 2 && s.flow.nested == NestedKind::None &&
+            if (s.per_life.follow.scroll_follow_gate == cave_gate && pt > 2 && s.flow.nested == NestedKind::None &&
                 (cave_gate != 0 || s.slots.player.x == static_cast<u16>((s.live.cave_triggers[static_cast<std::size_t>(cave_rec)].dest & 0xFF) << 4))) {
                 ++tot.caves;
                 next(Phase::CaveInside);
@@ -238,7 +238,7 @@ struct Run {
             }
             s.live.cave_triggers[static_cast<std::size_t>(cave_rec)].source_tile =
                 static_cast<u16>(((s.slots.player.y >> 4) & 0xFF) << 8 | ((s.slots.player.x >> 4) & 0xFF));
-            s.per_life.landing_block_timer = 8;
+            s.per_life.player.landing_block_timer = 8;
             break;
         case Phase::CaveInside:
             random_keys();
@@ -254,7 +254,7 @@ struct Run {
             break;
         case Phase::Exit:
             keys(false, false, false, false, false);
-            s.per_life.level_end_mode = 1;
+            s.per_life.outcome.level_end = LevelEnd::Exit;
             ++tot.exits;
             next(Phase::Done);
             break;
@@ -271,12 +271,12 @@ struct Run {
         const int px = static_cast<i16>(s.slots.player.x), py = static_cast<i16>(s.slots.player.y);
         if (trace)
             std::printf("  %5ld ph %2d cam %4d,%4d (col %3u fine %2u row %3u fs %2u) player %5d,%5d gate %u flags %u nested %d active %d lead %d look %d\n",
-                        tick, static_cast<int>(phase), cam_x, cam_y, s.camera.camera_col, m.fine_x, s.camera.camera_row, s.per_life.fine_scroll, px, py,
-                        s.per_life.scroll_follow_gate, s.live.header.level_flags, static_cast<int>(s.flow.nested), m.active, m.state.lead, m.state.look);
+                        tick, static_cast<int>(phase), cam_x, cam_y, s.camera.camera_col, m.fine_x, s.camera.camera_row, s.per_life.follow.fine_scroll, px, py,
+                        s.per_life.follow.scroll_follow_gate, s.live.header.level_flags.bits, static_cast<int>(s.flow.nested), m.active, m.state.lead, m.state.look);
         // 1. limits.
         if (m.fine_x > 15) fail(where() + ": fine X " + std::to_string(m.fine_x));
-        if (s.per_life.fine_scroll > 15) fail(where() + ": FineScroll " + std::to_string(s.per_life.fine_scroll));
-        if (static_cast<int>(s.camera.camera_col) > right_limit(s) && s.per_life.scroll_follow_gate == 0)
+        if (s.per_life.follow.fine_scroll > 15) fail(where() + ": FineScroll " + std::to_string(s.per_life.follow.fine_scroll));
+        if (static_cast<int>(s.camera.camera_col) > right_limit(s) && s.per_life.follow.scroll_follow_gate == 0)
             fail(where() + ": CameraCol " + std::to_string(s.camera.camera_col) + " past the right limit " + std::to_string(right_limit(s)));
         if (static_cast<int>(s.camera.camera_col) == right_limit(s) && m.fine_x != 0) fail(where() + ": fine X at the right limit");
         if (static_cast<int>(s.camera.camera_row) > down_limit(s)) fail(where() + ": CameraRow past the down limit");
@@ -289,8 +289,8 @@ struct Run {
         cut_pending = false;
         if (m.active) {
             // 2. the start.
-            const bool controlled = s.per_life.scroll_follow_gate == 0 && s.flow.nested == NestedKind::None && s.per_life.respawn_state == 0 &&
-                                    s.per_life.end_signal == 0 && s.per_life.level_end_mode == 0 && !s.slots.player.is_free();
+            const bool controlled = s.per_life.follow.scroll_follow_gate == 0 && s.flow.nested == NestedKind::None && !s.per_life.outcome.respawn.running() &&
+                                    s.per_life.outcome.game_end == GameEnd::None && s.per_life.outcome.level_end == LevelEnd::None && !s.slots.player.is_free();
             const bool in_x = px - cam_x >= 0 && px - cam_x < vw;
             // The feet: the body (32 rows above them) in the picture, or the camera at its lowest.
             const bool in_y = py - cam_y >= 8 && (py - cam_y <= vh + 24 || static_cast<int>(s.camera.camera_row) >= down_limit(s));
@@ -301,11 +301,11 @@ struct Run {
             }
             // 3. the player in the picture, bounded motion.
             if (controlled && phase != Phase::Drop) {
-                if ((s.live.header.level_flags & 2) == 0) {
+                if (s.live.header.level_flags.follows_horizontally()) {
                     ++tot.checked_x;
                     if (!in_x) fail(where() + ": the player outside the picture in X (" + std::to_string(px - cam_x) + ")");
                 }
-                if ((s.live.header.level_flags & 4) == 0) {
+                if (!s.live.header.level_flags.view_sinks()) {
                     ++tot.checked_y;
                     if (!in_y) fail(where() + ": the player outside the picture in Y (" + std::to_string(py - cam_y) + ")");
                 }
@@ -338,8 +338,8 @@ struct Run {
             if (!h.is_free() && !creature_live[slot]) {
                 // A child spawned at its entity's point by a kind IsInCameraWindow decides (1..9
                 // and 11: the spawn-when-visible kinds and the fixed child), not moved since.
-                const CreatureSlot& ch = s.slots.children[slot - kSlotCreature0];
-                const assets::Spawner& e = s.live.entities.records[ch.owner.index];
+                const CreatureSlot& ch = s.slots.creatures[slot - kSlotCreature0];
+                const assets::Spawner& e = s.live.spawners.records[ch.owner.index];
                 const int kind = e.kind & 0x7F;
                 if (ch.x == e.x && ((kind >= 1 && kind <= 9) || kind == 11)) {
                     const int x = static_cast<i16>(h.x);

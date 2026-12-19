@@ -68,7 +68,7 @@ void swap_orbiters(Sim& g, unsigned i) {
 void copy_orbiter_to_front(Sim& g, unsigned i) {
     GameState& s = g.st;
     bump_slot_generation(g, kSlotCreature0 + i);   // the creature slot takes the orbiter over
-    static_cast<SlotHeader&>(s.slots.children[i]) = static_cast<const SlotHeader&>(s.slots.pool[kOrbiterPool0 + i]);
+    static_cast<SlotHeader&>(s.slots.creatures[i]) = static_cast<const SlotHeader&>(s.slots.pool[kOrbiterPool0 + i]);
 }
 
 // The next frame offset of an orbiter's path script.
@@ -82,9 +82,9 @@ u16 next_path_word(tables::GameOverPathRef& path) {
 // Original: UpdateGameOverSprites.
 void update_game_over_sprites(Sim& g) {
     GameState& s = g.st;
-    if (s.per_life.fine_scroll < kPictureScrollRows) ++s.per_life.fine_scroll;
-    if (s.per_life.sprite_pass_counter % 4 == 0) {
-        u16& frame = s.slots.children[kAnimatedDecorCreature].frame;
+    if (s.per_life.follow.fine_scroll < kPictureScrollRows) ++s.per_life.follow.fine_scroll;
+    if (s.per_life.clock.sprite_pass_counter % 4 == 0) {
+        u16& frame = s.slots.creatures[kAnimatedDecorCreature].frame;
         u16 next = static_cast<u16>(frame_number(frame) + 1);
         if (next >= kFlameEndFrame) next = kFlameFirstFrame;
         frame = next;
@@ -107,11 +107,11 @@ void update_game_over_sprites(Sim& g) {
         const int offset_x = (tables::kSineTable[body.phase] * kOrbitRadiusX) >> 6;
         orbiter.x = wrap16(offset_x + kOrbitCentreX);
         const int dy = (tables::kCosineTable[body.phase] * kOrbitRadiusY) >> 6;
-        body.dy = static_cast<u16>(dy);
+        body.dy = wrap16(dy);
         orbiter.y = wrap16(body.dy + kOrbitCentreY);
         body.phase = static_cast<u8>(body.phase + kOrbitPhaseStep);
         const u16 word = next_path_word(body.path);
-        set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | mirror_bit(static_cast<i16>(body.dy) < 0)));
+        set_slot_frame(g, kSlotPool0 + kOrbiterPool0 + k, static_cast<u16>((word + kOrbiterFrameBase) | mirror_bit(body.dy < 0)));
     }
     // Sorted by Y, largest first: a pair out of order (equal counts as out of order) is swapped and
     // the scan restarts. The three phases stay 55h apart and the three Y values never tie over
@@ -141,12 +141,12 @@ void update_game_over_sprites(Sim& g) {
 Pace present_game_over_frame(Sim& g) {
     draw_sprite_objects(g);
     flip_display_page(g);
-    g.st.per_life.frame_kept_pace = 0;   // the frame wait's first step
+    g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::GameOver;
     f.display.picture = ScreenPicture::GameOver;
-    f.display.fine_scroll = g.st.per_life.fine_scroll;
+    f.display.fine_scroll = g.st.per_life.follow.fine_scroll;
     f.transition_kind = 0;
     publish_screen(g);
     return Pace::Frame;
@@ -162,8 +162,8 @@ void begin_run_game_over_screen(Sim& g) {
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;
     s.camera.camera_row = 0;
-    s.per_life.shake_rows = 0;
-    s.per_life.fine_scroll = 0;
+    s.per_life.shake.rows = 0;
+    s.per_life.follow.fine_scroll = 0;
     // GAMEOVER.SQZ. quirk: the original clears 200 rows of display memory and then copies the
     // picture after them rather than over them, so the scrolled source is 200 black rows, then
     // the picture. The file is decoded into the memory the level map used (screens.c
@@ -189,7 +189,7 @@ void begin_run_game_over_screen(Sim& g) {
     struct Decor { i16 x, y; u16 frame; };
     constexpr Decor kDecor[4] = {{150, 309, 0x64}, {151, 264, 0x1C4}, {150, 289, kFlameFirstFrame}, {150, 281, 0x62}};
     for (unsigned k = 0; k < 4; ++k) {
-        CreatureSlot& c = s.slots.children[kDecorCreature0 + k];
+        CreatureSlot& c = s.slots.creatures[kDecorCreature0 + k];
         c.x = kDecor[k].x;
         c.y = kDecor[k].y;
         set_slot_frame(g, kSlotCreature0 + kDecorCreature0 + k, kDecor[k].frame);
@@ -221,7 +221,7 @@ Pace step_run_game_over_screen(Sim& g) {
             return Pace::Retrace;
         case kGameOverRetrace:
             // No release wait: fire held from play ends the screen after its first frame.
-            if (s.clocks.slow_tick_count >= kTimeoutSlowTicks || s.input.input_fire != 0) {
+            if (s.clocks.slow_tick_count >= kTimeoutSlowTicks || s.input.input_fire) {
                 begin_fade_out_palette_to_black(g);
                 m.phase = kGameOverFadeOut;
                 break;

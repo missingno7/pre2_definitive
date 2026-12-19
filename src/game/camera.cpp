@@ -22,16 +22,6 @@
 namespace pre2 {
 namespace {
 
-// LevelFlags bits read by the camera.
-constexpr u8 kLevelFlagAltDeadZone = 1;           // the standing player's vertical dead zone variant
-constexpr u8 kLevelFlagNoHorizontalFollow = 2;    // levels 5 and 9
-constexpr u8 kLevelFlagForcedDownScroll = 4;      // levels 5 and 9: the view sinks a pixel a frame
-
-// HScrollDir.
-constexpr u8 kFollowIdle = 0;
-constexpr u8 kFollowRight = 1;   // any other nonzero value follows left (the original writes 2)
-constexpr u8 kFollowLeft = 2;
-
 constexpr u8 kRowStep = 16;      // a whole tile row: the fixed step of the level entry
 
 // The camera band holds the player while his Y is at most 11 rows below the band's top row
@@ -67,56 +57,56 @@ void update_vertical_camera(Sim& g, bool fixed_step) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;
     const PlayerSlot& player = s.slots.player;
-    const u8 flags = s.live.header.level_flags;
-    if (!fixed_step && (flags & kLevelFlagForcedDownScroll) != 0) {
+    const assets::LevelFlags flags = s.live.header.level_flags;
+    if (!fixed_step && flags.view_sinks()) {
         (void)scroll_view_down(g, 1);
         return;
     }
-    if (player.vel_y == 0) pl.v_scroll_active = 0;
+    if (player.vel_y == 0) pl.follow.v_scroll_active = 0;
 
     // The player's row in the view: a dead-zone edge retargets the follow.
     const i16 row_in_view = wrap16((player.y >> 4) - s.camera.camera_row);
     const DeadZone& zone = player.vel_y != 0                          ? kDeadZoneMoving
-                           : (flags & kLevelFlagAltDeadZone) == 0 ? kDeadZoneStanding
+                           : !flags.close_vertical_follow() ? kDeadZoneStanding
                                                                   : kDeadZoneStandingAlt;
     i16 target = -1;
     if (row_in_view >= zone.low_edge) target = zone.low_target;
     else if (row_in_view <= zone.high_edge) target = zone.high_target;
     if (target >= 0) {
-        pl.v_scroll_target_row = target;
-        ++pl.v_scroll_active;   // quirk: a byte counter of trigger frames, wraps to 0 (idle)
+        pl.follow.v_scroll_target_row = target;
+        ++pl.follow.v_scroll_active;   // quirk: a byte counter of trigger frames, wraps to 0 (idle)
     }
-    if (pl.v_scroll_active == 0) return;
+    if (pl.follow.v_scroll_active == 0) return;
 
     const u16 band_top = s.live.header.camera_band_top_row;
     const bool in_band = as_unsigned(player.y) <= band_floor_y(band_top);   // compared unsigned
-    const i16 target_row = pl.v_scroll_target_row;
+    const i16 target_row = pl.follow.v_scroll_target_row;
     // The pixel line the player should end on, and the player's Y in the scrolled view (both
     // 16-bit: their difference indexes the step table).
-    const u16 target_y = static_cast<u16>((s.camera.camera_row + pl.v_scroll_target_row) << 4);
-    const u16 player_y = static_cast<u16>(player.y - pl.fine_scroll);
+    const u16 target_y = static_cast<u16>((s.camera.camera_row + pl.follow.v_scroll_target_row) << 4);
+    const u16 player_y = static_cast<u16>(player.y - pl.follow.fine_scroll);
 
     // The band pulls the camera up to its top row + 1 while the player is inside it.
     bool up = in_band && static_cast<i16>(band_top) < static_cast<i16>(s.camera.camera_row - 1);
     if (!up) {
         if (target_row == row_in_view) {
-            pl.v_scroll_active = 0;
+            pl.follow.v_scroll_active = 0;
             return;
         }
         up = target_row > row_in_view;
     }
     if (up) {
         const u8 step = fixed_step ? kRowStep : vertical_scroll_step(g, static_cast<u16>(target_y - player_y));
-        if (!scroll_view_up(g, step)) pl.v_scroll_active = 0;
+        if (!scroll_view_up(g, step)) pl.follow.v_scroll_active = 0;
         return;
     }
     // Down, but not below the band's top row while the player is inside the band.
     if (in_band && s.camera.camera_row > band_top) {
-        pl.v_scroll_active = 0;
+        pl.follow.v_scroll_active = 0;
         return;
     }
     const u8 step = fixed_step ? kRowStep : vertical_scroll_step(g, static_cast<u16>(player_y - target_y));
-    if (!scroll_view_down(g, step)) pl.v_scroll_active = 0;
+    if (!scroll_view_down(g, step)) pl.follow.v_scroll_active = 0;
 }
 
 // The original horizontal camera (Original: UpdateHorizontalCamera): a direction starts when the
@@ -132,23 +122,23 @@ void update_horizontal_camera(Sim& g) {
     const i16 column = wrap16((player.x >> 4) - s.camera.camera_col);
     // Compared unsigned: a player left of the view counts as outside it too.
     const bool outside_view = static_cast<u16>(column) >= v.cols;
-    if (!outside_view && s.per_life.player_on_platform == 0 && player.vel_x == 0) {
-        s.per_life.h_scroll_dir = kFollowIdle;
+    if (!outside_view && !s.per_life.player.on_platform && player.vel_x == 0) {
+        s.per_life.follow.h_scroll_dir = FollowDir::Idle;
         return;
     }
-    const u8 dir = s.per_life.h_scroll_dir;
-    if (dir == kFollowIdle) {
+    const FollowDir dir = s.per_life.follow.h_scroll_dir;
+    if (dir == FollowDir::Idle) {
         // Choose a side (by the push, else by the half of the view he is in); no scroll yet.
         const bool right = player.vel_x == 0 ? column >= v.follow_center : player.vel_x >= 0;
-        if (right && column >= v.follow_start_right) s.per_life.h_scroll_dir = kFollowRight;
-        if (!right && column <= v.follow_start_left) s.per_life.h_scroll_dir = kFollowLeft;
+        if (right && column >= v.follow_start_right) s.per_life.follow.h_scroll_dir = FollowDir::Right;
+        if (!right && column <= v.follow_start_left) s.per_life.follow.h_scroll_dir = FollowDir::Left;
         return;
     }
-    if (dir == kFollowRight) {
-        if (column <= v.follow_stop_left || !scroll_view_right(g)) s.per_life.h_scroll_dir = kFollowIdle;
+    if (dir == FollowDir::Right) {
+        if (column <= v.follow_stop_left || !scroll_view_right(g)) s.per_life.follow.h_scroll_dir = FollowDir::Idle;
         return;
     }
-    if (column >= v.follow_stop_right || !scroll_view_left(g)) s.per_life.h_scroll_dir = kFollowIdle;
+    if (column >= v.follow_stop_right || !scroll_view_left(g)) s.per_life.follow.h_scroll_dir = FollowDir::Idle;
 }
 
 // ---- the modern camera (view.hpp ModernCamera; project's own rule) ----------------------------
@@ -162,10 +152,10 @@ constexpr int kBandPull = follow::kCatchUpMax;
 // (UpdateVerticalCamera, camera.md 3.3 / 3.4): while PlayerY <= (CameraBandTopRow + 11) * 16
 // (unsigned) the follow pulls the camera up until CameraRow <= CameraBandTopRow + 1 and refuses a
 // down-scroll once CameraRow > CameraBandTopRow, so the camera rests at CameraBandTopRow + 1 at
-// the lowest; else ScrollViewDown's limit. LevelFlags bit 2 (the forced down-scroll of levels 5
-// and 9) skips the band test. It holds the modern camera's floor in levels 5, 8 and 0Dh.
+// the lowest; else ScrollViewDown's limit. A sinking view (LevelFlags bit 2, levels 5 and 9)
+// skips the band test. It holds the modern camera's floor in levels 5, 8 and 0Dh.
 u16 camera_band_row(const GameState& s, u16 limit_row) {
-    if ((s.live.header.level_flags & kLevelFlagForcedDownScroll) != 0) return limit_row;
+    if (s.live.header.level_flags.view_sinks()) return limit_row;
     const u16 band = s.live.header.camera_band_top_row;
     if (as_unsigned(s.slots.player.y) > band_floor_y(band)) return limit_row;   // compared unsigned
     const u32 row = u32{band} + 1u;
@@ -186,17 +176,17 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.subject = !p.is_free() || cut;
     v.x = p.x;
     v.y = p.y;
-    // AirborneFlag after UpdatePlayerCollision: 2 = FinishPlayerLanding ran this frame (a landing
-    // on a ground tile, or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity
-    // sets for any ride, vertical ones included); 1 = in the air; 0 = the hard-landing bounce;
-    // FFh = above the map.
-    v.grounded = s.per_life.airborne_flag == 2;
-    v.flying = s.per_life.has_glider != 0;
+    // Landed: FinishPlayerLanding ran in this frame's collision pass (a landing on a ground tile,
+    // or the platform branch with PlayerOnPlatform, which TryLandOnTerrainEntity sets for any
+    // ride, vertical ones included).
+    v.grounded = s.per_life.player.ground_contact == GroundContact::Landed;
+    v.flying = s.per_life.player.has_glider;
     // Not under control: a nested Bounce / Exit / GameOver sequence, or RespawnState, EndSignal or
     // LevelEndMode set (the frame that requested them).
     const NestedKind nested = s.flow.nested;
     v.held = nested == NestedKind::Bounce || nested == NestedKind::Exit || nested == NestedKind::GameOver ||
-             s.per_life.respawn_state != 0 || s.per_life.end_signal != 0 || s.per_life.level_end_mode != 0;
+             s.per_life.outcome.respawn.running() || s.per_life.outcome.game_end != GameEnd::None ||
+             s.per_life.outcome.level_end != LevelEnd::None;
     v.look = s.view.modern.look;
     v.cam_x = camera_px_x(s);
     v.cam_y = camera_px_y(s);
@@ -207,8 +197,8 @@ follow::FollowView modern_view(const Sim& g, bool cut) {
     v.max_y = camera_band_row(s, limit_row) * 16;
     if (!cut && v.cam_y > v.max_y) v.max_y = std::max(v.max_y, v.cam_y - kBandPull);
     v.cut = cut;
-    v.lock_x = (s.live.header.level_flags & kLevelFlagNoHorizontalFollow) != 0;
-    v.lock_y = (s.live.header.level_flags & kLevelFlagForcedDownScroll) != 0;
+    v.lock_x = !s.live.header.level_flags.follows_horizontally();
+    v.lock_y = s.live.header.level_flags.view_sinks();
     return v;
 }
 
@@ -239,7 +229,7 @@ void move_camera_x(Sim& g, int target) {
 // CameraRow 0, where a FineScroll above 0 is taken off directly (no row changes).
 void move_camera_y(Sim& g, int target) {
     GameState& s = g.st;
-    u8& fine = s.per_life.fine_scroll;
+    u8& fine = s.per_life.follow.fine_scroll;
     for (;;) {
         const int y = s.camera.camera_row * 16 + fine;
         if (y < target) {
@@ -268,11 +258,11 @@ void update_modern_camera(Sim& g, bool cut) {
     m.state = r.state;
     m.look = 0;
     if (!v.lock_x) {
-        s.per_life.h_scroll_dir = 0;
+        s.per_life.follow.h_scroll_dir = FollowDir::Idle;
         move_camera_x(g, r.x);
     }
     if (!v.lock_y) {
-        s.per_life.v_scroll_active = 0;
+        s.per_life.follow.v_scroll_active = 0;
         move_camera_y(g, r.y);
     }
     // The overlay's record, in the picture of the camera reached.
@@ -305,16 +295,16 @@ void hold_modern_camera(Sim& g) {
 // One frame of the camera (Original: UpdateCameraScroll): nothing while a follow gate holds it
 // (ScrollFollowGate: cave rooms, boss arenas).
 void update_camera_scroll(Sim& g, bool fixed_step) {
-    if (g.st.per_life.scroll_follow_gate != 0) {
+    if (g.st.per_life.follow.scroll_follow_gate != 0) {
         if (g.st.view.modern_camera()) hold_modern_camera(g);
         return;
     }
     if (g.st.view.modern_camera()) {
         update_modern_camera(g, fixed_step);
-        if ((g.st.live.header.level_flags & kLevelFlagForcedDownScroll) != 0) update_vertical_camera(g, fixed_step);
+        if (g.st.live.header.level_flags.view_sinks()) update_vertical_camera(g, fixed_step);
         return;
     }
-    if ((g.st.live.header.level_flags & kLevelFlagNoHorizontalFollow) == 0) update_horizontal_camera(g);
+    if (g.st.live.header.level_flags.follows_horizontally()) update_horizontal_camera(g);
     update_vertical_camera(g, fixed_step);
 }
 
@@ -343,9 +333,9 @@ void update_camera_follow(Sim& g) { update_camera_scroll(g, false); }
 void update_camera_shake(Sim& g) {
     GameState& s = g.st;
     PerLifeBlock& pl = s.per_life;
-    if (pl.shake_magnitude == 0) return;
-    if (pl.shake_magnitude == 1) {
-        pl.shake_rows = 0;
+    if (pl.shake.magnitude == 0) return;
+    if (pl.shake.magnitude == 1) {
+        pl.shake.rows = 0;
         return;
     }
     // Crouching (state 5) and walking crouched at full speed (that walk's animation key is the low byte
@@ -353,13 +343,13 @@ void update_camera_shake(Sim& g) {
     constexpr u8 kAnimCrouch = 5;
     constexpr u8 kAnimCrouchWalkFullSpeed = 0x20;
     i16 rows = 0;
-    if ((pl.sprite_pass_counter & 1) != 0) {
+    if ((pl.clock.sprite_pass_counter & 1) != 0) {
         PlayerSlot& player = s.slots.player;
         if (player.current_anim_id != kAnimCrouch && player.current_anim_id != kAnimCrouchWalkFullSpeed) player.y -= 3;
-        ++pl.shake_magnitude;   // a byte: wraps to 0 (no shake) after 255
-        rows = pl.shake_magnitude;
+        ++pl.shake.magnitude;   // a byte: wraps to 0 (no shake) after 255
+        rows = pl.shake.magnitude;
     }
-    pl.shake_rows = rows;
+    pl.shake.rows = rows;
 }
 
 }  // namespace pre2

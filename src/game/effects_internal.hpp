@@ -65,7 +65,7 @@ inline AudioSource slot_sound_source(const SlotHeader& h, unsigned slot) {
 // The level's pickup behind a draw-list record is collected for the rest of the level (a
 // particle's link is kNone: nothing).
 inline void retire_pickup(GameState& s, PickupRef link) {
-    if (link.index != PickupRef::kNone) s.live.effect_sources[link.index].frame = assets::kPickupUnused;
+    if (link.index != PickupRef::kNone) s.live.pickups[link.index].frame = assets::kPickupUnused;
 }
 
 // Frees render slot `slot`; its generation moves when it held a sprite (scene identity rule (b)).

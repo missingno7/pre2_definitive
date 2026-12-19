@@ -21,7 +21,8 @@ inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 // screen, waits); the pause (P key, waits); input polling, facing, the state, the move,
 // collision, the glider sprite, the timers. The runtime sequences it as:
 //
-//   if (update_player_begin(g)) {
+//   update_player_begin(g);
+//   if (!life_keys_end_frame(g)) {   // input.hpp
 //       // The credits gate (Original: TryShowCredits): Ctrl+Alt+W held and no other key in the
 //       // key table 01h..7Eh. If it passes: credits screen, WaitForButtonPressRelease,
 //       // ClearDisplayPage, set_level_palette(g), then draw_status_bar_background(g).
@@ -30,11 +31,8 @@ inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 //       update_player_after_pause(g);
 //   }
 
-// The head of the player update: hides the player sprite; F1 (while alive) gives up this life,
-// F2 abandons the game. Returns false when one of these keys ended the player update for this
-// frame (the waits and the rest are skipped), true to continue with the credits gate, the pause
-// and update_player_after_pause.
-bool update_player_begin(Sim& g);
+// The head of the player update: hides the player sprite.
+void update_player_begin(Sim& g);
 
 // The rest of the player update: polls the input (input::poll_input_state), turns the player,
 // selects the state from the input and runs its handler (or, flying in glider mode, the flight
@@ -46,7 +44,7 @@ void update_player_after_pause(Sim& g);
 void update_player_projectiles(Sim& g);
 
 // Original: AdvancePlayerAnim. One step of the player's animation script: sets the body frame
-// (mirrored when facing left) and the script flags (per_life.frame_flags_raw), and moves the
+// (mirrored when facing left) and the script flags (per_life.player.frame_flags_raw), and moves the
 // cursor past the frame. A negative script word jumps back once. With no script loaded
 // (kNoPlayerAnim) it reads the original's null data word (STATE_MAP.md open question 1).
 void advance_player_anim(Sim& g);

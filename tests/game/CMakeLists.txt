@@ -15,3 +15,9 @@ add_executable(pre2-follow-camera-test follow_camera_test.cpp)
 target_link_libraries(pre2-follow-camera-test PRIVATE pre2-game)
 pre2_warnings(pre2-follow-camera-test)
 add_test(NAME game_follow_camera COMMAND pre2-follow-camera-test)
+
+# The level segment of a synthesised level whose file graphics outlast the backdrop.
+add_executable(pre2-level-segment-test level_segment_test.cpp)
+target_link_libraries(pre2-level-segment-test PRIVATE pre2-game)
+pre2_warnings(pre2-level-segment-test)
+add_test(NAME game_level_segment COMMAND pre2-level-segment-test)

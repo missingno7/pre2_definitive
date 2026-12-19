@@ -55,15 +55,15 @@ void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
 // The level-5 tree: entering its cave resets the fight (bosses.md 3).
 void enter_level5_tree_cave(Sim& g) {
     GameState& s = g.st;
-    s.live.header.level_flags &= 1;
-    s.level5.level5_hit_recoil = 0;
-    s.level5.level5_hits_left = 5;
-    s.level5.level5_phase &= 0xFF00;   // only the low byte is written
-    s.level5.level5_foliage_frame = 0;
-    s.level5.level5_branch_a_pose = 1;
-    s.level5.level5_branch_b_pose = 0;
-    s.level5.level5_step_timer = 110;
-    s.level5.level5_steps_left = 8;
+    s.live.header.level_flags.end_descent();
+    s.level5.tree_hit_recoil = 0;
+    s.level5.tree_hits_left = 5;
+    s.level5.tree_phase &= 0xFF00;   // only the low byte is written
+    s.level5.tree_foliage_frame = 0;
+    s.level5.tree_branch_a_pose = 1;
+    s.level5.tree_branch_b_pose = 0;
+    s.level5.tree_step_timer = 110;
+    s.level5.tree_steps_left = 8;
     // The original fills 69h bytes with FFh from slot 91 on: slots 91..96 lose their frames
     // (identity rule (b)).
     for (unsigned i = 0; i < 6; ++i) {
@@ -78,8 +78,8 @@ void enter_level5_tree_cave(Sim& g) {
 // cell, without the glider.
 CaveTriggerHit try_cave_trigger_begin(Sim& g) {
     GameState& s = g.st;
-    if (s.per_life.landing_block_timer == 0) return {};
-    if (s.per_life.has_glider != 0) return {};
+    if (s.per_life.player.landing_block_timer == 0) return {};
+    if (s.per_life.player.has_glider) return {};
     const u16 cell = player_cell(g);
     for (u8 k = 0; k < assets::kCaveTriggerCount; ++k) {
         // quirk: an unused record (0xFFFF) matches the player cell (FFh, FFh) (triggers.md 2).
@@ -96,7 +96,7 @@ CaveTriggerHit try_cave_trigger_begin(Sim& g) {
 // Body after ClearStaggeredBlocks, up to the RevealLevelColumns call.
 void try_cave_trigger_finish(Sim& g, u8 index) {
     GameState& s = g.st;
-    s.per_life.fine_scroll = 0;
+    s.per_life.follow.fine_scroll = 0;
     s.view.modern.fine_x = 0;   // the modern camera: the pan below is in whole columns
     const assets::CaveTrigger cave = s.live.cave_triggers[index];
     const u16 saved_limit = s.live.header.camera_right_limit_col;
@@ -127,9 +127,9 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     }
     pan_camera(g, target_col, target_row, false);   // the variant has arrived: nothing to do
     s.live.header.camera_right_limit_col = saved_limit;
-    s.per_life.scroll_follow_gate = cave.gate;
-    s.per_life.landing_block_timer = 0;
-    if (s.game.current_level == 5) enter_level5_tree_cave(g);
+    s.per_life.follow.scroll_follow_gate = cave.gate;
+    s.per_life.player.landing_block_timer = 0;
+    if (s.game.current_level == kLevelTower) enter_level5_tree_cave(g);
     // The modern camera (project's own rule): a free arrival is placed by its controller before
     // the reveal; a locked room keeps the record's camera.
     if (cave.gate == 0) seed_modern_camera(g);
@@ -196,8 +196,8 @@ void put_tile(Sim& g, u16 cell, u8 tile) {
 // left behind, is filled from the pristine bank (or, with cfg.trap_fill_bugfix, keeps its tiles).
 void raise_block(Sim& g, assets::ProximityTrigger& block) {
     GameState& s = g.st;
-    s.per_life.shake_magnitude = kRisingBlockShake;
-    if ((s.per_life.sprite_pass_counter & 3) != 0) return;
+    s.per_life.shake.magnitude = kRisingBlockShake;
+    if ((s.per_life.clock.sprite_pass_counter & 3) != 0) return;
     const u8 cols = block.cols;
     u16 cell = block.map_offset - 256;   // the row above the block
     for (unsigned row = 0; row < byte_count(block.rows); ++row) {
@@ -237,7 +237,7 @@ void update_proximity_triggers(Sim& g) {
         const u16 cells_after = player - block.state;
         if (cells_after <= kTriggerReach) {
             block.state = assets::kProximityFired;
-            s.per_life.shake_magnitude = kRisingBlockShake;
+            s.per_life.shake.magnitude = kRisingBlockShake;
         }
     }
 }

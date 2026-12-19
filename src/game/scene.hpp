@@ -49,6 +49,7 @@
 #include <memory>
 #include <vector>
 
+#include "assets/level_records.hpp"
 #include "assets/types.hpp"
 #include "core/int.hpp"
 #include "core/logical_time.hpp"
@@ -387,7 +388,7 @@ struct GameplayScene {
     // Set on the first World image composed into EACH of the two images after the cut
     // (TryCaveTrigger: Room; EnterLevelView: Respawn; LoadLevel: Level). Suppresses interpolation.
     CameraCut camera_cut = CameraCut::None;
-    u8 level_flags = 0;         // LevelFlags as is (2: no horizontal follow, 4: forced vertical scroll)
+    assets::LevelFlags level_flags{};   // LevelFlags as is
     u8 room = 0;                // ScrollFollowGate (set by TryCaveTrigger)
     u16 camera_limit_column = 0;    // CameraRightLimitCol (conditional, not a hard clamp: camera.md)
     u16 camera_limit_row = 0;       // max(MapRows - 11, 0) (ScrollViewDown)

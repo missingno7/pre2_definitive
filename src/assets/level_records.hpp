@@ -38,12 +38,40 @@ inline constexpr u8 kTileFlagAnimStart = 0x80;     // the first tile of an anima
 
 // ---- header (level-format.md 5.1) -----------------------------------------------------------
 
+// LevelFlags: how the camera follows and how hard landings end. The shipped levels hold 00h or
+// 01h, and 06h on the tower (level 5, until the hero reaches the tree) and the minotaur's level
+// (9). Bits 3..7 are never set.
+struct LevelFlags {
+    u8 bits = 0;
+
+    // Bit 0: the camera keeps a standing hero closer to the middle row (its narrow dead zone,
+    // camera.md 3.3), and a hard landing does not bounce (LandPlayerOnGround).
+    static constexpr u8 kCloseFollow = 0x01;
+    // Bit 1: no horizontal follow: the camera's column moves neither with the hero nor for the
+    // look-around or the level entry's pan.
+    static constexpr u8 kNoHorizontalFollow = 0x02;
+    // Bit 2: the view sinks a pixel a frame, and a hero above it is lost (a descent).
+    static constexpr u8 kSinkingView = 0x04;
+
+    constexpr bool close_vertical_follow() const { return (bits & kCloseFollow) != 0; }
+    constexpr bool hard_landings_bounce() const { return (bits & kCloseFollow) == 0; }
+    constexpr bool follows_horizontally() const { return (bits & kNoHorizontalFollow) == 0; }
+    constexpr bool view_sinks() const { return (bits & kSinkingView) != 0; }
+    // No bit but bit 0 set: the tower's descent is over (the tree's fight runs only then; the
+    // original tests LevelFlags & FEh).
+    constexpr bool descent_over() const { return (bits & ~kCloseFollow & 0xFF) == 0; }
+    // The tree's cave clears every bit but bit 0 (LevelFlags &= 1).
+    constexpr void end_descent() { bits &= kCloseFollow; }
+
+    friend constexpr bool operator==(LevelFlags, LevelFlags) = default;
+};
+
 struct LevelHeader {
     u16 camera_band_top_row = 0;    // CameraBandTopRow: map row
-    u16 level_start_x = 0;          // LevelStartX: pixels
-    u16 level_start_y = 0;          // LevelStartY: pixels, bottom anchor
+    i16 level_start_x = 0;          // LevelStartX: pixels
+    i16 level_start_y = 0;          // LevelStartY: pixels, bottom anchor
     u16 camera_right_limit_col = 0; // CameraRightLimitCol: tile column (TryCaveTrigger writes EC)
-    u8 level_flags = 0;             // LevelFlags: bit 0 dead zone, 1 no h-follow, 2 forced down-scroll
+    LevelFlags level_flags{};       // LevelFlags
 };
 
 // ---- cave triggers, 20 x 7 (level-format.md 5.2, triggers.md 2) ---------------------------
@@ -73,7 +101,7 @@ inline constexpr u16 kProximityUnused = 0xFFFF;
 inline constexpr u16 kProximityIdle = 0xFFFF;
 inline constexpr u16 kProximityFired = 0xFFFE;
 
-// ---- entity list, 2048-byte variable-stride arena (entities.md 3, enemies.md) -------------
+// ---- the spawners (the entity list), 2048-byte variable-stride arena (entities.md 3, enemies.md)
 //
 // Parsed in list order; the stride byte >= 32h that ends the list is not a record. Every kind
 // has one stride in the shipped data; the loader rejects a record whose stride does not match
@@ -81,22 +109,22 @@ inline constexpr u16 kProximityFired = 0xFFFE;
 // (+0Dh..) are typed per kind; every handler reads only its own kind's parameters (audited).
 // Byte fields keep their raw pattern; handlers apply cbw where the original does.
 
-struct KindGround {};      // 0  SpawnDropOverPlayer / UpdateGroundChild (tile box)
+struct KindDropper {};      // 0  SpawnDropOverPlayer / UpdateGroundChild (tile box)
 struct KindPassive {};     // 1  SpawnChildWhenVisible / CullChildOnly
-struct KindBob {           // 2  SpawnFixedChild / UpdateBobChild
+struct KindRopeBob {           // 2  SpawnFixedChild / UpdateBobChild
     i8 depth = 0;          // +0Dh: px below the spawner
     i8 speed = 0;          // +0Eh: px per frame (<< 4 as a speed)
 };
-struct KindWalker {        // 3  SpawnChildLatchState37 / UpdateWalkerChild
+struct KindRopeWalker {        // 3  SpawnChildLatchState37 / UpdateWalkerChild
     u8 range = 0;          // +0Dh: tiles from the spawner X
 };
-struct KindOrbit {         // 4  SpawnChildResetCounters / UpdateOrbitChild
+struct KindPendulum {         // 4  SpawnChildResetCounters / UpdateOrbitChild
     u8 radius = 0;         // +0Dh: rope length px (u8)
     u8 amplitude = 0;      // +0Eh: swing amplitude, angle units
     u8 angle = 0;          // +0Fh: state (spawner zeroes)
     u8 rate = 0;           // +10h: state (spawner zeroes)
 };
-struct KindPounce {        // 5  SpawnChildLatched / UpdatePounceChild
+struct KindPouncer {        // 5  SpawnChildLatched / UpdatePounceChild
     u8 range_x = 0;        // +0Dh: tiles
     u8 range_y = 0;        // +0Eh: tiles
     u8 speed = 0;          // +0Fh: u8 << 4, zero-extended
@@ -109,7 +137,7 @@ struct KindWanderer {      // 6  SpawnChildLatched / UpdateWanderingChild
     i16 acc_x = 0;         // +11h: X position, 1/8 px (state)
     i16 acc_y = 0;         // +13h: Y position, 1/8 px (state)
 };
-struct KindLeaper {        // 7  SpawnChildLatched / UpdateLeaperChild
+struct KindDiver {        // 7  SpawnChildLatched / UpdateLeaperChild
     u8 range_x = 0;        // +0Dh: tiles
     i8 speed = 0;          // +0Eh: px per frame (<< 4 as a speed), both axes
 };
@@ -119,7 +147,7 @@ struct KindHopper {        // 8  SpawnChildLatched / UpdateHopChild
     i8 speed_x = 0;        // +0Fh: px per frame (<< 4 as a speed)
     u8 range_y = 0;        // +10h: tiles
 };
-struct KindPatrol {        // 9  SpawnChildWithFlags / UpdatePatrolChild
+struct KindPatroller {        // 9  SpawnChildWithFlags / UpdatePatrolChild
     i16 left_x = 0;        // +0Dh: pixels
     i16 right_x = 0;       // +0Fh: pixels
     i8 speed = 0;          // +11h: current speed (spawner zeroes on every call)
@@ -128,7 +156,7 @@ struct KindPatrol {        // 9  SpawnChildWithFlags / UpdatePatrolChild
 struct KindCharger {       // 10 SpawnChildOnPlayerBox / UpdateChargerChild (tile box)
     u8 speed = 0;          // +0Dh: u8, zero-extended, unshifted (1/16 px)
 };
-struct KindAmbush {        // 11 SpawnChildRandomY / UpdateLeapChild
+struct KindAmbusher {        // 11 SpawnChildRandomY / UpdateLeapChild
     i8 speed_x = 0;        // +0Dh: px per frame (<< 4 as a speed)
     i8 jump_speed = 0;     // +0Eh: px per frame upward (-(px << 4) as a speed)
     i8 fall_cap = 0;       // +0Fh: px per frame (<< 4 as a speed)
@@ -138,9 +166,9 @@ struct KindRoller {        // 12 SpawnChildOnApproach / UpdateLaunchedChild
 };
 
 // Alternative index = kind & 7Fh.
-using SpawnerParams = std::variant<KindGround, KindPassive, KindBob, KindWalker, KindOrbit, KindPounce,
-                                  KindWanderer, KindLeaper, KindHopper, KindPatrol, KindCharger,
-                                  KindAmbush, KindRoller>;
+using SpawnerParams = std::variant<KindDropper, KindPassive, KindRopeBob, KindRopeWalker, KindPendulum, KindPouncer,
+                                  KindWanderer, KindDiver, KindHopper, KindPatroller, KindCharger,
+                                  KindAmbusher, KindRoller>;
 
 inline constexpr std::size_t kSpawnerKindCount = 13;
 // Stride per kind in the shipped data (entities.md 3).
@@ -230,19 +258,19 @@ struct Pickup {
     constexpr bool is_unused() const { return frame == kPickupUnused; }
 };
 
-// ---- terrain entities, 16 x 0Fh (level-format.md 5.8, entities.md 11) ----------------------
+// ---- the platforms (terrain entities), 16 x 0Fh (level-format.md 5.8, entities.md 11) -------
 //
 // The motion kind is fixed by flags low nibble (8 = falling) and never changes at run time
 // (only bit 40h is written); bytes +7..+0Eh are typed per kind.
 
-struct TerrainFalling {
+struct FallingPlatform {
     u8 fall_speed = 0;     // +7: 1/16 px
     u8 reload = 0;         // +9: ride-delay reload
     u8 state = 0;          // +0Ah: 0 rest/rise, 1 fall, 2 landed
     i16 displacement = 0;  // +0Bh: pixels below the rest Y
     u8 delay = 0;          // +0Dh: ride/landed countdown
 };
-struct TerrainDirectional {
+struct MovingPlatform {
     u16 target = 0;        // +7: low byte = signed target speed; the reversal negates the word +7..+8
     u16 period = 0;        // +0Ah: cruise period
     u16 counter = 0;       // +0Ch: cruise counter
@@ -251,23 +279,23 @@ struct TerrainDirectional {
     constexpr u8 target_speed() const { return lo8(target); }
     constexpr void set_target_speed(u8 v) { target = with_lo8(target, v); }
 };
-using TerrainMotion = std::variant<TerrainFalling, TerrainDirectional>;
+using PlatformMotion = std::variant<FallingPlatform, MovingPlatform>;
 
-inline constexpr std::size_t kTerrainEntityCount = 16;
-inline constexpr u16 kTerrainFree = 0xFFFF;   // the sprite word of an unused platform record
+inline constexpr std::size_t kPlatformCount = 16;
+inline constexpr u16 kPlatformFree = 0xFFFF;   // the sprite word of an unused platform record
 
-struct TerrainEntity {
+struct Platform {
     i16 x = 0;            // +0
     i16 y = 0;            // +2: rest Y for the falling kind (displacement added around the update)
-    u16 sprite = 0;       // +4: frame; kTerrainFree
+    u16 sprite = 0;       // +4: frame; kPlatformFree
     u8 flags = 0;         // +6: low nibble 8 falling, else direction = flags & 7; 40h ridden; 80h always
-    TerrainMotion motion{};
+    PlatformMotion motion{};
 
     constexpr bool falling() const { return (flags & 0x0F) == 8; }
-    constexpr bool is_free() const { return sprite == kTerrainFree; }
+    constexpr bool is_free() const { return sprite == kPlatformFree; }
 };
-inline constexpr u8 kTerrainRidden = 0x40;
-inline constexpr u8 kTerrainAlways = 0x80;
+inline constexpr u8 kPlatformRidden = 0x40;
+inline constexpr u8 kPlatformAlways = 0x80;
 
 // ---- boss block (level-format.md 5.9, bosses.md 2.1) ----------------------------------------
 
@@ -289,12 +317,12 @@ struct LevelBlock {
     std::array<u16, kTileIdCount> tile_foreground_graphic{};     // TileForegroundGraphic: FRONT.SQZ graphic
     std::array<CaveTrigger, kCaveTriggerCount> cave_triggers{};
     std::array<ProximityTrigger, kProximityTriggerCount> proximity_triggers{};
-    SpawnerList entities{};
+    SpawnerList spawners{};
     SpriteBanks sprite_banks{};
     std::array<CellChange, kCellChangeCount> cell_changes{};
     std::array<u8, kTileIdCount> tile_solid_props{};             // TileSolidProps: s8 per tile (sign-extended at use)
-    std::array<Pickup, kPickupCount> effect_sources{};
-    std::array<TerrainEntity, kTerrainEntityCount> terrain_entities{};
+    std::array<Pickup, kPickupCount> pickups{};
+    std::array<Platform, kPlatformCount> platforms{};
     BossBlock boss{};
 };
 

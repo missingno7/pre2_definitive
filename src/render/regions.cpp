@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "game/levels.hpp"
 #include "render/faithful.hpp"
 
 namespace pre2::render {
@@ -56,9 +57,6 @@ constexpr CaveRecord kCaves[] = {
     {0x0d, 1, 0x131e, 0x1b00, 0x2201, 58}, {0x0d, 1, 0x13cc, 0x1b33, 0x2234, 59},
 };
 
-// LevelFlags bit 1: the camera does not follow horizontally.
-constexpr u8 kLevelFlagNoHorizontalFollow = 0x02;
-
 double clamp(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
 
 }  // namespace
@@ -74,8 +72,8 @@ AuthoredRegion region_for_view(const Scene& scene) {
     r.id = static_cast<u16>(level);
     r.proven_extent = true;
     if (v.map) r.bounds.y1 = v.map->rows * 16;
-    if (level == 5) {
-        if (v.level_flags & kLevelFlagNoHorizontalFollow) {
+    if (level == kLevelTower) {
+        if (!v.level_flags.follows_horizontally()) {
             r.bounds.x1 = kViewWidth;   // the tower: columns 0..19, horizontal follow disabled
         } else {
             // The lower encounter (TryCaveTrigger cleared flags 02h/04h): its art band, full
@@ -86,11 +84,11 @@ AuthoredRegion region_for_view(const Scene& scene) {
         }
         return r;
     }
-    if (level == 9 || level == 14) {
+    if (level == kLevelMinotaur || level == kLevelFinalRun) {
         r.bounds.x1 = kViewWidth;   // 9: panel graphics beyond column 20; 14: a 20-column vertical band
         return r;
     }
-    if (level == 13 && !v.room) {
+    if (level == kLevelGorillaPart2 && !v.room) {
         // LEVELE content mask: the pillars' base row 21; their staging banks and the bonus
         // rooms (row 27 on) lie below.
         r.bounds.y1 = 21 * 16;
@@ -115,7 +113,7 @@ AuthoredRegion region_for_view(const Scene& scene) {
         r.id = 81;
         r.fixed_screen = true;
         r.proven_extent = false;
-    } else if (v.level_flags & kLevelFlagNoHorizontalFollow) {
+    } else if (!v.level_flags.follows_horizontally()) {
         // UpdateCameraScroll mask 02h locks X only.
         r.bounds.x0 = v.camera_x;
         r.bounds.x1 = v.camera_x + kViewWidth;

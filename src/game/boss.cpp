@@ -137,7 +137,7 @@ AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
 }
 
 // The gorilla's aggression (BossCounter) grows by one, up to 255 (Original: IncrementBossCounter).
-void increment_aggression(Sim& g) { g.st.per_life.boss_counter = sat_inc8(g.st.per_life.boss_counter); }
+void increment_aggression(Sim& g) { g.st.boss.fight.aggression = sat_inc8(g.st.boss.fight.aggression); }
 
 // A strike or guard arm that was drawn last frame and overlaps the player hurts him: one energy
 // step, a knock-back away from the gorilla, and the gorilla calms down by 4 - BossLevelFactor
@@ -150,28 +150,28 @@ void part_hurts_player(Sim& g, unsigned slot) {
     // The aggression counter is a byte: a result with its sign bit set (below 0, or a counter
     // that was above 127) becomes 0.
     const u8 calm_down = static_cast<u8>(4 - boss.boss_level_factor);
-    const u8 aggression = static_cast<u8>(g.st.per_life.boss_counter - calm_down);
-    g.st.per_life.boss_counter = aggression >= 0x80 ? 0 : aggression;
+    const u8 aggression = static_cast<u8>(g.st.boss.fight.aggression - calm_down);
+    g.st.boss.fight.aggression = aggression >= 0x80 ? 0 : aggression;
     drain_player_energy(g);
     start_sound_effect(g, Sfx::Hurt, slot_source(g, AudioSourceKind::Boss, slot));
     const i16 player_x = g.st.slots.player.x;
     const i16 boss_x = boss.boss_x;
     boss_detail::knock_back_sliding(g, player_x < boss_x ? -128 : 128, -128);
-    g.st.per_life.player_air_flags = 0;
+    g.st.per_life.player.flight = 0;
 }
 
 // The gorilla's touch (Original: CheckPlayerBossContact), with the part slots of the previous
 // frame's pose: the strike and guard arms hurt the player; landing on the head bounces him,
 // higher and with a sound while up is held.
 void check_player_contact(Sim& g) {
-    if (g.st.per_life.respawn_state != 0) return;
+    if (g.st.per_life.outcome.respawn.running()) return;
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_arm_slot));
     part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_arm_slot));
     const unsigned head = boss_part_slot(g.st.boss.boss_head_slot);
     const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, head);
     if (!touch || !touch.landing) return;
     i16 bounce = kBounceVelY;
-    if (g.st.input.input_up != 0) {
+    if (g.st.input.input_up) {
         bounce = kHighBounceVelY;
         start_sound_effect(g, Sfx::Bounce, slot_source(g, AudioSourceKind::Boss, head));
     }
@@ -197,14 +197,14 @@ bool weapon_hits_gorilla(Sim& g, unsigned slot) {
 // The weapon in `slot` struck the head (Original: BossHit). The gorilla loses the attack
 // power the player's latest attack set; energy below 0 defeats it (exactly 0 does not).
 void gorilla_hit(Sim& g, unsigned slot) {
-    const u16 now = g.st.per_life.sprite_pass_counter;
+    const u16 now = g.st.per_life.clock.sprite_pass_counter;
     const i16 since_last_hit = static_cast<i16>(now - g.st.boss.boss_hit_tick);
     // Too soon after the last hit: nothing, and the weapon stays to hit again later.
     if (std::abs(since_last_hit) <= kHitCooldownFrames) return;
     g.st.boss.boss_hit_tick = now;
     start_sound_effect(g, Sfx::Pickup, slot_source(g, AudioSourceKind::Record, slot));
     for (BossPartSlot& p : g.st.slots.boss_parts) p.request_flash();
-    g.st.per_life.has_glider = 0;
+    g.st.per_life.player.has_glider = false;
     increment_aggression(g);
 
     assets::BossBlock& boss = g.st.live.boss;
@@ -213,14 +213,14 @@ void gorilla_hit(Sim& g, unsigned slot) {
     if (boss.boss_energy < 0) {
         // The weapon is not destroyed and the state timer runs on.
         boss.boss_state = kDefeated;
-        g.st.per_life.boss_vel_y = -128;
+        g.st.boss.fight.vel_y = -128;
         return;
     }
     if (damage > kStaggeringDamage) {
         // Thrown back, away from the player, and up (higher when it was falling).
         const bool right_of_player = boss.boss_x >= g.st.slots.player.x;
-        g.st.per_life.boss_vel_x = right_of_player ? 48 : -48;
-        g.st.per_life.boss_vel_y = g.st.per_life.boss_vel_y > 0 ? -128 : -64;
+        g.st.boss.fight.vel_x = right_of_player ? 48 : -48;
+        g.st.boss.fight.vel_y = g.st.boss.fight.vel_y > 0 ? -128 : -64;
         boss.boss_state = kStaggered;
     }
     g.st.boss.boss_state_timer = 0;
@@ -247,7 +247,7 @@ void check_weapon_hits(Sim& g) {
 // or a fixed long jump when the player is beyond reach (BossLevelFactor * 80 px).
 void aimed_jump(Sim& g, i16 player_x) {
     const assets::BossBlock& boss = g.st.live.boss;
-    PerLifeBlock& pl = g.st.per_life;
+    GorillaFight& fight = g.st.boss.fight;
     const int reach = boss.boss_level_factor * 80;
     const i16 offset = wrap16(boss.boss_x - player_x);   // > 0: right of the player
     const int distance = std::abs(offset);
@@ -261,186 +261,207 @@ void aimed_jump(Sim& g, i16 player_x) {
         speed = wrap16(steps * 8);
         vel_y = wrap16(-steps * 16);
     }
-    pl.boss_vel_y = vel_y;
-    pl.boss_vel_x = offset >= 0 ? -speed : speed;
+    fight.vel_y = vel_y;
+    fight.vel_x = offset >= 0 ? -speed : speed;
+}
+
+// One frame of the state machine, as the frame began: what every state reads.
+struct GorillaFrame {
+    Sim& g;
+    assets::BossBlock& boss;
+    BossWorkspace& w;
+    GorillaFight& fight;
+    i16 player_x;
+    i16 boss_x;
+    i16 vel_y;
+    bool grounded;          // vel_y == 0
+    bool falling;           // vel_y > 0
+    int distance;           // BossDistX, compared unsigned: 0..32768
+    // The energy is compared unsigned where the original compares it so (below 60, below 40); the
+    // energy is never negative outside the defeat.
+    u16 energy_unsigned;
+
+    void enter(GorillaState state) const {
+        boss.boss_state = state;
+        w.boss_state_timer = 0;
+    }
+};
+
+void dormant(const GorillaFrame& f) {
+    if (f.distance < kWakeDistance) {
+        f.enter(kWatching);
+    } else {
+        f.fight.aggression = 0;
+        f.w.boss_anim_ptr = tables::kBossAnimDormant;
+    }
+}
+
+void watching(const GorillaFrame& f) {
+    const PerLifeBlock& pl = f.g.st.per_life;
+    if (f.distance >= kWakeDistance) {
+        f.boss.boss_state = kDormant;
+        return;
+    }
+    ++f.w.boss_state_timer;
+    if (f.energy_unsigned < 60) {
+        f.boss.boss_state = kLeaping;   // quirk: the timer is kept (bosses.md 2.4)
+        return;
+    }
+    f.w.boss_anim_ptr = tables::kBossAnimWatch;
+    if (f.w.boss_state_timer >= kWatchFrames) {
+        f.enter(kLeaping);
+        increment_aggression(f.g);
+    } else if (pl.player.attack_anim_lock != 0 && (pl.clock.sprite_pass_counter & 7) == 0) {
+        // The player swinging his club nearby makes it restless (every 8th frame).
+        increment_aggression(f.g);
+    } else if (f.fight.aggression >= 10) {
+        f.enter(kAttacking);
+    } else if (f.fight.aggression > 3) {
+        f.enter(kLeaping);
+    }
+}
+
+void leaping(const GorillaFrame& f) {
+    BossWorkspace& w = f.w;
+    ++w.boss_state_timer;
+    if (w.boss_state_timer < kLeapTakeoffFrame) {
+        // The approach: close enough, it attacks instead.
+        check_player_contact(f.g);
+        if (f.distance >= 75) {
+            w.boss_anim_ptr = tables::kBossAnimApproach;
+        } else {
+            f.enter(kAttacking);
+        }
+        return;
+    }
+    if (w.boss_state_timer == kLeapTakeoffFrame) {
+        // The straight leap; weak and close, it pounds instead.
+        check_player_contact(f.g);
+        f.fight.vel_y = kLeapVelY;
+        if (f.energy_unsigned < 40 && f.distance < 80) f.enter(kPounding);
+        w.boss_anim_ptr = tables::kBossAnimLeap;
+        return;
+    }
+    // In the air after the leap.
+    if (f.falling) {
+        w.boss_anim_ptr = f.boss.boss_energy >= 100 ? tables::kBossAnimFallStrong : tables::kBossAnimFallWeak;
+    }
+    if (f.distance <= 80) {
+        f.enter(kAttacking);
+        f.fight.aggression = 11;
+        return;
+    }
+    if (w.boss_state_timer < kAimedJumpFrame) return;
+    if (w.boss_state_timer == kAimedJumpFrame) {
+        w.boss_anim_ptr = tables::kBossAnimLeap;
+        aimed_jump(f.g, f.player_x);
+        return;
+    }
+    // Landed after the aimed jump: watch again, already restless.
+    if (f.grounded) {
+        f.fight.aggression = 3;
+        f.enter(kWatching);
+    }
+}
+
+void attacking(const GorillaFrame& f) {
+    BossWorkspace& w = f.w;
+    check_player_contact(f.g);
+    ++w.boss_state_timer;
+    // Near half its full energy the attack lasts longer.
+    const u16 attack_frames = f.boss.boss_energy >= 25 && f.boss.boss_energy <= 75 ? 154 : 66;
+    if (w.boss_state_timer > attack_frames) {
+        f.enter(kLeaping);
+        return;
+    }
+    if (!f.grounded) {
+        w.boss_anim_ptr = f.falling ? tables::kBossAnimAttackFall : tables::kBossAnimLeap;
+        return;
+    }
+    if (f.distance >= 100) {
+        // A hop toward the player.
+        f.fight.vel_y = -81;
+        f.fight.vel_x = f.player_x > f.boss_x ? 80 : -80;
+        return;
+    }
+    if (f.distance <= 25) {
+        w.boss_anim_ptr = tables::kBossAnimAttackClose;
+        return;
+    }
+    if (f.distance <= 35) {
+        f.enter(kPounding);
+        return;
+    }
+    if (f.fight.aggression == 0) f.enter(kRetreating);   // calmed down: it backs off
+    w.boss_anim_ptr = tables::kBossAnimAttackMid;
+}
+
+void pounding(const GorillaFrame& f) {
+    check_player_contact(f.g);
+    ++f.w.boss_state_timer;
+    if (f.w.boss_state_timer > kPoundFrames) {
+        f.enter(kAttacking);
+        return;
+    }
+    f.w.boss_anim_ptr = tables::kBossAnimPound;
+    if (f.grounded) f.g.st.per_life.shake.magnitude = boss_detail::kStompShake;
+}
+
+void staggered(const GorillaFrame& f) {
+    ++f.w.boss_state_timer;
+    if (f.w.boss_state_timer > kStaggerFrames) {
+        f.enter(kWatching);
+        return;
+    }
+    f.w.boss_anim_ptr = tables::kBossAnimStagger;
+}
+
+// Returns false at the top of the rise, the frame of the defeat.
+bool defeated(const GorillaFrame& f) {
+    Sim& g = f.g;
+    f.w.boss_anim_ptr = tables::kBossAnimDefeatRise;
+    if (f.vel_y < 0) return true;
+    // At the top of the rise: the gorilla bursts into pickups and leaves the lighter. Slot 103
+    // always holds the strike arm.
+    f.boss.boss_state = assets::kBossInactive;
+    for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
+    boss_detail::spawn_defeat_pickups(g, g.st.slots.boss_parts[0].x, g.st.slots.boss_parts[0].y);
+    return false;
+}
+
+void retreating(const GorillaFrame& f) {
+    BossWorkspace& w = f.w;
+    ++w.boss_state_timer;
+    if (w.boss_state_timer > kRetreatFrames) {
+        f.boss.boss_state = kWatching;   // the timer is not reset
+        return;
+    }
+    w.boss_anim_ptr = tables::kBossAnimLeap;
+    if (f.grounded) {
+        f.fight.vel_y = -97;
+        f.fight.vel_x = f.player_x > f.boss_x ? -48 : 48;
+        return;
+    }
+    if (f.falling) w.boss_anim_ptr = tables::kBossAnimFallStrong;
 }
 
 // One frame of the state machine (UpdateBossFight's state dispatch). Returns false on the frame
 // of the defeat: the parts are gone, so no animation and no hit test follow.
 bool run_gorilla_state(Sim& g) {
     assets::BossBlock& boss = g.st.live.boss;
-    BossWorkspace& w = g.st.boss;
-    PerLifeBlock& pl = g.st.per_life;
-    const i16 player_x = g.st.slots.player.x;
-    const i16 boss_x = boss.boss_x;
-    const i16 vel_y = pl.boss_vel_y;
-    const bool grounded = vel_y == 0;
-    const bool falling = vel_y > 0;
-    const int distance = w.boss_dist_x;   // compared unsigned: 0..32768
-    // The energy is compared unsigned where the original compares it so (below 60, below 40);
-    // the energy is never negative outside the defeat.
-    const u16 energy_unsigned = as_unsigned(boss.boss_energy);
-    auto enter = [&](GorillaState state) {
-        boss.boss_state = state;
-        w.boss_state_timer = 0;
-    };
-
+    const i16 vel_y = g.st.boss.fight.vel_y;
+    const GorillaFrame f{g, boss, g.st.boss, g.st.boss.fight, g.st.slots.player.x, boss.boss_x, vel_y, vel_y == 0, vel_y > 0,
+                         g.st.boss.boss_dist_x, as_unsigned(boss.boss_energy)};
     switch (boss.boss_state) {
-    case kDormant:
-        if (distance < kWakeDistance) {
-            enter(kWatching);
-        } else {
-            pl.boss_counter = 0;
-            w.boss_anim_ptr = tables::kBossAnimDormant;
-        }
-        return true;
-
-    case kWatching:
-        if (distance >= kWakeDistance) {
-            boss.boss_state = kDormant;
-            return true;
-        }
-        ++w.boss_state_timer;
-        if (energy_unsigned < 60) {
-            boss.boss_state = kLeaping;   // quirk: the timer is kept (bosses.md 2.4)
-            return true;
-        }
-        w.boss_anim_ptr = tables::kBossAnimWatch;
-        if (w.boss_state_timer >= kWatchFrames) {
-            enter(kLeaping);
-            increment_aggression(g);
-        } else if (pl.attack_anim_lock != 0 && (pl.sprite_pass_counter & 7) == 0) {
-            // The player swinging his club nearby makes it restless (every 8th frame).
-            increment_aggression(g);
-        } else if (pl.boss_counter >= 10) {
-            enter(kAttacking);
-        } else if (pl.boss_counter > 3) {
-            enter(kLeaping);
-        }
-        return true;
-
-    case kLeaping:
-        ++w.boss_state_timer;
-        if (w.boss_state_timer < kLeapTakeoffFrame) {
-            // The approach: close enough, it attacks instead.
-            check_player_contact(g);
-            if (distance >= 75) {
-                w.boss_anim_ptr = tables::kBossAnimApproach;
-            } else {
-                enter(kAttacking);
-            }
-            return true;
-        }
-        if (w.boss_state_timer == kLeapTakeoffFrame) {
-            // The straight leap; weak and close, it pounds instead.
-            check_player_contact(g);
-            pl.boss_vel_y = kLeapVelY;
-            if (energy_unsigned < 40 && distance < 80) enter(kPounding);
-            w.boss_anim_ptr = tables::kBossAnimLeap;
-            return true;
-        }
-        // In the air after the leap.
-        if (falling) {
-            w.boss_anim_ptr =
-                boss.boss_energy >= 100 ? tables::kBossAnimFallStrong : tables::kBossAnimFallWeak;
-        }
-        if (distance <= 80) {
-            enter(kAttacking);
-            pl.boss_counter = 11;
-            return true;
-        }
-        if (w.boss_state_timer < kAimedJumpFrame) return true;
-        if (w.boss_state_timer == kAimedJumpFrame) {
-            w.boss_anim_ptr = tables::kBossAnimLeap;
-            aimed_jump(g, player_x);
-            return true;
-        }
-        // Landed after the aimed jump: watch again, already restless.
-        if (grounded) {
-            pl.boss_counter = 3;
-            enter(kWatching);
-        }
-        return true;
-
-    case kAttacking: {
-        check_player_contact(g);
-        ++w.boss_state_timer;
-        // Near half its full energy the attack lasts longer.
-        const u16 attack_frames = boss.boss_energy >= 25 && boss.boss_energy <= 75 ? 154 : 66;
-        if (w.boss_state_timer > attack_frames) {
-            enter(kLeaping);
-            return true;
-        }
-        if (!grounded) {
-            w.boss_anim_ptr = falling ? tables::kBossAnimAttackFall : tables::kBossAnimLeap;
-            return true;
-        }
-        if (distance >= 100) {
-            // A hop toward the player.
-            pl.boss_vel_y = -81;
-            pl.boss_vel_x = player_x > boss_x ? 80 : -80;
-            return true;
-        }
-        if (distance <= 25) {
-            w.boss_anim_ptr = tables::kBossAnimAttackClose;
-            return true;
-        }
-        if (distance <= 35) {
-            enter(kPounding);
-            return true;
-        }
-        if (pl.boss_counter == 0) enter(kRetreating);   // calmed down: it backs off
-        w.boss_anim_ptr = tables::kBossAnimAttackMid;
-        return true;
-    }
-
-    case kPounding:
-        check_player_contact(g);
-        ++w.boss_state_timer;
-        if (w.boss_state_timer > kPoundFrames) {
-            enter(kAttacking);
-            return true;
-        }
-        w.boss_anim_ptr = tables::kBossAnimPound;
-        if (grounded) pl.shake_magnitude = boss_detail::kStompShake;
-        return true;
-
-    case kStaggered:
-        ++w.boss_state_timer;
-        if (w.boss_state_timer > kStaggerFrames) {
-            enter(kWatching);
-            return true;
-        }
-        w.boss_anim_ptr = tables::kBossAnimStagger;
-        return true;
-
-    case kDefeated:
-        w.boss_anim_ptr = tables::kBossAnimDefeatRise;
-        if (vel_y < 0) return true;
-        // At the top of the rise: the gorilla bursts into pickups and leaves the lighter. Slot 103
-        // always holds the strike arm.
-        boss.boss_state = assets::kBossInactive;
-        for (unsigned n = 0; n < kBossPartSlots; ++n) set_slot_frame(g, kSlotBossPart0 + n, kSlotFree);
-        boss_detail::spawn_defeat_pickups(g, g.st.slots.boss_parts[0].x, g.st.slots.boss_parts[0].y);
-        return false;
-
-    case kRetreating:
-        ++w.boss_state_timer;
-        if (w.boss_state_timer > kRetreatFrames) {
-            boss.boss_state = kWatching;   // the timer is not reset
-            return true;
-        }
-        w.boss_anim_ptr = tables::kBossAnimLeap;
-        if (grounded) {
-            pl.boss_vel_y = -97;
-            pl.boss_vel_x = player_x > boss_x ? -48 : 48;
-            return true;
-        }
-        if (falling) w.boss_anim_ptr = tables::kBossAnimFallStrong;
-        return true;
-
-    default:
-        return true;
+    case kDormant: dormant(f); return true;
+    case kWatching: watching(f); return true;
+    case kLeaping: leaping(f); return true;
+    case kAttacking: attacking(f); return true;
+    case kPounding: pounding(f); return true;
+    case kStaggered: staggered(f); return true;
+    case kDefeated: return defeated(f);
+    case kRetreating: retreating(f); return true;
+    default: return true;
     }
 }
 
@@ -449,8 +470,9 @@ bool run_gorilla_state(Sim& g) {
 void move_gorilla(Sim& g) {
     assets::BossBlock& boss = g.st.live.boss;
     PerLifeBlock& pl = g.st.per_life;
-    const i16 vel_x = pl.boss_vel_x;
-    const i16 vel_y = pl.boss_vel_y;
+    GorillaFight& fight = g.st.boss.fight;
+    const i16 vel_x = fight.vel_x;
+    const i16 vel_y = fight.vel_y;
 
     // Blocked by a wall, it keeps its speed and stays where it is.
     const i16 new_x = wrap16(boss.boss_x + (vel_x >> 4));
@@ -466,11 +488,11 @@ void move_gorilla(Sim& g) {
     }
     if (on_ground) {
         boss.boss_y = wrap16(boss.boss_y & ~0x0F);   // onto the tile's top edge
-        if (vel_y != 0) pl.shake_magnitude = boss_detail::kLandingShake;
-        pl.boss_vel_y = 0;
-        pl.boss_vel_x = 0;
+        if (vel_y != 0) pl.shake.magnitude = boss_detail::kLandingShake;
+        fight.vel_y = 0;
+        fight.vel_x = 0;
     } else if (vel_y < kTerminalFallVelY) {
-        pl.boss_vel_y = wrap16(vel_y + kGravity);
+        fight.vel_y = wrap16(vel_y + kGravity);
     }
 }
 
@@ -480,8 +502,8 @@ void move_gorilla(Sim& g) {
 u8 next_animation_op(Sim& g) {
     BossWorkspace& w = g.st.boss;
     const BossAnimRef script = w.boss_anim_ptr;
-    if (g.st.per_life.boss_anim_latch != script) {
-        g.st.per_life.boss_anim_latch = script;
+    if (g.st.boss.fight.anim_latch != script) {
+        g.st.boss.fight.anim_latch = script;
         w.boss_anim_cursor = script;
     }
     auto byte_at = [](BossAnimRef r) {

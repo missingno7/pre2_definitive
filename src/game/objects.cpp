@@ -244,7 +244,7 @@ void spawn_rope_dots(Sim& g, const assets::Spawner& spawner, u8 angle, u8 length
 void swing_pendulum_to_angle(Sim& g, unsigned c) {
     CreatureSlot& creature = creature_slot(g, c);
     const assets::Spawner& spawner = spawner_of(g.st, c);
-    const auto& p = std::get<assets::KindOrbit>(spawner.params);
+    const auto& p = std::get<assets::KindPendulum>(spawner.params);
     const int radius = static_cast<i8>(p.radius);
     // The tables hold 64 * sin and 64 * cos; a quarter of that times the radius, / 16, is the
     // offset in pixels (the product fits in 16 bits for every byte radius).
@@ -287,14 +287,14 @@ void drain_player_energy(Sim& g) {
     constexpr i16 kBurstSpeedY = -0x80;
     GameState& s = g.st;
     // Both counters are bytes read as signed: going below zero is the wrap to 255.
-    --s.per_life.energy_pieces;
-    if (static_cast<i8>(s.per_life.energy_pieces) < 0) {
-        s.per_life.energy_pieces = kFullHeartPieces;
+    --s.per_life.player.energy_pieces;
+    if (static_cast<i8>(s.per_life.player.energy_pieces) < 0) {
+        s.per_life.player.energy_pieces = kFullHeartPieces;
         --s.life.energy;
         if (static_cast<i8>(s.life.energy) < 0) kill_player(g);
     }
     const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBurstAbovePlayer), kFrameDrawn | kBonesFrame};
-    spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.energy_pieces & 1) != 0), kBurstSpeedY, 1);
+    spawn_effect_burst(g, bone, directed(kBurstSpeedX, (s.per_life.player.energy_pieces & 1) != 0), kBurstSpeedY, 1);
 }
 
 namespace {
@@ -381,14 +381,14 @@ ScriptStep step_creature_script(Sim& g, CreatureSlot& creature) {
     constexpr u8 kTransformShake = 9;
     const ScriptWord step = read_script_step(creature.script.index, FollowJumps::All, creature_script_word);
     const u16 command = step.word;
-    const u16 transform = g.st.per_life.enemy_transform_timer;
+    const u16 transform = g.st.per_life.world.enemy_transform_timer;
     // quirk: the transform timer's low byte joins the event flags, so while creatures are
     // transformed nearly every frame carries an event for kinds 10 and 11 (entities.md 5 step 4).
     const u8 events = static_cast<u8>(((command >> 8) & 0xE0) | (transform & 0xFF));
     g.st.scratch.script_frame_flags = events;   // observed by the trace (ScriptFrameFlags)
     const u16 frame = frame_number(static_cast<u16>(command + kScriptFrameBase));
     if (transform != 0) {
-        if (transform == kTransformShakeAt) g.st.per_life.shake_magnitude = kTransformShake;
+        if (transform == kTransformShakeAt) g.st.per_life.shake.magnitude = kTransformShake;
         if (const std::optional<u16> remapped = transformed_frame(frame)) return {frame_number(*remapped), events};
     }
     creature.script.index = static_cast<u16>(step.index + 1);
@@ -441,9 +441,9 @@ void update_objects(Sim& g) {
     if (s.live.boss.boss_state != assets::kBossInactive) update_boss_fight(g);
     // The tree fight runs once the player has entered its arena (the cave trigger clears every
     // level flag but the dead zone) until the tree is beaten (phase 3).
-    if (s.game.current_level == 5 && (s.live.header.level_flags & 0xFE) == 0 && s.level5.level5_phase != 3)
+    if (s.game.current_level == kLevelTower && s.live.header.level_flags.descent_over() && s.level5.tree_phase != 3)
         update_level5_sequence(g);
-    if (s.game.current_level == 9) run_level9_script(g);
+    if (s.game.current_level == kLevelMinotaur) run_level9_script(g);
 
     // c/objects.c UpdateObjects: the creature pool's current capacity (12 in the classic game);
     // a record grown during the walk is visited in the same pass, as the recon's loop does.
@@ -452,7 +452,7 @@ void update_objects(Sim& g) {
         update_creature(g, c);
     }
 
-    assets::SpawnerList& list = s.live.entities;
+    assets::SpawnerList& list = s.live.spawners;
     for (u16 i = 0; i < list.count; ++i) {
         assets::Spawner& spawner = list.records[i];
         const u8 stride = spawner.stride;

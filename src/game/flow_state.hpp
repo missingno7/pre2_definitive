@@ -149,8 +149,8 @@ struct PlayFlowState {
     u16 iris_speed = 0;
     u16 iris_speed_counter = 0;
     u16 iris_bottom_row = 0;
-    u16 iris_center_y = 0;
-    u16 iris_center_x = 0;
+    i16 iris_center_y = 0;            // the circle's centre, screen pixels
+    i16 iris_center_x = 0;
     u16 iris_span_x = 0;
     u16 iris_prev_point_y = 0;
     u16 iris_angle_index = 0;
