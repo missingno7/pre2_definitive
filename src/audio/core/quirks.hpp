@@ -44,7 +44,13 @@ inline constexpr std::array<u8, kVolumeTableBytes + sizeof reference::kAfterVolu
 // into the next row (volume v, byte s >= 64 reads row v + s / 64) or, at volume 64, into the
 // bytes after the table. A volume above 64 (only a damaged module: the header's finetune byte
 // is kept in the volume word) wraps anywhere in the original's data segment.
-u8 scaled_sample(const State& s, u16 volume, u8 sample);
+// The mixer calls this for every output byte of every channel, so the table read is inline and
+// only a volume past the table (a damaged module) takes the call.
+u8 scaled_sample_past_table(const State& s, u16 volume, u8 sample);
+inline u8 scaled_sample(const State& s, u16 volume, u8 sample) {
+    if (volume < kVolumeRows) [[likely]] return kVolumeTable[volume * 64u + sample];
+    return scaled_sample_past_table(s, volume, sample);
+}
 
 // The pattern number at an order position. Original: TrackerTick's order read, unchecked. Past
 // the 128-byte table it reads what follows it in the original's data segment: positions 128..159

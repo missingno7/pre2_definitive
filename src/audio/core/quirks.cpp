@@ -4,8 +4,7 @@
 
 namespace pre2::audio::core {
 
-u8 scaled_sample(const State& s, u16 volume, u8 sample) {
-    if (volume < kVolumeRows) return kVolumeTable[volume * 64u + sample];
+u8 scaled_sample_past_table(const State& s, u16 volume, u8 sample) {
     return data_segment_byte(s, static_cast<u16>((volume << 6) + data_offset::kVolumeTable + sample));
 }
 
