@@ -12,12 +12,12 @@ routine that is written, reads right and is executed by a test is not verified b
 
 | Means | Size | Says |
 |---|---|---|
-| Long scenarios and random play (VERIFICATION.md) | 34 scenarios, 32 random runs | the whole state, pictures and sound commands are equal, tick by tick |
-| Generated scenarios (`verification/behaviour`) | 11,279 short ones | the same comparison, for one mechanic at a time and at its boundaries |
-| The corpus (`tests/behaviour/corpus`) | 459 of them | the native game still shows the recorded gameplay facts; needs no reference |
-| Deliberate faults (`mutate.py`) | 300 in the last sample | how many wrong games the corpus notices |
+| Long scenarios and random play (VERIFICATION.md) | 35 scenarios, 32 random runs | the whole state, pictures and sound commands are equal, tick by tick |
+| Generated scenarios (`verification/behaviour`) | 11,622 short ones | the same comparison, for one mechanic at a time and at its boundaries |
+| The corpus (`tests/behaviour/corpus`) | 528 of them | the native game still shows the recorded gameplay facts; needs no reference |
+| Deliberate faults (`mutate.py`) | 279 in the last sample | how many wrong games the corpus notices |
 
-`verification/behaviour/ledger.tsv` lists every behaviour that was really seen (843 of them), with the
+`verification/behaviour/ledger.tsv` lists every behaviour that was really seen (891 of them), with the
 number of scenarios and the cases that show it. It is made from what the reference did, not from
 what a scenario was meant to do.
 
@@ -56,7 +56,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | 3 | comes down a rope, walks, climbs walls | yes | yes | |
 | 4 | swings on a rope | yes | yes | |
 | 5 | dives, then runs | yes | yes | |
-| 6 | flies about the hero, flees strikes | yes | yes | |
+| 6 | flies about the hero, flees strikes | yes | yes | also at exactly the distances (100 and 60 pixels) where it starts to flee and flees faster |
 | 7 | dives at 45 degrees | yes | yes | |
 | 8 | hops toward the hero | yes | yes | |
 | 9 | patrols | yes | yes | |
@@ -70,6 +70,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | Behaviour | Compared | Corpus | Not met, or a remark |
 |---|---|---|---|
 | Level 2 and 8 (gorilla): every stage, each change between stages, hits in each stage, defeat | yes | yes | |
+| ... left with exactly 0 energy he fights on; provoked and left alone he calms down and forgets | yes | yes | was in no test before |
 | ... the aimed jump of the weakened boss (a window of 5 pixels in one tick) | yes | yes | |
 | Level 5 (tree): its three parts, hits, falling leaves, both bounces, the right wall, the end | yes | yes | was believed tested by `level05`, which never enters the fight |
 | ... entering the cave again after the fight | no | no | unresolved.md R5 |
@@ -91,7 +92,8 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | Falling platform that has landed and goes back up | yes | yes | falling out of the map's bottom is not met |
 | Rising blocks (levels 8 and 0Dh): trigger columns, the fill, a life lost meanwhile | yes | yes | |
 | Cave passages: entering, refusing, flying, locked rooms | yes | yes | |
-| Pictures of tiles, snow, wind, flies | yes | no | presentation |
+| Wind of level 0Fh: when it starts and grows (frames 440, 880, 1320), what it does to a standing, walking and jumping hero, that it starts over with a life | yes | yes | no test ran long enough before |
+| Pictures of tiles, snow, flies | yes | no | presentation |
 
 ### Course of the game
 
@@ -100,10 +102,12 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | Losing a life in each way, at each number of lives; game over; giving up | yes | yes | |
 | Lives for points, the limit of 99 | yes | yes | more than 99: see finding 6 |
 | Every exit and warp of every level, touched; the key or the boss that opens it; the tally; where it leads | yes | yes | levels 1 to 5 and 7 only by a set-up end before, see finding 5 |
+| What a lost life gives back: weapons, wings, grenade and bomb; every other item stays taken | yes | yes | |
+| Secrets found: forgotten by the next stage and by level 0Ah, counted on in the other bonus rooms | yes | yes | was in no test before |
 | What carries over: items, darkness, flight, score | yes | yes | the end itself is set up in these |
 | The ending | yes | yes | up to THEEND; the front end after it in VERIFICATION.md |
 | Level 0 to 0Fh, beginner and expert where they exist | yes | yes | |
-| Titles, menu, codes, map, demo | partly | no | VERIFICATION.md; CASTLE by one route only |
+| Titles, menu, codes, map, demo, the late-year credits page | partly | no | VERIFICATION.md; CASTLE by one route only |
 | Credits by key, intro by key | no | no | needs a date or keys no scenario gives |
 | Camera: follows, rest band, locks, shake | yes | position of the view | a forward index past the step table stops the program (DEVIATIONS.md) |
 | Joystick | no | no | the original's port reading was never run in any test; the native pad has its own code |
@@ -171,10 +175,12 @@ found were wrong beliefs about the tests, faults of the tools, and unexplained p
   (5864 cases in pre2_recon). An error made there and copied here would not show.
 - **Random numbers**: each generated scenario runs with one seed; only `anywhere` and the random play
   use others.
-- **The corpus is a sample.** It holds about 4 % of the generated scenarios. In the last test it
-  noticed 214 of 300 deliberate faults. Read one by one, the other 86 are in drawing, tile loading,
-  the key recorder and the optional camera, are without any effect, or move a limit by one pixel or
-  tick. The last kind is the real weakness: a limit that is off by one can pass the corpus.
+- **The corpus is a sample.** It holds about 5 % of the generated scenarios. In the last test it
+  noticed 206 of 279 deliberate faults. The other 73 were read one by one: 40 are caught by the long
+  scenarios, the sweep or the unit tests; 33 show in no gameplay fact (values overwritten, limits
+  the shipped levels never reach, pictures, the widescreen branches). MODERNIZATION.md, "After the
+  phase", has the list by kind. The weakness that remains is a limit that is off by one: the cases of
+  such limits are those of the faults that were sampled, not of every limit in the code.
   Run the sweep after any change of gameplay code, not only the corpus.
 - **The cracked floppy program** was compared as code and data, not played. Which of its known bugs
   come from its broken self-checks is not analysed.

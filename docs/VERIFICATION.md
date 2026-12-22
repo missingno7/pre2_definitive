@@ -33,7 +33,7 @@ The native engine is compared tick by tick with the verified C reconstruction
     source tools/dev/env.sh                                 # PRE2_GAME_DATA, tool paths
     cmake --build build/verification                        # pre2-ref-trace
     cmake --build build/verification --target ref-traces   # brief reference traces, once
-    python tools/headless/run_all.py                        # state, 34 scenarios, about 4 minutes
+    python tools/headless/run_all.py                        # state, 35 scenarios, about 4 minutes
     python tools/headless/run_all.py --full                 # full level: needs build/ht/ref/<name>.full
                                                             # (pre2-ref-trace --trace-level full)
     python tools/headless/run_all.py --frames               # state + F line per record (fresh tracer runs)
@@ -48,7 +48,7 @@ NAT.pcm` (raw PCM, `pre2-ref-trace --pcm FILE` and `pre2-headless --pcm FILE`).
 
 ## Result
 
-All 34 scenarios compare equal in the brief state comparison, with `--frames` (F line of every
+All 35 scenarios compare equal in the brief state comparison, with `--frames` (F line of every
 record) and with `--pictures`. The 23 original scenarios also compare equal at full level.
 Several were compared with `--nested-full` (every section on every nested frame): respawn,
 exit_tally, warp_bonus, gameover, level05 and level09. No UnreachableQuirk trap fired in any
@@ -72,7 +72,7 @@ scenario.
 | level0D | 609 | ending_1993 | 74 |
 | level0E | 609 | boss02 | 967 |
 | level0F | 735 | boss02_defeat | 668 |
-| | | boss08 | 1030 |
+| fe_late_year | 101 | boss08 | 1030 |
 | | | checkpoint | 965 |
 
 Soak (`--soak 3000`, seeds 1 and 2): all 16 levels compare equal with both (281 to 4270 records
@@ -91,6 +91,9 @@ each; level0B ends early with a game over, level0E finishes the level and runs t
   level 0.
 - **fe_attract**: no key at the menu: the menu times out into the attract demo (2842 ticks,
   with 24 cave records).
+- **fe_late_year**: the DOS date in 1996: the late-year credits page comes first and waits for the fire
+  key, recording the inputs over the demo log meanwhile; then the usual start into level 0. That
+  the log holds each input's own bit is checked by `runtime_startup` (the trace does not print it).
 - The world map between levels is in exit_tally (exit, tally, world-map step, next level) and the
   fe_ scenarios.
 
@@ -214,14 +217,14 @@ too: it removes the cause instead of hiding the effect, and the level compares e
 
 ## Generated scenarios
 
-The scenarios above are long and few. `verification/behaviour` makes 11,279 short ones from
+The scenarios above are long and few. `verification/behaviour` makes 11,622 short ones from
 what the levels contain: every item, creature, platform, secret, passage and rising block, met in
 the ways the rules tell apart, plus the hero's input transitions, flight, the fights, every way to
 lose a life or leave a level, and random places with random keys. Its README describes the tools.
 
 - **The sweep** (`discover.py`) compares everything on both engines: state, pictures, sound commands.
   All equal, in about 40 minutes; three of them are the documented case below.
-- **The corpus** (`tests/behaviour/corpus`) is 459 of them, chosen so that each behaviour seen
+- **The corpus** (`tests/behaviour/corpus`) is 528 of them, chosen so that each behaviour seen
   in the sweep is shown twice. It holds gameplay facts recorded from the reference only.
   `ctest -L behaviour` replays them without the reference, in a few seconds.
 - **The floppy release's level files** (levels 3, 4, 7 and 0Dh, the four that differ): 462 scenarios

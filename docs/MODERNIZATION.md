@@ -83,10 +83,10 @@ working set unchanged). Details: "Performance and memory".
   `FollowerOverlapMode`): it goes when the trace format stops printing it, which means changing
   the reference tracer's output too.
 - The modern modes have no reference program: they are held by the comparison with v0.1.1, the
-  probes and their tests. The mutation sample's filter skips lines that mention "wide" or
-  "modern" in lower case only, so a few faults in renamed widescreen code count as survivors.
-- The corpus is thin on the wind (its timing and limits) and on the camera's fine scroll: cases
-  for them would raise the mutation sample's rate.
+  probes and their tests. A few faults in their branches get past those (the pan into a cave and
+  the pickups in the top row, in the widescreen simulation).
+- ~~The corpus is thin on the wind and on the camera's fine scroll~~: the wind has its cases now, and
+  the fine scroll's survivors were all in the modern camera ("After the phase" below).
 - The PNG writer and crc32 are copied in the shell, the headless tool, three probes and a test.
 - A worktree skips `audio_parity` unless `PRE2_RECON_DIR` is given.
 
@@ -122,9 +122,9 @@ Every batch passes `tools/modernize/gate.sh BUILD [SAMPLE] [FAMILIES]` before it
 
 1. the build, warnings as errors;
 2. ctest, all of it except the four-minute fade test (it runs at milestones);
-3. the corpus (`ctest -L behaviour`, 459 recorded cases, no reference needed);
-4. the 34 reference scenarios (`tools/headless/run_all.py`: whole state, tick by tick);
-5. a sample of the 11,279 generated scenarios, or every scenario of the families the batch
+3. the corpus (`ctest -L behaviour`, 528 recorded cases, no reference needed);
+4. the 35 reference scenarios (`tools/headless/run_all.py`: whole state, tick by tick);
+5. a sample of the 11,622 generated scenarios, or every scenario of the families the batch
    touches (`verification/behaviour/discover.py`).
 
 At milestones also: the full generated sweep, `run_all.py --pictures`, `--frames` and
@@ -1096,3 +1096,35 @@ Collected from the batch reports; each has a file:line and evidence in the repor
   (both use `pickup::` names, done before batch 6a); the behaviour
   corpus labels (`fly`, `key_items`, "wings taken") are recorded test data and keep their words.
 
+## After the phase: the faults that no test noticed
+
+102 of the last mutation sample's 300 faults survived the corpus. Each was tried against the other
+checks: the long scenarios, their pictures, a sample of the sweep, and ctest with the game data. 45
+are caught there; 57 got past everything. Read one by one:
+
+- **Ten were rules of the game that no case met.** Each now has one, recorded from the reference (new
+  families `boss_zero`, `boss_calm`, `wind`, `restart`, `carry`, `flee`; three cases that the sweep
+  already made): a gorilla left with exactly 0 energy, one that calms down, the wind's cadence and
+  start, the count of secrets on entering a level, the first pickup record at a restart, the limit
+  speed of a hard landing, a rope walker landing at the hero's very X, and the two distances at which
+  the wandering bird flees. All equal, as before: the rules were right, the tests were blind.
+- **Two looked like dead code and were not.** The skull and the grenade retire their pickup and then show
+  a popup, which retires it too, but only when one of the 16 popup records is free. The original has
+  both steps. `runtime_pickup_popups` holds this; the comment in effects_contacts.cpp says why.
+- **One was in the start-up**: the demo log's bit for "left". `runtime_startup` checks the four
+  directions' bits, and that the menu follows the late-year page; `fe_late_year` compares that start with the
+  reference (dates from 1996 on were never compared before).
+- **One was redundant**: `level_state_ran_sequence` was always true where it was read. Removed.
+- **The rest (43) change nothing a case could show**: ten in the modern modes' own code and the
+  trace's fields, which `mutate.py` no longer samples (its filter knew the names in lower case only);
+  33 in values that are overwritten, limits the shipped levels never reach (a cave in record 0, a
+  boss with 76 energy), what only pictures or sound show, and the widescreen branches.
+
+On the 279 faults of the same sample that are left after the filter, the corpus noticed 195 before and
+206 now, and none that it noticed before is lost: `record.py` now keeps every case it has and only adds
+(`--fresh` chooses anew). The 459 old cases came out of the reference unchanged.
+
+Verification: the gate (build, ctest 65 of 65: one per corpus file, so six more, and the new
+program; 35 of 35 scenarios; sample 20: 582 scenarios, 0 not equal); the 343 new scenarios in full, all
+equal; pictures 35 PASS, frames 35 PASS; render_fades; MSVC /W4 /WX. The whole sweep was not repeated:
+the only change to the engine's code is the removed flag.
