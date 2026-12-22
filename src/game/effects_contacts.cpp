@@ -149,7 +149,9 @@ struct PickupContact {
         return Pass::Next;
     }
 
-    // A popup over the record (which also retires its pickup: spawn_score_popup).
+    // A popup over the record (which also retires its pickup: spawn_score_popup). With every popup
+    // record in use there is no popup and the pickup stays: a handler whose pickup must go either
+    // way retires it first, as the original does for the skull, the grenade and the bomb.
     Pass popup_and_next(u16 frame) {
         spawn_score_popup(g, frame, slot);
         return Pass::Next;

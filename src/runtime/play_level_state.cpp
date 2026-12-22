@@ -94,7 +94,6 @@ void level_finish(Sim& g) { reset_level_state(g); }
 bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
-    f.level_state_ran_sequence = false;
     const LifeOutcome outcome = s.per_life.outcome;   // as the frame left it
     const bool level_ends = outcome.level_end != LevelEnd::None;
 
@@ -114,7 +113,6 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     e.path = path;
     hooks.fire(e);
     f.nested = level_ends ? SequenceKind::Exit : SequenceKind::Bounce;
-    f.level_state_ran_sequence = true;
 
     if (!level_ends) {
         if (path == LevelPath::Respawn) {

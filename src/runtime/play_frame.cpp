@@ -64,7 +64,6 @@ void begin_main_frame(Sim& g) {
     PlayFlowState& f = g.st.flow;
     f.frame = FramePhase::Head;
     f.frame_restart = false;
-    f.level_state_ran_sequence = false;
 }
 
 // One gameplay frame. The waits inside it: the credits page's button wait (Turn), the pause
@@ -198,11 +197,9 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
                 f.frame = FramePhase::Head;
                 return Pace::Done;   // the level loop restarts (level_restart)
             }
-            if (f.level_state_ran_sequence) {
-                FlowEvent e;
-                e.kind = FlowEventKind::Respawn;
-                hooks.fire(e);
-            }
+            FlowEvent e;
+            e.kind = FlowEventKind::Respawn;
+            hooks.fire(e);
             f.frame = FramePhase::Hud;
             break;
         }

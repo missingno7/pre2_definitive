@@ -135,7 +135,6 @@ struct PlayFlowState {
     // ---- MainFrameStep -------------------------------------------------------------------
     FramePhase frame = FramePhase::Head;
     u8 cave_index = 0;               // the TryCaveTrigger hit across its two waits
-    bool level_state_ran_sequence = false;   // a sequence ran inside this tick's UpdateLevelState
     bool frame_restart = false;      // the finished MainFrameStep ended in a level restart (UpdateLevelState)
 
     // ---- ClearStaggeredBlocks / RevealLevelColumns ---------------------------------------

@@ -28,6 +28,14 @@ if(PRE2_GAME_DATA)
   add_test(NAME runtime_startup COMMAND pre2-startup-test "${PRE2_GAME_DATA}")
 endif()
 
+# Pickups taken while every score-popup record is in use.
+add_executable(pre2-pickup-popups-test pickup_popups_test.cpp)
+target_link_libraries(pre2-pickup-popups-test PRIVATE pre2-runtime)
+pre2_warnings(pre2-pickup-popups-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME runtime_pickup_popups COMMAND pre2-pickup-popups-test "${PRE2_GAME_DATA}")
+endif()
+
 # The Scene's lists are complete around the simulation's window (kMarginReach / kMarginReachY), classic and
 # widescreen simulation, and the margin capture does not change the simulation.
 add_executable(pre2-scene-coverage-test scene_coverage_test.cpp)
