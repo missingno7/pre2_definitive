@@ -3,8 +3,10 @@
 //   (a) ReadClockYear's decoding (game/config.hpp read_clock_year).
 //   (b) The late-year credits page is the first screen from clock year 1996 on and waits for a
 //       fire key press and release; with clock year 1995 it does not appear.
-//   (c) That wait records over the head of the shipped demo log, as in the original; with
-//       GameConfig::late_year_wait_keeps_demo the log is as shipped again when the page ends.
+//       After it the titles and the menu follow.
+//   (c) That wait records over the head of the shipped demo log, as in the original, each direction
+//       with its own bit; with GameConfig::late_year_wait_keeps_demo the log is as shipped again
+//       when the page ends.
 //   (d) GameConfig::skippable_intro: a fire key during the title screens goes on to the menu;
 //       without it the same key changes nothing, and both reach the same menu.
 //
@@ -14,6 +16,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
@@ -110,11 +113,21 @@ int main(int argc, char** argv) {
         run_until(game, ms(6'000));
         check(text_page(game), "(b) the late-year page waits for a key");
         check(!same_log(game.state().input_log, shipped), "(c) the wait records over the demo log");
-        tap(game, ms(6'000));
-        run_until(game, ms(6'500));
+        for (const auto& [key, bit] : {std::pair{Key::Left, 0x01}, {Key::Right, 0x02}, {Key::Up, 0x04}, {Key::Down, 0x08}}) {
+            game.key_event(key, true);
+            run_until(game, game.now() + ms(200));
+            const InputLog& log = game.state().input_log;
+            check(log.input_log_cursor >= 2 && log.entries[log.input_log_cursor / 2u - 1].value == bit, "(c) the wait records the held direction");
+            game.key_event(key, false);
+            run_until(game, game.now() + ms(100));
+        }
+        tap(game, ms(8'000));
+        run_until(game, ms(8'500));
         check(!text_page(game), "(b) a fire key press and release ends the late-year page");
         if (keep) check(same_log(game.state().input_log, shipped), "(c) kept demo: the log is as shipped after the page");
         else check(!same_log(game.state().input_log, shipped), "(c) original: the log stays recorded over");
+        while (game.now() < ms(60'000) && !menu(game)) step(game);
+        check(menu(game), "(b) the menu follows the late-year page and the titles");
     }
 
     // (d)

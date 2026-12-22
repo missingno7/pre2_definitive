@@ -4,7 +4,7 @@
 #   tools/modernize/gate.sh BUILD_DIR [SAMPLE] [FAMILIES...]
 #
 # Builds BUILD_DIR (warnings are errors), runs ctest (the 4-minute fade test excluded: picture
-# only), replays the behaviour corpus, compares the 34 reference scenarios (run_all.py) and
+# only), replays the behaviour corpus, compares the 35 reference scenarios (run_all.py) and
 # sweeps every SAMPLE-th generated scenario (default 20), or all of FAMILIES when given with
 # SAMPLE 1. Needs PRE2_GAME_DATA and the reference tracer: in a second checkout (git worktree)
 # set PRE2_HT_BUILD to the first checkout's build folder; GATE_WORK names this run's work folder.
@@ -28,7 +28,7 @@ ctest --test-dir "$B" -j "${GATE_JOBS:-8}" -E render_fades > "$W/ctest.log" 2>&1
 grep -E "tests passed|tests failed|\(Failed\)|\*\*\*" "$W/ctest.log" | head -12
 echo "== reference scenarios (run_all.py)"
 python tools/headless/run_all.py --exe "$EXE" > "$W/run_all.log" 2>&1
-p=$(grep -cE " PASS " "$W/run_all.log"); echo "$p of 34 pass"; grep -E " FAIL|Traceback|Error" "$W/run_all.log" | head -10
+p=$(grep -cE " PASS " "$W/run_all.log"); echo "$p of 35 pass"; grep -E " FAIL|Traceback|Error" "$W/run_all.log" | head -10
 echo "== generated scenarios"
 args=(--sample "$S" --work "$W/sweep" --jobs "${GATE_JOBS:-8}")
 [ ${#FAM[@]} -gt 0 ] && args+=(--family "${FAM[@]}")

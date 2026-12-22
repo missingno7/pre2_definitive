@@ -1,0 +1,16 @@
+# Boot with the DOS date in 1996 (docs/VERIFICATION.md "Front end"): from that year on the late-year
+# credits page is the first screen. It waits for the fire key and records the inputs over the head of
+# the demo log meanwhile (left is held for a second, so that an entry with a direction is written).
+# Then the usual start: TITUS, PRESENT, '1' at the menu, Enter, level 0.
+name fe_late_year
+start keys
+timing fast
+date 1996 1 1
+key 3000 left down
+key 4000 left up
+key 5000 fire
+key 19000 sc:02
+key 21000 enter
+max-ticks 100
+max-segments 1
+hold * 0- right
