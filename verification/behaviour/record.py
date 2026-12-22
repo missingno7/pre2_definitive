@@ -29,7 +29,13 @@ LEVEL_FILE = ["LEVEL%s.SQZ" % c for c in "123456789ABCDEFG"]
 
 
 # family -> every nth scenario is in the corpus, whatever it shows
-KEEP = {"timing": 11, "controls": 37, "flight": 23, "idle": 24}
+KEEP = {"timing": 11, "controls": 37, "flight": 23, "idle": 24, "wind": 1, "boss_calm": 1}
+# In the corpus by name: the one tick in which a comparison of the original meets its limit exactly.
+KEEP_CASES = {"enemy_6x_17_k3_stomp",       # a rope walker lands at the hero's very X
+              "restart_4b_00_checkpoint",   # the restart starts at the first record of the level's list
+              "enemy_5b_03_k1_behind",      # a long fall lands with exactly the hard landing's speed
+              "flee_8x_51_-102_+31_p4", "flee_Db_02_+53_+39_p7",        # a strike exactly 100 pixels from a wanderer
+              "enemy_8x_53_k6_behind", "flee_Db_02_-48_-39_p5"}         # and exactly 60
 
 
 def fnv64(path):
@@ -100,6 +106,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) // 2))
     ap.add_argument("--depth", type=int, default=2)
     ap.add_argument("--sample", type=int, default=1)
+    ap.add_argument("--fresh", action="store_true", help="choose anew; else every case now in the corpus stays and only what it lacks is added")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     if a.ledger is None and a.sample == 1:
@@ -115,11 +122,16 @@ def main():
                 runs.append((sc, got, exp))
     # What the names of the behaviours cannot tell apart: inputs a tick earlier or later.
     of = collections.Counter()
-    keep = set()
+    keep = {sc.id for sc, *_ in runs} & KEEP_CASES
+    assert a.sample > 1 or keep == KEEP_CASES, "no such scenario: %s" % (KEEP_CASES - keep)
     for sc, *_ in runs:
         if of[sc.family] % KEEP.get(sc.family, 1 << 30) == 0 and sc.family in KEEP:
             keep.add(sc.id)
         of[sc.family] += 1
+    if not a.fresh and os.path.isdir(a.out):
+        for f in os.listdir(a.out):
+            with open(os.path.join(a.out, f), encoding="utf-8") as fh:
+                keep |= {ln.split()[1] for ln in fh if ln.startswith("case ")}
     chosen = choose(runs, a.depth, keep)
     recon = subprocess.run(["git", "-C", os.environ.get("PRE2_RECON_DIR", os.path.join(engines.ROOT, "..", "pre2_recon")), "rev-parse", "HEAD"],
                            capture_output=True, text=True).stdout.strip()

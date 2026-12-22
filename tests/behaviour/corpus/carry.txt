@@ -1,0 +1,797 @@
+# Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
+# Every expectation comes from the reference, none from the native engine.
+# reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
+# recorded 2026-12-22
+status reference-verified
+file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
+file 1 LEVEL2.SQZ d98de85a31987cd4
+file 2 LEVEL3.SQZ 61c0136694577a32
+file 3 LEVEL4.SQZ 131c4e01c2a8e0e3
+file 4 LEVEL5.SQZ b4939a26ec6d626e
+file 5 LEVEL6.SQZ f567bd93710e477d
+file 6 LEVEL7.SQZ 52318acfa2bd5cfd
+file 7 LEVEL8.SQZ be4b07dc80f8e2b2
+file 8 LEVEL9.SQZ 1456d2e8c9ee78fd
+file 9 LEVELA.SQZ e978cddf80b31063
+file 10 LEVELB.SQZ ece83749d0727053
+file 11 LEVELC.SQZ 276a10f75a99b387
+file 12 LEVELD.SQZ 951a2f46de47ecae
+file 13 LEVELE.SQZ 41a246a4e3a8ee15
+file 14 LEVELF.SQZ 998ba7e89660fab7
+file 15 LEVELG.SQZ 31f781a7f3984659
+
+case carry_0b_exit_0828_below
+about level 0: a secret at (8,40) struck, then the exit
+level 0 beginner
+hero 136 696
+clock 332
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=1
+keys 6 8 fire up
+keys 16 18 fire up
+keys 26 28 fire up
+keys 36 38 fire up
+keys 46 48 fire up
+keys 56 58 fire up
+keys 66 68 fire up
+keys 76 78 fire up
+keys 86 88 fire up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=136,696 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0
+0:0 > hero=136,688,0,0,R view=0,544
+0:0 # a3b07427
+0:6 action=strike-up
+0:10 > loot=1
+0:10 # 16611785
+0:14 !sound:5
+0:15 action=idle
+0:16 action=strike-up
+0:20 > loot=2
+0:20 # d803fe2a
+0:24 !sound:5
+0:25 action=idle
+0:26 action=strike-up
+0:30 secrets=1 cell12=-
+0:30 > loot=3
+0:30 # d2792de7
+0:34 !sound:5
+0:35 action=idle
+0:36 action=strike-up
+0:40 > 
+0:40 # 38e4c870
+0:44 !sound:5
+0:45 action=idle
+0:46 action=strike-up
+0:50 > 
+0:50 # ea70f711
+0:54 !sound:5
+0:55 action=idle
+0:56 action=strike-up
+0:60 > 
+0:60 # 068bd049
+0:64 !sound:5
+0:65 action=idle
+0:66 action=strike-up
+0:70 > 
+0:70 # 47269180
+0:74 !sound:5
+0:75 action=idle
+0:76 action=strike-up
+0:80 > 
+0:80 # f74d4aaf
+0:84 !sound:5
+0:85 action=idle
+0:86 action=strike-up
+0:90 > 
+0:90 # 7b2596b6
+0:94 !sound:5
+0:95 action=idle
+0:100 cell12=closed0 !exit !leave:1 !music:15 !frames:exit=259
+0:100 > hero=42,672,0,0,R view=0,0 loot=-
+0:100 # 808a9b5a
+1:- !enter:1
+1:0 action=idle air=0 bonus-lives=0 checkpoint=52,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,18 transformed=0 weapon=0 !music:2 !music:9
+1:0 > hero=52,144,0,0,R platform13=80,1183 platform14=112,1183 platform15=144,1183 view=0,32
+1:0 # 641e06d0
+1:7 action=strike-up
+1:8 # 619548b0
+end
+
+case carry_0b_exit_0828_l
+about level 0: a secret at (8,40) struck, then the exit
+level 0 beginner
+hero 108 656
+clock 332
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=1
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=108,656 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=37,48 transformed=0 weapon=0
+0:0 > hero=108,656,0,16,R view=0,524
+0:0 # e06cc800
+0:6 action=strike air=0
+0:10 > hero=108,672,0,0,R view=0,556
+0:10 # a2fcb0dc
+0:12 air=1 !sound:5
+0:14 action=idle
+0:16 action=strike air=0
+0:20 > loot=1
+0:20 # d12cdd24
+0:22 air=1 !sound:5
+0:24 action=idle
+0:26 action=strike air=0
+0:30 > loot=2
+0:30 # 104cb8a3
+0:31 secrets=1 cell12=-
+0:32 air=1 !sound:5
+0:34 action=idle
+0:36 action=strike air=0
+0:40 > loot=3
+0:40 # 993c185e
+0:42 air=1 !sound:5
+0:44 action=idle
+0:46 action=strike air=0
+0:50 > 
+0:50 # 3094344c
+0:52 air=1 !sound:5
+0:54 action=idle
+0:56 action=strike air=0
+0:60 > 
+0:60 # a1698025
+0:62 air=1 !sound:5
+0:64 action=idle
+0:66 action=strike air=0
+0:70 > 
+0:70 # 6568ca4d
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 action=strike air=0
+0:80 > 
+0:80 # b5f7075e
+0:82 air=1 !sound:5
+0:84 action=idle
+0:86 action=strike air=0
+0:90 > 
+0:90 # c509ca47
+0:92 air=1 !sound:5
+0:94 action=idle
+0:96 air=0
+0:100 cell12=closed0 !exit !leave:1 !music:15 !frames:exit=245
+0:100 > hero=42,672,0,0,R view=0,0 loot=-
+0:100 # c8ec4c1a
+1:- !enter:1
+1:0 action=idle air=0 bonus-lives=0 checkpoint=52,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,18 transformed=0 weapon=0 !music:2 !music:9
+1:0 > hero=52,144,0,0,R platform13=80,1183 platform14=112,1183 platform15=144,1183 view=0,32
+1:0 # 641e06d0
+1:7 action=strike
+1:8 # 68336724
+end
+
+case carry_2b_warp_0628_l
+about level 2: a secret at (6,40) struck, then the warp
+level 2 beginner
+hero 76 656
+clock 335
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=255
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=0,hp100 checkpoint=76,656 dark=0 energy=3 fly=0 foe0=0,hp6 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 foe0@=248,616,R hero=76,656,0,16,R view=0,544
+0:0 # 9acdee46
+0:6 action=strike air=0
+0:10 > foe0@=248,616,L hero=76,672,0,0,R view=0,554
+0:10 # 45f6688d
+0:11 cell19=armed2
+0:12 air=1 cell19=armed1 !sound:5
+0:13 cell19=armed0
+0:20 > hero=76,658,0,48,R view=0,556
+0:20 # 6747c7b2
+0:21 secrets=1 cell19=-
+0:22 !sound:5
+0:30 > hero=76,635,0,48,R loot=1 view=0,548
+0:30 # cc50b276
+0:32 !sound:5
+0:38 air=0
+0:40 > hero=76,672,0,0,R view=0,552
+0:40 # 00ed3bec
+0:42 air=1 !sound:5 !sound:4
+0:44 action=idle
+0:46 action=strike air=0
+0:50 > view=0,560
+0:50 # 967ca46a
+0:52 air=1 !sound:5
+0:54 action=idle
+0:56 action=strike air=0
+0:60 > 
+0:60 # ccc1a91e
+0:62 air=1 !sound:5
+0:64 action=idle
+0:66 action=strike air=0
+0:70 > 
+0:70 # 1f4c366c
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 action=strike air=0
+0:80 > 
+0:80 # f2cca4f1
+0:82 air=1 !sound:5
+0:84 action=idle
+0:86 action=strike air=0
+0:90 > 
+0:90 # 5c25b887
+0:92 air=1 !sound:5
+0:94 action=idle
+0:96 air=0
+0:100 cell19=armed3 foe0=- !warp !leave:11
+0:100 > hero=28,672,0,0,R foe0@=- loot=-
+0:100 # dc4cf923
+1:- !enter:11
+1:0 action=idle air=1 bonus-lives=0 checkpoint=533,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=1 totals=80,45 transformed=0 weapon=0 !music:16
+1:0 > hero=533,144,0,16,R view=384,32
+1:0 # f6bca9a1
+1:7 action=strike
+1:8 air=0
+1:8 # 07049475
+end
+
+case carry_2b_warp_D12D_l
+about level 2: a secret at (209,45) struck, then the warp
+level 2 beginner
+hero 3324 736
+clock 337
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=255
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=0,hp100 checkpoint=3324,736 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=82,90 transformed=0 weapon=0
+0:0 > boss@=3616,736 hero=3324,736,0,16,R view=3168,608
+0:0 # 35c8c510
+0:6 action=strike air=0
+0:10 > hero=3324,752,0,0,R
+0:10 # da388f75
+0:12 air=1 !sound:5
+0:14 action=idle
+0:16 action=strike air=0
+0:20 > loot=1
+0:20 # 0bf6b669
+0:22 air=1 !sound:5
+0:24 action=idle
+0:26 action=strike air=0
+0:30 > loot=2
+0:30 # 5594def6
+0:32 air=1 !sound:5
+0:34 action=idle
+0:36 action=strike air=0
+0:40 > loot=3
+0:40 # 225b11be
+0:42 air=1 !sound:5
+0:44 action=idle
+0:46 action=strike air=0
+0:50 > loot=4
+0:50 # 3d9227ae
+0:51 secrets=1 cell15=-
+0:52 air=1 !sound:5
+0:54 action=idle
+0:56 action=strike air=0
+0:60 > loot=5
+0:60 # 17645314
+0:62 air=1 !sound:5
+0:64 action=idle
+0:66 action=strike air=0
+0:70 > 
+0:70 # abda50a6
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 action=strike air=0
+0:80 > 
+0:80 # e9d89a45
+0:82 air=1 !sound:5
+0:84 action=idle
+0:86 action=strike air=0
+0:90 > 
+0:90 # c4121cdf
+0:92 air=1 !sound:5
+0:94 action=idle
+0:96 air=0
+0:100 cell15=closed0 !warp !leave:11
+0:100 > hero=28,672,0,0,R loot=-
+0:100 # bc183be7
+1:- !enter:11
+1:0 action=idle air=1 bonus-lives=0 checkpoint=533,144 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=1 totals=80,45 transformed=0 weapon=0 !music:16
+1:0 > hero=533,144,0,16,R view=384,32
+1:0 # f6bca9a1
+1:7 action=strike
+1:8 air=0
+1:8 # 07049475
+end
+
+case carry_3b_exit_3527_below
+about level 3: a secret at (53,39) struck, then the exit
+level 3 beginner
+hero 856 680
+clock 338
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=1
+keys 6 8 fire up
+keys 16 18 fire up
+keys 26 28 fire up
+keys 36 38 fire up
+keys 46 48 fire up
+keys 56 58 fire up
+keys 66 68 fire up
+keys 76 78 fire up
+keys 86 88 fire up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=856,680 dark=0 energy=3 fly=0 foe14=0,hp15 foe15=0,hp15 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > foe14@=887,604,R foe15@=928,568,R foe5@=904,613,R hero=856,672,0,0,R view=704,528
+0:0 # e4221846
+0:6 action=strike-up
+0:10 > foe14@=890,604,R foe15@=931,568,R foe5@=907,613,R loot=4
+0:10 # becca6d7
+0:14 !sound:5
+0:15 action=idle
+0:16 action=strike-up
+0:20 secrets=16 cell34=- cell35=- cell36=- cell37=- cell68=- cell69=- cell70=- cell71=- cell72=- cell73=- cell74=- cell75=- cell76=- cell77=- cell78=- cell79=-
+0:20 > foe14@=911,604,R foe15@=941,568,R foe5@=917,613,R loot=10
+0:20 # be879c4f
+0:24 !sound:5
+0:25 action=idle
+0:26 action=strike-up
+0:30 > foe14@=941,604,R foe15@=951,568,R foe5@=927,613,R
+0:30 # 8a63fc62
+0:34 !sound:5
+0:35 action=idle
+0:36 action=strike-up
+0:40 > foe14@=971,604,R foe15@=961,568,R foe5@=937,613,R
+0:40 # 893adce0
+0:44 !sound:5
+0:45 action=idle
+0:46 action=strike-up
+0:50 > foe14@=1001,604,R foe15@=971,568,R foe5@=947,613,R platform15=706,242
+0:50 # ebc3541d
+0:54 !sound:5
+0:55 action=idle
+0:56 action=strike-up
+0:60 > foe14@=1031,604,R foe15@=981,568,R foe5@=957,613,R loot=6 platform15=-
+0:60 # 2ff3d156
+0:64 !sound:5
+0:65 action=idle
+0:66 action=strike-up
+0:70 > foe14@=1061,604,R foe15@=991,568,R foe5@=967,613,R loot=4
+0:70 # 75a98d88
+0:74 !sound:5
+0:75 action=idle
+0:76 action=strike-up
+0:80 > foe14@=1091,604,R foe15@=1001,568,R foe5@=977,613,R
+0:80 # e777e8f9
+0:84 !sound:5
+0:85 action=idle
+0:86 action=strike-up
+0:88 foe15=1,hp15
+0:90 > foe14@=1121,604,R foe15@=1011,568,R foe5@=987,613,R
+0:90 # d1cb210e
+0:94 !sound:5
+0:95 action=idle
+0:100 cell34=closed0 cell35=closed0 cell36=closed0 cell37=closed0 cell68=closed0 cell69=closed0 cell70=closed0 cell71=closed0 cell72=closed0 cell73=closed0 cell74=closed0 cell75=closed0 cell76=closed0 cell77=closed0 cell78=closed0 cell79=closed0 foe14=- foe15=- foe5=- !exit !leave:4 !music:15 !frames:exit=267
+0:100 > hero=27,224,0,0,R view=0,0 foe14@=- foe15@=- foe5@=- loot=-
+0:100 # 0354c25c
+1:- !enter:4
+1:0 action=idle air=0 bonus-lives=0 checkpoint=42,1712 dark=0 energy=3 fly=0 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0 !music:2 !music:0
+1:0 > foe5@=287,1712,R hero=42,1712,0,0,R platform15=24,144 view=0,1600
+1:0 # ef88fe56
+1:7 action=strike-up
+1:8 # 8211e984
+end
+
+case carry_3b_exit_3527_l
+about level 3: a secret at (53,39) struck, then the exit
+level 3 beginner
+hero 828 640
+clock 338
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=1
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=828,640 dark=0 energy=3 fly=0 foe14=0,hp15 foe15=0,hp15 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > foe14@=887,604,R foe15@=928,568,R foe5@=904,613,R hero=826,640,0,0,R view=672,496
+0:0 # 7ed65025
+0:6 action=strike
+0:10 > foe14@=890,604,R foe15@=931,568,R foe5@=907,613,R hero=814,640,0,0,R loot=4
+0:10 # fde3234a
+0:12 air=1 !sound:5
+0:14 action=idle
+0:16 action=strike air=0
+0:20 > foe14@=911,604,R foe15@=941,568,R foe5@=917,613,R loot=12
+0:20 # 02cc5809
+0:22 air=1 !sound:5
+0:24 action=idle
+0:26 action=strike air=0
+0:30 > foe14@=941,604,R foe15@=951,568,R foe5@=927,613,R loot=16 platform15=669,242
+0:30 # 22cee3a4
+0:32 air=1 !sound:5
+0:33 secrets=16 cell34=- cell35=- cell36=- cell37=- cell68=- cell69=- cell70=- cell71=- cell72=- cell73=- cell74=- cell75=- cell76=- cell77=- cell78=- cell79=-
+0:40 > foe14@=971,604,R foe15@=961,568,R foe5@=937,613,R hero=814,626,0,48,R loot=22 platform15=689,242
+0:40 # a1ae25c3
+0:42 !sound:5
+0:45 air=0
+0:50 > foe14@=1001,604,R foe15@=971,568,R foe5@=947,613,R hero=814,640,0,0,R platform15=706,242
+0:50 # 6ae43679
+0:52 air=1 !sound:5
+0:54 action=idle
+0:56 action=strike air=0
+0:60 > foe14@=1031,604,R foe15@=981,568,R foe5@=957,613,R loot=18 platform15=687,242
+0:60 # 6b383ed9
+0:62 air=1 !sound:5
+0:64 action=idle
+0:66 action=strike air=0
+0:70 > foe14@=1061,604,R foe15@=991,568,R foe5@=967,613,R loot=10 platform15=667,242
+0:70 # ce0008eb
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 action=strike air=0
+0:80 > foe14@=1091,604,R foe15@=1001,568,R foe5@=977,613,R loot=6 platform15=-
+0:80 # a32fd933
+0:82 air=1 !sound:5
+0:84 action=idle
+0:86 action=strike air=0
+0:88 foe15=1,hp15
+0:90 > foe14@=1121,604,R foe15@=1011,568,R foe5@=987,613,R loot=4
+0:90 # e1222938
+0:92 air=1 !sound:5
+0:94 action=idle
+0:96 air=0
+0:100 cell34=closed0 cell35=closed0 cell36=closed0 cell37=closed0 cell68=closed0 cell69=closed0 cell70=closed0 cell71=closed0 cell72=closed0 cell73=closed0 cell74=closed0 cell75=closed0 cell76=closed0 cell77=closed0 cell78=closed0 cell79=closed0 foe14=- foe15=- foe5=- !exit !leave:4 !music:15 !frames:exit=262
+0:100 > hero=27,224,0,0,R view=0,0 foe14@=- foe15@=- foe5@=- loot=-
+0:100 # 5573b1d8
+1:- !enter:4
+1:0 action=idle air=0 bonus-lives=0 checkpoint=42,1712 dark=0 energy=3 fly=0 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0 !music:2 !music:0
+1:0 > foe5@=287,1712,R hero=42,1712,0,0,R platform15=24,144 view=0,1600
+1:0 # ef88fe56
+1:7 action=strike
+1:8 # e37201d6
+end
+
+case carry_3b_warp_3527_below
+about level 3: a secret at (53,39) struck, then the warp
+level 3 beginner
+hero 856 680
+clock 338
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=255
+keys 6 8 fire up
+keys 16 18 fire up
+keys 26 28 fire up
+keys 36 38 fire up
+keys 46 48 fire up
+keys 56 58 fire up
+keys 66 68 fire up
+keys 76 78 fire up
+keys 86 88 fire up
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=856,680 dark=0 energy=3 fly=0 foe14=0,hp15 foe15=0,hp15 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > foe14@=887,604,R foe15@=928,568,R foe5@=904,613,R hero=856,672,0,0,R view=704,528
+0:0 # e4221846
+0:6 action=strike-up
+0:10 > foe14@=890,604,R foe15@=931,568,R foe5@=907,613,R loot=4
+0:10 # becca6d7
+0:14 !sound:5
+0:15 action=idle
+0:16 action=strike-up
+0:20 secrets=16 cell34=- cell35=- cell36=- cell37=- cell68=- cell69=- cell70=- cell71=- cell72=- cell73=- cell74=- cell75=- cell76=- cell77=- cell78=- cell79=-
+0:20 > foe14@=911,604,R foe15@=941,568,R foe5@=917,613,R loot=10
+0:20 # be879c4f
+0:24 !sound:5
+0:25 action=idle
+0:26 action=strike-up
+0:30 > foe14@=941,604,R foe15@=951,568,R foe5@=927,613,R
+0:30 # 8a63fc62
+0:34 !sound:5
+0:35 action=idle
+0:36 action=strike-up
+0:40 > foe14@=971,604,R foe15@=961,568,R foe5@=937,613,R
+0:40 # 893adce0
+0:44 !sound:5
+0:45 action=idle
+0:46 action=strike-up
+0:50 > foe14@=1001,604,R foe15@=971,568,R foe5@=947,613,R platform15=706,242
+0:50 # ebc3541d
+0:54 !sound:5
+0:55 action=idle
+0:56 action=strike-up
+0:60 > foe14@=1031,604,R foe15@=981,568,R foe5@=957,613,R loot=6 platform15=-
+0:60 # 2ff3d156
+0:64 !sound:5
+0:65 action=idle
+0:66 action=strike-up
+0:70 > foe14@=1061,604,R foe15@=991,568,R foe5@=967,613,R loot=4
+0:70 # 75a98d88
+0:74 !sound:5
+0:75 action=idle
+0:76 action=strike-up
+0:80 > foe14@=1091,604,R foe15@=1001,568,R foe5@=977,613,R
+0:80 # e777e8f9
+0:84 !sound:5
+0:85 action=idle
+0:86 action=strike-up
+0:88 foe15=1,hp15
+0:90 > foe14@=1121,604,R foe15@=1011,568,R foe5@=987,613,R
+0:90 # d1cb210e
+0:94 !sound:5
+0:95 action=idle
+0:100 cell34=closed0 cell35=closed0 cell36=closed0 cell37=closed0 cell68=closed0 cell69=closed0 cell70=closed0 cell71=closed0 cell72=closed0 cell73=closed0 cell74=closed0 cell75=closed0 cell76=closed0 cell77=closed0 cell78=closed0 cell79=closed0 foe14=- foe15=- foe5=- !warp !leave:10
+0:100 > hero=27,224,0,0,R foe14@=- foe15@=- foe5@=- loot=-
+0:100 # 6a1b4da8
+1:- !enter:10
+1:0 action=idle air=0 bonus-lives=0 checkpoint=53,192 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=52,0 transformed=0 weapon=0 !music:16
+1:0 > hero=53,192,0,0,R view=0,80
+1:0 # c98c61b2
+1:7 action=strike-up
+1:8 # a2e4431b
+end
+
+case carry_3b_warp_3527_l
+about level 3: a secret at (53,39) struck, then the warp
+level 3 beginner
+hero 828 640
+clock 338
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=255
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=0 bonus-lives=0 checkpoint=828,640 dark=0 energy=3 fly=0 foe14=0,hp15 foe15=0,hp15 foe5=0,hp15 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=58,92 transformed=0 weapon=0
+0:0 > foe14@=887,604,R foe15@=928,568,R foe5@=904,613,R hero=826,640,0,0,R view=672,496
+0:0 # 7ed65025
+0:6 action=strike
+0:10 > foe14@=890,604,R foe15@=931,568,R foe5@=907,613,R hero=814,640,0,0,R loot=4
+0:10 # fde3234a
+0:12 air=1 !sound:5
+0:14 action=idle
+0:16 action=strike air=0
+0:20 > foe14@=911,604,R foe15@=941,568,R foe5@=917,613,R loot=12
+0:20 # 02cc5809
+0:22 air=1 !sound:5
+0:24 action=idle
+0:26 action=strike air=0
+0:30 > foe14@=941,604,R foe15@=951,568,R foe5@=927,613,R loot=16 platform15=669,242
+0:30 # 22cee3a4
+0:32 air=1 !sound:5
+0:33 secrets=16 cell34=- cell35=- cell36=- cell37=- cell68=- cell69=- cell70=- cell71=- cell72=- cell73=- cell74=- cell75=- cell76=- cell77=- cell78=- cell79=-
+0:40 > foe14@=971,604,R foe15@=961,568,R foe5@=937,613,R hero=814,626,0,48,R loot=22 platform15=689,242
+0:40 # a1ae25c3
+0:42 !sound:5
+0:45 air=0
+0:50 > foe14@=1001,604,R foe15@=971,568,R foe5@=947,613,R hero=814,640,0,0,R platform15=706,242
+0:50 # 6ae43679
+0:52 air=1 !sound:5
+0:54 action=idle
+0:56 action=strike air=0
+0:60 > foe14@=1031,604,R foe15@=981,568,R foe5@=957,613,R loot=18 platform15=687,242
+0:60 # 6b383ed9
+0:62 air=1 !sound:5
+0:64 action=idle
+0:66 action=strike air=0
+0:70 > foe14@=1061,604,R foe15@=991,568,R foe5@=967,613,R loot=10 platform15=667,242
+0:70 # ce0008eb
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 action=strike air=0
+0:80 > foe14@=1091,604,R foe15@=1001,568,R foe5@=977,613,R loot=6 platform15=-
+0:80 # a32fd933
+0:82 air=1 !sound:5
+0:84 action=idle
+0:86 action=strike air=0
+0:88 foe15=1,hp15
+0:90 > foe14@=1121,604,R foe15@=1011,568,R foe5@=987,613,R loot=4
+0:90 # e1222938
+0:92 air=1 !sound:5
+0:94 action=idle
+0:96 air=0
+0:100 cell34=closed0 cell35=closed0 cell36=closed0 cell37=closed0 cell68=closed0 cell69=closed0 cell70=closed0 cell71=closed0 cell72=closed0 cell73=closed0 cell74=closed0 cell75=closed0 cell76=closed0 cell77=closed0 cell78=closed0 cell79=closed0 foe14=- foe15=- foe5=- !warp !leave:10
+0:100 > hero=27,224,0,0,R foe14@=- foe15@=- foe5@=- loot=-
+0:100 # ec65a484
+1:- !enter:10
+1:0 action=idle air=0 bonus-lives=0 checkpoint=53,192 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=52,0 transformed=0 weapon=0 !music:16
+1:0 > hero=53,192,0,0,R view=0,80
+1:0 # c98c61b2
+1:7 action=strike
+1:8 # 50bb5e49
+end
+
+case carry_4b_exit_2F77_l
+about level 4: a secret at (47,119) struck, then the exit
+level 4 beginner
+hero 732 1920
+clock 347
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=1
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=732,1920 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0
+0:0 > hero=732,1920,0,16,R view=576,1808
+0:0 # fa0c5424
+0:6 action=strike
+0:10 > hero=732,1975,0,176,R view=576,1844
+0:10 # 9a62f95d
+0:12 !sound:5
+0:18 action=idle air=0 lives=8 !respawn !sound:7 !frames:bounce=60
+0:19 air=1
+0:20 > hero=732,1921,0,32,R view=576,1808
+0:20 # c5ef19c5
+0:26 action=strike
+0:30 > hero=732,1986,0,192,R view=576,1855
+0:30 # 996cb723
+0:32 !sound:5
+0:37 action=idle air=0 lives=7 !respawn !sound:7 !frames:bounce=60
+0:38 action=strike air=1
+0:40 > hero=732,1923,0,48,R view=576,1808
+0:40 # 9c94874e
+0:43 cell16=armed4
+0:44 cell16=armed3 !sound:5
+0:50 > hero=732,1897,0,0,R view=576,1806
+0:50 # 7b667b2a
+0:52 !sound:5
+0:53 action=idle
+0:56 action=strike
+0:60 > hero=732,1924,0,128,R
+0:60 # 6319ac40
+0:61 cell16=armed2
+0:62 cell16=armed1 !sound:5
+0:70 > hero=732,1892,0,32,R
+0:70 # 00192496
+0:72 !sound:5
+0:80 > hero=732,1939,0,160,R view=576,1813
+0:80 # 26c1f945
+0:81 cell17=armed3
+0:82 cell16=armed0 !sound:5
+0:90 > hero=732,1907,0,32,R view=576,1830
+0:90 # 0cc48703
+0:91 secrets=1 cell16=-
+0:92 !sound:5
+0:98 action=idle
+0:100 air=0 cell16=armed5 cell17=armed4 !exit !leave:5 !music:15 !frames:exit=269
+0:100 > hero=42,1712,0,0,R platform15=24,144 view=0,0
+0:100 # 5bac7c5f
+1:- !enter:5
+1:0 action=idle air=1 bonus-lives=0 checkpoint=158,83 dark=0 energy=3 fly=0 foe0=0,hp255 foe1=0,hp20 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=7 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=0 !music:2 !music:13
+1:0 > foe0@=280,176,R foe1@=281,177,R hero=158,83,0,16,R platform14=128,1023 platform15=208,1023 view=0,1
+1:0 # 4168c414
+1:7 action=strike
+1:8 # 3952708b
+end
+
+case carry_4b_exit_D762_l
+about level 4: a secret at (215,98) struck, then the exit
+level 4 beginner
+hero 3420 1584
+clock 350
+ticks 110 levels 2
+set 0 lives=9
+set 100 level_end=1
+keys 6 8 fire right
+keys 16 18 fire right
+keys 26 28 fire right
+keys 36 38 fire right
+keys 46 48 fire right
+keys 56 58 fire right
+keys 66 68 fire right
+keys 76 78 fire right
+keys 86 88 fire right
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=3420,1584 dark=0 energy=3 fly=0 foe32=0,hp15 foe34=0,hp10 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=32,6 transformed=0 weapon=0
+0:0 > foe32@=3296,1496,R foe34@=3512,1440,R hero=3420,1584,0,16,R view=3264,1472
+0:0 # 3c55f753
+0:6 action=strike air=0
+0:10 > foe32@=3299,1496,R foe34@=3512,1440,L hero=3420,1600,0,0,R view=3264,1482
+0:10 # 9fa4d850
+0:12 air=1 !sound:5
+0:14 action=idle
+0:16 action=strike air=0
+0:20 > foe32@=3320,1496,R loot=1 view=3264,1488
+0:20 # d8f504a9
+0:22 air=1 !sound:5
+0:24 action=idle
+0:26 action=strike air=0
+0:30 > foe32@=3350,1496,R loot=2
+0:30 # 0efbdb6a
+0:32 air=1 !sound:5
+0:34 action=idle
+0:36 action=strike air=0
+0:40 > foe32@=3380,1496,R loot=3
+0:40 # ce0441b8
+0:42 air=1 !sound:5
+0:44 action=idle
+0:46 action=strike air=0
+0:50 > foe32@=3410,1496,R loot=4
+0:50 # 43a5cd7c
+0:52 air=1 !sound:5
+0:54 action=idle
+0:56 action=strike air=0
+0:60 > foe32@=3440,1496,R loot=5
+0:60 # 0ea64ac8
+0:62 air=1 !sound:5
+0:64 action=idle
+0:66 action=strike air=0
+0:70 > foe32@=3470,1496,R loot=6
+0:70 # 940984c1
+0:71 foe32=1,hp15 secrets=1 cell14=-
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 action=strike air=0
+0:80 > foe32@=3498,1496,R loot=7
+0:80 # 9ac7fd4c
+0:82 air=1 !sound:5
+0:84 action=idle
+0:86 action=strike air=0
+0:90 > foe32@=3509,1496,R
+0:90 # c3b939b1
+0:92 air=1 !sound:5
+0:94 action=idle
+0:96 air=0
+0:100 cell14=closed0 foe32=- foe34=- !exit !leave:5 !music:15 !frames:exit=269
+0:100 > hero=42,1712,0,0,R platform15=24,144 view=0,0 foe32@=- foe34@=- loot=-
+0:100 # 51b58f94
+1:- !enter:5
+1:0 action=idle air=1 bonus-lives=0 checkpoint=158,83 dark=0 energy=3 fly=0 foe0=0,hp255 foe1=0,hp20 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=0 !music:2 !music:13
+1:0 > foe0@=280,176,R foe1@=281,177,R hero=158,83,0,16,R platform14=128,1023 platform15=208,1023 view=0,1
+1:0 # b855fa3e
+1:7 action=strike
+1:8 # 538b57f7
+end

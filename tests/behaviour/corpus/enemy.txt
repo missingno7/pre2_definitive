@@ -1,7 +1,7 @@
 # Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
 # Every expectation comes from the reference, none from the native engine.
 # reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
-# recorded 2026-12-15
+# recorded 2026-12-22
 status reference-verified
 file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
 file 1 LEVEL2.SQZ d98de85a31987cd4
@@ -1142,6 +1142,114 @@ expect
 0:159 # 185cdc67
 end
 
+case enemy_5b_03_k1_behind
+about level 5 creature 3, kind 1, hp FFh: behind
+level 5 beginner
+hero 216 323
+clock 335
+ticks 160 levels 1
+set 0 lives=9
+keys 6 8 fire left
+keys 18 20 fire left
+keys 30 32 fire left
+keys 42 44 fire left
+keys 54 56 fire left
+keys 66 68 fire left
+keys 78 80 fire left
+keys 90 92 fire left
+keys 102 104 fire left
+keys 114 116 fire left
+keys 126 128 fire left
+keys 138 140 fire left
+keys 100 150 left
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=216,323 dark=0 energy=3 fly=0 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=0,0 transformed=0 weapon=0
+0:0 > foe0@=280,176,R foe1@=281,177,R foe2@=144,288,R foe3@=168,323,R foe4@=170,341,R foe5@=60,386,R hero=216,323,0,16,R platform14=128,1023 platform15=208,1023 view=0,177
+0:0 # 0d903b67
+0:1 foe1=1,hp20
+0:6 action=strike
+0:9 action=idle air=0 lives=8 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:10 air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:10 > 
+0:10 # 0e0dcc7c
+0:11 foe1=1,hp20
+0:18 action=strike
+0:19 action=idle air=0 lives=7 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:20 action=strike air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:20 > hero=216,323,-16,16,L
+0:20 # 1f318f93
+0:21 foe1=1,hp20
+0:25 foe4=dying,hp251 score=50 !sound:2
+0:26 !sound:5
+0:30 > foe1@=281,195,R foe2@=147,288,R foe4@=128,286,L foe5@=60,404,R hero=215,308,-16,-16,L view=0,187
+0:30 # 4bf2dbcc
+0:36 !sound:5
+0:40 > foe1@=281,215,R foe2@=157,288,R foe4@=58,254,L foe5@=60,424,R hero=212,333,0,112,L view=0,197
+0:40 # ff6dc64f
+0:45 foe1=2,hp20
+0:46 action=idle air=0 lives=6 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:47 air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:48 foe1=1,hp20
+0:50 > foe1@=281,181,R foe2@=144,288,R foe4@=170,347,R foe5@=60,390,R hero=216,329,0,64,R view=0,180
+0:50 # 8d1a1c07
+0:54 action=strike
+0:56 action=idle air=0 lives=5 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:57 air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:58 foe1=1,hp20
+0:60 > 
+0:60 # aab3bfde
+0:66 air=0 lives=4 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:67 action=strike air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:68 foe1=1,hp20
+0:70 > hero=214,329,0,64,L
+0:70 # 83bed077
+0:72 foe4=dying,hp251 score=100 !sound:2
+0:73 !sound:5
+0:80 > foe1@=281,201,R foe2@=150,288,R foe4@=107,268,L foe5@=60,410,R hero=212,308,-24,32,L view=0,190
+0:80 # f3ce16bc
+0:84 !sound:5
+0:90 > foe1@=281,221,R foe2@=160,288,R foe4@=37,263,L foe5@=60,430,R hero=211,359,-16,160,L view=0,200
+0:90 # 7291a142
+0:92 foe1=2,hp20
+0:93 action=idle air=0 lives=3 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:94 air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:95 foe1=1,hp20
+0:100 action=run
+0:100 > foe1@=281,187,R foe2@=144,288,R foe4@=170,353,R foe5@=60,396,R hero=215,344,-32,112,L view=0,183
+0:100 # 73f31a63
+0:102 action=strike
+0:103 action=idle air=0 lives=2 foe0=- foe1=- foe2=- foe3=- foe4=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:104 action=strike air=1 foe0=0,hp255 foe1=0,hp20 foe2=0,hp15 foe3=0,hp255 foe4=0,hp20 foe5=0,hp20
+0:105 foe1=1,hp20
+0:109 foe4=dying,hp251 score=150 !sound:2
+0:110 !sound:5
+0:110 > foe4@=156,324,L hero=208,322,-40,-80,L
+0:110 # 79fe9f32
+0:112 action=run
+0:114 action=strike
+0:119 energy=2 hurt=1 !sound:9
+0:120 action=none
+0:120 > foe1@=281,207,R foe2@=153,288,R foe4@=86,256,L foe5@=60,416,R hero=186,305,80,-112,L view=0,193
+0:120 # 8c74228d
+0:124 action=idle
+0:125 action=none
+0:129 foe1=2,hp20
+0:130 > foe1@=278,224,L foe2@=163,288,R foe4@=16,281,L foe5@=60,436,R hero=184,280,-40,48,L view=0,203
+0:130 # 04c8f77b
+0:133 air=0
+0:134 air=1
+0:136 foe4=-
+0:138 air=0
+0:140 > foe1@=248,224,L foe2@=173,288,R foe5@=60,456,R hero=162,288,-16,0,L view=0,213 foe4@=-
+0:140 # 197dfe76
+0:142 action=run
+0:149 air=1
+0:150 > foe1@=218,225,L foe2@=183,288,R foe5@=60,476,R hero=122,289,-80,32,L view=0,223
+0:150 # 3fcf6a43
+0:159 action=idle air=0 energy=3 hurt=0 lives=1 foe0=- foe1=- foe2=- foe3=- foe5=- !respawn !sound:7 !frames:bounce=60
+0:159 # a151e056
+end
+
 case enemy_5x_07_k1_behind
 about level 5 creature 7, kind 1, hp FFh: behind
 level 5 expert
@@ -1895,6 +2003,88 @@ expect
 0:154 air=1
 0:159 !sound:3
 0:159 # 34571732
+end
+
+case enemy_6x_17_k3_stomp
+about level 6 creature 17, kind 3, hp 14h: stomp
+level 6 expert
+hero 2076 1027
+clock 344
+ticks 160 levels 1
+set 0 lives=9
+keys 30 36 up
+keys 60 66 up
+keys 90 120 left
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=2076,1027 dark=0 energy=3 fly=0 foe10=0,hp20 foe11=0,hp255 foe12=0,hp20 foe13=0,hp15 foe17=0,hp20 foe7=0,hp255 foe8=0,hp20 foe9=0,hp255 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0
+0:0 > foe10@=2088,1105,R foe11@=2280,1040,R foe12@=2281,1046,R foe13@=2132,1118,R foe17@=2072,1099,R foe7@=1904,1048,R foe8@=1906,1064,R foe9@=2086,1091,R hero=2076,1027,0,16,R view=1920,912
+0:0 # 098f7057
+0:1 foe12=1,hp20 foe17=1,hp20
+0:10 > foe10@=2088,1125,R foe12@=2281,1064,R foe13@=2135,1111,R foe17@=2072,1117,R foe8@=1906,1084,R hero=2076,1082,0,176,R view=1920,951
+0:10 # d583b1ed
+0:11 !sound:3
+0:14 foe12=2,hp20
+0:17 foe10=1,hp20 foe8=1,hp20
+0:20 > foe10@=2093,1134,R foe12@=2263,1084,L foe13@=2145,1108,R foe17@=2072,1137,R foe8@=1912,1094,R hero=2076,1091,0,80,R view=1920,976
+0:20 # b9a67e40
+0:25 !sound:3
+0:28 foe17=2,hp20
+0:30 foe10=2,hp20 foe8=2,hp20
+0:30 > foe10@=2115,1116,R foe12@=2233,1114,L foe13@=2155,1105,R foe17@=2078,1159,R foe8@=1934,1076,R hero=2076,1109,0,16,R view=1920,980
+0:30 # 15684af6
+0:39 air=0
+0:40 > foe10@=2089,1134,R foe12@=2191,1117,L foe13@=2165,1107,R foe17@=2108,1170,R foe8@=1908,1094,R hero=2076,1159,0,0,R view=1920,1025
+0:40 # 79ad732f
+0:41 energy=2 hurt=1 !sound:9
+0:42 air=1
+0:50 foe21=0,hp20
+0:50 > foe10@=2057,1114,R foe12@=2161,1106,L foe13@=2175,1111,R foe17@=2108,1160,R foe21@=2432,1072,R foe8@=1874,1074,R hero=2076,1123,0,16,R view=1920,1027
+0:50 # b2199c29
+0:51 foe21=1,hp20
+0:58 air=0
+0:60 > foe10@=2084,1134,R foe12@=2131,1112,L foe13@=2185,1115,R foe17@=2108,1150,R foe21@=2369,1079,L foe8@=1902,1094,R hero=2076,1159,0,0,R view=1920,1033
+0:60 # 039d61ab
+0:64 action=jump air=1
+0:68 foe13=1,hp15
+0:70 > foe10@=2117,1114,R foe12@=2101,1124,L foe13@=2195,1117,R foe17@=2108,1140,R foe21@=2299,1073,L foe8@=1936,1074,R hero=2076,1117,0,-39,R view=1920,1039
+0:70 # 607117d6
+0:80 > foe10@=2089,1134,R foe12@=2059,1151,L foe13@=2199,1118,L foe17@=2126,1114,R foe21@=2229,1092,L foe8@=1908,1094,R hero=2076,1132,0,121,R
+0:80 # 0caf353d
+0:83 air=0
+0:84 action=idle hurt=0
+0:90 action=run
+0:90 > foe10@=2057,1114,R foe12@=2029,1142,L foe13@=2184,1114,L foe17@=2156,1104,R foe21@=2159,1103,L foe8@=1874,1074,R hero=2075,1158,-4,0,L view=1920,1041
+0:90 # 7a29f65b
+0:96 energy=1 hurt=1 !sound:9
+0:97 action=none air=1
+0:100 > foe10@=2084,1134,R foe12@=1999,1140,L foe13@=2164,1107,L foe17@=2186,1115,R foe21@=2089,1123,L foe8@=1902,1094,R hero=2083,1129,59,-64,L
+0:100 # f822c186
+0:108 action=strike-low
+0:109 action=idle
+0:110 action=none
+0:110 > foe10@=2117,1114,R foe12@=1969,1150,L foe13@=2144,1108,L foe17@=2216,1125,R foe21@=2019,1139,L foe8@=1936,1074,R hero=2094,1134,-5,96,L view=1920,1037
+0:110 # 1bf6e443
+0:116 foe13=0,hp15
+0:119 action=idle air=0 energy=3 hurt=0 lives=8 foe10=- foe11=- foe12=- foe13=- foe17=- foe21=- foe7=- foe8=- foe9=- !respawn !sound:7 !frames:bounce=60
+0:120 action=run air=1 foe10=0,hp20 foe11=0,hp255 foe12=0,hp20 foe13=0,hp15 foe17=0,hp20 foe7=0,hp255 foe8=0,hp20 foe9=0,hp255
+0:120 > foe10@=2088,1105,R foe12@=2281,1046,R foe13@=2132,1118,R foe17@=2072,1099,R foe8@=1906,1064,R hero=2075,1027,-32,16,L view=1920,912 foe21@=-
+0:120 # 2945f71c
+0:121 foe12=1,hp20 foe17=1,hp20
+0:130 > foe10@=2088,1125,R foe12@=2281,1064,R foe13@=2135,1111,R foe17@=2072,1117,R foe8@=1906,1084,R hero=2072,1082,0,176,L view=1920,951
+0:130 # c35df384
+0:131 !sound:3
+0:134 foe12=2,hp20
+0:136 action=idle
+0:137 foe10=1,hp20 foe8=1,hp20
+0:140 > foe10@=2093,1134,R foe12@=2263,1084,L foe13@=2145,1108,R foe17@=2072,1137,R foe8@=1912,1094,R hero=2072,1091,0,80,L view=1920,976
+0:140 # ea9f5fdd
+0:145 !sound:3
+0:148 foe17=2,hp20
+0:150 foe10=2,hp20 foe8=2,hp20
+0:150 > foe10@=2115,1116,R foe12@=2233,1114,L foe13@=2155,1105,R foe17@=2078,1159,R foe8@=1934,1076,R hero=2072,1109,0,16,L view=1920,980
+0:150 # ea4dbd66
+0:159 air=0
+0:159 # 844e17c3
 end
 
 case enemy_7x_20_k8_behind
@@ -2803,4 +2993,118 @@ expect
 0:158 foe44=0,hp20
 0:159 air=0 energy=3 hurt=0 lives=3 foe34=- foe43=- foe44=- !respawn !sound:7 !frames:bounce=60
 0:159 # 6b3f3a7a
+end
+
+case enemy_8x_53_k6_behind
+about level 8 creature 53, kind 6, hp 06h: behind
+level 8 expert
+hero 3192 1440
+clock 348
+ticks 160 levels 1
+set 0 lives=9
+keys 6 8 fire left
+keys 18 20 fire left
+keys 30 32 fire left
+keys 42 44 fire left
+keys 54 56 fire left
+keys 66 68 fire left
+keys 78 80 fire left
+keys 90 92 fire left
+keys 102 104 fire left
+keys 114 116 fire left
+keys 126 128 fire left
+keys 138 140 fire left
+keys 100 150 left
+expect
+0:0 action=idle air=1 bonus-lives=0 boss=0,hp50 checkpoint=3192,1440 dark=0 energy=3 fly=0 foe53=0,hp6 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=23,77 transformed=0 weapon=0
+0:0 > boss@=2160,256 foe53@=3144,1440,R hero=3192,1440,0,16,R view=3040,1308
+0:0 # b0d31b5a
+0:1 foe53=1,hp6
+0:6 action=strike
+0:7 foe40=0,hp6 foe51=0,hp6
+0:8 foe51=1,hp6
+0:10 > foe40@=3384,1552,L foe51@=3188,1544,R foe53@=3107,1440,R hero=3189,1495,0,176,L view=3040,1371
+0:10 # 1751f726
+0:11 air=0
+0:12 air=1 !sound:5
+0:16 action=idle
+0:18 action=strike
+0:20 air=0
+0:20 > foe51@=3081,1464,R foe53@=3027,1360,R hero=3187,1504,-8,0,L view=3040,1393
+0:20 # 4cfde79e
+0:24 air=1 !sound:5
+0:26 action=idle
+0:28 air=0
+0:30 action=strike
+0:30 > foe51@=3001,1384,R foe53@=2947,1280,R hero=3187,1504,0,0,L
+0:30 # aaba10e2
+0:36 air=1 !sound:5
+0:38 action=idle
+0:40 air=0
+0:40 > foe51@=2946,1336,R foe53@=2979,1320,R
+0:40 # 8712b0ad
+0:42 action=strike
+0:48 air=1 !sound:5
+0:50 action=idle
+0:50 > foe51@=2951,1360,R foe53@=3010,1357,R hero=3187,1501,0,16,L
+0:50 # 84bf0a1d
+0:52 air=0
+0:54 action=strike
+0:60 air=1 !sound:5
+0:60 > foe51@=2953,1380,R foe53@=3028,1368,R hero=3187,1502,0,-16,L
+0:60 # 8e0b1ec1
+0:62 action=idle
+0:64 air=0
+0:66 action=strike
+0:70 > foe51@=2962,1402,R foe53@=3061,1402,R hero=3187,1504,0,0,L
+0:70 # d1f9b074
+0:72 air=1 !sound:5
+0:74 action=idle
+0:76 air=0
+0:78 action=strike
+0:80 > foe51@=2967,1411,R foe53@=3099,1442,R
+0:80 # 1859ecc1
+0:84 air=1 !sound:5
+0:86 action=idle
+0:88 air=0
+0:90 action=strike
+0:90 > foe51@=2997,1423,R foe53@=3117,1455,R
+0:90 # e9e40358
+0:96 air=1 !sound:5
+0:98 action=idle
+0:100 action=run air=0
+0:100 > foe51@=3007,1432,R foe53@=3147,1375,R hero=3186,1504,-16,0,L
+0:100 # 4199f557
+0:102 action=strike
+0:108 air=1 !sound:5
+0:110 action=run
+0:110 > foe51@=3023,1458,R foe53@=3174,1360,R hero=3177,1501,-52,16,L
+0:110 # 3db06fb2
+0:112 air=0
+0:114 action=strike
+0:116 air=1
+0:119 secrets=4 cell16=- cell17=- cell18=- cell19=-
+0:120 !sound:5
+0:120 > foe51@=3041,1450,R foe53@=3147,1379,L hero=3135,1496,-76,-80,L loot=4
+0:120 # f4fbbe1a
+0:122 action=run
+0:126 action=strike
+0:127 air=0
+0:130 > foe51@=3019,1443,R foe53@=3115,1360,L hero=3088,1472,-59,0,L view=2944,1393
+0:130 # 6c304512
+0:132 action=idle lives=8 foe40=- foe51=- foe53=- !respawn !sound:5 !sound:7 !frames:bounce=60
+0:133 action=run air=1 foe53=0,hp6
+0:134 foe53=1,hp6
+0:138 action=strike
+0:140 foe40=0,hp6 foe51=0,hp6
+0:140 > foe40@=3384,1552,R foe51@=3188,1560,R foe53@=3118,1440,R hero=3158,1468,-80,128,L view=3040,1352 loot=-
+0:140 # ec3379e8
+0:141 foe51=1,hp6
+0:144 !sound:5
+0:146 action=run
+0:150 > foe40@=3384,1552,L foe51@=3188,1488,L foe53@=3033,1384,R hero=3108,1573,-80,192,L view=3008,1441
+0:150 # a76ecc31
+0:157 air=0 foe53=-
+0:158 air=1
+0:159 # 3db388e8
 end

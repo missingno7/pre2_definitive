@@ -1,7 +1,7 @@
 # Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
 # Every expectation comes from the reference, none from the native engine.
 # reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
-# recorded 2026-12-15
+# recorded 2026-12-22
 status reference-verified
 file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
 file 1 LEVEL2.SQZ d98de85a31987cd4

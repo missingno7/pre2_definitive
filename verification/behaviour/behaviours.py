@@ -31,9 +31,11 @@ def behaviours(trace, level, first_seg, origin):
     kinds = {i: k for i, k, *_ in level.entities}
     plat = {i: fl for i, x, y, fl in level.platforms}
     got, prev, lev, stage_since, stage_before = set(), None, level.level, 0, None
+    found, taken = 0, {}        # secrets counted when the last level was left; items taken since the last death
     for what, seg, t, rest in semantic.ticks(trace):
         if what == "start":
-            lev, prev = t, None
+            found = int(prev.event["secrets"]) if prev is not None and seg > first_seg else 0
+            lev, prev, taken = t, None, {}
             if seg > first_seg:
                 got.add("flow: level %X entered" % lev)
             continue
@@ -63,6 +65,8 @@ def behaviours(trace, level, first_seg, origin):
         shots = sum(k.startswith("shot") for k in m)
         if shots > 1:
             got.add("shot: %d at once" % shots)
+        if prev is None and found:
+            got.add("flow: secrets found are %s on entering level %X" % ("forgotten" if e["secrets"] == "0" else "kept", lev))
         if prev is not None:
             pe = prev.event
             ch = {k: (pe.get(k), e.get(k)) for k in set(pe) | set(e) if pe.get(k) != e.get(k)}
@@ -101,8 +105,13 @@ def behaviours(trace, level, first_seg, origin):
                 if near:
                     fl = plat.get(int(min(near)[1][8:]), 0)
                     got.add("platform: %s ridden%s" % ("falling" if fl & 15 == 8 else "direction %d" % (fl & 7), "" if "ride" not in ch else ", boarded"))
+            if "!respawn" in notes:
+                for k, a in taken.items():
+                    got.add("item: %s %s after a death" % (item_name(int(a, 16)), "stays taken" if e.get(k) != a else "is back"))
+                taken = {}
             for k, (a, b) in ch.items():
                 if k.startswith("item") and k != "items" and a is not None:
+                    taken[k] = a
                     ta = int(a, 16)
                     got.add("item: %s %s" % (item_name(ta), "taken" if b is None else "> " + item_name(int(b, 16))))
                     if b is None and s16(int(prev.s["src"][int(k[4:])]["y"], 16)) >> 4 == int(prev.s["cam"]["CameraRow"], 16):
@@ -137,6 +146,8 @@ def behaviours(trace, level, first_seg, origin):
                         stage_since, stage_before = tk.number, sa
                     if a and b and ha != hb:
                         got.add("%s %X: hit in stage %s" % (k, lev, sa))
+                        if k == "boss" and hb == "0":
+                            got.add("boss %X: fights on with energy 0" % lev)
             if "hurt" in ch and e["hurt"] == "1" and lev == 5 and "tree" in e and hx > 0x3C0:
                 got.add("tree 5: thrown back by the right wall")
             if e["ride"] == "1" and not any(q.startswith("action") for q in ch) and tk.s["input"]["InputLook"] != "00":

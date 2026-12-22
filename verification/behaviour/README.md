@@ -48,7 +48,8 @@ When a case fails, see every fact of every tick on both sides:
 A set-up may bring the hero to a place or give him something. It must not write the result of the
 rule in question. The scenarios that left a level once wrote "level over, next stage 0Ch" into the
 state, and so could not notice a wrong next stage. `mutate.py` is the check for this kind of mistake:
-read its survivors, and ask of each whether a scenario should have noticed.
+read its survivors, and ask of each whether a scenario should have noticed. The corpus is not the only
+check: a survivor may still be caught by the long scenarios, the sweep or the unit tests.
 
 ## What is kept, and what is not
 
@@ -97,7 +98,9 @@ The two extractors, `semantic.py` on the reference's trace and `facts()` on the 
 written separately. They have to agree on every tick of every case, so an error in one shows.
 
 `record.py` takes for each behaviour at least two scenarios that really showed it (`--depth`),
-the shortest first. Record again only when scenarios are added or a rule of the facts changes;
+the shortest first; `KEEP` and `KEEP_CASES` add what the names cannot tell apart, such as the one
+tick in which a limit is met exactly. Every case that is in the corpus stays in it (`--fresh`
+chooses anew), so a recording only adds. Record again only when scenarios are added or a rule of the facts changes;
 a failing case is never a reason to record again, since the reference has not changed.
 
 ## Adding a scenario

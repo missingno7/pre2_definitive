@@ -21,9 +21,11 @@ import threading
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 COPY = ["CMakeLists.txt", "cmake", "src", "tests", "assets", "tools"]
 # Pictures and the project's own additions are not what the corpus is about.
-SKIP_FILE = re.compile(r"present_|/view\.cpp|follow_camera|screens_|play_wipes|/game\.cpp|scheduler")
-SKIP_LINE = re.compile(r"^\s*(//|#|using|namespace|inline|constexpr|static|case|return;|\}|struct|template)|unreachable_quirk|static_assert|wide|modern|generation|"
-                       r"scene|publish|view\.|palette|g\.out|source|present|joy|variant|fade|shake|follow::|capture|audio")
+SKIP_FILE = re.compile(r"present_|/view\.cpp|/pools\.cpp|follow_camera|screens_|play_wipes|/game\.cpp|scheduler")
+# The modern camera's functions, which live beside the original's in camera.cpp.
+SKIP_FUNCTION = re.compile(r"modern|camera_band_row|move_camera_[xy]")
+SKIP_LINE = re.compile(r"^\s*(//|#|using|namespace|inline|constexpr|static|case|return;|\}|struct|template)|unreachable_quirk|static_assert|[Ww]ide|[Mm]odern|generation|"
+                       r"scene|publish|view\.|palette|g\.out|source|present|joy|variant|fade|shake|follow::|capture|audio|pool_grow|has_region|trace_only")
 RULES = [(r"(?<![<>=!-])<(?![<=])(?= )", "<="), (r"(?<![<>=!-])>(?![>=])(?= )", ">="), (r" <= ", " < "), (r" >= ", " > "), (r" == ", " != "), (r" != ", " == "),
          (r" && ", " || "), (r" \+ ", " - "), (r" - ", " + "), (r" & ", " | ")]
 
@@ -37,9 +39,12 @@ def mutants():
             if not f.endswith(".cpp") or SKIP_FILE.search(p):
                 continue
             with open(os.path.join(ROOT, p), encoding="utf-8") as fh:
+                function = ""
                 for n, full in enumerate(fh.read().split("\n")):
                     code, c, comment = full.partition("//")
-                    if SKIP_LINE.search(code) or not code.strip():
+                    if re.match(r"[A-Za-z].*\(", code):
+                        function = code
+                    if SKIP_LINE.search(code) or SKIP_FUNCTION.search(function) or not code.strip():
                         continue
                     for pat, to in RULES:
                         for m in re.finditer(pat, code):
@@ -71,6 +76,7 @@ def main():
     ap.add_argument("--work", default=os.path.join(ROOT, "build", "behaviour-mutants"))
     ap.add_argument("--data", default=os.environ.get("PRE2_GAME_DATA"))
     a = ap.parse_args()
+    a.work = os.path.abspath(a.work)        # its programs are started by this path
     todo = [m for m in mutants() if re.search(a.match, m[0])]
     print("%d possible changes" % len(todo))
     if a.again:

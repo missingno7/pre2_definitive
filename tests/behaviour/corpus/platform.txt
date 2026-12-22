@@ -1,7 +1,7 @@
 # Prehistorik 2 behaviour corpus. Made by verification/behaviour/record.py: do not edit.
 # Every expectation comes from the reference, none from the native engine.
 # reference pre2_recon 314aa21537ec (C translation, 386, Sound Blaster), cells above the map empty
-# recorded 2026-12-15
+# recorded 2026-12-22
 status reference-verified
 file 0 LEVEL1.SQZ 0baf96b7d5c43c8a
 file 1 LEVEL2.SQZ d98de85a31987cd4
@@ -191,6 +191,103 @@ expect
 0:250 > platform9=250,408
 0:250 # 73930e23
 0:259 # 9bf24e00
+end
+
+case plat_6b_06_f06_walk
+about level 6 platform 6 (flags 06h): walk
+level 6 beginner
+hero 2304 671
+clock 338
+ticks 260 levels 1
+set 0 lives=9
+keys 40 70 right
+keys 71 120 left
+expect
+0:0 action=idle air=1 bonus-lives=0 checkpoint=2304,671 dark=0 energy=3 fly=0 food=0 glide=0 hurt=0 items=0 keys=0 letters=0 lives=9 locked=0 ride=0 score=0 secrets=0 totals=60,90 transformed=0 weapon=0
+0:0 > hero=2304,671,0,16,R platform4=2392,2022 platform6=2312,695 view=2160,544
+0:0 # 8c221277
+0:1 action=hurt air=0 energy=0 hurt=1 item51=- !sound:1
+0:2 action=idle
+0:3 air=1
+0:6 air=0
+0:7 air=1
+0:10 air=0
+0:10 > hero=2304,669,0,0,R loot=18 view=2160,552
+0:10 # f5c44d07
+0:11 air=1
+0:13 air=0
+0:20 > hero=2304,672,0,0,R view=2160,560
+0:20 # 16dabb84
+0:30 > 
+0:30 # 1989d80c
+0:40 action=run
+0:40 > hero=2304,672,8,0,R
+0:40 # b27a6e05
+0:44 food=2 hurt=0 !sound:8 !sound:8
+0:50 > hero=2332,672,70,0,R loot=16 platform8=2469,974
+0:50 # 431d9df1
+0:52 food=3 !sound:8
+0:54 food=4 items=1 score=2000 item25=- !sound:8 !sound:4
+0:58 food=5 !sound:8
+0:60 > hero=2380,672,80,0,R loot=13
+0:60 # 7a24b8c0
+0:65 energy=1 food=0 !sound:8
+0:70 > hero=2430,672,80,0,R loot=12 view=2192,560
+0:70 # 4f1973ec
+0:76 air=1
+0:80 air=0
+0:80 > hero=2446,672,-28,0,L platform7=2603,855 view=2352,560
+0:80 # 38e1e262
+0:81 food=1 !sound:8
+0:89 energy=2 item23=- !sound:4
+0:90 > hero=2402,672,-80,0,L loot=11 view=2272,560 platform7=-
+0:90 # 4810ccc5
+0:94 food=2 !sound:8
+0:100 > hero=2352,672,-80,0,L loot=10 view=2112,560
+0:100 # ade3c0f0
+0:110 air=1
+0:110 > hero=2302,672,-80,16,L view=2096,560 platform8=-
+0:110 # 4091b814
+0:120 > hero=2252,727,-80,176,L view=2096,596
+0:120 # fa8d6bac
+0:130 > hero=2218,846,-20,192,L view=2096,714 platform4=-
+0:130 # 735a21ff
+0:140 > hero=2215,966,0,192,L view=2096,834
+0:140 # 1989c087
+0:141 foe11=0,hp255
+0:144 foe14=0,hp15
+0:145 foe9=0,hp255
+0:147 foe10=0,hp20 foe13=0,hp15
+0:150 > foe10@=2088,1111,R foe11@=2280,1040,R foe13@=2132,1112,R foe14@=2336,1084,R foe9@=2086,1091,R hero=2215,1086,0,192,L view=2096,954
+0:150 # e14806fc
+0:152 foe14=1,hp15
+0:153 air=0
+0:154 air=1 food=3 !sound:8
+0:155 food=4 !sound:8
+0:160 > foe10@=2088,1131,R foe13@=2138,1110,R foe14@=2341,1085,R hero=2215,1197,0,192,L loot=8 view=2096,1068
+0:160 # 75d7b39f
+0:162 action=idle air=0 energy=3 food=0 lives=8 foe10=- foe11=- foe13=- foe14=- foe9=- !respawn !sound:7 !frames:bounce=60
+0:163 air=1
+0:164 air=0
+0:170 > hero=2304,672,0,0,R platform4=2392,2022 view=2160,557 foe10@=- foe11@=- foe13@=- foe14@=- foe9@=- loot=-
+0:170 # e9509088
+0:180 > view=2160,560
+0:180 # ec951f1b
+0:190 > 
+0:190 # 7848502b
+0:200 > 
+0:200 # c9c0a975
+0:210 > 
+0:210 # fc09e897
+0:220 > 
+0:220 # 6e51eab5
+0:230 > 
+0:230 # ed4fe2f4
+0:240 > 
+0:240 # ed3d2710
+0:250 > 
+0:250 # 21131d2e
+0:259 # 96a17bb7
 end
 
 case plat_6b_12_f08_under

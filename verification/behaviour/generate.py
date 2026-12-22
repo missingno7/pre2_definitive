@@ -403,6 +403,90 @@ def boss_leap(cat):
 
 
 @family
+def boss_zero(cat):
+    """The hit that leaves a gorilla exactly 0 energy: he fights on, only less than 0 defeats him.
+    25 is what three club hits leave of level 2's 100 and one of level 8's 50."""
+    for lv, ex in ((2, False), (2, True), (8, True)):
+        b = cat[lv, ex].boss
+        for dx in (-125, -100, 0, 70):
+            for style in ("strikeleft", "jumpstrike", "jumpleft"):
+                yield Scenario("zero_%s_%+d_%s" % (hx(lv, ex), dx, style), "boss_zero", "boss of level %X with one club hit's energy: %s from %+d" % (lv, style, dx),
+                               lv, 300, ex, (b["BossX"] + dx, b["BossY"]), setup={"weapon": 0, "boss_energy": 25}, keys=fight_keys(style))
+
+
+@family
+def boss_calm(cat):
+    """A gorilla provoked, left alone until he calms down, and visited again: he must have forgotten."""
+    for lv, ex in ((2, False), (8, True)):
+        b = cat[lv, ex].boss
+        for dx, n, away, back in ((-125, 34, 30, 85), (-85, 28, 50, 40), (180, 31, 20, 30), (190, 37, 55, 75), (-150, 22, 40, 60), (150, 40, 40, 50)):
+            to, fro = ("right", "left") if dx < 0 else ("left", "right")
+            yield Scenario("calm_%s_%+d_%d" % (hx(lv, ex), dx, n), "boss_calm", "boss of level %X provoked for %d ticks from %+d, left, visited again" % (lv, n, dx),
+                           lv, 300, ex, (b["BossX"] + dx, b["BossY"]), setup={"weapon": 0},
+                           keys=[(k, k + 1, "fire " + to) for k in range(2, n, 6)] + [(n + 2, n + away, fro), (n + away + 1, n + away + back, to)] +
+                                [(k, k + 1, "fire " + to) for k in range(n + away + back + 2, 300, 6)])
+
+
+@family
+def wind(cat):
+    """The wind of the snow level's second part. It starts at frame 440 and grows in three steps
+    until frame 1320 and after, so these runs are long."""
+    refill = [(t, {"energy": 3}) for t in range(150, 1500, 150)]
+    for n, keys in {"stand": [], "walk": [(0, 1500, "right")], "walkleft": [(0, 420, "right"), (421, 1500, "left")],
+                    "turn": [(k, k + 60, ("left", "right")[k // 61 % 2]) for k in range(0, 1500, 61)],
+                    "jump": [(k, k + 9, "right up") for k in range(0, 1500, 24)], "creep": [(0, 1500, "right down")]}.items():
+        yield Scenario("wind_%s" % n, "wind", "level F until the wind is strong: %s" % n, 15, 1500, False, None, events=refill, keys=keys)
+    for t in (25, 90, 141):         # the wind starts over with the restart
+        yield Scenario("wind_die%d" % t, "wind", "level F: a life lost at tick %d, then the wind" % t, 15, 1000, False, None, events=refill,
+                       keys=[(0, 20, "right"), (t, t, "f1"), (t + 200, 1000, "right")])
+
+
+@family
+def restart(cat):
+    """An item taken, then a life lost: what stays taken and what comes back. One item of each kind,
+    and the first record of each level's list."""
+    seen = set()
+    for (lv, ex), L in sorted(cat.items()):
+        for i, x, y, f in L.items:
+            kind = SPECIAL.get(itype(f), "food" if itype(f) <= 0x14 else "score")
+            if kind in ("exit", "warp") or (kind in seen and i) or (ex and lv not in (8, 9)):
+                continue
+            seen.add(kind)
+            yield Scenario("restart_%s_%02d_%s" % (hx(lv, ex), i, kind), "restart", "level %X item %d (%s) taken, then a life lost" % (lv, i, kind),
+                           lv, 110, ex, (x, y), keys=[(12, 24, "right"), (30, 30, "f1"), (70, 90, "left")])
+
+
+@family
+def carry(cat):
+    """A secret uncovered, then the level left: the next stage and level 0Ah forget it, the other
+    bonus rooms (0Bh and up) go on counting."""
+    for lv, mode in ((0, 1), (1, 1), (3, 1), (4, 1), (7, 1), (1, 0xFF), (2, 0xFF), (3, 0xFF)):
+        done = 0
+        for _, c, r, t in cat[lv, False].cells:
+            for n, (dx, dy, k) in {"l": (-20, 16, "fire right"), "below": (8, 56, "fire up")}.items():
+                if done < (6 if lv not in (1, 2) else 24):
+                    done += 1
+                    yield Scenario("carry_%s_%s_%02X%02X_%s" % (hx(lv, False), "exit" if mode == 1 else "warp", c, r, n), "carry",
+                                   "level %X: a secret at (%d,%d) struck, then the %s" % (lv, c, r, "exit" if mode == 1 else "warp"), lv, 110, False,
+                                   (max(c * 16 + dx, 8), max(r * 16 + dy, 24)), events=[(100, {"level_end": mode})],
+                                   keys=[(q, q + 2, k) for q in range(6, 90, 10)], segments=2)
+
+
+@family
+def flee(cat):
+    """The wandering bird flees from a strike nearer than 100 pixels, faster from one nearer than 60:
+    the hero strikes at just about these distances."""
+    for (lv, ex), L in cat.items():
+        for i, kind, x, y, hp, only in L.entities:
+            if kind != 6 or (ex and lv == 0x0D):
+                continue
+            for dx, dy in ((-105, 0), (105, 0), (-102, 31), (53, 39), (-51, 34), (-48, -39), (48, 36), (96, -28)):
+                for p in (4, 5, 7):
+                    yield Scenario("flee_%s_%02d_%+d_%+d_p%d" % (hx(lv, ex), i, dx, dy, p), "flee", "level %X creature %d, struck at every %d ticks from (%d,%d)" % (lv, i, p, dx, dy),
+                                   lv, 160, ex, (max(x + dx, 8), max(y + dy, 24)), keys=[(k, k + 1, "fire") for k in range(2, 160, p)])
+
+
+@family
 def tree(cat):
     """The level 5 fight, through its cave passage: every phase, hit and contact, and beside the arena."""
     for ex in (False, True):

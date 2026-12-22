@@ -1,144 +1,157 @@
 behaviour	scenarios that show it	cases of the corpus that show it (at most 6)
-block: level 8 armed > rising	40	trap_8x_12_+8 trap_8x_14_+8
+block: level 8 armed > rising	52	trap_8x_12_+8 trap_8x_14_+8
 block: level 8 done > armed	24	trap_8x_12_+8 trap_8x_14_+8
-block: level 8 rising > armed	23	trap_8x_12_+8 trap_8x_14_+8
-block: level 8 rising > done	35	trap_8x_12_+8 trap_8x_14_+8
-block: level 8 rising > rising	41	trap_8x_12_+8 trap_8x_14_+8
+block: level 8 rising > armed	32	trap_8x_12_+8 trap_8x_14_+8
+block: level 8 rising > done	38	trap_8x_12_+8 trap_8x_14_+8
+block: level 8 rising > rising	53	trap_8x_12_+8 trap_8x_14_+8
 block: level D armed > rising	32	any_Db_04 any_Db_16 item_Dx_39_074 trap_Db_14_die110 trap_Db_14_die20 trap_Db_14_die60
 block: level D done > armed	9	trap_Db_14_die110 trap_Db_14_die60
 block: level D rising > armed	1	trap_Db_14_die20
 block: level D rising > done	44	any_Db_04 any_Db_16 item_Dx_39_074 trap_Db_14_die110 trap_Db_14_die20 trap_Db_14_die60
 block: level D rising > rising	46	any_Db_04 any_Db_16 item_Dx_39_074 trap_Db_14_die110 trap_Db_14_die20 trap_Db_14_die60
+boss 2: fights on with energy 0	4	zero_2b_-100_jumpstrike zero_2b_-125_strikeleft zero_2x_-100_jumpstrike zero_2x_-125_strikeleft
 boss 2: hit in stage 0	8	boss_2x_ll_run_w1 boss_2x_ll_run_w3
 boss 2: hit in stage 1	11	any_2b_05 any_2x_19 boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0
 boss 2: hit in stage 2	12	any_2x_14 any_2x_19 boss_2b_l_strike_w3 boss_2x_l_strike_w3
-boss 2: hit in stage 3	6	boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2x_l_strikeleft_w0 boss_2x_on_jumpleft_w3 leave_2b_boss leave_2x_boss
+boss 2: hit in stage 3	11	boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2x_l_strikeleft_w0 boss_2x_on_jumpleft_w3 calm_2b_+150_40 leave_2b_boss
 boss 2: hit in stage 4	2	boss_2b_on_strikeleft_w3 boss_2x_on_strikeleft_w3
 boss 2: hit in stage 7	6	boss_2b_r_jumpleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w3
 boss 2: stage - > 0 after a long wait	2	leave_2b_boss leave_2x_boss
-boss 2: stage 0 > 1	82	any_2b_05 any_2x_14 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3
+boss 2: stage 0 > 1	93	any_2b_05 any_2x_14 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3
 boss 2: stage 0 > 1 after a long wait	21	boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0 enemy_2x_34_k9_walkin
-boss 2: stage 1 > 0	182	any_2b_05 any_2b_17 boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1
-boss 2: stage 1 > 2	312	any_2x_19 boss_2b_l_strike_w3 boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w0
-boss 2: stage 1 > 2 after a long wait	56	any_2x_14 clear_bomb_2x_-72_40
-boss 2: stage 1 > 3	2	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0
+boss 2: stage 1 > 0	204	any_2b_05 any_2b_17 boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1
+boss 2: stage 1 > 2	338	any_2x_19 boss_2b_l_strike_w3 boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w0
+boss 2: stage 1 > 2 after a long wait	60	any_2x_14 calm_2b_+190_37 calm_2b_-125_34 calm_2b_-150_22 calm_2b_-85_28 clear_bomb_2x_-72_40
+boss 2: stage 1 > 3	3	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0 calm_2b_+150_40
 boss 2: stage 1 > 5	11	any_2b_05 any_2x_19 boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0
-boss 2: stage 2 > 1	215	any_2x_19 boss_2b_r_jumpleft_w1 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w1 boss_2x_r_jumpstrike_w1
-boss 2: stage 2 > 3	258	boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3
-boss 2: stage 2 > 4	4	leap_2b_+78_e27 leap_2b_-78_e27
+boss 2: stage 2 > 1	236	any_2x_19 boss_2b_r_jumpleft_w1 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w1 boss_2x_r_jumpstrike_w1
+boss 2: stage 2 > 3	285	boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3
+boss 2: stage 2 > 4	6	leap_2b_+78_e27 leap_2b_-78_e27 zero_2b_-100_jumpstrike zero_2x_-100_jumpstrike
 boss 2: stage 2 > 5	1	any_2x_19
 boss 2: stage 2 > 6	11	any_2x_14 boss_2b_l_strike_w3 boss_2x_l_strike_w3
 boss 2: stage 3 > 2	2	boss_2b_r_jumpleft_w1 boss_2x_r_jumpleft_w1
-boss 2: stage 3 > 4	52	boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 boss_2x_on_strikeleft_w3
-boss 2: stage 3 > 5	2	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0
-boss 2: stage 3 > 6	4	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 leave_2b_boss leave_2x_boss
-boss 2: stage 3 > 7	203	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1
-boss 2: stage 4 > 3	54	boss_2b_on_jumpleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 leap_2b_+78_e27 leap_2b_-156_e27
+boss 2: stage 3 > 4	58	boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 boss_2x_on_strikeleft_w3
+boss 2: stage 3 > 5	7	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0 calm_2b_+150_40 zero_2b_-100_jumpstrike zero_2b_-125_strikeleft zero_2x_-100_jumpstrike
+boss 2: stage 3 > 6	6	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 leave_2b_boss leave_2x_boss zero_2b_-125_strikeleft zero_2x_-125_strikeleft
+boss 2: stage 3 > 7	229	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1
+boss 2: stage 4 > 3	62	boss_2b_on_jumpleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 leap_2b_+78_e27 leap_2b_-156_e27
 boss 2: stage 4 > 6	2	boss_2b_on_strikeleft_w3 boss_2x_on_strikeleft_w3
-boss 2: stage 5 > 1	13	any_2b_05 any_2x_19 boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2x_l_strikeleft_w0 boss_2x_r_jumpleft_w0
-boss 2: stage 6 > -	19	any_2x_14 boss_2b_l_strike_w3 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w3 boss_2x_l_strike_w3
+boss 2: stage 5 > 1	18	any_2b_05 any_2x_19 boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2x_l_strikeleft_w0 boss_2x_r_jumpleft_w0
+boss 2: stage 6 > -	21	any_2x_14 boss_2b_l_strike_w3 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w3 boss_2x_l_strike_w3
 boss 2: stage 7 > 0	4	boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3
-boss 2: stage 7 > 1	180	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3
+boss 2: stage 7 > 1	204	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3
 boss 2: stage 7 > 1 after a long wait	4	boss_2x_r_run_w1 boss_2x_r_run_w3
 boss 2: stage 7 > 6	2	boss_2b_r_jumpleft_w3 boss_2x_r_jumpleft_w3
-boss 2: stages 0 > 1 > 0	31	boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3 enemy_2x_34_k9_walkin item_2x_05_0DE
-boss 2: stages 0 > 1 > 2	51	any_2x_14 boss_2b_r_jumpleft_w0 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w0 boss_2x_r_run_w1
+boss 2: stages 0 > 1 > 0	33	boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3 enemy_2x_34_k9_walkin item_2x_05_0DE
+boss 2: stages 0 > 1 > 2	60	any_2x_14 boss_2b_r_jumpleft_w0 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w0 boss_2x_r_run_w1
 boss 2: stages 0 > 1 > 5	1	any_2b_05
-boss 2: stages 1 > 0 > 1	43	boss_2b_r_jumpleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w0 boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3
-boss 2: stages 1 > 2 > 1	215	any_2x_19 boss_2b_r_jumpleft_w1 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w1 boss_2x_r_jumpstrike_w1
-boss 2: stages 1 > 2 > 3	258	boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3
-boss 2: stages 1 > 2 > 4	4	leap_2b_+78_e27 leap_2b_-78_e27
+boss 2: stages 1 > 0 > 1	54	boss_2b_r_jumpleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w0 boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3
+boss 2: stages 1 > 2 > 1	236	any_2x_19 boss_2b_r_jumpleft_w1 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w1 boss_2x_r_jumpstrike_w1
+boss 2: stages 1 > 2 > 3	285	boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3
+boss 2: stages 1 > 2 > 4	6	leap_2b_+78_e27 leap_2b_-78_e27 zero_2b_-100_jumpstrike zero_2x_-100_jumpstrike
 boss 2: stages 1 > 2 > 5	1	any_2x_19
 boss 2: stages 1 > 2 > 6	11	any_2x_14 boss_2b_l_strike_w3 boss_2x_l_strike_w3
-boss 2: stages 1 > 3 > 7	2	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0
+boss 2: stages 1 > 3 > 7	3	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0 calm_2b_+150_40
 boss 2: stages 1 > 5 > 1	11	any_2b_05 any_2x_19 boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0
-boss 2: stages 2 > 1 > 0	8	boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3
-boss 2: stages 2 > 1 > 2	210	any_2x_19 boss_2b_r_jumpleft_w1 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w1 leap_2b_-156_e27
+boss 2: stages 2 > 1 > 0	12	boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3
+boss 2: stages 2 > 1 > 2	229	any_2x_19 boss_2b_r_jumpleft_w1 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_r_jumpleft_w1 calm_2b_+180_31
 boss 2: stages 2 > 3 > 2	2	boss_2b_r_jumpleft_w1 boss_2x_r_jumpleft_w1
-boss 2: stages 2 > 3 > 4	52	boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 boss_2x_on_strikeleft_w3
-boss 2: stages 2 > 3 > 5	2	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0
-boss 2: stages 2 > 3 > 7	164	boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w0
-boss 2: stages 2 > 4 > 3	4	leap_2b_+78_e27 leap_2b_-78_e27
+boss 2: stages 2 > 3 > 4	58	boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 boss_2x_on_strikeleft_w3
+boss 2: stages 2 > 3 > 5	5	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0 calm_2b_+150_40 zero_2b_-125_strikeleft zero_2x_-125_strikeleft
+boss 2: stages 2 > 3 > 6	2	zero_2b_-125_strikeleft zero_2x_-125_strikeleft
+boss 2: stages 2 > 3 > 7	181	boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2b_r_jumpleft_w3 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w0
+boss 2: stages 2 > 4 > 3	6	leap_2b_+78_e27 leap_2b_-78_e27 zero_2b_-100_jumpstrike zero_2x_-100_jumpstrike
 boss 2: stages 2 > 5 > 1	1	any_2x_19
 boss 2: stages 2 > 6 > -	11	any_2x_14 boss_2b_l_strike_w3 boss_2x_l_strike_w3
 boss 2: stages 3 > 2 > 1	2	boss_2b_r_jumpleft_w1 boss_2x_r_jumpleft_w1
-boss 2: stages 3 > 4 > 3	50	boss_2b_on_jumpleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 leap_2b_-156_e27 leap_2b_-156_e28
+boss 2: stages 3 > 4 > 3	56	boss_2b_on_jumpleft_w3 boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3 leap_2b_-156_e27 leap_2b_-156_e28
 boss 2: stages 3 > 4 > 6	2	boss_2b_on_strikeleft_w3 boss_2x_on_strikeleft_w3
-boss 2: stages 3 > 5 > 1	2	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0
-boss 2: stages 3 > 6 > -	4	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 leave_2b_boss leave_2x_boss
+boss 2: stages 3 > 5 > 1	7	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0 calm_2b_+150_40 zero_2b_-100_jumpstrike zero_2b_-125_strikeleft zero_2x_-100_jumpstrike
+boss 2: stages 3 > 6 > -	6	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 leave_2b_boss leave_2x_boss zero_2b_-125_strikeleft zero_2x_-125_strikeleft
 boss 2: stages 3 > 7 > 0	4	boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3
-boss 2: stages 3 > 7 > 1	180	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3
+boss 2: stages 3 > 7 > 1	204	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2b_r_jumpleft_w1 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3
 boss 2: stages 3 > 7 > 6	2	boss_2b_r_jumpleft_w3 boss_2x_r_jumpleft_w3
+boss 2: stages 4 > 3 > 5	2	zero_2b_-100_jumpstrike zero_2x_-100_jumpstrike
 boss 2: stages 4 > 3 > 6	4	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 leave_2b_boss leave_2x_boss
-boss 2: stages 4 > 3 > 7	41	boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 leap_2b_+78_e27 leap_2b_-156_e27 leap_2b_-156_e28 leap_2b_-78_e27
+boss 2: stages 4 > 3 > 7	49	boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3 leap_2b_+78_e27 leap_2b_-156_e27 leap_2b_-156_e28 leap_2b_-78_e27
 boss 2: stages 4 > 6 > -	2	boss_2b_on_strikeleft_w3 boss_2x_on_strikeleft_w3
 boss 2: stages 5 > 1 > 0	1	any_2b_05
-boss 2: stages 5 > 1 > 2	10	any_2x_19 boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0
-boss 2: stages 5 > 1 > 3	2	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0
+boss 2: stages 5 > 1 > 2	14	any_2x_19 boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0 zero_2b_-100_jumpstrike zero_2b_-125_strikeleft zero_2x_-100_jumpstrike
+boss 2: stages 5 > 1 > 3	3	boss_2b_l_strikeleft_w0 boss_2x_l_strikeleft_w0 calm_2b_+150_40
 boss 2: stages 5 > 1 > 5	3	any_2x_19 boss_2b_r_jumpleft_w0 boss_2x_r_jumpleft_w0
 boss 2: stages 6 > - > 0	2	leave_2b_boss leave_2x_boss
 boss 2: stages 7 > 0 > 1	4	boss_2x_ll_strikeleft_w1 boss_2x_ll_strikeleft_w3
-boss 2: stages 7 > 1 > 0	154	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w0
-boss 2: stages 7 > 1 > 2	45	boss_2b_r_jumpleft_w1 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w1 boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3
+boss 2: stages 7 > 1 > 0	170	boss_2b_l_strikeleft_w0 boss_2b_r_jumpleft_w0 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w0
+boss 2: stages 7 > 1 > 2	55	boss_2b_r_jumpleft_w1 boss_2x_ll_run_w1 boss_2x_ll_run_w3 boss_2x_r_jumpleft_w1 boss_2x_r_jumpstrike_w1 boss_2x_r_jumpstrike_w3
 boss 2: stages 7 > 6 > -	2	boss_2b_r_jumpleft_w3 boss_2x_r_jumpleft_w3
+boss 8: fights on with energy 0	3	zero_8x_+70_strikeleft zero_8x_-125_strikeleft
 boss 8: hit in stage 2	5	boss_8x_ll_jumpstrike_w3 leave_8x_boss
-boss 8: hit in stage 3	17	boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3 boss_8x_r_strike_w1 boss_8x_r_strike_w3
-boss 8: hit in stage 4	5	boss_8x_on_jumpleft_w0 boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3 boss_8x_r_strikeleft_w0
-boss 8: stage - > 0 after a long wait	2	boss_8x_ll_jumpstrike_w3 leave_8x_boss
-boss 8: stage 0 > 1	18	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
-boss 8: stage 1 > 0	56	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 leap_8x_-237_e27 leap_8x_-75_e27
-boss 8: stage 1 > 2	250	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_jumpstrike_w3
-boss 8: stage 2 > 1	167	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
-boss 8: stage 2 > 1 after a long wait	5	leap_8x_+240_e27 leap_8x_+240_e28
-boss 8: stage 2 > 3	161	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1
+boss 8: hit in stage 3	18	boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3 boss_8x_r_strike_w1 boss_8x_r_strike_w3
+boss 8: hit in stage 4	7	boss_8x_on_jumpleft_w0 boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3 boss_8x_r_strikeleft_w0 zero_8x_+70_strikeleft
+boss 8: stage - > 0	1	boss_8x_ll_jumpstrike_w3
+boss 8: stage - > 0 after a long wait	1	leave_8x_boss
+boss 8: stage 0 > 1	21	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
+boss 8: stage 1 > 0	63	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 calm_8x_+190_37 calm_8x_-150_22 leap_8x_-237_e27 leap_8x_-75_e27
+boss 8: stage 1 > 2	268	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_jumpstrike_w3
+boss 8: stage 2 > 0	1	calm_8x_+150_40
+boss 8: stage 2 > 1	182	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
+boss 8: stage 2 > 1 after a long wait	6	calm_8x_+190_37 leap_8x_+240_e27 leap_8x_+240_e28
+boss 8: stage 2 > 3	177	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1
 boss 8: stage 2 > 3 after a long wait	3	boss_8x_ll_run_w1 boss_8x_ll_run_w3
 boss 8: stage 2 > 4	4	leap_8x_-75_e27 leap_8x_-78_e27
 boss 8: stage 2 > 6	5	boss_8x_ll_jumpstrike_w3 leave_8x_boss
 boss 8: stage 3 > 0	15	boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
 boss 8: stage 3 > 2	16	boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_on_run_w1 boss_8x_on_run_w3 boss_8x_r_run_w1 boss_8x_r_run_w3
 boss 8: stage 3 > 2 after a long wait	5	boss_8x_r_stand_w0 boss_8x_r_strike_w0
-boss 8: stage 3 > 4	66	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_jumpleft_w3
+boss 8: stage 3 > 4	74	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_jumpleft_w3
+boss 8: stage 3 > 5	1	zero_8x_-125_strikeleft
 boss 8: stage 3 > 6	7	boss_8x_r_strike_w1 boss_8x_r_strike_w3
-boss 8: stage 3 > 7	130	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
+boss 8: stage 3 > 7	146	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
 boss 8: stage 3 > 7 after a long wait	2	boss_8x_l_strike_w0 leap_8x_-78_e28
-boss 8: stage 4 > 3	65	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
-boss 8: stage 4 > 5	2	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0
+boss 8: stage 4 > 3	69	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
+boss 8: stage 4 > 5	4	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0 zero_8x_+70_strikeleft
 boss 8: stage 4 > 6	3	boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3
-boss 8: stage 5 > 1	2	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0
+boss 8: stage 5 > 1	5	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0 zero_8x_+70_strikeleft zero_8x_-125_strikeleft
 boss 8: stage 6 > -	14	boss_8x_ll_jumpstrike_w3 boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3 boss_8x_r_strike_w1 boss_8x_r_strike_w3 leave_8x_boss
-boss 8: stage 7 > 1	112	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
-boss 8: stages 0 > 1 > 2	18	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
-boss 8: stages 1 > 0 > 1	3	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3
-boss 8: stages 1 > 2 > 1	171	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1 boss_8x_on_run_w3
-boss 8: stages 1 > 2 > 3	161	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1
+boss 8: stage 7 > 1	126	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
+boss 8: stages - > - > 0	1	boss_8x_ll_jumpstrike_w3
+boss 8: stages 0 > 1 > 2	21	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
+boss 8: stages 1 > 0 > 1	5	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 calm_8x_+190_37
+boss 8: stages 1 > 2 > 0	1	calm_8x_+150_40
+boss 8: stages 1 > 2 > 1	187	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1 boss_8x_on_run_w3
+boss 8: stages 1 > 2 > 3	177	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1
 boss 8: stages 1 > 2 > 4	4	leap_8x_-75_e27 leap_8x_-78_e27
 boss 8: stages 1 > 2 > 6	5	boss_8x_ll_jumpstrike_w3 leave_8x_boss
-boss 8: stages 2 > 1 > 2	172	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
+boss 8: stages 2 > 0 > 1	1	calm_8x_+150_40
+boss 8: stages 2 > 1 > 0	1	calm_8x_+190_37
+boss 8: stages 2 > 1 > 2	188	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
 boss 8: stages 2 > 3 > 0	15	boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
 boss 8: stages 2 > 3 > 2	19	boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1 boss_8x_on_run_w1 boss_8x_on_run_w3 boss_8x_r_stand_w0 boss_8x_r_strike_w0
-boss 8: stages 2 > 3 > 4	66	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_jumpleft_w3
+boss 8: stages 2 > 3 > 4	74	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_jumpleft_w3
+boss 8: stages 2 > 3 > 5	1	zero_8x_-125_strikeleft
 boss 8: stages 2 > 3 > 6	7	boss_8x_r_strike_w1 boss_8x_r_strike_w3
-boss 8: stages 2 > 3 > 7	105	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
+boss 8: stages 2 > 3 > 7	118	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
 boss 8: stages 2 > 4 > 3	4	leap_8x_-75_e27 leap_8x_-78_e27
 boss 8: stages 2 > 6 > -	5	boss_8x_ll_jumpstrike_w3 leave_8x_boss
 boss 8: stages 3 > 0 > 1	15	boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1 boss_8x_on_run_w3
 boss 8: stages 3 > 2 > 1	1	boss_8x_l_strike_w1
 boss 8: stages 3 > 2 > 3	20	boss_8x_ll_jumpstrike_w1 boss_8x_on_run_w1 boss_8x_on_run_w3 boss_8x_r_run_w1 boss_8x_r_run_w3 boss_8x_r_stand_w0
-boss 8: stages 3 > 4 > 3	61	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
-boss 8: stages 3 > 4 > 5	2	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0
+boss 8: stages 3 > 4 > 3	65	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
+boss 8: stages 3 > 4 > 5	4	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0 zero_8x_+70_strikeleft
 boss 8: stages 3 > 4 > 6	3	boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3
+boss 8: stages 3 > 5 > 1	1	zero_8x_-125_strikeleft
 boss 8: stages 3 > 6 > -	7	boss_8x_r_strike_w1 boss_8x_r_strike_w3
-boss 8: stages 3 > 7 > 1	112	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
+boss 8: stages 3 > 7 > 1	126	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3
 boss 8: stages 4 > 3 > 2	2	boss_8x_r_run_w1 boss_8x_r_run_w3
-boss 8: stages 4 > 3 > 7	36	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1 boss_8x_on_run_w3
-boss 8: stages 4 > 5 > 1	2	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0
+boss 8: stages 4 > 3 > 7	40	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w1 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1 boss_8x_on_run_w3
+boss 8: stages 4 > 5 > 1	4	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0 zero_8x_+70_strikeleft
 boss 8: stages 4 > 6 > -	2	boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3
-boss 8: stages 5 > 1 > 2	2	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0
-boss 8: stages 6 > - > 0	2	boss_8x_ll_jumpstrike_w3 leave_8x_boss
-boss 8: stages 7 > 1 > 0	56	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 leap_8x_-237_e27 leap_8x_-75_e27
-boss 8: stages 7 > 1 > 2	56	boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
-creature 0: - > 0	529	any_4x_06 any_4x_09 any_4x_16 any_7x_18 enemy_4b_01_k2_stomp enemy_4x_02_k2_behind
-creature 0: 0 > -	320	any_4x_06 enemy_4x_02_k2_behind enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemy_4x_26_k9_strike item_4x_33_0E2
+boss 8: stages 5 > 1 > 2	5	boss_8x_on_jumpleft_w0 boss_8x_r_strikeleft_w0 zero_8x_+70_strikeleft zero_8x_-125_strikeleft
+boss 8: stages 6 > - > 0	1	leave_8x_boss
+boss 8: stages 7 > 1 > 0	62	boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 calm_8x_-150_22 leap_8x_-237_e27 leap_8x_-75_e27 zero_8x_-125_strikeleft
+boss 8: stages 7 > 1 > 2	64	boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_jumpleft_w0 boss_8x_on_run_w1
+creature 0: - > 0	530	any_4x_06 any_4x_09 any_4x_16 any_7x_18 enemy_4b_01_k2_stomp enemy_4x_02_k2_behind
+creature 0: 0 > -	321	any_4x_06 enemy_4x_02_k2_behind enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemy_4x_26_k9_strike item_4x_33_0E2
 creature 0: 0 > 1	457	any_4x_02 any_4x_06 any_4x_09 any_4x_16 any_7x_09 any_7x_18
 creature 0: 0 > dying	1	any_7x_09
 creature 0: 1 > -	91	enemy_4x_25_k9_walkin enemy_4x_26_k9_strike enemy_4x_27_k11_strike enemyst_k0_3b_03_xf_walkin glide_k11_4b_18_+60_100_float
@@ -161,26 +174,26 @@ creature 0: killed, weapon 0	39	enemy_4x_37_k11_strike enemyst_k0_3b_03_xf_walki
 creature 0: killed, weapon 1	4	enemyst_k0_3b_03_w1_strike enemyst_k0_3b_04_w1_strike
 creature 0: killed, weapon 2	5	cell_7b_05_r_w2 enemyst_k0_3b_04_w2_strike
 creature 0: killed, weapon 3	8	any_4x_02 any_7x_09 cell_7b_06_r_w3 enemyst_k0_3b_04_w3_strike
-creature 10: - > 0	1846	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
+creature 10: - > 0	1891	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
 creature 10: 0 > -	2	enemy_8x_28_k10_walkin enemy_8x_29_k10_walkin
-creature 10: 0 > 1	1845	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
+creature 10: 0 > 1	1890	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
 creature 10: 1 > -	3	enemyst_k6_8x_51_e0_walkin item_8x_66_08B
-creature 10: 1 > 2	1845	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
-creature 10: 2 > -	278	any_6b_02 any_6b_09 any_7x_09 any_8x_17 cell_8x_11_below_w0 end_8x_exitfly
+creature 10: 1 > 2	1890	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
+creature 10: 2 > -	290	any_6b_02 any_6b_09 any_7x_09 any_8x_17 cell_8x_11_below_w0 end_8x_exitfly
 creature 10: 2 > 0	32	glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float
 creature 10: 2 > 3	518	any_0x_20 any_3b_00 cave_5b_19_enter cell_7b_05_r_w2 cell_8x_11_below_w0 leave_5b_boss
-creature 10: 2 > dying	445	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
+creature 10: 2 > dying	476	any_0x_20 any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09
 creature 10: 3 > -	477	any_0x_20 any_3b_00 cave_5b_19_enter cell_7b_05_r_w2 cell_8x_11_below_w0 leave_5b_boss
-creature 10: dying > -	418	any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09 any_7x_18
+creature 10: dying > -	449	any_1x_11 any_1x_12 any_3b_00 any_6b_02 any_6b_09 any_7x_18
 creature 10: glided onto, slow	3	glide_k10_0b_10_+0_70_float itemst_key5_0b_11
-creature 10: hit with weapon 0	314	any_1x_12 cell_8x_03_r_w0 cell_8x_11_below_w0 ctl_ground_07_15 enemyst_k7_2b_05_xfend_strike fly_0b_climb0
+creature 10: hit with weapon 0	345	any_1x_12 cell_8x_03_r_w0 cell_8x_11_below_w0 ctl_ground_07_15 enemyst_k7_2b_05_xfend_strike flee_8x_51_-102_+31_p4
 creature 10: hit with weapon 1	33	any_6b_02 cell_2b_06_top_w1 enemyst_k7_2b_05_w1_strike
 creature 10: hit with weapon 2	80	any_3b_00 cell_1b_03_top_w2 cell_7b_05_r_w2 cell_8x_03_top_w2 leave_5b_boss tree_5x_up_ph2_w2_2
 creature 10: hit with weapon 3	80	any_1x_11 any_7x_09 any_7x_18 cell_7b_06_r_w3 enemyst_k6_8x_51_w3_strike enemyst_k7_2b_05_w3_strike
 creature 10: killed, flying weapon 0	2	any_0x_20 any_6b_09
 creature 10: killed, flying weapon 1	1	any_6b_02
 creature 10: killed, flying weapon 2	1	any_8x_17
-creature 10: killed, weapon 0	281	any_1x_12 cell_8x_03_r_w0 cell_8x_11_below_w0 ctl_ground_07_15 enemyst_k6_8x_51_xf_walkin enemyst_k7_2b_05_xfend_strike
+creature 10: killed, weapon 0	312	any_1x_12 cell_8x_03_r_w0 cell_8x_11_below_w0 ctl_ground_07_15 enemyst_k6_8x_51_xf_walkin enemyst_k7_2b_05_xfend_strike
 creature 10: killed, weapon 1	27	cell_2b_06_top_w1 enemyst_k7_2b_05_w1_strike
 creature 10: killed, weapon 2	53	any_3b_00 cell_1b_03_top_w2 cell_8x_03_top_w2 tree_5x_up_ph2_w2_2
 creature 10: killed, weapon 3	80	any_1x_11 any_7x_09 any_7x_18 cell_7b_06_r_w3 enemyst_k6_8x_51_w3_strike enemyst_k7_2b_05_w3_strike
@@ -198,14 +211,14 @@ creature 11: killed, weapon 0	9	cell_8x_11_below_w0 enemy_4b_34_k8_strike
 creature 11: killed, weapon 1	1	any_4x_06
 creature 11: killed, weapon 2	1	any_4x_09
 creature 11: killed, weapon 3	2	any_4x_02 any_8x_05
-creature 12: - > 0	994	any_6b_02 any_6b_09 any_6x_16 any_6x_20 any_7b_15 any_7x_18
+creature 12: - > 0	1039	any_6b_02 any_6b_09 any_6x_16 any_6x_20 any_7b_15 any_7x_18
 creature 12: 0 > -	7	enemy_8x_33_k8_behind item_6x_43_0E2
-creature 12: 0 > 1	989	any_6b_02 any_6b_09 any_6x_16 any_6x_20 any_7b_15 any_7x_18
-creature 12: 1 > -	320	any_7b_15 cave_6b_12_fly cave_8x_16_enter cave_8x_19_enter enemy_6b_35_k5_behind enemy_6b_35_k5_strikeup
-creature 12: 1 > dying	136	any_6b_02 any_6b_09 any_6x_16 any_6x_20 any_7b_15 any_7x_18
-creature 12: dying > -	62	any_6b_02 any_7b_15 any_8x_05 any_Db_04 any_Db_16 cell_8x_03_r_w0
+creature 12: 0 > 1	1034	any_6b_02 any_6b_09 any_6x_16 any_6x_20 any_7b_15 any_7x_18
+creature 12: 1 > -	329	any_7b_15 cave_6b_12_fly cave_8x_16_enter cave_8x_19_enter enemy_6b_35_k5_behind enemy_6b_35_k5_strikeup
+creature 12: 1 > dying	169	any_6b_02 any_6b_09 any_6x_16 any_6x_20 any_7b_15 any_7x_18
+creature 12: dying > -	84	any_6b_02 any_7b_15 any_8x_05 any_Db_04 any_Db_16 cell_8x_03_r_w0
 creature 12: glided onto, slow	1	cave_6b_12_fly
-creature 12: hit with weapon 0	46	any_6x_20 cave_6b_12_fly cell_8x_03_r_w0 item_Dx_45_0D1
+creature 12: hit with weapon 0	79	any_6x_20 cave_6b_12_fly cell_8x_03_r_w0 flee_8x_51_-102_+31_p4 item_Dx_45_0D1
 creature 12: hit with weapon 1	3	any_Db_16 cell_Db_00_below_w1
 creature 12: hit with weapon 2	9	cell_7b_01_r_w2 cell_8x_03_top_w2
 creature 12: hit with weapon 3	6	cell_Db_00_top_w3 enemyst_k6_8x_51_w3_strike
@@ -213,41 +226,41 @@ creature 12: killed, flying weapon 0	2	any_6b_09 any_6x_20
 creature 12: killed, flying weapon 1	3	any_6b_02 any_Db_04
 creature 12: killed, flying weapon 3	2	any_6x_16 any_7b_15
 creature 12: killed, stomped	10	any_6b_02 cell_8x_11_below_w0
-creature 12: killed, weapon 0	76	cell_8x_03_r_w0 item_Dx_45_0D1
+creature 12: killed, weapon 0	109	cell_8x_03_r_w0 flee_8x_51_-102_+31_p4 item_Dx_45_0D1
 creature 12: killed, weapon 1	13	any_Db_16 cell_7b_08_l_w1 cell_7b_08_r_w1 cell_Db_00_below_w1
 creature 12: killed, weapon 2	13	cell_7b_01_r_w2 cell_7b_05_r_w2 cell_8x_03_top_w2
 creature 12: killed, weapon 3	20	any_7x_18 any_8x_05 cell_7b_06_r_w3 cell_7b_08_top_w3 cell_Db_00_top_w3 enemyst_k6_8x_51_w3_strike
-creature 1: - > 0	1349	any_1x_07 any_1x_11 any_1x_12 any_2x_22 any_4x_16 any_4x_23
-creature 1: 0 > -	932	any_1x_07 any_4x_09 any_4x_16 any_4x_23 any_5x_05 any_6x_22
-creature 2: - > 0	591	any_2x_22 any_4b_01 any_4x_06 any_4x_09 any_4x_16 any_4x_23
-creature 2: 0 > -	266	any_4x_06 any_4x_09 any_4x_16 any_5x_05 end_8x_exitfly end_8x_exitscore
-creature 2: 0 > 1	897	any_2x_22 any_4b_01 any_4x_06 any_4x_09 any_4x_23 any_6b_09
-creature 2: 0 > dying	121	cell_8x_01_l_w2 enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemyst_k1_0b_03_w1_strike enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin
-creature 2: 1 > -	228	any_4x_06 any_4x_09 any_4x_23 cell_8x_11_below_w0 enemy_4b_01_k2_stomp enemy_8x_14_k9_behind
-creature 2: 1 > 0	716	any_2x_22 any_4b_01 any_4x_06 any_4x_09 any_6b_09 cell_2b_05_r_w2
-creature 2: 1 > dying	30	enemy_8x_18_k2_strike glide_k2_0b_04_+0_70_pull glide_k2_0b_07_+0_70_pull
-creature 2: dying > -	145	cell_8x_01_l_w2 enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike enemyst_k1_0b_03_w1_strike enemyst_k1_0b_03_xf_walkin
+creature 1: - > 0	1395	any_1x_07 any_1x_11 any_1x_12 any_2x_22 any_4x_16 any_4x_23
+creature 1: 0 > -	979	any_1x_07 any_4x_09 any_4x_16 any_4x_23 any_5x_05 any_6x_22
+creature 2: - > 0	607	any_2x_22 any_4b_01 any_4x_06 any_4x_09 any_4x_16 any_4x_23
+creature 2: 0 > -	274	any_4x_06 any_4x_09 any_4x_16 any_5x_05 end_8x_exitfly end_8x_exitscore
+creature 2: 0 > 1	925	any_2x_22 any_4b_01 any_4x_06 any_4x_09 any_4x_23 any_6b_09
+creature 2: 0 > dying	127	cell_8x_01_l_w2 enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemyst_k1_0b_03_w1_strike enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin
+creature 2: 1 > -	238	any_4x_06 any_4x_09 any_4x_23 cell_8x_11_below_w0 enemy_4b_01_k2_stomp enemy_8x_14_k9_behind
+creature 2: 1 > 0	741	any_2x_22 any_4b_01 any_4x_06 any_4x_09 any_6b_09 cell_2b_05_r_w2
+creature 2: 1 > dying	34	enemy_8x_18_k2_strike glide_k2_0b_04_+0_70_pull glide_k2_0b_07_+0_70_pull
+creature 2: dying > -	155	cell_8x_01_l_w2 enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike enemyst_k1_0b_03_w1_strike enemyst_k1_0b_03_xf_walkin
 creature 2: glided onto, fast	12	glide_k2_0b_04_+0_70_pull glide_k2_0b_04_-60_100_pull
 creature 2: glided onto, slow	1	glide_k2_0b_07_+0_130_float
-creature 2: hit with weapon 0	104	enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
+creature 2: hit with weapon 0	114	enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
 creature 2: hit with weapon 1	8	enemyst_k1_0b_03_w1_strike enemyst_k2_0b_04_w1_strike
 creature 2: hit with weapon 2	11	cell_8x_01_l_w2 enemyst_k4_0b_05_w2_strike enemyst_k6_8x_52_w2_strike
 creature 2: hit with weapon 3	10	enemyst_k4_0b_05_w3_strike enemyst_k6_8x_52_w3_strike
 creature 2: killed, flying weapon 0	12	glide_k2_0b_04_+0_70_pull glide_k2_0b_07_+0_70_pull
 creature 2: killed, stomped	2	enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin
-creature 2: killed, weapon 0	107	enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike enemyst_k2_0b_04_xf_walkin enemyst_k2_0b_04_xfend_walkin
+creature 2: killed, weapon 0	117	enemy_1x_23_k4_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike enemyst_k2_0b_04_xf_walkin enemyst_k2_0b_04_xfend_walkin
 creature 2: killed, weapon 1	8	enemyst_k1_0b_03_w1_strike enemyst_k2_0b_04_w1_strike
 creature 2: killed, weapon 2	9	cell_8x_01_l_w2 enemyst_k4_0b_05_w2_strike
 creature 2: killed, weapon 3	10	enemyst_k4_0b_05_w3_strike enemyst_k6_8x_52_w3_strike
-creature 3: - > 0	341	any_1x_07 any_1x_11 any_1x_12 any_4x_23 any_5x_05 any_6b_09
+creature 3: - > 0	344	any_1x_07 any_1x_11 any_1x_12 any_4x_23 any_5x_05 any_6b_09
 creature 3: 0 > -	93	any_1x_07 any_5x_05 any_8x_11 enemy_1x_23_k4_behind enemy_6x_12_k3_walkin
-creature 3: 0 > 1	543	any_1x_07 any_1x_11 any_1x_12 any_4x_23 any_5x_05 any_6b_09
+creature 3: 0 > 1	546	any_1x_07 any_1x_11 any_1x_12 any_4x_23 any_5x_05 any_6b_09
 creature 3: 0 > dying	1	any_1x_12
-creature 3: 1 > -	108	enemy_5x_07_k1_behind enemy_6x_17_k3_behind
+creature 3: 1 > -	108	enemy_5b_03_k1_behind enemy_5x_07_k1_behind enemy_6x_17_k3_behind
 creature 3: 1 > 0	7	item_1b_15_066 item_1x_15_066
-creature 3: 1 > 2	462	any_1x_07 any_1x_11 any_1x_12 any_4x_23 any_5x_05 any_6b_09
+creature 3: 1 > 2	465	any_1x_07 any_1x_11 any_1x_12 any_4x_23 any_5x_05 any_6b_09
 creature 3: 1 > dying	74	any_1x_11 any_1x_12 any_4x_23 any_5x_05 enemy_1x_23_k4_behind enemy_5x_07_k1_behind
-creature 3: 2 > -	163	any_1x_07 any_5x_05 any_6b_09 any_6x_22 any_8x_11 end_5b_exitscore
+creature 3: 2 > -	166	any_1x_07 any_5x_05 any_6b_09 any_6x_22 any_8x_11 end_5b_exitscore
 creature 3: 2 > 0	139	any_1x_11 any_4x_23 any_5x_05 any_8x_11 item_1b_15_066 item_1x_15_066
 creature 3: 2 > dying	57	any_1x_11 any_1x_12 cell_1b_03_top_w2 enemy_1x_23_k4_behind enemy_6x_17_k3_behind enemyst_k3_1b_22_w1_strike
 creature 3: dying > -	20	any_1x_12 enemy_1x_23_k4_behind enemy_5x_07_k1_behind
@@ -261,76 +274,77 @@ creature 3: killed, weapon 0	95	any_1x_12 enemy_1x_23_k4_behind enemy_5x_07_k1_b
 creature 3: killed, weapon 1	6	any_4x_23 enemyst_k3_1b_22_w1_strike
 creature 3: killed, weapon 2	2	any_5x_05 cell_1b_03_top_w2
 creature 3: killed, weapon 3	5	any_1x_11 enemyst_k3_1b_22_w3_strike
-creature 4: - > 0	947	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_4x_23 any_5x_05
-creature 4: 0 > -	246	any_8x_05 enemy_5x_07_k1_behind enemy_8x_28_k10_walkin enemy_8x_29_k10_walkin enemyst_k6_8x_52_xf_stomp enemyst_k6_8x_52_xfend_stomp
-creature 4: 0 > 1	1534	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_5x_05 any_6x_22
-creature 4: 0 > dying	200	any_4x_23 enemy_1x_23_k4_behind enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin enemyst_k2_0b_04_w1_strike enemyst_k2_0b_04_xf_walkin
-creature 4: 1 > -	197	any_4x_06 any_4x_16 any_8x_11 enemy_5x_07_k1_behind enemy_6x_12_k3_walkin enemy_8x_29_k10_walkin
-creature 4: 1 > 2	1366	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_5x_05 any_6x_22
-creature 4: 1 > dying	44	cell_1b_05_l_w2 enemyst_k1_0b_03_w1_strike plat_1b_10_f82_edge
-creature 4: 2 > -	410	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_5x_05 any_6x_22
+creature 4: - > 0	970	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_4x_23 any_5x_05
+creature 4: 0 > -	255	any_8x_05 enemy_5b_03_k1_behind enemy_5x_07_k1_behind enemy_8x_28_k10_walkin enemy_8x_29_k10_walkin enemyst_k6_8x_52_xf_stomp
+creature 4: 0 > 1	1576	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_5x_05 any_6x_22
+creature 4: 0 > dying	209	any_4x_23 enemy_1x_23_k4_behind enemy_5b_03_k1_behind enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin enemyst_k2_0b_04_w1_strike
+creature 4: 1 > -	198	any_4x_06 any_4x_16 any_8x_11 enemy_5x_07_k1_behind enemy_6x_12_k3_walkin enemy_8x_29_k10_walkin
+creature 4: 1 > 2	1406	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_5x_05 any_6x_22
+creature 4: 1 > dying	46	cell_1b_05_l_w2 enemyst_k1_0b_03_w1_strike plat_1b_10_f82_edge
+creature 4: 2 > -	429	any_1x_07 any_4x_06 any_4x_09 any_4x_16 any_5x_05 any_6x_22
 creature 4: 2 > 0	6	edge_4x_right_still edge_4x_right_upright
-creature 4: 2 > dying	51	enemy_1x_23_k4_behind enemy_6x_17_k3_behind
-creature 4: dying > -	274	any_4x_23 cell_1b_05_l_w2 enemy_1x_23_k4_behind enemy_6x_17_k3_behind enemyst_k1_0b_03_w1_strike enemyst_k1_0b_03_xf_walkin
+creature 4: 2 > dying	57	enemy_1x_23_k4_behind enemy_6x_17_k3_behind
+creature 4: dying > -	291	any_4x_23 cell_1b_05_l_w2 enemy_1x_23_k4_behind enemy_5b_03_k1_behind enemy_6x_17_k3_behind enemyst_k1_0b_03_w1_strike
 creature 4: glided onto, fast	16	glide_k6_8x_52_-60_100_dive glide_k6_8x_52_-60_100_pull
 creature 4: glided onto, slow	18	glide_k6_8x_52_+0_130_float glide_k6_8x_52_+0_70_float
-creature 4: hit with weapon 0	203	enemy_1x_23_k4_behind enemy_6x_17_k3_behind
+creature 4: hit with weapon 0	219	enemy_1x_23_k4_behind enemy_5b_03_k1_behind enemy_6x_17_k3_behind
 creature 4: hit with weapon 1	16	any_4x_23 enemyst_k1_0b_03_w1_strike enemyst_k2_0b_04_w1_strike
 creature 4: hit with weapon 2	12	cell_1b_05_l_w2 enemyst_k4_0b_05_w2_strike enemyst_k6_8x_52_w2_strike
 creature 4: hit with weapon 3	20	enemyst_k4_0b_05_w3_strike enemyst_k6_8x_52_w3_strike
 creature 4: killed, flying weapon 0	1	itemst_bomb_1b_11
 creature 4: killed, stomped	1	plat_1b_10_f82_edge
-creature 4: killed, weapon 0	238	enemy_1x_23_k4_behind enemy_6x_17_k3_behind enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin enemyst_k2_0b_04_xf_walkin enemyst_k2_0b_04_xfend_walkin
+creature 4: killed, weapon 0	255	enemy_1x_23_k4_behind enemy_5b_03_k1_behind enemy_6x_17_k3_behind enemyst_k1_0b_03_xf_walkin enemyst_k1_0b_03_xfend_walkin enemyst_k2_0b_04_xf_walkin
 creature 4: killed, weapon 1	18	any_4x_23 enemyst_k1_0b_03_w1_strike enemyst_k2_0b_04_w1_strike
 creature 4: killed, weapon 2	12	cell_1b_05_l_w2 enemyst_k4_0b_05_w2_strike enemyst_k6_8x_52_w2_strike
 creature 4: killed, weapon 3	21	enemyst_k4_0b_05_w3_strike enemyst_k6_8x_52_w3_strike
-creature 5: - > 0	160	cave_8x_16_enter cave_8x_19_enter edge_2x_top_right enemy_6b_35_k5_behind enemy_6b_35_k5_strikeup enemyst_k6_8x_51_e0_walkin
-creature 5: 0 > -	32	enemyst_k6_8x_51_xf_stomp plat_6b_12_f08_under
-creature 5: 0 > 10	183	cave_8x_16_enter cave_8x_19_enter edge_2x_top_right enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup
-creature 5: 10 > -	51	cave_8x_16_enter cave_8x_19_enter enemyst_k6_8x_51_e0_walkin item_8x_16_0E3
-creature 5: 10 > 11	140	edge_2x_top_right enemy_6b_35_k5_behind enemy_6b_35_k5_strike glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float plat_6b_12_f08_under
+creature 5: - > 0	172	cave_8x_16_enter cave_8x_19_enter edge_2x_top_right enemy_6b_35_k5_behind enemy_6b_35_k5_strikeup enemy_8x_53_k6_behind
+creature 5: 0 > -	32	enemy_8x_53_k6_behind enemyst_k6_8x_51_xf_stomp plat_6b_12_f08_under
+creature 5: 0 > 10	201	cave_8x_16_enter cave_8x_19_enter edge_2x_top_right enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup
+creature 5: 10 > -	57	cave_8x_16_enter cave_8x_19_enter enemyst_k6_8x_51_e0_walkin item_8x_16_0E3
+creature 5: 10 > 11	152	edge_2x_top_right enemy_6b_35_k5_behind enemy_6b_35_k5_strike glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float plat_6b_12_f08_under
 creature 5: 10 > dying	3	enemy_6b_35_k5_strikeup enemyst_k6_8x_51_xf_walkin
-creature 5: 11 > -	114	glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float plat_6b_12_f08_under
-creature 5: 11 > dying	14	enemy_6b_35_k5_behind enemy_6b_35_k5_strike
-creature 5: dying > -	16	enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup enemyst_k6_8x_51_xf_walkin
-creature 5: hit with weapon 0	14	enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup
-creature 5: killed, weapon 0	16	enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup enemyst_k6_8x_51_xf_walkin
-creature 6: - > 0	142	any_Db_04 cave_8x_16_enter cave_8x_19_enter cell_8x_01_l_w2 enemyst_k6_8x_51_e0_walkin enemyst_k6_8x_52_xf_stomp
+creature 5: 11 > -	118	glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float plat_6b_12_f08_under
+creature 5: 11 > dying	22	enemy_6b_35_k5_behind enemy_6b_35_k5_strike
+creature 5: dying > -	24	enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup enemyst_k6_8x_51_xf_walkin
+creature 5: hit with weapon 0	22	enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup
+creature 5: killed, weapon 0	24	enemy_6b_35_k5_behind enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup enemyst_k6_8x_51_xf_walkin
+creature 6: - > 0	190	any_Db_04 cave_8x_16_enter cave_8x_19_enter cell_8x_01_l_w2 enemy_8x_53_k6_behind enemyst_k6_8x_51_e0_walkin
 creature 6: 0 > -	10	item_Dx_38_075 item_Dx_44_0D0
-creature 6: 0 > 1	232	any_Db_04 any_Dx_11 cave_8x_16_enter cave_8x_19_enter cell_8x_01_l_w2 cell_8x_03_r_w0
-creature 6: 1 > -	96	enemyst_k6_8x_51_e0_walkin enemyst_k6_8x_52_xf_stomp enemyst_k6_8x_52_xfend_stomp glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float glide_k6_8x_52_+0_130_float
-creature 6: 1 > 0	5	cell_8x_03_r_w0 cell_8x_03_top_w2
-creature 6: 1 > dying	17	any_Db_04 any_Dx_11 enemyst_k6_8x_51_w3_strike enemyst_k6_8x_51_xf_stomp enemyst_k6_8x_52_w2_strike enemyst_k6_8x_52_w3_strike
-creature 6: dying > -	17	any_Db_04 any_Dx_11 enemyst_k6_8x_51_w3_strike enemyst_k6_8x_51_xf_stomp enemyst_k6_8x_52_w2_strike enemyst_k6_8x_52_w3_strike
+creature 6: 0 > 1	400	any_Db_04 any_Dx_11 cave_8x_16_enter cave_8x_19_enter cell_8x_01_l_w2 cell_8x_03_r_w0
+creature 6: 1 > -	120	enemy_8x_53_k6_behind enemyst_k6_8x_51_e0_walkin enemyst_k6_8x_52_xf_stomp enemyst_k6_8x_52_xfend_stomp glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float
+creature 6: 1 > 0	9	cell_8x_03_r_w0 cell_8x_03_top_w2
+creature 6: 1 > dying	20	any_Db_04 any_Dx_11 enemyst_k6_8x_51_w3_strike enemyst_k6_8x_51_xf_stomp enemyst_k6_8x_52_w2_strike enemyst_k6_8x_52_w3_strike
+creature 6: dying > -	20	any_Db_04 any_Dx_11 enemyst_k6_8x_51_w3_strike enemyst_k6_8x_51_xf_stomp enemyst_k6_8x_52_w2_strike enemyst_k6_8x_52_w3_strike
 creature 6: glided onto, fast	8	glide_k6_8x_52_-60_100_dive glide_k6_8x_52_-60_100_pull
 creature 6: glided onto, slow	4	glide_k6_8x_52_+0_130_float glide_k6_8x_52_+0_70_float
+creature 6: hit with weapon 0	3	flee_8x_54_+48_+36_p5 flee_8x_54_+48_+36_p7
 creature 6: hit with weapon 2	2	any_Dx_11 enemyst_k6_8x_52_w2_strike
 creature 6: hit with weapon 3	3	enemyst_k6_8x_51_w3_strike enemyst_k6_8x_52_w3_strike
 creature 6: killed, flying weapon 0	8	glide_k6_8x_52_-60_100_dive glide_k6_8x_52_-60_100_pull
 creature 6: killed, flying weapon 1	1	any_Db_04
 creature 6: killed, stomped	1	enemyst_k6_8x_51_xf_stomp
-creature 6: killed, weapon 0	2	enemyst_k6_8x_52_xf_stomp enemyst_k6_8x_52_xfend_stomp
+creature 6: killed, weapon 0	5	enemyst_k6_8x_52_xf_stomp enemyst_k6_8x_52_xfend_stomp flee_8x_54_+48_+36_p5 flee_8x_54_+48_+36_p7
 creature 6: killed, weapon 2	2	any_Dx_11 enemyst_k6_8x_52_w2_strike
 creature 6: killed, weapon 3	3	enemyst_k6_8x_51_w3_strike enemyst_k6_8x_52_w3_strike
-creature 7: - > 0	175	any_2x_22 any_4x_09 any_4x_16 cell_2b_05_r_w2 cell_2b_06_top_w1 edge_2x_top_right
-creature 7: 0 > -	61	any_4x_02 end_2x_exitfly end_2x_exitscore enemy_4x_23_k7_walkin enemy_4x_26_k9_strike item_4x_33_0E2
-creature 7: 0 > 10	232	any_4x_09 any_4x_16 cell_2b_05_r_w2 cell_2b_06_top_w1 enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin
+creature 7: - > 0	179	any_2x_22 any_4x_09 any_4x_16 cell_2b_05_r_w2 cell_2b_06_top_w1 edge_2x_top_right
+creature 7: 0 > -	64	any_4x_02 carry_2b_warp_0628_l end_2x_exitfly end_2x_exitscore enemy_4x_23_k7_walkin enemy_4x_26_k9_strike
+creature 7: 0 > 10	242	any_4x_09 any_4x_16 cell_2b_05_r_w2 cell_2b_06_top_w1 enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin
 creature 7: 0 > dying	2	any_2x_22 cell_2b_04_top_w3
-creature 7: 10 > -	188	any_4x_16 enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemy_4x_26_k9_strike enemy_4x_27_k11_strike enemyst_k7_2b_05_w1_strike
-creature 7: 10 > dying	33	any_4x_09 cell_2b_05_r_w2 cell_2b_06_top_w1 enemy_4x_26_k9_strike enemyst_k7_2b_00_w1_strike enemyst_k7_2b_00_w2_strike
-creature 7: dying > -	33	any_2x_22 any_4x_09 cell_2b_04_top_w3 cell_2b_05_r_w2 cell_2b_06_top_w1 enemy_4x_26_k9_strike
+creature 7: 10 > -	194	any_4x_16 enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemy_4x_26_k9_strike enemy_4x_27_k11_strike enemyst_k7_2b_05_w1_strike
+creature 7: 10 > dying	37	any_4x_09 cell_2b_05_r_w2 cell_2b_06_top_w1 enemy_4x_26_k9_strike enemyst_k7_2b_00_w1_strike enemyst_k7_2b_00_w2_strike
+creature 7: dying > -	37	any_2x_22 any_4x_09 cell_2b_04_top_w3 cell_2b_05_r_w2 cell_2b_06_top_w1 enemy_4x_26_k9_strike
 creature 7: glided onto, fast	8	glide_k7_2b_05_-60_100_dive glide_k7_2b_05_-60_100_pull
 creature 7: glided onto, slow	1	glide_k5_2b_02_+60_100_float
-creature 7: hit with weapon 0	16	enemy_4x_26_k9_strike enemyst_k7_2b_05_xfend_strike
+creature 7: hit with weapon 0	20	enemy_4x_26_k9_strike enemyst_k7_2b_05_xfend_strike
 creature 7: hit with weapon 1	3	cell_2b_06_top_w1 enemyst_k7_2b_00_w1_strike
 creature 7: hit with weapon 2	5	any_2x_22 cell_2b_05_r_w2 enemyst_k7_2b_00_w2_strike
 creature 7: hit with weapon 3	3	cell_2b_04_top_w3 enemyst_k7_2b_05_w3_strike
-creature 7: killed, weapon 0	23	enemy_4x_26_k9_strike enemyst_k7_2b_05_xfend_strike
+creature 7: killed, weapon 0	27	enemy_4x_26_k9_strike enemyst_k7_2b_05_xfend_strike
 creature 7: killed, weapon 1	3	cell_2b_06_top_w1 enemyst_k7_2b_00_w1_strike
 creature 7: killed, weapon 2	6	any_2x_22 any_4x_09 cell_2b_05_r_w2 enemyst_k7_2b_00_w2_strike
 creature 7: killed, weapon 3	3	cell_2b_04_top_w3 enemyst_k7_2b_05_w3_strike
-creature 8: - > 0	633	any_8x_11 ctl_ice_09_13 enemy_2x_31_k8_behind enemy_5x_07_k1_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
-creature 8: 0 > -	355	any_3b_00 any_8x_11 cell_8x_01_l_w2 enemy_2x_31_k8_behind enemy_5x_07_k1_behind item_2x_13_0E3
+creature 8: - > 0	636	any_8x_11 calm_8x_+150_40 ctl_ice_09_13 enemy_2x_31_k8_behind enemy_5x_07_k1_behind enemy_8x_14_k9_behind
+creature 8: 0 > -	359	any_3b_00 any_8x_11 calm_8x_+150_40 carry_4b_exit_D762_l cell_8x_01_l_w2 enemy_2x_31_k8_behind
 creature 8: 0 > 10	744	any_0x_21 any_3b_00 any_8x_11 cell_7b_08_l_w1 cell_7b_08_r_w1 cell_7b_08_top_w3
 creature 8: 0 > dying	7	enemy_8x_11_k8_behind enemy_8x_33_k8_behind
 creature 8: 10 > -	114	any_8x_11 cell_7b_08_l_w1 cell_7b_08_r_w1 end_3x_exitfly end_3x_exitscore enemy_8x_11_k8_behind
@@ -354,45 +368,45 @@ creature 8: killed, weapon 0	87	enemy_5x_07_k1_behind enemy_7x_20_k8_behind enem
 creature 8: killed, weapon 1	4	cell_7b_08_l_w1 cell_7b_08_r_w1
 creature 8: killed, weapon 2	1	any_3b_00
 creature 8: killed, weapon 3	6	cell_7b_08_top_w3 enemyst_k8_0b_02_w3_strike
-creature 9: - > 0	1753	any_1b_09 any_1x_07 any_2b_05 any_2x_14 any_4x_06 any_4x_09
-creature 9: 0 > -	1635	any_1x_07 any_2b_05 any_4x_06 any_5x_05 any_6x_22 boss_2x_ll_run_w1
-creature 9: 0 > 1	1991	any_1x_07 any_2b_05 any_2b_17 any_2x_14 any_2x_22 any_4x_02
-creature 9: 0 > dying	294	any_1b_09 any_1x_07 any_3b_08 any_4x_09 cell_1b_05_l_w2 cell_7b_01_r_w2
-creature 9: 1 > -	477	any_2b_17 any_4x_16 any_6x_22 boss_2x_ll_run_w1 boss_2x_ll_run_w3 cave_6b_12_fly
-creature 9: 1 > 0	1155	any_1x_07 any_2b_05 any_2b_17 any_2x_22 any_5x_05 any_6x_22
-creature 9: 1 > dying	63	any_2x_14 any_4x_02 any_Db_16 cell_7b_01_r_w2 enemy_8x_14_k9_behind enemy_8x_18_k2_strike
-creature 9: dying > -	316	any_1b_09 any_2x_14 any_3b_08 any_Db_16 cell_1b_05_l_w2 cell_7b_01_r_w2
+creature 9: - > 0	1784	any_1b_09 any_1x_07 any_2b_05 any_2x_14 any_4x_06 any_4x_09
+creature 9: 0 > -	1660	any_1x_07 any_2b_05 any_4x_06 any_5x_05 any_6x_22 boss_2x_ll_run_w1
+creature 9: 0 > 1	2046	any_1x_07 any_2b_05 any_2b_17 any_2x_14 any_2x_22 any_4x_02
+creature 9: 0 > dying	300	any_1b_09 any_1x_07 any_3b_08 any_4x_09 cell_1b_05_l_w2 cell_7b_01_r_w2
+creature 9: 1 > -	508	any_2b_17 any_4x_16 any_6x_22 boss_2x_ll_run_w1 boss_2x_ll_run_w3 carry_3b_exit_3527_below
+creature 9: 1 > 0	1176	any_1x_07 any_2b_05 any_2b_17 any_2x_22 any_5x_05 any_6x_22
+creature 9: 1 > dying	64	any_2x_14 any_4x_02 any_Db_16 cell_7b_01_r_w2 enemy_8x_14_k9_behind enemy_8x_18_k2_strike
+creature 9: dying > -	323	any_1b_09 any_2x_14 any_3b_08 any_Db_16 cell_1b_05_l_w2 cell_7b_01_r_w2
 creature 9: glided onto, fast	11	glide_k9_0x_08_+0_130_dive glide_k9_0x_08_+0_130_pull
 creature 9: glided onto, slow	7	item_4b_68_076 item_4x_68_076
-creature 9: hit with weapon 0	264	enemy_4x_26_k9_strike enemy_6x_17_k3_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
+creature 9: hit with weapon 0	271	enemy_4x_26_k9_strike enemy_6x_17_k3_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
 creature 9: hit with weapon 1	23	any_1x_07 item_6x_57_0D5
 creature 9: hit with weapon 2	17	any_3b_08 any_4x_09 cell_1b_05_l_w2 cell_7b_01_r_w2
 creature 9: hit with weapon 3	39	any_1b_09 any_2x_14 any_4x_02 enemyst_k9_0x_08_w3_strike
-creature 9: killed, weapon 0	270	enemy_4x_26_k9_strike enemy_6x_17_k3_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
+creature 9: killed, weapon 0	277	enemy_4x_26_k9_strike enemy_6x_17_k3_behind enemy_8x_14_k9_behind enemy_8x_18_k2_strike
 creature 9: killed, weapon 1	25	any_1x_07 any_Db_16 item_6x_57_0D5
 creature 9: killed, weapon 2	17	any_3b_08 any_4x_09 cell_1b_05_l_w2 cell_7b_01_r_w2
 creature 9: killed, weapon 3	39	any_1b_09 any_2x_14 any_4x_02 enemyst_k9_0x_08_w3_strike
-energy: 0 > 1	14	any_4x_02 boss_8x_l_strike_w0 item_6x_51_0DC itemst_energy_0b_01 itemst_food_8x_01
-energy: 0 > 3	194	any_8x_11 any_9x_22 any_Bx_00 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1
-energy: 1 > 0	280	any_2x_19 boss_8x_l_strike_w0 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1
-energy: 1 > 2	26	boss_8x_ll_jumpstrike_w1 item_6x_51_0DC itemst_energy_0b_01 itemst_food_8x_03
-energy: 1 > 3	260	enemy_6x_12_k3_walkin enemy_6x_17_k3_behind itemst_bomb_1b_02 itemst_bomb_1b_03 tree_5x_strikeleft_ph2_w0_2
+energy: 0 > 1	15	any_4x_02 boss_8x_l_strike_w0 item_6x_51_0DC itemst_energy_0b_01 itemst_food_8x_01 plat_6b_06_f06_walk
+energy: 0 > 3	195	any_8x_11 any_9x_22 any_Bx_00 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1
+energy: 1 > 0	282	any_2x_19 boss_8x_l_strike_w0 boss_8x_ll_jumpstrike_w1 boss_8x_ll_run_w1 boss_8x_ll_run_w3 boss_8x_on_run_w1
+energy: 1 > 2	28	boss_8x_ll_jumpstrike_w1 item_6x_51_0DC itemst_energy_0b_01 itemst_food_8x_03 plat_6b_06_f06_walk
+energy: 1 > 3	260	enemy_6x_12_k3_walkin enemy_6x_17_k3_behind enemy_6x_17_k3_stomp itemst_bomb_1b_02 itemst_bomb_1b_03 tree_5x_strikeleft_ph2_w0_2
 energy: 2 > 0	4	any_Ex_12 itemst_scatter_1b_04 itemst_scatter_1b_05
-energy: 2 > 1	975	any_1x_11 any_4x_23 any_9x_18 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1
-energy: 2 > 3	951	any_1x_07 any_5x_05 any_6x_22 any_8x_05 any_Ax_20 any_Bb_05
-energy: 3 > 0	55	fly_1b_glide1 fly_1b_loop1 item_6x_51_0DC item_Ex_54_0C8 item_Ex_58_0AF itemst_scatter_1b_11
-energy: 3 > 2	3175	any_1x_11 any_2x_22 any_5x_05 any_6b_02 any_7x_18 any_8x_05
-flow: bounce sequence	2901	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
+energy: 2 > 1	988	any_1x_11 any_4x_23 any_9x_18 boss_8x_l_strike_w0 boss_8x_l_strike_w1 boss_8x_ll_jumpstrike_w1
+energy: 2 > 3	966	any_1x_07 any_5x_05 any_6x_22 any_8x_05 any_Ax_20 any_Bb_05
+energy: 3 > 0	56	fly_1b_glide1 fly_1b_loop1 item_6x_51_0DC item_Ex_54_0C8 item_Ex_58_0AF itemst_scatter_1b_11
+energy: 3 > 2	3236	any_1x_11 any_2x_22 any_5x_05 any_6b_02 any_7x_18 any_8x_05
+flow: bounce sequence	2973	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
 flow: cave sequence	686	cave_5b_19_enter cave_6b_19_edge cave_6b_19_enter cave_8x_16_enter cave_8x_19_enter cave_Db_13_enter
 flow: ending from level E	29	edge_Ex_bottom_upright item_Ex_41_0A4
-flow: exit from level 0	46	end_0x_exitfly end_0x_exitscore itemst_key1_0b_27
-flow: exit from level 1	12	end_1x_exitfly end_1x_exitscore
+flow: exit from level 0	52	carry_0b_exit_0828_below carry_0b_exit_0828_l end_0x_exitfly end_0x_exitscore itemst_key1_0b_27
+flow: exit from level 1	28	end_1x_exitfly end_1x_exitscore
 flow: exit from level 2	10	end_2x_exitfly end_2x_exitscore leave_2b_boss leave_2x_boss
-flow: exit from level 3	10	end_3x_exitfly end_3x_exitscore
-flow: exit from level 4	16	end_4x_exitfly end_4x_exitscore
+flow: exit from level 3	16	carry_3b_exit_3527_below carry_3b_exit_3527_l end_3x_exitfly end_3x_exitscore
+flow: exit from level 4	22	carry_4b_exit_2F77_l carry_4b_exit_D762_l end_4x_exitfly end_4x_exitscore
 flow: exit from level 5	10	end_5b_exitscore end_5x_exitscore leave_5b_boss leave_5x_boss
 flow: exit from level 6	65	leave_6b_open1 leave_6x_open1
-flow: exit from level 7	10	end_7x_exitfly end_7x_exitscore
+flow: exit from level 7	16	end_7x_exitfly end_7x_exitscore
 flow: exit from level 8	6	boss_8x_ll_jumpstrike_w3 end_8x_exitfly end_8x_exitscore leave_8x_boss
 flow: exit from level 9	4	end_9x_exitfly end_9x_exitscore
 flow: exit from level A	8	end_Ab_exitscore end_Ax_exitscore
@@ -400,22 +414,22 @@ flow: exit from level B	8	end_Bb_exitscore end_Bx_exitscore
 flow: exit from level C	8	end_Cx_exitfly end_Cx_exitscore
 flow: exit from level D	16	end_Dx_exitscore leave_Dx_open0
 flow: exit from level F	46	end_Fx_exitdark leave_Fx_open1
-flow: exit sequence	236	any_Bx_00 boss_8x_ll_jumpstrike_w3 end_0x_exitfly end_0x_exitscore end_1x_exitfly end_1x_exitscore
-flow: game over	934	any_0x_21 any_4x_02 any_4x_16 any_8x_17 any_Bb_03 itemst_wings_3b_08
-flow: game over to the menu	978	any_0x_21 any_4x_02 any_4x_16 any_8x_17 any_Bb_03 death_Db_f2_l1
+flow: exit sequence	276	any_Bx_00 boss_8x_ll_jumpstrike_w3 carry_0b_exit_0828_below carry_0b_exit_0828_l carry_3b_exit_3527_below carry_3b_exit_3527_l
+flow: game over	942	any_0x_21 any_4x_02 any_4x_16 any_8x_17 any_Bb_03 itemst_wings_3b_08
+flow: game over to the menu	992	any_0x_21 any_4x_02 any_4x_16 any_8x_17 any_Bb_03 death_Db_f2_l1
 flow: game over, lives left	10	death_Db_f2_l1 death_Db_f2_l2
-flow: level 1 entered	10	end_0x_exitfly end_0x_exitscore
-flow: level 2 entered	17	end_1x_exitfly end_1x_exitscore leave_Cx_warp0 leave_Cx_warp1
+flow: level 1 entered	15	carry_0b_exit_0828_below carry_0b_exit_0828_l end_0x_exitfly end_0x_exitscore
+flow: level 2 entered	33	end_1x_exitfly end_1x_exitscore leave_Cx_warp0 leave_Cx_warp1
 flow: level 3 entered	20	any_Bx_00 end_Dx_exitscore leave_Bx_warp0 leave_Dx_open0
-flow: level 4 entered	21	end_3x_exitfly end_3x_exitscore leave_Ax_warp2
-flow: level 5 entered	16	end_4x_exitfly end_4x_exitscore
+flow: level 4 entered	27	carry_3b_exit_3527_below carry_3b_exit_3527_l end_3x_exitfly end_3x_exitscore leave_Ax_warp2
+flow: level 5 entered	22	carry_4b_exit_2F77_l carry_4b_exit_D762_l end_4x_exitfly end_4x_exitscore
 flow: level 6 entered	10	end_5b_exitscore end_5x_exitscore leave_5b_boss leave_5x_boss
 flow: level 7 entered	12	end_Fx_exitdark leave_Fx_open1
 flow: level 8 entered	5	end_7x_exitfly end_7x_exitscore
 flow: level 9 entered	5	end_8x_exitfly end_8x_exitscore leave_8x_boss
-flow: level A entered	8	end_9x_exitfly end_9x_exitscore leave_3b_warp0 leave_3x_warp0
-flow: level B entered	12	end_Ab_exitscore end_Ax_exitscore leave_2b_warp0 leave_2x_warp0
-flow: level C entered	13	end_Bb_exitscore end_Bx_exitscore
+flow: level A entered	14	carry_3b_warp_3527_below carry_3b_warp_3527_l end_9x_exitfly end_9x_exitscore leave_3b_warp0 leave_3x_warp0
+flow: level B entered	35	carry_2b_warp_0628_l carry_2b_warp_D12D_l end_Ab_exitscore end_Ax_exitscore leave_2b_warp0 leave_2x_warp0
+flow: level C entered	31	end_Bb_exitscore end_Bx_exitscore
 flow: level D entered	18	end_2x_exitfly end_2x_exitscore end_Cx_exitfly end_Cx_exitscore leave_2b_boss leave_2x_boss
 flow: level E entered	7	end_9x_warp l9_last_strike_w3 l9_last_up_w3 l9_low_strike_w3 l9_low_up_w3
 flow: level F entered	13	leave_6b_open1 leave_6x_open1
@@ -423,21 +437,26 @@ flow: pause, flying in the air	3	pause_fly_2b pause_fly_9x
 flow: pause, flying on the ground	3	pause_fly_2b pause_fly_9x
 flow: pause, in the air	4	pause_jump_9x pause_run_2b
 flow: pause, on the ground	12	pause_run_2b pause_strike_9x
-flow: respawn	2901	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
-flow: warp from level 1	42	itemst_warp_1b_30 itemst_warp_1b_31
-flow: warp from level 2	6	leave_2b_warp0 leave_2x_warp0
-flow: warp from level 3	6	leave_3b_warp0 leave_3x_warp0
+flow: respawn	2973	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
+flow: secrets found are forgotten on entering level 1	2	carry_0b_exit_0828_below carry_0b_exit_0828_l
+flow: secrets found are forgotten on entering level 4	6	carry_3b_exit_3527_below carry_3b_exit_3527_l
+flow: secrets found are forgotten on entering level 5	3	carry_4b_exit_2F77_l carry_4b_exit_D762_l
+flow: secrets found are forgotten on entering level A	6	carry_3b_warp_3527_below carry_3b_warp_3527_l
+flow: secrets found are kept on entering level B	11	carry_2b_warp_0628_l carry_2b_warp_D12D_l
+flow: warp from level 1	60	itemst_warp_1b_30 itemst_warp_1b_31
+flow: warp from level 2	29	carry_2b_warp_0628_l carry_2b_warp_D12D_l leave_2b_warp0 leave_2x_warp0
+flow: warp from level 3	12	carry_3b_warp_3527_below carry_3b_warp_3527_l leave_3b_warp0 leave_3x_warp0
 flow: warp from level 9	7	end_9x_warp l9_last_strike_w3 l9_last_up_w3 l9_low_strike_w3 l9_low_up_w3
 flow: warp-back from level A	25	item_Ab_19_070 item_Ab_20_06F item_Ax_19_070 item_Ax_20_06F leave_Ax_warp2
 flow: warp-back from level B	16	any_Bx_00 item_Bb_45_0C4 item_Bx_44_0C3 item_Bx_45_0C4 leave_Bx_warp0
 flow: warp-back from level C	19	leave_Cx_warp0 leave_Cx_warp1
-hero: air 0 > 1	9410	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14
-hero: air 1 > 0	10025	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14
+hero: air 0 > 1	9719	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14
+hero: air 1 > 0	10355	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14
 hero: air 1 > above	44	edge_Dx_top_upright glide_k2_0b_04_-60_100_pull
 hero: air above > 1	44	edge_Dx_top_upright glide_k2_0b_04_-60_100_pull
 hero: creep > crouch	30	boss_8x_ll_jumpstrike_w1 boss_8x_r_run_w1 boss_8x_r_run_w3 enemy_6b_46_k10_walkin enemy_6x_12_k3_walkin item_8x_28_116
 hero: creep > hurt	1152	any_1x_07 any_5x_05 any_6b_02 any_7x_18 any_8x_05 any_Bx_09
-hero: creep > idle	748	any_1x_07 any_1x_11 any_4x_23 any_5x_05 any_6b_02 any_7x_18
+hero: creep > idle	749	any_1x_07 any_1x_11 any_4x_23 any_5x_05 any_6b_02 any_7x_18
 hero: creep > jump	5	any_Fx_18 fly_2b_dive0
 hero: creep > none	71	any_1x_11 any_2x_22 any_Ax_20 any_Bx_00 any_Bx_09 glide_k2_0b_04_-60_100_pull
 hero: creep > run	34	any_1b_09 boss_8x_on_run_w1 boss_8x_on_run_w3 enemy_6b_46_k10_walkin item_6x_56_0C1
@@ -454,7 +473,7 @@ hero: crouch > strike	141	any_1x_07 any_4x_02 any_4x_09 any_6x_22 any_7x_18 any_
 hero: crouch > strike-low	59	any_3b_00 any_7x_18 any_Bb_05 any_Bx_00 any_Cx_22
 hero: crouch > strike-up	65	any_Bb_03 boss_8x_r_run_w1 boss_8x_r_run_w3 enemy_6b_46_k10_walkin enemy_6x_12_k3_walkin item_8x_28_116
 hero: flying air 0 > 1	467	any_0x_20 any_0x_21 any_1x_07 any_1x_11 any_2b_17 any_4x_16
-hero: flying air 1 > 0	551	any_0x_20 any_0x_21 any_1x_07 any_1x_11 any_2b_17 any_4x_16
+hero: flying air 1 > 0	552	any_0x_20 any_0x_21 any_1x_07 any_1x_11 any_2b_17 any_4x_16
 hero: flying air 1 > above	5	glide_k2_0b_04_+0_70_float glide_k4_0b_05_-60_100_float
 hero: flying air above > 1	5	glide_k2_0b_04_+0_70_float glide_k4_0b_05_-60_100_float
 hero: flying creep > crouch	26	any_6b_09 any_7b_15 any_7x_15 any_Ax_04 any_Cb_16 any_Ex_11
@@ -480,8 +499,8 @@ hero: flying idle > creep	30	any_7x_15 any_9x_12 any_Ax_04 any_Cb_16 any_Fx_21
 hero: flying idle > crouch	63	any_7x_15 any_8x_17 any_Cb_16 cave_6b_12_fly
 hero: flying idle > hurt	2	fly_9x_glide0 itemst_scatter_1b_11
 hero: flying idle > jump	126	any_0x_20 any_0x_21 any_2b_17 any_6b_02 any_6b_09 any_6x_20
-hero: flying idle > none	40	item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08
-hero: flying idle > run	115	any_4x_16 any_6b_02 any_7x_15 any_8x_17 any_9x_22 any_Ax_04
+hero: flying idle > none	41	item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08 restart_3b_24_wings
+hero: flying idle > run	116	any_4x_16 any_6b_02 any_7x_15 any_8x_17 any_9x_22 any_Ax_04
 hero: flying idle > strike	78	any_0x_20 any_2b_17 any_6b_02 any_6b_09 any_7b_15 any_7x_15
 hero: flying idle > strike-low	26	any_6b_09 any_7b_15 any_7x_15 any_9x_18 any_Cb_16 any_Db_04
 hero: flying idle > strike-up	15	any_9x_12 any_Ax_04
@@ -494,14 +513,14 @@ hero: flying jump > run	75	any_0x_21 any_1x_07 any_1x_11 any_2b_17 any_6b_09 any
 hero: flying jump > strike	70	any_0x_20 any_0x_21 any_2b_17 any_4x_16 any_6b_02 any_6x_20
 hero: flying jump > strike-low	31	any_1x_07 any_2b_17 any_6b_09 any_6x_20 any_7b_15 any_7x_15
 hero: flying jump > strike-up	24	any_7b_15 any_7x_15 any_8x_17 any_9x_22 any_Ax_04 any_Cb_16
-hero: flying none > idle	40	item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08
-hero: flying none > run	2	item_3b_24_076 item_3x_24_076
+hero: flying none > idle	41	item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08 restart_3b_24_wings
+hero: flying none > run	3	item_3b_24_076 item_3x_24_076 restart_3b_24_wings
 hero: flying run > creep	47	any_0x_21 any_1x_11 any_6b_09 any_7b_15 any_7x_15 any_9x_12
 hero: flying run > crouch	21	any_1x_07 any_7x_15 any_9x_12 any_9x_22 any_Cb_16 any_Ex_11
 hero: flying run > hurt	2	any_Ex_01 fly_9x_dive0
-hero: flying run > idle	45	any_7x_15 any_9x_12 any_Cb_16 any_Db_04 any_Ex_11 any_Fx_21
+hero: flying run > idle	46	any_7x_15 any_9x_12 any_Cb_16 any_Db_04 any_Ex_11 any_Fx_21
 hero: flying run > jump	68	any_1x_07 any_6b_09 any_6x_20 any_7b_15 any_8x_17 any_9x_12
-hero: flying run > none	1	any_4b_01
+hero: flying run > none	2	any_4b_01 restart_3b_24_wings
 hero: flying run > strike	45	any_0x_20 any_1x_11 any_2b_17 any_6b_09 any_6x_20 any_7x_15
 hero: flying run > strike-low	20	any_0x_21 any_1x_07 any_4x_16 any_6b_09 any_9x_18 any_Cb_16
 hero: flying run > strike-up	20	any_6b_02 any_6b_09 any_9x_22
@@ -531,7 +550,7 @@ hero: gliding ends	506	any_0x_20 any_1x_11 any_2b_17 any_4x_16 any_6b_02 any_6b_
 hero: gliding starts	636	any_0x_20 any_0x_21 any_1x_11 any_2b_17 any_4x_16 any_6b_02
 hero: hurt > creep	6	any_Bx_09 ctl_level6_02_18
 hero: hurt > crouch	4	any_Bx_06 enemy_6b_46_k10_walkin
-hero: hurt > idle	448	any_4b_01 any_5x_05 any_8x_05 cell_7b_08_l_w1 clear_transmute_2b_-72_15 ctl_ground_16_02
+hero: hurt > idle	449	any_4b_01 any_5x_05 any_8x_05 cell_7b_08_l_w1 clear_transmute_2b_-72_15 ctl_ground_16_02
 hero: hurt > jump	18	enemyst_k12_6b_19_xfend_walkin itemst_key4_1b_11
 hero: hurt > none	1145	any_1x_07 any_1x_12 any_4x_06 any_4x_09 any_5x_05 any_6b_02
 hero: hurt > run	30	any_Ex_09 edge_2x_top_right
@@ -539,62 +558,62 @@ hero: hurt > strike	12	any_2x_14 any_Fx_06 enemy_4x_27_k11_strike
 hero: hurt > strike-low	5	any_1x_12 any_3b_08
 hero: hurt > strike-up	8	any_1x_11 any_Ex_09
 hero: hurt by creature 0	82	any_7x_18 cell_7b_05_r_w2 glide_k11_4b_18_+60_100_float glide_k11_4b_27_+60_100_float
-hero: hurt by creature 1	22	enemy_5x_07_k1_behind leave_5b_boss leave_5x_boss
+hero: hurt by creature 1	22	enemy_5b_03_k1_behind enemy_5x_07_k1_behind leave_5b_boss leave_5x_boss
 hero: hurt by creature 10	884	any_6b_02 cave_5b_19_enter cell_7b_05_r_w2 cell_8x_03_top_w2 cell_8x_11_below_w0 ctl_ground_16_02
 hero: hurt by creature 11	30	any_8x_05 enemy_4b_34_k8_strike enemy_4x_37_k11_strike
-hero: hurt by creature 12	121	any_6b_02 any_6x_20 cave_6b_12_fly cell_7b_01_r_w2 cell_8x_03_r_w0 cell_8x_03_top_w2
+hero: hurt by creature 12	134	any_6b_02 any_6x_20 cave_6b_12_fly cell_7b_01_r_w2 cell_8x_03_r_w0 cell_8x_03_top_w2
 hero: hurt by creature 2	160	enemy_8x_14_k9_behind glide_k2_0b_04_-60_100_pull glide_k6_8x_52_-60_100_dive
-hero: hurt by creature 3	216	any_1x_11 any_4x_23 any_5x_05 cell_1b_03_top_w2 enemy_1x_23_k4_behind enemy_6x_12_k3_walkin
-hero: hurt by creature 4	310	enemy_6b_46_k10_walkin enemy_6x_17_k3_behind enemy_8x_14_k9_behind glide_k6_8x_52_+0_70_float glide_k8_0b_02_-60_100_dive item_0b_42_0BE
-hero: hurt by creature 5	92	edge_2x_top_right enemy_6b_35_k5_behind enemyst_k6_8x_51_e0_walkin plat_6b_12_f08_under
+hero: hurt by creature 3	219	any_1x_11 any_4x_23 any_5x_05 cell_1b_03_top_w2 enemy_1x_23_k4_behind enemy_6x_12_k3_walkin
+hero: hurt by creature 4	313	enemy_6b_46_k10_walkin enemy_6x_17_k3_behind enemy_6x_17_k3_stomp enemy_8x_14_k9_behind glide_k6_8x_52_+0_70_float glide_k8_0b_02_-60_100_dive
+hero: hurt by creature 5	93	edge_2x_top_right enemy_6b_35_k5_behind enemyst_k6_8x_51_e0_walkin plat_6b_12_f08_under
 hero: hurt by creature 6	55	glide_k6_8x_51_-60_100_dive glide_k6_8x_51_-60_100_float glide_k6_8x_52_+0_130_float item_Dx_38_075
 hero: hurt by creature 7	82	enemy_4x_25_k9_walkin enemy_4x_27_k11_strike enemyst_k7_2b_05_w1_strike fly_2b_dive0 item_2x_32_0EA pause_fly_2b
 hero: hurt by creature 8	443	cell_7b_08_l_w1 cell_7b_08_r_w1 clear_transmute_2b_-40_15 clear_transmute_2b_-72_15 ctl_ice_01_17 ctl_ice_09_13
 hero: hurt by creature 9	584	any_1x_07 any_2x_22 enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemy_4x_26_k9_strike enemy_6x_17_k3_behind
-hero: hurt by something else	1014	any_2x_19 any_9x_18 any_Ex_01 any_Ex_12 any_Ex_20 boss_2b_l_strikeleft_w0
-hero: idle > creep	1208	any_1x_07 any_2x_22 any_4x_23 any_5x_05 any_6b_02 any_7x_18
+hero: hurt by something else	1056	any_2x_19 any_9x_18 any_Ex_01 any_Ex_12 any_Ex_20 boss_2b_l_strikeleft_w0
+hero: idle > creep	1209	any_1x_07 any_2x_22 any_4x_23 any_5x_05 any_6b_02 any_7x_18
 hero: idle > crouch	994	any_1b_09 any_2x_14 any_2x_19 any_3b_00 any_4b_01 any_4x_09
-hero: idle > hurt	150	any_1x_11 any_2x_19 any_4x_09 any_Cx_03 any_Cx_22 any_Fx_06
-hero: idle > jump	2160	any_1b_09 any_1x_07 any_1x_12 any_2b_05 any_2x_14 any_2x_19
-hero: idle > none	2003	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2x_14 any_2x_19
-hero: idle > run	5318	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14
-hero: idle > strike	2396	any_1b_09 any_1x_11 any_2b_05 any_2x_14 any_2x_19 any_2x_22
+hero: idle > hurt	151	any_1x_11 any_2x_19 any_4x_09 any_Cx_03 any_Cx_22 any_Fx_06
+hero: idle > jump	2186	any_1b_09 any_1x_07 any_1x_12 any_2b_05 any_2x_14 any_2x_19
+hero: idle > none	2027	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2x_14 any_2x_19
+hero: idle > run	5359	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14
+hero: idle > strike	2655	any_1b_09 any_1x_11 any_2b_05 any_2x_14 any_2x_19 any_2x_22
 hero: idle > strike-low	388	any_1b_09 any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_2x_19
-hero: idle > strike-up	1024	any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_3b_00 any_4b_01
+hero: idle > strike-up	1066	any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_3b_00 any_4b_01
 hero: jump > creep	93	any_6b_02 enemy_4b_34_k8_strike enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemy_4x_37_k11_strike enemyst_k12_6b_19_xfend_walkin
 hero: jump > crouch	112	any_2x_14 any_3b_00 any_3b_08 any_4x_09 any_4x_23 any_7x_18
 hero: jump > hurt	27	any_Cx_06 any_Ex_09 l9_low_jumpstrike_w3 leave_8x_boss
-hero: jump > idle	2084	any_1x_07 any_1x_12 any_2b_05 any_2x_22 any_3b_00 any_3b_08
-hero: jump > none	247	any_1b_09 any_2x_14 any_4b_01 any_5x_05 any_Bx_06 any_Bx_09
+hero: jump > idle	2086	any_1x_07 any_1x_12 any_2b_05 any_2x_22 any_3b_00 any_3b_08
+hero: jump > none	255	any_1b_09 any_2x_14 any_4b_01 any_5x_05 any_Bx_06 any_Bx_09
 hero: jump > run	1170	any_1x_12 any_3b_08 any_4x_23 any_7x_18 any_8x_05 any_9x_22
-hero: jump > strike	625	any_1x_12 any_2x_14 any_2x_19 any_2x_22 any_3b_08 any_4b_01
+hero: jump > strike	650	any_1x_12 any_2x_14 any_2x_19 any_2x_22 any_3b_08 any_4b_01
 hero: jump > strike-low	122	any_2b_05 any_3b_00 any_8x_05 any_8x_11 any_Bx_09 any_Cx_03
 hero: jump > strike-up	95	any_1x_07 any_4b_01 any_Bx_09 any_Cx_03
 hero: none > creep	614	any_1b_09 any_1x_07 any_1x_11 any_5x_05 any_7x_18 any_Fx_18
 hero: none > crouch	75	any_3b_00 any_4b_01 any_4x_02 any_4x_06 any_Db_16 any_Dx_11
 hero: none > hurt	248	any_1x_12 any_2x_14 any_4b_01 any_5x_05 any_Bx_06 any_Bx_09
-hero: none > idle	2537	any_1b_09 any_1x_07 any_1x_11 any_2x_14 any_2x_19 any_2x_22
-hero: none > jump	112	any_1x_12 any_5x_05 any_Bx_00 any_Bx_06 any_Cx_03 any_Cx_06
+hero: none > idle	2570	any_1b_09 any_1x_07 any_1x_11 any_2x_14 any_2x_19 any_2x_22
+hero: none > jump	113	any_1x_12 any_5x_05 any_Bx_00 any_Bx_06 any_Cx_03 any_Cx_06
 hero: none > run	502	any_3b_08 any_4x_09 any_8x_05 any_8x_11 any_Bx_09 any_Cx_03
-hero: none > strike	300	any_1x_12 any_2x_14 any_2x_22 any_3b_08 any_4x_09 any_4x_23
+hero: none > strike	312	any_1x_12 any_2x_14 any_2x_22 any_3b_08 any_4x_09 any_4x_23
 hero: none > strike-low	113	any_1b_09 any_2x_22 any_4x_06 any_4x_23 any_Bx_09 any_Cx_03
-hero: none > strike-up	113	any_1b_09 any_1x_12 any_2x_14 any_7x_09 any_Bx_09 any_Fx_06
+hero: none > strike-up	115	any_1b_09 any_1x_12 any_2x_14 any_7x_09 any_Bx_09 any_Fx_06
 hero: run > creep	4	any_Cx_06 any_Cx_22
 hero: run > crouch	154	any_2x_14 any_3b_08 any_8x_11 any_Cx_06 any_Db_16 any_Ex_09
 hero: run > hurt	25	item_Ex_54_0C8 item_Ex_58_0AF
-hero: run > idle	4146	any_1x_07 any_1x_12 any_2b_05 any_2x_14 any_2x_22 any_3b_00
-hero: run > jump	1770	any_1x_07 any_2x_14 any_4x_02 any_4x_23 any_5x_05 any_6b_02
-hero: run > none	1262	any_1b_09 any_1x_07 any_2x_22 any_7x_18 any_Bx_06 any_Fx_06
-hero: run > strike	2024	any_1b_09 any_1x_11 any_1x_12 any_3b_00 any_3b_08 any_4b_01
+hero: run > idle	4189	any_1x_07 any_1x_12 any_2b_05 any_2x_14 any_2x_22 any_3b_00
+hero: run > jump	1771	any_1x_07 any_2x_14 any_4x_02 any_4x_23 any_5x_05 any_6b_02
+hero: run > none	1265	any_1b_09 any_1x_07 any_2x_22 any_7x_18 any_Bx_06 any_Fx_06
+hero: run > strike	2027	any_1b_09 any_1x_11 any_1x_12 any_3b_00 any_3b_08 any_4b_01
 hero: run > strike-low	162	any_1x_07 any_2x_19 any_4x_06 any_Ax_20 any_Bb_03 any_Cx_06
 hero: run > strike-up	165	any_4x_06 any_4x_09 any_7x_18 any_Bb_05 any_Cx_03 any_Cx_06
 hero: strike > creep	45	boss_8x_ll_jumpstrike_w1 boss_8x_r_run_w1 boss_8x_r_run_w3 enemy_6b_46_k10_walkin enemy_6x_12_k3_walkin item_8x_28_116
 hero: strike > crouch	93	any_1x_07 any_Bx_06 any_Cx_03 any_Cx_22 any_Db_16 any_Fx_06
 hero: strike > hurt	51	any_1x_12 any_4x_06 l9_low_jumpstrike_w3
-hero: strike > idle	3589	any_1b_09 any_1x_07 any_1x_11 any_2b_05 any_2x_14 any_2x_19
+hero: strike > idle	3812	any_1b_09 any_1x_07 any_1x_11 any_2b_05 any_2x_14 any_2x_19
 hero: strike > jump	56	any_1x_12 any_Cx_03 boss_8x_ll_jumpstrike_w1
-hero: strike > none	376	any_1x_12 any_4x_09 any_4x_23 any_9x_22 any_Ax_20 any_Bb_05
-hero: strike > run	570	any_1x_12 any_4b_01 any_4x_06 any_4x_09 any_4x_23 any_Cx_06
+hero: strike > none	400	any_1x_12 any_4x_09 any_4x_23 any_9x_22 any_Ax_20 any_Bb_05
+hero: strike > run	576	any_1x_12 any_4b_01 any_4x_06 any_4x_09 any_4x_23 any_Cx_06
 hero: strike > strike-low	212	any_2x_19 any_2x_22 any_3b_00 any_4x_23 any_8x_11 any_Ax_20
 hero: strike > strike-up	194	any_1x_12 any_4x_06 any_Bb_03 any_Bb_05 any_Bx_09 any_Ex_09
 hero: strike-low > creep	9	enemy_6b_46_k10_walkin item_6x_56_0C1
@@ -608,14 +627,14 @@ hero: strike-low > strike	260	any_1x_07 any_1x_12 any_2b_05 any_2x_19 any_2x_22 
 hero: strike-low > strike-up	79	any_4x_06 any_8x_05 any_Bb_05
 hero: strike-up > crouch	8	any_4x_06 any_Bb_03
 hero: strike-up > hurt	47	enemy_4x_23_k7_walkin enemy_4x_25_k9_walkin enemyst_k12_6b_19_xfend_walkin l9_last_up_w3 l9_low_up_w3
-hero: strike-up > idle	1129	any_1b_09 any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_3b_00
+hero: strike-up > idle	1173	any_1b_09 any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_3b_00
 hero: strike-up > jump	7	any_Bx_09 any_Cx_03
 hero: strike-up > none	93	any_1x_12 any_Bx_09 any_Cx_03 leave_5b_boss leave_5x_boss tree_5x_up_ph2_w2_2
 hero: strike-up > run	28	any_Bb_05 any_Cx_06 any_Ex_09
 hero: strike-up > strike	205	any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_4x_02
 hero: strike-up > strike-low	84	any_4x_06 any_7x_18 boss_8x_r_run_w1 boss_8x_r_run_w3 enemy_6b_46_k10_walkin enemy_6x_12_k3_walkin
-hero: wings lost	369	any_1x_07 any_1x_11 any_4x_16 any_6b_02 any_6x_20 any_6x_22
-hero: wings taken	41	any_4b_01 item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08
+hero: wings lost	370	any_1x_07 any_1x_11 any_4x_16 any_6b_02 any_6x_20 any_6x_22
+hero: wings taken	42	any_4b_01 item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08
 idol 9: hit in stage 1	20	l9_last_strike_w3 l9_last_up_w3 l9_low_jumpstrike_w3 l9_low_strike_w3 l9_low_up_w3 leave_8x_boss
 idol 9: hit in stage 2	19	l9_last_strike_w3 l9_last_up_w3 l9_low_jumpstrike_w3 l9_low_strike_w3 l9_low_up_w3 leave_8x_boss
 idol 9: hit in stage 3	23	l9_last_strike_w3 l9_last_up_w3 l9_low_jumpstrike_w3 l9_low_strike_w3 l9_low_up_w3 leave_8x_boss
@@ -634,104 +653,131 @@ idol 9: stage 5 > -	3	l9_last_up_w3 l9_low_up_w3
 idol 9: stage 5 > 1	13	l9_low_jumpstrike_w3 leave_8x_boss
 idol 9: stage 5 > 6	73	l9_last_strike_w3 l9_low_strike_w3
 idol 9: stage 6 > 1	72	l9_last_strike_w3 l9_low_strike_w3
-item: big bonus taken	285	any_Cx_06 any_Db_16 cave_6b_19_edge cave_6b_19_enter edge_Dx_top_upright item_6x_51_0DC
+item: big bonus stays taken after a death	43	cave_6b_19_edge cave_6b_19_enter plat_6b_06_f06_walk
+item: big bonus taken	286	any_Cx_06 any_Db_16 cave_6b_19_edge cave_6b_19_enter edge_Dx_top_upright item_6x_51_0DC
 item: bomb at energy 0	3	any_Ex_12 itemst_bomb_1b_00 itemst_bomb_1b_01
 item: bomb at energy 1	2	itemst_bomb_1b_02 itemst_bomb_1b_03
 item: bomb at energy 2	2	itemst_bomb_1b_04 itemst_bomb_1b_05
-item: bomb at energy 3	47	item_2x_05_0DE item_Ex_41_0A4 itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03
-item: bomb clears 3 creatures	43	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
+item: bomb at energy 3	48	item_2x_05_0DE item_Ex_41_0A4 itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03
+item: bomb clears 3 creatures	44	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
 item: bomb clears nothing	5	any_Ex_12 item_2x_05_0DE item_Ex_41_0A4
-item: bomb taken	48	any_Ex_12 item_2x_05_0DE item_Ex_41_0A4 itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02
-item: checkpoint > score item	326	any_4x_16 enemy_4x_25_k9_walkin item_2x_30_0DF itemst_checkpoint_0b_11 itemst_transmute_2b_11 itemst_transmute_2b_31
-item: closed exit > exit	124	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 boss_8x_ll_jumpstrike_w3 cave_Db_13_enter itemst_key1_0b_27 leave_2b_boss
-item: club (weapon 0) taken	85	item_3x_53_0EB itemst_club_1b_12 itemst_club_1b_13 itemst_weapon3_3b_12 itemst_weapon3_3b_13
-item: exit > closed exit	62	boss_8x_ll_jumpstrike_w3 itemst_key1_0b_27 leave_2b_boss leave_2x_boss leave_5b_boss leave_5x_boss
-item: water tap taken	114	any_2b_17 enemy_2x_34_k9_walkin itemst_score_0b_31
+item: bomb is back after a death	34	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
+item: bomb taken	49	any_Ex_12 item_2x_05_0DE item_Ex_41_0A4 itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02
+item: checkpoint > score item	329	any_4x_16 calm_8x_+150_40 enemy_4x_25_k9_walkin item_2x_30_0DF itemst_checkpoint_0b_11 itemst_transmute_2b_11
+item: checkpoint stays taken after a death	150	any_4x_16 enemy_4x_25_k9_walkin item_2x_30_0DF itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
+item: closed exit > exit	125	boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 boss_8x_ll_jumpstrike_w3 cave_Db_13_enter item_7x_50_0E2 item_7x_66_063
+item: closed exit stays taken after a death	27	item_7x_50_0E2 item_7x_66_063 leave_2b_boss leave_2x_boss
+item: club (weapon 0) is back after a death	2	restart_1b_04_club restart_3b_52_weapon3
+item: club (weapon 0) taken	87	item_3x_53_0EB itemst_club_1b_12 itemst_club_1b_13 itemst_weapon3_3b_12 itemst_weapon3_3b_13 restart_1b_04_club
+item: exit > closed exit	63	boss_8x_ll_jumpstrike_w3 itemst_key1_0b_27 leave_2b_boss leave_2x_boss leave_5b_boss leave_5x_boss
 item: food at energy 0	2	itemst_food_8x_00 itemst_food_8x_01
 item: food at energy 1	3	itemst_food_8x_01 itemst_food_8x_03
 item: food at energy 2	3	itemst_food_8x_03 itemst_food_8x_05
-item: food at energy 3	31	itemst_food_8x_05 itemst_food_8x_31
-item: food taken	36	itemst_food_8x_00 itemst_food_8x_01 itemst_food_8x_03 itemst_food_8x_05 itemst_food_8x_31
+item: food at energy 3	32	itemst_food_8x_05 itemst_food_8x_31 restart_8x_40_food
+item: food stays taken after a death	1	restart_8x_40_food
+item: food taken	37	itemst_food_8x_00 itemst_food_8x_01 itemst_food_8x_03 itemst_food_8x_05 itemst_food_8x_31 restart_8x_40_food
 item: heart at energy 0	6	any_4x_02 item_6x_51_0DC itemst_energy_0b_01
-item: heart at energy 1	9	item_6x_51_0DC itemst_energy_0b_01
-item: heart at energy 2	104	boss_2x_ll_run_w1 boss_2x_ll_run_w3 leap_2b_-156_e27 leap_2b_-156_e28
-item: heart taken	113	any_4x_02 boss_2x_ll_run_w1 boss_2x_ll_run_w3 item_6x_51_0DC itemst_energy_0b_01 leap_2b_-156_e27
-item: key 1 taken	109	cave_Db_13_enter itemst_key1_0b_27
-item: key 3 taken	66	enemy_4b_01_k2_stomp item_Ex_58_0AF itemst_key3_1b_21
-item: key 4 taken	91	any_1x_11 any_1x_12 any_Ex_12 item_1b_15_066 item_1x_15_066 itemst_key4_1b_11
-item: key 5 taken	54	any_1x_07 itemst_key5_0b_11 itemst_key5_0b_23
-item: letter 0 taken	94	itemst_letter3_0b_09 itemst_letter3_0b_15 itemst_letter3_0b_18
-item: letter 1 taken	129	cell_4b_02_r_w3 itemst_energy_0b_01 itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
-item: letter 2 taken	38	itemst_letter2_1b_30 itemst_letter2_1b_31
-item: letter 3 taken	93	itemst_letter3_0b_09 itemst_letter3_0b_15 itemst_letter3_0b_18
-item: letter 4 taken	105	itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
+item: heart at energy 1	9	item_6x_51_0DC itemst_energy_0b_01 plat_6b_06_f06_walk
+item: heart at energy 2	114	boss_2x_ll_run_w1 boss_2x_ll_run_w3 leap_2b_-156_e27 leap_2b_-156_e28 zero_2b_-100_jumpstrike zero_2b_-125_strikeleft
+item: heart stays taken after a death	24	boss_2x_ll_run_w1 boss_2x_ll_run_w3 plat_6b_06_f06_walk
+item: heart taken	123	any_4x_02 boss_2x_ll_run_w1 boss_2x_ll_run_w3 item_6x_51_0DC itemst_energy_0b_01 leap_2b_-156_e27
+item: key 1 stays taken after a death	25	item_7x_50_0E2 item_7x_66_063
+item: key 1 taken	110	cave_Db_13_enter item_7x_50_0E2 item_7x_66_063 itemst_key1_0b_27
+item: key 3 stays taken after a death	37	itemst_key3_1b_21 itemst_key3_1b_31
+item: key 3 taken	67	enemy_4b_01_k2_stomp item_Ex_58_0AF itemst_key3_1b_21 itemst_key3_1b_31
+item: key 4 stays taken after a death	26	itemst_key4_1b_00 itemst_key4_1b_01
+item: key 4 taken	92	any_1x_11 any_1x_12 any_Ex_12 item_1b_15_066 item_1x_15_066 itemst_key4_1b_00
+item: key 5 stays taken after a death	15	any_1x_07 restart_0b_18_key5
+item: key 5 taken	55	any_1x_07 itemst_key5_0b_11 itemst_key5_0b_23 restart_0b_18_key5
+item: letter 0 stays taken after a death	2	restart_0b_05_letter0 restart_0b_55_letter3
+item: letter 0 taken	96	itemst_letter3_0b_09 itemst_letter3_0b_15 itemst_letter3_0b_18 restart_0b_05_letter0 restart_0b_55_letter3
+item: letter 1 stays taken after a death	43	itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
+item: letter 1 taken	132	cell_4b_02_r_w3 itemst_energy_0b_01 itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
+item: letter 2 stays taken after a death	3	item_3x_15_05E restart_1b_03_letter2
+item: letter 2 taken	39	item_3x_15_05E itemst_letter2_1b_30 itemst_letter2_1b_31 restart_1b_03_letter2
+item: letter 3 stays taken after a death	11	restart_0b_05_letter0 restart_0b_55_letter3
+item: letter 3 taken	95	itemst_letter3_0b_09 itemst_letter3_0b_15 itemst_letter3_0b_18 restart_0b_05_letter0 restart_0b_55_letter3
+item: letter 4 stays taken after a death	45	itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
+item: letter 4 taken	108	itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
 item: life at energy 0	6	itemst_life_0b_00 itemst_life_0b_01
 item: life at energy 1	6	itemst_life_0b_02 itemst_life_0b_03
 item: life at energy 2	8	item_2x_11_0B6 itemst_life_0b_05
-item: life at energy 3	222	cave_8x_16_enter cave_8x_19_enter edge_4x_right_still edge_4x_right_upright item_2x_13_0E3 item_8x_16_0E3
-item: life taken	242	cave_8x_16_enter cave_8x_19_enter edge_4x_right_still edge_4x_right_upright item_2x_11_0B6 item_2x_13_0E3
-item: lights off taken	99	cave_Db_13_enter item_2x_32_0EA itemst_lights_off_1b_27
+item: life at energy 3	225	cave_8x_16_enter cave_8x_19_enter edge_4x_right_still edge_4x_right_upright item_2x_13_0E3 item_8x_16_0E3
+item: life stays taken after a death	27	restart_0b_05_letter0 restart_0b_55_letter3
+item: life taken	245	cave_8x_16_enter cave_8x_19_enter edge_4x_right_still edge_4x_right_upright item_2x_11_0B6 item_2x_13_0E3
+item: lights off stays taken after a death	4	itemst_lights_off_1b_00 itemst_lights_off_1b_01
+item: lights off taken	100	cave_Db_13_enter item_2x_32_0EA itemst_lights_off_1b_00 itemst_lights_off_1b_01 itemst_lights_off_1b_27
 item: lights off taken in the dark	6	cave_Db_13_enter itemst_lights_off_1b_27
-item: lights on taken	46	item_2x_13_0E3 itemst_lights_on_1b_27
+item: lights on stays taken after a death	1	restart_1b_63_lights_on
+item: lights on taken	47	item_2x_13_0E3 itemst_lights_on_1b_27 restart_1b_63_lights_on
 item: lights on taken in the dark	1	itemst_lights_on_1b_27
 item: scatter at energy 0	4	any_Ex_01 any_Ex_20 itemst_scatter_1b_00 itemst_scatter_1b_01
 item: scatter at energy 1	2	itemst_scatter_1b_02 itemst_scatter_1b_03
 item: scatter at energy 2	4	any_Ex_12 itemst_scatter_1b_04 itemst_scatter_1b_05
-item: scatter at energy 3	55	fly_1b_glide1 fly_1b_loop1 item_6x_51_0DC item_Ex_54_0C8 item_Ex_58_0AF itemst_scatter_1b_11
-item: scatter taken	65	any_Ex_01 any_Ex_12 any_Ex_20 fly_1b_glide1 fly_1b_loop1 item_6x_51_0DC
-item: score item taken	2100	any_1x_07 any_6x_22 any_7b_15 any_Ax_04 any_Bb_03 any_Bx_00
+item: scatter at energy 3	56	fly_1b_glide1 fly_1b_loop1 item_6x_51_0DC item_Ex_54_0C8 item_Ex_58_0AF itemst_scatter_1b_11
+item: scatter stays taken after a death	3	plat_6b_06_f06_walk restart_1b_56_scatter
+item: scatter taken	66	any_Ex_01 any_Ex_12 any_Ex_20 fly_1b_glide1 fly_1b_loop1 item_6x_51_0DC
+item: score item stays taken after a death	348	any_1x_07 any_6x_22 any_7b_15 any_Bb_03 calm_8x_+150_40 edge_3b_right_left
+item: score item taken	2127	any_1x_07 any_6x_22 any_7b_15 any_Ax_04 any_Bb_03 any_Bx_00
 item: taken in the view's top row	1	enemy_4b_01_k2_stomp
 item: transmute clears 1 creatures	6	any_4x_06 enemy_4x_02_k2_behind
 item: transmute clears 2 creatures	7	clear_transmute_2b_-40_15 clear_transmute_2b_-72_15
-item: transmute clears 3 creatures	46	itemst_transmute_2b_11 itemst_transmute_2b_31
+item: transmute clears 3 creatures	47	itemst_transmute_2b_11 itemst_transmute_2b_31
 item: transmute clears 4 creatures	3	enemy_2x_31_k8_behind item_2x_30_0DF
 item: transmute clears nothing	13	item_4x_33_0E2 item_4x_34_0E2
-item: transmute taken	75	any_4x_06 clear_transmute_2b_-40_15 clear_transmute_2b_-72_15 enemy_2x_31_k8_behind enemy_4x_02_k2_behind item_2x_30_0DF
-item: weapon 1 taken	252	ctl_level6_02_18 ctl_level6_06_02 ctl_level6_13_17 end_7x_exitfly end_7x_exitscore end_8x_exitscore
-item: weapon 2 taken	79	any_5x_05 cell_4b_02_r_w3 cell_4b_02_top_w1 end_4x_exitfly end_4x_exitscore end_5b_exitscore
-item: weapon 3 taken	110	any_9x_12 any_9x_18 end_8x_exitfly end_8x_exitscore end_9x_exitfly end_9x_exitscore
-item: wings taken	41	any_4b_01 item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08
-level: 0 beginner	1839	ctl_ground_00_00 ctl_ground_01_18 ctl_ground_03_17 ctl_ground_05_16 ctl_ground_07_15 ctl_ground_09_14
+item: transmute is back after a death	25	any_4x_06 enemy_2x_31_k8_behind enemy_4x_02_k2_behind item_2x_30_0DF item_4x_33_0E2 item_4x_34_0E2
+item: transmute taken	76	any_4x_06 clear_transmute_2b_-40_15 clear_transmute_2b_-72_15 enemy_2x_31_k8_behind enemy_4x_02_k2_behind item_2x_30_0DF
+item: water tap stays taken after a death	6	restart_0b_06_score restart_0b_19_water_tap
+item: water tap taken	116	any_2b_17 enemy_2x_34_k9_walkin itemst_score_0b_31 restart_0b_06_score restart_0b_19_water_tap
+item: weapon 1 is back after a death	5	item_7x_54_0EB restart_1b_47_weapon1
+item: weapon 1 taken	255	ctl_level6_02_18 ctl_level6_06_02 ctl_level6_13_17 end_7x_exitfly end_7x_exitscore end_8x_exitscore
+item: weapon 2 is back after a death	46	any_5x_05 itemst_weapon2_4b_10 itemst_weapon2_4b_12 itemst_weapon2_4b_14
+item: weapon 2 taken	81	any_5x_05 cell_4b_02_r_w3 cell_4b_02_top_w1 end_4x_exitfly end_4x_exitscore end_5b_exitscore
+item: weapon 3 is back after a death	16	l9_low_jumpstrike_w3 leave_8x_boss restart_3b_52_weapon3
+item: weapon 3 taken	111	any_9x_12 any_9x_18 end_8x_exitfly end_8x_exitscore end_9x_exitfly end_9x_exitscore
+item: wings is back after a death	33	item_3b_24_076 item_3x_24_076 restart_3b_24_wings
+item: wings taken	42	any_4b_01 item_3b_24_076 item_3x_24_076 item_4b_68_076 item_4x_68_076 itemst_wings_3b_08
+level: 0 beginner	1856	carry_0b_exit_0828_below carry_0b_exit_0828_l ctl_ground_00_00 ctl_ground_01_18 ctl_ground_03_17 ctl_ground_05_16
 level: 0 expert	197	any_0x_20 any_0x_21 end_0x_exitfly end_0x_exitscore enemyst_k9_0x_08_w3_strike glide_k9_0x_08_+0_130_dive
-level: 1 beginner	1006	any_1b_09 cell_1b_03_top_w2 cell_1b_05_l_w2 enemyst_k3_1b_22_w1_strike enemyst_k3_1b_22_w2_strike enemyst_k3_1b_22_w3_strike
+level: 1 beginner	1058	any_1b_09 carry_0b_exit_0828_below carry_0b_exit_0828_l cell_1b_03_top_w2 cell_1b_05_l_w2 enemyst_k3_1b_22_w1_strike
 level: 1 expert	256	any_1x_07 any_1x_11 any_1x_12 end_0x_exitfly end_0x_exitscore end_1x_exitfly
-level: 2 beginner	927	any_2b_05 any_2b_17 boss_2b_l_strike_w3 boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3
-level: 2 expert	338	any_2x_14 any_2x_19 any_2x_22 boss_2x_l_strike_w3 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1
-level: 3 beginner	568	any_3b_00 any_3b_08 ctl_ice_01_17 ctl_ice_09_13 ctl_ice_16_04 ctl_ice_17_09
-level: 3 expert	156	any_Bx_00 edge_3x_right_left end_3x_exitfly end_3x_exitscore end_Dx_exitscore item_3x_24_076
-level: 4 beginner	626	any_4b_01 cell_4b_02_r_w3 cell_4b_02_top_w1 enemy_4b_01_k2_stomp enemy_4b_34_k8_strike glide_k11_4b_18_+60_100_float
+level: 2 beginner	986	any_2b_05 any_2b_17 boss_2b_l_strike_w3 boss_2b_l_strikeleft_w0 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3
+level: 2 expert	350	any_2x_14 any_2x_19 any_2x_22 boss_2x_l_strike_w3 boss_2x_l_strikeleft_w0 boss_2x_ll_run_w1
+level: 3 beginner	582	any_3b_00 any_3b_08 carry_3b_exit_3527_below carry_3b_exit_3527_l carry_3b_warp_3527_below carry_3b_warp_3527_l
+level: 3 expert	156	any_Bx_00 edge_3x_right_left end_3x_exitfly end_3x_exitscore end_Dx_exitscore item_3x_15_05E
+level: 4 beginner	640	any_4b_01 carry_3b_exit_3527_below carry_3b_exit_3527_l carry_4b_exit_2F77_l carry_4b_exit_D762_l cell_4b_02_r_w3
 level: 4 expert	281	any_4x_02 any_4x_06 any_4x_09 any_4x_16 any_4x_23 edge_4x_right_still
-level: 5 beginner	571	cave_5b_19_enter end_5b_exitscore leave_5b_boss
+level: 5 beginner	577	carry_4b_exit_2F77_l carry_4b_exit_D762_l cave_5b_19_enter end_5b_exitscore enemy_5b_03_k1_behind leave_5b_boss
 level: 5 expert	445	any_5x_05 end_4x_exitfly end_4x_exitscore end_5x_exitscore enemy_5x_07_k1_behind leave_5x_boss
 level: 6 beginner	848	any_6b_02 any_6b_09 cave_6b_12_fly cave_6b_19_edge cave_6b_19_enter ctl_level6_02_18
 level: 6 expert	245	any_6x_16 any_6x_20 any_6x_22 end_5x_exitscore enemy_6x_12_k3_walkin enemy_6x_17_k3_behind
-level: 7 beginner	466	any_7b_15 cell_7b_01_r_w2 cell_7b_05_r_w2 cell_7b_06_r_w3 cell_7b_08_l_w1 cell_7b_08_r_w1
+level: 7 beginner	472	any_7b_15 cell_7b_01_r_w2 cell_7b_05_r_w2 cell_7b_06_r_w3 cell_7b_08_l_w1 cell_7b_08_r_w1
 level: 7 expert	184	any_7x_09 any_7x_15 any_7x_18 edge_7x_top_right end_7x_exitfly end_7x_exitscore
-level: 8 expert	1039	any_8x_05 any_8x_11 any_8x_17 boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0
+level: 8 expert	1178	any_8x_05 any_8x_11 any_8x_17 boss_8x_l_jumpstrike_w1 boss_8x_l_jumpstrike_w3 boss_8x_l_strike_w0
 level: 9 expert	151	any_9x_12 any_9x_18 any_9x_22 end_8x_exitfly end_8x_exitscore end_9x_exitfly
-level: A beginner	121	end_Ab_exitscore fly_Ab_loop0 item_Ab_19_070 item_Ab_20_06F item_Ab_65_084 leave_3b_warp0
+level: A beginner	127	carry_3b_warp_3527_below carry_3b_warp_3527_l end_Ab_exitscore fly_Ab_loop0 item_Ab_19_070 item_Ab_20_06F
 level: A expert	113	any_Ax_04 any_Ax_20 end_9x_exitfly end_9x_exitscore end_Ax_exitscore item_Ax_19_070
-level: B beginner	103	any_Bb_03 any_Bb_05 end_Ab_exitscore end_Bb_exitscore item_Bb_45_0C4 leave_2b_warp0
+level: B beginner	126	any_Bb_03 any_Bb_05 carry_2b_warp_0628_l carry_2b_warp_D12D_l end_Ab_exitscore end_Bb_exitscore
 level: B expert	97	any_Bx_00 any_Bx_06 any_Bx_09 end_Ax_exitscore end_Bx_exitscore item_Bx_44_0C3
-level: C beginner	92	any_Cb_16 end_Bb_exitscore
+level: C beginner	110	any_Cb_16 end_Bb_exitscore
 level: C expert	85	any_Cx_03 any_Cx_06 any_Cx_22 end_Bx_exitscore end_Cx_exitfly end_Cx_exitscore
-level: D beginner	254	any_Db_04 any_Db_16 cave_Db_13_enter cell_Db_00_below_w1 cell_Db_00_top_w3 death_Db_f2_l1
+level: D beginner	302	any_Db_04 any_Db_16 cave_Db_13_enter cell_Db_00_below_w1 cell_Db_00_top_w3 death_Db_f2_l1
 level: D expert	123	any_Dx_11 edge_Dx_top_upright end_2x_exitfly end_2x_exitscore end_Cx_exitfly end_Cx_exitscore
 level: E expert	98	any_Ex_01 any_Ex_09 any_Ex_11 any_Ex_12 any_Ex_20 edge_Ex_bottom_upright
-level: F beginner	118	fly_Fb_dive0 leave_6b_open1
+level: F beginner	127	fly_Fb_dive0 leave_6b_open1 wind_creep wind_die141 wind_die25 wind_die90
 level: F expert	107	any_Fx_06 any_Fx_18 any_Fx_21 end_Fx_exitdark leave_6x_open1 leave_Fx_open1
-lives: +1	274	cave_8x_16_enter cave_8x_19_enter edge_4x_right_still edge_4x_right_upright end_2x_exitscore end_5b_exitscore
+lives: +1	277	cave_8x_16_enter cave_8x_19_enter edge_4x_right_still edge_4x_right_upright end_2x_exitscore end_5b_exitscore
 lives: +1 at 98	3	itemst_letter3_0b_09 itemst_life_0b_09
 lives: +2	12	item_8x_16_0E3 plat_3b_09_f06_look
-lives: -1	2867	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
+lives: -1	2939	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
 lives: -1 at 98	8	itemst_bomb_1b_10 itemst_weapon2_4b_10
 lives: -1 at 99	5	itemst_bomb_1b_10 itemst_weapon2_4b_10
-platform: direction 0 ridden	174	any_6x_22 cave_8x_16_enter cave_8x_19_enter end_9x_warp itemst_life_0b_00 itemst_life_0b_01
-platform: direction 0 ridden, boarded	161	any_6x_22 cave_8x_16_enter cave_8x_19_enter end_9x_warp itemst_life_0b_00 itemst_life_0b_01
+platform: direction 0 ridden	175	any_6x_22 cave_8x_16_enter cave_8x_19_enter end_9x_warp itemst_life_0b_00 itemst_life_0b_01
+platform: direction 0 ridden, boarded	162	any_6x_22 cave_8x_16_enter cave_8x_19_enter end_9x_warp itemst_life_0b_00 itemst_life_0b_01
 platform: direction 1 ridden	19	any_3b_08 plat_8x_05_f01_hop plat_8x_05_f01_look
 platform: direction 1 ridden, boarded	14	any_3b_08 plat_8x_05_f01_hop plat_8x_05_f01_look
-platform: direction 2 ridden	182	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
-platform: direction 2 ridden, boarded	181	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
+platform: direction 2 ridden	188	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
+platform: direction 2 ridden, boarded	188	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
 platform: direction 3 ridden	7	item_8x_33_088 plat_8x_14_f03_walk
 platform: direction 3 ridden, boarded	7	item_8x_33_088 plat_8x_14_f03_walk
 platform: direction 4 ridden	21	edge_7x_top_right edge_Ex_top_still
@@ -748,12 +794,12 @@ platform: falling, at rest > falls	305	enemy_6b_35_k5_behind enemy_6b_35_k5_stri
 platform: falling, falls > landed	202	enemy_6b_35_k5_strike enemy_6b_35_k5_strikeup itemst_checkpoint_0b_11 plat_6b_12_f08_under
 platform: falling, landed > at rest	79	itemst_checkpoint_0b_11 plat_6b_12_f08_under
 platform: looking around on it	55	any_6x_22 plat_3b_09_f06_look plat_8x_05_f01_look
-score: +10	258	any_3b_00 any_7x_09 any_Ax_04 boss_2x_ll_strikeleft_w3 cell_7b_05_r_w2 cell_7b_06_r_w3
+score: +10	259	any_3b_00 any_7x_09 any_Ax_04 boss_2x_ll_strikeleft_w3 cell_7b_05_r_w2 cell_7b_06_r_w3
 score: +100	354	any_1x_07 any_6x_22 cell_7b_08_l_w1 cell_7b_08_r_w1 cell_7b_08_top_w3 edge_3b_right_left
 score: +1000	86	glide_k2_0b_04_+0_70_pull glide_k2_0b_07_+0_70_pull glide_k6_8x_52_-60_100_dive glide_k6_8x_52_-60_100_pull
 score: +10000	23	cave_6b_19_edge cave_6b_19_enter
 score: +1030	1	leave_5x_boss
-score: +110	47	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
+score: +110	48	itemst_bomb_1b_00 itemst_bomb_1b_01 itemst_bomb_1b_02 itemst_bomb_1b_03 itemst_bomb_1b_04 itemst_bomb_1b_05
 score: +11000	2	item_Ab_20_06F item_Ax_20_06F
 score: +120	4	boss_8x_on_jumpleft_w3 enemy_8x_05_k9_strikeup
 score: +125	7	item_Dx_60_0D1 item_Dx_63_0CE
@@ -762,53 +808,55 @@ score: +1300	2	item_0b_42_0BE item_0x_42_0BE
 score: +140	5	item_Bx_44_0C3 item_Bx_63_0D6
 score: +150	6	boss_8x_ll_jumpstrike_w3 leave_8x_boss
 score: +180	29	glide_k8_0b_02_-60_100_pull item_0b_42_0BE item_0x_42_0BE
-score: +20	604	any_0x_20 any_Ex_01 boss_2b_l_strike_w3 boss_2x_l_strike_w3 boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3
-score: +200	405	cave_6b_19_edge cell_8x_11_below_w0 ctl_level6_02_18 ctl_level6_06_02 enemyst_k12_6b_18_w3_walkin item_6x_57_0D5
-score: +2000	123	any_Cx_06 any_Db_16 item_6x_51_0DC item_Ab_19_070 item_Ab_20_06F item_Ax_19_070
+score: +20	621	any_0x_20 any_Ex_01 boss_2b_l_strike_w3 boss_2x_l_strike_w3 boss_8x_on_jumpleft_w3 boss_8x_on_strikeleft_w3
+score: +200	407	cave_6b_19_edge cell_8x_11_below_w0 ctl_level6_02_18 ctl_level6_06_02 enemyst_k12_6b_18_w3_walkin item_6x_57_0D5
+score: +2000	124	any_Cx_06 any_Db_16 item_6x_51_0DC item_Ab_19_070 item_Ab_20_06F item_Ax_19_070
 score: +210	2	item_Bb_45_0C4 item_Bx_45_0C4
 score: +270	1	any_Bx_00
-score: +30	948	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_4x_02 any_4x_06
+score: +30	974	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_4x_02 any_4x_06
 score: +300	1	any_Bb_03
 score: +3000	76	edge_Dx_top_upright item_Ab_19_070 item_Ab_20_06F item_Ax_19_070 item_Ax_20_06F item_Dx_38_075
 score: +360	1	enemy_8x_18_k2_strike
 score: +40	4	item_Ab_65_084 item_Ax_65_084
-score: +50	1378	any_1x_11 any_1x_12 any_3b_00 any_4x_02 any_4x_09 any_5x_05
+score: +50	1446	any_1x_11 any_1x_12 any_3b_00 any_4x_02 any_4x_09 any_5x_05
 score: +500	354	enemyst_k1_0b_03_w1_strike enemyst_k2_0b_04_w1_strike glide_k2_0b_04_+0_70_pull glide_k2_0b_07_+0_130_float glide_k2_0b_07_+0_70_pull glide_k6_8x_52_-60_100_dive
 score: +5000	4	item_Ab_19_070 item_Ax_19_070
 score: +530	2	boss_2b_l_strike_w3 boss_2x_l_strike_w3
-score: +60	584	any_0x_21 any_2b_17 any_2x_14 any_2x_22 any_3b_08 any_4x_02
+score: +60	593	any_0x_21 any_2b_17 any_2x_14 any_2x_22 any_3b_08 any_4x_02
 score: +600	17	enemyst_k4_0b_05_w2_strike enemyst_k4_0b_05_w3_strike
 score: +6000	84	any_7x_18 item_Ab_20_06F item_Ax_20_06F item_Ex_54_0C8
 score: +675	1	leave_5b_boss
 score: +680	1	glide_k8_0b_02_-60_100_dive
-score: +70	531	any_6b_02 any_6b_09 any_7b_15 any_7x_09 any_7x_18 any_8x_17
+score: +70	542	any_6b_02 any_6b_09 any_7b_15 any_7x_09 any_7x_18 any_8x_17
 score: +700	7	item_7x_58_0B9 leave_5x_boss
-score: +75	399	boss_2b_l_strike_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w3 boss_2x_l_strike_w3 boss_2x_ll_strikeleft_w3 boss_2x_on_strikeleft_w3
-score: +80	406	any_Bx_00 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w3 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3
+score: +75	401	boss_2b_l_strike_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w3 boss_2x_l_strike_w3 boss_2x_ll_strikeleft_w3 boss_2x_on_strikeleft_w3
+score: +80	408	any_Bx_00 boss_2b_on_jumpleft_w3 boss_2b_on_strikeleft_w3 boss_2b_r_jumpleft_w3 boss_2x_ll_strikeleft_w3 boss_2x_on_jumpleft_w3
 score: +800	138	any_1x_07 glide_k8_0b_02_-60_100_dive item_Bx_63_0D6 item_Ex_54_0C8
 score: +90	2	enemyst_k2_0b_04_xf_walkin enemyst_k2_0b_04_xfend_walkin
 score: +900	2	edge_3b_right_left edge_3x_right_left
-secret: armed > armed	93	any_7x_18 any_Db_16 cell_2b_04_top_w3 cell_4b_02_r_w3 cell_4b_02_top_w1 cell_7b_01_r_w2
-secret: armed > gone	55	any_7x_18 cell_2b_04_top_w3 cell_4b_02_r_w3 cell_4b_02_top_w1 cell_7b_01_r_w2 cell_7b_06_r_w3
-secret: closed > gone	173	any_3b_00 boss_2x_ll_strikeleft_w3 cell_2b_05_r_w2 cell_7b_05_r_w2 cell_7b_08_l_w1 cell_7b_08_r_w1
+secret: armed > armed	102	any_7x_18 any_Db_16 carry_2b_warp_0628_l carry_4b_exit_2F77_l cell_2b_04_top_w3 cell_4b_02_r_w3
+secret: armed > gone	59	any_7x_18 carry_2b_warp_0628_l carry_4b_exit_2F77_l cell_2b_04_top_w3 cell_4b_02_r_w3 cell_4b_02_top_w1
+secret: closed > gone	215	any_3b_00 boss_2x_ll_strikeleft_w3 carry_0b_exit_0828_below carry_0b_exit_0828_l carry_2b_warp_D12D_l carry_3b_exit_3527_below
+secret: gone > armed	4	carry_2b_warp_0628_l carry_4b_exit_2F77_l
+secret: gone > closed	26	carry_0b_exit_0828_below carry_0b_exit_0828_l carry_2b_warp_D12D_l carry_3b_exit_3527_below carry_3b_exit_3527_l carry_3b_warp_3527_below
 shot: 2 at once	74	any_2x_22 any_4x_09 any_Ex_09 cell_1b_05_l_w2 cell_8x_01_l_w2
-shot: kind 0	412	any_2x_22 any_3b_00 any_3b_08 any_4b_01 any_4x_09 any_5x_05
+shot: kind 0	413	any_2x_22 any_3b_00 any_3b_08 any_4b_01 any_4x_09 any_5x_05
 shot: kind 1	500	any_1b_09 any_1x_11 any_2b_05 any_2x_14 any_2x_19 any_4x_02
-sound: 0	599	any_1x_07 any_4x_06 any_4x_23 any_6b_02 any_Ax_20 any_Bx_06
-sound: 1	629	any_2x_19 any_9x_18 any_Ex_01 any_Ex_12 any_Ex_20 boss_2b_l_strikeleft_w0
-sound: 10	911	any_1b_09 any_1x_11 any_2b_05 any_2x_14 any_2x_19 any_2x_22
-sound: 2	1586	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2x_14 any_2x_22
-sound: 3	928	any_1x_07 any_4x_02 any_4x_06 boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 boss_8x_on_jumpleft_w0
-sound: 4	667	any_4x_02 any_7x_18 any_Cx_06 any_Db_16 boss_2x_ll_run_w1 boss_2x_ll_run_w3
-sound: 5	3378	any_1x_12 any_4x_16 any_9x_22 any_Bb_03 any_Bb_05 any_Cx_03
-sound: 7	2901	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
-sound: 8	3809	any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2b_17 any_2x_14
-sound: 9	2798	any_1x_07 any_1x_11 any_2x_22 any_4x_23 any_5x_05 any_6b_02
+sound: 0	603	any_1x_07 any_4x_06 any_4x_23 any_6b_02 any_Ax_20 any_Bx_06
+sound: 1	672	any_2x_19 any_9x_18 any_Ex_01 any_Ex_12 any_Ex_20 boss_2b_l_strikeleft_w0
+sound: 10	912	any_1b_09 any_1x_11 any_2b_05 any_2x_14 any_2x_19 any_2x_22
+sound: 2	1663	any_1b_09 any_1x_07 any_1x_11 any_1x_12 any_2x_14 any_2x_22
+sound: 3	940	any_1x_07 any_4x_02 any_4x_06 boss_2b_on_jumpleft_w3 boss_2x_on_jumpleft_w3 boss_8x_on_jumpleft_w0
+sound: 4	684	any_4x_02 any_7x_18 any_Cx_06 any_Db_16 boss_2x_ll_run_w1 boss_2x_ll_run_w3
+sound: 5	3678	any_1x_12 any_4x_16 any_9x_22 any_Bb_03 any_Bb_05 any_Cx_03
+sound: 7	2973	any_1x_07 any_4x_06 any_4x_16 any_5x_05 any_6x_22 any_7b_15
+sound: 8	3890	any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2b_17 any_2x_14
+sound: 9	2818	any_1x_07 any_1x_11 any_2x_22 any_4x_23 any_5x_05 any_6b_02
 state: creatures transformed off	165	any_2x_19 any_4x_06 any_4x_16 any_6b_02 any_8x_17 any_Db_16
 state: creatures transformed on	3	itemst_key3_1b_21 itemst_key5_0b_23
-state: darkness off	40	end_Fx_exitdark itemst_key1_0b_27 itemst_lights_on_1b_27
-state: darkness on	98	cave_Db_13_enter item_2x_32_0EA
-state: letter taken	308	cell_4b_02_r_w3 itemst_energy_0b_01 itemst_letter2_1b_30 itemst_letter2_1b_31 itemst_letter3_0b_09 itemst_letter3_0b_18
+state: darkness off	41	end_Fx_exitdark itemst_key1_0b_27 itemst_lights_off_1b_00 itemst_lights_off_1b_01 itemst_lights_on_1b_27
+state: darkness on	99	cave_Db_13_enter item_2x_32_0EA itemst_lights_off_1b_00 itemst_lights_off_1b_01
+state: letter taken	316	cell_4b_02_r_w3 item_3x_15_05E itemst_energy_0b_01 itemst_letter2_1b_30 itemst_letter2_1b_31 itemst_letter3_0b_09
 state: letters complete	10	itemst_letter3_0b_15 itemst_letter3_0b_18
 state: life for points on	46	end_2x_exitscore end_5b_exitscore end_5x_exitscore end_Cx_exitscore end_Dx_exitscore itemst_score_0b_31
 state: locked room off	30	cave_6b_19_edge cave_6b_19_enter
@@ -826,19 +874,19 @@ tree 5: stage 2 > 3	38	leave_5b_boss leave_5x_boss tree_5x_jumpstrike_ph1_w3_2 t
 tree 5: stage 3 > -	2	leave_5b_boss leave_5x_boss
 tree 5: thrown back by the right wall	36	tree_5x_over_ph2_w2_2 tree_5x_over_ph2_w3_2
 tree: leaf falls	575	cave_5b_19_enter leave_5b_boss leave_5x_boss tree_5x_jumpstrike_ph1_w0_2 tree_5x_jumpstrike_ph1_w3_2 tree_5x_over_ph2_w2_2
-view: follows down	8278	any_0x_20 any_0x_21 any_1b_09 any_1x_07 any_1x_11 any_1x_12
-view: follows left	4551	any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_2x_19
-view: follows right	4164	any_0x_20 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2b_17
-view: follows up	3915	any_0x_20 any_2x_22 any_3b_08 any_4x_02 any_4x_06 any_4x_16
-weapon: 0 > 1	241	ctl_level6_02_18 ctl_level6_06_02 ctl_level6_13_17 end_7x_exitfly end_7x_exitscore end_8x_exitscore
-weapon: 0 > 2	70	end_4x_exitfly end_4x_exitscore end_5b_exitscore end_5x_exitscore item_Ex_54_0C8 itemst_weapon2_4b_10
-weapon: 0 > 3	70	end_8x_exitfly end_9x_exitfly end_9x_exitscore end_9x_warp fly_9x_dive0 fly_9x_glide0
+view: follows down	8557	any_0x_20 any_0x_21 any_1b_09 any_1x_07 any_1x_11 any_1x_12
+view: follows left	4646	any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2x_14 any_2x_19
+view: follows right	4195	any_0x_20 any_1x_07 any_1x_11 any_1x_12 any_2b_05 any_2b_17
+view: follows up	4012	any_0x_20 any_2x_22 any_3b_08 any_4x_02 any_4x_06 any_4x_16
+weapon: 0 > 1	244	ctl_level6_02_18 ctl_level6_06_02 ctl_level6_13_17 end_7x_exitfly end_7x_exitscore end_8x_exitscore
+weapon: 0 > 2	72	end_4x_exitfly end_4x_exitscore end_5b_exitscore end_5x_exitscore item_Ex_54_0C8 itemst_weapon2_4b_10
+weapon: 0 > 3	71	end_8x_exitfly end_9x_exitfly end_9x_exitscore end_9x_warp fly_9x_dive0 fly_9x_glide0
 weapon: 1 > 0	5	item_3x_53_0EB itemst_club_1b_12
 weapon: 1 > 2	3	cell_4b_02_top_w1 itemst_weapon2_4b_12
 weapon: 1 > 3	16	any_9x_18 end_8x_exitscore itemst_weapon3_3b_12
 weapon: 2 > 0	1	itemst_club_1b_13
 weapon: 2 > 1	5	itemst_weapon1_1b_13 leave_5b_boss leave_5x_boss
 weapon: 2 > 3	12	any_9x_12 itemst_weapon3_3b_13
-weapon: 3 > 0	35	itemst_weapon3_3b_12 itemst_weapon3_3b_13
+weapon: 3 > 0	36	itemst_weapon3_3b_12 itemst_weapon3_3b_13 restart_3b_52_weapon3
 weapon: 3 > 1	3	enemyst_k12_6b_18_w3_walkin itemst_weapon1_1b_14
 weapon: 3 > 2	3	cell_4b_02_r_w3 itemst_weapon2_4b_14
