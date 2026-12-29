@@ -26,53 +26,21 @@ namespace pre2::platform {
 
 namespace {
 
-// Android (and iOS) deliver "going to the background" as a last chance: the app may be frozen
-// right after. The watch runs at once, on whatever thread SDL receives it, before poll() sees
-// the event, so audio stops and drawing stops immediately.
-bool SDLCALL lifecycle_watch(void* userdata, SDL_Event* e) {
-    auto* impl = static_cast<Platform::Impl*>(userdata);
-    switch (e->type) {
-        case SDL_EVENT_WILL_ENTER_BACKGROUND:
-            impl->suspended.store(true);
-            if (impl->audio) impl->audio->pause(true);
-            break;
-        case SDL_EVENT_DID_ENTER_FOREGROUND:
-            impl->suspended.store(false);
-            if (impl->audio) impl->audio->pause(false);
-            break;
-        default:
-            break;
-    }
-    return true;
-}
-
 void teardown(Platform::Impl& s) {
-    if (s.watch_installed) SDL_RemoveEventWatch(lifecycle_watch, &s);
-    s.watch_installed = false;
+    s.lifecycle.reset();
     s.audio.reset();
-    for (auto& pad : s.pads) {
-        if (pad.handle != nullptr) SDL_CloseGamepad(pad.handle);
-        pad = {};
-    }
+    s.gamepads.clear();
+    for (auto& pad : s.pads) pad = {};
     if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
     s.ui_texture = nullptr;
     s.overlay.reset();
     s.picture.reset();
-    if (s.renderer != nullptr) SDL_DestroyRenderer(s.renderer);
-    if (s.window != nullptr) SDL_DestroyWindow(s.window);
-    s.renderer = nullptr;
-    s.window = nullptr;
+    s.display.reset();
     SDL_Quit();
 }
 
 [[noreturn]] void fail(const char* what) {
     throw std::runtime_error(std::string(what) + " failed: " + SDL_GetError());
-}
-
-// Without a desktop (a Raspberry Pi in text mode, PortMaster handhelds) the program has the screen to itself.
-bool has_windows() {
-    const char* driver = SDL_GetCurrentVideoDriver();
-    return driver == nullptr || SDL_strcmp(driver, "kmsdrm") != 0;
 }
 
 }  // namespace
@@ -114,7 +82,7 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
         }
 
         int width = config.window_width, height = config.window_height;
-        SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+        SDL_WindowFlags flags = 0;
 #if defined(__SWITCH__)
         // SDL makes no window there unless OpenGL is asked for with it. It is the whole screen, and
         // SDL gives it the new size when the console goes into its dock or out of it.
@@ -124,8 +92,9 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
             height = screen->h;
         }
 #endif
-        s.window = SDL_CreateWindow(config.title.c_str(), width, height, flags);
-        if (s.window == nullptr) fail("SDL_CreateWindow");
+        s.display = std::make_unique<def::sdl::Display>(config.title.c_str(), width, height, 320, 200, config.vsync, flags);
+        s.window = s.display->window();
+        s.renderer = s.display->renderer();
 #if !defined(__ANDROID__)
         // The window icon (title bar, taskbar); a failure only leaves the default one.
         if (SDL_Surface* icon = SDL_CreateSurfaceFrom(kWindowIconSize, kWindowIconSize, SDL_PIXELFORMAT_RGBA32,
@@ -136,24 +105,12 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
         }
         SDL_ClearError();
 #endif
-        SDL_SetWindowMinimumSize(s.window, 320, 200);
-        SDL_SetWindowFullscreenMode(s.window, nullptr);   // borderless, desktop resolution
-        s.renderer = SDL_CreateRenderer(s.window, nullptr);
-        if (s.renderer == nullptr) fail("SDL_CreateRenderer");
-        if (config.vsync) {
-            s.vsync_active = SDL_SetRenderVSync(s.renderer, 1);
-            if (!s.vsync_active) SDL_ClearError();
-            // Offscreen and dummy drivers accept vsync but never wait for a display.
-            const char* driver = SDL_GetCurrentVideoDriver();
-            if (driver != nullptr && (SDL_strcmp(driver, "dummy") == 0 || SDL_strcmp(driver, "offscreen") == 0)) {
-                s.vsync_active = false;
-            }
-        }
-        if (config.fullscreen || !has_windows()) set_fullscreen(true);
-
-        s.audio = std::make_unique<AudioOutput>();
-        if (!SDL_AddEventWatch(lifecycle_watch, &s)) fail("SDL_AddEventWatch");
-        s.watch_installed = true;
+        if (config.fullscreen || def::sdl::fixed_display()) set_fullscreen(true);
+        s.audio = std::make_unique<AudioOutput>(def::sdl::AudioOutputConfig{0, 2, false, 500});
+        if (s.audio->available() && (s.stats.enabled || s.audio->stats().startup_timeout))
+            SDL_Log("Audio startup %.1f ms%s", static_cast<double>(s.audio->stats().startup_ns) / 1e6,
+                    s.audio->stats().startup_timeout ? " (timeout)" : "");
+        s.lifecycle = std::make_unique<def::sdl::Lifecycle>(*s.audio);
 
         if (s.gamepad_inited) {
             int count = 0;
@@ -193,12 +150,8 @@ void Platform::Impl::set_fullscreen(bool on) {
     fullscreen = true;   // as it is; SDL would not follow the dock in its own full screen mode
     return;
 #endif
-    if (!has_windows()) {
-        // SDL takes the screen mode nearest to the window's size, unless it is told one.
-        on = true;
-        def::sdl::configure_display(window);
-    }
-    if (!SDL_SetWindowFullscreen(window, on)) {
+    if (def::sdl::fixed_display()) on = true;
+    if (!def::sdl::Display::fullscreen(window, on)) {
         SDL_Log("fullscreen: %s", SDL_GetError());
         SDL_ClearError();
         return;
@@ -216,12 +169,7 @@ void Platform::set_title(const std::string& title) { SDL_SetWindowTitle(impl_->w
 
 void Platform::set_vsync(bool on) {
     Impl& s = *impl_;
-    if (s.renderer == nullptr) return;
-    bool active = SDL_SetRenderVSync(s.renderer, on ? 1 : 0) && on;
-    if (!active) SDL_ClearError();
-    const char* driver = SDL_GetCurrentVideoDriver();
-    if (driver != nullptr && (SDL_strcmp(driver, "dummy") == 0 || SDL_strcmp(driver, "offscreen") == 0)) active = false;
-    s.vsync_active = active;
+    s.display->set_vsync(on);
     s.cfg.vsync = on;
 }
 
@@ -242,8 +190,10 @@ void Platform::window_size(int& width, int& height) const {
     SDL_GetWindowSizeInPixels(impl_->window, &width, &height);
 }
 
-bool Platform::vsync_active() const { return impl_->vsync_active; }
-bool Platform::suspended() const { return impl_->suspended.load(); }
+bool Platform::vsync_active() const { return impl_->display->vsync(); }
+bool Platform::suspended() const { return impl_->lifecycle->suspended(); }
+bool Platform::take_resume() { return impl_->lifecycle->take_resume(); }
+def::Diagnostics& Platform::diagnostics() { return impl_->stats; }
 u64 Platform::frames_presented() const { return impl_->presented; }
 
 }  // namespace pre2::platform

@@ -23,8 +23,6 @@ i64 samples_in(LogicalDuration d, bool round) {
 AudioPipe::AudioPipe(const AudioPipeConfig& config)
     : config_(config), stage_(audio::OutputConfig{config.device_rate, config.volume, 0.0f, 5.0f}) {
     config_.channels = std::max(config_.channels, 1);
-    target_ = static_cast<std::size_t>(config_.target_ms * 1e-3 * static_cast<double>(config_.device_rate));
-    ema_ = static_cast<double>(target_);
 }
 
 void AudioPipe::add_block(LogicalTime start, std::span<const u8> pcm) {
@@ -68,39 +66,18 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
     ++stats_.pumps;
     // Outside the normal queue range the controller inspects individual
     // samples for silent junctions, even when the other mixer is playing.
-    const bool can_skip = !audible && started_ && device_queued >= target_ / 2 && device_queued < 2 * target_;
-    const auto budget = can_skip ? 2 * target_ - device_queued : 0;
+    const bool can_skip = !audible && queue_.started() && device_queued >= queue_.target() / 2 && device_queued < 2 * queue_.target();
+    const auto budget = can_skip ? 2 * queue_.target() - device_queued : 0;
     const auto skipped = now > kAudioBlock ? release(now - kAudioBlock, budget) : 0;
     mono_.resize(stage_.available());
     mono_.resize(stage_.pop_f32(mono_));
     if (mono_.empty()) return;
 
-    std::size_t pad = 0;      // silence frames before the chunk
-    std::size_t drop = 0;     // silent frames to drop from the chunk
-    std::size_t q = device_queued;
-    if (!started_) {
-        started_ = true;
-        pad = target_;
-    } else {
-        if (q > config_.device_rate) {
-            clear_device = true;
-            ++stats_.clears;
-        }
-        const bool first = stats_.pumps_measured++ == 0;
-        stats_.queue_min = first ? q : std::min(stats_.queue_min, q);
-        stats_.queue_max = first ? q : std::max(stats_.queue_max, q);
-        if (clear_device) q = 0;
-        const std::size_t after = q + skipped + mono_.size();
-        if (q == 0) {
-            if (!clear_device) ++stats_.underruns;
-            pad = after < target_ ? target_ - after : 0;
-        } else if (after < target_ / 2) {
-            const bool silent_junction = (!have_last_ || std::fabs(last_) < kSilence) && std::fabs(mono_[0]) < kSilence;
-            if (silent_junction) pad = target_ - after;
-        } else if (after > 2 * target_) {
-            drop = after - target_;
-        }
-    }
+    const bool silent = (!have_last_ || std::fabs(last_) < kSilence) && std::fabs(mono_[0]) < kSilence;
+    const auto plan = queue_.plan(device_queued, skipped + mono_.size(), silent, stats_);
+    clear_device = plan.clear;
+    const auto pad = plan.pad;
+    auto drop = plan.drop;
 
     const auto channels = static_cast<std::size_t>(config_.channels);
     if (audible) {
@@ -126,16 +103,8 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
     last_ = prev;
     stats_.frames_out += emitted;
 
-    // Drift: proportional trim on the smoothed queue depth after the push (time constant ~2 s).
-    const double rate = static_cast<double>(config_.device_rate);
-    const double w = std::min(1.0, static_cast<double>(emitted) / (2.0 * rate));
-    ema_ += w * (static_cast<double>(q + emitted) - ema_);
-    const double err_ms = (ema_ - static_cast<double>(target_)) * 1000.0 / rate;
-    const int trim = static_cast<int>(std::lround(std::clamp(err_ms * 20.0, -1.0 * kMaxTrimPpm, 1.0 * kMaxTrimPpm)));
-    stage_.set_rate_trim_ppm(trim);
-    stats_.trim = trim;
-    stats_.trim_min = std::min(stats_.trim_min, trim);
-    stats_.trim_max = std::max(stats_.trim_max, trim);
+    queue_.commit(plan, emitted, stats_);
+    stage_.set_rate_trim_ppm(stats_.trim);
 }
 
 }  // namespace pre2::app

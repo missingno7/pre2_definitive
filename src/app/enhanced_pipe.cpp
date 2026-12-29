@@ -8,8 +8,6 @@ namespace pre2::app {
 EnhancedPipe::EnhancedPipe(const audio::EngineAssets& assets, const EnhancedPipeConfig& config)
     : config_(config), engine_(assets, config.device_rate) {
     config_.channels = std::max(config_.channels, 1);
-    target_ = static_cast<std::size_t>(config_.target_ms * 1e-3 * static_cast<double>(config_.device_rate));
-    ema_ = static_cast<double>(target_);
     engine_.set_music_gain(config_.music_gain);
     engine_.set_effects_gain(config_.effects_gain);
     engine_.set_spatial(config_.spatial);
@@ -59,32 +57,11 @@ void EnhancedPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<
 
     auto quiet = [](float l, float r) { return std::fabs(l) < kSilence && std::fabs(r) < kSilence; };
 
-    std::size_t pad = 0;      // silence frames before the chunk
-    std::size_t drop = 0;     // silent frames to drop from the chunk
-    std::size_t q = device_queued;
-    if (!started_) {
-        started_ = true;
-        pad = target_;
-    } else {
-        if (q > config_.device_rate) {
-            clear_device = true;
-            ++stats_.clears;
-        }
-        const bool first = stats_.pumps_measured++ == 0;
-        stats_.queue_min = first ? q : std::min(stats_.queue_min, q);
-        stats_.queue_max = first ? q : std::max(stats_.queue_max, q);
-        if (clear_device) q = 0;
-        const std::size_t after = q + produced;
-        if (q == 0) {
-            if (!clear_device) ++stats_.underruns;
-            pad = after < target_ ? target_ - after : 0;
-        } else if (after < target_ / 2) {
-            const bool silent_junction = (!have_last_ || quiet(last_[0], last_[1])) && quiet(frames_[0], frames_[1]);
-            if (silent_junction) pad = target_ - after;
-        } else if (after > 2 * target_) {
-            drop = after - target_;
-        }
-    }
+    const bool silent = (!have_last_ || quiet(last_[0], last_[1])) && quiet(frames_[0], frames_[1]);
+    const auto plan = queue_.plan(device_queued, produced, silent, stats_);
+    clear_device = plan.clear;
+    const auto pad = plan.pad;
+    auto drop = plan.drop;
 
     const auto channels = static_cast<std::size_t>(config_.channels);
     out.reserve((pad + produced) * channels);
@@ -119,14 +96,7 @@ void EnhancedPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<
     last_[1] = prev[1];
     stats_.frames_out += emitted;
 
-    // Drift: proportional trim on the smoothed queue depth after the push (time constant ~2 s).
-    const double w = std::min(1.0, static_cast<double>(emitted) / (2.0 * rate));
-    ema_ += w * (static_cast<double>(q + emitted) - ema_);
-    const double err_ms = (ema_ - static_cast<double>(target_)) * 1000.0 / rate;
-    const int trim = static_cast<int>(std::lround(std::clamp(err_ms * 20.0, -1.0 * kMaxTrimPpm, 1.0 * kMaxTrimPpm)));
-    stats_.trim = trim;
-    stats_.trim_min = std::min(stats_.trim_min, trim);
-    stats_.trim_max = std::max(stats_.trim_max, trim);
+    queue_.commit(plan, emitted, stats_);
 }
 
 }  // namespace pre2::app

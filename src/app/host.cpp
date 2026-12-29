@@ -141,10 +141,7 @@ void Host::key(Key k, bool down) {
     key_down_[i] = down;
     if (!down) {
         if (swallowed_ == k) swallowed_ = Key::None;
-        for (Key& g : key_gives_[i]) {
-            if (g != Key::None && --key_holders_[key_index(g)] == 0) set_source(g, kDevice, false);
-            g = Key::None;
-        }
+        key_gives_.release(i, [&](Key g) { set_source(g, kDevice, false); });
         return;
     }
     if (paused()) {
@@ -166,9 +163,8 @@ void Host::key(Key k, bool down) {
     }
     last_device_ = Device::Keyboard;
     update_context();
-    key_gives_[i] = keyboard_keys(store_.active(), k, control_context());
-    for (const Key g : key_gives_[i])
-        if (g != Key::None && key_holders_[key_index(g)]++ == 0) set_source(g, kDevice, true);
+    key_gives_.press(i, keyboard_keys(store_.active(), k, control_context()),
+                     [&](Key g) { set_source(g, kDevice, true); });
 }
 
 void Host::menu_key(Key k, bool repeat) {
@@ -367,7 +363,7 @@ void Host::back() {
 void Host::focus_lost() {
     touch_.reset();
     gestures_.reset();
-    ui_pointer_down_ = false;
+    ui_pointer_.cancel();
     editor_.lost();
     apply_touch();
 }
@@ -429,7 +425,7 @@ void Host::close_menus() {
 }
 
 void Host::resume() {
-    ui_pointer_down_ = false;
+    ui_pointer_.cancel();
     for (unsigned i = 0; i < kKeyCount; ++i) forward(static_cast<Key>(i));
 }
 
@@ -510,16 +506,14 @@ void Host::pointer(const PointerInput& p) {
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     if (editor_.is_open()) {
         // One finger at a time.
-        if (p.phase == PointerInput::Phase::Down && !ui_pointer_down_) {
-            ui_pointer_down_ = true;
-            ui_pointer_id_ = p.id;
+        if (p.phase == PointerInput::Phase::Down && ui_pointer_.acquire(p.id)) {
             editor_.down(p.x, p.y, scale);
-        } else if (ui_pointer_down_ && p.id == ui_pointer_id_) {
+        } else if (ui_pointer_.owns(p.id)) {
             if (p.phase == PointerInput::Phase::Move) {
                 editor_.move(p.x, p.y);
                 return;
             }
-            ui_pointer_down_ = false;
+            ui_pointer_.release(p.id);
             if (p.phase == PointerInput::Phase::Cancel) editor_.lost();
             else if (const TouchEditor::Result r = editor_.up(p.x, p.y); r != TouchEditor::Result::Open) close_touch_editor(r == TouchEditor::Result::Done);
         }
@@ -527,13 +521,11 @@ void Host::pointer(const PointerInput& p) {
     }
     if (paused()) {
         // Menus: a tap is a press and a release of one pointer; it acts where it went down.
-        if (p.phase == PointerInput::Phase::Down && !ui_pointer_down_) {
-            ui_pointer_down_ = true;
-            ui_pointer_id_ = p.id;
+        if (p.phase == PointerInput::Phase::Down && ui_pointer_.acquire(p.id)) {
             ui_down_x_ = p.x;
             ui_down_y_ = p.y;
             ui_dragged_ = false;
-        } else if (p.phase == PointerInput::Phase::Move && ui_pointer_down_ && p.id == ui_pointer_id_ && overlay_.is_open() && !overlay_.capturing()) {
+        } else if (p.phase == PointerInput::Phase::Move && ui_pointer_.owns(p.id) && overlay_.is_open() && !overlay_.capturing()) {
             // Dragged by a row or more: the list moves, and letting go chooses nothing.
             const float row = static_cast<float>(overlay_.row_height() * scale);
             if (const int by = static_cast<int>((p.y - ui_down_y_) / row); by != 0) {
@@ -541,8 +533,7 @@ void Host::pointer(const PointerInput& p) {
                 ui_down_y_ += static_cast<float>(by) * row;
                 ui_dragged_ = true;
             }
-        } else if (p.phase == PointerInput::Phase::Up && ui_pointer_down_ && p.id == ui_pointer_id_) {
-            ui_pointer_down_ = false;
+        } else if (p.phase == PointerInput::Phase::Up && ui_pointer_.release(p.id)) {
             if (ui_dragged_) return;
             const int x = static_cast<int>(ui_down_x_) / scale, y = static_cast<int>(ui_down_y_) / scale;
             // The button that opened the pause dialog closes it, too.
@@ -551,7 +542,7 @@ void Host::pointer(const PointerInput& p) {
             else if (levels_.is_open()) handle(levels_.tap(x, y));
             else if (pause_.is_open()) handle(pause_.tap(x, y));
         } else if (p.phase == PointerInput::Phase::Cancel) {
-            ui_pointer_down_ = false;
+            ui_pointer_.release(p.id);
         }
         return;
     }

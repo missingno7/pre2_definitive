@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -637,6 +638,13 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     const LogicalDuration capture_step = LogicalDuration::from_ns(static_cast<i64>(1e9 / o.selftest_fps));
     unsigned captured = 0;
     bool capture_failed = false;
+    std::ofstream audio_trace;
+    if (const char* trace_path = std::getenv("PRE2_AUDIO_TRACE"); trace_path && *trace_path) {
+        audio_trace.open(trace_path, std::ios::out | std::ios::trunc);
+        if (audio_trace.is_open()) audio_trace << "wall_ns,logical_ns,loop_gap_ns,pump_ns,path,queue_before,produced,queue_after,push_ok,clear,pipe_underruns\n";
+        else platform::print_err("audio trace: could not open %s\n", trace_path);
+    }
+    i64 previous_audio_wall = -1;
     if (capturing) {
         std::error_code ec;
         std::filesystem::create_directories(o.selftest_frames, ec);
@@ -733,6 +741,9 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     };
     hooks.fill_audio = [&](platform::AudioOutput& a) {
         if (!a.available() || host.paused()) return;
+        const i64 pump_begin = audio_trace.is_open() ? p->now_ns() : 0;
+        const i64 loop_gap = previous_audio_wall < 0 ? 0 : pump_begin - previous_audio_wall;
+        previous_audio_wall = pump_begin;
         const std::size_t queued = a.queued_frames();
         const std::optional<app::AudioStatus> before = session->audio_status();
         const u64 underruns_before = before ? before->stats->underruns : 0;
@@ -742,7 +753,17 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             platform::print_out("audio: queue beyond one second dropped at %.3f s\n", session->game().now().seconds());
             a.clear();
         }
-        if (!audio_buf.empty()) a.queue(std::span<const float>(audio_buf));
+        const bool push_ok = audio_buf.empty() || a.queue(std::span<const float>(audio_buf));
+        if (!push_ok) platform::print_err("audio: output rejected a PCM block\n");
+        if (audio_trace.is_open()) {
+            const auto status = session->audio_status();
+            const char* path = status ? (status->enhanced ? "enhanced" : "faithful") : "none";
+            const u64 underruns = status ? status->stats->underruns : 0;
+            audio_trace << pump_begin << ',' << session->game().now().to_ns() << ',' << loop_gap << ','
+                        << (p->now_ns() - pump_begin) << ',' << path << ',' << queued << ','
+                        << audio_buf.size() / static_cast<std::size_t>(std::max(a.channels(), 1)) << ','
+                        << a.queued_frames() << ',' << (push_ok ? 1 : 0) << ',' << (clear ? 1 : 0) << ',' << underruns << '\n';
+        }
         if (const std::optional<app::AudioStatus> now_status = session->audio_status();
             now_status && now_status->stats->pumps_measured > 0 && !audio_buf.empty()) {
             const app::AudioPipeStats& ps = *now_status->stats;

@@ -160,22 +160,16 @@ PadLabels labels_of(SDL_Gamepad* pad) {
 
 void Platform::Impl::press(int source, Key key, bool repeat) {
     if (key == Key::None || sink == nullptr) return;
-    u8& held = source_key[static_cast<std::size_t>(source)];
-    if (held != 0) {
-        // Same source again: typematic repeat (keyboard) or nothing.
-        if (repeat && cfg.forward_key_repeat) sink->keys.push_back({static_cast<Key>(held), true});
-        return;
-    }
-    held = static_cast<u8>(key);
-    if (holders[key_index(key)]++ == 0) sink->keys.push_back({key, true});
+    const auto i = static_cast<std::size_t>(source);
+    const Key held = keyboard[i][0];
+    if (held != Key::None && repeat && cfg.forward_key_repeat) sink->keys.push_back({held, true});
+    keyboard.press(i, {key}, [&](Key k) { sink->keys.push_back({k, true}); });
 }
 
 void Platform::Impl::release(int source) {
-    u8& held = source_key[static_cast<std::size_t>(source)];
-    if (held == 0) return;
-    const Key key = static_cast<Key>(held);
-    held = 0;
-    if (--holders[key_index(key)] == 0 && sink != nullptr) sink->keys.push_back({key, false});
+    keyboard.release(static_cast<std::size_t>(source), [&](Key key) {
+        if (sink) sink->keys.push_back({key, false});
+    });
 }
 
 void Platform::Impl::release_all() {
@@ -216,30 +210,22 @@ void Platform::Impl::handle_key(const SDL_KeyboardEvent& e) {
 // ---------------------------------------------------------------------------- gamepads
 
 int Platform::Impl::pad_slot(SDL_JoystickID id) const {
-    for (int i = 0; i < kMaxPads; ++i) {
-        if (pads[static_cast<std::size_t>(i)].handle != nullptr && pads[static_cast<std::size_t>(i)].id == id) return i;
-    }
-    return -1;
+    return gamepads.slot(id);
 }
 
 void Platform::Impl::open_pad(SDL_JoystickID id) {
     if (!gamepad_inited || pad_slot(id) >= 0) return;
-    for (int i = 0; i < kMaxPads; ++i) {
-        Pad& p = pads[static_cast<std::size_t>(i)];
-        if (p.handle != nullptr) continue;
-        p.handle = SDL_OpenGamepad(id);
-        if (p.handle == nullptr) {
-            SDL_Log("gamepad %u: %s", static_cast<unsigned>(id), SDL_GetError());
-            SDL_ClearError();
-            return;
-        }
-        p.id = id;
-        p.labels = labels_of(p.handle);
-        p.stick_x = p.stick_y = 0;
-        const char* name = SDL_GetGamepadName(p.handle);
-        SDL_Log("gamepad %d: %s", i, name != nullptr ? name : "?");
+    const int slot = gamepads.connect(id);
+    if (slot < 0) {
+        SDL_Log("gamepad %u: %s", static_cast<unsigned>(id), SDL_GetError());
+        SDL_ClearError();
         return;
     }
+    Pad& p = pads[static_cast<std::size_t>(slot)];
+    p = {};
+    p.labels = labels_of(gamepads.get(static_cast<std::size_t>(slot)));
+    const char* name = SDL_GetGamepadName(gamepads.get(static_cast<std::size_t>(slot)));
+    SDL_Log("gamepad %d: %s", slot, name != nullptr ? name : "?");
 }
 
 void Platform::Impl::close_pad(SDL_JoystickID id) {
@@ -248,7 +234,7 @@ void Platform::Impl::close_pad(SDL_JoystickID id) {
     for (int c = 0; c < kPadControls; ++c) pad_control(slot, c, false);
     if (sink != nullptr) sink->pad_removed = true;
     Pad& p = pads[static_cast<std::size_t>(slot)];
-    SDL_CloseGamepad(p.handle);
+    gamepads.disconnect(id);
     p = {};
 }
 
@@ -330,12 +316,28 @@ void Platform::Impl::push_window(WindowEvent::Kind k, int w, int h, bool fs) {
 }
 
 void Platform::Impl::dispatch(const SDL_Event& e) {
+    using def::sdl::AppEvent;
+    const auto event = def::sdl::app_event(e.type);
+    switch (event) {
+        case AppEvent::quit: sink->quit = true; return;
+        case AppEvent::focus_lost:
+        case AppEvent::suspended:
+            release_all();
+            push_window(event == AppEvent::suspended ? WindowEvent::Kind::Suspended : WindowEvent::Kind::FocusLost);
+            return;
+        case AppEvent::focus_gained: push_window(WindowEvent::Kind::FocusGained); return;
+        case AppEvent::resumed: push_window(WindowEvent::Kind::Resumed); return;
+        case AppEvent::reset:
+            if (picture) picture->invalidate();
+            if (overlay) overlay->invalidate();
+            if (ui_texture) SDL_DestroyTexture(ui_texture);
+            ui_texture = nullptr;
+            ui_w = ui_h = 0;
+            push_window(WindowEvent::Kind::GraphicsReset);
+            return;
+        case AppEvent::other: break;
+    }
     switch (e.type) {
-        case SDL_EVENT_QUIT:
-        case SDL_EVENT_TERMINATING:
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-            sink->quit = true;
-            break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (e.key.scancode == SDL_SCANCODE_AC_BACK) {
@@ -361,13 +363,6 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             push_window(WindowEvent::Kind::Resized, e.window.data1, e.window.data2);
             break;
-        case SDL_EVENT_WINDOW_FOCUS_GAINED:
-            push_window(WindowEvent::Kind::FocusGained);
-            break;
-        case SDL_EVENT_WINDOW_FOCUS_LOST:
-            release_all();   // a key released while another window had focus would stay stuck
-            push_window(WindowEvent::Kind::FocusLost);
-            break;
         case SDL_EVENT_WINDOW_MINIMIZED:
             push_window(WindowEvent::Kind::Minimized);
             break;
@@ -382,26 +377,6 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             fullscreen = false;
             push_window(WindowEvent::Kind::FullscreenChanged, 0, 0, false);
             break;
-        case SDL_EVENT_WILL_ENTER_BACKGROUND:
-            release_all();
-            push_window(WindowEvent::Kind::Suspended);
-            break;
-        case SDL_EVENT_DID_ENTER_FOREGROUND:
-            push_window(WindowEvent::Kind::Resumed);
-            break;
-        case SDL_EVENT_RENDER_DEVICE_RESET:
-        case SDL_EVENT_RENDER_TARGETS_RESET:
-            // Textures may be gone: the next present() recreates (and refills) its texture.
-            if (picture) picture->invalidate();
-            if (overlay) overlay->invalidate();
-            if (ui_texture != nullptr) {
-                SDL_DestroyTexture(ui_texture);
-                ui_texture = nullptr;
-                ui_w = ui_h = 0;
-            }
-            push_window(WindowEvent::Kind::GraphicsReset);
-            break;
-
         // Pointer hook (see PointerEvent). Positions normalised to the window.
         case SDL_EVENT_MOUSE_MOTION:
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -450,8 +425,7 @@ void Platform::poll(InputEvents& out) {
     out.clear();
     Impl& s = *impl_;
     s.sink = &out;
-    SDL_Event e;
-    while (SDL_PollEvent(&e)) s.dispatch(e);
+    def::sdl::poll(s.stats, [&](const SDL_Event& event) { s.dispatch(event); });
     s.sink = nullptr;
 }
 
@@ -592,7 +566,7 @@ bool Platform::self_test_hotplug(std::string& why) {
         why = "a plugged gamepad was not opened";
         return false;
     }
-    SDL_Joystick* joy = SDL_GetGamepadJoystick(s.pads[static_cast<std::size_t>(slot)].handle);
+    SDL_Joystick* joy = SDL_GetGamepadJoystick(s.gamepads.get(static_cast<std::size_t>(slot)));
     SDL_SetJoystickVirtualButton(joy, SDL_GAMEPAD_BUTTON_SOUTH, true);
     poll(ev);
     const bool pressed = ev.pads.size() == 1 && ev.pads[0].button == PadButton::South && ev.pads[0].down;

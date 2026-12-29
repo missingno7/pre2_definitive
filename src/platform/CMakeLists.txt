@@ -30,13 +30,13 @@ endforeach()
 
 add_library(pre2-platform STATIC
     app_log.cpp
-    audio_output.cpp
     platform.cpp
     platform_input.cpp
     platform_present.cpp
     user_folders.cpp
 )
 target_include_directories(pre2-platform PUBLIC ${PRE2_SRC})
+def_audio(pre2-platform)
 target_link_libraries(pre2-platform PUBLIC def::engine pre2-core ${PRE2_SDL3_TARGET})
 if(COMMAND pre2_warnings)
     pre2_warnings(pre2-platform)

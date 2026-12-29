@@ -10,6 +10,7 @@
 
 #include <array>
 #include <definitive/scaler.hpp>
+#include <definitive/diagnostics.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -168,6 +169,8 @@ public:
     // True when present() paces itself to the display. Without it the caller should delay.
     bool vsync_active() const;
     bool suspended() const;
+    bool take_resume();
+    def::Diagnostics& diagnostics();
     u64 frames_presented() const;
 
     // Where a normalised window position falls in the last presented frame (pixels of the

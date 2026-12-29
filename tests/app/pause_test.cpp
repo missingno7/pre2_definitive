@@ -227,6 +227,8 @@ int main(int argc, char** argv) {
     check(t.host->touch_editor().is_open() && t.host->paused() && !t.host->pause_menu().is_open(), "the editor instead of the dialog");
     const LogicalTime frozen = t.now();
     finger(PointerInput::Phase::Down, jump.x, jump.y);
+    t.host->pointer({PointerInput::Phase::Up, 32, jump.x, jump.y});
+    check(t.host->touch_editor().is_open(), "a second finger cannot finish the captured drag");
     finger(PointerInput::Phase::Move, 500, 600);
     finger(PointerInput::Phase::Up, 500, 600);
     t.host->advance(kFrame);

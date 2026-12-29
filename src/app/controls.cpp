@@ -1,5 +1,6 @@
 #include "app/controls.hpp"
 
+#include <definitive/bindings.hpp>
 #include <algorithm>
 #include <iterator>
 
@@ -90,17 +91,6 @@ static_assert(std::size(kButtonNames) == kPadSlots + 1);
 
 std::size_t button_row(Action a) { return static_cast<std::size_t>(a) - static_cast<std::size_t>(Action::Jump); }
 
-// Puts `value` at `at`; the place that had it gets what was there.
-template <class T, std::size_t N>
-void change_places(std::array<std::array<T, kBindings>, N>& all, T& at, T value, T none) {
-    const T old = at;
-    if (value != none)
-        for (auto& row : all)
-            for (T& other : row)
-                if (other == value) other = old;
-    at = value;
-}
-
 // Read by the game's own screens (menus, map, codes), whatever the keys mean in play.
 bool screen_key(Key k) {
     switch (k) {
@@ -156,26 +146,20 @@ PadSlot bound_button(const Settings& s, Action a, std::size_t which) { return s.
 
 bool bind_key(Settings& s, Action a, std::size_t which, Key k) {
     if (!has_key(a) || (k != Key::None && !key_can_be_bound(k))) return false;
-    change_places(s.keys, s.keys[static_cast<std::size_t>(a)][which], k, Key::None);
-    return true;
+    return def::rebind(s.keys, static_cast<std::size_t>(a), which, k, Key::None);
 }
 
 bool bind_button(Settings& s, Action a, std::size_t which, PadSlot b) {
     if (!has_button(a)) return false;
-    auto changed = s.buttons;
-    change_places(changed, changed[button_row(a)][which], b, kNoButton);
-    const auto& menu = changed[button_row(Action::Menu)];
-    if (std::all_of(menu.begin(), menu.end(), [](PadSlot m) { return m == kNoButton; })) return false;
-    s.buttons = changed;
-    return true;
+    return def::rebind(s.buttons, button_row(a), which, b, kNoButton, button_row(Action::Menu));
 }
 
 Action button_action(const Settings& s, PadSlot b) {
     if (b == kNoButton) return Action::Count;
     const auto& menu = s.buttons[button_row(Action::Menu)];
     if (b == PadSlot::Start && std::all_of(menu.begin(), menu.end(), [](PadSlot m) { return m == kNoButton; })) return Action::Menu;
-    for (std::size_t i = 0; i < kButtonActions; ++i)
-        if (std::find(s.buttons[i].begin(), s.buttons[i].end(), b) != s.buttons[i].end()) return static_cast<Action>(static_cast<std::size_t>(Action::Jump) + i);
+    if (const auto row = def::action_for(s.buttons, b, kNoButton))
+        return static_cast<Action>(static_cast<std::size_t>(Action::Jump) + *row);
     return Action::Count;
 }
 
@@ -184,8 +168,10 @@ GameKeys keyboard_keys(const Settings& s, Key k, ControlContext context) {
     if (context == ControlContext::CodeEntry || (context == ControlContext::Screens && screen_key(k))) return same;
     if (k == Key::None) return {};
     const auto in = [k](const std::array<Key, kBindings>& keys) { return std::find(keys.begin(), keys.end(), k) != keys.end(); };
-    for (std::size_t i = 0; i < kKeyActions; ++i)
-        if (in(s.keys[i])) return in(default_keys(static_cast<Action>(i))) ? same : action_keys(static_cast<Action>(i));   // Enter stays Enter
+    if (const auto row = def::action_for(s.keys, k, Key::None)) {
+        const auto action = static_cast<Action>(*row);
+        return in(default_keys(action)) ? same : action_keys(action);   // Enter stays Enter
+    }
     // A key an action had at first and has no more.
     if (context == ControlContext::Play)
         for (std::size_t i = 0; i < kKeyActions; ++i)

@@ -1,10 +1,8 @@
 #include "app/progress.hpp"
 
-#include "core/replace_file.hpp"
+#include <definitive/settings_file.hpp>
 
 #include <algorithm>
-#include <fstream>
-#include <system_error>
 
 namespace pre2::app {
 
@@ -131,15 +129,8 @@ bool parse_progress(std::string_view json, Progress& out) {
 void ProgressStore::load() {
     progress_ = Progress{};
     if (path_.empty()) return;
-    std::ifstream f(path_, std::ios::binary);
-    if (!f) return;   // missing (or unreadable): nothing reached
-    std::string text;
-    char buf[1024];
-    while (f.read(buf, sizeof buf) || f.gcount() > 0) {
-        text.append(buf, static_cast<std::size_t>(f.gcount()));
-        if (text.size() > kMaxBytes) return;
-    }
-    parse_progress(text, progress_);
+    const auto file = def::read_text_file(path_, kMaxBytes);
+    if (file.status == def::TextReadStatus::Loaded) parse_progress(file.text, progress_);
 }
 
 bool ProgressStore::record(int level, bool expert) {
@@ -151,33 +142,10 @@ bool ProgressStore::record(int level, bool expert) {
 
 bool ProgressStore::save(std::string& error) const {
     if (path_.empty()) return true;
-    std::filesystem::path tmp = path_;
-    tmp += ".tmp";
-    const std::string text = serialize_progress(progress_);
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) {
-            error = "cannot create the progress file";
-            return false;
-        }
-        f.write(text.data(), static_cast<std::streamsize>(text.size()));
-        f.flush();
-        if (!f) {
-            error = "cannot write the progress file";
-            f.close();
-            std::error_code ec;
-            std::filesystem::remove(tmp, ec);
-            return false;
-        }
-    }
-    std::error_code ec;
-    replace_file(tmp, path_, ec);
-    if (ec) {
-        error = "cannot replace the progress file: " + ec.message();
-        std::filesystem::remove(tmp, ec);
-        return false;
-    }
-    return true;
+    const auto result = def::write_text_file_atomic(path_, serialize_progress(progress_));
+    if (result.status == def::TextWriteStatus::Written) return true;
+    error = "cannot save the progress file: " + result.error.message();
+    return false;
 }
 
 }  // namespace pre2::app

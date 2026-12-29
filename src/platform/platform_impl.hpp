@@ -4,9 +4,11 @@
 #include <SDL3/SDL.h>
 #include <definitive/sdl_picture.hpp>
 #include <definitive/sdl_overlay.hpp>
+#include <definitive/sdl_gamepads.hpp>
+#include <definitive/bindings.hpp>
 
 #include <array>
-#include <atomic>
+#include <definitive/sdl_host.hpp>
 #include <memory>
 #include <string>
 
@@ -40,14 +42,14 @@ struct Platform::Impl {
     SDL_Texture* ui_texture = nullptr;
     int ui_w = 0, ui_h = 0;
     u64 ui_version = 0;
-    bool vsync_active = false;
+    std::unique_ptr<def::sdl::Display> display;
+    def::Diagnostics stats = def::Diagnostics::environment();
     bool fullscreen = false;
-    std::atomic<bool> suspended{false};
+    std::unique_ptr<def::sdl::Lifecycle> lifecycle;
     u64 presented = 0;
     PixelRect last_dst{};
     int last_out_w = 0, last_out_h = 0;
     bool have_frame = false;
-    bool watch_installed = false;
 
     // subsystems
     bool audio_inited = false;
@@ -55,13 +57,11 @@ struct Platform::Impl {
     std::unique_ptr<AudioOutput> audio;
 
     // input
-    std::array<u8, SDL_SCANCODE_COUNT> source_key{};   // the Key each physical key holds (0 = none)
-    std::array<u8, kKeyCount> holders{};               // physical keys holding each Key
+    def::HeldKeys<Key, SDL_SCANCODE_COUNT, kKeyCount> keyboard;
     std::array<bool, SDL_SCANCODE_COUNT> kb_down{};
     std::array<bool, SDL_SCANCODE_COUNT> kb_consumed{};   // taken by a platform hotkey
+    def::sdl::Gamepads<kMaxPads> gamepads;
     struct Pad {
-        SDL_JoystickID id = 0;
-        SDL_Gamepad* handle = nullptr;
         PadLabels labels = PadLabels::Xbox;
         int stick_x = 0, stick_y = 0;   // -32768..32767
         std::array<bool, kPadControls> down{};

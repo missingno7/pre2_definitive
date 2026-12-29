@@ -23,6 +23,9 @@
 #include <span>
 #include <vector>
 
+#include <definitive/touch.hpp>
+#include <definitive/bindings.hpp>
+
 #include "app/controls.hpp"
 #include "app/game_session.hpp"
 #include "app/level_select.hpp"
@@ -189,8 +192,7 @@ private:
     std::array<u8, kKeyCount> sources_{};      // Source bits per key
     std::array<bool, kKeyCount> game_down_{};  // what the game was last told
     std::array<bool, kKeyCount> key_down_{};   // the keyboard
-    std::array<GameKeys, kKeyCount> key_gives_{};   // what each of its keys holds down for the game
-    std::array<u8, kKeyCount> key_holders_{};  // how many of its keys hold each key of the game
+    def::HeldKeys<Key, kKeyCount, kKeyCount, 2> key_gives_;
     Key swallowed_ = Key::None;                // just bound: its repeats do nothing in the menu
     KeyChars key_chars_{};
     std::array<u8, kPadInputs> pad_held_{};    // a bit for each gamepad; presses in menus are not here
@@ -220,8 +222,7 @@ private:
     TouchKeys touch_keys_;
     Key pulse_key_ = Key::None;
     LogicalTime pulse_end_{};
-    bool ui_pointer_down_ = false;
-    u64 ui_pointer_id_ = 0;
+    def::PointerCapture ui_pointer_;
     float ui_down_x_ = 0, ui_down_y_ = 0;
     bool ui_dragged_ = false;
 

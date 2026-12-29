@@ -1,22 +1,17 @@
 #include "shell/app_loop.hpp"
 
 #include <algorithm>
+#include <stdexcept>
+#include <definitive/host.hpp>
 
 namespace pre2::shell {
-
-namespace {
-constexpr i64 kMaxStepNs = 250'000'000;       // never advance the game by more than this at once
-constexpr i64 kMinIterationVsyncNs = 2'000'000;   // guards against a present() that does not block
-constexpr i64 kMinIterationFreeNs = 8'000'000;    // without vsync: about 120 iterations a second
-}  // namespace
 
 LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned max_frames) {
     LoopResult result;
     platform::InputEvents events;
-    i64 last = platform.now_ns();
-    for (;;) {
-        const i64 start = platform.now_ns();
-
+    auto& stats = platform.diagnostics();
+    bool stepped = false;
+    auto poll = [&] {
         platform.poll(events);
         for (const auto& k : events.keys) {
             if (hooks.key) hooks.key(k);
@@ -33,36 +28,40 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
         if (events.pad_removed && hooks.pad_removed) hooks.pad_removed();
         if (events.back && hooks.back) hooks.back();
         if (hooks.after_input) hooks.after_input();
-        if (events.quit) break;
-
+        return !events.quit;
+    };
+    auto frame = [&](std::uint64_t elapsed) {
         const LogicalDuration fixed = hooks.fixed_step ? hooks.fixed_step() : LogicalDuration{};
-        const bool stepped = fixed > LogicalDuration{};
-        const i64 dt_ns = std::clamp<i64>(start - last, 0, kMaxStepNs);
-        last = start;
-        // While the app is in the background the game does not run.
-        if (!platform.suspended()) {
-            const LogicalDuration dt = stepped ? fixed : LogicalDuration::from_ns(dt_ns);
-            if (hooks.advance) hooks.advance(dt);
-            result.advanced = result.advanced + dt;
-            if (hooks.fill_audio) hooks.fill_audio(platform.audio());
-            if (hooks.frame) {
-                const platform::VideoFrame f = hooks.frame();
-                const platform::UiLayer ui = hooks.ui ? hooks.ui() : platform::UiLayer{};
-                platform.present(f, ui.width > 0 ? &ui : nullptr);
-                ++result.frames;
-            }
+        stepped = fixed > LogicalDuration{};
+        if (platform.take_resume()) elapsed = 0;
+        const auto dt = stepped ? fixed : LogicalDuration::from_ns(static_cast<i64>(std::min<std::uint64_t>(elapsed, 250'000'000)));
+        if (hooks.advance) {
+            def::Measure timing(&stats, def::Phase::simulation);
+            hooks.advance(dt);
         }
-        if (max_frames != 0 && result.frames >= max_frames) break;
-        if (hooks.done && hooks.done()) break;
-        if (stepped) continue;
-
-        i64 min_iteration = platform.vsync_active() ? kMinIterationVsyncNs : kMinIterationFreeNs;
-        // A frame cap limits presents; without vsync it replaces the default pace.
-        if (const int cap = hooks.frame_cap ? hooks.frame_cap() : 0; cap > 0)
-            min_iteration = std::max<i64>(platform.vsync_active() ? min_iteration : kMinIterationVsyncNs, 1'000'000'000LL / cap);
-        const i64 spent = platform.now_ns() - start;
-        if (spent < min_iteration) platform.delay_ns(min_iteration - spent);
-    }
+        result.advanced = result.advanced + dt;
+        if (hooks.fill_audio) {
+            def::Measure timing(&stats, def::Phase::audio);
+            auto& audio = platform.audio();
+            if (stats.enabled && audio.available())
+                stats[def::Phase::queue].add(static_cast<u64>(audio.queued_ns()));
+            hooks.fill_audio(audio);
+        }
+        if (hooks.frame) {
+            def::Measure timing(&stats, def::Phase::render);
+            const auto f = hooks.frame();
+            const auto ui = hooks.ui ? hooks.ui() : platform::UiLayer{};
+            platform.present(f, ui.width > 0 ? &ui : nullptr);
+            ++result.frames;
+        }
+    };
+    auto done = [&] { return (max_frames && result.frames >= max_frames) || (hooks.done && hooks.done()); };
+    auto pace = [&] { return def::Pace{platform.vsync_active(), hooks.frame_cap ? hooks.frame_cap() : 0, stepped}; };
+    def::run_host(stats, [&] { return static_cast<u64>(platform.now_ns()); },
+                  [&](u64 ns) { platform.delay_ns(static_cast<i64>(ns)); }, poll,
+                  [&] { return platform.suspended(); }, frame, done, pace);
+    platform.audio().report(stats);
+    if (!stats.save()) throw std::runtime_error("cannot write DEF_REPORT");
     return result;
 }
 

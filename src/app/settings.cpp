@@ -5,12 +5,11 @@
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
-#include <iterator>
+#include <utility>
 #include <system_error>
 
 #include "app/controls.hpp"
-#include "core/replace_file.hpp"
+#include <definitive/settings_file.hpp>
 
 namespace pre2::app {
 
@@ -758,51 +757,34 @@ LoadResult load_settings(const std::filesystem::path& path, const Settings& defa
                          std::vector<std::string>& warnings) {
     out = SettingsDocument{};
     out.values = defaults;
-    std::error_code ec;
-    if (!std::filesystem::exists(path, ec)) return ec ? LoadResult::Failed : LoadResult::Missing;
-    std::ifstream f(path, std::ios::binary);
-    if (!f) {
+    const def::TextReadResult file = def::read_text_file(path, kSettingsMaxBytes);
+    if (file.status == def::TextReadStatus::Missing) return LoadResult::Missing;
+    if (file.status == def::TextReadStatus::TooLarge) {
+        warnings.push_back("settings: the file is larger than 64 KiB; using defaults");
+        out.keep_file = true;
+        return LoadResult::Failed;
+    }
+    if (file.status == def::TextReadStatus::Failed) {
         warnings.push_back("settings: cannot read the file; using defaults");
         out.keep_file = true;
         return LoadResult::Failed;
     }
-    std::string text;
-    char buf[4096];
-    while (f.read(buf, sizeof buf) || f.gcount() > 0) {
-        text.append(buf, static_cast<std::size_t>(f.gcount()));
-        if (text.size() > kSettingsMaxBytes) break;
-    }
-    return parse_settings(text, defaults, out, warnings) ? LoadResult::Loaded : LoadResult::Failed;
+    return parse_settings(file.text, defaults, out, warnings) ? LoadResult::Loaded : LoadResult::Failed;
 }
 
 bool save_settings(const std::filesystem::path& path, const SettingsDocument& doc, std::string& error) {
-    std::filesystem::path tmp = path;
-    tmp += ".tmp";
     const std::string text = serialize_settings(doc);
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) {
-            error = "cannot create the settings file";
-            return false;
-        }
-        f.write(text.data(), static_cast<std::streamsize>(text.size()));
-        f.flush();
-        if (!f) {
-            error = "cannot write the settings file";
-            f.close();
-            std::error_code ec;
-            std::filesystem::remove(tmp, ec);
-            return false;
-        }
+    const def::TextWriteResult result = def::write_text_file_atomic(path, text);
+    if (result.status == def::TextWriteStatus::Written) return true;
+    switch (result.status) {
+        case def::TextWriteStatus::CreateFailed: error = "cannot create the settings file"; break;
+        case def::TextWriteStatus::WriteFailed: error = "cannot write the settings file"; break;
+        case def::TextWriteStatus::ReplaceFailed:
+            error = "cannot replace the settings file: " + result.error.message();
+            break;
+        case def::TextWriteStatus::Written: break;
     }
-    std::error_code ec;
-    replace_file(tmp, path, ec);
-    if (ec) {
-        error = "cannot replace the settings file: " + ec.message();
-        std::filesystem::remove(tmp, ec);
-        return false;
-    }
-    return true;
+    return false;
 }
 
 // ---- the store ----------------------------------------------------------------------------------

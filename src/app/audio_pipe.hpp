@@ -23,6 +23,7 @@
 //    the junction below kSilence), when the queue is far off target (a stall, a debugger);
 //  - a queue beyond one second is dropped (counted as a clear).
 #pragma once
+#include <definitive/audio_queue.hpp>
 
 #include <cstddef>
 #include <span>
@@ -41,25 +42,18 @@ struct AudioPipeConfig {
     float volume = 1.0f;
 };
 
-struct AudioPipeStats {
+struct AudioPipeStats : def::QueueStats {
     u64 blocks = 0;               // faithful blocks received
     u64 overlaps = 0;             // blocks that truncated their predecessor
     u64 pumps = 0;
-    u64 underruns = 0;            // pumps that found the device queue empty (after the start)
     u64 frames_out = 0;           // device frames handed out (silence padding included)
     u64 silence_inserted = 0;     // frames of padding (start, underruns, low queue at silence)
     u64 silence_dropped = 0;      // silent frames dropped (high queue)
-    u64 clears = 0;               // device queue dropped (beyond one second)
-    u64 pumps_measured = 0;       // pumps with output after the start
-    std::size_t queue_min = 0;    // device queue before a push, frames (after the start)
-    std::size_t queue_max = 0;
-    int trim_min = 0, trim_max = 0;   // ppm
-    int trim = 0;                 // current
 };
 
 class AudioPipe {
 public:
-    static constexpr int kMaxTrimPpm = 1000;
+    static constexpr int kMaxTrimPpm = def::AudioQueue::max_trim_ppm;
     static constexpr float kSilence = 1.0f / 1024.0f;
 
     explicit AudioPipe(const AudioPipeConfig& config);
@@ -76,24 +70,23 @@ public:
 
     const AudioPipeStats& stats() const { return stats_; }
     u32 device_rate() const { return config_.device_rate; }
-    std::size_t target_frames() const { return target_; }
+    std::size_t target_frames() const { return queue_.target(); }
 
 private:
     std::size_t release(LogicalTime until, std::size_t skip_budget);
 
     AudioPipeConfig config_;
     audio::OutputStage stage_;
-    std::size_t target_ = 0;
+    def::AudioQueue queue_{config_.device_rate, static_cast<std::size_t>(config_.target_ms * 1e-3 * config_.device_rate),
+                           config_.device_rate / 50};
 
     LogicalTime cursor_{};          // logical time of tl_[0]
     std::vector<u8> tl_;            // samples from cursor_ on (shorter: silence follows)
     std::vector<u8> released_;      // scratch
     std::vector<float> mono_;       // scratch
 
-    bool started_ = false;
     bool have_last_ = false;
     float last_ = 0.0f;             // last frame handed out
-    double ema_ = 0.0;              // smoothed queue depth after a push, frames
     AudioPipeStats stats_;
 };
 

@@ -64,6 +64,10 @@ void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui) {
 
 void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
     if (!impl_->draw(frame, ui)) return;
+    if (impl_->stats.overlay) {
+        if (!impl_->overlay) impl_->overlay = std::make_unique<def::sdl::Overlay>(impl_->renderer);
+        impl_->overlay->debug(impl_->stats);
+    }
     SDL_RenderPresent(impl_->renderer);
     ++impl_->presented;
 }
@@ -100,7 +104,7 @@ bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std:
 // Everything but showing it. False: nothing was drawn.
 bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     Impl& s = *this;
-    if (s.suspended.load()) return false;
+    if (s.lifecycle->suspended()) return false;
     if (frame.width <= 0 || frame.height <= 0 || frame.density < 1 || frame.density > 4 ||
         frame.xrgb.size() < static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height)) {
         return false;

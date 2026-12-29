@@ -711,7 +711,8 @@ int Runner::run() {
     const char* reason = nullptr;
     try {
         game_ = std::make_unique<Game>(store_, cfg, std::move(go));
-        def::ReplayFrames frames(1'000'000'000, opt_.cadence);
+        auto stats = def::Diagnostics::environment();
+        def::ReplayFrames frames(1'000'000'000, opt_.cadence, &stats);
         def::Tick poll = 0, advanced = 0;
         const std::int64_t limit = static_cast<std::int64_t>((opt_.from_start ? opt_.seconds : sc_.max_seconds) * 1e9);
         std::int64_t next_picture = 0;
@@ -754,6 +755,7 @@ int Runner::run() {
             frames.run_to(frames.next(static_cast<def::Tick>(limit)), [&] { return poll; }, advance, service_point);
             if (advanced >= static_cast<def::Tick>(limit) && !stopped_) reason = "time-limit";
         }
+        if (!stats.save()) throw std::runtime_error("cannot write DEF_REPORT");
     } catch (const UnreachableQuirk& q) {
         std::fprintf(stderr, "%s: TRAP at %d:%d: %s\n", sc_.name.c_str(), seg_, tick_, q.what());
         if (!stopped_) marker("end reason=trap ticks=%d", total_);

@@ -20,6 +20,7 @@
 // A pause of the game (logical time stands still) renders nothing; time then resumes where it
 // was, with no burst.
 #pragma once
+#include <definitive/audio_queue.hpp>
 
 #include <cstddef>
 #include <vector>
@@ -42,7 +43,7 @@ struct EnhancedPipeConfig {
 
 class EnhancedPipe {
 public:
-    static constexpr int kMaxTrimPpm = 1000;
+    static constexpr int kMaxTrimPpm = def::AudioQueue::max_trim_ppm;
     static constexpr float kSilence = 1.0f / 1024.0f;
     // The most logical time one render call covers (the rest is rendered in further calls).
     static constexpr i64 kChunkMs = 50;
@@ -63,21 +64,20 @@ public:
     const AudioPipeStats& stats() const { return stats_; }
     const audio::EnhancedStats& engine_stats() const { return engine_.stats(); }
     u32 device_rate() const { return config_.device_rate; }
-    std::size_t target_frames() const { return target_; }
+    std::size_t target_frames() const { return queue_.target(); }
     LogicalTime time() const { return engine_.time(); }
     audio::TrackerView tracker_view() const { return engine_.tracker_view(); }
 
 private:
     EnhancedPipeConfig config_;
     audio::EnhancedEngine engine_;
-    std::size_t target_ = 0;
+    def::AudioQueue queue_{config_.device_rate, static_cast<std::size_t>(config_.target_ms * 1e-3 * config_.device_rate),
+                           config_.device_rate / 50};
 
     std::vector<float> frames_;     // scratch: the stereo frames rendered by this pump
     std::vector<float> chunk_;
-    bool started_ = false;
     bool have_last_ = false;
     float last_[2] = {0.0f, 0.0f};  // last frame handed out
-    double ema_ = 0.0;              // smoothed queue depth after a push, frames
     AudioPipeStats stats_;
 };
 
