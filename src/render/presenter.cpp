@@ -25,17 +25,6 @@ double fraction(LogicalTime t, LogicalTime a, LogicalTime b) {
     return (t - a).seconds() / (b - a).seconds();
 }
 
-u32 rgb(assets::Rgb6 c) { return kBlack | static_cast<u32>(expand6(c.r)) << 16 | static_cast<u32>(expand6(c.g)) << 8 | expand6(c.b); }
-
-// presenter.c rgb: expanded components lerped and rounded.
-u32 rgb_lerp(assets::Rgb6 a, assets::Rgb6 b, double t) {
-    const auto mix = [t](u8 x, u8 y) {
-        const double ex = expand6(x), ey = expand6(y);
-        return static_cast<u32>(std::floor(ex + (ey - ex) * t + 0.5));
-    };
-    return kBlack | mix(a.r, b.r) << 16 | mix(a.g, b.g) << 8 | mix(a.b, b.b);
-}
-
 // Palette fades (setting smooth_fades). Two consecutive published pictures are blended when the
 // later one says its palette continues a fade (Scene::palette_change) and nothing else about the
 // pair makes the colours incomparable: same kind of scene, same level, the video output on in
@@ -62,9 +51,9 @@ double fade_fraction(LogicalTime t, LogicalTime a, LogicalTime b) {
 // The 0xFFRRGGBB of every palette entry at fraction t of a fade pair (rounded once, from the
 // exact colours of both endpoints); t = 0 gives the faithful colours.
 std::array<u32, 256> fade_lut(const Scene& a, const Scene* b, double t) {
-    std::array<u32, 256> lut{};
-    for (std::size_t i = 0; i < 256; ++i) lut[i] = b ? rgb_lerp(a.palette[i], b->palette[i], t) : rgb(a.palette[i]);
-    return lut;
+    auto colors = display_palette(a.palette);
+    if (b) colors = def::fade_palette(colors, display_palette(b->palette), t);
+    return def::xrgb_table(colors);
 }
 
 // Whether the picture of record j continues the colours of record j - 1 as one fade: the same kind
@@ -83,16 +72,15 @@ bool continues(const Scene& a, const Scene& b) {
 // continuing pictures, when there is none); entries that do not change again stay put.
 std::array<u32, 256> ramp_lut(const Scene& f, LogicalTime t, const std::array<LogicalTime, 256>& since) {
     const PaletteAhead& a = *f.palette_ahead;
-    std::array<u32, 256> lut{};
+    auto colors = display_palette(f.palette);
     for (std::size_t e = 0; e < 256; ++e) {
-        lut[e] = rgb(f.palette[e]);
         if (a.retraces[e] == 0) continue;
         LogicalTime to = a.first_at;
         for (u16 n = 1; n < a.retraces[e]; ++n) to = to + kRetrace;
         const LogicalTime from = since[e];
-        if (to > from) lut[e] = rgb_lerp(f.palette[e], a.next[e], fraction(t, from, to));
+        if (to > from) colors[e] = def::fade_color(colors[e], display_color(a.next[e]), fraction(t, from, to));
     }
-    return lut;
+    return def::xrgb_table(colors);
 }
 
 // presenter.c same_transition: consecutive steps of one transition that may be blended.

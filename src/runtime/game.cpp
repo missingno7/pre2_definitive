@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <definitive/spatial.hpp>
 
 #include "core/trap.hpp"
 #include "game/input.hpp"
@@ -37,10 +38,9 @@ AudioEvent audio_event(const AudioCommand& c, LogicalTime at, const GameState& s
     e.at = at;
     e.command = c;
     if (c.kind != AudioCommandKind::SoundEffect || c.source.kind == AudioSourceKind::None) return e;
-    const i32 camera_x = camera_px_x(st);
-    const i32 screen_x = c.source.screen_space ? c.source.x : c.source.x - camera_x;
-    const float half = static_cast<float>(c.source.screen_space ? kViewWidth : std::max<int>(st.view.geo.width_px, kViewWidth)) / 2.0f;
-    e.pan = std::clamp((static_cast<float>(screen_x) - half) / half, -1.0f, 1.0f);
+    const auto left = c.source.screen_space ? 0 : camera_px_x(st);
+    const auto width = c.source.screen_space ? kViewWidth : std::max<int>(st.view.geo.width_px, kViewWidth);
+    e.pan = def::screen_pan(c.source.x, left, width);
     e.positioned = true;
     return e;
 }

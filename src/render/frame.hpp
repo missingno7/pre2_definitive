@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <span>
 #include <vector>
+#include <definitive/palette.hpp>
 
 #include "assets/types.hpp"
 #include "core/int.hpp"
@@ -29,7 +30,16 @@ struct IndexedFrame {
 
 // A 6-bit DAC component as 8 bits, (c << 2) | (c >> 4): native/compositor.c expand6
 // (pre2_recon 314aa21), the faithful presenter's palette lookup.
-constexpr u8 expand6(u8 c) { return static_cast<u8>((c << 2) | (c >> 4)); }
+using def::expand6;
+constexpr def::Color display_color(assets::Rgb6 c) {
+    return def::rgb6(c.r, c.g, c.b, def::Expansion::RepeatBits);
+}
+
+inline def::Palette display_palette(const std::array<assets::Rgb6, 256>& source) {
+    def::Palette result;
+    std::transform(source.begin(), source.end(), result.begin(), display_color);
+    return result;
+}
 
 // 0xFFRRGGBB of every pixel (black when blank). `out` holds width * height entries.
 void to_xrgb(const IndexedFrame& frame, std::span<u32> out);

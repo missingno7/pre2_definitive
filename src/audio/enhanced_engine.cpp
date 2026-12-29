@@ -5,6 +5,7 @@
 #include <cmath>
 #include <deque>
 #include <numbers>
+#include <definitive/spatial.hpp>
 #include <optional>
 #include <stdexcept>
 #include <vector>
@@ -390,12 +391,11 @@ struct EnhancedEngine::Impl {
         v.effect_id = id;
         v.serial = ++serial;
         const float p = spatial ? std::clamp(pan, -1.0f, 1.0f) : 0.0f;
-        const float theta = (p + 1.0f) * static_cast<float>(std::numbers::pi) / 4.0f;
-        const float g = kEffectVoiceGain * static_cast<float>(std::numbers::sqrt2);
+        const auto gains = def::constant_power(p, kEffectVoiceGain * static_cast<float>(std::numbers::sqrt2));
         v.left.jump(0.0f);
         v.right.jump(0.0f);
-        v.left.set(g * std::cos(theta), frames_of(kStartRampMs));
-        v.right.set(g * std::sin(theta), frames_of(kStartRampMs));
+        v.left.set(gains.left, frames_of(kStartRampMs));
+        v.right.set(gains.right, frames_of(kStartRampMs));
         *slot = v;
     }
 
