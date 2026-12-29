@@ -8,7 +8,7 @@ off by the top-level `CMakeLists.txt` when `ANDROID` is set.
 
 **Status: new and little tested.** A signed release APK is part of a release from 0.1.0 on
 ("Release build" below). The APK builds with the
-toolchain below and was run on an Android 16 (API 36) x86_64 emulator: the missing-data message,
+toolchain below and was run on an Android 16 (API 36) x86_64 emulator: the choice of the game files,
 the start-up screens, the menu with CONTINUE and PASSWORD, the level select (a pick of expert
 level 10 through the code screen), a game with the touch stick and buttons, the pause dialog from
 Back, sound output opened. On a physical arm64 phone (Android 17) it was installed and started:
@@ -23,7 +23,10 @@ android/
   settings.gradle, build.gradle Gradle and Android Gradle Plugin versions
   app/build.gradle              SDL3 AAR handling and its checksum, CMake arguments
   app/src/main/AndroidManifest.xml
-  app/src/main/java/org/pre2/definitive/Pre2Activity.java
+  app/src/main/java/org/pre2/definitive/
+    Pre2Activity.java           the entry: starts the game, or asks for the game files first
+    GameFiles.java              finds the game files in a ZIP file or folder and copies them in
+    GameActivity.java           the game (SDL's activity), in a process of its own
   deps/                         the SDL3 AAR goes here (git-ignored, never committed)
 ```
 
@@ -194,27 +197,41 @@ the process's user and system ticks from `/proc/<pid>/stat`.
 copyrighted and the user's own. The list of file names is in
 `docs/release/PUT_GAME_FILES_HERE.txt`.
 
+**Choosing the files.** Without them the app's entry screen (`Pre2Activity`) asks for a ZIP file or
+a folder, with Android's own file picker, so the app needs no storage permission. `GameFiles` looks
+through all folders of what was picked for the names of `kGameFiles` (`src/assets/integrity.hpp`;
+`app/build.gradle` takes the list from there), in upper or lower case. It uses the one folder that
+has the most of them, so files of two releases are never mixed, and says what is missing when that
+is not all 51. The files are copied to a folder beside the final one, which replaces it only when
+complete: a failed import changes nothing.
+
+Whether the files are intact is for the native side to say. When it cannot use them it writes the
+reason to `gamedata_problem.txt` in the internal files folder and ends, and the entry screen shows
+the reason and asks again.
+
+The game has a process of its own (`android:process=":game"`): SDL's main function runs only once
+in a process, and the entry has to be able to start the game after it ended.
+
 The program (`src/shell/main.cpp`) looks for `gamedata/` in, in this order, `--data`,
-`PRE2_GAME_DATA`, then the app's preference folder and the app's external storage folder.
-`Pre2Activity` creates the external one at start-up, with a hint file in it:
+`PRE2_GAME_DATA`, then these two:
 
 | Folder | Path on a device | Purpose |
 |---|---|---|
-| external app files | `/storage/emulated/0/Android/data/org.pre2.definitive/files/gamedata` | **where users put the files**: visible over USB (MTP) and to `adb push` |
-| internal app files | `/data/user/0/org.pre2.definitive/files/gamedata` | the preference folder; searched first |
+| internal app files | `/data/user/0/org.pre2.definitive/files/gamedata` | the files the user chose; searched first |
+| external app files | `/storage/emulated/0/Android/data/org.pre2.definitive/files/gamedata` | files copied by hand, as 0.1.0 and 0.1.1 needed it; still read |
 
-1. Install and start the app once: it shows a message naming the folder and what is missing,
-   and exits. The folder now exists.
-2. Copy the files into the external `gamedata` folder:
-   * USB: `Android/data/org.pre2.definitive/files/gamedata/` in the phone's storage. Some phones
-     hide `Android/data` from MTP; use adb then.
-   * adb: `adb push <folder with the files>/. /sdcard/Android/data/org.pre2.definitive/files/gamedata/`
-3. Start the app again.
+By hand, for development:
+`adb push <folder with the files>/. /sdcard/Android/data/org.pre2.definitive/files/gamedata/`.
+File managers on the device cannot open `Android/data` since Android 11, and some phones hide it over
+USB too. Uninstalling the app or clearing its storage deletes both folders.
 
-On the API 36 emulator the files put there with `adb push` were read by the app at once. Not
-checked on a phone: if the program reports missing files although they are there, copy over USB
-(MTP) or from a file manager instead, or put them in the internal folder with `adb shell run-as`. Uninstalling the app or
-clearing its storage deletes these folders.
+Checked on the API 36 emulator with the signed APK: an update of 0.1.1 with files in the external
+folder starts the game at once; a ZIP file with the game two folders deep and names in lower case, and a
+folder with the game two folders deep, are imported, and the ZIP's files are identical to the originals;
+a ZIP without game files, one with two files missing, one with a damaged file and a file that is no
+ZIP are each named as such, and another can be chosen; Home and the app's icon return to the running
+game; after Quit it starts again. Not checked: cloud drives as the source, Android before 16, and
+any phone.
 
 ## What works and what does not
 

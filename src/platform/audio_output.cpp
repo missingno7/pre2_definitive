@@ -18,7 +18,7 @@ AudioOutput::AudioOutput() : impl_(std::make_unique<Impl>()) {
     if (SDL_WasInit(SDL_INIT_AUDIO) == 0) return;
     int rate = 0;
 #if defined(__ANDROID__)
-    // Pre2Activity supplies AudioManager's output rate. Before the device
+    // GameActivity supplies AudioManager's output rate. Before the device
     // opens SDL can report 44100 even on a 48000 Hz fast mixer.
     if (const char* hz = SDL_GetHint(SDL_HINT_AUDIO_FREQUENCY)) {
         const int preferred = SDL_atoi(hz);

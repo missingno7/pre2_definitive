@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -440,11 +441,17 @@ private:
 
 #if defined(__ANDROID__)
 constexpr bool kTouchDevice = true;
-// What to do about missing game data: an app has no command line and no environment to set.
-constexpr const char* kDataHint = "Copy the original game files into that folder (again, if they are damaged) and start the game again.";
+constexpr const char* kDataHint = "Choose the original game files again.";
+
+// The app's entry screen (android/ Pre2Activity) shows this and asks for the files again.
+void show_data_problem(const platform::AppLog&, const std::string&, const std::string& what) {
+    std::ofstream(platform::pref_path() / "gamedata_problem.txt", std::ios::binary) << what;
+}
 #else
 constexpr bool kTouchDevice = false;
 constexpr const char* kDataHint = "Copy the original game files there (again, if they are damaged), or use --data DIR or the environment variable PRE2_GAME_DATA.";
+
+void show_data_problem(const platform::AppLog& log, const std::string& message, const std::string&) { platform::show_fatal_error(log, message); }
 #endif
 
 int run_program(const shell::Options& o, const platform::AppLog& log) {
@@ -454,7 +461,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         for (const auto& p : data.searched) msg += "  " + p.string() + "\n";
         msg += kDataHint;
         platform::print_err("%s\n", msg.c_str());
-        if (o.selftest_seconds <= 0.0 && !log.terminal()) platform::show_fatal_error(log, msg);
+        if (o.selftest_seconds <= 0.0 && !log.terminal()) show_data_problem(log, msg, "No game files were found.");
         return kExitGameData;
     }
 
@@ -505,7 +512,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                                 "  folder searched: " + data.dir.string() +
                                 "\n" + kDataHint;
         platform::print_err("%s\n", msg.c_str());
-        if (o.selftest_seconds <= 0.0 && !log.terminal()) platform::show_fatal_error(log, msg);
+        if (o.selftest_seconds <= 0.0 && !log.terminal()) show_data_problem(log, msg, what);
         return kExitGameData;
     };
     try {

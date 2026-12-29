@@ -60,10 +60,11 @@ looked.
 - **Android:** Android 5.0 or later. The standard APK is for 64-bit devices.
   An experimental [ARMv7 build](android/README.md#32-bit-armv7-tablets)
   is available from source for older tablets. The APK is installed
-  by hand; your device asks you to allow that. Start the app once: it makes
-  the folder `Android/data/org.pre2.definitive/files/gamedata` in the
-  device's storage and tells you so. Copy the game files there, over USB or
-  with a file manager, and start it again. The build is new: it has been
+  by hand; your device asks you to allow that. From 0.1.2 on the app asks
+  for your game when it starts: choose a ZIP file or a folder with it on the
+  device, and it copies the files in. (0.1.1 needs them copied into
+  `Android/data/org.pre2.definitive/files/gamedata`, over USB.) Uninstalling
+  the app deletes its copy, so keep your own. The build is new: it has been
   played on an emulator and an ARMv7 tablet, and started on an arm64 phone.
   [android/README.md](android/README.md) has more.
 
@@ -204,6 +205,7 @@ It uses the first of these that applies:
 4. the program's own folder, when the game files lie in it (it must hold
    `SPRITES.SQZ`)
 5. `gamedata/` in the user data folder named above
+   (on Android that is where the app copies the files you choose)
 6. Android only: `gamedata/` in the app's external storage folder
 
 `--data` and `PRE2_GAME_DATA` are taken as given. If files are missing or

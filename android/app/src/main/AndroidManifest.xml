@@ -30,20 +30,28 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Prehistorik 2 Definitive"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        <!-- The entry: goes to the game, or asks for the game files first. -->
         <activity
             android:name=".Pre2Activity"
-            android:alwaysRetainTaskState="true"
-            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen|density"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
-            android:hardwareAccelerated="true"
-            android:launchMode="singleInstance"
-            android:preferMinimalPostProcessing="true"
-            android:resizeableActivity="true"
-            android:screenOrientation="sensorLandscape">
+            android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The game, in a process of its own: SDL's main function runs only once in a process. -->
+        <activity
+            android:name=".GameActivity"
+            android:process=":game"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen|density"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:launchMode="singleInstance"
+            android:preferMinimalPostProcessing="true"
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape" />
     </application>
 </manifest>
