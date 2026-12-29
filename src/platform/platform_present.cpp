@@ -51,7 +51,7 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
         if (!impl_->overlay) impl_->overlay = std::make_unique<def::sdl::Overlay>(impl_->renderer);
         impl_->overlay->debug(impl_->stats);
     }
-    SDL_RenderPresent(impl_->renderer);
+    impl_->display->present();
     ++impl_->presented;
 }
 
@@ -79,7 +79,7 @@ bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std:
     }
     SDL_DestroySurface(made);
     SDL_DestroySurface(read);
-    SDL_RenderPresent(impl_->renderer);
+    impl_->display->present();
     ++impl_->presented;
     return made != nullptr;
 }
