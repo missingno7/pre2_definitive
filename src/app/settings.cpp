@@ -35,7 +35,6 @@ constexpr const char* kHuds[] = {"anchored", "left", "centre", "right", "none"};
 constexpr render::HudLayout kHudValues[] = {render::HudLayout::Anchored, render::HudLayout::Left, render::HudLayout::Centre,
                                             render::HudLayout::Right, render::HudLayout::None};
 constexpr const char* kBackdrops[] = {"black", "mirror", "stretch"};
-constexpr const char* kFilters[] = {"nearest", "linear", "pixel-art", "contour"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
 constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kSimulations[] = {"classic", "widescreen"};
@@ -59,7 +58,7 @@ constexpr Field kFields[kSettingCount] = {
     {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1, "Sync frames to the display refresh."},
     {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000, "Game speed stays the same."},
     {"integer_scaling", "Integer scaling", Kind::Bool, nullptr, 0, 0, 1, "Scales height by whole multiples."},
-    PRE2_CHOICE("filter", "Image filter", kFilters, ""),
+    PRE2_CHOICE("filter", "Image filter", def::filter_keys, ""),
     {"hd_tiles", "HD tiles", Kind::Bool, nullptr, 0, 0, 1, "Levels without HD art stay original."},
     PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects, "CRT shows 320 x 200 in a 4:3 frame."),
     {"volume", "Master volume", Kind::Int, nullptr, 0, 0, 100, ""},

@@ -17,9 +17,7 @@ Tile16 decode_tile(std::span<const u8> bytes128);
 // A file that is a plain sequence of tile graphics: UNION.SQZ (544 shared tiles, TileIndexTable
 // values 100h.. address graphic value-100h) and FRONT.SQZ (163 foreground overlay graphics,
 // addressed by the per-level TileForegroundGraphic word; colour 0 is transparent when drawn).
-struct TileSheet {
-    std::vector<Tile16> tiles;
-};
+using TileSheet = def::IndexedTiles<16>;
 TileSheet decode_tile_sheet(std::span<const u8> decoded, const char* file_name);
 
 }  // namespace pre2::assets

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <definitive/planar.hpp>
 
 #include "assets/error.hpp"
 #include "assets/exe_tables.hpp"
@@ -25,15 +26,8 @@ SpriteSheet decode_sprite_sheet(std::span<const u8> d) {
         if (pos + 4 * plane > d.size()) {
             throw AssetError(AssetError::Kind::Corrupt, "SPRITES.SQZ", "decoded data ends inside frame " + std::to_string(f));
         }
-        const u8* planes[4] = {d.data() + pos, d.data() + pos + plane, d.data() + pos + 2 * plane, d.data() + pos + 3 * plane};
-        // Decode with the padded row width, then cut each row to `width` (padding bits are zero).
-        const std::size_t padded = row * 8;
-        std::vector<u8> tmp(padded * fr.height);
-        planar_to_indexed(planes, static_cast<int>(padded), fr.height, static_cast<int>(row), tmp.data());
-        fr.pixels.resize(static_cast<std::size_t>(fr.width) * fr.height);
-        for (std::size_t y = 0; y < fr.height; ++y) {
-            for (std::size_t x = 0; x < fr.width; ++x) fr.pixels[y * fr.width + x] = tmp[y * padded + x];
-        }
+        if (plane)
+            fr.pixels = def::unpack_planes(d.subspan(pos, 4 * plane), fr.width, fr.height, 4, static_cast<int>(row));
         pos += 4 * plane;
         sheet.frames.push_back(std::move(fr));
     }

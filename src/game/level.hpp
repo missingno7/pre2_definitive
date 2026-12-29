@@ -8,12 +8,12 @@
 
 #include <cstddef>
 
+#include "assets/types.hpp"
 #include "core/int.hpp"
 
 namespace pre2 {
 
 namespace assets {
-struct IndexedImage;
 struct LevelFile;
 }
 struct Sim;

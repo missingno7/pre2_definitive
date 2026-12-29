@@ -271,10 +271,42 @@ void regions() {
     if (n.x != -74 || n.visible.x0 != 0 || n.visible.x1 != 320) fail("regions: level 9 centred", 0);
 }
 
+void motion_semantics() {
+    Scene a, b, live;
+    a.kind = b.kind = SceneKind::Gameplay;
+    a.level_epoch = b.level_epoch = 1;
+    a.game.camera_x = 20;
+    b.game.camera_x = 80;
+    SceneSprite actor;
+    actor.slot = 1;
+    actor.id = sprite_id(1, 1);
+    actor.gen = 1;
+    actor.world_x = 64;
+    actor.world_y = 32;
+    actor.frame = 10;
+    a.game.sprites.push_back(actor);
+    b.game.sprites.push_back(actor);
+    b.game.sprites[0].frame = 11;
+
+    render::Pose pose;
+    render::interpolate(a, b, 0, pose);
+    if (pose.view != &a || pose.x != a.game.camera_x) fail("motion: alpha zero endpoint", 0);
+
+    render::approach(a, b, 0.5, live, pose);
+    if (pose.view != &live || live.game.sprites[0].frame != 11 || pose.positions.size() != 1 ||
+        pose.positions[0].x != actor.world_x)
+        fail("motion: stationary player adopts predicted cel", 0.5);
+
+    b.game.camera_cut = CameraCut::Room;
+    render::interpolate(a, b, 0, pose);
+    if (pose.view != &a || pose.x != a.game.camera_x) fail("motion: cut alpha zero keeps old view camera", 0);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     regions();
+    motion_semantics();
     const char* env = std::getenv("PRE2_GAME_DATA");
     const std::string dir = argc > 1 ? argv[1] : env ? env : "";
     if (dir.empty() || !std::filesystem::exists(dir)) {

@@ -1,6 +1,7 @@
 #include "assets/pictures.hpp"
 
 #include <string>
+#include <definitive/planar.hpp>
 
 #include "assets/error.hpp"
 #include "assets/exe_tables.hpp"
@@ -16,26 +17,16 @@ void need(std::span<const u8> d, std::size_t n, const char* what) {
     }
 }
 
-IndexedImage planar(std::span<const u8> d, std::size_t plane_bytes, int width, int height) {
-    IndexedImage img;
-    img.width = width;
-    img.height = height;
-    img.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-    const u8* planes[4] = {d.data(), d.data() + plane_bytes, d.data() + 2 * plane_bytes, d.data() + 3 * plane_bytes};
-    planar_to_indexed(planes, width, height, width / 8, img.pixels.data());
-    return img;
-}
-
 }  // namespace
 
 Picture decode_planar_picture(std::span<const u8> d) {
     need(d, 32000, "planar picture");
-    return Picture{planar(d, 8000, 320, 200), {}};
+    return Picture{def::planar_bitmap(d.first(32000), 320, 200, 4, 40), {}};
 }
 
 Picture decode_planar_picture_with_palette(std::span<const u8> d) {
     need(d, 32048, "planar picture with palette");
-    return Picture{planar(d, 8000, 320, 200), palette_from_dac(d.subspan(32000, 48), 16)};
+    return Picture{def::planar_bitmap(d.first(32000), 320, 200, 4, 40), palette_from_dac(d.subspan(32000, 48), 16)};
 }
 
 Picture decode_mode13_picture(std::span<const u8> d) {
@@ -61,19 +52,16 @@ PresentScreen decode_present_screen(std::span<const u8> d) {
 
 Picture decode_world_map(std::span<const u8> d) {
     need(d, 64000, "world map");
-    return Picture{planar(d, 16000, 640, 200), world_map_palette()};
+    return Picture{def::planar_bitmap(d.first(64000), 640, 200, 4, 80), world_map_palette()};
 }
 
 Picture decode_intro_picture(std::span<const u8> h, std::span<const u8> i) {
     need(h, 66400, "LEVELH");
     need(i, 66400, "LEVELI");
     constexpr std::size_t kPlane = 33200;
-    const u8* planes[4] = {h.data(), h.data() + kPlane, i.data(), i.data() + kPlane};
+    const def::ByteView planes[] = {h.first(kPlane), h.subspan(kPlane, kPlane), i.first(kPlane), i.subspan(kPlane, kPlane)};
     Picture p;
-    p.image.width = 640;
-    p.image.height = 415;
-    p.image.pixels.resize(640u * 415u);
-    planar_to_indexed(planes, 640, 415, 80, p.image.pixels.data());
+    p.image = def::planar_bitmap(planes, 640, 415, 80);
     p.palette.resize(16);
     for (u8 n = 0; n < 16; ++n) p.palette[n] = Rgb6{static_cast<u8>(4 * n), static_cast<u8>(4 * n), static_cast<u8>(4 * n)};
     return p;

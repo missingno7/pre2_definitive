@@ -1,5 +1,7 @@
 """P1 and V4. Compare with the untouched runner and its independent C control."""
 import argparse
+from hashlib import sha256
+from tempfile import TemporaryDirectory
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
@@ -12,6 +14,8 @@ parser.add_argument("--engine", type=Path, default=root.parent / "definitive_eng
 parser.add_argument("--reference", type=Path, default=root / "build/reference")
 parser.add_argument("--native", type=Path, default=root / "build/native")
 parser.add_argument("--all", action="store_true")
+parser.add_argument("--presentation", action="store_true",
+                    help="compare presenter probe output with the independent native port")
 args = parser.parse_args()
 sys.path.insert(0, str(args.engine / "tools"))
 sys.path.insert(0, str(root / "tools/headless"))
@@ -64,6 +68,25 @@ def check(name):
         raise ValueError(name)
     result = run(*compare, ref, tick, *ignore_args(name))
     return f"{name}: {result.strip()} | native exact {','.join(rates)}"
+
+
+def presentation(build, folder):
+    probe = build / ("tools/presenter_probe/pre2-presenter-probe" + suffix)
+    folder.mkdir()
+    run(probe, args.data, folder)
+    return {image.name: sha256(image.read_bytes()).digest() for image in folder.glob("*.png")}
+
+
+if args.presentation:
+    with TemporaryDirectory(dir=proof) as work:
+        expected = presentation(args.reference, Path(work) / "reference")
+        actual = presentation(args.native, Path(work) / "engine")
+        if len(expected) != 94:
+            raise ValueError(f"Expected 94 reference PNGs, got {len(expected)}")
+        for name in sorted(expected.keys() | actual.keys()):
+            if expected.get(name) != actual.get(name):
+                raise ValueError(f"Presenter output differs or is missing: {name}")
+        print(f"Presenter: {len(expected)} byte-identical PNGs", flush=True)
 
 
 with ThreadPoolExecutor(max_workers=3) as pool:

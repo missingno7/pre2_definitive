@@ -1,6 +1,7 @@
 #include "assets/font.hpp"
 
 #include <string>
+#include <definitive/planar.hpp>
 
 #include "assets/error.hpp"
 
@@ -17,13 +18,7 @@ constexpr std::size_t kHudDigitSize = 88, kHudDigitCount = 10;   // 16x11
 IndexedImage block(std::span<const u8> d, std::size_t at, int width, int rows) {
     const std::size_t row_bytes = static_cast<std::size_t>(width) / 8;
     const std::size_t plane = row_bytes * static_cast<std::size_t>(rows);
-    IndexedImage img;
-    img.width = width;
-    img.height = rows;
-    img.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(rows));
-    const u8* planes[4] = {d.data() + at, d.data() + at + plane, d.data() + at + 2 * plane, d.data() + at + 3 * plane};
-    planar_to_indexed(planes, width, rows, static_cast<int>(row_bytes), img.pixels.data());
-    return img;
+    return def::planar_bitmap(d.subspan(at, 4 * plane), width, rows, 4, static_cast<int>(row_bytes));
 }
 
 }  // namespace

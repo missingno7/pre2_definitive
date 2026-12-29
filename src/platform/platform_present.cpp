@@ -1,4 +1,5 @@
 #include <SDL3/SDL.h>
+#include <definitive/sdl_bitmap.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -34,17 +35,10 @@ std::vector<u8> load_tiles(const std::filesystem::path& file, int& side) {
     if (!std::filesystem::is_regular_file(file, ec) || std::filesystem::file_size(file, ec) > 2 * 1024 * 1024) return {};
     auto bytes = file.u8string();
     auto path = reinterpret_cast<const char*>(bytes.c_str());
-    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image(SDL_LoadBMP(path), SDL_DestroySurface);
-    if (!image || image->format != SDL_PIXELFORMAT_INDEX8 || image->w != image->h ||
-        (image->w != 512 && image->w != 768 && image->w != 1024)) {
-        SDL_Log("Ignoring invalid tile sheet %s", path);
-        return {};
-    }
-    side = image->w;
-    std::vector<u8> pixels(std::size_t(side) * side);
-    for (int y = 0; y < side; ++y)
-        std::copy_n(static_cast<const u8*>(image->pixels) + y * image->pitch, side, pixels.data() + y * side);
-    return pixels;
+    auto image = def::sdl::indexed_sheet(path, {16, 16, 16}, 4);
+    if (!image.width) SDL_Log("Ignoring invalid tile sheet %s", path);
+    side = image.width;
+    return std::move(image.pixels);
 }
 
 // Software control for the same design-space commands in screenshot tests.

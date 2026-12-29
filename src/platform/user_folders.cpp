@@ -1,22 +1,11 @@
 #include "platform/user_folders.hpp"
 
-#include <SDL3/SDL.h>
+#include <definitive/sdl_paths.hpp>
 
 #include <string>
 #include <system_error>
 
 namespace pre2::platform {
-
-namespace {
-
-// SDL returns UTF-8 whatever the system encoding is.
-[[maybe_unused]] std::filesystem::path from_utf8(const char* s) {
-    if (s == nullptr) return {};
-    const std::u8string u(reinterpret_cast<const char8_t*>(s));
-    return std::filesystem::path(u);
-}
-
-}  // namespace
 
 std::filesystem::path pref_path() {
 #if defined(__vita__) || defined(__SWITCH__)
@@ -31,14 +20,7 @@ std::filesystem::path pref_path() {
     std::filesystem::create_directories(r / "gamedata", ec);
     return r;
 #else
-    char* p = SDL_GetPrefPath("Prehistorik2Engine", "Prehistorik2");
-    if (p == nullptr) {
-        SDL_ClearError();
-        return {};
-    }
-    std::filesystem::path r = from_utf8(p);
-    SDL_free(p);
-    return r.has_filename() ? r : r.parent_path();
+    return def::sdl::preferences("Prehistorik2Engine", "Prehistorik2");
 #endif
 }
 
@@ -46,24 +28,13 @@ std::filesystem::path base_path() {
 #if defined(__ANDROID__) || defined(__vita__) || defined(__SWITCH__)
     return {};
 #else
-    const char* p = SDL_GetBasePath();
-    if (p == nullptr) {
-        SDL_ClearError();
-        return {};
-    }
-    std::filesystem::path r = from_utf8(p);
-    return r.has_filename() ? r : r.parent_path();
+    return def::sdl::directory(SDL_GetBasePath());
 #endif
 }
 
 std::filesystem::path external_storage_path() {
 #if defined(__ANDROID__)
-    const char* p = SDL_GetAndroidExternalStoragePath();
-    if (p == nullptr) {
-        SDL_ClearError();
-        return {};
-    }
-    return from_utf8(p);
+    return def::sdl::directory(SDL_GetAndroidExternalStoragePath());
 #else
     return {};
 #endif

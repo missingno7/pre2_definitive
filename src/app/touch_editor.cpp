@@ -1,4 +1,5 @@
 #include "app/touch_editor.hpp"
+#include <definitive/touch_geometry.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -104,7 +105,7 @@ bool TouchEditor::free_at(TouchPart p, float x, float y) const {
         const auto other = static_cast<TouchPart>(i);
         if (other == p || !solid(other)) continue;
         const TouchCircle& o = layout_.part(other);
-        if (std::hypot(x - o.x, y - o.y) < r + o.r) return false;
+        if (def::touch::overlaps({x, y, r}, {o.x, o.y, o.r})) return false;
     }
     return true;
 }
@@ -114,8 +115,9 @@ void TouchEditor::drag_part(float x, float y) {
     const TouchPart p = chosen_;
     const float r = layout_.part(p).r;
     const auto inside = [&] {
-        x = std::clamp(x, r, std::max(r, layout_.w - r));
-        y = std::clamp(y, r, std::max(r, layout_.h - r));
+        const auto point = def::touch::clamp_inside({x, y, r}, layout_.w, layout_.h);
+        x = point.x;
+        y = point.y;
     };
     inside();
     if (solid(p)) {
@@ -139,31 +141,16 @@ void TouchEditor::drag_part(float x, float y) {
 
 bool TouchEditor::part_them() {
     refresh();
-    std::array<TouchCircle, kTouchParts> at;
-    for (std::size_t i = 0; i < kTouchParts; ++i) at[i] = layout_.part(static_cast<TouchPart>(i));
+    std::array<def::touch::Circle, kTouchParts> at;
+    std::array<bool, kTouchParts> active{};
+    for (std::size_t i = 0; i < kTouchParts; ++i) {
+        const auto& circle = layout_.part(static_cast<TouchPart>(i));
+        at[i] = {circle.x, circle.y, circle.r};
+        active[i] = solid(static_cast<TouchPart>(i));
+    }
     const float gap = 0.004f * layout_.unit;
     std::array<bool, kTouchParts> pushed{};
-    bool clear = false;
-    for (int turn = 0; turn < 300 && !clear; ++turn) {
-        clear = true;
-        for (std::size_t i = 0; i < kTouchParts; ++i) {
-            for (std::size_t j = i + 1; j < kTouchParts; ++j) {
-                if (!solid(static_cast<TouchPart>(i)) || !solid(static_cast<TouchPart>(j))) continue;
-                TouchCircle &a = at[i], &b = at[j];
-                const float dx = b.x - a.x, dy = b.y - a.y, d = std::hypot(dx, dy), need = a.r + b.r + gap;
-                if (d >= need - 0.25f * gap) continue;
-                clear = false;
-                pushed[i] = pushed[j] = true;
-                const float by = 0.5f * (need - d), ux = d > 0.01f ? dx / d : 1.0f, uy = d > 0.01f ? dy / d : 0.0f;
-                a.x -= ux * by, a.y -= uy * by, b.x += ux * by, b.y += uy * by;
-                for (TouchCircle* c : {&a, &b}) {
-                    c->x = std::clamp(c->x, c->r, std::max(c->r, layout_.w - c->r));
-                    c->y = std::clamp(c->y, c->r, std::max(c->r, layout_.h - c->r));
-                }
-            }
-        }
-    }
-    if (!clear) return false;
+    if (!def::touch::separate(at, active, layout_.w, layout_.h, gap, 300, 0.25f, pushed)) return false;
     for (std::size_t i = 0; i < kTouchParts; ++i)
         if (pushed[i]) now_.spots[i] = touch_spot_at(layout_, at[i].x, at[i].y, now_.spots[i]);
     refresh();

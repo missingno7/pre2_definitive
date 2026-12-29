@@ -27,6 +27,7 @@
 #pragma once
 
 #include <array>
+#include <definitive/frame_history.hpp>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -126,7 +127,7 @@ public:
     // until then; it replaces the one set before. Dropped by the next push, reset and
     // clear_ahead. Read only with PresenterSettings::run_ahead.
     void set_ahead(const Scene& scene, LogicalTime at);
-    void clear_ahead() { has_ahead_ = false; }
+    void clear_ahead() { history_.clear_ahead(); }
     // Whether `scene` is the newest pushed picture again (such a push is a repeat, not a change).
     bool shows(const Scene& scene) const;
     // The picture for logical time `now` (now >= every pushed time; later pushes are ignored by
@@ -135,21 +136,16 @@ public:
     // Drops the history (and with it every camera state).
     void reset();
 
-    std::size_t history_size() const { return count_; }
+    std::size_t history_size() const { return history_.size(); }
     // When the newest picture was first pushed (0 with none).
-    LogicalTime newest_time() const { return count_ ? record(count_ - 1).shown_at : LogicalTime{}; }
+    LogicalTime newest_time() const { return history_.latest() ? history_.latest()->shown_at : LogicalTime{}; }
     // The camera of the last render (gameplay false when it was not a gameplay World picture).
     const CameraDebug& camera_debug() const { return debug_; }
 
 private:
-    struct Record {
-        Scene scene;
-        LogicalTime shown_at{};   // first push of this picture
-        LogicalTime view_at{};    // first push of its simulation view (kind, sim_frame, sim_step, epoch)
-    };
-
-    // Record count_ is the picture set ahead, when render() counts it as available.
-    const Record& record(std::size_t i) const { return i == count_ && has_ahead_ ? ahead_ : history_[(head_ + i) % kPresenterHistory]; }
+    using History = def::FrameHistory<Scene, LogicalTime>;
+    using Record = History::Record;
+    const Record& record(std::size_t i) const { return history_.at(i); }
     // The time a simulation view was first shown when `scene` is shown at `at` after the newest record.
     LogicalTime view_time(const Scene& scene, LogicalTime at) const;
     RenderAssets assets_for(const Scene& scene) const;
@@ -160,10 +156,7 @@ private:
     bool fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const;
 
     PresenterAssets assets_;
-    std::vector<Record> history_;   // ring of kPresenterHistory records
-    std::size_t head_ = 0, count_ = 0;
-    Record ahead_;                  // valid while has_ahead_
-    bool has_ahead_ = false;
+    History history_;
     CameraDebug debug_;
     GameplayLayers layers_;
     // Scratch, kept to avoid reallocating per picture (no state between calls).

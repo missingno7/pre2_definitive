@@ -107,8 +107,8 @@ LevelFile decode_level_file(std::span<const u8> d, int map_rows, const std::stri
             throw AssetError(AssetError::Kind::Corrupt, name, "tile index refers to a graphic the file does not hold");
         }
     }
-    f.graphics.reserve(n_graphics);
-    for (std::size_t g = 0; g < n_graphics; ++g) f.graphics.push_back(decode_tile(d.subspan(gfx0 + g * kTileBytes, kTileBytes)));
+    if (n_graphics)
+        f.graphics = decode_tile_sheet(d.subspan(gfx0, n_graphics * kTileBytes), name.c_str()).tiles;
     f.state.assign(d.begin() + static_cast<std::ptrdiff_t>(block0), d.end());
 
     const std::span<const u8> s(f.state);

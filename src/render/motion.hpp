@@ -19,7 +19,7 @@ inline constexpr double kTeleportDistance = 256.0;
 // binary fraction (an integer plus a whole-pixel displacement times alpha), so differences of
 // positions with equal displacement (a dragged camera and the player, a platform and its rider)
 // are exact and round to the same pixel.
-inline constexpr double kAlphaSteps = 65536.0;
+inline constexpr u32 kAlphaSteps = 65536;
 
 // What the picture at a fraction `alpha` of the interval between views A and B shows: the
 // discrete content of one endpoint (A at alpha 0, B otherwise: sprite set, cels, tiles, HUD,

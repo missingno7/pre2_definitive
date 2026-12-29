@@ -1,7 +1,6 @@
 #include "app/game_session.hpp"
 
 #include <algorithm>
-#include <definitive/tiles.hpp>
 #include <exception>
 
 #include "game/scene.hpp"
@@ -158,10 +157,8 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
 }
 
 bool GameSession::set_tiles(int level, int side, std::vector<u8> indices) {
-    const int scale = def::TileGrid{16, 16, 16}.factor(side, side, 4);
-    if (!scale || level < 0 || level >= 16 || indices.size() != std::size_t(side) * side ||
-        std::any_of(indices.begin(), indices.end(), [](u8 c) { return c > 15; })) return false;
-    sheets_[level] = {scale, std::move(indices)};
+    if (level < 0 || level >= 16 || std::any_of(indices.begin(), indices.end(), [](u8 c) { return c > 15; }) ||
+        !sheets_[level].load({16, 16, 16}, 4, side, side, std::move(indices))) return false;
     available_tiles_ |= 1u << level;
     rendered_ = false;
     return true;
@@ -186,8 +183,8 @@ const FrameView& GameSession::frame() {
     if (layer.mapped_level >= 0) {
         auto& image = pictures_[1];
         const auto& sheet = sheets_.at(layer.mapped_level);
-        density = sheet.scale;
-        def::expand_tiles<u32, u8>({16, 16, 16}, density, image.width, image.height, image.xrgb, sheet.indices,
+        density = sheet.scale();
+        sheet.render(image.width, image.height, image.xrgb,
             [&](int x, int y) { return layer.addresses[y * image.width + x]; },
             [&](u8 index) { return layer.colours[index]; }, enlarged_);
         image.width *= density;

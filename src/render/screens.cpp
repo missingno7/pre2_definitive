@@ -67,13 +67,11 @@ const assets::IndexedImage* picture_image(const assets::GameAssets& a, ScreenPic
     return nullptr;
 }
 
-// Rows [y0, y1) of `img` to the canvas at the same place (clipped to both).
-void copy_picture_rows(const assets::IndexedImage* img, int y0, int y1, Canvas& im) {
-    if (!img) return;
-    y1 = std::min({y1, img->height, im.height});
-    const int w = std::min(img->width, im.width);
-    for (int y = std::max(y0, 0); y < y1; ++y)
-        for (int x = 0; x < w; ++x) im.at(x, y) = img->at(x, y);
+void copy_picture(const assets::IndexedImage* img, int rows, IndexedFrame& out, int top = 0) {
+    if (!img || !img->width || !img->height || !rows) return;
+    const int height = std::min(out.height, rows);
+    def::copy_indexed(std::span(out.pixels).first(std::size_t(height) * out.width), out.width, height,
+                      0, top, img->pixels, img->width, img->height, img->width);
 }
 
 // DrawFontChar of one cell. The glyph number is the character code minus '0', two less again
@@ -120,15 +118,6 @@ void draw_ring(const RingView& v, Canvas& im) {
         const u32 base = static_cast<u32>(v.start) * 8u + static_cast<u32>(y) * 320u + v.pel;
         for (int x = 0; x < visible; ++x) im.at(x, y) = ring[(base + static_cast<u32>(x)) % kDisplayRingPixels];
         // columns past the display end show the overscan register (0: DAC entry 0)
-    }
-}
-
-void draw_game_over_strip(const ScreenScene& sc, const assets::GameAssets& a, Canvas& im) {
-    const assets::IndexedImage& pic = a.game_over.image;
-    for (int r = 0; r < kPlayRows; ++r) {
-        const int s = sc.fine_scroll + r;
-        if (s < 200 || s - 200 >= pic.height) continue;   // the cleared block above the picture
-        for (int x = 0; x < std::min(pic.width, kWidth); ++x) im.at(x, r) = pic.at(x, s - 200);
     }
 }
 
@@ -211,23 +200,23 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
     switch (sc.kind) {
     case ScreenKind::Black: break;
     case ScreenKind::Picture:
-        copy_picture_rows(picture_image(a, sc.picture), 0, kHeight, im);
-        if (sc.present_logo) copy_picture_rows(&a.present.logo, 0, a.present.logo.height, im);
+        copy_picture(picture_image(a, sc.picture), kHeight, out);
+        if (sc.present_logo) copy_picture(&a.present.logo, a.present.logo.height, out);
         break;
     case ScreenKind::TextPage:
         for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i) draw_text_cell(sc.text[i], a.font.raw, sc.font_segment_word, im);
         break;
     case ScreenKind::Ring: draw_ring(sc.ring, im); break;
     case ScreenKind::IntroScene:
-        copy_picture_rows(picture_image(a, sc.picture), 0, kHeight, im);
+        copy_picture(picture_image(a, sc.picture), kHeight, out);
         draw_sprite_pass(scene, assets, im);
         break;
     case ScreenKind::GameOver:
-        draw_game_over_strip(sc, a, im);
+        copy_picture(&a.game_over.image, kPlayRows, out, 200 - sc.fine_scroll);
         draw_sprite_pass(scene, assets, im);
         draw_hud(scene.game.hud, assets, im);
         break;
-    case ScreenKind::IntroPicture: copy_picture_rows(picture_image(a, sc.picture), 0, sc.height, im); break;
+    case ScreenKind::IntroPicture: copy_picture(picture_image(a, sc.picture), sc.height, out); break;
     }
 }
 

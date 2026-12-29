@@ -316,10 +316,10 @@ UiAction Overlay::tap(int x, int y, Settings& s, const OverlayContext& ctx) {
             return {};
         }
     }
-    for (const RowRect& r : rows_) {
-        if (!r.r.contains(x, y)) continue;
-        if (!overlay_rows(tab_)[static_cast<std::size_t>(r.row)].editable()) return {};
-        cursor_.row = r.row;
+    if (auto hit = def::first_hit(rows_.size(), x, y, [&](auto i) { return rows_[i].r; })) {
+        const auto& r = rows_[*hit];
+        const auto rows = overlay_rows(tab_);
+        if (!cursor_.select(r.row, static_cast<int>(rows.size()), [&](int i) { return rows[i].editable(); })) return {};
         if (current()->kind == OverlayRow::Kind::Bind) which_ = x < r.value_x ? 0 : 1;
         return change(s, ctx, x < r.value_x ? -1 : 1);
     }
@@ -341,12 +341,7 @@ std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) c
     if (r->id == SettingId::HdTiles && !ctx.hd_tiles) return "Level 0 needs gamedata/tiles-00.bmp.";
     if (r->id == SettingId::Filter) {
         if (settings.hd_tiles && ctx.hd_tiles) return "HD tiles skip pixel enlargement.";
-        switch (settings.filter) {
-            case Filter::Nearest: return "Keeps sharp pixel edges.";
-            case Filter::Linear: return "Blends adjacent pixels.";
-            case Filter::PixelArt: return "Softens edges between pixels.";
-            case Filter::Contour: return "Rounds corners using nearby colours.";
-        }
+        return std::string(def::scaler(settings.filter).description);
     }
     if (r->id == SettingId::Simulation && settings.mode != Mode::Widescreen)
         return "Select Widescreen in Display first.";
@@ -513,11 +508,9 @@ UiAction PauseMenu::command(UiCommand c) {
 
 UiAction PauseMenu::tap(int x, int y) {
     if (!open_) return {};
-    for (int i = 0; i < count_; ++i) {
-        if (items_[i].contains(x, y)) {
-            cursor_.row = i;
-            return activate(i);
-        }
+    if (auto hit = def::first_hit(count_, x, y, [&](auto i) { return items_[i]; })) {
+        cursor_.select(static_cast<int>(*hit), count_);
+        return activate(cursor_.row);
     }
     return {};   // a tap beside the buttons keeps the dialog open
 }
