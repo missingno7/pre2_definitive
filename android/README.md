@@ -1,4 +1,4 @@
-# Android packaging (arm64-v8a)
+# Android packaging
 
 This Gradle project packages the repository's root `CMakeLists.txt` unchanged: on Android the
 `pre2` target is a shared library named `libmain.so`, loaded by SDL's `SDLActivity`. The
@@ -12,8 +12,9 @@ toolchain below and was run on an Android 16 (API 36) x86_64 emulator: the missi
 the start-up screens, the menu with CONTINUE and PASSWORD, the level select (a pick of expert
 level 10 through the code screen), a game with the touch stick and buttons, the pause dialog from
 Back, sound output opened. On a physical arm64 phone (Android 17) it was installed and started:
-the game files were found, sound output opened and the first picture appeared; **nothing further
-has been checked on a physical device**. The touch controls, the settings overlay and the pause dialog are the
+the game files were found, sound output opened and the first picture appeared. The
+[ARMv7 build](#32-bit-armv7-tablets) has also been played on a Samsung SM-T580.
+The touch controls, the settings overlay and the pause dialog are the
 program's own (`src/app`) and are also tested on the desktop with `--touch`.
 
 ```
@@ -40,7 +41,7 @@ with another id is another app to Android. The launcher icon (`app/src/main/res/
 | compileSdk / targetSdk | 36 | minSdk 21 |
 | NDK | 27.0.12077973 | `ndkVersion` in `app/build.gradle` |
 | CMake | 3.22.1 (SDK package) | |
-| ABI | `arm64-v8a`; others with `-Ppre2Abis=` | `ANDROID_STL=c++_static`; `x86_64` for the emulator on a PC |
+| ABI | `arm64-v8a` by default, others with `-Ppre2Abis=` | `x86_64` for PC emulators, `armeabi-v7a` for older tablets |
 | SDL | 3.4.16, the official Android release AAR | below |
 
 These are the versions the sibling project uses; the engine was checked to compile with this NDK
@@ -140,6 +141,52 @@ added by hand, with its checksum:
 ```sh
 gh release upload v<version> dist/Prehistorik2Definitive-<version>-android.apk
 ```
+
+## 32-bit ARMv7 tablets
+
+With the same SDK, cached Gradle dependencies, SDL archive and release key, run from
+the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File android\build.ps1 -Offline -Release -ArmV7
+```
+
+This builds `dist/Prehistorik2Definitive-<version>-android-armv7.apk` for
+`armeabi-v7a` only. It leaves the standard 64-bit APK in `dist/` untouched.
+Both use the same application ID, release key and version code. The 32-bit-only
+warning from Gradle concerns Google Play. This APK is for sideloading.
+Omit `-Release` for a debug APK, or use `-Ppre2Abis=armeabi-v7a` with Gradle directly.
+
+The signed APK was tested on an Android 11 (API 30) x86 emulator with ARMv7 translation.
+Checks covered the missing-data message, loading the 51 original files, the menu,
+movement and jumping by touch in level 1, audio initialization, Back to pause and
+resume, and returning from the Home screen with Settings open. To repeat the test,
+use an emulator whose `ro.product.cpu.abilist` includes `armeabi-v7a` and check that
+`dumpsys package org.pre2.definitive` reports `primaryCpuAbi=armeabi-v7a`.
+Use `adb -s emulator-<port>` for each command when other devices are connected.
+Android 5 remains untested.
+
+On a Samsung SM-T580 (Android 8.1, 1920×1200), the signed ARMv7 build loaded all
+51 files from external app storage. Android initially denied fast audio at
+44.1 kHz. The activity now passes `AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE`
+to the native audio output before playback opens. On this tablet that selects
+48 kHz stereo. Logcat reported `AUDIO_OUTPUT_FLAG_FAST successful` and
+`dumpsys media.audio_flinger` showed an active fast track with zero underruns.
+The game's queue target remains 60 ms. The fast track confirms the Android
+output path only. End-to-end latency was not measured.
+
+For comparison, two optimized debuggable ARMv7 builds ran `--level 0 --selftest 40`
+in widescreen with enhanced audio. During a 20-second simpleperf recording starting
+five seconds after launch, process CPU time per wall second fell from 89% to 58%
+of one core. This includes the renderer and audio changes together. The final
+scripted run presented 59.3 frames per second with zero app audio underruns.
+
+The signed release averaged 59.77 displayed frames per second and 43.4% of one
+core during a lighter level 1 test with jump and attack taps at the starting
+position. All 2,136 measured frame intervals took one refresh. These figures
+use overlapping `dumpsys SurfaceFlinger --latency` snapshots for the app's
+SurfaceView, discarding duplicate and pending presentation timestamps, and
+the process's user and system ticks from `/proc/<pid>/stat`.
 
 ## Game data: nothing is bundled
 

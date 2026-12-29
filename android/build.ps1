@@ -4,6 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File android\build.ps1
 #   powershell -ExecutionPolicy Bypass -File android\build.ps1 -Install
 #   powershell -ExecutionPolicy Bypass -File android\build.ps1 -Release
+#   powershell -ExecutionPolicy Bypass -File android\build.ps1 -Release -ArmV7 -Offline
 #
 # Picks a JDK 17/21 (Gradle 8.14 cannot run on JDK 25), writes local.properties
 # if missing, and runs the Gradle wrapper. Needs the pinned SDL3 Android archive
@@ -22,6 +23,7 @@ param(
     [switch]$Offline,
     [switch]$Install,
     [switch]$Release,
+    [switch]$ArmV7,
     # ABIs of the APK, comma separated (debug default arm64-v8a; x86_64 for the emulator on a PC;
     # release default arm64-v8a,x86_64).
     [string]$Abis = ""
@@ -29,6 +31,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $project = $PSScriptRoot
+
+if ($ArmV7) {
+    if ($Abis) { throw "Choose either -ArmV7 or -Abis." }
+    $Abis = "armeabi-v7a"
+}
 
 if (-not $JavaHome) {
     $candidates = @($env:JAVA_HOME,
@@ -81,7 +88,9 @@ if ($Release) {
     if ($cmake -notmatch 'project\(\s*pre2_definitive\s+VERSION\s+([0-9.]+)') { throw "No version in CMakeLists.txt" }
     $dist = Join-Path $project "..\dist"
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
-    $apk = Join-Path (Resolve-Path -LiteralPath $dist) "Prehistorik2Definitive-$($Matches[1])-android.apk"
+    # Keep the 32-bit tablet build separate from the standard release.
+    $suffix = if ($Abis -eq "armeabi-v7a") { "-armv7" } else { "" }
+    $apk = Join-Path (Resolve-Path -LiteralPath $dist) "Prehistorik2Definitive-$($Matches[1])-android$suffix.apk"
     Copy-Item -LiteralPath $built -Destination $apk -Force
 } else {
     $apk = Join-Path $project "app\build\outputs\apk\debug\app-debug.apk"

@@ -1,6 +1,7 @@
 package org.pre2.definitive;
 
 import android.content.pm.ActivityInfo;
+import android.media.AudioManager;
 import android.media.MediaScannerConnection;
 import android.os.Build;
 import android.os.Bundle;
@@ -38,17 +39,40 @@ public final class Pre2Activity extends SDLActivity {
     private static final long BACK_HOLD_MS = 120L;
 
     private final Handler inputHandler = new Handler(Looper.getMainLooper());
-    private final OnBackInvokedCallback backCallback = this::forwardBack;
+    private Runnable unregisterBack;
+
+    // Keep the callback class itself out of activity initialization on API 21-32.
+    @android.annotation.TargetApi(Build.VERSION_CODES.TIRAMISU)
+    private static final class PredictiveBack {
+        static Runnable register(Pre2Activity activity) {
+            OnBackInvokedDispatcher dispatcher = activity.getOnBackInvokedDispatcher();
+            OnBackInvokedCallback callback = activity::forwardBack;
+            dispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            return () -> dispatcher.unregisterOnBackInvokedCallback(callback);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         prepareGameDataFolder();
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+            unregisterBack = PredictiveBack.register(this);
         }
         hideSystemBars();
+    }
+
+    @Override
+    protected String[] getArguments() {
+        // SDL has loaded its libraries but hasn't opened playback yet. Its
+        // default rate can differ from the low-latency output on Android.
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audio != null) {
+            String rate = audio.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE);
+            if (rate != null) nativeSetenv("SDL_AUDIO_FREQUENCY", rate);
+        }
+        return super.getArguments();
     }
 
     @Override
@@ -81,10 +105,7 @@ public final class Pre2Activity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(
-                backCallback);
-        }
+        if (unregisterBack != null) unregisterBack.run();
         super.onDestroy();
     }
 

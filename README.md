@@ -57,12 +57,14 @@ looked.
   the package. This is the first Linux build: it is built and started by the
   automated checks, but has not yet been played on a Linux desktop. Expect
   rough edges and please report them.
-- **Android:** Android 5.0 or later on a 64-bit device. The APK is installed
+- **Android:** Android 5.0 or later. The standard APK is for 64-bit devices.
+  An experimental [ARMv7 build](android/README.md#32-bit-armv7-tablets)
+  is available from source for older tablets. The APK is installed
   by hand; your device asks you to allow that. Start the app once: it makes
   the folder `Android/data/org.pre2.definitive/files/gamedata` in the
   device's storage and tells you so. Copy the game files there, over USB or
   with a file manager, and start it again. The build is new: it has been
-  played on an emulator and tried on one phone.
+  played on an emulator and an ARMv7 tablet, and started on an arm64 phone.
   [android/README.md](android/README.md) has more.
 
 ## Two pictures of the same game

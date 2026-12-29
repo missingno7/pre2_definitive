@@ -24,6 +24,11 @@ set(PRE2_RECON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../pre2_recon" CACHE PATH "pre2_
 set(PRE2_GAME_DATA "" CACHE PATH "Folder with the original game files (tests that need them are skipped when empty)")
 
 if(ANDROID)
+    # SDL exports SDL_main explicitly. Keep the engine's own calls local to
+    # libmain.so, including code compiled into the static libraries below.
+    set(CMAKE_C_VISIBILITY_PRESET hidden)
+    set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+    set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
     set(PRE2_BUILD_TOOLS OFF)
     set(PRE2_BUILD_TESTS OFF)
     set(PRE2_BUILD_VERIFICATION OFF)

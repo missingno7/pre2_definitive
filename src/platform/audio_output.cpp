@@ -16,14 +16,23 @@ struct AudioOutput::Impl {
 
 AudioOutput::AudioOutput() : impl_(std::make_unique<Impl>()) {
     if (SDL_WasInit(SDL_INIT_AUDIO) == 0) return;
-    // Ask for the device's own rate so that nothing is resampled between us and the device
-    // and the caller can produce exactly what is played.
-    SDL_AudioSpec device{};
-    int rate = 48000;
-    if (SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &device, nullptr) && device.freq > 0) {
-        rate = device.freq;
-    } else {
-        SDL_ClearError();
+    int rate = 0;
+#if defined(__ANDROID__)
+    // Pre2Activity supplies AudioManager's output rate. Before the device
+    // opens SDL can report 44100 even on a 48000 Hz fast mixer.
+    if (const char* hz = SDL_GetHint(SDL_HINT_AUDIO_FREQUENCY)) {
+        const int preferred = SDL_atoi(hz);
+        if (preferred >= 8000 && preferred <= 192000) rate = preferred;
+    }
+#endif
+    if (!rate) {
+        SDL_AudioSpec device{};
+        if (SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &device, nullptr) && device.freq > 0) {
+            rate = device.freq;
+        } else {
+            SDL_ClearError();
+            rate = 48000;
+        }
     }
     SDL_AudioSpec want{};
     want.format = SDL_AUDIO_F32;

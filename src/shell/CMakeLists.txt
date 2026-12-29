@@ -11,6 +11,9 @@ if(ANDROID)
     # SDLActivity loads libmain.so, which provides SDL_main.
     add_library(pre2 SHARED ${PRE2_SHELL_SOURCES})
     set_target_properties(pre2 PROPERTIES OUTPUT_NAME main)
+    # The NDK's static libc++ archive has default-visible symbols of its own.
+    # Only SDL_main (compiled directly into this target) needs to be public.
+    target_link_options(pre2 PRIVATE "LINKER:--exclude-libs,ALL")
 else()
     if(WIN32)
         # Windows subsystem: no console window when started from the desktop (the program
