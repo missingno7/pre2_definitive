@@ -45,7 +45,7 @@ bool eq_game(const GameplayScene& a, const GameplayScene& b) {
     for (std::size_t i = 0; i < a.paints.size(); ++i)
         if (!eq(a.paints[i], b.paints[i])) return false;
     return eq_list(a.sprites, b.sprites) && eq_list(a.dots, b.dots) && eq_list(a.foreground, b.foreground) && eq_list(a.panel, b.panel) &&
-           eq_list(a.hud.elements, b.hud.elements);
+           same_hud(a.hud, b.hud);
 }
 
 bool eq_ring(const RingView& a, const RingView& b) {
@@ -86,6 +86,7 @@ bool compare(const Scene& a, const Scene& b, bool palette_and_progress) {
 }  // namespace
 
 bool same_picture(const Scene& a, const Scene& b) { return compare(a, b, true); }
+bool same_hud(const HudStrip& a, const HudStrip& b) { return eq_list(a.elements, b.elements); }
 bool same_image(const Scene& a, const Scene& b) { return compare(a, b, false); }
 
 }  // namespace pre2::render

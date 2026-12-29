@@ -198,6 +198,47 @@ void run(const assets::AssetStore& store, const render::PresenterAssets& pa, std
     }
 }
 
+// Reuse the same layers across changes of level, width, policy and HUD.
+// The standalone path samples the source backdrop directly for wide views.
+void prepared_layers(const render::PresenterAssets& pa) {
+    render::GameplayLayers layers;
+    render::IndexedFrame expected, actual;
+    Scene scene;
+    scene.kind = SceneKind::Gameplay;
+    auto& g = scene.game;
+    g.surface = Surface::World;
+    g.camera_y = g.fine_scroll = 5;
+    g.hud.draw(HudArt::Background, 0, 0, 0);
+    for (int r = 0; r < kPaintRows; ++r) {
+        for (int c = 0; c < kPaintColumns; ++c) {
+            auto& p = g.paints[static_cast<std::size_t>(r * kPaintColumns + c)];
+            p = {true, 0, 1, static_cast<i16>(16 * c), static_cast<i16>(16 * r - 5)};
+        }
+    }
+    g.paints[3] = {true, 1, 2, -96, 14};   // saved patch beyond the left margin
+    g.paints[9] = {true, 0, 1, 48, -3};
+    render::GameplayRenderOptions o;
+    o.camera_set = true;
+    o.camera_y = 3.25;
+    for (int level : {0, 3, 0}) {
+        const render::RenderAssets ra{pa.game, &pa.levels[static_cast<std::size_t>(level)], pa.sprites};
+        for (int width : {384, 640, 384}) {
+            o.width = width;
+            o.camera_x = 2.75;
+            for (auto policy : {render::BackdropPolicy::Black, render::BackdropPolicy::Mirror, render::BackdropPolicy::Stretch}) {
+                o.backdrop = policy;
+                for (int step = 0; step < 3; ++step) {
+                    g.shake_rows = static_cast<i16>(step * 3);
+                    o.hud = step == 2 ? render::HudLayout::None : render::HudLayout::Anchored;
+                    render::render_gameplay(scene, ra, o, expected);
+                    render::render_gameplay(scene, ra, o, actual, &layers);
+                    if (actual.pixels != expected.pixels) fail("prepared backdrop and HUD", level);
+                }
+            }
+        }
+    }
+}
+
 // Region windows on synthetic scenes (no game data needed for the decisions themselves).
 void regions() {
     Scene s;
@@ -246,6 +287,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 16; ++i) levels.push_back(store.load_level(i));
     const render::SpriteSource sprites(store.assets().sprites);
     const render::PresenterAssets pa{&store.assets(), levels, &sprites};
+    prepared_layers(pa);
 
     Counts c;
     run(store, pa, std::nullopt, ms(30'000), c);

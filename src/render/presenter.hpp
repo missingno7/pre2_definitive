@@ -7,7 +7,7 @@
 // own.
 //
 // Pure presentation: it never touches the game, reads no clock and holds no globals. Its only
-// state is the bounded history of distinct published pictures.
+// input history is the bounded history of distinct published pictures.
 //
 // Time conventions (native-presenter.md "Ownership and clocks"):
 //  - A pushed scene equal to the previous one (scene_compare.hpp same_picture) is a repeat: it
@@ -144,6 +144,7 @@ private:
     std::vector<Record> history_;   // ring of kPresenterHistory records
     std::size_t head_ = 0, count_ = 0;
     CameraDebug debug_;
+    GameplayLayers layers_;
     // Scratch, kept to avoid reallocating per picture (no state between calls).
     Pose pose_;
     IndexedFrame frame_, next_frame_, layer_;

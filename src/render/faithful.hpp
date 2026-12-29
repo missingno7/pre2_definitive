@@ -9,7 +9,8 @@
 // fraction of the camera, so tiles, sprites and points never drift against each other by a
 // rounding of their own.
 //
-// A pure function of its arguments: no statics, no caches, nothing outside `out` is written.
+// The standalone renderer is stateless. A presenter can retain prepared layers
+// for its immutable assets without changing the picture.
 #pragma once
 
 #include <cmath>
@@ -101,8 +102,20 @@ struct SpritePlacement {
 };
 void gameplay_placements(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, std::vector<SpritePlacement>& out);
 
+// One presenter's reusable palette indices. The backdrop depends on the
+// level and layout, never on camera position, palette or animation phase.
+struct GameplayLayers {
+    const assets::LevelAssets* level = nullptr;
+    BackdropPolicy policy = BackdropPolicy::Black;
+    assets::IndexedImage backdrop;
+    HudStrip strip;
+    HudLayout layout = HudLayout::None;
+    std::vector<u8> hud;
+};
+
 // width x 200 picture of a gameplay scene (play field rows 0..175, HUD strip rows 176..199).
-void render_gameplay(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, IndexedFrame& out);
+void render_gameplay(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, IndexedFrame& out,
+                     GameplayLayers* layers = nullptr);
 
 // The original 320x200 picture of any scene.
 void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out);

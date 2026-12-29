@@ -18,6 +18,7 @@
 
 #include "render/blit.hpp"
 #include "render/regions.hpp"
+#include "render/scene_compare.hpp"
 #include "render/screens.hpp"
 
 namespace pre2::render {
@@ -65,6 +66,26 @@ u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, BackdropPolic
     }
     if (sx < 0 || sx >= kWidth) return 0;
     return b.at(sx, y);
+}
+
+// BACKn is already decoded at 320 columns. For wider windows expand it once
+// in palette indices so fades and palette cycling don't invalidate it.
+const u8* prepared_backdrop(const assets::LevelAssets& level, int w, BackdropPolicy policy, GameplayLayers* layers) {
+    const auto& b = level.backdrop;
+    if (w == kScreenWidth && b.width == w && b.height >= kScreenHeight) return b.pixels.data();
+    if (!layers) return nullptr;
+    auto& image = layers->backdrop;
+    if (layers->level != &level || layers->policy != policy || image.width != w) {
+        image.pixels.resize(static_cast<std::size_t>(w) * kScreenHeight);
+        for (int y = 0; y < kScreenHeight; ++y)
+            for (int x = 0; x < w; ++x)
+                image.pixels[static_cast<std::size_t>(y * w + x)] = backdrop(level, x, y, w, policy);
+        image.width = w;
+        image.height = kScreenHeight;
+        layers->level = &level;
+        layers->policy = policy;
+    }
+    return image.pixels.data();
 }
 
 const assets::Tile16* front_graphic(const RenderAssets& a, u8 tile) {
@@ -232,7 +253,8 @@ void draw_dots(const GameplayScene& g, std::size_t before, int image_x, int imag
 // Tiles and backdrop of the play field for the raster camera (raster_x, raster_y) (enh_render's
 // raster). The shake moves the world and the screen-fixed backdrop down by shake_rows, with the
 // top rows black.
-void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int raster_y, int w, int ph, BackdropPolicy policy, Canvas& im) {
+void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int raster_y, int w, int ph, BackdropPolicy policy,
+                Canvas& im, GameplayLayers* layers) {
     const int shake = g.shake_rows;
     const assets::LevelAssets& level = *a.level;
     const assets::LevelTiles& tiles = level.tiles;
@@ -241,42 +263,76 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int
     const int cam_col = g.camera_x / 16;
     const int cam_row = (g.camera_y - g.fine_scroll) / 16;
     const int phase = g.anim_phase < 3 ? g.anim_phase : 0;
-    for (int y = 0; y < ph; ++y) {
-        for (int x = 0; x < w; ++x) {
-            u8 c = backdrop(level, x, y - shake, w, policy);
-            const int wx = raster_x + x, wy = raster_y + y - shake;
-            const int col = floor_div(wx, 16), row = floor_div(wy, 16);
+    // The frame starts cleared. Clip the visible cells to the map and leave
+    // the shake band and any off-map margins black.
+    const int top = std::max(0, shake);
+    const u8* background = prepared_backdrop(level, w, policy, layers);
+    if (background) {
+        const int left = std::max(0, -raster_x), right = std::min(w, last_column * 16 - raster_x);
+        const int first = std::max(top, shake - raster_y);
+        const int end = std::min({ph, kScreenHeight + shake, map_rows * 16 + shake - raster_y});
+        if (first < end && left < right) {
+            if (right - left == w) {
+                std::memcpy(&im.at(0, first), background + (first - shake) * w, static_cast<std::size_t>(end - first) * w);
+            } else {
+                for (int y = first; y < end; ++y)
+                    std::memcpy(&im.at(left, y), background + (y - shake) * w + left, static_cast<std::size_t>(right - left));
+            }
+        }
+    }
+    const int first_row = std::max(0, floor_div(raster_y + top - shake, 16));
+    const int first_col = std::max(0, floor_div(raster_x, 16));
+    for (int row = first_row; row < map_rows; ++row) {
+        const int oy = row * 16 - raster_y + shake;
+        if (oy >= ph) break;
+        const int y0 = std::max(top, oy), y1 = std::min(ph, oy + 16);
+        for (int col = first_col; col < last_column; ++col) {
+            const int ox = col * 16 - raster_x;
+            if (ox >= w) break;
+            const int x0 = std::max(0, ox), x1 = std::min(w, ox + 16);
+            const int count = x1 - x0;
             const int pc = col - cam_col, pr = row - cam_row;
-            const bool painted = pc >= 0 && pc < kPaintColumns && pr >= 0 && pr < kPaintRows &&
-                                 g.paints[static_cast<std::size_t>(pr * kPaintColumns + pc)].valid;
-            if (col >= 0 && col < last_column && row >= 0 && row < map_rows) {
-                unsigned t = 0, cls = 0;
-                if (g.map) {
-                    t = g.map->at(col, row);
-                    if (tiles.anim_flag[t]) t = tiles.anim_phase[static_cast<std::size_t>(phase)][t];
-                    cls = tiles.tile_class[t];
+            const TilePaint* paint = pc >= 0 && pc < kPaintColumns && pr >= 0 && pr < kPaintRows
+                ? &g.paints[static_cast<std::size_t>(pr * kPaintColumns + pc)] : nullptr;
+            unsigned t = 0, cls = 0;
+            int bx = x0, by = oy - shake;
+            if (paint && paint->valid) {
+                t = paint->tile;
+                cls = paint->tile_class;
+                // The saved patch was sampled for the ring's tile camera.
+                // Keep it screen-fixed when the presentation camera moves.
+                bx = paint->backdrop_x + x0 - ox + cam_col * 16 - raster_x;
+                by = paint->backdrop_y + g.camera_y - raster_y;
+            } else if (g.map) {
+                t = g.map->at(col, row);
+                if (tiles.anim_flag[t]) t = tiles.anim_phase[static_cast<std::size_t>(phase)][t];
+                cls = tiles.tile_class[t];
+            }
+            // Transparent cells usually expose the static layer as-is. The
+            // ring can also retain a patch sampled at a different origin.
+            const bool patch = !background || bx != x0 || by != oy - shake;
+            if (!patch && cls == assets::kTileTransparent) continue;
+            const auto& pixels = tiles.graphic[t].pixels;
+            for (int y = y0; y < y1; ++y) {
+                u8* dst = &im.at(x0, y);
+                const u8* src = pixels.data() + (y - oy) * 16 + (x0 - ox);
+                if (cls == assets::kTileOpaque) {
+                    std::memcpy(dst, src, static_cast<std::size_t>(count));
+                    continue;
                 }
-                if (painted) {
-                    const TilePaint& p = g.paints[static_cast<std::size_t>(pr * kPaintColumns + pc)];
-                    t = p.tile;
-                    cls = p.tile_class;
-                    if (cls) {
-                        // The backdrop is screen-fixed: retarget the sampled patch when the
-                        // presentation camera differs from the simulation camera. The patch was
-                        // sampled for the ring's tile camera (CameraCol * 16), which the modern
-                        // camera's fine X leaves behind.
-                        const int patch_x = p.backdrop_x + wx - col * 16 + cam_col * 16 - raster_x;
-                        const int patch_y = p.backdrop_y + wy - row * 16 + g.camera_y - raster_y;
-                        c = backdrop(level, patch_x, patch_y, w, policy);
+                if (patch) {
+                    const int sy = by + y - oy;
+                    if (background && bx >= 0 && bx + count <= w && sy >= 0 && sy < kScreenHeight) {
+                        std::memcpy(dst, background + sy * w + bx, static_cast<std::size_t>(count));
+                    } else {
+                        for (int i = 0; i < count; ++i) dst[i] = backdrop(level, bx + i, sy, w, policy);
                     }
                 }
-                const u8 pixel = tiles.graphic[t].pixels[static_cast<std::size_t>((wy - row * 16) * 16 + wx - col * 16)];
-                if (cls == 0 || (cls >= 2 && pixel)) c = pixel;
-            } else {
-                c = 0;
+                if (cls != assets::kTileTransparent) {
+                    for (int i = 0; i < count; ++i)
+                        if (src[i]) dst[i] = src[i];
+                }
             }
-            if (y < shake) c = 0;
-            im.at(x, y) = c;
         }
     }
 }
@@ -609,7 +665,8 @@ void gameplay_placements(const Scene& scene, const RenderAssets& assets, const G
     }
 }
 
-void render_gameplay(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, IndexedFrame& out) {
+void render_gameplay(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, IndexedFrame& out,
+                     GameplayLayers* layers) {
     const int w = std::max(options.width, kScreenWidth);
     out.resize(w, kScreenHeight);
     out.palette = scene.palette;
@@ -623,12 +680,26 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     const int image_x = g.camera_x - v.raster_x;
     const int image_y = g.camera_y - v.raster_y;
     if (g.world_valid()) {
-        draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, options.backdrop, im);
+        draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, options.backdrop, im, layers);
     } else {
         draw_panel(g, assets, image_x, image_y, im);
     }
     draw_objects(g, assets, v, options.positions, im);
-    if (options.hud != HudLayout::None) draw_hud(g.hud, assets, kHudTop, options.hud, im);
+    if (options.hud != HudLayout::None) {
+        u8* strip = &im.at(0, kHudTop);
+        const auto size = static_cast<std::size_t>(w) * kHudHeight;
+        if (layers && layers->hud.size() == size && layers->layout == options.hud && same_hud(layers->strip, g.hud)) {
+            std::memcpy(strip, layers->hud.data(), size);
+        } else {
+            draw_hud(g.hud, assets, kHudTop, options.hud, im);
+            if (layers) {
+                // Save before a transition can cover part of the strip.
+                layers->hud.assign(strip, strip + size);
+                layers->layout = options.hud;
+                layers->strip = g.hud;
+            }
+        }
+    }
     apply_transition(scene, assets, options, image_x, image_y, ph, im);
 }
 

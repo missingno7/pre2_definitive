@@ -233,7 +233,8 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
 
     if (!delayed && s.width == kScreenWidth && s.hud != HudLayout::None) {
         // The faithful picture, unchanged.
-        render_faithful(f, assets_for(f), frame_);
+        if (f.kind == SceneKind::Gameplay) render_gameplay(f, assets_for(f), {}, frame_, &layers_);
+        else render_faithful(f, assets_for(f), frame_);
         out.width = frame_.width;
         out.height = frame_.height;
         out.xrgb.resize(frame_.pixels.size());
@@ -322,7 +323,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
         }
     }
 
-    render_gameplay(*view, assets_for(*view), o, frame_);
+    render_gameplay(*view, assets_for(*view), o, frame_, &layers_);
     out.width = w;
     out.height = kScreenHeight;
     out.pixel_aspect = pixel_aspect(kScreenWidth, kScreenHeight);
@@ -343,12 +344,15 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     if (f.blank) return;
     // Outside the region's visible world: literal black, not DAC entry 0. The world pixel of a
     // picture pixel is the tile raster's (the same integer camera as the renderer's).
+    const int left = std::clamp(visible.x0 - raster.x, 0, w);
+    const int right = std::clamp(visible.x1 - raster.x, left, w);
     for (int y = 0; y < ph; ++y) {
-        const int wy = raster.y + y;
-        const bool row_out = wy < visible.y0 || wy >= visible.y1;
-        for (int x = 0; x < w; ++x) {
-            const int wx = raster.x + x;
-            if (row_out || wx < visible.x0 || wx >= visible.x1) out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)] = kBlack;
+        u32* row = out.xrgb.data() + y * w;
+        if (raster.y + y < visible.y0 || raster.y + y >= visible.y1) {
+            std::fill_n(row, w, kBlack);
+        } else {
+            std::fill_n(row, left, kBlack);
+            std::fill(row + right, row + w, kBlack);
         }
     }
 }

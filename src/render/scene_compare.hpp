@@ -9,6 +9,7 @@ namespace pre2::render {
 // Same picture: every field the renderers read is equal (kind, counters, palette, transition,
 // the gameplay record, the screen).
 bool same_picture(const Scene& a, const Scene& b);
+bool same_hud(const HudStrip& a, const HudStrip& b);
 
 // Same indexed image: as same_picture but ignoring the palette and the transition's progress
 // counter (a palette fade pass changes only those).

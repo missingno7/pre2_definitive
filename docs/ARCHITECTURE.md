@@ -138,6 +138,13 @@ grid, sprites in draw order with stable identities, plotted points, HUD fields, 
 fade state, transition state, or the state of a front-end screen). Rendering a scene any number
 of times changes nothing.
 
+The presenter reuses the decoded 320-column backdrop directly. For wider views it prepares
+one screen-fixed image per level, width and backdrop policy. The image stores palette indices,
+so fades and palette cycling need no rebuild. The renderer copies the visible rows, then
+composites clipped 16×16 tiles, including any saved patches with a different sampling origin.
+It also reuses the HUD strip while its contents and layout stay the same. Both layers belong
+to the presenter and are independent of simulation state.
+
 ## Lifecycle and time
 
 `runtime/game.hpp` is the whole program as the caller sees it:
