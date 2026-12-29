@@ -1,0 +1,19 @@
+{
+    "version": 4,
+    "name": "prehistorik2.zip",
+    "items": ["Prehistorik 2.sh", "prehistorik2"],
+    "items_opt": [],
+    "attr": {
+        "title": "Prehistorik 2",
+        "porter": [],
+        "desc": "Prehistorik 2 Definitive, a native reimplementation of the game of 1993. It needs the files of your own copy.",
+        "inst": "Copy the files of the original game (*.SQZ, *.TRK) into ports/prehistorik2/gamedata.",
+        "genres": ["action", "platformer"],
+        "image": {},
+        "rtr": false,
+        "exp": true,
+        "runtime": [],
+        "reqs": [],
+        "arch": ["aarch64"]
+    }
+}

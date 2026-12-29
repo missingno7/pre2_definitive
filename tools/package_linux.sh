@@ -5,7 +5,8 @@
 #
 # A clean Release build of the program alone (no tools, no tests) in
 # build/package-linux/, installed (cmake --install) into
-# dist/Prehistorik2Definitive-<version>-linux-x86_64/ and packed beside it.
+# dist/Prehistorik2Definitive-<version>-linux-<machine>/ and packed beside it.
+# <machine> is the one it runs on: x86_64 or aarch64.
 # The package holds the program, libSDL3.so.0 beside it (found through
 # $ORIGIN), the player's README (pre2_definitive.txt), the icon
 # (pre2_definitive.png) and a launcher entry to adapt (pre2_definitive.desktop), the notices
@@ -86,7 +87,7 @@ case "$describe" in
     *-modified) echo "warning: built from a working tree with changes ($describe)" >&2 ;;
 esac
 
-name="Prehistorik2Definitive-$version-linux-x86_64"
+name="Prehistorik2Definitive-$version-linux-$(uname -m)"
 out="$root/dist"
 stage="$out/$name"
 rm -rf "$stage" "$out/$name.tar.gz"
@@ -134,7 +135,7 @@ missing=0
 for f in "$stage/pre2_definitive"; do
     while read -r lib; do
         case "$lib" in
-            libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|librt.so.1|ld-linux-x86-64.so.2|libgcc_s.so.1) continue ;;
+            libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|librt.so.1|ld-linux-x86-64.so.2|ld-linux-aarch64.so.1|libgcc_s.so.1) continue ;;
         esac
         if [ ! -f "$stage/$lib" ]; then
             echo "error: $(basename "$f") needs $lib, which is not in the package" >&2

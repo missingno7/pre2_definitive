@@ -4,6 +4,7 @@ set(PRE2_SHELL_SOURCES
     main.cpp
     options.cpp
     app_loop.cpp
+    notice.cpp
     png.cpp
 )
 
@@ -38,14 +39,19 @@ else()
         # Only SDL3.dll beside the executable: the compiler runtime and winpthreads are linked in.
         target_link_options(pre2 PRIVATE -static)
     endif()
-    if(UNIX AND NOT APPLE)
+    if(UNIX AND NOT APPLE AND NOT PRE2_CONSOLE)
         # A packaged libSDL3.so beside the executable is found without LD_LIBRARY_PATH.
         set_target_properties(pre2 PROPERTIES BUILD_WITH_INSTALL_RPATH OFF INSTALL_RPATH "$ORIGIN")
+    elseif(APPLE)
+        set_target_properties(pre2 PROPERTIES INSTALL_RPATH "@executable_path")
     endif()
 endif()
 target_link_libraries(pre2 PRIVATE pre2-app pre2-platform pre2-build-info)
 if(COMMAND pre2_warnings)
     pre2_warnings(pre2)
+endif()
+if(PRE2_CONSOLE)
+    include("${PROJECT_SOURCE_DIR}/cmake/consoles.cmake")
 endif()
 
 if(WIN32 AND TARGET SDL3::SDL3-shared)

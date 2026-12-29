@@ -50,7 +50,7 @@ bool connect_terminal() {
     std::cout.clear();
     std::cerr.clear();
     return true;
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(__vita__) || defined(__SWITCH__)
     return false;   // the standard streams of an app go nowhere
 #else
     return true;

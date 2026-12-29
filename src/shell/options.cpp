@@ -18,6 +18,8 @@ const char* usage() {
            "  --no-vsync           do not wait for the display (= --vsync off)\n"
            "  --no-audio           no sound\n"
            "  --touch              on-screen touch controls; the mouse acts as one finger\n"
+           "  --handheld           a small device with buttons of its own: fullscreen, the smooth wide\n"
+           "                       picture and the short start as defaults (settings changed stay)\n"
            "  --settings FILE      read and save the settings there (default: settings.json in\n"
            "                       the user data folder)\n"
            "  --no-settings-file   use the defaults; read and save no settings file\n"
@@ -79,6 +81,7 @@ Options parse_options(int argc, char** argv) {
         const bool has_value = i + 1 < argc;
         if (a == "--platform-selftest") o.platform_selftest = true;
         else if (a == "--fullscreen") o.settings.emplace_back("fullscreen", "true");
+        else if (a == "--handheld") o.handheld = true;
         else if (a == "--integer") o.settings.emplace_back("integer_scaling", "true");
         else if (a == "--linear") o.settings.emplace_back("filter", "linear");
         else if (a == "--no-vsync") o.settings.emplace_back("vsync", "false");

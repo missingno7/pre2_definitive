@@ -11,6 +11,17 @@
 // The window, the SDL subsystems and the app lifecycle. Input is in platform_input.cpp,
 // presenting in platform_present.cpp.
 
+#if defined(__vita__)
+#include <psp2/power.h>
+
+// The C library and the system read these before main().
+extern "C" {
+extern unsigned int _newlib_heap_size_user, sceUserMainThreadStackSize;
+unsigned int _newlib_heap_size_user = 128u << 20;
+unsigned int sceUserMainThreadStackSize = 2u << 20;
+}
+#endif
+
 namespace pre2::platform {
 
 namespace {
@@ -63,6 +74,9 @@ void teardown(Platform::Impl& s) {
 Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>()) {
     Impl& s = *impl_;
     s.cfg = config;
+#if defined(__vita__)
+    scePowerSetArmClockFrequency(444);   // its full speed; an app starts with less
+#endif
     if (!config.video_driver.empty()) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, config.video_driver.c_str());
     if (!config.audio_driver.empty()) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, config.audio_driver.c_str());
     SDL_SetHint(SDL_HINT_APP_NAME, "Prehistorik 2");
@@ -72,6 +86,8 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     // Android Back arrives as a key (the pause dialog) instead of ending the activity.
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    // The Vita's touch pad on the back is where the fingers hold it.
+    SDL_SetHint(SDL_HINT_VITA_ENABLE_BACK_TOUCH, "0");
     // Keep the pad working while the window is not focused? No: focus loss releases keys.
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) fail("SDL_Init(video)");

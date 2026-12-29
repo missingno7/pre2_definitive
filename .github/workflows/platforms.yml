@@ -1,0 +1,191 @@
+# The program for systems beside Windows, Android and the Linux package of release.yml: Linux for
+# older systems (x86-64 and ARM64, also as AppImages and for PortMaster handhelds), macOS, and
+# homebrew for the Nintendo Switch and the PlayStation Vita. docs/PLATFORMS.md says what was tried.
+#
+# Nothing is released here: the packages are artifacts of the run. There is no game data here and
+# must never be; a build is only shown to start.
+name: Platforms
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/platforms.yml
+      - cmake/consoles.cmake
+      - packaging/**
+      - tools/package_linux.sh
+      - tools/package_portable.sh
+
+permissions:
+  contents: read
+
+env:
+  SDL: fa2c02bb6e21974a89ea9824bc53c9932abe5f9c         # libsdl-org/SDL release-3.4.16
+  SDL_SWITCH: c329016c0e338ab4397ad930f83330c9fe058348  # devkitPro/SDL switch-sdl-3.4
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.cpu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x86_64, on: ubuntu-22.04, runtime: 617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46 }
+          - { cpu: aarch64, on: ubuntu-22.04-arm, runtime: 9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900 }
+    runs-on: ${{ matrix.on }}
+    container: debian:11   # glibc 2.31: not newer than that of a Raspberry Pi, a Steam Deck and most handhelds
+    timeout-minutes: 40
+    steps:
+      - name: Tools
+        run: |
+          printf 'deb http://archive.debian.org/debian bullseye main\ndeb http://archive.debian.org/debian-security bullseye-security main\n' > /etc/apt/sources.list
+          echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
+          apt-get update -q
+          apt-get install -qy --no-install-recommends ca-certificates curl git binutils g++ ninja-build python3 python3-pip pkg-config squashfs-tools zip file \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols \
+            libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
+          pip3 install -q cmake==3.31.6
+      - uses: actions/checkout@v4
+      - name: The program and SDL3
+        run: |
+          git config --global --add safe.directory "$PWD"
+          tools/package_linux.sh
+          grep -E "KMSDRM|WAYLAND|PULSE|ALSA" build/deps/SDL3-*/build/include-config-release/build_config/SDL_build_config.h | grep define | head
+          objdump -T dist/*/pre2_definitive dist/*/libSDL3.so.0 | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+      - name: AppImage and PortMaster
+        run: |
+          curl -fsSLo runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-${{ matrix.cpu }}
+          echo "${{ matrix.runtime }}  runtime" | sha256sum -c
+          folder=$(ls -d dist/*/)
+          name=$(basename "$folder")
+          tools/package_portable.sh appimage "$folder" "dist/${name/-linux/}.AppImage" runtime
+          if [ ${{ matrix.cpu }} = aarch64 ]; then tools/package_portable.sh portmaster "$folder" "dist/${name%-linux*}-portmaster.zip"; fi
+      - name: They start
+        run: |
+          (cd dist/*/ && ./pre2_definitive --platform-selftest)
+          APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --platform-selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.cpu }}
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+            dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS arm64
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDL3
+        run: |
+          brew install -q ninja
+          git init -q ../SDL
+          git -C ../SDL fetch -q --depth 1 https://github.com/libsdl-org/SDL "$SDL"
+          git -C ../SDL checkout -q FETCH_HEAD
+          cmake -S ../SDL -B ../SDL/b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_INSTALL_PREFIX="$PWD/../sdl3" -DSDL_TESTS=OFF -DSDL_STATIC=OFF > /dev/null
+          cmake --build ../SDL/b --target install > /dev/null
+      - name: The program
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPRE2_BUILD_TOOLS=OFF -DPRE2_BUILD_TESTS=OFF -DPRE2_WERROR=ON \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DSDL3_DIR="$PWD/../sdl3/lib/cmake/SDL3"
+          cmake --build build
+          version=$(sed -n 's/^#define PRE2_VERSION "\(.*\)"$/\1/p' build/generated/pre2_build_info.hpp)
+          name="Prehistorik2Definitive-$version-macos-arm64"
+          cmake --install build --prefix "dist/$name" > /dev/null
+          rm -f "dist/$name/pre2_definitive.desktop"
+          cp ../sdl3/lib/libSDL3.0.dylib "dist/$name/"
+          cp ../SDL/LICENSE.txt "dist/$name/pre2_definitive_licenses/SDL3.txt"
+          codesign -f -s - "dist/$name/libSDL3.0.dylib" "dist/$name/pre2_definitive"
+          otool -L "dist/$name/pre2_definitive"
+          (cd "dist/$name" && ./pre2_definitive --platform-selftest)
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  switch:
+    name: Nintendo Switch homebrew
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkita64
+    timeout-minutes: 40
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -q
+          apt-get install -qy --no-install-recommends git cmake ninja-build ca-certificates curl
+      - uses: actions/checkout@v4
+      - name: SDL3
+        run: |
+          git init -q ../SDL
+          git -C ../SDL fetch -q --depth 1 https://github.com/devkitPro/SDL "$SDL_SWITCH"
+          git -C ../SDL checkout -q FETCH_HEAD
+          cmake -S ../SDL -B ../SDL/b -G Ninja -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/../sdl3" -DSDL_TESTS=OFF -DSDL_SHARED=OFF -DSDL_STATIC=ON > ../sdl.txt || { tail -50 ../sdl.txt; exit 1; }
+          cmake --build ../SDL/b --target install > ../sdl.txt || { tail -50 ../sdl.txt; exit 1; }
+      - name: The program
+        run: |
+          git config --global --add safe.directory "$PWD"
+          cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DCMAKE_BUILD_TYPE=Release -DSDL3_DIR="$PWD/../sdl3/lib/cmake/SDL3" -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH
+          cmake --build build
+          mkdir -p dist/switch/pre2_definitive/gamedata dist/licenses
+          cp build/pre2_definitive.nro dist/switch/pre2_definitive/
+          cp docs/release/PUT_GAME_FILES_HERE.txt dist/switch/pre2_definitive/gamedata/
+          cp LICENSE THIRD_PARTY.md dist/licenses/
+          cp ../SDL/LICENSE.txt dist/licenses/SDL3.txt
+          get() { curl -fsSL "https://raw.githubusercontent.com/$1" -o "dist/licenses/$2"; }
+          get switchbrew/libnx/846b36ed45ee65afaafc683edc77cb115b58c689/LICENSE.md libnx.txt
+          get devkitPro/newlib/b14e2e7d15a8f4ef4829d797692b42541c61e0ed/COPYING.NEWLIB newlib.txt
+          get devkitPro/mesa/05fc4b1d449b8fe12cf1a47b46c4a1c1f4e4e3a6/docs/license.html Mesa.html
+          ls -lR dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: switch
+          path: dist
+          if-no-files-found: error
+
+  vita:
+    name: PlayStation Vita homebrew
+    runs-on: ubuntu-24.04
+    container: vitasdk/vitasdk:latest
+    timeout-minutes: 40
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -q
+          apt-get install -qy --no-install-recommends git cmake ninja-build ca-certificates curl
+      - uses: actions/checkout@v4
+      - name: SDL3   # its own renderer for the console (GXM): no compiler for shaders has to be installed there
+        run: |
+          git init -q ../SDL
+          git -C ../SDL fetch -q --depth 1 https://github.com/libsdl-org/SDL "$SDL"
+          git -C ../SDL checkout -q FETCH_HEAD
+          cmake -S ../SDL -B ../SDL/b -G Ninja -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/../sdl3" -DSDL_TESTS=OFF -DSDL_SHARED=OFF -DSDL_STATIC=ON > ../sdl.txt || { tail -50 ../sdl.txt; exit 1; }
+          cmake --build ../SDL/b --target install > ../sdl.txt || { tail -50 ../sdl.txt; exit 1; }
+          grep -E "RENDER_VITA_GXM|AUDIO_DRIVER_VITA|JOYSTICK_VITA" ../SDL/b/include-config-release/build_config/SDL_build_config.h
+      - name: The program
+        run: |
+          git config --global --add safe.directory "$PWD"
+          cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DSDL3_DIR="$PWD/../sdl3/lib/cmake/SDL3" -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH
+          cmake --build build
+          mkdir -p dist/licenses
+          cp build/pre2_definitive.vpk dist/
+          cp LICENSE THIRD_PARTY.md docs/release/PUT_GAME_FILES_HERE.txt dist/licenses/
+          cp ../SDL/LICENSE.txt dist/licenses/SDL3.txt
+          get() { curl -fsSL "https://raw.githubusercontent.com/$1" -o "dist/licenses/$2"; }
+          get vitasdk/newlib/vita/COPYING.NEWLIB newlib.txt
+          get vitasdk/vita-headers/master/LICENSE.md vita-headers.txt
+          ls -lR dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vita
+          path: dist
+          if-no-files-found: error

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Prehistorik 2 Definitive
+Comment=A native reimplementation of Prehistorik 2
+Exec=pre2_definitive
+Icon=pre2_definitive
+Terminal=false
+Categories=Game;ActionGame;

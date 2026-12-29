@@ -1,5 +1,7 @@
 #include "app/progress.hpp"
 
+#include "core/replace_file.hpp"
+
 #include <algorithm>
 #include <fstream>
 #include <system_error>
@@ -169,7 +171,7 @@ bool ProgressStore::save(std::string& error) const {
         }
     }
     std::error_code ec;
-    std::filesystem::rename(tmp, path_, ec);   // replaces the old file in one step
+    replace_file(tmp, path_, ec);
     if (ec) {
         error = "cannot replace the progress file: " + ec.message();
         std::filesystem::remove(tmp, ec);

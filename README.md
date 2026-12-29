@@ -207,9 +207,11 @@ on the menu, and Y on a gamepad opens it there.
 **Windows** is the platform the game is developed and tested on. The
 **Linux** build is new and little tested. The **Android** build, with the touch
 controls, is new and little tested as well
-([android/README.md](android/README.md)). There is no **macOS** build
-of the program; the engine and its tests are built there by the automated
-checks, and nobody has tried the program itself.
+([android/README.md](android/README.md)). Builds
+for **macOS**, the **Raspberry Pi**, the **Steam Deck** and other handhelds,
+the **Nintendo Switch** and the **PlayStation Vita** (homebrew) are being
+prepared and have not been played on any of these yet
+([docs/PLATFORMS.md](docs/PLATFORMS.md)).
 
 Settings, progress and a log are kept in
 `%APPDATA%\Prehistorik2Definitive\Prehistorik2` on Windows and in

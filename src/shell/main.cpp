@@ -8,9 +8,10 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -36,6 +37,7 @@
 #include "render/regions.hpp"
 #include "pre2_build_info.hpp"
 #include "shell/app_loop.hpp"
+#include "shell/notice.hpp"
 #include "shell/options.hpp"
 #include "shell/png.hpp"
 
@@ -93,11 +95,16 @@ int platform_selftest() {
         silence.assign(static_cast<std::size_t>(a.sample_rate() / 100 * a.channels()), 0.0f);
         a.queue(std::span<const float>(silence));
     };
+    // The notice of a console without game files: drawn, and any button ends it.
+    if (shell::show_notice(p, "No game data folder found.\n  a line that is much too long for the window and goes on in the next one, wherever it ends", 3) != 3)
+        return fail_check("notice");
+    const u64 shown = p.frames_presented();
+
     const i64 t0 = p.now_ns();
     const shell::LoopResult r = shell::run(p, hooks, 120);
     const i64 t1 = p.now_ns();
     if (t1 < t0) return fail_check("clock went backwards");
-    if (r.frames != 120 || p.frames_presented() != 120) return fail_check("frame count", std::to_string(r.frames));
+    if (r.frames != 120 || p.frames_presented() != shown + 120) return fail_check("frame count", std::to_string(r.frames));
     if (r.advanced <= LogicalDuration{}) return fail_check("no time advanced");
 
     platform::print_out("platform-selftest ok: %u frames in %.2f s, audio %s", r.frames, static_cast<double>(t1 - t0) * 1e-9,
@@ -374,8 +381,9 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
 
 // Today's year (UTC).
 int calendar_year() {
-    const auto today = std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now());
-    return static_cast<int>(std::chrono::year_month_day{today}.year());
+    const std::time_t now = std::time(nullptr);
+    const std::tm* utc = std::gmtime(&now);
+    return utc != nullptr ? 1900 + utc->tm_year : 1993;
 }
 
 // A play field that stays black for a second while the game shows a level with a picture is
@@ -428,24 +436,49 @@ private:
 
 // ---- the program --------------------------------------------------------------------------------
 
+// kTouchDevice: the picture fills a screen that can be touched, there is no window, no command line.
+// kConsole: it has buttons of its own as well.
 #if defined(__ANDROID__)
-constexpr bool kTouchDevice = true;
+constexpr bool kTouchDevice = true, kConsole = false;
 constexpr const char* kDataHint = "Choose the original game files again.";
 
 // The app's entry screen (android/ Pre2Activity) shows this and asks for the files again.
 void show_data_problem(const platform::AppLog&, const std::string&, const std::string& what) {
     std::ofstream(platform::pref_path() / "gamedata_problem.txt", std::ios::binary) << what;
 }
+#elif defined(__vita__) || defined(__SWITCH__)
+constexpr bool kTouchDevice = true, kConsole = true;
+constexpr const char* kDataHint = "Copy all files of the original game into that folder.";
+
+void show_data_problem(const platform::AppLog&, const std::string& message, const std::string&) {
+    platform::PlatformConfig cfg;
+    cfg.audio = false;
+    cfg.fullscreen = true;
+    platform::Platform p(cfg);
+    shell::show_notice(p, message);
+}
 #else
-constexpr bool kTouchDevice = false;
+constexpr bool kTouchDevice = false, kConsole = false;
 constexpr const char* kDataHint = "Copy the original game files there (again, if they are damaged), or use --data DIR or the environment variable PRE2_GAME_DATA.";
 
 void show_data_problem(const platform::AppLog& log, const std::string& message, const std::string&) { platform::show_fatal_error(log, message); }
 #endif
 
+// The beginning of a long list, for a screen that cannot be scrolled. The log has all of it.
+[[maybe_unused]] std::string first_lines(const std::string& text, int most) {
+    std::size_t at = 0;
+    for (int i = 0; i < most; ++i) {
+        at = text.find('\n', at);
+        if (at == std::string::npos || ++at >= text.size()) return text;
+    }
+    return text.substr(0, at) + "  and " + std::to_string(std::count(text.begin() + static_cast<std::ptrdiff_t>(at), text.end(), '\n')) + " more\n";
+}
+
 int run_program(const shell::Options& o, const platform::AppLog& log) {
+    const bool small_device = kTouchDevice || o.handheld;
     const DataFolder data = find_game_data(o);
-    if (data.dir.empty()) {
+    // A console's folder is there from the first start on, empty.
+    if (data.dir.empty() || (kConsole && !holds_game_files(data.dir))) {
         std::string msg = "Prehistorik 2: no game data folder found. Searched:\n";
         for (const auto& p : data.searched) msg += "  " + p.string() + "\n";
         msg += kDataHint;
@@ -460,7 +493,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         if (!o.settings_file.empty()) settings_path = o.settings_file;
         else if (const std::filesystem::path pref = platform::pref_path(); !pref.empty()) settings_path = pref / "settings.json";
     }
-    app::SettingsStore store(settings_path, app::default_settings(kTouchDevice));
+    app::SettingsStore store(settings_path, app::default_settings(small_device));
     if (!o.no_settings_file) store.load();
     for (const std::string& w : store.warnings()) platform::print_err("%s\n", w.c_str());
     for (const auto& [key, value] : o.settings) {
@@ -497,7 +530,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     std::unique_ptr<app::GameSession> session;
     std::string notes;   // the files that are not as a known release has them
     auto data_error = [&](const std::string& what) {
-        const std::string msg = "Prehistorik 2: some of the original game files are missing or damaged.\n" + what +
+        const std::string msg = "Prehistorik 2: some of the original game files are missing or damaged.\n" + (kConsole ? first_lines(what, 8) : what) +
                                 "  folder searched: " + data.dir.string() +
                                 "\n" + kDataHint;
         platform::print_err("%s\n", msg.c_str());
@@ -537,7 +570,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
 
     app::HostOptions ho;
     ho.touch = kTouchDevice || o.touch;
-    ho.windowed = !kTouchDevice;
+    ho.pad_first = kConsole || o.handheld;
+    ho.windowed = !small_device;
     ho.audio_available = p->audio().available();
     ho.vsync_supported = !s0.vsync || p->vsync_active();
     ho.direct_start = so.direct_start.has_value();

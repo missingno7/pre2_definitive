@@ -34,9 +34,20 @@ if(ANDROID)
     set(PRE2_BUILD_VERIFICATION OFF)
 endif()
 
+# Homebrew consoles (cmake/consoles.cmake): the program alone, as one file.
+if(NINTENDO_SWITCH OR VITA)
+    set(PRE2_CONSOLE ON)
+    set(PRE2_BUILD_TOOLS OFF)
+    set(PRE2_BUILD_TESTS OFF)
+    set(PRE2_BUILD_VERIFICATION OFF)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+if(PRE2_CONSOLE)
+    set(CMAKE_CXX_EXTENSIONS ON)   # the kits' C library hides POSIX names from strict C++
+endif()
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -123,7 +134,7 @@ endif()
 # ---- install: `cmake --install <build> --prefix <dir>` gives a runnable folder -------------------
 # The program, SDL3.dll (Windows), the player's README, the notices and an empty gamedata/ folder.
 # Never any game file: gamedata/ gets only PUT_GAME_FILES_HERE.txt (docs/release/).
-if(TARGET pre2 AND NOT ANDROID)
+if(TARGET pre2 AND NOT ANDROID AND NOT PRE2_CONSOLE)
     set(PRE2_RELEASE_DOCS "${CMAKE_CURRENT_SOURCE_DIR}/docs/release")
     set(PRE2_VERSION_TEXT "${PROJECT_VERSION}")
     if(WIN32)

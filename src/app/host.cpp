@@ -468,7 +468,11 @@ std::vector<SettingId> Host::take_changes() {
 // ---- pointers and touch -------------------------------------------------------------------------
 
 void Host::pointer(const PointerInput& p) {
-    if (p.phase == PointerInput::Phase::Down) last_device_ = Device::Touch;
+    if (p.phase == PointerInput::Phase::Down) {
+        const bool hidden = options_.touch && pad_in_use() && !paused();
+        last_device_ = Device::Touch;
+        if (hidden) return;   // the first finger only brings the touch controls back
+    }
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     if (paused()) {
         // Menus: a tap is a press and a release of one pointer; it acts where it went down.

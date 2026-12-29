@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "app/controls.hpp"
+#include "core/replace_file.hpp"
 
 namespace pre2::app {
 
@@ -719,7 +720,7 @@ bool save_settings(const std::filesystem::path& path, const SettingsDocument& do
         }
     }
     std::error_code ec;
-    std::filesystem::rename(tmp, path, ec);   // replaces the old file in one step
+    replace_file(tmp, path, ec);
     if (ec) {
         error = "cannot replace the settings file: " + ec.message();
         std::filesystem::remove(tmp, ec);

@@ -15,6 +15,7 @@ struct Options {
     bool touch = false;             // --touch: on-screen touch controls (the mouse is one finger)
     std::string data;               // --data DIR
     std::string settings_file;      // --settings FILE: instead of <user data folder>/settings.json
+    bool handheld = false;                  // the defaults of a console (app::default_settings), no window
     bool no_settings_file = false;  // --no-settings-file: defaults, nothing read or written
     // Settings for this run only (--<key> VALUE, and the older --fullscreen, --integer,
     // --linear, --no-vsync), in order: key, value.
