@@ -85,8 +85,8 @@ original's steps. Each of these can be switched on its own.
 </p>
 
 **The original picture** is the game's own 320x200 image, pixel for pixel,
-shown 4:3 as on the monitors of its time or with square pixels, scaled up
-cleanly. It is the default.
+shown with square pixels or 4:3 as on the monitors of its time, scaled up
+cleanly. It is the default on a desktop.
 
 Whichever you choose, the game underneath is the same: the original's logic
 at the original's 24.28 ticks a second, on its original 320-pixel-wide view.
@@ -95,7 +95,7 @@ The picture never changes how the game plays, and you can switch at any time
 from the settings (F10).
 
 <p align="center">
-  <img src="docs/media/settings.png" width="78%" alt="The settings over a paused game, on the Display tab: mode, wide aspect, interpolation, modern camera, smooth transitions, smooth palette fades, HUD layout, wide backdrop and pixel shape">
+  <img src="docs/media/settings.png" width="78%" alt="The settings over a paused game, on the Display tab: mode, wide aspect, interpolation, modern camera, smooth transitions, smooth palette fades, run-ahead, HUD layout, wide backdrop and pixel shape">
 </p>
 
 ## If you want more than the original
@@ -117,7 +117,10 @@ the recorded demos, the passwords and your progress as they are.
   (up to 640 pixels): creatures wake, move and fight across all of it.
   [docs/WIDESCREEN_SIMULATION.md](docs/WIDESCREEN_SIMULATION.md)
 
-Two more are about how the game answers your keys, also off by default:
+## Controls that answer at once
+
+Two settings are about how the game answers your keys. Both are on by default
+and can be switched off:
 
 - **Run-ahead.** The smooth settings show every picture one game frame (41 ms)
   late. With run-ahead that delay is gone: the game works out its own next
@@ -128,7 +131,8 @@ Two more are about how the game answers your keys, also off by default:
   wins. The hero can do nothing a perfectly timed player of the original
   could not.
 
-[docs/CONTROLS.md](docs/CONTROLS.md) has both.
+With both off the keys are read as the original read them.
+[docs/CONTROLS.md](docs/CONTROLS.md) has the details.
 
 ## Sound
 
@@ -160,12 +164,19 @@ Guide button opens a pause dialog with the settings. Every button can be
 rebound in the settings.
 
 <p align="center">
-  <img src="docs/media/touch.png" width="78%" alt="The touch controls over a game: a stick under the left thumb, BASH and JUMP buttons on the right, a pause button in the corner">
+  <img src="docs/media/touch.png" width="78%" alt="The touch controls over a game: BASH and JUMP under the right thumb, the strike upwards and LOOK above them, the menu button in the left corner">
 </p>
 
 **Touch controls** are there on Android, and on a desktop with `--touch`,
-where the mouse is one finger: a stick where your left thumb lands, JUMP and
-BASH on the right. The menu gains a level select for the levels you have
+where the mouse is one finger: a stick where your left thumb lands (down
+crouches), and on the right JUMP, BASH and a second BASH that strikes upwards;
+the thumb can roll from one to another. LOOK, which shows what lies ahead,
+appears when the hero stands still. With the hang glider the strikes go away
+and the stick steers up and down. The button in the left corner opens the
+pause dialog and closes it.
+
+In a game the pause dialog can also give up the life or end the game, the
+original's F1 and F2. The menu gains a level select for the levels you have
 reached, in Beginner and in Expert; a pick types that level's own code into
 the game's code screen for you, so nothing about the game is bypassed.
 Keyboard and gamepad players find the same level select in the pause dialog
@@ -237,12 +248,12 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `aspect` | widescreen shape: `16:9`, `16:10`, `21:9`, `window` | `16:9` (Android: `window`) |
 | `interpolate`, `smooth_transitions`, `smooth_fades` | smooth movement between the game's frames; the iris, wipes and map scroll drawn continuously; palette fades blended between the original's steps | off (Android: on) |
 | `modern_camera` | the modern camera (above); implies `interpolate`; demos keep the original camera | off |
-| `run_ahead` | the smooth settings without their delay of one game frame (above) | off |
-| `responsive_controls` | taps and early presses count (above); demos keep the original controls | off |
+| `run_ahead` | the smooth settings without their delay of one game frame (above) | on |
+| `responsive_controls` | taps and early presses count (above); demos keep the original controls | on |
 | `simulation` | `classic` (the original game), `widescreen` (above); takes effect at the next level start | `classic` |
 | `hud` | `anchored`, `left`, `centre`, `right`, `none` | `anchored` |
-| `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `black` |
-| `pixel_aspect` | `crt`: 320x200 shown 4:3 as on the original's display; `square`: 16:10 | `crt` |
+| `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `mirror` |
+| `pixel_aspect` | `crt`: 320x200 shown 4:3 as on the original's display; `square`: 16:10 | `square` |
 | `fullscreen` | Boolean | off (Android: on) |
 | `window_scale` | 1..6: window height 200 (240 with `crt`) times this | `3` |
 | `vsync` | Boolean | on |

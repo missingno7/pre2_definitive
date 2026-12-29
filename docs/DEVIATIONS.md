@@ -189,7 +189,10 @@ These are reproduced (`vertical_scroll_step_as_read`, `game/original_layout.cpp`
 bytes after the table would read game state. That case still stops the program. It is known to
 be reachable only by an edit of the state (moving the player a long way in one step).
 
-## Options that change behaviour (off by default)
+## Options that change behaviour
+
+All are off by default but `responsive_controls`, which the program's settings turn on
+(`Game::Options` leaves it off, so the comparisons run with the original's poll).
 
 | Option | Effect |
 |---|---|

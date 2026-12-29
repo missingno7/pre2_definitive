@@ -302,13 +302,14 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
 
 // ---- the pause dialog ---------------------------------------------------------------------------
 
-void PauseMenu::open(bool offer_levels) {
+void PauseMenu::open(bool offer_levels, bool in_game) {
     open_ = true;
     item_ = 0;
     count_ = 0;
     for (int i = 0; i < kMaxItems; ++i) {
         const auto it = static_cast<Item>(i);
-        if (it != Item::Levels || offer_levels) shown_[count_++] = it;
+        const bool offered = it == Item::Levels ? offer_levels : it == Item::LoseLife || it == Item::EndGame ? in_game : true;
+        if (offered) shown_[count_++] = it;
     }
 }
 
@@ -318,6 +319,8 @@ UiAction PauseMenu::activate(int item) {
         case Item::Resume: return {UiAction::Kind::Resume};
         case Item::Levels: return {UiAction::Kind::OpenLevelSelect};
         case Item::Settings: return {UiAction::Kind::OpenSettings};
+        case Item::LoseLife: return {UiAction::Kind::LoseLife};
+        case Item::EndGame: return {UiAction::Kind::EndGame};
         case Item::Quit: return {UiAction::Kind::Quit};
         default: return {};
     }
@@ -349,7 +352,7 @@ UiAction PauseMenu::tap(int x, int y) {
 void PauseMenu::draw(UiCanvas& c, bool touch) {
     c.fill({0, 0, c.width(), c.height()}, kDim);
     if (!open_) return;
-    static constexpr const char* kNames[kMaxItems] = {"Resume", "Continue from a level", "Settings", "Quit"};
+    static constexpr const char* kNames[kMaxItems] = {"Resume", "Continue from a level", "Settings", "Give up this life", "End this game", "Quit"};
     int bw = 8 * 12;
     for (int i = 0; i < count_; ++i) bw = std::max(bw, UiCanvas::text_width(kNames[static_cast<int>(shown_[i])]) + 16);
     const int button_h = touch ? 26 : 16, gap = touch ? 8 : 4;

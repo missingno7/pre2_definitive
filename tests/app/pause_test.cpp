@@ -149,9 +149,10 @@ int main(int argc, char** argv) {
     const TouchLayout l = touch_layout(960, 720);
     const u64 idle = t.host->ui().version;
     check(t.host->ui().version == idle, "idle controls reuse the same picture");
-    t.host->pointer({PointerInput::Phase::Down, 6, l.jump_x, l.jump_y});
+    const TouchCircle& jump = l.button(TouchButton::Jump);
+    t.host->pointer({PointerInput::Phase::Down, 6, jump.x, jump.y});
     check(t.host->ui().version != idle, "JUMP lights up");
-    t.host->pointer({PointerInput::Phase::Up, 6, l.jump_x, l.jump_y});
+    t.host->pointer({PointerInput::Phase::Up, 6, jump.x, jump.y});
     t.host->advance(kFrame);
     const u64 released = t.host->ui().version;
     check(released == idle + 2, "JUMP returns to its idle picture");
@@ -176,8 +177,8 @@ int main(int argc, char** argv) {
     // The pause corner pauses.
     PointerInput corner;
     corner.id = 8;
-    corner.x = l.pause_x;
-    corner.y = l.pause_y;
+    corner.x = l.menu.x;
+    corner.y = l.menu.y;
     t.host->pointer(corner);
     check(t.host->pause_menu().is_open(), "pause corner opens the dialog");
     const u64 paused = t.host->ui().version;
@@ -185,6 +186,58 @@ int main(int argc, char** argv) {
     const auto resumed = t.host->ui();
     check(resumed.version != paused && std::vector<u32>(resumed.argb.begin(), resumed.argb.end()) == before_pause,
           "resume restores the identical controls after the dialog used their canvas");
+    // The same corner closes the dialog again.
+    t.host->pointer(corner);
+    corner.phase = PointerInput::Phase::Up;
+    t.host->pointer(corner);
+    check(t.host->pause_menu().is_open(), "the press that opened it does not close it");
+    corner.phase = PointerInput::Phase::Down;
+    t.host->pointer(corner);
+    corner.phase = PointerInput::Phase::Up;
+    t.host->pointer(corner);
+    check(!t.host->paused(), "the menu corner closes the dialog");
+    // LOOK: offered to a hero at rest, and it moves the view; not offered while he runs.
+    const auto look_shown = [&] { return t.host->touch_controls().shown(TouchButton::Look); };
+    for (int i = 0; i < 240; ++i) t.host->advance(kFrame);
+    check(look_shown(), "LOOK is offered at rest");
+    const TouchCircle& look = l.button(TouchButton::Look);
+    const auto view = [&] { return t.session->game().state().camera.camera_col; };
+    const auto from = view();
+    t.host->pointer({PointerInput::Phase::Down, 9, look.x, look.y});
+    for (int i = 0; i < 90; ++i) t.host->advance(kFrame);
+    check(view() != from, "LOOK moves the view");
+    t.host->pointer({PointerInput::Phase::Up, 9, look.x, look.y});
+    t.host->pointer({PointerInput::Phase::Down, 7, 200, 500});
+    t.host->pointer({PointerInput::Phase::Move, 7, 200 + l.stick_radius, 500});
+    for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
+    check(!look_shown(), "no LOOK while he runs");
+    t.host->pointer({PointerInput::Phase::Up, 7, 200, 500});
+    // Giving up the life costs one, ending the game leads to the menu; both from the dialog.
+    const auto choose = [&](PauseMenu::Item item) {
+        t.host->back();
+        const PauseMenu& menu = t.host->pause_menu();
+        int at = 0;
+        while (at < menu.item_count() && menu.item_at(at) != item) ++at;
+        check(at < menu.item_count(), "the dialog offers it");
+        for (int i = 0; i < at; ++i) {
+            t.host->key(Key::Down, true);
+            t.host->key(Key::Down, false);
+        }
+        t.host->key(Key::Enter, true);
+        t.host->key(Key::Enter, false);
+        check(!t.host->paused(), "and the game goes on");
+    };
+    const auto lives = [&] { return static_cast<int>(t.session->game().state().game.lives); };
+    const int had = lives();
+    choose(PauseMenu::Item::LoseLife);
+    for (int i = 0; i < 400; ++i) t.host->advance(kFrame);
+    check(lives() == had - 1 && t.host->touch_gameplay(), "one life less, and the level again");
+    choose(PauseMenu::Item::EndGame);
+    for (int i = 0; i < 3000 && t.host->touch_gameplay(); ++i) t.host->advance(kFrame);
+    check(!t.host->touch_gameplay(), "the game is over");
+    t.host->back();
+    check(t.host->pause_menu().item_count() < 5, "nothing to give up outside a game");
+    t.host->back();
     const int width = t.host->ui().width;
     t.host->set_window(1080, 720);
     check(t.host->ui().width != width, "touch picture follows window size");

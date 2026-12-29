@@ -313,7 +313,8 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
   end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
   (docs/WIDESCREEN.md).
 - The responsive controls (docs/CONTROLS.md) are a run input as well: `game/controls.hpp` shapes the
-  six inputs of the hero's poll and nothing else, never in a demo.
+  six inputs of the hero's poll and nothing else, never in a demo. The program's settings turn them
+  on; `Game::Options` leaves them off.
 - The camera is the simulation's. The optional modern camera (docs/CAMERA.md) is a rule of the
   game in `game`, requested as a run input and off by default; the presenter has no camera of
   its own and shows the published one.

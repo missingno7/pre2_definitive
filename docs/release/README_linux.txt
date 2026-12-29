@@ -33,6 +33,8 @@ Controls
   Keypad 5               look around
   P                      pause
   Esc                    leave the game
+  F1                     give up this life
+  F2                     end the game
   Alt+Enter or F11       window / fullscreen
 Also read by the game, as in the original: Q A L ; (up, down, left, right),
 keypad + and -, and the backslash key. F11 is the game's alternate fire key
@@ -60,6 +62,8 @@ are saved. The tabs:
              widescreen. Widescreen changes the game itself: with the
              widescreen picture, creatures wake and fight across the whole
              wide view. It takes effect at the next level start.
+             Responsive controls: short taps and early presses count (on by
+             default); off reads the keys as the original does.
              Skip intro: fire ends the two title screens at start-up
              (off by default).
   Audio      Audio: enhanced (default; the original's music and effects,

@@ -34,7 +34,7 @@ struct OverlayContext {
 enum class UiCommand : u8 { Up, Down, Left, Right, Activate, NextTab, PrevTab, Close };
 
 struct UiAction {
-    enum class Kind : u8 { None, Changed, Close, Resume, OpenSettings, Quit, OpenLevelSelect, PickLevel };
+    enum class Kind : u8 { None, Changed, Close, Resume, OpenSettings, LoseLife, EndGame, Quit, OpenLevelSelect, PickLevel };
     Kind kind = Kind::None;
     SettingId id = SettingId::Mode;   // Changed
     int level = 0;                    // PickLevel: level index 0..9
@@ -91,10 +91,11 @@ private:
 
 class PauseMenu {
 public:
-    // Levels ("Continue from a level") is offered only while the game's menu picture is up.
-    enum class Item : u8 { Resume, Levels, Settings, Quit, Count };
+    // Levels ("Continue from a level") is offered only while the game's menu picture is up, LoseLife
+    // and EndGame (the original's F1 and F2) only in a live game.
+    enum class Item : u8 { Resume, Levels, Settings, LoseLife, EndGame, Quit, Count };
 
-    void open(bool offer_levels = false);
+    void open(bool offer_levels = false, bool in_game = false);
     void close() { open_ = false; }
     bool is_open() const { return open_; }
     int item() const { return item_; }            // index into the items shown

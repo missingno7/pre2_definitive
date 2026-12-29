@@ -32,6 +32,7 @@ public final class Pre2Activity extends Activity {
     private static final String TAG = "Pre2";
     private static final int PICK_ZIP = 1;
     private static final int PICK_FOLDER = 2;
+    private static final int MAX_PROBLEM_LINES = 6;
 
     private final AtomicBoolean cancelled = new AtomicBoolean();
     private boolean busy;
@@ -59,7 +60,7 @@ public final class Pre2Activity extends Activity {
         setContentView(createView());
         if (problem != null) {
             problemShown = true;
-            showStatus("The game could not use its files. Please choose them again.\n\n" + problem, true);
+            showStatus("The game could not use its files. Please choose them again.\n\n" + shortened(problem), true);
         }
     }
 
@@ -74,6 +75,15 @@ public final class Pre2Activity extends Activity {
     protected void onDestroy() {
         cancelled.set(true);
         super.onDestroy();
+    }
+
+    // One line for each file; more than a few would push the buttons off the screen.
+    private static String shortened(String problem) {
+        final String[] lines = problem.split("\n");
+        final StringBuilder text = new StringBuilder();
+        for (int i = 0; i < lines.length && i < MAX_PROBLEM_LINES; ++i) text.append(lines[i].trim()).append('\n');
+        if (lines.length > MAX_PROBLEM_LINES) text.append("and ").append(lines.length - MAX_PROBLEM_LINES).append(" more");
+        return text.toString().trim();
     }
 
     private void startGame() {

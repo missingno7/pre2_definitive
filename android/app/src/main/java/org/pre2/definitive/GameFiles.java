@@ -229,10 +229,11 @@ final class GameFiles {
                 if (cancelled.get()) return;
                 progress.show("Copying the game files: " + ++done + " of " + files.size());
                 try (InputStream in = file.getValue().open();
-                     OutputStream out = new FileOutputStream(new File(incoming, file.getKey()))) {
+                     FileOutputStream out = new FileOutputStream(new File(incoming, file.getKey()))) {
                     if (!copy(in, out, MAX_FILE)) {
                         throw new ImportException(file.getKey() + " is far too large to be the game's file.");
                     }
+                    out.getFD().sync();   // on the disk before it replaces what is there
                 }
             }
             deleteFolder(target);

@@ -6,8 +6,10 @@
 namespace pre2::app {
 
 namespace {
-bool in_circle(float x, float y, float centre_x, float centre_y, float r) { return std::hypot(x - centre_x, y - centre_y) <= r; }
+bool in_circle(const TouchCircle& c, float x, float y, float reach) { return std::hypot(x - c.x, y - c.y) <= reach * c.r; }
 }  // namespace
+
+bool touch_hits(const TouchCircle& c, float x, float y) { return in_circle(c, x, y, 1.33f); }
 
 TouchLayout touch_layout(float w, float h) {
     // Landscape is assumed (the game is played sideways); portrait still works, cramped. `unit`
@@ -22,15 +24,14 @@ TouchLayout touch_layout(float w, float h) {
     l.knob_radius = 0.07f * l.unit;
     l.left_zone_x = 0.48f * w;
     l.top_band = 0.16f * h;
-    // JUMP under the thumb's rest (low, at the edge), BASH up and inwards of it.
-    l.jump_x = 0.90f * w;
-    l.jump_y = 0.76f * h;
-    l.bash_x = 0.75f * w;
-    l.bash_y = 0.60f * h;
-    l.button_radius = 0.11f * l.unit;
-    l.pause_radius = 0.06f * l.unit;
-    l.pause_x = w - 1.4f * l.pause_radius;
-    l.pause_y = 1.4f * l.pause_radius;
+    // The buttons lie around the right thumb, measured from the corner it reaches from, so that
+    // they are as far apart on every screen: JUMP at its rest, BASH beside it, the strike upwards
+    // above JUMP, LOOK, needed only while standing, farthest.
+    const auto from_corner = [&](float x, float y, float r) { return TouchCircle{w - x * l.unit, h - y * l.unit, r * l.unit}; };
+    l.buttons = {from_corner(0.20f, 0.25f, 0.11f), from_corner(0.47f, 0.33f, 0.11f), from_corner(0.23f, 0.52f, 0.085f),
+                 from_corner(0.16f, 0.76f, 0.07f)};
+    // The opposite corner: nothing for the thumbs is near it.
+    l.menu = {0.10f * l.unit, 0.10f * l.unit, 0.06f * l.unit};
     return l;
 }
 
@@ -90,19 +91,43 @@ int TouchControls::find(u64 id) const {
     return -1;
 }
 
+bool TouchControls::offered(TouchButton b) const {
+    switch (b) {
+        case TouchButton::Bash:
+        case TouchButton::BashUp: return offer_.strikes;
+        case TouchButton::Look: return offer_.look;
+        default: return true;
+    }
+}
+
+void TouchControls::press(std::size_t button, int finger) { buttons_[button] = {finger, false, false}; }
+
+void TouchControls::release(std::size_t button) {
+    // Released before anyone saw it pressed: it still counts once.
+    buttons_[button] = {-1, false, !buttons_[button].polled};
+}
+
 void TouchControls::down(u64 id, float x, float y) {
     if (find(id) >= 0) return;
     int slot = -1;
     for (int i = 0; i < kFingers && slot < 0; ++i)
         if (!fingers_[static_cast<std::size_t>(i)].used) slot = i;
     if (slot < 0) return;
-    // Buttons win over the stick where they overlap. A finger that takes nothing is ignored.
-    const TouchLayout& l = layout_;
-    if (jump_ < 0 && in_circle(x, y, l.jump_x, l.jump_y, l.button_radius)) {
-        jump_ = slot;
-    } else if (bash_ < 0 && in_circle(x, y, l.bash_x, l.bash_y, l.button_radius)) {
-        bash_ = slot;
-    } else if (stick_ < 0 && x <= l.left_zone_x && y >= l.top_band) {
+    // The nearest button within reach; buttons win over the stick where they overlap. A finger
+    // that takes nothing is ignored.
+    std::size_t hit = kTouchButtons;
+    float nearest = 0;
+    for (std::size_t b = 0; b < kTouchButtons; ++b) {
+        const TouchCircle& c = layout_.buttons[b];
+        if (buttons_[b].finger >= 0 || !shown(static_cast<TouchButton>(b)) || !touch_hits(c, x, y)) continue;
+        const float distance = std::hypot(x - c.x, y - c.y);
+        if (hit != kTouchButtons && distance >= nearest) continue;
+        hit = b;
+        nearest = distance;
+    }
+    if (hit != kTouchButtons) {
+        press(hit, slot);
+    } else if (stick_ < 0 && x <= layout_.left_zone_x && y >= layout_.top_band) {
         stick_ = slot;
         base_x_ = x;   // floating stick: the base goes under the thumb
         base_y_ = y;
@@ -118,6 +143,19 @@ void TouchControls::move(u64 id, float x, float y) {
     if (i < 0) return;
     fingers_[static_cast<std::size_t>(i)].x = x;
     fingers_[static_cast<std::size_t>(i)].y = y;
+    // A thumb that rolls from one button onto another lets go of the first. LOOK takes no part: it
+    // is held, and must not be left or met by accident.
+    constexpr std::size_t kSliding = static_cast<std::size_t>(TouchButton::Look);
+    for (std::size_t from = 0; from < kSliding; ++from) {
+        if (buttons_[from].finger != i) continue;
+        for (std::size_t to = 0; to < kSliding; ++to) {
+            if (to == from || buttons_[to].finger >= 0 || !shown(static_cast<TouchButton>(to)) || !in_circle(layout_.buttons[to], x, y, 1.0f)) continue;
+            release(from);
+            press(to, i);
+            break;
+        }
+        break;
+    }
     update_knob();
 }
 
@@ -125,23 +163,16 @@ void TouchControls::up(u64 id) {
     const int i = find(id);
     if (i < 0) return;
     fingers_[static_cast<std::size_t>(i)].used = false;
-    // A button released before anyone saw it pressed still counts once.
-    if (i == jump_) {
-        jump_ = -1;
-        jump_tap_ = true;
-    }
-    if (i == bash_) {
-        bash_ = -1;
-        bash_tap_ = true;
-    }
+    for (std::size_t b = 0; b < kTouchButtons; ++b)
+        if (buttons_[b].finger == i) release(b);
     if (i == stick_) stick_ = -1;
     update_knob();
 }
 
 void TouchControls::reset() {
     fingers_ = {};
-    stick_ = jump_ = bash_ = -1;
-    jump_tap_ = bash_tap_ = false;
+    stick_ = -1;
+    buttons_ = {};
     update_knob();
 }
 
@@ -164,8 +195,13 @@ void TouchControls::update_knob() {
 
 TouchKeys TouchControls::poll() {
     TouchKeys k;
-    const bool jump = jump_held(), bash = bash_held();
-    jump_tap_ = bash_tap_ = false;
+    const bool bash_up = held(TouchButton::BashUp);
+    const bool jump = held(TouchButton::Jump) || bash_up, bash = held(TouchButton::Bash) || bash_up;
+    k.look = held(TouchButton::Look);
+    for (ButtonState& b : buttons_) {
+        b.polled = b.finger >= 0;
+        b.tapped = false;
+    }
     if (stick_ >= 0) {
         const float r = layout_.stick_radius;
         const float tilt_x = knob_x_ - base_x_, tilt_y = knob_y_ - base_y_;
@@ -174,12 +210,12 @@ TouchKeys TouchControls::poll() {
             if (tilt_x <= -t) k.left = true;
             else if (tilt_x >= t) k.right = true;
             if (tilt_y >= t) k.down = true;
-            else if (tilt_y <= -t && bash) k.up = true;   // an upward bash; walking up a slope never jumps
+            else if (tilt_y <= -t && (bash || offer_.flying)) k.up = true;   // the strike upwards, or climbing; walking up a slope never jumps
         }
     }
     if (jump) {
         k.up = true;
-        k.down = false;   // a stray crouch must not cancel the jump
+        k.down = false;   // a stray crouch must not cancel the jump or the strike
     }
     if (bash) k.fire = true;
     return k;

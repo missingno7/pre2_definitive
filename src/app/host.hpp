@@ -62,6 +62,7 @@ struct UiLayer {
 class Host {
 public:
     static constexpr LogicalDuration kPulse = LogicalDuration::from_ns(100'000'000);   // one touch tap
+    static constexpr LogicalDuration kLookDelay = LogicalDuration::from_ns(400'000'000);   // of rest before LOOK is offered
 
     // Without a progress store the host keeps one in memory.
     Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress = nullptr);
@@ -103,6 +104,7 @@ public:
 
     const Settings& settings() const { return store_.active(); }
     GameSession& session() { return session_; }
+    const TouchControls& touch_controls() const { return touch_; }
     bool touch_gameplay() const { return gameplay_; }
     bool touch_code_entry() const { return code_entry_; }
     bool touch_menu() const { return menu_picture_; }
@@ -137,6 +139,8 @@ private:
     void pulse(Key k);
     OverlayContext overlay_context() const;
     void draw_touch(UiCanvas& c, int scale);
+    void draw_menu_corner(UiCanvas& c, int scale) const;
+    void update_offer();                       // what the touch controls show, from the hero's state
     void start_macro(int level, bool expert);
     void load_macro_code();
     void stop_macro();
@@ -164,6 +168,8 @@ private:
 
     TouchControls touch_;
     MenuGestures gestures_;
+    LogicalTime look_changed_{};               // since when the hero has (or has not) been able to look around
+    bool can_look_ = false;
     bool gameplay_ = false;                    // touch context: gameplay controls, else gestures
     bool code_entry_ = false;                  // the level-code screen is up: its keypad is shown
     bool menu_picture_ = false;                // the menu picture is up: its PASSWORD button is shown
@@ -195,7 +201,9 @@ private:
         int width, height, level;
         bool menu, keypad, gameplay;
         Key pulse;
-        bool jump, bash, stick;
+        TouchOffer offer;
+        std::array<bool, kTouchButtons> held;
+        bool stick;
         float base_x, base_y, knob_x, knob_y;
         bool operator==(const TouchPicture&) const = default;
     };

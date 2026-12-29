@@ -46,7 +46,7 @@ void forget(ResponsiveControls& c) {
     c.pressed = 0;
     c.looking = false;
     c.jump_frames = c.jump_wait = 0;
-    c.fire_wait = 0;
+    c.fire_wait = c.fire_aim = 0;
 }
 
 // Two opposite directions: the newer one counts (the original stops the hero, or ignores a jump
@@ -63,13 +63,15 @@ u8 without_opposites(ResponsiveControls& c, const GameState& s, u8 inputs, u8 he
 
 // A jump asked for too early (while falling, in the frames after a landing, during a swing) is made
 // as soon as the hero can, as high as the key was held for. While he waits on the ground the held
-// key is kept back: the original answers it by standing still, which would stop a run.
+// key is kept back: the original answers it by standing still, which would stop a run. Up together
+// with an attack is the strike upwards, not a jump.
 u8 with_early_jump(ResponsiveControls& c, const GameState& s, const HeroReadiness& hero, u8 inputs, u8 pressed) {
-    if (s.per_life.player.has_glider) {   // Up steers the glider
+    const bool up = (inputs & kInputUp) != 0;
+    const bool strikes = (inputs & kInputFire) != 0 || c.fire_wait != 0;
+    if (s.per_life.player.has_glider || (up && strikes)) {   // with the glider Up steers
         c.jump_frames = c.jump_wait = 0;
         return inputs;
     }
-    const bool up = (inputs & kInputUp) != 0;
     if (hero.can_jump()) {
         if (up) {
             c.jump_frames = c.jump_wait = 0;
@@ -86,7 +88,7 @@ u8 with_early_jump(ResponsiveControls& c, const GameState& s, const HeroReadines
             c.jump_frames = std::min<u8>(static_cast<u8>(c.jump_frames + 1), static_cast<u8>(tables::kJumpArcVelTable.size()));
             c.jump_wait = kJumpMemory;
         }
-        const bool only_waits = hero.on_ground && !hero.swinging && !hero.hurt && (inputs & kInputFire) == 0;
+        const bool only_waits = hero.on_ground && !hero.swinging && !hero.hurt;
         return only_waits ? static_cast<u8>(inputs & ~kInputUp) : inputs;   // in the air Up still makes a bounce high
     }
     // Released and not made yet. The wait after a landing does not count: the jump is certain then.
@@ -95,16 +97,24 @@ u8 with_early_jump(ResponsiveControls& c, const GameState& s, const HeroReadines
     return inputs;
 }
 
-// An attack asked for during a swing or its recovery follows as soon as the hero can.
+// An attack asked for during a swing or its recovery follows as soon as the hero can, upwards or
+// low when it was asked for with Up or Down.
 u8 with_early_attack(ResponsiveControls& c, const HeroReadiness& hero, u8 inputs, u8 held, u8 pressed) {
     const bool down = (held & kInputFire) != 0;
     if (hero.can_attack()) {
-        if (c.fire_wait != 0) inputs |= kInputFire;
+        if (c.fire_wait != 0) {
+            inputs |= kInputFire;
+            if ((inputs & kVertical) == 0) inputs |= c.fire_aim;
+        }
         c.fire_wait = 0;
         return inputs;
     }
-    if ((pressed & kInputFire) != 0 || (down && c.fire_wait != 0)) c.fire_wait = kFireMemory;
-    else if (c.fire_wait != 0) --c.fire_wait;
+    if ((pressed & kInputFire) != 0 || (down && c.fire_wait != 0)) {
+        c.fire_wait = kFireMemory;
+        c.fire_aim = inputs & kVertical;
+    } else if (c.fire_wait != 0) {
+        --c.fire_wait;
+    }
     return down ? inputs : static_cast<u8>(inputs & ~kInputFire);   // a tap waits: it would restart the swing
 }
 

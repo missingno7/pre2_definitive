@@ -1,6 +1,7 @@
 # Responsive controls and run-ahead
 
-Two independent settings against the delay between a key and the picture. Both are off by default.
+Two independent settings against the delay between a key and the picture. Both are on by default;
+with both off the picture and the controls are the original's.
 
 | Setting | What it changes | The game |
 |---|---|---|
@@ -45,7 +46,8 @@ against 23 ms on average and 42 ms at worst without it (`run_ahead_response`).
   six frames the original makes him wait after a landing, it is made on the first frame the
   original allows, as high as the key was held for. He keeps running meanwhile; in the original the
   held key makes him slide to a stop.
-- **An early attack is remembered** for six frames: tapped during a swing it follows the swing.
+- **An early attack is remembered** for six frames: tapped during a swing it follows the swing,
+  upwards or low when Up or Down was pressed with it.
 - **The newer direction counts** when two opposite ones are held. The original stops the hero, and
   ignores a jump while Down is still held. Left and Right pressed together by a hero who stands
   still are the look-around, as in the original.
@@ -61,6 +63,27 @@ Demos keep the original controls. The setting is a run input like a key
 What stays the original's: the six frames between a landing and the next jump, the recovery after an
 attack, the acceleration and the jump's arc.
 
+## Touch
+
+`app/touch_controls.hpp` has the layout, `Host::update_offer` decides from the game's state what is
+of use. The original has six inputs and every move is a combination of them:
+
+| Move | Keys | Touch |
+|---|---|---|
+| run | Left, Right | stick |
+| jump; climb with the glider | Up | JUMP; in flight also the stick |
+| crouch, creep into a cave, charge the club (four times the power); dive with the glider | Down | stick |
+| strike | Fire | BASH (not with the glider: Fire does nothing there) |
+| strike upwards | Up + Fire | the upper BASH, or BASH with the stick up |
+| strike low | Down + Fire | BASH with the stick down |
+| look around | keypad 5 | LOOK, offered after 0.4 s of standing still where the view can move |
+| give up the life, end the game | F1, F2 | in the pause dialog (for every device) |
+| pause | P | the menu button in the left corner; it closes the dialog as well |
+
+A button that is of no use is not there, none ever moves, and one under a finger stays until it is
+let go. A finger counts on a button up to a third beyond its picture, the nearest one wins, and a
+thumb that rolls from JUMP or either BASH onto another lets go of the first.
+
 ## Tests
 
 | Test | Shows |
@@ -68,4 +91,5 @@ attack, the acceleration and the jump's arc.
 | `run_ahead_exact_*` | every level, classic and wide with the modern camera: each picture looked ahead to is the one published, at the same instant, and looking changes nothing |
 | `run_ahead_pictures` | run-ahead shows the delayed presentation's pictures one delay earlier, from the title screens to play |
 | `run_ahead_response` | the next picture reacts to a key at every phase of a frame |
-| `runtime_controls` | taps, early presses, opposite directions, the comparison with the original controls, the demo |
+| `app_models`, `app_pause` | the touch layout on five screen shapes, each button and the rolls between them; LOOK moves the view; giving up a life and ending the game |
+| `runtime_controls` | taps, early presses, strikes upwards, opposite directions, the comparison with the original controls, the demo |

@@ -3,8 +3,10 @@
 //
 // Gameplay: a floating, hidden analog stick in the left zone (the base is planted where the thumb
 // lands; dead zone, then a per-axis threshold gives left/right/down, and up only while BASH is
-// held so walking up a slope never jumps); JUMP (the up key) and BASH (fire) round buttons on the
-// right. Menus: the whole screen is the input; a tap is one fire pulse, a vertical swipe is one
+// held or the hero flies, so walking up a slope never jumps); round buttons on the right for JUMP
+// (up), BASH (fire), the strike upwards (up and fire) and LOOK (look around). Only buttons the hero
+// can use now are there (TouchOffer, from the game's state); one under a finger stays until it is
+// let go, and none ever moves. A finger slides from one of the first three to another. Menus: the whole screen is the input; a tap is one fire pulse, a vertical swipe is one
 // arrow (only where the screen reads arrows). Recognition is edge-driven: a finger that goes down
 // and up between two polls still counts once.
 //
@@ -13,26 +15,46 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 
 #include "core/int.hpp"
 #include "core/keys.hpp"
 
 namespace pre2::app {
 
+enum class TouchButton : u8 { Jump, Bash, BashUp, Look, Count };
+inline constexpr std::size_t kTouchButtons = static_cast<std::size_t>(TouchButton::Count);
+
+struct TouchCircle {
+    float x = 0, y = 0, r = 0;
+};
+
 struct TouchLayout {
     float w = 0, h = 0, unit = 0;
     float rest_x = 0, rest_y = 0;          // where the idle stick would be (it is not drawn)
     float stick_radius = 0, knob_radius = 0;
     float left_zone_x = 0;                 // a finger at x <= this may take the stick
-    float top_band = 0;                    // y < this is not a control (the pause corner lives here)
-    float jump_x = 0, jump_y = 0, bash_x = 0, bash_y = 0, button_radius = 0;
-    float pause_x = 0, pause_y = 0, pause_radius = 0;   // the pause corner button
+    float top_band = 0;                    // y < this does not take the stick (the menu corner lives here)
+    std::array<TouchCircle, kTouchButtons> buttons{};
+    TouchCircle menu;                      // the corner button that opens and closes the pause dialog
+    const TouchCircle& button(TouchButton b) const { return buttons[static_cast<std::size_t>(b)]; }
 };
 
 TouchLayout touch_layout(float w, float h);
 
+// Whether a finger at the point means the circle: a third more than its picture.
+bool touch_hits(const TouchCircle& c, float x, float y);
+
+// What the hero can do now.
+struct TouchOffer {
+    bool strikes = true;    // BASH and the strike upwards (not with the hang glider)
+    bool look = false;      // standing still where the view can move
+    bool flying = false;    // the hang glider in the air: up and down steer it
+    bool operator==(const TouchOffer&) const = default;
+};
+
 struct TouchKeys {
-    bool left = false, right = false, up = false, down = false, fire = false;
+    bool left = false, right = false, up = false, down = false, fire = false, look = false;
     bool operator==(const TouchKeys&) const = default;
 };
 
@@ -42,6 +64,7 @@ public:
     static constexpr float kThreshold = 0.34f;   // per axis, of the stick radius
 
     void set_size(float w, float h);
+    void set_offer(const TouchOffer& offer) { offer_ = offer; }
     void down(u64 id, float x, float y);
     void move(u64 id, float x, float y);
     void up(u64 id);
@@ -58,8 +81,9 @@ public:
     float base_y() const { return base_y_; }
     float knob_x() const { return knob_x_; }
     float knob_y() const { return knob_y_; }
-    bool jump_held() const { return jump_ >= 0 || jump_tap_; }
-    bool bash_held() const { return bash_ >= 0 || bash_tap_; }
+    const TouchOffer& offer() const { return offer_; }
+    bool held(TouchButton b) const { return buttons_[static_cast<std::size_t>(b)].finger >= 0 || buttons_[static_cast<std::size_t>(b)].tapped; }
+    bool shown(TouchButton b) const { return offered(b) || held(b); }
 
 private:
     struct Finger {
@@ -67,14 +91,23 @@ private:
         float x = 0, y = 0;
         bool used = false;
     };
+    struct ButtonState {
+        int finger = -1;        // the finger slot that holds it
+        bool polled = false;    // this press has been reported
+        bool tapped = false;    // released before it was: still to be reported
+    };
     static constexpr int kFingers = 10;
     int find(u64 id) const;
+    bool offered(TouchButton b) const;
+    void press(std::size_t button, int finger);
+    void release(std::size_t button);
     void update_knob();
 
     TouchLayout layout_ = touch_layout(1, 1);
     std::array<Finger, kFingers> fingers_{};
-    int stick_ = -1, jump_ = -1, bash_ = -1;   // finger slots owning each control
-    bool jump_tap_ = false, bash_tap_ = false; // released since the last poll, not yet reported
+    int stick_ = -1;            // the finger slot that holds the stick
+    std::array<ButtonState, kTouchButtons> buttons_{};
+    TouchOffer offer_;
     float base_x_ = 0, base_y_ = 0, knob_x_ = 0, knob_y_ = 0;
 };
 

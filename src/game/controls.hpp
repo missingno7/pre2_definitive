@@ -1,4 +1,4 @@
-// The responsive controls (project's own, optional, off by default; docs/CONTROLS.md).
+// The responsive controls (project's own, optional; docs/CONTROLS.md).
 //
 // The original asks once per gameplay frame, 24 times a second, which keys are down at that
 // moment. A tap between two of those moments is never seen, a jump asked for a moment too early is
@@ -37,6 +37,7 @@ struct ResponsiveControls {
     u8 jump_frames = 0;
     u8 jump_wait = 0;
     u8 fire_wait = 0;           // the same for an attack
+    u8 fire_aim = 0;            // Up or Down held with it: which strike was asked for
 };
 
 // A key of `input` went down (keyboard_byte; repeats of a held key are not presses).

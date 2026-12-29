@@ -8,13 +8,23 @@ Android
     on the device and it copies them in. It says which files are missing or
     damaged and lets you choose again. No folder has to be found by hand any
     more.
+  - More touch buttons: a strike upwards, and LOOK to see what lies ahead,
+    which appears when the hero stands still. The menu button moved to the
+    left corner. The stick steers the hang glider up as well.
 
-New settings, both off by default
+New settings, both on by default
   - Run-ahead (Display): the smooth settings without their delay of one game
     frame. The hero reacts in the next picture after a key.
   - Responsive controls (Gameplay): short taps always count, a jump or a blow
     asked for a moment too early still happens, and the newer of two opposite
     directions wins. The rules of the game are the same.
+
+Changed
+  - The widescreen picture mirrors the backdrop at its sides, and pixels are
+    square. Before: black, and 4:3 as on old monitors (Display: Wide backdrop,
+    Pixel shape). Settings you have changed yourself stay as they are.
+  - The pause dialog can give up the life or end the game, which only the keys
+    F1 and F2 could.
 
 0.1.1
 -----

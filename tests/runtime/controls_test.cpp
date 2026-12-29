@@ -174,6 +174,55 @@ void attacks(const assets::AssetStore& store) {
     check(swings[0] == 1 && swings[1] == 2, "a tap during a swing gives one more swing (" + std::to_string(swings[0]) + ", " + std::to_string(swings[1]) + ")");
 }
 
+// The strikes that follow a tap of Fire, alone or with Up, `after` frames into a swing or after a
+// jump began to fall; and the jumps.
+struct Follow {
+    int strikes = 0, jumps = 0;
+};
+Follow tap_after(const assets::AssetStore& store, bool jumped, int after, bool upwards) {
+    Game g(store, GameConfig{}, start(0, true));
+    to_play(g);
+    const Key first = jumped ? Key::Up : Key::Space;
+    g.key_event(first, true);
+    next_frame(g);
+    g.key_event(first, false);
+    if (jumped)
+        for (int f = 0; f < 40 && life(g).jump_cooldown == 0; ++f) next_frame(g);
+    frames(g, after);
+    bool swinging = life(g).attack_anim_lock != 0;   // the swing the tap came into is not counted
+    if (upwards) g.key_event(Key::Up, true);
+    g.key_event(Key::Space, true);
+    g.advance(ms(5));
+    if (upwards) g.key_event(Key::Up, false);
+    g.key_event(Key::Space, false);
+    Follow r;
+    for (int f = 0; f < 40; ++f) {
+        next_frame(g);
+        const bool now = life(g).attack_anim_lock != 0;
+        if (now && !swinging && (hero(g).current_anim_id == PlayerAnim::JumpAttack) == upwards) ++r.strikes;
+        swinging = now;
+        r.jumps += hero(g).current_anim_id == PlayerAnim::Jump && life(g).jump_frame == 1;
+    }
+    return r;
+}
+
+// Up with Fire is the strike upwards: made whenever Fire alone would strike (not where the swing
+// lasts longer than an early attack is remembered), and never a jump as well.
+void upward_strikes(const assets::AssetStore& store) {
+    int made = 0;
+    for (const bool jumped : {false, true})
+        for (int after = 0; after < 9; ++after) {
+            const Follow plain = tap_after(store, jumped, after, false), upwards = tap_after(store, jumped, after, true);
+            const std::string when = std::to_string(after) + (jumped ? " frames into the fall" : " frames into a swing");
+            check(upwards.strikes == plain.strikes && upwards.strikes <= 1,
+                  "strikes " + when + ": upwards " + std::to_string(upwards.strikes) + ", plain " + std::to_string(plain.strikes));
+            check(upwards.jumps == 0, "a strike upwards is no jump, " + when);
+            made += upwards.strikes;
+        }
+    std::printf("strikes upwards made: %d of 18\n", made);
+    check(made >= 16, "strikes upwards are made");
+}
+
 // ---- the same game with perfectly timed keys ----------------------------------------------------
 
 struct Tick {
@@ -319,6 +368,7 @@ int main(int argc, char** argv) {
     check(held.frames == held_responsive.frames && held_responsive.slowest > held.slowest, "a held jump comes on the original's frame, without slowing the run");
     directions(store);
     attacks(store);
+    upward_strikes(store);
     for (int level = 0; level < 16; ++level) same_as_original(store, static_cast<u8>(level), 1);
     demo(store);
     std::printf("runtime_controls: %s\n", failures ? "FAILED" : "ok");

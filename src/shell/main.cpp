@@ -254,8 +254,9 @@ private:
         if (!tap_down_ && t >= next_tap_) {
             if (playing) {
                 const bool jump = ++count_ % 2;
-                tap_x_ = jump ? l.jump_x : l.bash_x;
-                tap_y_ = jump ? l.jump_y : l.bash_y;
+                const app::TouchCircle& b = l.button(jump ? app::TouchButton::Jump : app::TouchButton::Bash);
+                tap_x_ = b.x;
+                tap_y_ = b.y;
             } else {
                 tap_x_ = 0.6f * w;
                 tap_y_ = 0.5f * hgt;

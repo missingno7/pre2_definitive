@@ -60,16 +60,16 @@ struct Settings {
     bool modern_camera = false;          // the simulation's modern camera (Game::request_modern_camera); implies interpolation
     bool smooth_transitions = false;
     bool smooth_fades = false;           // palette fades blended between their steps
-    bool run_ahead = false;              // the three smooth settings without their delay (Game::look_ahead)
+    bool run_ahead = true;               // the three smooth settings without their delay (Game::look_ahead)
     render::HudLayout hud = render::HudLayout::Anchored;
-    render::BackdropPolicy backdrop = render::BackdropPolicy::Black;
+    render::BackdropPolicy backdrop = render::BackdropPolicy::Mirror;
     bool fullscreen = false;
     int window_scale = 3;                // 1..6: window = picture height 200 (crt: 240) x scale
     bool vsync = true;
     int frame_cap = 0;                   // presents per second, 0 = no cap
     bool integer_scaling = false;
     Filter filter = Filter::Nearest;
-    PixelAspect pixel_aspect = PixelAspect::Crt;
+    PixelAspect pixel_aspect = PixelAspect::Square;
     int volume = 100;                    // percent
     bool mute = false;
     AudioMode audio = AudioMode::Enhanced;
@@ -77,7 +77,7 @@ struct Settings {
     int effects_volume = 100;            // percent, enhanced audio only
     bool spatial_effects = true;         // effects panned by their position on screen, enhanced audio only
     Simulation simulation = Simulation::Classic;
-    bool responsive_controls = false;    // taps and early presses count (Game::request_responsive_controls)
+    bool responsive_controls = true;     // taps and early presses count (Game::request_responsive_controls)
     bool skip_intro = false;             // a fire key ends the TITUS and PRESENT title screens (read at program start)
     std::array<PadAction, kPadSlots> pad{};
 
@@ -87,7 +87,7 @@ struct Settings {
     bool operator==(const Settings&) const = default;
 };
 
-// Desktop: faithful. Touch devices (no F10, no keyboard): the enhancements on, the window's own
+// Desktop: the original picture (square pixels). Both: the responsive controls. Touch devices (no F10, no keyboard): the enhancements on, the window's own
 // aspect, fullscreen, skippable intro.
 Settings default_settings(bool touch_device);
 

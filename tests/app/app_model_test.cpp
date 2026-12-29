@@ -211,8 +211,12 @@ void display_layout() {
     check(std::fabs(frame_pixel_aspect(s, 356, 200) - 5.0 / 6.0) < 1e-12 && frame_pixel_aspect(s, 640, 480) == 1.0, "pixel aspect");
     s.pixel_aspect = PixelAspect::Square;
     check(frame_pixel_aspect(s, 320, 200) == 1.0, "square");
-    check(!default_settings(false).run_ahead && !default_settings(true).run_ahead && !default_settings(false).responsive_controls &&
-              !default_settings(true).responsive_controls, "run-ahead and the responsive controls are off by default, touch included");
+    for (const bool touch : {false, true}) {
+        const Settings d = default_settings(touch);
+        check(d.run_ahead && d.responsive_controls && d.backdrop == render::BackdropPolicy::Mirror && d.pixel_aspect == PixelAspect::Square,
+              "run-ahead, the responsive controls, the mirrored backdrop and square pixels are the defaults");
+        check(d.simulation == Simulation::Classic && (d.mode == Mode::Faithful) == !touch, "the original's simulation; its picture on a desktop");
+    }
     s = Settings{};
     s.run_ahead = true;
     check(presenter_settings(s, 1920, 1080).run_ahead && !row_unavailable(SettingId::RunAhead, s, {}).empty(), "run-ahead alone has no delay to remove");
@@ -220,7 +224,7 @@ void display_layout() {
     check(row_unavailable(SettingId::RunAhead, s, {}).empty(), "with the modern camera's interpolation it has");
     int w = 0, h = 0;
     window_size_for(Settings{}, w, h);
-    check(w == 960 && h == 720, "default window 960x720");
+    check(w == 960 && h == 600, "default window 960x600");
     check(!default_settings(false).modern_camera && !default_settings(true).modern_camera, "the modern camera is off by default, touch included");
 }
 
@@ -316,21 +320,70 @@ void touch_math() {
     t.move(1, 300, 600 - r);
     k = t.poll();
     check(!k.up, "stick up alone does not jump");
-    t.down(2, l.bash_x, l.bash_y);
+    const auto at = [&l](TouchButton b) { return l.button(b); };
+    t.down(2, at(TouchButton::Bash).x, at(TouchButton::Bash).y);
     k = t.poll();
     check(k.up && k.fire, "stick up with BASH");
     // JUMP wins over a crouch.
     t.move(1, 300, 600 + r);
-    t.down(3, l.jump_x, l.jump_y);
+    t.down(3, at(TouchButton::Jump).x, at(TouchButton::Jump).y);
     k = t.poll();
     check(k.up && !k.down, "jump cancels down");
-    // A tap between two polls counts once.
     t.up(3);
     t.up(2);
     k = t.poll();
-    check(k.up && k.fire, "released buttons seen once");
+    check(!k.up && !k.fire && k.down, "released buttons that were seen are up at once");
+    // A tap between two polls counts once.
+    t.down(2, at(TouchButton::Bash).x, at(TouchButton::Bash).y);
+    t.up(2);
+    check(t.poll().fire && !t.poll().fire, "a tap between two polls is seen once");
+    // The strike upwards is one button; it and the stick's crouch do not mix.
+    t.down(2, at(TouchButton::BashUp).x, at(TouchButton::BashUp).y);
     k = t.poll();
-    check(!k.fire && k.down, "then released");
+    check(k.up && k.fire && !k.down, "the strike upwards");
+    // A thumb rolls from one button to another: never both at once.
+    t.move(2, at(TouchButton::Jump).x, at(TouchButton::Jump).y);
+    k = t.poll();
+    check(k.up && !k.fire, "rolled to JUMP");
+    t.move(2, at(TouchButton::Bash).x, at(TouchButton::Bash).y);
+    k = t.poll();
+    check(!k.up && k.fire, "rolled to BASH");
+    t.up(2);
+    t.poll();
+    // LOOK is there only when the hero can look; under a finger it stays.
+    t.down(2, at(TouchButton::Look).x, at(TouchButton::Look).y);
+    check(!t.poll().look && !t.shown(TouchButton::Look), "no LOOK when it is of no use");
+    t.up(2);
+    TouchOffer offer;
+    offer.look = true;
+    t.set_offer(offer);
+    t.down(2, at(TouchButton::Look).x, at(TouchButton::Look).y);
+    t.set_offer({});
+    check(t.poll().look && t.shown(TouchButton::Look), "LOOK held");
+    t.move(2, at(TouchButton::BashUp).x, at(TouchButton::BashUp).y);
+    k = t.poll();
+    check(k.look && !k.fire, "LOOK does not roll");
+    t.up(2);
+    t.poll();
+    check(!t.shown(TouchButton::Look), "and goes when let go");
+    // With the hang glider: no strikes, and the stick steers up as well.
+    offer = {false, false, true};
+    t.set_offer(offer);
+    t.move(1, 300, 600 - r);
+    k = t.poll();
+    check(k.up && !k.fire && !t.shown(TouchButton::Bash) && !t.shown(TouchButton::BashUp) && t.shown(TouchButton::Jump), "flying");
+    t.set_offer({});
+    // On every shape of screen: inside it, apart from each other, clear of the stick's half and the menu corner.
+    for (const auto& [sw, sh] : {std::pair{960.f, 720.f}, {1280.f, 720.f}, {2340.f, 1080.f}, {2560.f, 1080.f}, {1920.f, 1200.f}}) {
+        const TouchLayout s = touch_layout(sw, sh);
+        for (std::size_t i = 0; i < kTouchButtons; ++i) {
+            const TouchCircle& c = s.buttons[i];
+            check(c.x + c.r < sw && c.y + c.r < sh && c.y - c.r > 0 && c.x - c.r > s.left_zone_x, "button on the right half of the screen");
+            for (std::size_t j = i + 1; j < kTouchButtons; ++j)
+                check(std::hypot(c.x - s.buttons[j].x, c.y - s.buttons[j].y) > c.r + s.buttons[j].r, "buttons apart");
+        }
+        check(s.menu.x - s.menu.r > 0 && s.menu.y + 1.33f * s.menu.r < s.top_band + 0.02f * sh, "menu corner above the stick's zone");
+    }
     // The top band and the right half do not take the stick.
     t.reset();
     t.down(4, 300, 0.05f * h);
@@ -533,6 +586,9 @@ void level_select_model() {
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: then settings");
     p.open(false);
     check(p.item_count() == 3, "pause: not offered elsewhere");
+    p.close();
+    p.open(false, true);
+    check(p.item_count() == 5 && p.item_at(2) == PauseMenu::Item::LoseLife && p.item_at(3) == PauseMenu::Item::EndGame, "pause: a live game can be given up");
     UiCanvas canvas;
     canvas.resize(320, 240);
     p.open(true);

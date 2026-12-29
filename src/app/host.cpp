@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "app/display_layout.hpp"
 #include "game/effects.hpp"
@@ -14,6 +17,9 @@
 namespace pre2::app {
 
 namespace {
+
+// The round touch buttons: dark enough to be seen on the sky, light enough to see the game through.
+constexpr u32 kButtonBody = argb(0x000000, 85), kButtonShadow = argb(0x000000, 200);
 
 // The hidden cheat (passwords.md 6): three rejected codes after which the code screen takes the
 // next code as a code index + 1.
@@ -220,7 +226,7 @@ void Host::open_overlay() {
 
 void Host::open_pause() {
     if (paused()) return;
-    pause_.open(menu_picture_ && macro_ == MacroPhase::Idle);
+    pause_.open(menu_picture_ && macro_ == MacroPhase::Idle, gameplay_);
     focus_lost();
 }
 
@@ -262,11 +268,16 @@ void Host::handle(const UiAction& a) {
                 return;
             }
             overlay_.close();
-            if (overlay_from_pause_) pause_.open();   // back where the settings were opened from
+            if (overlay_from_pause_) pause_.open(false, gameplay_);   // back where the settings were opened from
             else resume();
             return;
         case UiAction::Kind::Resume: close_menus(); return;
         case UiAction::Kind::OpenSettings: open_overlay(); return;
+        case UiAction::Kind::LoseLife:
+        case UiAction::Kind::EndGame:
+            close_menus();
+            pulse(a.kind == UiAction::Kind::LoseLife ? Key::F1 : Key::F2);   // life_keys_end_frame
+            return;
         case UiAction::Kind::Quit:
             quit_ = true;
             close_menus();
@@ -305,7 +316,9 @@ void Host::pointer(const PointerInput& p) {
         } else if (p.phase == PointerInput::Phase::Up && ui_pointer_down_ && p.id == ui_pointer_id_) {
             ui_pointer_down_ = false;
             const int x = static_cast<int>(ui_down_x_) / scale, y = static_cast<int>(ui_down_y_) / scale;
-            if (overlay_.is_open()) handle(overlay_.tap(x, y, store_.active(), overlay_context()));
+            // The button that opened the pause dialog closes it, too.
+            if (options_.touch && pause_.is_open() && touch_hits(touch_.layout().menu, ui_down_x_, ui_down_y_)) back();
+            else if (overlay_.is_open()) handle(overlay_.tap(x, y, store_.active(), overlay_context()));
             else if (levels_.is_open()) handle(levels_.tap(x, y));
             else if (pause_.is_open()) handle(pause_.tap(x, y));
         } else if (p.phase == PointerInput::Phase::Cancel) {
@@ -317,8 +330,7 @@ void Host::pointer(const PointerInput& p) {
     update_context();
     switch (p.phase) {
         case PointerInput::Phase::Down: {
-            const TouchLayout& l = touch_.layout();
-            if (std::hypot(p.x - l.pause_x, p.y - l.pause_y) <= l.pause_radius * 1.3f) {
+            if (touch_hits(touch_.layout().menu, p.x, p.y)) {
                 open_pause();
                 return;
             }
@@ -364,11 +376,32 @@ void Host::update_context() {
     gestures_.set_swipe(ring && s.screen.ring.screen == RingScreen::ModeSelect);
     code_entry_ = ring && s.screen.ring.screen == RingScreen::CodeEntry;
     menu_picture_ = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Picture && s.screen.picture == ScreenPicture::Menu;
+    if (gameplay) update_offer();
     if (gameplay == gameplay_) return;
     gameplay_ = gameplay;
     // A finger held across the switch must not carry into the other context.
     touch_.reset();
     gestures_.reset();
+}
+
+void Host::update_offer() {
+    const Game& game = session_.game();
+    const GameState& s = game.state();
+    const PlayerLife& pl = s.per_life.player;
+    const PlayerSlot& p = s.slots.player;
+    // The look-around branch of update_player_state_idle, where the view may follow.
+    const bool can_look = p.vel_x == 0 && p.vel_y == 0 && !pl.on_platform && !pl.has_glider && pl.attack_anim_lock == 0 && p.blink == 0 &&
+                          s.live.header.level_flags.follows_horizontally() && s.per_life.follow.scroll_follow_gate == 0;
+    if (can_look != can_look_) {
+        can_look_ = can_look;
+        look_changed_ = game.now();
+    }
+    // LOOK comes after a moment of rest and goes as slowly, so that it does not flicker in play.
+    TouchOffer offer = touch_.offer();
+    if (game.now() - look_changed_ >= kLookDelay) offer.look = can_look;
+    offer.strikes = !pl.has_glider;
+    offer.flying = pl.has_glider && pl.flight != 0;
+    touch_.set_offer(offer);
 }
 
 void Host::pulse(Key k) {
@@ -400,6 +433,7 @@ void Host::apply_touch() {
     set(Key::Up, k.up, touch_keys_.up);
     set(Key::Down, k.down, touch_keys_.down);
     set(Key::Space, k.fire, touch_keys_.fire);
+    set(Key::Pad5, k.look, touch_keys_.look);
     touch_keys_ = k;
 }
 
@@ -612,9 +646,7 @@ void Host::draw_touch(UiCanvas& c, int scale) {
         c.text(r.x + 6, r.y + 3, name, label);
         return;
     }
-    // The pause corner, in every context.
-    c.ring(l.pause_x * k, l.pause_y * k, l.pause_radius * k, 2, line);
-    c.text(static_cast<int>(l.pause_x * k) - 8, static_cast<int>(l.pause_y * k) - 4, "II", label);
+    draw_menu_corner(c, scale);   // in every context
     if (menu_picture_) {
         const auto menu_button = [&](const TouchButtonRect& b, bool on, const char* name) {
             const Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
@@ -644,13 +676,44 @@ void Host::draw_touch(UiCanvas& c, int scale) {
         c.ring(touch_.base_x() * k, touch_.base_y() * k, l.stick_radius * k, 2, line);
         c.disc(touch_.knob_x() * k, touch_.knob_y() * k, l.knob_radius * k, held);
     }
-    const auto button = [&](float x, float y, bool on, const char* name) {
-        c.disc(x * k, y * k, l.button_radius * k, on ? held : fill);
-        c.ring(x * k, y * k, l.button_radius * k, 2, line);
-        c.text(static_cast<int>(x * k) - UiCanvas::text_width(name) / 2, static_cast<int>(y * k) - 4, name, label);
+    // A name, for the smaller ones with a picture above it.
+    const auto button = [&](TouchButton b, const char* name, std::span<const char* const> picture = {}) {
+        if (!touch_.shown(b)) return;
+        const TouchCircle& at = l.button(b);
+        const int x = static_cast<int>(at.x * k), y = static_cast<int>(at.y * k);
+        c.disc(at.x * k, at.y * k, at.r * k, touch_.held(b) ? held : kButtonBody);
+        c.ring(at.x * k, at.y * k, at.r * k, 2, line);
+        const int height = static_cast<int>(picture.size());
+        const int top = y - (height + (height != 0 ? 2 : 0) + 8) / 2;
+        // A shadow first: the game's sky and clouds are as bright as the letters.
+        for (const auto& [shift, color] : {std::pair{1, kButtonShadow}, {0, label}}) {
+            for (int row = 0; row < height; ++row) {
+                const std::string_view cells = picture[static_cast<std::size_t>(row)];
+                for (int i = 0; i < static_cast<int>(cells.size()); ++i)
+                    if (cells[static_cast<std::size_t>(i)] != ' ') c.fill({x - static_cast<int>(cells.size()) / 2 + i + shift, top + row + shift, 1, 1}, color);
+            }
+            c.text(x - UiCanvas::text_width(name) / 2 + shift, top + (height != 0 ? height + 2 : 0) + shift, name, color);
+        }
     };
-    button(l.jump_x, l.jump_y, touch_.jump_held(), "JUMP");
-    button(l.bash_x, l.bash_y, touch_.bash_held(), "BASH");
+    static constexpr const char* kUpwards[] = {"     #     ", "    ###    ", "   #####   ", "  #######  ", " ######### ", "    ###    ", "    ###    ", "    ###    "};
+    static constexpr const char* kEye[] = {"    #####    ", "  ##     ##  ", " #   ###   # ", "#    ###    #", " #   ###   # ", "  ##     ##  ", "    #####    "};
+    button(TouchButton::Jump, touch_.offer().flying ? "UP" : "JUMP");
+    button(TouchButton::Bash, "BASH");
+    button(TouchButton::BashUp, "BASH", kUpwards);
+    button(TouchButton::Look, "LOOK", kEye);
+}
+
+void Host::draw_menu_corner(UiCanvas& c, int scale) const {
+    const TouchCircle& at = touch_.layout().menu;
+    const double k = 1.0 / scale;
+    const u32 line = argb(0xFFFFFF, 150), label = argb(0xFFFFFF, 220);
+    c.disc(at.x * k, at.y * k, at.r * k, kButtonBody);
+    c.ring(at.x * k, at.y * k, at.r * k, 2, line);
+    const int x = static_cast<int>(at.x * k), y = static_cast<int>(at.y * k), half = static_cast<int>(at.r * k * 0.45);
+    for (const int row : {-4, 0, 4}) {
+        c.fill({x - half + 1, y + row, 2 * half, 2}, kButtonShadow);
+        c.fill({x - half, y + row - 1, 2 * half, 2}, label);
+    }
 }
 
 UiLayer Host::ui() {
@@ -663,9 +726,11 @@ UiLayer Host::ui() {
     } else {
         // Most frames have identical controls. Skip the clear, redraw and full
         // pixel comparison, even while the game picture underneath changes.
+        std::array<bool, kTouchButtons> buttons_held{};
+        for (std::size_t b = 0; b < kTouchButtons; ++b) buttons_held[b] = touch_.held(static_cast<TouchButton>(b));
         const TouchPicture touch{window_w_, window_h_, code_macro_active() ? macro_level_ : -1,
                                  menu_picture_, code_entry_, gameplay_, pulse_key_,
-                                 touch_.jump_held(), touch_.bash_held(), touch_.stick_active(),
+                                 touch_.offer(), buttons_held, touch_.stick_active(),
                                  touch_.base_x(), touch_.base_y(), touch_.knob_x(), touch_.knob_y()};
         if (shown_touch_ == touch) return {w, h, shown_ui_, ui_version_};
         shown_touch_ = touch;
@@ -674,8 +739,10 @@ UiLayer Host::ui() {
     else canvas_.clear();
     if (overlay_.is_open()) overlay_.draw(canvas_, store_.active(), overlay_context());
     else if (levels_.is_open()) levels_.draw(canvas_, options_.touch);
-    else if (pause_.is_open()) pause_.draw(canvas_, options_.touch);
-    else draw_touch(canvas_, scale);
+    else if (pause_.is_open()) {
+        pause_.draw(canvas_, options_.touch);
+        if (options_.touch) draw_menu_corner(canvas_, scale);
+    } else draw_touch(canvas_, scale);
     if (canvas_.pixels() != shown_ui_) {
         shown_ui_ = canvas_.pixels();
         ++ui_version_;
