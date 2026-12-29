@@ -136,6 +136,7 @@ void AppLog::write(const char* s, std::streamsize n) {
     }
     file_.write(s, n);
     written_ += std::uintmax_t(n);
+    if (n > 0 && s[n - 1] == '\n') file_.flush();   // a console or a phone ends the program without asking it
 }
 
 void AppLog::flush() {

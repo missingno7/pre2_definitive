@@ -300,18 +300,18 @@ std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, c
     std::vector<u32> out(static_cast<std::size_t>(ww) * static_cast<std::size_t>(wh), 0xFF000000u);
     const platform::PixelRect r = platform::fit_frame(ww, wh, f.width, f.height, f.pixel_aspect, integer_scaling);
     for (int y = 0; y < r.h; ++y) {
-        const int sy = y * f.height / r.h;
+        const int sy = (2 * y + 1) * f.height / (2 * r.h);   // the point in the middle, as a graphics chip takes it
         for (int x = 0; x < r.w; ++x) {
-            const int sx = x * f.width / r.w;
+            const int sx = (2 * x + 1) * f.width / (2 * r.w);
             out[static_cast<std::size_t>(r.y + y) * static_cast<std::size_t>(ww) + static_cast<std::size_t>(r.x + x)] =
                 f.xrgb[static_cast<std::size_t>(sy) * static_cast<std::size_t>(f.width) + static_cast<std::size_t>(sx)];
         }
     }
     if (ui.width <= 0) return out;
     for (int y = 0; y < wh; ++y) {
-        const int sy = y * ui.height / wh;
+        const int sy = (2 * y + 1) * ui.height / (2 * wh);
         for (int x = 0; x < ww; ++x) {
-            const u32 c = ui.argb[static_cast<std::size_t>(sy) * static_cast<std::size_t>(ui.width) + static_cast<std::size_t>(x * ui.width / ww)];
+            const u32 c = ui.argb[static_cast<std::size_t>(sy) * static_cast<std::size_t>(ui.width) + static_cast<std::size_t>((2 * x + 1) * ui.width / (2 * ww))];
             const u32 a = c >> 24;
             if (a == 0) continue;
             u32& d = out[static_cast<std::size_t>(y) * static_cast<std::size_t>(ww) + static_cast<std::size_t>(x)];
@@ -836,6 +836,34 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             platform::print_out("selftest: wrote %s (window %dx%d, UI layer %dx%d)\n", o.selftest_window_shot.c_str(), ww, wh, last_ui.width,
                         last_ui.height);
         }
+        if (!o.selftest_screen.empty()) {
+            int ww = 0, wh = 0;
+            std::vector<u32> screen;
+            if (!p->present_and_read(last_presented, last_ui.width > 0 ? &last_ui : nullptr, screen, ww, wh) || !shell::write_png(o.selftest_screen, ww, wh, screen)) {
+                platform::print_err("selftest: cannot read the screen or write %s\n", o.selftest_screen.c_str());
+                return kExitError;
+            }
+            // A graphics chip may round a colour or an edge the other way: a pixel counts when it is
+            // unlike the one that should be there and all around it.
+            const std::vector<u32> wanted = compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling);
+            const auto alike = [](u32 a, u32 b) {
+                for (const int sh : {16, 8, 0})
+                    if (std::abs(static_cast<int>((a >> sh) & 0xFF) - static_cast<int>((b >> sh) & 0xFF)) > 10) return false;
+                return true;
+            };
+            std::size_t wrong = 0;
+            for (int y = 0; y < wh; ++y) {
+                for (int x = 0; x < ww; ++x) {
+                    const auto at = [&](int ax, int ay) { return static_cast<std::size_t>(ay) * static_cast<std::size_t>(ww) + static_cast<std::size_t>(ax); };
+                    bool found = false;
+                    for (int ay = std::max(0, y - 1); ay <= std::min(wh - 1, y + 1) && !found; ++ay)
+                        for (int ax = std::max(0, x - 1); ax <= std::min(ww - 1, x + 1) && !found; ++ax) found = alike(screen[at(x, y)], wanted[at(ax, ay)]);
+                    if (!found) ++wrong;
+                }
+            }
+            platform::print_out("selftest: wrote %s (the screen, %dx%d); %zu of %zu pixels are not as they should be\n", o.selftest_screen.c_str(), ww, wh, wrong, screen.size());
+            if (wrong * 1000 > screen.size()) return kExitError;
+        }
     } else {
         platform::print_out("done: %u frames presented in %.1f s, %.1f s of game time, vsync %s\n", r.frames, wall,
                     session->game().now().seconds(), p->vsync_active() ? "on" : "off");
@@ -859,10 +887,12 @@ int main(int argc, char** argv) {
         return 0;
     }
     try {
+        // On a console the log is the only place where a test can say something.
+        if (kConsole) log.open(platform::pref_path());
         if (options.platform_selftest) return platform_selftest();
-        // A scripted self-test writes no log file: the player's pre2.log (and the one before it)
+        // Elsewhere a scripted self-test writes no log file: the player's pre2.log (and the one before it)
         // stay those of real runs, where a diagnostic may be waiting to be read.
-        if (options.selftest_seconds <= 0.0) log.open(platform::pref_path());
+        if (!kConsole && options.selftest_seconds <= 0.0) log.open(platform::pref_path());
         return run_program(options, log);
     } catch (const std::exception& e) {
         platform::print_err("error: %s\n", e.what());

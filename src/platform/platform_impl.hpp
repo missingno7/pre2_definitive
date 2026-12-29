@@ -77,6 +77,7 @@ struct Platform::Impl {
     int pad_slot(SDL_JoystickID id) const;
     void dispatch(const SDL_Event& e);
     void set_fullscreen(bool on);
+    bool draw(const VideoFrame& frame, const UiLayer* ui);
     void push_window(WindowEvent::Kind k, int w = 0, int h = 0, bool fs = false);
 };
 

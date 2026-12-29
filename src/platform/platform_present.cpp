@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstring>
 
 #include "platform/platform_impl.hpp"
 
@@ -27,11 +29,40 @@ PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel
 }
 
 void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
-    Impl& s = *impl_;
-    if (s.suspended.load()) return;
+    if (!impl_->draw(frame, ui)) return;
+    SDL_RenderPresent(impl_->renderer);
+    ++impl_->presented;
+}
+
+bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std::vector<u32>& xrgb, int& width, int& height) {
+    if (!impl_->draw(frame, ui)) return false;
+    SDL_Surface* read = SDL_RenderReadPixels(impl_->renderer, nullptr);
+    SDL_Surface* made = read != nullptr ? SDL_ConvertSurface(read, SDL_PIXELFORMAT_XRGB8888) : nullptr;
+    if (made != nullptr) {
+        width = made->w;
+        height = made->h;
+        xrgb.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+        for (int y = 0; y < height; ++y)
+            std::memcpy(xrgb.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width),
+                        static_cast<const u8*>(made->pixels) + static_cast<std::ptrdiff_t>(y) * made->pitch, static_cast<std::size_t>(width) * 4);
+    } else {
+        SDL_Log("reading the picture back: %s", SDL_GetError());
+        SDL_ClearError();
+    }
+    SDL_DestroySurface(made);
+    SDL_DestroySurface(read);
+    SDL_RenderPresent(impl_->renderer);
+    ++impl_->presented;
+    return made != nullptr;
+}
+
+// Everything but showing it. False: nothing was drawn.
+bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
+    Impl& s = *this;
+    if (s.suspended.load()) return false;
     if (frame.width <= 0 || frame.height <= 0 ||
         frame.xrgb.size() < static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height)) {
-        return;
+        return false;
     }
     if (s.texture == nullptr || s.tex_w != frame.width || s.tex_h != frame.height) {
         if (s.texture != nullptr) SDL_DestroyTexture(s.texture);
@@ -41,7 +72,7 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
             SDL_Log("present: cannot create the frame texture: %s", SDL_GetError());
             SDL_ClearError();
             s.tex_w = s.tex_h = 0;
-            return;
+            return false;
         }
         SDL_SetTextureScaleMode(s.texture, s.cfg.filter == Filter::Linear ? SDL_SCALEMODE_LINEAR
                                                                            : SDL_SCALEMODE_NEAREST);
@@ -51,7 +82,7 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
     if (!SDL_UpdateTexture(s.texture, nullptr, frame.xrgb.data(), frame.width * 4)) {
         SDL_Log("present: texture update failed: %s", SDL_GetError());
         SDL_ClearError();
-        return;
+        return false;
     }
     int out_w = 0, out_h = 0;
     SDL_GetCurrentRenderOutputSize(s.renderer, &out_w, &out_h);
@@ -91,8 +122,7 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
             SDL_RenderTexture(s.renderer, s.ui_texture, nullptr, &all);
         }
     }
-    SDL_RenderPresent(s.renderer);
-    ++s.presented;
+    return true;
 }
 
 bool Platform::window_to_frame(float nx, float ny, float& fx, float& fy) const {

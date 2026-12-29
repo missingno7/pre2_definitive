@@ -52,6 +52,8 @@ const char* usage() {
            "                       exit 0 on success\n"
            "  --selftest-shot FILE with --selftest: write the last presented picture (PNG)\n"
            "  --selftest-window-shot FILE  with --selftest: the whole window, picture and UI\n"
+           "  --selftest-screen FILE  with --selftest: the same as the graphics chip drew it, read\n"
+           "                       back; exit code 1 if it is not the picture it should be\n"
            "  --selftest-menu overlay|pause|levels|touch  with --selftest: open it at the end, keep it 30\n"
            "                       frames and check the game stays paused\n"
            "  --selftest-idle      with --selftest: no scripted input, so the game runs its own\n"
@@ -116,6 +118,7 @@ Options parse_options(int argc, char** argv) {
             }
         } else if (a == "--selftest-shot" && has_value) o.selftest_shot = argv[++i];
         else if (a == "--selftest-window-shot" && has_value) o.selftest_window_shot = argv[++i];
+        else if (a == "--selftest-screen" && has_value) o.selftest_screen = argv[++i];
         else if (a == "--selftest-menu" && has_value) {
             o.selftest_menu = argv[++i];
             if (o.selftest_menu != "overlay" && o.selftest_menu != "pause" && o.selftest_menu != "levels" && o.selftest_menu != "touch") {
@@ -151,8 +154,8 @@ Options parse_options(int argc, char** argv) {
         }
     }
     if (o.error.empty() && o.expert && o.level < 0) o.error = "--expert needs --level";
-    if (o.error.empty() && (!o.selftest_window_shot.empty() || !o.selftest_menu.empty()) && o.selftest_seconds <= 0.0)
-        o.error = "--selftest-window-shot and --selftest-menu need --selftest";
+    if (o.error.empty() && (!o.selftest_window_shot.empty() || !o.selftest_screen.empty() || !o.selftest_menu.empty()) && o.selftest_seconds <= 0.0)
+        o.error = "--selftest-window-shot, --selftest-screen and --selftest-menu need --selftest";
     if (o.error.empty() && (o.selftest_idle || !o.selftest_frames.empty()) && o.selftest_seconds <= 0.0)
         o.error = "--selftest-idle and --selftest-frames need --selftest";
     return o;

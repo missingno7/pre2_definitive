@@ -5,7 +5,7 @@ here=$(dirname "$(readlink -f "$0")")
 lies=$(dirname "$(readlink -f "${APPIMAGE:-$0}")")
 if [ -z "$PRE2_GAME_DATA" ]; then
     for folder in "$lies/gamedata" "$lies"; do
-        if [ -n "$(find "$folder" -maxdepth 1 -iname sprites.sqz 2>/dev/null)" ]; then
+        if [ -n "$(find "$folder/" -maxdepth 1 -iname sprites.sqz 2>/dev/null)" ]; then
             export PRE2_GAME_DATA="$folder"
             break
         fi

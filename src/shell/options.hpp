@@ -25,6 +25,7 @@ struct Options {
     bool expert = false;            // --expert: with --level
     double selftest_seconds = 0.0;  // --selftest SECONDS: scripted run of the real game
     std::string selftest_shot;      // --selftest-shot FILE: the last presented picture as PNG
+    std::string selftest_screen;        // --selftest-screen FILE: the window as the renderer drew it, compared with the above
     std::string selftest_window_shot;   // --selftest-window-shot FILE: the window (picture + UI)
     std::string selftest_menu;      // --selftest-menu overlay|pause|levels: open it at the end
     bool selftest_idle = false;     // --selftest-idle: no scripted input (the attract demo comes up)
