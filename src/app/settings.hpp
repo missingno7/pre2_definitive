@@ -85,7 +85,6 @@ struct Settings {
     Simulation simulation = Simulation::Classic;
     bool responsive_controls = true;     // taps and early presses count (Game::request_responsive_controls)
     bool skip_intro = false;             // a fire key ends the TITUS and PRESENT title screens (read at program start)
-    bool menu_music = true;              // the title music comes back when the code screen is left (Game::request_menu_music)
     bool stick_jumps = false;            // the left stick jumps when pushed up; false: it aims a strike and climbs with the glider
     TouchArrangement touch;              // the touch controls: places, sizes, what is hidden (app/touch_editor.hpp)
     int touch_opacity = 60;              // percent
@@ -103,7 +102,7 @@ Settings default_settings(bool touch_device);
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, RunAhead, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
-    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro, MenuMusic, StickJumps,
+    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro, StickJumps,
     TouchOpacity, TouchLeftHanded, TouchLookAlways, TouchFixedStick,
     TouchFirst,   // + TouchPart
     KeyFirst = TouchFirst + kTouchParts,   // two for each action with keys (key_setting)

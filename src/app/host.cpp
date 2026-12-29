@@ -78,7 +78,6 @@ void Host::update_presentation() {
     session_.set_wide_simulation(static_cast<u16>(simulation_width(store_.active(), window_w_, window_h_)));
     session_.set_modern_camera(store_.active().modern_camera);
     session_.set_responsive_controls(store_.active().responsive_controls);
-    session_.set_menu_music(store_.active().menu_music);
     touch_.set_arrangement(store_.active().touch);
     const Settings& s = store_.active();
     AudioSettings a;

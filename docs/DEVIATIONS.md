@@ -166,10 +166,6 @@ differences are kept, since they are data:
 - Optional, off by default (`skip_intro`, `GameConfig::skippable_intro`): a fire key held during
   the TITUS picture or the PRESENT title ends it and continues at the point where the titles end
   anyway (fade to black, title music, menu). The original reads no key on either screen.
-- Optional, on by default in the program (`menu_music`, `GameConfig::menu_music_returns`; clear in the
-  reference configuration): the title music starts again when the ENTER CODE screen is left without
-  a code. The original begins its front end anew there, but starts that music only before the front
-  end, so the menu goes on with the code screen's.
 - There is no machine-speed dependence: waits that the original paces by the display retrace or
   by the timer are paced by the logical clocks of `runtime/scheduler.hpp`.
 

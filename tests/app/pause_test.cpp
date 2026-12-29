@@ -364,18 +364,16 @@ int main(int argc, char** argv) {
         tap(leave.x + leave.w / 2, leave.y + leave.h / 2);
         run(250);
         check(c.host->touch_menu(), "BACK leads to the menu, also from a wrong code");
-        check(active(kTitleMusic) && !active(kCodeMusic), "whose own music plays again");
+        check(active(kCodeMusic) && !active(kTitleMusic), "with the code screen's music, as in the original");
         run(300);
         check(c.host->touch_menu(), "and which stays");
 
-        // The device's Back does the same; with the setting off the music goes on as in the original.
+        // The device's Back does the same.
         check(to_code_screen(), "the code screen again");
-        c.session->set_menu_music(false);
         c.host->back();
         check(!c.host->paused(), "Back opens no dialog on the code screen");
         run(250);
         check(c.host->touch_menu(), "Back leads to the menu");
-        check(active(kCodeMusic) && !active(kTitleMusic), "the original's music when asked for");
     }
 
     if (failures) {

@@ -128,7 +128,6 @@ public:
         ahead_known_ = false;
     }
     // The responsive controls' request (Game::request_responsive_controls): in force at the next poll.
-    void set_menu_music(bool on) { game_->request_menu_music(on); }
     void set_responsive_controls(bool on) {
         game_->request_responsive_controls(on);
         ahead_known_ = false;

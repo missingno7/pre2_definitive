@@ -21,6 +21,7 @@ namespace pre2 {
 
 namespace {
 
+constexpr u8 kMusicTitle = 3;                     // resource slot of PRESENTA.TRK
 constexpr std::size_t kInputLogSeedBytes = 2048;
 
 // The demo shipped with the game (KEYB.SQZ): the input log (value and repeat count per entry,

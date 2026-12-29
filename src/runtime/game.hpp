@@ -167,9 +167,6 @@ public:
     // the next poll; demos always run the original controls.
     void request_responsive_controls(bool on) { st_->controls.requested = on; }
 
-    // GameConfig::menu_music_returns, from the next time the ENTER CODE screen is left.
-    void request_menu_music(bool on) { cfg_.menu_music_returns = on; }
-
 private:
     Sim sim();
     void run_machine();

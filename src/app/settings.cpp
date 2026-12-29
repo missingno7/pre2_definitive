@@ -71,7 +71,6 @@ constexpr Field kFields[kSettingCount] = {
     PRE2_CHOICE("simulation", "Simulation", kSimulations, "How far the game itself can see"),
     {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1, "Short taps and early presses count"},
     {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1, "A strike ends the two title screens"},
-    {"menu_music", "Menu music comes back", Kind::Bool, nullptr, 0, 0, 1, "Off: PASSWORD's goes on, as in 1993"},
     {"stick_jumps", "Stick up jumps", Kind::Bool, nullptr, 0, 0, 1, "Off: the stick aims, only buttons jump"},
     {"touch_opacity", "How solid they are (%)", Kind::Int, nullptr, 0, 20, 100, "The touch controls: faint or easy to see"},
     {"touch_left_handed", "Left-handed", Kind::Bool, nullptr, 0, 0, 1, "Buttons on the left, the stick on the right"},
@@ -189,7 +188,6 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::Simulation: return static_cast<double>(s.simulation);
         case SettingId::ResponsiveControls: return s.responsive_controls;
         case SettingId::SkipIntro: return s.skip_intro;
-        case SettingId::MenuMusic: return s.menu_music;
         case SettingId::StickJumps: return s.stick_jumps;
         case SettingId::TouchOpacity: return s.touch_opacity;
         case SettingId::TouchLeftHanded: return s.touch.left_handed;
@@ -233,7 +231,6 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::Simulation: s.simulation = static_cast<Simulation>(i); return;
         case SettingId::ResponsiveControls: s.responsive_controls = i != 0; return;
         case SettingId::SkipIntro: s.skip_intro = i != 0; return;
-        case SettingId::MenuMusic: s.menu_music = i != 0; return;
         case SettingId::StickJumps: s.stick_jumps = i != 0; return;
         case SettingId::TouchOpacity: s.touch_opacity = i; return;
         case SettingId::TouchLeftHanded: s.touch.left_handed = i != 0; return;

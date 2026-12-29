@@ -36,9 +36,7 @@ Fixed
 
 Changed
   - The password screen has a BACK button (B on a gamepad, Back on Android), and
-    a tap beside its keys no longer leaves it. The menu's own music plays again
-    afterwards; in the original the other one goes on (Game: Menu music comes
-    back).
+    a tap beside its keys no longer leaves it.
   - The widescreen picture mirrors the backdrop at its sides, and pixels are
     square. Before: black, and 4:3 as on old monitors (Display: Wide backdrop,
     Pixel shape). Settings you have changed yourself stay as they are.

@@ -333,7 +333,6 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `mute` | Boolean | off |
 | `spatial_effects` | with `enhanced` audio: effects are placed left or right by where they happen on screen | on |
 | `skip_intro` | a fire key or a tap during the two title pictures goes straight on to the menu; the original shows both for their fixed time | off (on for touch) |
-| `menu_music` | the menu's own music plays again after the password screen; in the original that screen's music goes on | on |
 | `key_left`, `key_right`, `key_down`, `key_jump`, `key_strike`, `key_strike_up`, `key_look`, `key_pause`; each also with `_2` for the secondary key | a letter or digit (its place on a US keyboard), `space`, `enter`, `ctrl`, `alt`, `left_shift`, `up`, `keypad_5`, `f1` and so on, or `none` | as described above |
 | `button_jump`, `button_strike`, `button_strike_up`, `button_look`, `button_pause`, `button_menu`; each also with `_2` | `south`, `east`, `west`, `north`, `back`, `start`, `left_stick`, `right_stick`, `left_shoulder`, `right_shoulder`, `left_trigger`, `right_trigger`, `none` | as described above |
 | `stick_jumps` | the gamepad's stick jumps when pushed up | off |

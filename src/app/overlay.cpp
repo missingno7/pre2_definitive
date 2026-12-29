@@ -36,7 +36,6 @@ constexpr OverlayRow kGameplay[] = {
     info("or new game; demos stay classic."),
     edit(SettingId::ResponsiveControls),
     edit(SettingId::SkipIntro),
-    edit(SettingId::MenuMusic),
 };
 constexpr OverlayRow kAudio[] = {
     edit(SettingId::Volume),        edit(SettingId::Mute),           edit(SettingId::Audio),
