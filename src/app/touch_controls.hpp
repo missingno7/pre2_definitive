@@ -6,12 +6,14 @@
 // held or the hero flies, so walking up a slope never jumps); round buttons on the right for JUMP
 // (up), BASH (fire), the strike upwards (up and fire) and LOOK (look around). Only buttons the hero
 // can use now are there (TouchOffer, from the game's state); one under a finger stays until it is
-// let go, and none ever moves. A finger slides from one of the first three to another. Menus: the whole screen is the input; a tap is one fire pulse, a vertical swipe is one
-// arrow (only where the screen reads arrows). Recognition is edge-driven: a finger that goes down
-// and up between two polls still counts once.
+// let go, and none ever moves by itself. A finger slides from one of the first three to another.
+// Menus: the whole screen is the input; a tap is one fire pulse, a vertical swipe is one arrow (only
+// where the screen reads arrows). Recognition is edge-driven: a finger that goes down and up between
+// two polls still counts once.
 //
-// Coordinates are window pixels, origin top-left. The layout is derived from the window size, so
-// it follows resizes and rotation.
+// The player arranges the controls (TouchArrangement, app/touch_editor.hpp): each has a corner of the
+// screen that it keeps its distance from, in units of the screen's shorter side, a size, and may be
+// hidden. So an arrangement fits every screen. Coordinates are window pixels, origin top-left.
 #pragma once
 
 #include <array>
@@ -22,8 +24,31 @@
 
 namespace pre2::app {
 
-enum class TouchButton : u8 { Jump, Bash, BashUp, Look, Count };
+enum class TouchButton : u8 { Jump, Bash, BashUp, Look, Pause, Count };
 inline constexpr std::size_t kTouchButtons = static_cast<std::size_t>(TouchButton::Count);
+// What can be arranged: the buttons (the same values), the menu corner, the stick.
+enum class TouchPart : u8 { Jump, Bash, BashUp, Look, Pause, Menu, Stick, Count };
+inline constexpr std::size_t kTouchParts = static_cast<std::size_t>(TouchPart::Count);
+
+// The place of one control.
+struct TouchSpot {
+    static constexpr int kMost = 4000, kMinSize = 60, kMaxSize = 200;
+    bool right = false, bottom = false;   // the corner
+    u16 x = 0, y = 0;                     // from it to the centre, thousandths of the shorter side
+    u8 size = 100;                        // percent
+    bool hidden = false;                  // never the menu
+    bool operator==(const TouchSpot&) const = default;
+};
+TouchSpot default_touch_spot(TouchPart p);
+
+struct TouchArrangement {
+    std::array<TouchSpot, kTouchParts> spots;
+    bool left_handed = false;   // everything mirrored; the spots stay as they are for the right hand
+    bool fixed_stick = false;   // the stick has a place (its spot) and is always seen; otherwise it comes to the thumb
+    bool look_always = false;   // LOOK does not wait until it is of use
+    TouchArrangement();
+    bool operator==(const TouchArrangement&) const = default;
+};
 
 struct TouchCircle {
     float x = 0, y = 0, r = 0;
@@ -31,16 +56,22 @@ struct TouchCircle {
 
 struct TouchLayout {
     float w = 0, h = 0, unit = 0;
-    float rest_x = 0, rest_y = 0;          // where the idle stick would be (it is not drawn)
-    float stick_radius = 0, knob_radius = 0;
-    float left_zone_x = 0;                 // a finger at x <= this may take the stick
-    float top_band = 0;                    // y < this does not take the stick (the menu corner lives here)
     std::array<TouchCircle, kTouchButtons> buttons{};
-    TouchCircle menu;                      // the corner button that opens and closes the pause dialog
+    std::array<bool, kTouchButtons> hidden{};
+    TouchCircle menu;                      // the button that opens and closes the pause dialog
+    TouchCircle stick;                     // its place when it is fixed; its size always
+    float knob_radius = 0;
+    bool fixed_stick = false, left_handed = false;
+    float zone_from = 0, zone_to = 0;      // a finger between these x may take a stick that is not fixed
+    float top_band = 0;                    // y < this does not (the menu corner lives here)
     const TouchCircle& button(TouchButton b) const { return buttons[static_cast<std::size_t>(b)]; }
+    const TouchCircle& part(TouchPart p) const { return p == TouchPart::Menu ? menu : p == TouchPart::Stick ? stick : buttons[static_cast<std::size_t>(p)]; }
+    bool takes_stick(float x, float y) const;
 };
 
-TouchLayout touch_layout(float w, float h);
+TouchLayout touch_layout(float w, float h, const TouchArrangement& arrangement = {});
+// The spot whose centre is at the point (kept inside the screen), with the size and visibility of `from`.
+TouchSpot touch_spot_at(const TouchLayout& layout, float x, float y, const TouchSpot& from);
 
 // Whether a finger at the point means the circle: a third more than its picture.
 bool touch_hits(const TouchCircle& c, float x, float y);
@@ -54,7 +85,7 @@ struct TouchOffer {
 };
 
 struct TouchKeys {
-    bool left = false, right = false, up = false, down = false, fire = false, look = false;
+    bool left = false, right = false, up = false, down = false, fire = false, look = false, pause = false;
     bool operator==(const TouchKeys&) const = default;
 };
 
@@ -64,6 +95,7 @@ public:
     static constexpr float kThreshold = 0.34f;   // per axis, of the stick radius
 
     void set_size(float w, float h);
+    void set_arrangement(const TouchArrangement& a);   // drops every finger when it changes something
     void set_offer(const TouchOffer& offer) { offer_ = offer; }
     void down(u64 id, float x, float y);
     void move(u64 id, float x, float y);
@@ -103,6 +135,7 @@ private:
     void release(std::size_t button);
     void update_knob();
 
+    TouchArrangement arrangement_;
     TouchLayout layout_ = touch_layout(1, 1);
     std::array<Finger, kFingers> fingers_{};
     int stick_ = -1;            // the finger slot that holds the stick

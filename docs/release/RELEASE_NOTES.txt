@@ -11,6 +11,9 @@ Android
   - More touch buttons: a strike upwards, and LOOK to see what lies ahead,
     which appears when the hero stands still. The menu button moved to the
     left corner. The stick steers the hang glider up as well.
+  - The touch buttons can be arranged ("Touch buttons" in the pause dialog):
+    drag them, change their size, hide them, make them fainter, mirror them
+    for the left hand, add a pause button or a stick that stays in one place.
 
 New settings, both on by default
   - Run-ahead (Display): the smooth settings without their delay of one game

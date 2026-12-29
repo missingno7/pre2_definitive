@@ -68,8 +68,9 @@ void window_size_for(const Settings& s, int& width, int& height) {
 }
 
 int ui_scale(int window_w, int window_h, bool touch) {
-    // Desktop: a canvas of at least about 400x300; touch: about 280 rows (larger targets).
-    const int s = touch ? window_h / 280 : std::min(window_w / 400, window_h / 300);
+    // Desktop: a canvas of at least about 400x300; touch: about 270 rows and more (larger targets;
+    // the PlayStation Vita's 544 are twice 272).
+    const int s = touch ? window_h / 272 : std::min(window_w / 400, window_h / 300);
     return std::max(1, s);
 }
 

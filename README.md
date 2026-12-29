@@ -197,6 +197,17 @@ appears when the hero stands still. With the hang glider the strikes go away
 and the stick steers up and down. The button in the left corner opens the
 pause dialog and closes it.
 
+<p align="center">
+  <img src="docs/media/touch_editor.png" width="78%" alt="The editor of the touch controls: JUMP is chosen, a panel in the middle has its size, Hide, how solid the buttons are, Left-handed, Fixed stick, LOOK always, Reset, Cancel and Done">
+</p>
+
+*Touch buttons* in the pause dialog (also *Settings, Touch*) lets you arrange
+them over your game: drag a button to its place, tap it to change its size or
+hide it. Hidden ones stay faintly visible there, also a PAUSE button that is
+hidden at first. The panel has more: how solid the buttons are, everything
+mirrored for the left hand, a stick that stays in one place, LOOK at all times,
+and *Reset*. The panel itself can be dragged out of the way.
+
 In a game the pause dialog can also give up the life or end the game, the
 original's F1 and F2. The menu gains a level select for the levels you have
 reached, in Beginner and in Expert; a pick types that level's own code into
@@ -292,6 +303,9 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `key_left`, `key_right`, `key_down`, `key_jump`, `key_strike`, `key_strike_up`, `key_look`, `key_pause`; each also with `_2` for the secondary key | a letter or digit (its place on a US keyboard), `space`, `enter`, `ctrl`, `alt`, `left_shift`, `up`, `keypad_5`, `f1` and so on, or `none` | as described above |
 | `button_jump`, `button_strike`, `button_strike_up`, `button_look`, `button_pause`, `button_menu`; each also with `_2` | `south`, `east`, `west`, `north`, `back`, `start`, `left_stick`, `right_stick`, `left_shoulder`, `right_shoulder`, `left_trigger`, `right_trigger`, `none` | as described above |
 | `stick_jumps` | the gamepad's stick jumps when pushed up | off |
+| `touch_opacity` | 20..100: how solid the touch controls are | `60` |
+| `touch_left_handed`, `touch_look_always`, `touch_fixed_stick` | the touch controls mirrored; LOOK at all times; the stick in one place | off |
+| `touch_jump`, `touch_bash`, `touch_bash_up`, `touch_look`, `touch_pause`, `touch_menu`, `touch_stick` | the nearest corner (`top_left`, `bottom_right`...), the distance from it across and down in thousandths of the screen's shorter side, the size in percent (60..200), and `hidden` if it is: `bottom_right 200 250 100`. Easier with the editor | as in the picture above |
 
 In widescreen the picture is 200 rows high and as wide as the shape asks: 356
 columns for 16:9 with square pixels, 428 with `crt` pixels, up to 2048. Rooms

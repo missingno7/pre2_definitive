@@ -1,7 +1,7 @@
 // The in-game settings overlay and the pause dialog: models and drawing, no SDL.
 //
-// The overlay has six tabs: Display (the picture's shape and the smooth settings), Window,
-// Gameplay (the simulation: the one setting that changes the game), Audio, and the keys and the gamepad's buttons. Each
+// The overlay has seven tabs, the last one only where there are touch controls: Display (the picture's shape and the smooth settings), Window,
+// Gameplay (the simulation: the one setting that changes the game), Audio, the keys, the gamepad's buttons and the touch controls. Each
 // editable row is one setting; a change takes effect at once and is saved alone (the host commits that one field).
 // A row that cannot apply here shows why instead of its value and cannot be edited. Keyboard,
 // gamepad, mouse and touch all reach it through Command, tap() and drag().
@@ -23,7 +23,7 @@
 
 namespace pre2::app {
 
-enum class OverlayTab : u8 { Display, Window, Gameplay, Audio, Keys, Gamepad, Count };
+enum class OverlayTab : u8 { Display, Window, Gameplay, Audio, Keys, Gamepad, Touch, Count };
 inline constexpr int kOverlayTabs = static_cast<int>(OverlayTab::Count);
 
 // What decides whether a row can apply on this machine and run.
@@ -41,7 +41,7 @@ struct OverlayContext {
 enum class UiCommand : u8 { Up, Down, Left, Right, Activate, Clear, NextTab, PrevTab, Close };
 
 struct UiAction {
-    enum class Kind : u8 { None, Changed, ControlsChanged, Close, Resume, OpenSettings, LoseLife, EndGame, Quit, OpenLevelSelect, PickLevel };
+    enum class Kind : u8 { None, Changed, ControlsChanged, Close, Resume, OpenSettings, EditTouch, LoseLife, EndGame, Quit, OpenLevelSelect, PickLevel };
     Kind kind = Kind::None;
     SettingId id = SettingId::Mode;   // Changed
     int level = 0;                    // PickLevel: level index 0..9
@@ -49,10 +49,10 @@ struct UiAction {
 };
 
 struct OverlayRow {
-    enum class Kind : u8 { Info, Setting, Bind, Reset };
+    enum class Kind : u8 { Info, Setting, Bind, Reset, EditTouch };
     Kind kind = Kind::Info;
     SettingId id = SettingId::Mode;   // Setting
-    const char* text = "";            // Info, Reset
+    const char* text = "";            // Info, Reset, EditTouch
     Action action = Action::Count;    // Bind
     constexpr bool editable() const { return kind != Kind::Info; }
 };
@@ -126,10 +126,10 @@ private:
 class PauseMenu {
 public:
     // Levels ("Continue from a level") is offered only while the game's menu picture is up, LoseLife
-    // and EndGame (the original's F1 and F2) only in a live game.
-    enum class Item : u8 { Resume, Levels, Settings, LoseLife, EndGame, Quit, Count };
+    // and EndGame (the original's F1 and F2) only in a live game, TouchButtons with touch controls.
+    enum class Item : u8 { Resume, Levels, Settings, TouchButtons, LoseLife, EndGame, Quit, Count };
 
-    void open(bool offer_levels = false, bool in_game = false);
+    void open(bool offer_levels = false, bool in_game = false, bool touch = false);
     void close() { open_ = false; }
     bool is_open() const { return open_; }
     int item() const { return item_; }            // index into the items shown

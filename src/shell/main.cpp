@@ -252,9 +252,9 @@ private:
             const float x = 0.2f * w, y = 0.7f * hgt;
             if (playing) {
                 finger(h, Phase::Down, kStick, x, y);
-                finger(h, Phase::Move, kStick, x + l.stick_radius, y);
+                finger(h, Phase::Move, kStick, x + l.stick.r, y);
             } else {
-                finger(h, Phase::Up, kStick, x + l.stick_radius, y);
+                finger(h, Phase::Up, kStick, x + l.stick.r, y);
             }
             right_ = playing;
         }
@@ -669,6 +669,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             if (menu_frames < 0 && session->game().now() >= selftest_end) {
                 if (o.selftest_menu == "overlay") host.open_overlay();
                 else if (o.selftest_menu == "levels") host.open_level_select();
+                else if (o.selftest_menu == "touch") host.open_touch_editor();
                 else host.open_pause();
                 menu_frames = 0;
                 menu_opened_at = session->game().now();

@@ -78,11 +78,23 @@ of use. The original has six inputs and every move is a combination of them:
 | strike low | Down + Fire | BASH with the stick down |
 | look around | keypad 5 | LOOK, offered after 0.4 s of standing still where the view can move |
 | give up the life, end the game | F1, F2 | in the pause dialog (for every device) |
-| pause | P | the menu button in the left corner; it closes the dialog as well |
+| pause | P | the menu button in the left corner, which closes the dialog as well; PAUSE, hidden at first, is the key P itself |
 
-A button that is of no use is not there, none ever moves, and one under a finger stays until it is
+A button that is of no use is not there, none ever moves by itself, and one under a finger stays until it is
 let go. A finger counts on a button up to a third beyond its picture, the nearest one wins, and a
 thumb that rolls from JUMP or either BASH onto another lets go of the first.
+
+`app/touch_editor.hpp` arranges them over the frozen game. Every control has a `TouchSpot`: the corner
+of the screen it is nearest to, its distance from there in thousandths of the screen's shorter side,
+and a size. So an arrangement made on a phone keeps its distances to the thumbs on a tablet.
+Mirroring for the left hand is applied after that; the spots stay as they are.
+
+- What is dragged slides along the others and the edge of the screen. What grows, or is shown again,
+  pushes the others aside; if there is no room, nothing changes and the panel says so.
+- The menu button cannot be hidden, neither here nor in `settings.json`, so the settings can always
+  be reached. Hidden controls are faint in the editor and may lie anywhere.
+- Nothing counts before *Done*. Back, or a gamepad's button, is *Done* as well; *Cancel* is not.
+- There are no buttons with a free choice of action: every action already has one.
 
 ## Keys and buttons
 
@@ -113,6 +125,8 @@ buttons. The settings hold a primary and a secondary binding for each.
 | `run_ahead_pictures` | run-ahead shows the delayed presentation's pictures one delay earlier, from the title screens to play |
 | `run_ahead_response` | the next picture reacts to a key at every phase of a frame |
 | `app_models`, `app_pause` | the touch layout on five screen shapes, each button and the rolls between them; LOOK moves the view; giving up a life and ending the game |
+| `app_models` | the editor: places for both hands and back, what is refused, the settings file; 3,000 random drags and presses on five screen shapes leave every control on the screen and none on another |
+| `app_pause` | JUMP dragged elsewhere works there and is saved; *Cancel*; PAUSE stops the game and lets it go on |
 | `app_gamepad` | the program with a gamepad alone, from the title screens through a level code to play and new buttons; two gamepads; Nintendo's A and B; new keys; touch controls beside a gamepad |
 | `app_models` | bindings, exchanges and names; 20,000 random changes never lose the menu button; settings of 0.1.1 |
 | `runtime_controls` | taps, early presses, strikes upwards, opposite directions, the comparison with the original controls, the demo |

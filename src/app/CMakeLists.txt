@@ -13,6 +13,7 @@ add_library(pre2-app STATIC
     progress.cpp
     settings.cpp
     touch_controls.cpp
+    touch_editor.cpp
     ui_canvas.cpp
 )
 target_include_directories(pre2-app PUBLIC ${PRE2_SRC})

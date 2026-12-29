@@ -11,28 +11,73 @@ bool in_circle(const TouchCircle& c, float x, float y, float reach) { return std
 
 bool touch_hits(const TouchCircle& c, float x, float y) { return in_circle(c, x, y, 1.33f); }
 
-TouchLayout touch_layout(float w, float h) {
-    // Landscape is assumed (the game is played sideways); portrait still works, cramped. `unit`
-    // keeps the controls one physical size across aspect ratios.
+namespace {
+// Radius at 100%, in units of the shorter side of the screen.
+constexpr float kPartRadius[kTouchParts] = {0.11f, 0.11f, 0.085f, 0.07f, 0.06f, 0.06f, 0.15f};
+}  // namespace
+
+// The buttons lie around the right thumb, measured from the corner it reaches from, so that they are
+// as far apart on every screen: JUMP at its rest, BASH beside it, the strike upwards above JUMP,
+// LOOK, needed only while standing, farthest. The menu is in the opposite corner: nothing for the
+// thumbs is near it. The pause button is there for those who want it.
+TouchSpot default_touch_spot(TouchPart p) {
+    switch (p) {
+        case TouchPart::Jump: return {true, true, 200, 250, 100, false};
+        case TouchPart::Bash: return {true, true, 470, 330, 100, false};
+        case TouchPart::BashUp: return {true, true, 230, 520, 100, false};
+        case TouchPart::Look: return {true, true, 160, 760, 100, false};
+        case TouchPart::Pause: return {false, false, 260, 100, 100, true};
+        case TouchPart::Menu: return {false, false, 100, 100, 100, false};
+        default: return {false, true, 300, 280, 100, false};
+    }
+}
+
+TouchArrangement::TouchArrangement() {
+    for (std::size_t i = 0; i < kTouchParts; ++i) spots[i] = default_touch_spot(static_cast<TouchPart>(i));
+}
+
+TouchLayout touch_layout(float w, float h, const TouchArrangement& a) {
+    // Landscape is assumed (the game is played sideways); portrait still works, cramped.
     TouchLayout l;
     l.w = w;
     l.h = h;
     l.unit = std::min(w, h);
-    l.rest_x = 0.17f * w;
-    l.rest_y = 0.72f * h;
-    l.stick_radius = 0.15f * l.unit;
-    l.knob_radius = 0.07f * l.unit;
-    l.left_zone_x = 0.48f * w;
+    l.left_handed = a.left_handed;
+    l.fixed_stick = a.fixed_stick;
+    const auto place = [&](TouchPart p) {
+        const TouchSpot& s = a.spots[static_cast<std::size_t>(p)];
+        const float r = std::min(kPartRadius[static_cast<std::size_t>(p)] * l.unit * static_cast<float>(s.size) / 100.0f, 0.5f * l.unit);
+        const float dx = static_cast<float>(s.x) * l.unit / 1000.0f, dy = static_cast<float>(s.y) * l.unit / 1000.0f;
+        const float x = std::clamp(s.right ? w - dx : dx, r, std::max(r, w - r));
+        return TouchCircle{a.left_handed ? w - x : x, std::clamp(s.bottom ? h - dy : dy, r, std::max(r, h - r)), r};
+    };
+    for (std::size_t i = 0; i < kTouchButtons; ++i) {
+        l.buttons[i] = place(static_cast<TouchPart>(i));
+        l.hidden[i] = a.spots[i].hidden;
+    }
+    l.menu = place(TouchPart::Menu);
+    l.stick = place(TouchPart::Stick);
+    l.knob_radius = 0.47f * l.stick.r;
+    l.zone_from = a.left_handed ? 0.52f * w : 0;
+    l.zone_to = a.left_handed ? w : 0.48f * w;
     l.top_band = 0.16f * h;
-    // The buttons lie around the right thumb, measured from the corner it reaches from, so that
-    // they are as far apart on every screen: JUMP at its rest, BASH beside it, the strike upwards
-    // above JUMP, LOOK, needed only while standing, farthest.
-    const auto from_corner = [&](float x, float y, float r) { return TouchCircle{w - x * l.unit, h - y * l.unit, r * l.unit}; };
-    l.buttons = {from_corner(0.20f, 0.25f, 0.11f), from_corner(0.47f, 0.33f, 0.11f), from_corner(0.23f, 0.52f, 0.085f),
-                 from_corner(0.16f, 0.76f, 0.07f)};
-    // The opposite corner: nothing for the thumbs is near it.
-    l.menu = {0.10f * l.unit, 0.10f * l.unit, 0.06f * l.unit};
     return l;
+}
+
+bool TouchLayout::takes_stick(float x, float y) const {
+    if (fixed_stick) return std::hypot(x - stick.x, y - stick.y) <= 1.5f * stick.r;
+    return x >= zone_from && x <= zone_to && y >= top_band;
+}
+
+TouchSpot touch_spot_at(const TouchLayout& l, float x, float y, const TouchSpot& from) {
+    if (l.left_handed) x = l.w - x;
+    TouchSpot s = from;
+    s.right = x > 0.5f * l.w;
+    s.bottom = y > 0.5f * l.h;
+    const auto part = [&](float distance) { return static_cast<u16>(std::clamp(std::lround(1000.0f * distance / std::max(1.0f, l.unit)), 0l, static_cast<long>(TouchSpot::kMost))); };
+    s.x = part(s.right ? l.w - x : x);
+    s.y = part(s.bottom ? l.h - y : y);
+    return s;
 }
 
 // ---- the code keypad ----------------------------------------------------------------------------
@@ -82,7 +127,15 @@ TouchButtonRect menu_code_button(float w, float h) { return menu_button(w, h, 1)
 // ---- gameplay -----------------------------------------------------------------------------------
 
 void TouchControls::set_size(float w, float h) {
-    if (w != layout_.w || h != layout_.h) layout_ = touch_layout(w, h);
+    if (w != layout_.w || h != layout_.h) layout_ = touch_layout(w, h, arrangement_);
+    update_knob();
+}
+
+void TouchControls::set_arrangement(const TouchArrangement& a) {
+    if (a == arrangement_) return;
+    arrangement_ = a;
+    layout_ = touch_layout(layout_.w, layout_.h, a);
+    reset();
 }
 
 int TouchControls::find(u64 id) const {
@@ -92,10 +145,11 @@ int TouchControls::find(u64 id) const {
 }
 
 bool TouchControls::offered(TouchButton b) const {
+    if (layout_.hidden[static_cast<std::size_t>(b)]) return false;
     switch (b) {
         case TouchButton::Bash:
         case TouchButton::BashUp: return offer_.strikes;
-        case TouchButton::Look: return offer_.look;
+        case TouchButton::Look: return offer_.look || arrangement_.look_always;
         default: return true;
     }
 }
@@ -127,10 +181,10 @@ void TouchControls::down(u64 id, float x, float y) {
     }
     if (hit != kTouchButtons) {
         press(hit, slot);
-    } else if (stick_ < 0 && x <= layout_.left_zone_x && y >= layout_.top_band) {
+    } else if (stick_ < 0 && layout_.takes_stick(x, y)) {
         stick_ = slot;
-        base_x_ = x;   // floating stick: the base goes under the thumb
-        base_y_ = y;
+        base_x_ = layout_.fixed_stick ? layout_.stick.x : x;   // floating stick: the base goes under the thumb
+        base_y_ = layout_.fixed_stick ? layout_.stick.y : y;
     } else {
         return;
     }
@@ -178,13 +232,13 @@ void TouchControls::reset() {
 
 void TouchControls::update_knob() {
     if (stick_ < 0) {
-        base_x_ = knob_x_ = layout_.rest_x;
-        base_y_ = knob_y_ = layout_.rest_y;
+        base_x_ = knob_x_ = layout_.stick.x;
+        base_y_ = knob_y_ = layout_.stick.y;
         return;
     }
     const Finger& f = fingers_[static_cast<std::size_t>(stick_)];
     float reach_x = f.x - base_x_, reach_y = f.y - base_y_;
-    const float dist = std::hypot(reach_x, reach_y), r = layout_.stick_radius;
+    const float dist = std::hypot(reach_x, reach_y), r = layout_.stick.r;
     if (dist > r && dist > 0) {   // the knob stays on the ring
         reach_x *= r / dist;
         reach_y *= r / dist;
@@ -198,12 +252,13 @@ TouchKeys TouchControls::poll() {
     const bool bash_up = held(TouchButton::BashUp);
     const bool jump = held(TouchButton::Jump) || bash_up, bash = held(TouchButton::Bash) || bash_up;
     k.look = held(TouchButton::Look);
+    k.pause = held(TouchButton::Pause);
     for (ButtonState& b : buttons_) {
         b.polled = b.finger >= 0;
         b.tapped = false;
     }
     if (stick_ >= 0) {
-        const float r = layout_.stick_radius;
+        const float r = layout_.stick.r;
         const float tilt_x = knob_x_ - base_x_, tilt_y = knob_y_ - base_y_;
         if (std::hypot(tilt_x, tilt_y) >= kDeadZone * r) {
             const float t = kThreshold * r;

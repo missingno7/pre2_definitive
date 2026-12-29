@@ -30,6 +30,7 @@
 #include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
+#include "app/touch_editor.hpp"
 #include "app/ui_canvas.hpp"
 
 namespace pre2::app {
@@ -96,15 +97,17 @@ public:
     void advance(LogicalDuration wall);
 
     // Menus.
-    bool paused() const { return overlay_.is_open() || pause_.is_open() || levels_.is_open(); }
+    bool paused() const { return overlay_.is_open() || pause_.is_open() || levels_.is_open() || editor_.is_open(); }
     void open_overlay();
     void open_pause();
     void open_level_select();
+    void open_touch_editor();                  // from the settings or the pause dialog, where it leads back to
     void close_menus();
     bool quit_requested() const { return quit_ || session_.quit_requested(); }
     const Overlay& overlay() const { return overlay_; }
     const PauseMenu& pause_menu() const { return pause_; }
     const LevelSelect& level_select() const { return levels_; }
+    const TouchEditor& touch_editor() const { return editor_; }
     const ProgressStore& progress() const { return *progress_; }
 
     // Output: the game picture (pixel_aspect as the settings show it) and the UI layer (empty
@@ -157,12 +160,14 @@ private:
     bool screen_pad(PadInput input);           // the hints and the code keypad; true: the press is used up
     void apply_pad();                          // what the gamepads hold down -> the game's keys
     void repeat_pad(LogicalDuration wall);     // a direction held in a menu
-    void controls_changed();
     void apply_touch();
     void pulse(Key k);
     OverlayContext overlay_context() const;
     void draw_touch(UiCanvas& c, int scale);
     void draw_menu_corner(UiCanvas& c, int scale) const;
+    void close_touch_editor(bool keep);
+    void open_pause_menu();
+    void commit_changed(SettingId from, SettingId to);   // of the settings [from, to) those that differ from the saved ones
     void update_offer();                       // what the touch controls show, from the hero's state
     void start_macro(int level, bool expert);
     void load_macro_code();
@@ -196,6 +201,8 @@ private:
     Overlay overlay_;
     PauseMenu pause_;
     LevelSelect levels_;
+    TouchEditor editor_;
+    bool editor_from_overlay_ = false;
     bool overlay_from_pause_ = false;
     bool levels_from_pause_ = false;
     bool quit_ = false;

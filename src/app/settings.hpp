@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/touch_controls.hpp"
 #include "core/int.hpp"
 #include "core/keys.hpp"
 #include "render/faithful.hpp"
@@ -85,6 +86,8 @@ struct Settings {
     bool responsive_controls = true;     // taps and early presses count (Game::request_responsive_controls)
     bool skip_intro = false;             // a fire key ends the TITUS and PRESENT title screens (read at program start)
     bool stick_jumps = false;            // the left stick jumps when pushed up; false: it aims a strike and climbs with the glider
+    TouchArrangement touch;              // the touch controls: places, sizes, what is hidden (app/touch_editor.hpp)
+    int touch_opacity = 60;              // percent
     std::array<std::array<Key, kBindings>, kKeyActions> keys{};              // by Action
     std::array<std::array<PadSlot, kBindings>, kButtonActions> buttons{};    // by Action from Jump on
 
@@ -100,11 +103,14 @@ enum class SettingId : u8 {
     Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, RunAhead, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
     Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro, StickJumps,
-    KeyFirst,   // two for each action with keys (key_setting)
+    TouchOpacity, TouchLeftHanded, TouchLookAlways, TouchFixedStick,
+    TouchFirst,   // + TouchPart
+    KeyFirst = TouchFirst + kTouchParts,   // two for each action with keys (key_setting)
     ButtonFirst = KeyFirst + kKeyActions * kBindings,   // two for each action with buttons (button_setting)
     Count = ButtonFirst + kButtonActions * kBindings
 };
 inline constexpr std::size_t kSettingCount = static_cast<std::size_t>(SettingId::Count);
+inline SettingId touch_setting(TouchPart p) { return static_cast<SettingId>(static_cast<std::size_t>(SettingId::TouchFirst) + static_cast<std::size_t>(p)); }
 inline SettingId key_setting(Action a, std::size_t which) {
     return static_cast<SettingId>(static_cast<std::size_t>(SettingId::KeyFirst) + static_cast<std::size_t>(a) * kBindings + which);
 }

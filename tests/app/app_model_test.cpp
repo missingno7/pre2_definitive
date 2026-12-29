@@ -22,6 +22,7 @@
 #include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
+#include "app/touch_editor.hpp"
 #include "app/ui_canvas.hpp"
 #include "game/tables/frontend.hpp"
 
@@ -440,7 +441,7 @@ void touch_math() {
     TouchControls t;
     t.set_size(w, h);
     const TouchLayout& l = t.layout();
-    const float r = l.stick_radius;
+    const float r = l.stick.r;
     // Stick: inside the dead zone nothing; past the threshold a direction.
     t.down(1, 300, 600);
     check(t.poll() == TouchKeys{}, "stick at rest");
@@ -514,8 +515,9 @@ void touch_math() {
     for (const auto& [sw, sh] : {std::pair{960.f, 720.f}, {1280.f, 720.f}, {2340.f, 1080.f}, {2560.f, 1080.f}, {1920.f, 1200.f}}) {
         const TouchLayout s = touch_layout(sw, sh);
         for (std::size_t i = 0; i < kTouchButtons; ++i) {
+            if (s.hidden[i]) continue;
             const TouchCircle& c = s.buttons[i];
-            check(c.x + c.r < sw && c.y + c.r < sh && c.y - c.r > 0 && c.x - c.r > s.left_zone_x, "button on the right half of the screen");
+            check(c.x + c.r < sw && c.y + c.r < sh && c.y - c.r > 0 && c.x - c.r > s.zone_to, "button on the right half of the screen");
             for (std::size_t j = i + 1; j < kTouchButtons; ++j)
                 check(std::hypot(c.x - s.buttons[j].x, c.y - s.buttons[j].y) > c.r + s.buttons[j].r, "buttons apart");
         }
@@ -572,6 +574,195 @@ void touch_math() {
     for (int i = 0; i < kCodeKeypadKeys; ++i) {
         const Key key = code_keypad_key(i);
         check(tables::kCodeScanCharTable[static_cast<std::size_t>(key)] == kCodeKeypadLabels[i], "keypad key types its digit");
+    }
+}
+
+// The player's arrangement of the touch controls.
+void touch_arrangement() {
+    const float w = 2340, h = 1080;
+    TouchArrangement a;
+    const TouchLayout plain = touch_layout(w, h, a);
+    // A place on the screen and back, everywhere, for both hands.
+    for (const bool left : {false, true}) {
+        a.left_handed = left;
+        const TouchLayout l = touch_layout(w, h, a);
+        for (const auto& [x, y] : {std::pair{300.f, 300.f}, {2000.f, 250.f}, {400.f, 800.f}, {1800.f, 850.f}, {1170.f, 540.f}}) {
+            TouchArrangement moved = a;
+            moved.spots[0] = touch_spot_at(l, x, y, a.spots[0]);
+            const TouchCircle at = touch_layout(w, h, moved).button(TouchButton::Jump);
+            check(std::hypot(at.x - x, at.y - y) < 1.5f, "a spot is where it was put");
+        }
+    }
+    const TouchLayout mirrored = touch_layout(w, h, a);
+    for (std::size_t i = 0; i < kTouchButtons; ++i)
+        check(std::fabs(mirrored.buttons[i].x - (w - plain.buttons[i].x)) < 0.01f && mirrored.buttons[i].y == plain.buttons[i].y, "mirrored for the left hand");
+    check(!mirrored.takes_stick(300, 800) && mirrored.takes_stick(w - 300, 800), "and so is the stick's side");
+
+    TouchControls t;
+    t.set_size(w, h);
+    TouchArrangement b;
+    b.spots[static_cast<std::size_t>(TouchPart::Bash)].hidden = true;
+    b.spots[static_cast<std::size_t>(TouchPart::Pause)].hidden = false;
+    b.look_always = true;
+    b.fixed_stick = true;
+    t.set_arrangement(b);
+    const TouchLayout l = t.layout();
+    check(!t.shown(TouchButton::Bash) && t.shown(TouchButton::Pause) && t.shown(TouchButton::Look), "hidden, shown, LOOK at all times");
+    t.down(1, l.button(TouchButton::Bash).x, l.button(TouchButton::Bash).y);
+    check(t.poll() == TouchKeys{}, "a hidden button does nothing");
+    t.up(1);
+    t.down(1, l.button(TouchButton::Pause).x, l.button(TouchButton::Pause).y);
+    TouchKeys k = t.poll();
+    check(k.pause && !k.up && !k.fire, "PAUSE");
+    t.up(1);
+    t.poll();
+    // The fixed stick: only near its place, and it answers to where the thumb is on it.
+    t.down(2, l.stick.x + 3 * l.stick.r, l.stick.y);
+    check(!t.stick_active(), "the fixed stick is not taken from afar");
+    t.up(2);
+    t.down(2, l.stick.x + 0.8f * l.stick.r, l.stick.y);
+    k = t.poll();
+    check(k.right && t.base_x() == l.stick.x, "the fixed stick stays and gives a direction at once");
+    t.set_arrangement(b);
+    check(t.stick_active(), "the same arrangement again changes nothing");
+    t.set_arrangement({});
+    check(!t.stick_active(), "another one drops the fingers");
+
+    // The settings file.
+    const Settings defaults = default_settings(false);
+    std::vector<std::string> warnings;
+    SettingsDocument doc, again;
+    check(parse_settings(R"({"version": 2, "touch_jump": "top_left 123 456 150", "touch_look": "bottom_right 160 760 100 hidden", "touch_menu": "top_right 90 90 80",
+        "touch_stick": "bottom_left 350 300 120", "touch_opacity": 40, "touch_left_handed": true, "touch_fixed_stick": true})", defaults, doc, warnings) && warnings.empty(),
+          "an arrangement is read");
+    check(doc.values.touch.spots[0] == TouchSpot{false, false, 123, 456, 150, false} && doc.values.touch.spots[3].hidden && doc.values.touch.left_handed &&
+              doc.values.touch.fixed_stick && !doc.values.touch.look_always && doc.values.touch_opacity == 40,
+          "with everything in it");
+    const std::string text = serialize_settings(doc);
+    check(parse_settings(text, defaults, again, warnings) && again.values == doc.values && text.find("touch_bash") == std::string::npos, "and written, only what is changed");
+    Settings s;
+    for (const char* bad : {"", "middle 1 2 100", "top_left 1 2", "top_left 1 2 30", "top_left -1 2 100", "top_left 1 9999 100", "top_left 1 2 100 gone", "top_left 1 2x 100", "top_left  1 2 100"})
+        check(!set_setting(s, touch_setting(TouchPart::Jump), bad) && s == Settings{}, "not a place");
+    check(!set_setting(s, touch_setting(TouchPart::Menu), "top_left 100 100 100 hidden"), "the menu button cannot be hidden");
+}
+
+bool arrangement_sound(const TouchEditor& e) {
+    const TouchLayout& l = e.layout();
+    for (std::size_t i = 0; i < kTouchParts; ++i) {
+        const auto p = static_cast<TouchPart>(i);
+        const auto there = [&](TouchPart q) { return !e.arrangement().spots[static_cast<std::size_t>(q)].hidden && (q != TouchPart::Stick || e.arrangement().fixed_stick); };
+        const TouchCircle& c = l.part(p);
+        if (c.x - c.r < -0.6f || c.y - c.r < -0.6f || c.x + c.r > l.w + 0.6f || c.y + c.r > l.h + 0.6f) return false;
+        for (std::size_t j = i + 1; j < kTouchParts; ++j) {
+            const TouchCircle& o = l.part(static_cast<TouchPart>(j));
+            if (there(p) && there(static_cast<TouchPart>(j)) && std::hypot(c.x - o.x, c.y - o.y) < c.r + o.r - 1.0f) return false;
+        }
+    }
+    return true;
+}
+
+void touch_editor() {
+    const float w = 2340, h = 1080;
+    const int scale = ui_scale(2340, 1080, true);
+    Settings s;
+    TouchEditor e;
+    UiCanvas canvas;
+    canvas.resize(2340 / scale, 1080 / scale);
+    using B = TouchEditor::Button;
+    const auto spot = [&](TouchPart p) { return e.arrangement().spots[static_cast<std::size_t>(p)]; };
+    const auto tap = [&](float x, float y) { e.down(x, y, scale); return e.up(x, y); };
+    const auto tap_part = [&](TouchPart p) { tap(e.layout().part(p).x, e.layout().part(p).y); };
+    const auto drag = [&](TouchPart p, float x, float y) {
+        const TouchCircle at = e.layout().part(p);
+        e.down(at.x, at.y, scale);
+        for (int i = 1; i <= 20; ++i) e.move(at.x + (x - at.x) * static_cast<float>(i) / 20, at.y + (y - at.y) * static_cast<float>(i) / 20);
+        e.up(x, y);
+    };
+    const auto press = [&](B b) {
+        e.draw(canvas, scale);
+        const Rect r = e.button_rect(b);
+        return tap(static_cast<float>((r.x + r.w / 2) * scale), static_cast<float>((r.y + r.h / 2) * scale));
+    };
+    e.open(s, w, h);
+    e.draw(canvas, scale);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(B::Count); ++i) {
+        const Rect r = e.button_rect(static_cast<B>(i));
+        check(r.x >= 0 && r.y >= 0 && r.x + r.w <= canvas.width() && r.y + r.h <= canvas.height() && r.h * scale >= 54, "the panel's buttons are on the screen and big enough");
+    }
+    check(arrangement_sound(e), "the default is sound");
+    // A tap chooses, a trembling one too; a drag moves.
+    tap_part(TouchPart::Jump);
+    check(e.chosen() == TouchPart::Jump && e.arrangement() == TouchArrangement{}, "a tap chooses and moves nothing");
+    drag(TouchPart::Jump, 1500, 900);
+    check(std::hypot(e.layout().part(TouchPart::Jump).x - 1500, e.layout().part(TouchPart::Jump).y - 900) < 1.5f, "a drag moves");
+    // Onto another one, and off the screen.
+    const TouchCircle bash = e.layout().part(TouchPart::Bash);
+    drag(TouchPart::Jump, bash.x, bash.y);
+    check(arrangement_sound(e) && std::hypot(e.layout().part(TouchPart::Bash).x - bash.x, e.layout().part(TouchPart::Bash).y - bash.y) < 0.1f, "it stops at another one, which stays");
+    drag(TouchPart::Jump, w + 500, h + 500);
+    check(arrangement_sound(e), "it stays on the screen");
+    // Sizes: one, then all.
+    tap_part(TouchPart::Look);
+    for (int i = 0; i < 30; ++i) press(B::Larger);
+    check(spot(TouchPart::Look).size > 150 && spot(TouchPart::Jump).size == 100 && arrangement_sound(e), "larger, and the others make room");
+    tap(1170, 60);
+    check(e.chosen() == TouchPart::Count, "a tap beside them chooses none");
+    for (int i = 0; i < 30; ++i) press(B::Larger);
+    check(spot(TouchPart::Jump).size > 100 && arrangement_sound(e), "all larger, as far as there is room");
+    for (int i = 0; i < 30; ++i) press(B::Smaller);
+    check(spot(TouchPart::Look).size == TouchSpot::kMinSize && spot(TouchPart::Menu).size == TouchSpot::kMinSize && arrangement_sound(e), "all smaller, as far as it goes");
+    // Hide and show; never the menu.
+    tap_part(TouchPart::Bash);
+    press(B::Hide);
+    check(spot(TouchPart::Bash).hidden, "hidden");
+    const TouchCircle look = e.layout().part(TouchPart::Look);
+    drag(TouchPart::Bash, look.x, look.y);
+    check(spot(TouchPart::Bash).hidden && arrangement_sound(e), "a hidden one may lie anywhere");
+    press(B::Hide);
+    check(!spot(TouchPart::Bash).hidden && arrangement_sound(e), "shown again, and moved clear");
+    tap_part(TouchPart::Menu);
+    press(B::Hide);
+    check(!spot(TouchPart::Menu).hidden, "the menu button stays");
+    // The rest of the panel.
+    press(B::Stronger);
+    press(B::LeftHanded);
+    press(B::FixedStick);
+    press(B::LookAlways);
+    check(e.arrangement().left_handed && e.arrangement().fixed_stick && e.arrangement().look_always && arrangement_sound(e), "the switches");
+    drag(TouchPart::Stick, 1900, 700);
+    check(e.chosen() == TouchPart::Stick && arrangement_sound(e), "a fixed stick can be dragged");
+    // Cancel and Done.
+    check(press(B::Cancel) == TouchEditor::Result::Cancel && !e.finish(false, s) && s == Settings{} && !e.is_open(), "Cancel changes nothing");
+    e.open(s, w, h);
+    drag(TouchPart::Jump, 1500, 900);
+    press(B::Fainter);
+    check(press(B::Done) == TouchEditor::Result::Done && e.finish(true, s) && s.touch.spots[0] != TouchArrangement{}.spots[0] && s.touch_opacity == 50, "Done keeps it");
+    e.open(s, w, h);
+    press(B::Reset);
+    check(e.arrangement() == TouchArrangement{} && e.finish(true, s) && s == Settings{}, "Reset");
+    e.open(s, w, h);
+    check(!e.finish(true, s), "nothing done, nothing to save");
+    // Random work on every shape of screen leaves it sound, and every panel fits.
+    u32 seed = 12345;
+    const auto random = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return static_cast<int>((seed >> 8) % static_cast<u32>(n)); };
+    for (const auto& [sw, sh] : {std::pair{960, 544}, {960, 720}, {1280, 720}, {2340, 1080}, {2048, 1536}}) {
+        const int k = ui_scale(sw, sh, true);
+        canvas.resize(sw / k, sh / k);
+        e.open(Settings{}, static_cast<float>(sw), static_cast<float>(sh));
+        for (int i = 0; i < 600; ++i) {
+            e.draw(canvas, k);
+            const Rect done = e.button_rect(B::Done), first = e.button_rect(B::Smaller);
+            check(first.y >= 0 && done.y + done.h <= canvas.height() && done.x + done.w <= canvas.width(), "the panel fits");
+            const auto x = static_cast<float>(random(sw)), y = static_cast<float>(random(sh));
+            e.down(x, y, k);
+            for (int m = random(6); m > 0; --m) e.move(static_cast<float>(random(sw + 200) - 100), static_cast<float>(random(sh + 200) - 100));
+            e.up(static_cast<float>(random(sw)), static_cast<float>(random(sh)));
+            if (i % 3 == 0) e.press(static_cast<B>(random(static_cast<int>(B::Reset))));
+            if (!arrangement_sound(e)) {
+                check(false, "random work leaves it sound");
+                break;
+            }
+        }
     }
 }
 
@@ -751,6 +942,8 @@ int main(int argc, char** argv) {
     display_layout();
     overlay_model(dir);
     touch_math();
+    touch_arrangement();
+    touch_editor();
     progress_model(dir);
     level_select_model();
     if (failures) {

@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
     const u64 planted = t.host->ui().version;
     check(planted != released, "stick appears");
     p.phase = PointerInput::Phase::Move;
-    p.x += l.stick_radius;
+    p.x += l.stick.r;
     t.host->pointer(p);
     check(t.host->ui().version != planted, "stick knob moves");
     const LogicalTime before = t.now();
@@ -208,10 +208,58 @@ int main(int argc, char** argv) {
     check(view() != from, "LOOK moves the view");
     t.host->pointer({PointerInput::Phase::Up, 9, look.x, look.y});
     t.host->pointer({PointerInput::Phase::Down, 7, 200, 500});
-    t.host->pointer({PointerInput::Phase::Move, 7, 200 + l.stick_radius, 500});
+    t.host->pointer({PointerInput::Phase::Move, 7, 200 + l.stick.r, 500});
     for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
     check(!look_shown(), "no LOOK while he runs");
     t.host->pointer({PointerInput::Phase::Up, 7, 200, 500});
+    // The editor of the buttons, from the dialog: JUMP to another place, which counts in play and is saved.
+    const auto finger = [&](PointerInput::Phase phase, float x, float y) { t.host->pointer({phase, 31, x, y}); };
+    const auto tap_editor = [&](TouchEditor::Button b) {
+        const UiLayer u = t.host->ui();   // drawn: the buttons have their places
+        const Rect r = t.host->touch_editor().button_rect(b);
+        const float k = 960.0f / static_cast<float>(u.width), x = static_cast<float>(r.x + r.w / 2) * k, y = static_cast<float>(r.y + r.h / 2) * k;
+        finger(PointerInput::Phase::Down, x, y);
+        finger(PointerInput::Phase::Up, x, y);
+    };
+    t.host->back();
+    check(t.host->pause_menu().is_open(), "the dialog again");
+    t.host->open_touch_editor();
+    check(t.host->touch_editor().is_open() && t.host->paused() && !t.host->pause_menu().is_open(), "the editor instead of the dialog");
+    const LogicalTime frozen = t.now();
+    finger(PointerInput::Phase::Down, jump.x, jump.y);
+    finger(PointerInput::Phase::Move, 500, 600);
+    finger(PointerInput::Phase::Up, 500, 600);
+    t.host->advance(kFrame);
+    check(t.now() == frozen, "the game stands still");
+    tap_editor(TouchEditor::Button::Done);
+    check(!t.host->touch_editor().is_open() && t.host->pause_menu().is_open(), "Done leads back to the dialog");
+    check(t.store->active().touch.spots[0] != default_touch_spot(TouchPart::Jump) && t.store->saved().values.touch == t.store->active().touch, "and saves");
+    t.host->back();
+    finger(PointerInput::Phase::Down, 500, 600);
+    check(t.host->touch_controls().held(TouchButton::Jump), "JUMP is where it was put");
+    finger(PointerInput::Phase::Up, 500, 600);
+    // Cancel; and the keys of the pause: Back keeps what was done.
+    t.host->back();
+    t.host->open_touch_editor();
+    const TouchArrangement kept = t.store->active().touch;
+    t.host->ui();
+    tap_editor(TouchEditor::Button::LeftHanded);
+    tap_editor(TouchEditor::Button::Cancel);
+    check(t.host->pause_menu().is_open() && t.store->active().touch == kept, "Cancel");
+    // PAUSE is the game's own key P.
+    t.store->active().touch.spots[static_cast<std::size_t>(TouchPart::Pause)].hidden = false;
+    t.host->back();
+    t.host->set_window(960, 720);
+    for (int i = 0; i < 120; ++i) t.host->advance(kFrame);
+    const TouchCircle pause = t.host->touch_controls().layout().button(TouchButton::Pause);
+    const auto still = [&] { return t.session->game().state().flow.frame == FramePhase::PauseReleased; };
+    for (const bool stops : {true, false}) {
+        finger(PointerInput::Phase::Down, pause.x, pause.y);
+        for (int i = 0; i < 10; ++i) t.host->advance(kFrame);
+        finger(PointerInput::Phase::Up, pause.x, pause.y);
+        for (int i = 0; i < 20; ++i) t.host->advance(kFrame);
+        check(still() == stops && t.host->touch_gameplay(), stops ? "PAUSE stops the game" : "and lets it go on");
+    }
     // Giving up the life costs one, ending the game leads to the menu; both from the dialog.
     const auto choose = [&](PauseMenu::Item item) {
         t.host->back();
@@ -236,7 +284,9 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 3000 && t.host->touch_gameplay(); ++i) t.host->advance(kFrame);
     check(!t.host->touch_gameplay(), "the game is over");
     t.host->back();
-    check(t.host->pause_menu().item_count() < 5, "nothing to give up outside a game");
+    bool gives_up = false;
+    for (int i = 0; i < t.host->pause_menu().item_count(); ++i) gives_up = gives_up || t.host->pause_menu().item_at(i) == PauseMenu::Item::LoseLife;
+    check(!gives_up, "nothing to give up outside a game");
     t.host->back();
     const int width = t.host->ui().width;
     t.host->set_window(1080, 720);

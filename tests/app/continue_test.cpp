@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         check(r.reach_menu(), "fallback: menu");
         r.host->set_code_macro_tab(false);
         r.host->pad(PadInput::Guide, true);
-        check(r.host->pause_menu().is_open() && r.host->pause_menu().item_count() == 4, "the pause dialog offers the level select on the menu");
+        check(r.host->pause_menu().is_open() && r.host->pause_menu().item_at(1) == PauseMenu::Item::Levels, "the pause dialog offers the level select on the menu");
         r.host->key(Key::Down, true);
         r.host->key(Key::Down, false);
         r.host->key(Key::Enter, true);

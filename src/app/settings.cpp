@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -17,7 +18,7 @@ namespace {
 
 // ---- the field table: one entry per setting --------------------------------------------------
 
-enum class Kind : u8 { Choice, Bool, Int, Key, Button };
+enum class Kind : u8 { Choice, Bool, Int, Key, Button, Spot };
 
 struct Field {
     const char* key;
@@ -41,6 +42,7 @@ constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kSimulations[] = {"classic", "widescreen"};
 #define PRE2_CHOICE(key, label, list, help) {key, label, Kind::Choice, list, static_cast<int>(std::size(list)), 0, 0, help}
 #define PRE2_KEY(key) {key, "", Kind::Key, nullptr, 0, 0, 0}, {key "_2", "", Kind::Key, nullptr, 0, 0, 0}
+#define PRE2_SPOT(key) {key, "", Kind::Spot, nullptr, 0, 0, 0}
 #define PRE2_BUTTON(key) {key, "", Kind::Button, nullptr, 0, 0, 0}, {key "_2", "", Kind::Button, nullptr, 0, 0, 0}
 
 constexpr Field kFields[kSettingCount] = {
@@ -70,6 +72,17 @@ constexpr Field kFields[kSettingCount] = {
     {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1, "Short taps and early presses count"},
     {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1, "A strike ends the two title screens"},
     {"stick_jumps", "Stick up jumps", Kind::Bool, nullptr, 0, 0, 1, "Off: the stick aims, only buttons jump"},
+    {"touch_opacity", "How solid they are (%)", Kind::Int, nullptr, 0, 20, 100, "The touch controls: faint or easy to see"},
+    {"touch_left_handed", "Left-handed", Kind::Bool, nullptr, 0, 0, 1, "Buttons on the left, the stick on the right"},
+    {"touch_look_always", "Always show LOOK", Kind::Bool, nullptr, 0, 0, 1, "Off: only while it is of use"},
+    {"touch_fixed_stick", "Stick stays in one place", Kind::Bool, nullptr, 0, 0, 1, "Off: it comes to where the thumb lands"},
+    PRE2_SPOT("touch_jump"),
+    PRE2_SPOT("touch_bash"),
+    PRE2_SPOT("touch_bash_up"),
+    PRE2_SPOT("touch_look"),
+    PRE2_SPOT("touch_pause"),
+    PRE2_SPOT("touch_menu"),
+    PRE2_SPOT("touch_stick"),
     PRE2_KEY("key_left"),
     PRE2_KEY("key_right"),
     PRE2_KEY("key_down"),
@@ -87,6 +100,7 @@ constexpr Field kFields[kSettingCount] = {
 };
 
 #undef PRE2_BUTTON
+#undef PRE2_SPOT
 #undef PRE2_KEY
 #undef PRE2_CHOICE
 
@@ -103,6 +117,47 @@ int hud_index(render::HudLayout h) {
 
 // The place of `id` in the group of bindings that begins at `first` (huge when before it).
 std::size_t binding(SettingId id, SettingId first) { return static_cast<std::size_t>(id) - static_cast<std::size_t>(first); }
+
+// A touch control's place as one number (37 bits) and back.
+double spot_number(const TouchSpot& t) {
+    return static_cast<double>((((static_cast<u64>(t.x) << 16 | t.y) << 8 | t.size) << 3) | (t.right ? 4u : 0u) | (t.bottom ? 2u : 0u) | (t.hidden ? 1u : 0u));
+}
+TouchSpot spot_of(double v) {
+    const auto n = static_cast<u64>(v);
+    return {(n & 4) != 0, (n & 2) != 0, static_cast<u16>(n >> 27), static_cast<u16>(n >> 11), static_cast<u8>(n >> 3), (n & 1) != 0};
+}
+
+// "bottom_right 200 250 100", then " hidden": the corner, the distance from it, the size.
+std::string spot_text(const TouchSpot& t) {
+    return std::string(t.bottom ? "bottom" : "top") + (t.right ? "_right " : "_left ") + std::to_string(t.x) + " " + std::to_string(t.y) + " " +
+           std::to_string(t.size) + (t.hidden ? " hidden" : "");
+}
+bool parse_spot(std::string_view text, TouchSpot& t) {
+    std::vector<std::string_view> words;
+    for (std::size_t at = 0; at <= text.size();) {
+        const std::size_t end = std::min(text.find(' ', at), text.size());
+        words.push_back(text.substr(at, end - at));
+        at = end + 1;
+    }
+    if (words.size() != 4 && !(words.size() == 5 && words[4] == "hidden")) return false;
+    TouchSpot r;
+    r.hidden = words.size() == 5;
+    r.bottom = words[0].substr(0, 7) == "bottom_";
+    r.right = words[0] == "bottom_right" || words[0] == "top_right";
+    if (!r.right && words[0] != "bottom_left" && words[0] != "top_left") return false;
+    int n[3];
+    for (std::size_t i = 0; i < 3; ++i) {
+        const std::string_view w = words[i + 1];
+        const auto [end, error] = std::from_chars(w.data(), w.data() + w.size(), n[i]);
+        if (error != std::errc{} || end != w.data() + w.size()) return false;
+    }
+    if (n[0] < 0 || n[0] > TouchSpot::kMost || n[1] < 0 || n[1] > TouchSpot::kMost || n[2] < TouchSpot::kMinSize || n[2] > TouchSpot::kMaxSize) return false;
+    r.x = static_cast<u16>(n[0]);
+    r.y = static_cast<u16>(n[1]);
+    r.size = static_cast<u8>(n[2]);
+    t = r;
+    return true;
+}
 
 // Every field as a number (choice index, 0/1, integer, real) and back: the one place that knows
 // which member a setting is.
@@ -134,8 +189,13 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::ResponsiveControls: return s.responsive_controls;
         case SettingId::SkipIntro: return s.skip_intro;
         case SettingId::StickJumps: return s.stick_jumps;
+        case SettingId::TouchOpacity: return s.touch_opacity;
+        case SettingId::TouchLeftHanded: return s.touch.left_handed;
+        case SettingId::TouchLookAlways: return s.touch.look_always;
+        case SettingId::TouchFixedStick: return s.touch.fixed_stick;
         default: break;
     }
+    if (const std::size_t t = binding(id, SettingId::TouchFirst); t < kTouchParts) return spot_number(s.touch.spots[t]);
     if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
         return static_cast<double>(s.keys[k / kBindings][k % kBindings]);
     if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
@@ -144,7 +204,7 @@ double get_value(const Settings& s, SettingId id) {
 }
 
 void put_value(Settings& s, SettingId id, double v) {
-    const int i = static_cast<int>(v);
+    const int i = binding(id, SettingId::TouchFirst) < kTouchParts ? 0 : static_cast<int>(v);
     switch (id) {
         case SettingId::Mode: s.mode = static_cast<Mode>(i); return;
         case SettingId::Aspect: s.aspect = static_cast<Aspect>(i); return;
@@ -172,9 +232,14 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::ResponsiveControls: s.responsive_controls = i != 0; return;
         case SettingId::SkipIntro: s.skip_intro = i != 0; return;
         case SettingId::StickJumps: s.stick_jumps = i != 0; return;
+        case SettingId::TouchOpacity: s.touch_opacity = i; return;
+        case SettingId::TouchLeftHanded: s.touch.left_handed = i != 0; return;
+        case SettingId::TouchLookAlways: s.touch.look_always = i != 0; return;
+        case SettingId::TouchFixedStick: s.touch.fixed_stick = i != 0; return;
         default: break;
     }
-    if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
+    if (const std::size_t t = binding(id, SettingId::TouchFirst); t < kTouchParts) s.touch.spots[t] = spot_of(v);
+    else if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
         s.keys[k / kBindings][k % kBindings] = static_cast<Key>(i);
     else if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
         s.buttons[b / kBindings][b % kBindings] = static_cast<PadSlot>(i);
@@ -265,6 +330,12 @@ bool set_setting(Settings& s, SettingId id, std::string_view text) {
             put_value(s, id, static_cast<double>(k));
             return true;
         }
+        case Kind::Spot: {
+            TouchSpot t;
+            if (!parse_spot(text, t) || (t.hidden && id == touch_setting(TouchPart::Menu))) return false;
+            put_value(s, id, spot_number(t));
+            return true;
+        }
         case Kind::Button: {
             PadSlot b{};
             if (!find_button(text, b)) return false;
@@ -287,6 +358,7 @@ std::string setting_text(const Settings& s, SettingId id) {
         case Kind::Bool: return v != 0 ? "true" : "false";
         case Kind::Int: return std::to_string(static_cast<long>(v));
         case Kind::Key: return key_name(static_cast<Key>(static_cast<int>(v)));
+        case Kind::Spot: return spot_text(spot_of(v));
         case Kind::Button: return button_key(static_cast<PadSlot>(static_cast<int>(v)));
     }
     return {};
@@ -302,6 +374,7 @@ void adjust_setting(Settings& s, SettingId id, int direction) {
         case Kind::Bool: put_value(s, id, v != 0 ? 0 : 1); return;
         case Kind::Key:
         case Kind::Button: return;   // chosen by pressing it (bind_key, bind_button)
+        case Kind::Spot: return;     // dragged (app/touch_editor.hpp)
         case Kind::Int:
             if (id == SettingId::FrameCap) {
                 const int n = static_cast<int>(std::size(kCapStops));
@@ -317,7 +390,7 @@ void adjust_setting(Settings& s, SettingId id, int direction) {
                 return;
             }
             {
-                const bool percent = id == SettingId::Volume || id == SettingId::MusicVolume || id == SettingId::EffectsVolume;
+                const bool percent = id == SettingId::Volume || id == SettingId::MusicVolume || id == SettingId::EffectsVolume || id == SettingId::TouchOpacity;
                 const double step = percent ? 10 : 1;
                 double nv = v + d * step;
                 if (percent && d > 0) nv = std::floor(v / step) * step + step;   // back on the grid
@@ -622,7 +695,7 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
                     if (type == Json::Type::Number && v >= 1) version = v;
                 } else if (find_setting(key, id) && key == setting_key(id)) {
                     const Kind kind = field(id).kind;
-                    const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button ? type == Json::Type::String
+                    const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button || kind == Kind::Spot ? type == Json::Type::String
                                        : kind == Kind::Bool   ? type == Json::Type::Bool
                                                               : type == Json::Type::Number;
                     if (!type_ok || !set_setting(doc.values, id, scalar)) {

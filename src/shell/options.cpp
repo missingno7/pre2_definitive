@@ -52,7 +52,7 @@ const char* usage() {
            "                       exit 0 on success\n"
            "  --selftest-shot FILE with --selftest: write the last presented picture (PNG)\n"
            "  --selftest-window-shot FILE  with --selftest: the whole window, picture and UI\n"
-           "  --selftest-menu overlay|pause|levels  with --selftest: open it at the end, keep it 30\n"
+           "  --selftest-menu overlay|pause|levels|touch  with --selftest: open it at the end, keep it 30\n"
            "                       frames and check the game stays paused\n"
            "  --selftest-idle      with --selftest: no scripted input, so the game runs its own\n"
            "                       course (start-up, menu, the recorded demo)\n"
@@ -118,8 +118,8 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--selftest-window-shot" && has_value) o.selftest_window_shot = argv[++i];
         else if (a == "--selftest-menu" && has_value) {
             o.selftest_menu = argv[++i];
-            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause" && o.selftest_menu != "levels") {
-                o.error = "--selftest-menu: overlay, pause or levels";
+            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause" && o.selftest_menu != "levels" && o.selftest_menu != "touch") {
+                o.error = "--selftest-menu: overlay, pause, levels or touch";
                 break;
             }
         } else if (a == "--selftest-idle") o.selftest_idle = true;

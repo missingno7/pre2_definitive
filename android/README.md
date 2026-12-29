@@ -239,7 +239,7 @@ any phone.
 * Back opens the program's pause dialog (Resume, Settings, Quit; on the main menu also Continue from a level). With predictive back the
   activity hands the Back press to SDL as a key; the program traps it.
 * Touch controls are on: a stick, JUMP, BASH, the strike upwards and LOOK in a game
-  (`docs/CONTROLS.md`, "Touch"), taps and swipes on the other
+  (`docs/CONTROLS.md`, "Touch"), which can be arranged ("Touch buttons" in the pause dialog), taps and swipes on the other
   screens, a PASSWORD button on the menu and a keypad on the code screen (`README.md`,
   "Controls").
 * CONTINUE on the menu opens a level select of the levels reached so far in each mode (eight
