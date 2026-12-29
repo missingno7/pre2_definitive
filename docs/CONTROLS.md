@@ -111,6 +111,9 @@ buttons. The settings hold a primary and a secondary binding for each.
 - **Three places.** In play the bindings count. The game's own screens always understand the
   arrows, Space, Enter, 1 and 2, whatever they mean in play, and every gamepad button goes on
   there. While a level code is typed no key is translated; a gamepad moves over a keypad.
+- **Out of the code screen.** The original's way is Space or Enter, and a wrong code does not leave it.
+  BACK, Android's Back and B on a gamepad press Space; while a wrong code is shown (two seconds,
+  no key is read) they hold it. A tap beside the keypad does nothing.
 - **Devices.** The platform layer reports gamepad controls as they are, with the number of the
   gamepad; `Host::pad` gives them a meaning. For a second player that is where the gamepads would
   part. A button pressed in a menu never reaches the game, one held from a level into a screen

@@ -11,6 +11,7 @@
 #include "game/scene.hpp"
 #include "game/script.hpp"
 #include "game/sim.hpp"
+#include "game/sound.hpp"
 #include "game/tables/entities.hpp"
 #include "game/tables/player.hpp"
 #include "runtime/play.hpp"
@@ -265,6 +266,7 @@ Pace step_run_front_end(Sim& g) {
             const Pace p = step_run_callback_map_screen(g);
             if (p != Pace::Done) return p;
             if (static_cast<i8>(s.game.current_level) < 0) {   // cancelled: the front end again
+                    if (g.cfg.menu_music_returns) activate_resource_slot(g, kMusicTitle);
                 m.phase = FrontEndPhase::Top;
                 break;
             }

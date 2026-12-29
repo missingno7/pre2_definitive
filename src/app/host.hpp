@@ -162,6 +162,7 @@ private:
     void repeat_pad(LogicalDuration wall);     // a direction held in a menu
     void apply_touch();
     void pulse(Key k);
+    void leave_code_screen();
     OverlayContext overlay_context() const;
     void draw_touch(UiCanvas& c, int scale);
     void draw_menu_corner(UiCanvas& c, int scale) const;

@@ -1,6 +1,6 @@
 # Homebrew packages of the program: pre2_definitive.nro (Nintendo Switch, devkitPro) and
 # pre2_definitive.vpk (PlayStation Vita, VitaSDK). Included by src/shell/CMakeLists.txt. The
-# toolchain files are those of the kits (NINTENDO_SWITCH, VITA); .github/workflows/consoles.yml
+# toolchain files are those of the kits (NINTENDO_SWITCH, VITA); .github/workflows/platforms.yml
 # has the whole recipe, docs/PLATFORMS.md what was tried.
 
 set(PRE2_CONSOLE_ART "${PROJECT_SOURCE_DIR}/packaging")

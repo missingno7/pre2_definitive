@@ -23,6 +23,8 @@ constexpr LogicalDuration kPadRepeat = LogicalDuration::from_ns(90'000'000);
 
 namespace {
 
+constexpr u8 kCodeStateWrong = 1;   // RingView::code_state
+
 constexpr u32 kButtonBody = argb(0x000000, 85);   // under the gamepad's hints
 
 // The hidden cheat (passwords.md 6): three rejected codes after which the code screen takes the
@@ -76,6 +78,7 @@ void Host::update_presentation() {
     session_.set_wide_simulation(static_cast<u16>(simulation_width(store_.active(), window_w_, window_h_)));
     session_.set_modern_camera(store_.active().modern_camera);
     session_.set_responsive_controls(store_.active().responsive_controls);
+    session_.set_menu_music(store_.active().menu_music);
     touch_.set_arrangement(store_.active().touch);
     const Settings& s = store_.active();
     AudioSettings a;
@@ -314,7 +317,7 @@ bool Host::screen_pad(PadInput input) {
         case PadInput::South:
         case PadInput::East:
             if ((input == PadInput::South) != nintendo) pulse(code_keypad_key(keypad_at_));
-            else pulse(Key::Space);   // the screen's own way out
+            else leave_code_screen();
             return true;
         default: return true;
     }
@@ -357,6 +360,7 @@ void Host::pad_removed() {
 
 void Host::back() {
     if (paused()) menu_command(UiCommand::Close);
+    else if (code_entry_ && macro_ == MacroPhase::Idle) leave_code_screen();
     else open_pause();
 }
 
@@ -568,12 +572,11 @@ void Host::pointer(const PointerInput& p) {
                 return;
             }
             if (code_entry_) {
-                // A key types its digit; a tap anywhere else is the screen's own fire (leave).
+                // A key types its digit, BACK leaves. A tap beside them does nothing: it was meant for one.
                 const int digit = code_keypad_hit(code_keypad(static_cast<float>(window_w_), static_cast<float>(window_h_)), p.x, p.y);
-                if (digit >= 0) {
-                    pulse(code_keypad_key(digit));
-                    return;
-                }
+                if (digit >= 0) pulse(code_keypad_key(digit));
+                else if (code_back_button(touch_.layout()).contains(p.x, p.y)) leave_code_screen();
+                return;
             }
             touch_.down(p.id, p.x, p.y);
             gestures_.down(p.id, p.x, p.y);
@@ -643,6 +646,14 @@ void Host::pulse(Key k) {
     set_source(k, kTouch, true);
 }
 
+// The code screen's own way out is Space. It reads no key while it shows a wrong code, so Space is
+// held until it does (Host::advance).
+void Host::leave_code_screen() {
+    if (pulse_key_ != Key::None && pulse_key_ != Key::Space) set_source(pulse_key_, kTouch, false);
+    pulse_key_ = Key::None;
+    pulse(Key::Space);
+}
+
 void Host::apply_touch() {
     TouchKeys k;
     if (options_.touch && !paused()) {
@@ -681,6 +692,8 @@ void Host::advance(LogicalDuration wall) {
     session_.advance(wall);
     record_progress();
     update_context();   // current before the next input arrives
+    if (code_entry_ && pulse_key_ == Key::Space && session_.game().scene().screen.ring.code_state == kCodeStateWrong)
+        pulse_end_ = session_.game().now() + kPulse;
     if (pulse_key_ != Key::None && session_.game().now() >= pulse_end_) {
         const Key k = pulse_key_;
         pulse_key_ = Key::None;
@@ -802,7 +815,7 @@ void Host::step_macro() {
             return;
         case MacroPhase::Settle: {
             if (macro_open_held_ || now < macro_next_) return;
-            if (ring.code_state == 1) {
+            if (ring.code_state == kCodeStateWrong) {
                 macro_ = MacroPhase::WaitClear;
                 return;
             }
@@ -851,7 +864,7 @@ void Host::step_macro() {
         case MacroPhase::Typed:
             // Accepted: the game goes on to the map and the level by itself. Rejected: the next
             // code of the sequence after the wrong-code display, or done.
-            if (ring.code_state == 1 && macro_sequence_pos_ + 1 < macro_sequence_count_) {
+            if (ring.code_state == kCodeStateWrong && macro_sequence_pos_ + 1 < macro_sequence_count_) {
                 ++macro_sequence_pos_;
                 load_macro_code();
                 macro_ = MacroPhase::WaitClear;
@@ -884,25 +897,26 @@ void Host::draw_touch(UiCanvas& c, int scale) {
     }
     const bool by_pad = pad_in_use();
     if (!by_pad) draw_menu_corner(c, scale);   // in every context
+    const auto menu_button = [&](const TouchButtonRect& b, bool on, const std::string& name) {
+        Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
+        if (by_pad) {   // a hint, not something to touch: as big as its words
+            r.h = 14;
+            r.w = UiCanvas::text_width(name) + 10;
+            r.x = std::clamp(r.x, 4, std::max(4, c.width() - r.w - 4));
+            c.fill(r, kButtonBody);
+        }
+        c.fill(r, on ? held : fill);
+        c.frame(r, line);
+        c.text(r.x + r.w / 2 - UiCanvas::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
+    };
+    const auto hint = [&](PadSlot b) { return by_pad ? std::string(button_name(b, pad_style_)) + ": " : std::string(); };
     if (menu_picture_) {
-        const auto menu_button = [&](const TouchButtonRect& b, bool on, const std::string& name) {
-            Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
-            if (by_pad) {   // a hint, not something to touch: as big as its words
-                r.h = 14;
-                r.w = UiCanvas::text_width(name) + 10;
-                r.x = std::clamp(r.x, 4, std::max(4, c.width() - r.w - 4));
-                c.fill(r, kButtonBody);
-            }
-            c.fill(r, on ? held : fill);
-            c.frame(r, line);
-            c.text(r.x + r.w / 2 - UiCanvas::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
-        };
-        const auto hint = [&](PadSlot b) { return by_pad ? std::string(button_name(b, pad_style_)) + ": " : std::string(); };
         const float ww = static_cast<float>(window_w_), wh = static_cast<float>(window_h_);
         menu_button(menu_continue_button(ww, wh), false, hint(PadSlot::North) + "CONTINUE");
         menu_button(menu_code_button(ww, wh), pulse_key_ == Key::N2, hint(PadSlot::West) + "PASSWORD");   // the menu picture's own word for its key 2
     }
     if (code_entry_) {
+        menu_button(code_back_button(l), pulse_key_ == Key::Space, hint(pad_style_ == PadStyle::Nintendo ? PadSlot::South : PadSlot::East) + "BACK");
         const CodeKeypad pad = code_keypad(static_cast<float>(window_w_), static_cast<float>(window_h_));
         for (int i = 0; i < kCodeKeypadKeys; ++i) {
             const double x = (pad.x0 + (i % kCodeKeypadColumns) * pad.key_w + pad.gap) * k;

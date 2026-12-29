@@ -70,6 +70,11 @@ struct GameConfig {
     // goes on to the menu (the original reads no key on either; both run for their fixed time).
     // Changes the start-up's timing only: the menu is reached with the state it always has.
     bool skippable_intro = false;
+
+    // Leaving the ENTER CODE screen without a code goes back to the menu with that screen's music:
+    // the original starts the title music only before the front end, not when it begins again. Set:
+    // the title music starts then, too. May change while the game runs (Game::request_menu_music).
+    bool menu_music_returns = false;
 };
 
 // ReadClockYear: the RTC's four BCD year digits decoded with an 8-bit add, so a carry out of the

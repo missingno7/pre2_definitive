@@ -170,6 +170,9 @@ struct TouchButtonRect {
 };
 TouchButtonRect menu_continue_button(float w, float h);
 TouchButtonRect menu_code_button(float w, float h);
+// BACK on the level-code screen, in the upper corner that the menu button leaves free.
+struct TouchLayout;
+TouchButtonRect code_back_button(const TouchLayout& layout);
 
 // Menu gestures. One finger owns a gesture at a time (the first down).
 class MenuGestures {

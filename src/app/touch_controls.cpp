@@ -124,6 +124,13 @@ TouchButtonRect menu_button(float w, float h, int i) {
 TouchButtonRect menu_continue_button(float w, float h) { return menu_button(w, h, 0); }
 TouchButtonRect menu_code_button(float w, float h) { return menu_button(w, h, 1); }
 
+TouchButtonRect code_back_button(const TouchLayout& l) {
+    const float unit = std::min(l.w, l.h), margin = 0.04f * unit;
+    TouchButtonRect r{0, margin, 0.26f * unit, 0.12f * unit};
+    r.x = l.menu.x > l.w / 2 ? margin : l.w - r.w - margin;
+    return r;
+}
+
 // ---- gameplay -----------------------------------------------------------------------------------
 
 void TouchControls::set_size(float w, float h) {

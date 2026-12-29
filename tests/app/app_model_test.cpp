@@ -924,6 +924,18 @@ void level_select_model() {
 
     // The menu's two buttons: side by side, the same size, inside the window.
     for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {
+        // BACK on the code screen: inside, clear of the keypad and of the menu button in either corner.
+        for (const bool menu_right : {false, true}) {
+            TouchArrangement a;
+            a.spots[static_cast<std::size_t>(TouchPart::Menu)].right = menu_right;
+            const TouchLayout tl = touch_layout(w, h, a);
+            const TouchButtonRect b = code_back_button(tl);
+            check(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h < code_keypad(w, h).y0, "BACK is on the screen above the keypad");
+            bool clear = true;
+            for (float y = b.y; y <= b.y + b.h; y += 1)
+                for (float x = b.x; x <= b.x + b.w; x += 1) clear = clear && !touch_hits(tl.menu, x, y);
+            check(clear, "BACK and the menu button do not touch");
+        }
         const TouchButtonRect c = menu_continue_button(w, h), k = menu_code_button(w, h);
         check(c.w == k.w && c.h == k.h && c.y == k.y && c.x + c.w < k.x && c.x >= 0 && k.x + k.w <= w && c.y + c.h <= h,
               "menu buttons side by side");

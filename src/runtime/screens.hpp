@@ -97,6 +97,9 @@ enum class ScreenPicture : u8;       // game/scene_screens.hpp
 enum class MapScreenCallback : u8;   // game/screen_state.hpp
 enum class Key : u8;                 // core/keys.hpp
 
+// Resource slot of the title music, PRESENTA.TRK.
+inline constexpr u8 kMusicTitle = 3;
+
 namespace screens_detail {
 
 // g.out.scene = the screen in FrontendState::display (kind Screen), with the palette, the video

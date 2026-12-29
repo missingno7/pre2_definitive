@@ -334,6 +334,48 @@ int main(int argc, char** argv) {
         check(typed, "the keypad types into the boxes");
         if (!typed) std::printf("  boxes: %c%c%c%c\n", box[0], box[1], box[2], box[3]);
         check(c.host->touch_code_entry(), "still on the code screen");
+
+        // The other two digits make a wrong code. It is shown for two seconds, then the boxes are
+        // empty again on the same screen; taps beside the keypad change nothing.
+        const auto& ring = c.session->game().scene().screen.ring;
+        const auto active = [&](std::size_t slot) { return (c.session->game().state().audio.resource_flags[slot] & 1) != 0; };
+        constexpr std::size_t kCodeMusic = 1, kTitleMusic = 3;
+        press(0);
+        press(0);
+        check(ring.code_state == 1, "a wrong code is shown");
+        tap(480, 300);
+        run(200);
+        tap(480, 300);
+        run(200);
+        check(c.host->touch_code_entry() && ring.code_state == 0 && box[0] == '[', "after it the same screen, empty, and taps beside the keys do nothing");
+        check(active(kCodeMusic) && !active(kTitleMusic), "with its own music");
+
+        // BACK, while a wrong code is shown: it leaves as soon as the screen reads keys again, and
+        // the menu it leads to starts no game.
+        const TouchButtonRect leave = code_back_button(c.host->touch_controls().layout());
+        const auto to_code_screen = [&] {
+            tap(button.x + button.w / 2, button.y + button.h / 2);
+            for (int i = 0; i < 1500 && !c.host->touch_code_entry(); ++i) c.host->advance(kFrame);
+            run(120);
+            return c.host->touch_code_entry();
+        };
+        for (int i = 0; i < 4; ++i) press(0);
+        check(ring.code_state == 1, "a wrong code again");
+        tap(leave.x + leave.w / 2, leave.y + leave.h / 2);
+        run(250);
+        check(c.host->touch_menu(), "BACK leads to the menu, also from a wrong code");
+        check(active(kTitleMusic) && !active(kCodeMusic), "whose own music plays again");
+        run(300);
+        check(c.host->touch_menu(), "and which stays");
+
+        // The device's Back does the same; with the setting off the music goes on as in the original.
+        check(to_code_screen(), "the code screen again");
+        c.session->set_menu_music(false);
+        c.host->back();
+        check(!c.host->paused(), "Back opens no dialog on the code screen");
+        run(250);
+        check(c.host->touch_menu(), "Back leads to the menu");
+        check(active(kCodeMusic) && !active(kTitleMusic), "the original's music when asked for");
     }
 
     if (failures) {

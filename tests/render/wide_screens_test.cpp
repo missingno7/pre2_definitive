@@ -17,6 +17,8 @@
 //       sprite moved, the picture at the middle of the interval differs from both endpoints.
 //   (d) The key that opens the ENTER CODE screen is not typed into the code
 //       (GameConfig::load_outlasts_key).
+//   (f) The world map begins black at every width, wherever the display start of the screen before
+//       it was: the wide picture shows no strip of the map before it scrolls in.
 //   (e) In random play on every level, on foot and flying, a wide window never hides half or more
 //       of what the original's own 320x176 window shows (render/regions.hpp).
 //
@@ -401,6 +403,42 @@ void code_screen_key(const assets::AssetStore& store) {
     if (!on_code() || box0() != '2') fail("(d) a digit pressed on ENTER CODE was not typed", game.now().seconds());
 }
 
+// ---- (f) ------------------------------------------------------------------------------------------
+
+// Every level's map is entered with the display start the map before it ended with, and the first
+// one with that of the MODE screen, which waves: `start` stands for all of them.
+void map_begins_black(const assets::AssetStore& store, const render::PresenterAssets& pa, unsigned start) {
+    Game::Options options;
+    options.collect_scenes = true;
+    options.direct_start = Game::DirectStart{1, false};
+    Game game(store, GameConfig{}, options);
+    game.debug_state().frontend.screen_start_offset = static_cast<u16>(start);
+    render::RenderAssets ra;
+    ra.game = pa.game;
+    ra.sprites = pa.sprites;
+    render::IndexedFrame wide;
+    int seen = 0;
+    while (game.now() < ms(20'000) && seen < 4) {
+        step(game);
+        for (const ScenePublication& p : game.take_scenes()) {
+            const Scene& s = p.scene;
+            if (s.kind != SceneKind::Screen || s.screen.kind != ScreenKind::Ring || s.screen.ring.screen != RingScreen::WorldMap || seen >= 4) continue;
+            ++seen;
+            for (const int w : {356, 428, 640}) {
+                if (!render::render_ring_wide(s, ra, w, render::RingLayers::All, wide)) continue;
+                long lit = 0;
+                for (int y = 0; y < wide.height; ++y)
+                    for (int x = 0; x < w - 16; ++x) lit += wide.at(x, y) != 0;   // the map comes in at the right edge
+                if (lit != 0) {
+                    std::printf("  start %u, picture %d, width %d: %ld pixels of the map\n", start, seen, w, lit);
+                    fail("(f) the world map does not begin black", p.at.seconds());
+                }
+            }
+        }
+    }
+    if (seen < 4) fail("(f) the world map was not reached", game.now().seconds());
+}
+
 // ---- (e) ------------------------------------------------------------------------------------------
 
 // Random play on every level, on foot and in flying mode (poked): the wide window must show the
@@ -497,6 +535,8 @@ int main(int argc, char** argv) {
     std::printf("(b) overlay kept its identity over %ld attack and %ld flying pass pairs\n", oc.attack_pairs, oc.flying_pairs);
     const long between = exit_interpolation(store, pa);
     std::printf("(c) %ld exit-sequence pictures between two views\n", between);
+    for (const unsigned start : {0u, 8u, 40u, 80u, 0x1FE0u}) map_begins_black(store, pa, start);
+    std::printf("(f) the world map begins black after any screen\n");
     code_screen_key(store);
     std::printf("(d) the key that opens ENTER CODE is not typed into the code\n");
     ApertureCounts ac;

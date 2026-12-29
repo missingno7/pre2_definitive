@@ -411,10 +411,10 @@ public:
         int lit = 0;
         for (const assets::Rgb6& c : scene.palette) lit += (c.r | c.g | c.b) != 0;
         platform::print_err("diagnostic: the play field has been black for a second at %.3f s: level %u, camera %d,%d, view width %d, "
-                            "room %d, level flags %u, %zu sprites, %d palette entries lit; picture %dx%d, region %u bounds x %d..%d "
+                            "room %d, level flags %u, %u sprites, %d palette entries lit; picture %dx%d, region %u bounds x %d..%d "
                             "y %d..%d, window at %.1f,%.1f, visible x %d..%d y %d..%d\n",
                             now.seconds(), static_cast<unsigned>(scene.level), g.camera_x, g.camera_y, static_cast<int>(g.view_width),
-                            g.room ? 1 : 0, static_cast<unsigned>(g.level_flags.bits), g.sprites.size(), lit, f.width, f.height,
+                            g.room ? 1 : 0, static_cast<unsigned>(g.level_flags.bits), static_cast<unsigned>(g.sprites.size()), lit, f.width, f.height,
                             static_cast<unsigned>(w.region.id), w.region.bounds.x0, w.region.bounds.x1, w.region.bounds.y0,
                             w.region.bounds.y1, w.x, w.y, w.visible.x0, w.visible.x1, w.visible.y0, w.visible.y1);
     }
@@ -778,9 +778,9 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                             static_cast<unsigned long long>(es.late_commands), static_cast<unsigned long long>(es.peak_frames_limited),
                             sa.music_volume, sa.effects_volume, sa.spatial_effects ? "on" : "off");
             }
-            platform::print_out("selftest: audio device %u Hz, target %zu frames (%.1f ms); queue before push min %zu (%.1f ms) max %zu (%.1f ms)\n",
-                        pipe->device_rate, pipe->target_frames, static_cast<double>(pipe->target_frames) * ms, as.queue_min, as.queue_min * ms,
-                        as.queue_max, as.queue_max * ms);
+            platform::print_out("selftest: audio device %u Hz, target %u frames (%.1f ms); queue before push min %u (%.1f ms) max %u (%.1f ms)\n",
+                        pipe->device_rate, static_cast<unsigned>(pipe->target_frames), static_cast<double>(pipe->target_frames) * ms, static_cast<unsigned>(as.queue_min), as.queue_min * ms,
+                        static_cast<unsigned>(as.queue_max), as.queue_max * ms);
             platform::print_out("selftest: audio underruns %llu, silence inserted %llu frames, silent frames dropped %llu, clears %llu, "
                         "block overlaps %llu, trim %d..%d ppm (now %d)\n",
                         static_cast<unsigned long long>(as.underruns), static_cast<unsigned long long>(as.silence_inserted),
@@ -788,7 +788,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                         static_cast<unsigned long long>(as.overlaps), as.trim_min, as.trim_max, as.trim);
             for (std::size_t i = 0; i < windows.size(); ++i) {
                 if (windows[i].max == 0 && windows[i].min == ~std::size_t{0}) continue;
-                platform::print_out("selftest:   %3zu-%3zu s: queue %.1f..%.1f ms, underruns %llu, trim %d..%d ppm\n", i * 10, i * 10 + 10,
+                platform::print_out("selftest:   %3u-%3u s: queue %.1f..%.1f ms, underruns %llu, trim %d..%d ppm\n", static_cast<unsigned>(i * 10), static_cast<unsigned>(i * 10 + 10),
                             windows[i].min * ms, windows[i].max * ms, static_cast<unsigned long long>(windows[i].underruns),
                             windows[i].trim_min, windows[i].trim_max);
             }
@@ -861,7 +861,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                     if (!found) ++wrong;
                 }
             }
-            platform::print_out("selftest: wrote %s (the screen, %dx%d); %zu of %zu pixels are not as they should be\n", o.selftest_screen.c_str(), ww, wh, wrong, screen.size());
+            platform::print_out("selftest: wrote %s (the screen, %dx%d); %u of %u pixels are not as they should be\n", o.selftest_screen.c_str(), ww, wh, static_cast<unsigned>(wrong), static_cast<unsigned>(screen.size()));
             if (wrong * 1000 > screen.size()) return kExitError;
         }
     } else {
@@ -871,10 +871,22 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     return 0;
 }
 
+// A console starts a program without a command line: there options.txt in the program's own folder
+// is one, for tests (docs/PLATFORMS.md). Words apart by white space.
+shell::Options read_options(int argc, char** argv) {
+    if (!kConsole || argc > 1) return shell::parse_options(argc, argv);
+    std::vector<std::string> words{"pre2_definitive"};
+    std::ifstream file(platform::pref_path() / "options.txt");
+    for (std::string word; file >> word;) words.push_back(word);
+    std::vector<char*> pointers;
+    for (std::string& w : words) pointers.push_back(w.data());
+    return shell::parse_options(static_cast<int>(pointers.size()), pointers.data());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    const shell::Options options = shell::parse_options(argc, argv);
+    const shell::Options options = read_options(argc, argv);
     // Before any output: a Windows-subsystem program has no console of its own.
     platform::AppLog log(platform::connect_terminal());
     if (!options.error.empty() || options.help) {

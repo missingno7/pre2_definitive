@@ -539,6 +539,11 @@ void begin_show_world_map_scroll_in(Sim& g) {
     // black.
     f.ring.fill(0);
     start_ring_display(g.st, RingScreen::WorldMap);
+    // The first picture is shown from wherever the screen before it had scrolled to: black all the
+    // same, for the ring is empty. A wide picture draws the map beside the ring from this start, so
+    // it gets the place the scroll begins at.
+    f.display.ring.start = kWorldMapScrollStart / 8;
+    f.display.ring.pel = kWorldMapScrollStart % 8;
     f.display.ring.marker_level = m.marker_level;
     f.display.ring.marker_x = m.marker_x;
     f.display.ring.marker_y = m.marker_y;
