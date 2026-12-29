@@ -926,9 +926,9 @@ void level_select_model() {
     for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {
         // BACK on the code screen: inside, clear of the keypad and of the menu button in either corner.
         for (const bool menu_right : {false, true}) {
-            TouchArrangement a;
-            a.spots[static_cast<std::size_t>(TouchPart::Menu)].right = menu_right;
-            const TouchLayout tl = touch_layout(w, h, a);
+            TouchArrangement arrangement;
+            arrangement.spots[static_cast<std::size_t>(TouchPart::Menu)].right = menu_right;
+            const TouchLayout tl = touch_layout(w, h, arrangement);
             const TouchButtonRect b = code_back_button(tl);
             check(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h < code_keypad(w, h).y0, "BACK is on the screen above the keypad");
             bool clear = true;
