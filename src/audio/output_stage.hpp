@@ -45,6 +45,10 @@ public:
 
     // Appends faithful samples (any count; a block is 168).
     void push_block(std::span<const u8> pcm);
+    // For an inaudible mixer, keep the last output frame for the next
+    // junction. If the block exceeds max_frames or requires filtering,
+    // produce it normally. Returns the number of frames skipped.
+    std::size_t push_inaudible(std::span<const u8> pcm, std::size_t max_frames);
 
     // Frames ready to pop.
     std::size_t available() const { return out_.size() - out_head_; }
@@ -58,6 +62,7 @@ public:
     static double frames_for_input(std::size_t input_samples, u32 out_rate_hz);
 
 private:
+    void append(std::span<const u8> pcm);
     void produce();
     void rebuild_lowpass();
     float next_gain_sample();

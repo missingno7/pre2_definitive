@@ -269,7 +269,8 @@ struct EnhancedEngine::Impl {
     LogicalTime last_submitted{};
     LogicalTime cursor{};
 
-    std::array<Voice, 4> music;
+    static constexpr std::size_t kMusicVoices = 4;
+    std::array<Voice, kMusicVoices> music;
     std::array<Voice, kEffectVoices> effects;
     std::array<Voice, kGhosts> ghosts;
     u64 serial = 0;
@@ -456,6 +457,18 @@ struct EnhancedEngine::Impl {
     // ---- mixing ----
 
     void mix(float* out, std::size_t frames, double frame_dt) {
+        // A voice can stop inside this span, but only a command or tracker
+        // boundary between spans can start one. Keep the original mix order.
+        if (frames == 0) return;
+        std::array<Voice*, kMusicVoices + kEffectVoices + kGhosts> active;
+        std::size_t count = 0;
+        const auto collect = [&](auto& voices) {
+            for (Voice& v : voices)
+                if (v.active) active[count++] = &v;
+        };
+        collect(music);
+        collect(effects);
+        collect(ghosts);
         const double dt = frame_dt;
         for (std::size_t f = 0; f < frames; ++f) {
             if (gate.settled() && gate.cur == 0.0f) {   // silent: nothing advances, the filter is empty
@@ -464,8 +477,9 @@ struct EnhancedEngine::Impl {
                 continue;
             }
             float ml = 0, mr = 0, el = 0, er = 0;
-            auto run = [&](Voice& v) {
-                if (!v.active) return;
+            for (std::size_t i = 0; i < count; ++i) {
+                Voice& v = *active[i];
+                if (!v.active) continue;
                 const double advance = v.rate * dt;
                 float s = v.interpolate(advance);
                 if (!v.loops()) {
@@ -491,10 +505,7 @@ struct EnhancedEngine::Impl {
                     v.active = false;
                 }
                 if (v.dying && v.left.settled() && v.right.settled() && v.left.cur == 0.0f && v.right.cur == 0.0f) v.active = false;
-            };
-            for (Voice& v : music) run(v);
-            for (Voice& v : effects) run(v);
-            for (Voice& v : ghosts) run(v);
+            }
             const float mg = music_bus.next(), eg = effects_bus.next(), g = gate.next();
             bool limited = false;
             const float in[2] = {(ml * mg + el * eg) * g, (mr * mg + er * eg) * g};

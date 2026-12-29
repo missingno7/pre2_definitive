@@ -256,6 +256,34 @@ void effects_and_channels() {
     }
 }
 
+// The discarded original mix must resume sample-for-sample, including
+// after drift, queue corrections, a stall or a change during a fade.
+void original_on_standby() {
+    for (u32 rate : {44100u, 48000u}) {
+        AudioPipeConfig cfg;
+        cfg.device_rate = rate;
+        AudioPipe reference(cfg), standby(cfg);
+        std::vector<float> a, b;
+        std::vector<u8> block(168);
+        LogicalTime now{};
+        for (int i = 0; i < 400; ++i) {
+            for (std::size_t j = 0; j < block.size(); ++j)
+                block[j] = i % 23 < 5 ? 0 : static_cast<u8>(i + j);
+            reference.add_block(now, block);
+            standby.add_block(now, block);
+            now = now + kAudioBlock;
+            const auto queued = i % 37 == 0 ? 0u : i % 41 == 0 ? rate + 1 : i % 17 == 0 ? rate / 8 : rate / 25;
+            const bool audible = i % 57 < 8;
+            bool clear_a = false, clear_b = false;
+            reference.pump(now, queued, a, clear_a);
+            standby.pump(now, queued, b, clear_b, audible);
+            CHECK(clear_a == clear_b && (audible ? a == b : b.empty()), "standby audio at block %d", i);
+            CHECK(reference.stats().frames_out == standby.stats().frames_out && reference.stats().trim == standby.stats().trim,
+                  "standby clock at block %d", i);
+        }
+    }
+}
+
 // The session with both paths (game files).
 void session(const char* dir) {
     GameConfig gc;
@@ -306,6 +334,7 @@ void session(const char* dir) {
 int main(int argc, char** argv) {
     queue_control();
     effects_and_channels();
+    original_on_standby();
     if (argc > 1) session(argv[1]);
     std::printf("app_enhanced_pipe: %s\n", g_failures ? "FAILED" : "ok");
     return g_failures ? 1 : 0;

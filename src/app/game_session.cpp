@@ -174,11 +174,12 @@ void GameSession::pump_audio(std::size_t device_queued_frames, std::vector<float
     if (!audio_) return;
     const LogicalTime now = game_->now();
     bool clear_faithful = false, clear_enhanced = false;
-    audio_->pump(now, device_queued_frames, faithful_out_, clear_faithful);
+    const bool want_enhanced = audio_settings_.enhanced && enhanced_.has_value();
+    const bool need_original = !want_enhanced || !using_enhanced_ || fade_left_ > 0;
+    audio_->pump(now, device_queued_frames, faithful_out_, clear_faithful, need_original);
     if (enhanced_) enhanced_->pump(now, device_queued_frames, enhanced_out_, clear_enhanced);
     else enhanced_out_.clear();
 
-    const bool want_enhanced = audio_settings_.enhanced && enhanced_.has_value();
     if (want_enhanced != using_enhanced_) {
         using_enhanced_ = want_enhanced;
         if (audio_pumped_) {   // a change during play: crossfade (the very first choice is not a change)

@@ -71,14 +71,15 @@ public:
     // Releases the timeline up to `now - delay` and returns the interleaved frames to queue.
     // `device_queued` is the device queue depth (frames) now. `clear_device` is set when the
     // device queue must be dropped before queueing `out`.
-    void pump(LogicalTime now, std::size_t device_queued, std::vector<float>& out, bool& clear_device);
+    // With audible=false advance the same clock and queue controller but discard the output.
+    void pump(LogicalTime now, std::size_t device_queued, std::vector<float>& out, bool& clear_device, bool audible = true);
 
     const AudioPipeStats& stats() const { return stats_; }
     u32 device_rate() const { return config_.device_rate; }
     std::size_t target_frames() const { return target_; }
 
 private:
-    void release(LogicalTime until);
+    std::size_t release(LogicalTime until, std::size_t skip_budget);
 
     AudioPipeConfig config_;
     audio::OutputStage stage_;

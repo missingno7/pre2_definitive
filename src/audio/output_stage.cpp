@@ -126,6 +126,32 @@ void OutputStage::rebuild_lowpass() {
 }
 
 void OutputStage::push_block(std::span<const u8> pcm) {
+    append(pcm);
+    produce();
+}
+
+std::size_t OutputStage::push_inaudible(std::span<const u8> pcm, std::size_t max_frames) {
+    append(pcm);
+    std::size_t skipped = 0;
+    if (ip_ + half_ < in_.size() && config_.lowpass_hz == 0 && z1_ == 0 && z2_ == 0 && gain_ == gain_target_) {
+        // The last valid position is strictly below (size - half) * den.
+        // Advance the same rational phase as produce(), without doing any
+        // windowed-sinc sums for the discarded samples.
+        const u64 step = step_int_ * den_ + step_rem_;
+        const u64 distance = (in_.size() - half_ - ip_) * den_ - rem_;
+        const u64 n = (distance - 1) / step;
+        if (n < max_frames) {
+            const u64 position = rem_ + n * step;
+            ip_ += static_cast<std::size_t>(position / den_);
+            rem_ = position % den_;
+            skipped = static_cast<std::size_t>(n);
+        }
+    }
+    produce();
+    return skipped;
+}
+
+void OutputStage::append(std::span<const u8> pcm) {
     in_.reserve(in_.size() + pcm.size());
     for (u8 v : pcm) {
         float x = (static_cast<float>(v) - 128.0f) * (1.0f / 128.0f);
@@ -137,7 +163,6 @@ void OutputStage::push_block(std::span<const u8> pcm) {
         }
         in_.push_back(x);
     }
-    produce();
 }
 
 void OutputStage::produce() {

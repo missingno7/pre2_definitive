@@ -42,25 +42,35 @@ void AudioPipe::add_block(LogicalTime start, std::span<const u8> pcm) {
     if (skip < pcm.size()) tl_.insert(tl_.end(), pcm.begin() + static_cast<std::ptrdiff_t>(skip), pcm.end());
 }
 
-void AudioPipe::release(LogicalTime until) {
+std::size_t AudioPipe::release(LogicalTime until, std::size_t skip_budget) {
     while (until > cursor_) {
         const i64 n = samples_in(until - cursor_, false);
-        if (n <= 0) return;
+        if (n <= 0) break;
         const auto count = static_cast<std::size_t>(n);
         released_.assign(count, 0x00);
         const std::size_t from_tl = std::min(count, tl_.size());
         std::copy_n(tl_.begin(), from_tl, released_.begin());
         tl_.erase(tl_.begin(), tl_.begin() + static_cast<std::ptrdiff_t>(from_tl));
         cursor_ = cursor_ + LogicalDuration::from_units(kSampleUnits * n);
+        // Only skip when this is the whole release, so the queue decision
+        // below has all samples available if it needs to remove silence.
+        if (skip_budget && until - cursor_ < kAudioSample)
+            return stage_.push_inaudible(released_, skip_budget);
+        skip_budget = 0;
         stage_.push_block(released_);
     }
+    return 0;
 }
 
-void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<float>& out, bool& clear_device) {
+void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<float>& out, bool& clear_device, bool audible) {
     out.clear();
     clear_device = false;
     ++stats_.pumps;
-    if (now > kAudioBlock) release(now - kAudioBlock);
+    // Outside the normal queue range the controller inspects individual
+    // samples for silent junctions, even when the other mixer is playing.
+    const bool can_skip = !audible && started_ && device_queued >= target_ / 2 && device_queued < 2 * target_;
+    const auto budget = can_skip ? 2 * target_ - device_queued : 0;
+    const auto skipped = now > kAudioBlock ? release(now - kAudioBlock, budget) : 0;
     mono_.resize(stage_.available());
     mono_.resize(stage_.pop_f32(mono_));
     if (mono_.empty()) return;
@@ -80,7 +90,7 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
         stats_.queue_min = first ? q : std::min(stats_.queue_min, q);
         stats_.queue_max = first ? q : std::max(stats_.queue_max, q);
         if (clear_device) q = 0;
-        const std::size_t after = q + mono_.size();
+        const std::size_t after = q + skipped + mono_.size();
         if (q == 0) {
             if (!clear_device) ++stats_.underruns;
             pad = after < target_ ? target_ - after : 0;
@@ -93,18 +103,22 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
     }
 
     const auto channels = static_cast<std::size_t>(config_.channels);
-    out.reserve((pad + mono_.size()) * channels);
-    out.assign(pad * channels, 0.0f);
+    if (audible) {
+        out.reserve((pad + mono_.size()) * channels);
+        out.assign(pad * channels, 0.0f);
+    }
     stats_.silence_inserted += pad;
     float prev = pad > 0 ? 0.0f : (have_last_ ? last_ : 0.0f);
-    std::size_t emitted = pad;
+    std::size_t emitted = pad + skipped;
     for (float x : mono_) {
         if (drop > 0 && std::fabs(x) < kSilence && std::fabs(prev) < kSilence) {
             --drop;
             ++stats_.silence_dropped;
             continue;
         }
-        for (std::size_t c = 0; c < channels; ++c) out.push_back(x);
+        if (audible) {
+            for (std::size_t c = 0; c < channels; ++c) out.push_back(x);
+        }
         prev = x;
         ++emitted;
     }

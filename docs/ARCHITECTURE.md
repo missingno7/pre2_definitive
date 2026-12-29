@@ -196,6 +196,11 @@ time and keep the device queue near 60 ms with the same law (bounded rate trim, 
 silent junctions, a one-second clear); switching crossfades 30 ms. Neither path can influence the
 simulation or its clock; pausing the game (logical time standing still) produces no audio.
 
+While enhanced audio plays alone, the original pipe can advance its resampler by the exact
+number of discarded frames and compute only the final sample for the next junction. It keeps
+the input history and drift controller running. Crossfades, active output filters, gain ramps
+and queue corrections that require individual samples use the full resampler.
+
 ### Palette fades
 
 Every change of the DAC the simulation makes is published as a new `Scene::palette`; a fade is a
