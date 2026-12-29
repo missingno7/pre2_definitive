@@ -147,17 +147,32 @@ int main(int argc, char** argv) {
     }
     check(t.host->touch_gameplay(), "touch in gameplay context");
     const TouchLayout l = touch_layout(960, 720);
+    const u64 idle = t.host->ui().version;
+    check(t.host->ui().version == idle, "idle controls reuse the same picture");
+    t.host->pointer({PointerInput::Phase::Down, 6, l.jump_x, l.jump_y});
+    check(t.host->ui().version != idle, "JUMP lights up");
+    t.host->pointer({PointerInput::Phase::Up, 6, l.jump_x, l.jump_y});
+    t.host->advance(kFrame);
+    const u64 released = t.host->ui().version;
+    check(released == idle + 2, "JUMP returns to its idle picture");
     PointerInput p;
     p.id = 7;
     p.x = 200;
     p.y = 500;
     t.host->pointer(p);
+    const u64 planted = t.host->ui().version;
+    check(planted != released, "stick appears");
     p.phase = PointerInput::Phase::Move;
     p.x += l.stick_radius;
     t.host->pointer(p);
+    check(t.host->ui().version != planted, "stick knob moves");
     const LogicalTime before = t.now();
     for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
     check(t.now() > before, "touch run advances");
+    p.phase = PointerInput::Phase::Up;
+    t.host->pointer(p);
+    const auto controls = t.host->ui().argb;
+    const std::vector<u32> before_pause(controls.begin(), controls.end());
     // The pause corner pauses.
     PointerInput corner;
     corner.id = 8;
@@ -165,6 +180,14 @@ int main(int argc, char** argv) {
     corner.y = l.pause_y;
     t.host->pointer(corner);
     check(t.host->pause_menu().is_open(), "pause corner opens the dialog");
+    const u64 paused = t.host->ui().version;
+    t.host->back();
+    const auto resumed = t.host->ui();
+    check(resumed.version != paused && std::vector<u32>(resumed.argb.begin(), resumed.argb.end()) == before_pause,
+          "resume restores the identical controls after the dialog used their canvas");
+    const int width = t.host->ui().width;
+    t.host->set_window(1080, 720);
+    check(t.host->ui().width != width, "touch picture follows window size");
 
     // Touch, from the start of the program: taps pass the start-up screens, the menu's ENTER CODE
     // button opens the code screen, the keypad types into its boxes.

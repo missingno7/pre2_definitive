@@ -19,6 +19,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -189,6 +190,16 @@ private:
     LogicalTime macro_start_{}, macro_open_up_{}, macro_retry_{}, macro_key_up_{}, macro_next_{};
 
     FrameView view_;
+    // Inputs to draw_touch. A dialog replaces the same canvas and invalidates this snapshot.
+    struct TouchPicture {
+        int width, height, level;
+        bool menu, keypad, gameplay;
+        Key pulse;
+        bool jump, bash, stick;
+        float base_x, base_y, knob_x, knob_y;
+        bool operator==(const TouchPicture&) const = default;
+    };
+    std::optional<TouchPicture> shown_touch_;
     UiCanvas canvas_;
     std::vector<u32> shown_ui_;
     u64 ui_version_ = 0;

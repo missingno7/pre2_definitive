@@ -657,6 +657,18 @@ UiLayer Host::ui() {
     if (!menus && !options_.touch) return {};
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     const int w = std::max(1, window_w_ / scale), h = std::max(1, window_h_ / scale);
+    if (menus) {
+        shown_touch_.reset();
+    } else {
+        // Most frames have identical controls. Skip the clear, redraw and full
+        // pixel comparison, even while the game picture underneath changes.
+        const TouchPicture touch{window_w_, window_h_, code_macro_active() ? macro_level_ : -1,
+                                 menu_picture_, code_entry_, gameplay_, pulse_key_,
+                                 touch_.jump_held(), touch_.bash_held(), touch_.stick_active(),
+                                 touch_.base_x(), touch_.base_y(), touch_.knob_x(), touch_.knob_y()};
+        if (shown_touch_ == touch) return {w, h, shown_ui_, ui_version_};
+        shown_touch_ = touch;
+    }
     if (canvas_.width() != w || canvas_.height() != h) canvas_.resize(w, h);
     else canvas_.clear();
     if (overlay_.is_open()) overlay_.draw(canvas_, store_.active(), overlay_context());
