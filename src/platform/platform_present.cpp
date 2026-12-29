@@ -35,6 +35,13 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
 }
 
 bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std::vector<u32>& xrgb, int& width, int& height) {
+#if defined(__vita__)
+    // SDL reads what the display shows there, not what has just been drawn: it has to get there first.
+    for (int i = 0; i < 6; ++i) {
+        present(frame, ui);
+        SDL_Delay(20);
+    }
+#endif
     if (!impl_->draw(frame, ui)) return false;
     SDL_Surface* read = SDL_RenderReadPixels(impl_->renderer, nullptr);
     SDL_Surface* made = read != nullptr ? SDL_ConvertSurface(read, SDL_PIXELFORMAT_XRGB8888) : nullptr;
