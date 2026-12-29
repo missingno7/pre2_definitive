@@ -2,12 +2,14 @@
 # older systems (x86-64 and ARM64, also as AppImages and for PortMaster handhelds), macOS, and
 # homebrew for the Nintendo Switch and the PlayStation Vita. docs/PLATFORMS.md says what was tried.
 #
-# Nothing is released here: the packages are artifacts of the run. There is no game data here and
+# Nothing is released here: the packages are artifacts of the run. release.yml calls this file and
+# puts them into the draft of a release. There is no game data here and
 # must never be; a build is only shown to start.
 name: Platforms
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches-ignore: [main]
     paths:
@@ -65,13 +67,14 @@ jobs:
           name=$(basename "$folder")
           tools/package_portable.sh appimage "$folder" "dist/${name/-linux/}.AppImage" runtime
           if [ ${{ matrix.cpu }} = aarch64 ]; then tools/package_portable.sh portmaster "$folder" "dist/${name%-linux*}-portmaster.zip"; fi
+          if [ ${{ matrix.cpu }} = x86_64 ]; then rm dist/*.tar.gz; fi   # release.yml makes that one
       - name: They start
         run: |
           (cd dist/*/ && ./pre2_definitive --platform-selftest)
           APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --platform-selftest
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-${{ matrix.cpu }}
+          name: portable-${{ matrix.cpu }}
           path: |
             dist/*.tar.gz
             dist/*.AppImage
@@ -122,7 +125,7 @@ jobs:
       - name: Tools
         run: |
           apt-get update -q
-          apt-get install -qy --no-install-recommends git cmake ninja-build ca-certificates curl
+          apt-get install -qy --no-install-recommends git cmake ninja-build ca-certificates curl zip unzip
       - uses: actions/checkout@v4
       - name: SDL3
         run: |
@@ -136,20 +139,22 @@ jobs:
           git config --global --add safe.directory "$PWD"
           cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" -DCMAKE_BUILD_TYPE=Release -DSDL3_DIR="$PWD/../sdl3/lib/cmake/SDL3" -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH
           cmake --build build
-          mkdir -p dist/switch/pre2_definitive/gamedata dist/licenses
-          cp build/pre2_definitive.nro dist/switch/pre2_definitive/
-          cp docs/release/PUT_GAME_FILES_HERE.txt dist/switch/pre2_definitive/gamedata/
-          cp LICENSE THIRD_PARTY.md dist/licenses/
-          cp ../SDL/LICENSE.txt dist/licenses/SDL3.txt
-          get() { curl -fsSL "https://raw.githubusercontent.com/$1" -o "dist/licenses/$2"; }
+          game=dist/switch/pre2_definitive
+          mkdir -p $game/gamedata $game/licenses
+          cp build/pre2_definitive.nro $game/
+          cp docs/release/PUT_GAME_FILES_HERE.txt $game/gamedata/
+          cp LICENSE THIRD_PARTY.md $game/licenses/
+          cp ../SDL/LICENSE.txt $game/licenses/SDL3.txt
+          get() { curl -fsSL "https://raw.githubusercontent.com/$1" -o "$game/licenses/$2"; }
           get switchbrew/libnx/846b36ed45ee65afaafc683edc77cb115b58c689/LICENSE.md libnx.txt
           get devkitPro/newlib/b14e2e7d15a8f4ef4829d797692b42541c61e0ed/COPYING.NEWLIB newlib.txt
           get devkitPro/mesa/05fc4b1d449b8fe12cf1a47b46c4a1c1f4e4e3a6/docs/license.html Mesa.html
-          ls -lR dist
+          version=$(sed -n 's/^#define PRE2_VERSION *"\(.*\)"$/\1/p' build/generated/pre2_build_info.hpp)
+          (cd dist && zip -qr "Prehistorik2Definitive-$version-switch.zip" * && unzip -l *.zip)
       - uses: actions/upload-artifact@v4
         with:
           name: switch
-          path: dist
+          path: dist/*.zip
           if-no-files-found: error
 
   vita:
@@ -161,7 +166,7 @@ jobs:
       - name: Tools
         run: |
           apt-get update -q
-          apt-get install -qy --no-install-recommends git cmake ninja-build ca-certificates curl
+          apt-get install -qy --no-install-recommends git cmake ninja-build ca-certificates curl zip unzip
       - uses: actions/checkout@v4
       - name: SDL3   # its own renderer for the console (GXM): no compiler for shaders has to be installed there
         run: |
@@ -178,14 +183,16 @@ jobs:
           cmake --build build
           mkdir -p dist/licenses
           cp build/pre2_definitive.vpk dist/
-          cp LICENSE THIRD_PARTY.md docs/release/PUT_GAME_FILES_HERE.txt dist/licenses/
+          cp docs/release/PUT_GAME_FILES_HERE.txt dist/
+          cp LICENSE THIRD_PARTY.md dist/licenses/
           cp ../SDL/LICENSE.txt dist/licenses/SDL3.txt
           get() { curl -fsSL "https://raw.githubusercontent.com/$1" -o "dist/licenses/$2"; }
           get vitasdk/newlib/vita/COPYING.NEWLIB newlib.txt
           get vitasdk/vita-headers/master/LICENSE.md vita-headers.txt
-          ls -lR dist
+          version=$(sed -n 's/^#define PRE2_VERSION *"\(.*\)"$/\1/p' build/generated/pre2_build_info.hpp)
+          (cd dist && zip -qr "Prehistorik2Definitive-$version-vita.zip" * && unzip -l *.zip)
       - uses: actions/upload-artifact@v4
         with:
           name: vita
-          path: dist
+          path: dist/*.zip
           if-no-files-found: error

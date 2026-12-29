@@ -1,8 +1,10 @@
-# Builds the release packages: the Windows ZIP and the Linux tar.gz.
+# Builds the release packages: the Windows ZIP, the Linux tar.gz and, with platforms.yml, those of
+# the other platforms. The APKs are not here: their key is not on GitHub (android/README.md); they
+# and their lines in SHA256SUMS.txt are added to the draft by hand.
 #
-# Started by hand (Actions > Release > Run workflow) it builds both and keeps
+# Started by hand (Actions > Release > Run workflow) it builds them all and keeps
 # them as artifacts of the run, to try before a release. Pushing a tag
-# v<version> does the same and then opens a DRAFT release with both attached:
+# v<version> does the same and then opens a DRAFT release with all attached:
 # nothing is public until someone publishes the draft.
 #
 # The packages hold no game data (the packaging scripts refuse any file they do
@@ -17,6 +19,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/workflows/platforms.yml
+      - packaging/**
+      - tools/package_portable.sh
       - tools/package_release.sh
       - tools/package_linux.sh
       - cmake/**
@@ -95,10 +100,14 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
+  platforms:
+    name: Platforms
+    uses: ./.github/workflows/platforms.yml
+
   draft:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux]
+    needs: [windows, linux, platforms]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -112,8 +121,11 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           ls -la packages
-          test -f "packages/Prehistorik2Definitive-$version-windows-x64.zip"
-          test -f "packages/Prehistorik2Definitive-$version-linux-x86_64.tar.gz"
+          for package in windows-x64.zip linux-x86_64.tar.gz x86_64.AppImage linux-aarch64.tar.gz aarch64.AppImage \
+              portmaster.zip macos-arm64.tar.gz switch.zip vita.zip; do
+            test -f "packages/Prehistorik2Definitive-$version-$package" || { echo "missing: $package"; exit 1; }
+          done
+          test "$(ls packages | wc -l)" = 9
       - name: Open the draft
         env:
           GH_TOKEN: ${{ github.token }}

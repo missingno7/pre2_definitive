@@ -1,8 +1,16 @@
 Prehistorik 2 Definitive @VERSION@ - release notes
 ===================================================
 
-0.1.2 (in preparation)
-----------------------
+0.1.2
+-----
+New platforms (homebrew and packages nobody has tried on the device yet:
+please report how it goes, also when it works)
+  - Nintendo Switch and PlayStation Vita with homebrew.
+  - Linux on ARM64 (Raspberry Pi 4 and 5), handhelds with PortMaster, macOS on
+    Apple Silicon.
+  - AppImages, which also run on older Linux systems and the Steam Deck.
+  - Older Android tablets with a 32-bit ARM processor.
+
 Android
   - The app asks for your game files: choose a ZIP file or a folder with them
     on the device and it copies them in. It says which files are missing or
@@ -78,12 +86,21 @@ need the original game files: see gamedata/PUT_GAME_FILES_HERE.txt in the
 package.
 
 Packages
-  Prehistorik2Definitive-@VERSION@-windows-x64.zip      Windows 10 or later, 64-bit
-  Prehistorik2Definitive-@VERSION@-linux-x86_64.tar.gz  Linux, x86-64, glibc 2.39 or newer
-  Prehistorik2Definitive-@VERSION@-android.apk          Android 5.0 or later, arm64 or x86-64
+  Prehistorik2Definitive-@VERSION@-...
+    windows-x64.zip        Windows 10 or later, 64-bit
+    linux-x86_64.tar.gz    Linux, x86-64, glibc 2.39 or newer
+    x86_64.AppImage        Linux, x86-64, glibc 2.31 or newer; Steam Deck
+    linux-aarch64.tar.gz   Linux, ARM64, glibc 2.31 or newer
+    aarch64.AppImage       the same as one file
+    portmaster.zip         handhelds with PortMaster
+    macos-arm64.tar.gz     macOS 11 or later, Apple Silicon
+    android.apk            Android 5.0 or later, arm64 or x86-64
+    android-armv7.apk      Android 5.0 or later, 32-bit ARM
+    switch.zip             Nintendo Switch with homebrew
+    vita.zip               PlayStation Vita with homebrew
   SHA256SUMS.txt
 
-Windows and Linux: unpack, copy the game files into the gamedata folder,
+Windows, Linux and macOS: unpack, copy the game files into the gamedata folder,
 start pre2_definitive (pre2_definitive.exe on Windows). Keys, settings and
 options are in pre2_definitive.txt.
 
@@ -91,6 +108,14 @@ Android: install the APK by hand (your device asks you to allow that) and
 start the app. Choose the ZIP file or the folder with your game files; the app
 copies them in and starts the game. Uninstalling the app deletes that copy, so
 keep your own files. The game plays with touch controls, a gamepad or a keyboard.
+
+Switch: unpack onto the SD card, copy the game files into
+switch/pre2_definitive/gamedata, start it from the homebrew menu.
+Vita: install the vpk, copy the game files into
+ux0:data/pre2_definitive/gamedata.
+PortMaster: unpack into the ports folder, copy the game files into
+ports/prehistorik2/gamedata.
+AppImage: put the gamedata folder with the game files beside it.
 
 The game
   - The original game, tick for tick: every level in Beginner and Expert, the
@@ -110,8 +135,8 @@ Around it
   - Two optional settings that do, both off by default: a modern camera that
     follows the hero and looks ahead, and a widescreen simulation in which
     creatures wake and fight across the whole wide picture.
-  - Settings in the game (F10), gamepads with rebindable buttons, touch
-    controls (--touch on a desktop), and a level select of the levels you
+  - Settings in the game (F10), keys and gamepad buttons of
+    your choice, touch controls (--touch on a desktop), and a level select of the levels you
     have reached, which enters the level's own code for you.
   - No console window; a log of this run and the one before.
 
@@ -132,13 +157,13 @@ Known issues
   - Windows 10 and computers other than the developer's are not tested yet,
     and the program is not signed: Windows SmartScreen may warn when it is
     first started.
-  - Linux: the package is built and started by the
-    automated checks and has not yet been played on a Linux desktop: sound
-    devices, fullscreen and gamepads there are untested.
-  - There is no macOS build.
-  - Android: the first version, 0.1.0, has been played on an
-    emulator and tried on one phone. Some devices hide the Android/data
-    folder from USB access and from file managers; then the game files have
-    to be copied with adb. Removing the app removes the copied game files
+  - Linux and macOS: the packages are built and started by the automated
+    checks and have not yet been played on a desktop: sound devices,
+    fullscreen and gamepads there are untested. The macOS program is not signed
+    by Apple: xattr -dr com.apple.quarantine FOLDER allows it.
+  - Switch, Vita, ARM64 and PortMaster: built, but never started on a device by
+    the developer.
+  - Android: tried on one phone, one tablet and in the emulator. Removing the
+    app removes the copied game files
     and your settings with it. The APK is signed with the project's own key
     and is not from an app store, so the device warns when it is installed.

@@ -9,9 +9,10 @@ gamepad and touch controls, and a modern camera if you want one.
 </p>
 
 <p align="center">
-  <a href="https://github.com/missingno7/pre2_definitive/actions/workflows/ci.yml"><img src="https://github.com/missingno7/pre2_definitive/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-3fd0ff" alt="Platforms: Windows and Linux">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT%20%2B%20original%20rights%20reserved-ff3fa4" alt="Licence: MIT, original rights reserved"></a>
+  <a href="https://github.com/missingno7/pre2_definitive/releases/latest"><img src="https://img.shields.io/github/v/release/missingno7/pre2_definitive?label=download&color=ffc21a&style=for-the-badge" alt="Latest release"></a>
+  <a href="#how-accurate-is-it"><img src="https://img.shields.io/badge/same%20game-tick%20for%20tick-2ea44f?style=for-the-badge" alt="The same game, tick for tick"></a>
+  <a href="#pick-your-platform"><img src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20ARM-3fa7ff?style=for-the-badge" alt="Runs on Windows, Linux, Android and ARM"></a>
+  <a href="https://ko-fi.com/missingno7"><img src="https://img.shields.io/badge/ko--fi-support%20me-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Support me on Ko-fi"></a>
 </p>
 
 <p align="center">
@@ -20,53 +21,89 @@ gamepad and touch controls, and a modern camera if you want one.
 
 <p align="center"><sub>The game's own recorded demo on the first level, in the widescreen picture with smooth movement.</sub></p>
 
-Prehistorik 2 Definitive is an unofficial fan project. It contains none of
-the game's data files: you give it your own copy of Prehistorik 2, which it
-only reads.
+**[Download the latest version](https://github.com/missingno7/pre2_definitive/releases/latest)**
+and add your own copy of Prehistorik 2. This is an unofficial fan project: it
+contains none of the game's data files and only reads yours.
 
-## Download
+## Why play this version
 
-The current release is **0.1.1**, on the
-[releases page](https://github.com/missingno7/pre2_definitive/releases/latest):
+- **The same game.** Compared tick by tick and picture by picture with a
+  reconstruction that rebuilds the original program byte for byte
+  ([how](#how-accurate-is-it)).
+- **Any screen.** The original 320x200 picture to the pixel, or a smooth
+  widescreen one that shows more of the level.
+- **Answers at once.** The hero reacts in the very next picture after a key,
+  and a jump asked for a moment too early still happens.
+- **Any controls.** Keyboard, gamepad or touch, each for the whole game. Every
+  action can go on the key or button you like, and the touch buttons can be
+  arranged on the screen.
+- **Better sound.** The original music and effects in clean stereo, or the DOS
+  game's own mix.
+- **Your choice.** Everything that is new can be switched off.
 
-| | |
-|---|---|
-| **Windows** x64 | `Prehistorik2Definitive-0.1.1-windows-x64.zip` |
-| **Linux** x86-64 | `Prehistorik2Definitive-0.1.1-linux-x86_64.tar.gz` |
-| **Android** arm64, x86-64 | `Prehistorik2Definitive-0.1.1-android.apk` |
+## Pick your platform
 
-`SHA256SUMS.txt` beside them holds their checksums. The game can also be
-[built from source](#build-from-source).
+Every file is on the
+[releases page](https://github.com/missingno7/pre2_definitive/releases/latest);
+its name begins with `Prehistorik2Definitive` and the version.
 
-1. Unpack it anywhere. There is nothing to install.
-2. Copy the files of your Prehistorik 2 into the `gamedata` folder beside the
-   program: the `*.SQZ` and `*.TRK` files,
-   [51 in all](docs/release/PUT_GAME_FILES_HERE.txt). Or do it the other way
-   round and put the program into the folder of your game; it sits beside the
-   original `PRE2.EXE` without replacing anything.
-3. Start `pre2_definitive.exe` (Windows) or `./pre2_definitive` (Linux).
+| Platform | File | State |
+|---|---|---|
+| **Windows** 10 or newer, 64-bit | `windows-x64.zip` | Developed and played on Windows 11 |
+| **Linux** x86-64 | `linux-x86_64.tar.gz` or `x86_64.AppImage` | Started by the automated checks |
+| **Android** 5 or newer, 64-bit | `android.apk` | Played by touch on a phone |
+| **Android** 5 or newer, 32-bit ARM | `android-armv7.apk` | Tested on a tablet |
+| **Steam Deck** | `x86_64.AppImage` | Experimental: not tried on one yet |
+| **Raspberry Pi** 4 and 5, other ARM64 Linux | `aarch64.AppImage` or `linux-aarch64.tar.gz` | Experimental: not tried on one yet |
+| **Handhelds** with PortMaster | `portmaster.zip` | Experimental: not tried on one yet |
+| **macOS** 11 or newer, Apple Silicon | `macos-arm64.tar.gz` | Experimental: nobody has played it yet |
+| **Nintendo Switch** with homebrew | `switch.zip` | Experimental: never started on a console |
+| **PlayStation Vita** with homebrew | `vita.zip` | Experimental: never started on a console |
 
-If files are missing or damaged, the program says which ones and where it
-looked.
+> Version 0.1.2 is being prepared. Until it is out, the releases page has 0.1.1
+> for Windows, Linux x86-64 and 64-bit Android only.
 
-- **Windows:** 64-bit Windows 10 or later. It is developed and tested on
-  Windows 11; Windows 10 has not been tested yet. The program is not signed,
+**To start** on a computer: unpack it anywhere, copy the files of your
+Prehistorik 2 (`*.SQZ` and `*.TRK`,
+[51 in all](docs/release/PUT_GAME_FILES_HERE.txt)) into the `gamedata` folder
+beside the program, and run it. Or put the program into the folder of your
+game; it replaces nothing there. **On Android** install the APK and choose a
+ZIP file or a folder with your game. If files are missing or damaged, the
+program says which ones.
+
+**Have one of the experimental devices?** Please try it and
+[tell us](https://github.com/missingno7/pre2_definitive/issues), also when it
+works. That is what this project needs most.
+
+<details>
+<summary><b>More about each platform</b></summary>
+
+<br>
+
+- **Windows:** Windows 10 has not been tested yet. The program is not signed,
   so Windows SmartScreen may ask once.
-- **Linux:** x86-64 with glibc 2.39 or newer (Ubuntu 24.04, Fedora 40,
-  Debian 13) and a graphics driver with OpenGL or OpenGL ES. SDL 3 comes in
-  the package. This is the first Linux build: it is built and started by the
-  automated checks, but has not yet been played on a Linux desktop. Expect
-  rough edges and please report them.
-- **Android:** Android 5.0 or later. The standard APK is for 64-bit devices.
-  An experimental [ARMv7 build](android/README.md#32-bit-armv7-tablets)
-  is available from source for older tablets. The APK is installed
-  by hand; your device asks you to allow that. From 0.1.2 on the app asks
-  for your game when it starts: choose a ZIP file or a folder with it on the
-  device, and it copies the files in. (0.1.1 needs them copied into
-  `Android/data/org.pre2.definitive/files/gamedata`, over USB.) Uninstalling
-  the app deletes its copy, so keep your own. The build is new: it has been
-  played on an emulator and an ARMv7 tablet, and started on an arm64 phone.
-  [android/README.md](android/README.md) has more.
+- **Linux:** the `tar.gz` needs glibc 2.39 (Ubuntu 24.04, Fedora 40, Debian 13),
+  the AppImage only 2.31, both a graphics driver with OpenGL or OpenGL ES. SDL 3
+  is inside. The game files go into `gamedata` beside the AppImage.
+- **Steam Deck:** add the AppImage as a non-Steam game, best with the launch
+  option `--handheld`.
+- **Android:** the APK is installed by hand; your device asks you to allow that.
+  The app copies your game files in, and uninstalling it deletes that copy, so
+  keep your own. [android/README.md](android/README.md) has more.
+- **PortMaster:** unpack the ZIP into the `ports` folder of the handheld and copy
+  the game files into `ports/prehistorik2/gamedata`.
+- **macOS:** the program is not signed by Apple. After unpacking it, allow it with
+  `xattr -dr com.apple.quarantine` and the folder's name.
+- **Nintendo Switch:** unpack the ZIP onto the SD card, copy the game files into
+  `switch/pre2_definitive/gamedata` and start it from the homebrew menu.
+- **PlayStation Vita:** install the `vpk` from the ZIP and copy the game files
+  into `ux0:data/pre2_definitive/gamedata`.
+
+`SHA256SUMS.txt` holds the checksums of all files.
+[docs/PLATFORMS.md](docs/PLATFORMS.md) says what was tried where. The game can
+also be [built from source](#build-from-source).
+
+</details>
 
 ## Two pictures of the same game
 
@@ -95,7 +132,7 @@ The picture never changes how the game plays, and you can switch at any time
 from the settings (F10).
 
 <p align="center">
-  <img src="docs/media/settings.png" width="78%" alt="The settings over a paused game, on the Display tab: mode, wide aspect, interpolation, modern camera, smooth transitions, smooth palette fades, run-ahead, HUD layout, wide backdrop and pixel shape">
+  <img src="docs/media/settings.png" width="78%" alt="The settings over a paused game, on the Display page: mode, wide aspect, interpolation, modern camera, smooth transitions and fades, run-ahead, HUD layout, wide backdrop and pixel shape; more pages for the window, the game, audio, keys and the gamepad">
 </p>
 
 ## If you want more than the original
@@ -143,7 +180,7 @@ without the 8-bit noise, with effects that overlap and come from where they
 happen on screen. **Original** audio is the DOS game's own 8-bit mono mix,
 exactly. Either way the game itself is not affected.
 
-## Controls and platforms
+## Controls
 
 | | |
 |---|---|
@@ -215,18 +252,10 @@ the game's code screen for you, so nothing about the game is bypassed.
 Keyboard and gamepad players find the same level select in the pause dialog
 on the menu, and Y on a gamepad opens it there.
 
-**Windows** is the platform the game is developed and tested on. The
-**Linux** build is new and little tested. The **Android** build, with the touch
-controls, is new and little tested as well
-([android/README.md](android/README.md)). Builds
-for **macOS**, the **Raspberry Pi**, the **Steam Deck** and other handhelds,
-the **Nintendo Switch** and the **PlayStation Vita** (homebrew) are being
-prepared and have not been played on any of these yet
-([docs/PLATFORMS.md](docs/PLATFORMS.md)).
-
 Settings, progress and a log are kept in
 `%APPDATA%\Prehistorik2Definitive\Prehistorik2` on Windows and in
-`~/.local/share/Prehistorik2Definitive/Prehistorik2` on Linux.
+`~/.local/share/Prehistorik2Definitive/Prehistorik2` on Linux; the consoles keep
+them beside the `gamedata` folder.
 
 One oddity is the original's own: from 1996 on, the game opens with a page
 that says it still works in the current year and waits for a fire key.
@@ -419,11 +448,13 @@ build/src/shell/pre2_definitive --data <folder with the game files>
 
 `tools/package_linux.sh` makes the Linux release: it builds the pinned SDL
 from its source archive, bundles it beside the program and packs a `tar.gz`.
-Pushing a tag `v<version>` runs both packaging scripts in CI and opens a
-draft release with the two packages
-([release.yml](.github/workflows/release.yml)).
+Pushing a tag `v<version>` builds the packages of every platform but Android in
+CI and opens a draft release with them
+([release.yml](.github/workflows/release.yml),
+[platforms.yml](.github/workflows/platforms.yml)).
 
-The program has not been tried on macOS.
+On macOS the program is built and started by the automated checks; nobody has
+played it there yet.
 
 </details>
 
@@ -511,7 +542,8 @@ Each directory of `src` depends only on those above it.
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | how the engine is checked against the reference |
 | [docs/BEHAVIOUR_COVERAGE.md](docs/BEHAVIOUR_COVERAGE.md) | which behaviours of the game were compared, and which were not |
 | [docs/CAMERA.md](docs/CAMERA.md) | the modern camera |
-| [docs/CONTROLS.md](docs/CONTROLS.md) | run-ahead and the responsive controls |
+| [docs/CONTROLS.md](docs/CONTROLS.md) | run-ahead, the responsive controls, keys, buttons and touch |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | the platforms, where the game files go, what was tried |
 | [docs/WIDESCREEN.md](docs/WIDESCREEN.md), [docs/WIDESCREEN_SIMULATION.md](docs/WIDESCREEN_SIMULATION.md) | the widescreen picture; the optional widescreen simulation |
 | [src/audio/README.md](src/audio/README.md) | the two audio engines |
 | [docs/BUILDING.md](docs/BUILDING.md) | build notes, options, dependencies |
@@ -519,6 +551,12 @@ Each directory of `src` depends only on those above it.
 | [docs/PROVENANCE.md](docs/PROVENANCE.md), [THIRD_PARTY.md](THIRD_PARTY.md) | where the code comes from; third-party software |
 
 </details>
+
+## Support
+
+The project is free and made in spare time. If you enjoy it, you can
+[buy me a coffee on Ko-fi](https://ko-fi.com/missingno7). A star, a bug report
+or a test on a device from the table above helps just as much.
 
 ## Credits and licensing
 

@@ -10,11 +10,11 @@
 | Linux ARM64 (Raspberry Pi 4 and 5) | `tar.gz`, AppImage | new, not tried on a device |
 | PortMaster handhelds (ARM64) | ZIP | new, not tried on a device |
 | macOS 11+, Apple Silicon | `tar.gz` | new, not played by anybody; signed only ad hoc (`xattr -dr com.apple.quarantine FOLDER`) |
-| Nintendo Switch homebrew | `pre2_definitive.nro` | new, **never started on a console** |
-| PlayStation Vita homebrew | `pre2_definitive.vpk` | new, **never started on a console** |
+| Nintendo Switch homebrew | ZIP with `pre2_definitive.nro` | new, **never started on a console** |
+| PlayStation Vita homebrew | ZIP with `pre2_definitive.vpk` | new, **never started on a console** |
 
-`.github/workflows/platforms.yml` builds all but Windows and Android and keeps the packages as
-artifacts of the run. It has every source at a fixed commit and no game data; where the system
+`.github/workflows/platforms.yml` builds all but Windows, Android and the first `tar.gz` and keeps the
+packages as artifacts of the run. `release.yml` calls it, so a release has them all. It has every source at a fixed commit and no game data; where the system
 allows it, it shows that the program starts (`--platform-selftest`).
 
 ## Where the game files go
