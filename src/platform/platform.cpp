@@ -139,7 +139,7 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
 #if defined(__SWITCH__)
         // SDL makes no window there unless OpenGL is asked for with it. It is the whole screen, and
         // SDL gives it the new size when the console goes into its dock or out of it.
-        flags |= SDL_WINDOW_OPENGL;
+        if (config.video_driver.empty()) flags |= SDL_WINDOW_OPENGL;   // but not in a test without a screen
         if (const SDL_DisplayMode* screen = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
             width = screen->w;
             height = screen->h;

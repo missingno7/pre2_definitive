@@ -141,9 +141,9 @@ Around it
   - Two optional settings that do, both off by default: a modern camera that
     follows the hero and looks ahead, and a widescreen simulation in which
     creatures wake and fight across the whole wide picture.
-  - Settings in the game (F10), keys and gamepad buttons of
-    your choice, touch controls (--touch on a desktop), and a level select of the levels you
-    have reached, which enters the level's own code for you.
+  - Settings in the game (F10), keys and gamepad buttons of your choice, touch
+    controls (--touch on a desktop), and a level select of the levels you have
+    reached, which enters the level's own code for you.
   - No console window; a log of this run and the one before.
 
 
@@ -169,9 +169,9 @@ Known issues
     by Apple: xattr -dr com.apple.quarantine FOLDER allows it.
   - Raspberry Pi: tried on a Pi 5 without a desktop, not with sound, a gamepad
     or a desktop.
-  - Switch, Vita, Steam Deck and PortMaster: built, but never started on a
-    device by the developer.
+  - Switch and Vita: run well in emulators, but have never been started on a
+    console by the developer. Steam Deck and PortMaster: not tried on a device.
   - Android: tried on one phone, one tablet and in the emulator. Removing the
-    app removes the copied game files
-    and your settings with it. The APK is signed with the project's own key
-    and is not from an app store, so the device warns when it is installed.
+    app removes the copied game files and your settings with it. The APK is
+    signed with the project's own key and is not from an app store, so the
+    device warns when it is installed.

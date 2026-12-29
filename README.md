@@ -57,11 +57,11 @@ its name begins with `Prehistorik2Definitive` and the version.
 | **Raspberry Pi** 4 and 5, other ARM64 Linux | `aarch64.AppImage` or `linux-aarch64.tar.gz` | Tested on a Pi 5 without a desktop: 60 pictures a second |
 | **Handhelds** with PortMaster | `portmaster.zip` | Experimental: not tried on one yet |
 | **macOS** 11 or newer, Apple Silicon | `macos-arm64.tar.gz` | Experimental: nobody has played it yet |
-| **Nintendo Switch** with homebrew | `switch.zip` | Experimental: never started on a console |
-| **PlayStation Vita** with homebrew | `vita.zip` | Experimental: never started on a console |
+| **Nintendo Switch** with homebrew | `switch.zip` | Experimental: runs well in an emulator, never tried on a console |
+| **PlayStation Vita** with homebrew | `vita.zip` | Experimental: runs well in an emulator, never tried on a console |
 
-> Version 0.1.2 is being prepared. Until it is out, the releases page has 0.1.1
-> for Windows, Linux x86-64 and 64-bit Android only.
+> All of these come with version 0.1.2. Version 0.1.1 is there for Windows,
+> Linux x86-64 and 64-bit Android only.
 
 **To start** on a computer: unpack it anywhere, copy the files of your
 Prehistorik 2 (`*.SQZ` and `*.TRK`,

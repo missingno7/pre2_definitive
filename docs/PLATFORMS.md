@@ -10,8 +10,8 @@
 | Linux ARM64 (Raspberry Pi 4 and 5) | `tar.gz`, AppImage | ran on a Raspberry Pi 5 in text mode (below); not tried: a Pi 4, a desktop, sound, a gamepad |
 | PortMaster handhelds (ARM64) | ZIP | new, not tried on a device |
 | macOS 11+, Apple Silicon | `tar.gz` | new, not played by anybody; signed only ad hoc (`xattr -dr com.apple.quarantine FOLDER`) |
-| Nintendo Switch homebrew | ZIP with `pre2_definitive.nro` | new, **never started on a console** |
-| PlayStation Vita homebrew | ZIP with `pre2_definitive.vpk` | new, **never started on a console** |
+| Nintendo Switch homebrew | ZIP with `pre2_definitive.nro` | runs in an emulator (below), **never started on a console** |
+| PlayStation Vita homebrew | ZIP with `pre2_definitive.vpk` | runs in an emulator (below), **never started on a console** |
 
 `.github/workflows/platforms.yml` builds all but Windows, Android and the first `tar.gz` and keeps the
 packages as artifacts of the run. `release.yml` calls it, so a release has them all. It has every source at a fixed commit and no game data; where the system
@@ -47,11 +47,34 @@ Switch. [CONTROLS.md](CONTROLS.md) has the rest.
 - **Their file systems** do not rename onto a file that is there, so settings are written with one
   step more (`core/replace_file.hpp`).
 
-What the consoles need of their own was tried on Linux: a build with `-D__SWITCH__` has the same
-folders, defaults, page of text and way to save, and nothing of the console itself.
+### What the emulators showed
 
-To try first on a console: does it start and find the files, is the picture smooth, does the sound
-crackle, do Home and sleep lead back into the game.
+Tried on 2026-12-29 in yuzu (mainline 636, without the console's firmware or keys) and Vita3K, by
+the self-test playing the beginning of level 1:
+
+| | Switch, docked | Switch, handheld | Vita |
+|---|---|---|---|
+| Picture | 1920x1080 | 1280x720 | 960x544 |
+| Pictures a second | 59.6 | 59.4 | 59.8 |
+| Sound: times the queue ran empty | 0 | 0 | 0 |
+| Pixels not as they should be | 0 | 0 | 0 |
+
+The Switch's program did not start before that: SDL makes a window there only when OpenGL is asked
+for with it. Vita3K gives the drawn picture back only with `disable-surface-sync: false`.
+
+An emulator says nothing about the speed of the console, its buttons, its touch screen, taking it
+out of the dock, Home and sleep. These are the things to try first on a real one.
+
+### The self-test on a console
+
+`options.txt` in the program's own folder (`sdmc:/switch/pre2_definitive`, `ux0:data/pre2_definitive`)
+is its command line. With
+
+    --level 0 --selftest 9 --selftest-screen sdmc:/switch/pre2_definitive/screen.png
+
+the program plays nine seconds by itself, ends, and leaves its measurements in `pre2.log` and the
+picture as the graphics chip drew it. `--selftest-screen` compares that picture with the one it
+should be; it works on every platform. Remove the file to play.
 
 ## Raspberry Pi and other systems without a desktop
 
