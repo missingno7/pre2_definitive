@@ -19,6 +19,13 @@ if(PRE2_GAME_DATA)
   add_test(NAME app_continue COMMAND pre2-app-continue-test "${PRE2_GAME_DATA}")
 endif()
 
+add_executable(pre2-app-gamepad-test gamepad_test.cpp)
+target_link_libraries(pre2-app-gamepad-test PRIVATE pre2-app)
+pre2_warnings(pre2-app-gamepad-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME app_gamepad COMMAND pre2-app-gamepad-test "${PRE2_GAME_DATA}")
+endif()
+
 # The enhanced audio path: queue control on synthetic assets; with the game files also the session
 # with both paths, switched during play.
 add_executable(pre2-app-enhanced-pipe-test enhanced_pipe_test.cpp)

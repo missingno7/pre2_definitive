@@ -3,8 +3,8 @@
 // the shell turns platform events into the plain inputs below.
 //
 // Rules (docs/REUSE.md 1.10-1.12):
-//  - The game gets key events only. Keyboard, gamepad (already mapped to keys by the platform)
-//    and touch are merged per key: down when the first source presses it, up when the last
+//  - The game gets key events only. Keyboard and gamepad (through the player's bindings,
+//    app/controls.hpp) and touch are merged per key: down when the first source presses it, up when the last
 //    releases it.
 //  - While the overlay or the pause dialog is open the game is paused: logical time does not
 //    advance, the wall time that passes is dropped (no catch-up afterwards), and no key reaches
@@ -23,6 +23,7 @@
 #include <span>
 #include <vector>
 
+#include "app/controls.hpp"
 #include "app/game_session.hpp"
 #include "app/level_select.hpp"
 #include "app/overlay.hpp"
@@ -35,14 +36,25 @@ namespace pre2::app {
 
 struct HostOptions {
     bool touch = false;            // on-screen touch controls (Android; --touch on desktop)
+    bool pad_first = false;        // a console: its buttons are at hand, touch controls appear with the first touch
     bool windowed = true;          // the program has a window to size (false on Android)
     bool audio_available = true;
     bool vsync_supported = true;
     bool direct_start = false;     // the session started in a level (--level): progress is not recorded
 };
 
-// Gamepad controls as the menus read them (the game reads the platform's key mapping).
-enum class PadInput : u8 { Up, Down, Left, Right, South, East, West, North, Back, Guide, Start, LeftShoulder, RightShoulder, Other };
+// A gamepad's controls: the d-pad, the left stick, the buttons (South.. in the order of PadSlot).
+enum class PadInput : u8 {
+    Up, Down, Left, Right, StickUp, StickDown, StickLeft, StickRight,
+    South, East, West, North, Back, Start, LeftStick, RightStick, LeftShoulder, RightShoulder, LeftTrigger, RightTrigger,
+    Guide, Count
+};
+inline constexpr std::size_t kPadInputs = static_cast<std::size_t>(PadInput::Count);
+inline constexpr PadInput pad_input(PadSlot s) { return static_cast<PadInput>(static_cast<unsigned>(PadInput::South) + static_cast<unsigned>(s)); }
+// None (PadSlot::Count) for the directions and Guide.
+inline constexpr PadSlot pad_slot(PadInput p) {
+    return p >= PadInput::South && p < PadInput::Guide ? static_cast<PadSlot>(static_cast<unsigned>(p) - static_cast<unsigned>(PadInput::South)) : PadSlot::Count;
+}
 
 struct PointerInput {
     enum class Phase : u8 { Down, Move, Up, Cancel };
@@ -71,8 +83,10 @@ public:
     void set_window(int width, int height);   // window pixels
 
     // Input.
-    void key(Key key, bool down);              // keyboard and mapped gamepad keys, repeats as extra downs
-    void pad(PadInput input, bool down);       // raw gamepad controls (menus, Guide)
+    void key(Key key, bool down);              // the keyboard, repeats as extra downs
+    void pad(PadInput input, bool down, PadStyle style = PadStyle::Xbox, unsigned pad = 0);   // gamepad 0..7
+    void pad_removed();                        // unplugged (or its battery empty): the game waits
+    void set_key_chars(const KeyChars& chars) { key_chars_ = chars; }   // the player's keyboard layout, for the settings
     void pointer(const PointerInput& p);       // mouse (as one finger with touch on) and fingers
     void back();                               // Android Back
     void focus_lost();                         // drops touches
@@ -109,6 +123,7 @@ public:
     bool touch_code_entry() const { return code_entry_; }
     bool touch_menu() const { return menu_picture_; }
     // The code macro is typing a level's code (pointer input is dropped meanwhile).
+    bool pad_in_use() const { return last_device_ == Device::Pad; }
     bool code_macro_active() const { return macro_ != MacroPhase::Idle; }
     // Testing: false leaves out the macro's Tab, so the menu's '2' lands in the first box and the
     // macro has to clear the boxes first.
@@ -122,7 +137,8 @@ public:
     static constexpr LogicalDuration kMacroTimeout = LogicalDuration::from_ns(30'000'000'000);
 
 private:
-    enum Source : u8 { kDevice = 1, kTouch = 2, kMacro = 4 };
+    enum Source : u8 { kDevice = 1, kTouch = 2, kMacro = 4, kPad = 8 };
+    enum class Device : u8 { Keyboard, Pad, Touch };
     // The code macro: N2 and Tab on the menu (Open), a pause for the screen's first frames
     // (Settle), filler digits when the boxes are not empty (Fill), the wrong-code display
     // (WaitClear), a code (Type), the game's verdict (Typed). A level with a code of its own
@@ -135,6 +151,13 @@ private:
     void handle(const UiAction& a);
     void update_presentation();
     void update_context();
+    ControlContext control_context() const;
+    void menu_key(Key k, bool repeat);
+    void menu_pad(PadInput input);
+    bool screen_pad(PadInput input);           // the hints and the code keypad; true: the press is used up
+    void apply_pad();                          // what the gamepads hold down -> the game's keys
+    void repeat_pad(LogicalDuration wall);     // a direction held in a menu
+    void controls_changed();
     void apply_touch();
     void pulse(Key k);
     OverlayContext overlay_context() const;
@@ -158,6 +181,18 @@ private:
 
     std::array<u8, kKeyCount> sources_{};      // Source bits per key
     std::array<bool, kKeyCount> game_down_{};  // what the game was last told
+    std::array<bool, kKeyCount> key_down_{};   // the keyboard
+    std::array<GameKeys, kKeyCount> key_gives_{};   // what each of its keys holds down for the game
+    std::array<u8, kKeyCount> key_holders_{};  // how many of its keys hold each key of the game
+    Key swallowed_ = Key::None;                // just bound: its repeats do nothing in the menu
+    KeyChars key_chars_{};
+    std::array<u8, kPadInputs> pad_held_{};    // a bit for each gamepad; presses in menus are not here
+    std::array<bool, kKeyCount> pad_gives_{};
+    PadStyle pad_style_ = PadStyle::Xbox;
+    PadInput pad_repeat_ = PadInput::Count;
+    LogicalDuration pad_repeat_in_{};
+    Device last_device_ = Device::Keyboard;
+    int keypad_at_ = 0;                        // the code keypad's key a gamepad is on
     Overlay overlay_;
     PauseMenu pause_;
     LevelSelect levels_;
@@ -179,6 +214,7 @@ private:
     bool ui_pointer_down_ = false;
     u64 ui_pointer_id_ = 0;
     float ui_down_x_ = 0, ui_down_y_ = 0;
+    bool ui_dragged_ = false;
 
     MacroPhase macro_ = MacroPhase::Idle;
     bool macro_tab_ = true;
@@ -199,7 +235,9 @@ private:
     // Inputs to draw_touch. A dialog replaces the same canvas and invalidates this snapshot.
     struct TouchPicture {
         int width, height, level;
-        bool menu, keypad, gameplay;
+        bool menu, keypad, gameplay, pad;
+        int keypad_at;
+        PadStyle style;
         Key pulse;
         TouchOffer offer;
         std::array<bool, kTouchButtons> held;

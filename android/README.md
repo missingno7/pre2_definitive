@@ -247,7 +247,7 @@ any phone.
   into the game's code screen. Progress is kept in `progress.json`
   beside `settings.json` in the app's internal files folder.
 * Keyboards and gamepads go through the program's normal input layer
-  (`src/platform/platform_input.cpp`); the default gamepad mapping is in `README.md`.
+  (`src/platform/platform_input.cpp`, `src/app/host.cpp`); the gamepad's buttons are in `README.md`.
 * No Play Store packaging, no OBB or expansion files. The APK is installed by hand
   (sideloaded).
 

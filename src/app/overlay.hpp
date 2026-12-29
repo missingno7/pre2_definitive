@@ -1,12 +1,15 @@
 // The in-game settings overlay and the pause dialog: models and drawing, no SDL.
 //
-// The overlay has five tabs: Display (the picture's shape and the smooth settings), Window,
-// Gameplay (the simulation: the one setting that changes the game), Audio and Controls. Each
+// The overlay has six tabs: Display (the picture's shape and the smooth settings), Window,
+// Gameplay (the simulation: the one setting that changes the game), Audio, and the keys and the gamepad's buttons. Each
 // editable row is one setting; a change takes effect at once and is saved alone (the host commits that one field).
 // A row that cannot apply here shows why instead of its value and cannot be edited. Keyboard,
-// gamepad, mouse and touch all reach it through Command and tap().
+// gamepad, mouse and touch all reach it through Command, tap() and drag().
 //
-// The pause dialog (Android Back, gamepad Guide, the touch pause corner) offers Resume,
+// The Keys and Gamepad tabs list the actions (app/controls.hpp) with a primary and a secondary
+// binding each. Choosing one waits for the next key or button (capturing()), which the host hands over.
+//
+// The pause dialog (Android Back, gamepad Start and Guide, the touch pause corner) offers Resume,
 // Settings and Quit, and on the game's menu "Continue from a level" (app/level_select.hpp).
 #pragma once
 
@@ -14,12 +17,13 @@
 #include <string>
 #include <vector>
 
+#include "app/controls.hpp"
 #include "app/settings.hpp"
 #include "app/ui_canvas.hpp"
 
 namespace pre2::app {
 
-enum class OverlayTab : u8 { Display, Window, Gameplay, Audio, Controls, Count };
+enum class OverlayTab : u8 { Display, Window, Gameplay, Audio, Keys, Gamepad, Count };
 inline constexpr int kOverlayTabs = static_cast<int>(OverlayTab::Count);
 
 // What decides whether a row can apply on this machine and run.
@@ -28,13 +32,16 @@ struct OverlayContext {
     bool windowed = true;          // false where the program always fills the screen (Android)
     bool vsync_supported = true;
     bool touch = false;            // bigger rows, touch hints
+    bool pad = false;              // a gamepad was used last: its hints
+    PadStyle pad_style = PadStyle::Xbox;
+    KeyChars key_chars{};
     std::string save_problem;      // why edits are not saved ("" when they are)
 };
 
-enum class UiCommand : u8 { Up, Down, Left, Right, Activate, NextTab, PrevTab, Close };
+enum class UiCommand : u8 { Up, Down, Left, Right, Activate, Clear, NextTab, PrevTab, Close };
 
 struct UiAction {
-    enum class Kind : u8 { None, Changed, Close, Resume, OpenSettings, LoseLife, EndGame, Quit, OpenLevelSelect, PickLevel };
+    enum class Kind : u8 { None, Changed, ControlsChanged, Close, Resume, OpenSettings, LoseLife, EndGame, Quit, OpenLevelSelect, PickLevel };
     Kind kind = Kind::None;
     SettingId id = SettingId::Mode;   // Changed
     int level = 0;                    // PickLevel: level index 0..9
@@ -42,9 +49,12 @@ struct UiAction {
 };
 
 struct OverlayRow {
-    bool editable = false;
-    SettingId id = SettingId::Mode;   // editable rows
-    const char* text = "";            // information rows
+    enum class Kind : u8 { Info, Setting, Bind, Reset };
+    Kind kind = Kind::Info;
+    SettingId id = SettingId::Mode;   // Setting
+    const char* text = "";            // Info, Reset
+    Action action = Action::Count;    // Bind
+    constexpr bool editable() const { return kind != Kind::Info; }
 };
 
 // The rows of a tab, in order.
@@ -61,32 +71,56 @@ public:
     bool is_open() const { return open_; }
     OverlayTab tab() const { return tab_; }
     int row() const { return row_; }   // index into overlay_rows(tab())
-    SettingId selected() const;
+    SettingId selected() const;        // Mode when the row is not a setting
+    Action selected_action() const;    // Count when the row is not an action
+    std::size_t selected_binding() const { return which_; }   // 0 primary, 1 secondary
+
+    // An action waits for the key or button it shall have, for kCaptureTime at most.
+    static constexpr LogicalDuration kCaptureTime = LogicalDuration::from_ns(6'000'000'000);
+    bool capturing() const { return capture_ != Action::Count; }
+    UiAction capture_key(Key k, Settings& s);
+    UiAction capture_button(PadSlot b, Settings& s);
+    UiAction clear_binding(Settings& s);   // of the selected row
+    void cancel_capture() { capture_ = Action::Count; }
+    void tick(LogicalDuration wall);   // time passes
 
     // Navigation and editing. Changes `s` for a Changed action.
     UiAction command(UiCommand c, Settings& s, const OverlayContext& ctx);
     // A click or tap at canvas pixel (x, y), using the layout of the last draw().
     UiAction tap(int x, int y, Settings& s, const OverlayContext& ctx);
+    // The finger moved the list by whole rows (down: positive).
+    void scroll(int rows);
+    int row_height() const { return row_height_; }
     void draw(UiCanvas& canvas, const Settings& s, const OverlayContext& ctx);
 
 private:
+    const OverlayRow* current() const;
     void select_first();
     void step_row(int d);
     UiAction change(Settings& s, const OverlayContext& ctx, int direction);
+    std::string help(const OverlayContext& ctx) const;
+    void draw_capture(UiCanvas& c);
 
     bool open_ = false;
     OverlayTab tab_ = OverlayTab::Display;
     int row_ = 0;
     int first_ = 0;   // first visible row (scrolling)
+    int visible_ = 1;   // rows the last draw() had room for
+    int row_height_ = 12;
+    std::size_t which_ = 0;
+    Action capture_ = Action::Count;
+    LogicalDuration capture_left_{};
+    std::string note_;   // why the last key or button was not taken
     // Layout of the last draw, for tap().
     Rect panel_{}, close_{};
     Rect tabs_[kOverlayTabs]{};
     struct RowRect {
         int row;
         Rect r;
-        int value_x;   // taps left of the value's centre step back
+        int value_x;   // taps left of the value's centre step back; Bind: where the secondary one begins
     };
     std::vector<RowRect> rows_;
+    Rect clear_{};     // in the capture box
 };
 
 class PauseMenu {

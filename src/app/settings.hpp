@@ -1,7 +1,9 @@
 // The player's settings: one record, stored as JSON in the user data folder (docs/REUSE.md 1.10).
 //
 // Precedence: defaults < file < command line. Command-line overrides apply to the run only;
-// the overlay saves only the field it edited (SettingsStore::commit). Keys this version does not
+// the overlay saves only the field it edited (SettingsStore::commit). The file holds only what the
+// player has set, so a new default reaches everybody who never touched the setting; version 1 held
+// every value (parse_settings drops those that were the defaults). Keys this version does not
 // know are kept and written back as they were. An invalid value of a known key falls back to
 // that key's default; its siblings survive. The file is at most 64 KiB and nested at most 32
 // deep; a file that cannot be read or parsed is left as it is (changes apply to the run only).
@@ -16,6 +18,7 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -41,12 +44,14 @@ enum class AudioMode : u8 { Original, Enhanced };
 // widescreen presentation's width (simulation_width), from the next level start on.
 enum class Simulation : u8 { Classic, Widescreen };
 
-// What a gamepad button gives the game (always a key of the original).
-enum class PadAction : u8 { None, Jump, Down, Left, Right, Fire, Enter, Look, Pause, Escape, Restart, GiveUp, Sound };
-Key pad_action_key(PadAction a);
+// What a player can ask for (app/controls.hpp). Those before Menu have keys of the keyboard, those
+// from Jump on have gamepad buttons (the d-pad and the left stick always move).
+enum class Action : u8 { Left, Right, Down, Jump, Strike, StrikeUp, Look, Pause, Menu, Count };
+inline constexpr std::size_t kKeyActions = static_cast<std::size_t>(Action::Menu);
+inline constexpr std::size_t kButtonActions = static_cast<std::size_t>(Action::Count) - static_cast<std::size_t>(Action::Jump);
+inline constexpr std::size_t kBindings = 2;   // a primary and a secondary one for each
 
-// The rebindable gamepad buttons (Guide is reserved for the pause dialog; the d-pad and the left
-// stick always move).
+// The bindable gamepad buttons, by position (Guide is reserved for the pause dialog). Count: none.
 enum class PadSlot : u8 {
     South, East, West, North, Back, Start, LeftStick, RightStick, LeftShoulder, RightShoulder, LeftTrigger, RightTrigger,
     Count
@@ -79,32 +84,40 @@ struct Settings {
     Simulation simulation = Simulation::Classic;
     bool responsive_controls = true;     // taps and early presses count (Game::request_responsive_controls)
     bool skip_intro = false;             // a fire key ends the TITUS and PRESENT title screens (read at program start)
-    std::array<PadAction, kPadSlots> pad{};
+    bool stick_jumps = false;            // the left stick jumps when pushed up; false: it aims a strike and climbs with the glider
+    std::array<std::array<Key, kBindings>, kKeyActions> keys{};              // by Action
+    std::array<std::array<PadSlot, kBindings>, kButtonActions> buttons{};    // by Action from Jump on
 
     Settings();
-    PadAction& pad_at(PadSlot s) { return pad[static_cast<std::size_t>(s)]; }
-    PadAction pad_at(PadSlot s) const { return pad[static_cast<std::size_t>(s)]; }
     bool operator==(const Settings&) const = default;
 };
 
-// Desktop: the original picture (square pixels). Both: the responsive controls. Touch devices (no F10, no keyboard): the enhancements on, the window's own
-// aspect, fullscreen, skippable intro.
+// Desktop: the original picture (square pixels). Touch devices (no F10, no keyboard): the
+// enhancements on, the window's own aspect, fullscreen, skippable intro. Both: the responsive controls.
 Settings default_settings(bool touch_device);
 
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, RunAhead, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
-    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro,
-    PadFirst,   // + PadSlot
-    Count = PadFirst + kPadSlots
+    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro, StickJumps,
+    KeyFirst,   // two for each action with keys (key_setting)
+    ButtonFirst = KeyFirst + kKeyActions * kBindings,   // two for each action with buttons (button_setting)
+    Count = ButtonFirst + kButtonActions * kBindings
 };
 inline constexpr std::size_t kSettingCount = static_cast<std::size_t>(SettingId::Count);
-inline SettingId pad_setting(PadSlot s) { return static_cast<SettingId>(static_cast<unsigned>(SettingId::PadFirst) + static_cast<unsigned>(s)); }
+inline SettingId key_setting(Action a, std::size_t which) {
+    return static_cast<SettingId>(static_cast<std::size_t>(SettingId::KeyFirst) + static_cast<std::size_t>(a) * kBindings + which);
+}
+inline SettingId button_setting(Action a, std::size_t which) {
+    return static_cast<SettingId>(static_cast<std::size_t>(SettingId::ButtonFirst) +
+                                  (static_cast<std::size_t>(a) - static_cast<std::size_t>(Action::Jump)) * kBindings + which);
+}
 
 // The JSON key (also the command-line option with '_' -> '-').
 const char* setting_key(SettingId id);
-// Short label for the overlay.
+// Short label for the overlay, and what the setting does in one line ("" for the controls).
 const char* setting_label(SettingId id);
+const char* setting_help(SettingId id);
 // Parses `text` (enum name, number, true/false/on/off/1/0) into the field. False: invalid, the
 // field is unchanged.
 bool set_setting(Settings& s, SettingId id, std::string_view text);
@@ -121,7 +134,7 @@ bool find_setting(std::string_view key, SettingId& id);
 
 inline constexpr std::size_t kSettingsMaxBytes = 64 * 1024;
 inline constexpr int kSettingsMaxDepth = 32;
-inline constexpr int kSettingsVersion = 1;
+inline constexpr int kSettingsVersion = 2;
 
 // A member this version does not know: its decoded key, and the key token and value text exactly
 // as they were in the file.
@@ -133,6 +146,7 @@ struct UnknownMember {
 
 struct SettingsDocument {
     Settings values;
+    std::array<bool, kSettingCount> stored{};   // by SettingId: set by the player, so in the file
     std::vector<UnknownMember> unknown;   // in file order
     // The file must not be overwritten (a newer version, or not readable/parsable).
     bool keep_file = false;
@@ -159,9 +173,10 @@ public:
     void load();
     // A command-line override, for this run only. False: unknown key or invalid value.
     bool override_setting(std::string_view key, std::string_view value, std::string& error);
-    // The active field `id` changed (the overlay): copy it into the saved record and write the
+    // The active fields `ids` changed (the overlay): copy them into the saved record and write the
     // file. False when it could not be saved (the change still applies to the run).
-    bool commit(SettingId id);
+    bool commit(std::span<const SettingId> ids);
+    bool commit(SettingId id) { return commit(std::span(&id, 1)); }
 
     const Settings& active() const { return active_; }
     Settings& active() { return active_; }

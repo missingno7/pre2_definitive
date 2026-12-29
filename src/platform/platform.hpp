@@ -41,7 +41,7 @@ struct PlatformConfig {
     std::string audio_driver;
 };
 
-// Gamepad buttons the mapping can bind (a layout-neutral subset of SDL's, named by position).
+// Gamepad buttons (a layout-neutral subset of SDL's, named by position).
 enum class PadButton : u8 {
     South, East, West, North,           // A B X Y on an Xbox pad
     Back, Guide, Start,
@@ -53,27 +53,20 @@ enum class PadButton : u8 {
 
 enum class PadDirection : u8 { Up, Down, Left, Right };
 
-// A gamepad control as such (for menus and the pause dialog): a button, or a direction of the
-// d-pad or the left stick (the stick with the mapping's press/release hysteresis). Reported
-// whether or not the control also gives the game a key.
+// What is printed on the gamepad's buttons.
+enum class PadLabels : u8 { Xbox, PlayStation, Nintendo };
+
+// A gamepad control pressed or released: a button, or a direction of the d-pad or the left stick
+// (pressed past half of its way, released below a third: no flutter at the edge). What it means is
+// the caller's business.
 struct PadEvent {
+    u8 pad = 0;              // which gamepad, 0..3
     bool is_direction = false;
+    bool stick = false;      // the direction is the left stick's
     PadButton button = PadButton::Count;
     PadDirection direction = PadDirection::Up;
     bool down = false;
-};
-
-// Gamepad -> game key identities. Several controls may give the same key (held while any is).
-// The defaults follow the game's keys (input.md section 5): directions move, "up" jumps, fire
-// and look are the keys the front end and the game read.
-struct GamepadMapping {
-    Key dpad_up = Key::Up, dpad_down = Key::Down, dpad_left = Key::Left, dpad_right = Key::Right;
-    Key stick_up = Key::Up, stick_down = Key::Down, stick_left = Key::Left, stick_right = Key::Right;
-    std::array<Key, static_cast<unsigned>(PadButton::Count)> button{};
-    float stick_press = 0.50f;     // fraction of full deflection that presses a direction
-    float stick_release = 0.35f;   // and the (lower) one that releases it: no flutter at the edge
-    GamepadMapping();
-    Key& operator[](PadButton b) { return button[static_cast<unsigned>(b)]; }
+    PadLabels labels = PadLabels::Xbox;
 };
 
 // Window-level happenings besides keys and pointers.
@@ -112,6 +105,7 @@ struct InputEvents {
     std::vector<PointerEvent> pointers;   // in order
     std::vector<WindowEvent> window;      // in order
     std::vector<PadEvent> pads;           // in order
+    bool pad_removed = false;             // a gamepad was unplugged (what it held is released)
     bool back = false;                    // Android Back (trapped: it does not end the app)
     bool quit = false;                    // window closed, system quit, Android terminating
     void clear() {
@@ -119,6 +113,7 @@ struct InputEvents {
         pointers.clear();
         window.clear();
         pads.clear();
+        pad_removed = false;
         back = false;
         quit = false;
     }
@@ -139,8 +134,7 @@ public:
     // on the layout: the key labelled A on AZERTY is Key::Q. Several physical keys with one
     // identity (grey and keypad arrows, left and right Ctrl/Alt, Enter and keypad Enter) share
     // it: `down` is reported when the first is pressed, `up` when the last is released.
-    // Gamepads give the same key events through mapping(). Focus loss and gamepad removal
-    // release everything held.
+    // Gamepads give PadEvents. Focus loss and gamepad removal release everything held.
     void poll(InputEvents& out);
 
     // Shows a picture (letterboxed, aspect-correct) and, when given, a user-interface layer
@@ -165,9 +159,6 @@ public:
     // Resizes the window (not while fullscreen; pixels are logical window units scaled by the
     // display's density).
     void set_window_size(int width, int height);
-    // Whether gamepad presses give the game keys (off while a menu reads the pad: PadEvents
-    // still arrive, and releases of keys already given still do).
-    void set_pad_keys(bool on);
     void window_size(int& width, int& height) const;   // pixels
     // True when present() paces itself to the display. Without it the caller should delay.
     bool vsync_active() const;
@@ -178,7 +169,8 @@ public:
     // frame, may be outside 0..width/height on the letterbox bars). False before any frame.
     bool window_to_frame(float nx, float ny, float& fx, float& fy) const;
 
-    GamepadMapping& mapping();
+    // The character the key carries on the player's keyboard layout, 0 when it is none in ASCII.
+    char key_char(Key key) const;
 
     // Exercises the keyboard and gamepad paths with synthetic events (no devices needed).
     // Returns true on success, else describes the first failure in `why`. For --platform-selftest.

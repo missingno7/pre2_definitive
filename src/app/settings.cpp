@@ -8,13 +8,15 @@
 #include <iterator>
 #include <system_error>
 
+#include "app/controls.hpp"
+
 namespace pre2::app {
 
 namespace {
 
 // ---- the field table: one entry per setting --------------------------------------------------
 
-enum class Kind : u8 { Choice, Bool, Int };
+enum class Kind : u8 { Choice, Bool, Int, Key, Button };
 
 struct Field {
     const char* key;
@@ -23,6 +25,7 @@ struct Field {
     const char* const* choices;
     int count;      // choices
     double min, max;
+    const char* help = "";
 };
 
 constexpr const char* kModes[] = {"faithful", "enhanced", "widescreen"};
@@ -35,53 +38,55 @@ constexpr const char* kFilters[] = {"nearest", "linear"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
 constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kSimulations[] = {"classic", "widescreen"};
-constexpr const char* kPadActions[] = {"none", "jump", "down", "left", "right", "fire", "enter",
-                                       "look", "pause", "escape", "restart", "give_up", "sound"};
-
-#define PRE2_CHOICE(key, label, list) {key, label, Kind::Choice, list, static_cast<int>(std::size(list)), 0, 0}
-#define PRE2_PAD(key, label) PRE2_CHOICE(key, label, kPadActions)
+#define PRE2_CHOICE(key, label, list, help) {key, label, Kind::Choice, list, static_cast<int>(std::size(list)), 0, 0, help}
+#define PRE2_KEY(key) {key, "", Kind::Key, nullptr, 0, 0, 0}, {key "_2", "", Kind::Key, nullptr, 0, 0, 0}
+#define PRE2_BUTTON(key) {key, "", Kind::Button, nullptr, 0, 0, 0}, {key "_2", "", Kind::Button, nullptr, 0, 0, 0}
 
 constexpr Field kFields[kSettingCount] = {
-    PRE2_CHOICE("mode", "Mode", kModes),
-    PRE2_CHOICE("aspect", "Wide aspect", kAspects),
-    {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1},
-    {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1},
-    {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1},
-    {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1},
-    {"run_ahead", "Run-ahead (no delay)", Kind::Bool, nullptr, 0, 0, 1},
-    PRE2_CHOICE("hud", "HUD layout", kHuds),
-    PRE2_CHOICE("backdrop", "Wide backdrop", kBackdrops),
-    {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1},
-    {"window_scale", "Window scale", Kind::Int, nullptr, 0, 1, 6},
-    {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1},
-    {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000},
-    {"integer_scaling", "Integer scaling", Kind::Bool, nullptr, 0, 0, 1},
-    PRE2_CHOICE("filter", "Filter", kFilters),
-    PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects),
-    {"volume", "Volume (%)", Kind::Int, nullptr, 0, 0, 100},
-    {"mute", "Mute", Kind::Bool, nullptr, 0, 0, 1},
-    PRE2_CHOICE("audio", "Audio", kAudioModes),
-    {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100},
-    {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100},
-    {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1},
-    PRE2_CHOICE("simulation", "Simulation", kSimulations),
-    {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1},
-    {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1},
-    PRE2_PAD("pad_south", "A / Cross"),
-    PRE2_PAD("pad_east", "B / Circle"),
-    PRE2_PAD("pad_west", "X / Square"),
-    PRE2_PAD("pad_north", "Y / Triangle"),
-    PRE2_PAD("pad_back", "Back / Select"),
-    PRE2_PAD("pad_start", "Start"),
-    PRE2_PAD("pad_left_stick", "Left stick click"),
-    PRE2_PAD("pad_right_stick", "Right stick click"),
-    PRE2_PAD("pad_left_shoulder", "Left shoulder"),
-    PRE2_PAD("pad_right_shoulder", "Right shoulder"),
-    PRE2_PAD("pad_left_trigger", "Left trigger"),
-    PRE2_PAD("pad_right_trigger", "Right trigger"),
+    PRE2_CHOICE("mode", "Mode", kModes, "The original picture, or a smoother, wider one"),
+    PRE2_CHOICE("aspect", "Wide aspect", kAspects, "How wide the widescreen picture is"),
+    {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1, "Movement between the game's 24 pictures/s"},
+    {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1, "Follows closely and looks ahead"},
+    {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1, "Wipes between screens without steps"},
+    {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1, "Fades without steps"},
+    {"run_ahead", "Run-ahead (no delay)", Kind::Bool, nullptr, 0, 0, 1, "Smooth picture without its delay"},
+    PRE2_CHOICE("hud", "HUD layout", kHuds, "Where lives, score and energy are"),
+    PRE2_CHOICE("backdrop", "Wide backdrop", kBackdrops, "What fills the sides of pictures"),
+    {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1, "Alt+Enter does it as well"},
+    {"window_scale", "Window scale", Kind::Int, nullptr, 0, 1, 6, "Size of the window"},
+    {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1, "No torn picture"},
+    {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000, "Most pictures shown in a second"},
+    {"integer_scaling", "Integer scaling", Kind::Bool, nullptr, 0, 0, 1, "All pixels equally big, wider borders"},
+    PRE2_CHOICE("filter", "Filter", kFilters, "Nearest: sharp pixels, linear: soft"),
+    PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects, "crt: taller, as on a monitor of 1993"),
+    {"volume", "Volume (%)", Kind::Int, nullptr, 0, 0, 100, "Of everything"},
+    {"mute", "Mute", Kind::Bool, nullptr, 0, 0, 1, "No sound"},
+    PRE2_CHOICE("audio", "Audio", kAudioModes, "The same notes, mixed in stereo or as 1993"),
+    {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100, "With the enhanced audio"},
+    {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100, "With the enhanced audio"},
+    {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1, "Sounds come from where they happen"},
+    PRE2_CHOICE("simulation", "Simulation", kSimulations, "How far the game itself can see"),
+    {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1, "Short taps and early presses count"},
+    {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1, "A strike ends the two title screens"},
+    {"stick_jumps", "Stick up jumps", Kind::Bool, nullptr, 0, 0, 1, "Off: the stick aims, only buttons jump"},
+    PRE2_KEY("key_left"),
+    PRE2_KEY("key_right"),
+    PRE2_KEY("key_down"),
+    PRE2_KEY("key_jump"),
+    PRE2_KEY("key_strike"),
+    PRE2_KEY("key_strike_up"),
+    PRE2_KEY("key_look"),
+    PRE2_KEY("key_pause"),
+    PRE2_BUTTON("button_jump"),
+    PRE2_BUTTON("button_strike"),
+    PRE2_BUTTON("button_strike_up"),
+    PRE2_BUTTON("button_look"),
+    PRE2_BUTTON("button_pause"),
+    PRE2_BUTTON("button_menu"),
 };
 
-#undef PRE2_PAD
+#undef PRE2_BUTTON
+#undef PRE2_KEY
 #undef PRE2_CHOICE
 
 const Field& field(SettingId id) { return kFields[static_cast<std::size_t>(id)]; }
@@ -94,6 +99,9 @@ int hud_index(render::HudLayout h) {
         if (kHudValues[i] == h) return i;
     return 0;
 }
+
+// The place of `id` in the group of bindings that begins at `first` (huge when before it).
+std::size_t binding(SettingId id, SettingId first) { return static_cast<std::size_t>(id) - static_cast<std::size_t>(first); }
 
 // Every field as a number (choice index, 0/1, integer, real) and back: the one place that knows
 // which member a setting is.
@@ -124,10 +132,14 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::Simulation: return static_cast<double>(s.simulation);
         case SettingId::ResponsiveControls: return s.responsive_controls;
         case SettingId::SkipIntro: return s.skip_intro;
+        case SettingId::StickJumps: return s.stick_jumps;
         default: break;
     }
-    const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
-    return slot < kPadSlots ? static_cast<double>(s.pad[slot]) : 0.0;
+    if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
+        return static_cast<double>(s.keys[k / kBindings][k % kBindings]);
+    if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
+        return static_cast<double>(s.buttons[b / kBindings][b % kBindings]);
+    return 0.0;
 }
 
 void put_value(Settings& s, SettingId id, double v) {
@@ -158,10 +170,13 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::Simulation: s.simulation = static_cast<Simulation>(i); return;
         case SettingId::ResponsiveControls: s.responsive_controls = i != 0; return;
         case SettingId::SkipIntro: s.skip_intro = i != 0; return;
+        case SettingId::StickJumps: s.stick_jumps = i != 0; return;
         default: break;
     }
-    const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
-    if (slot < kPadSlots) s.pad[slot] = static_cast<PadAction>(i);
+    if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
+        s.keys[k / kBindings][k % kBindings] = static_cast<Key>(i);
+    else if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
+        s.buttons[b / kBindings][b % kBindings] = static_cast<PadSlot>(i);
 }
 
 bool valid_number(SettingId id, double v) {
@@ -183,36 +198,9 @@ bool parse_number(std::string_view text, double& v) {
 
 // ---- values -------------------------------------------------------------------------------------
 
-Key pad_action_key(PadAction a) {
-    switch (a) {
-        case PadAction::None: return Key::None;
-        case PadAction::Jump: return Key::Up;
-        case PadAction::Down: return Key::Down;
-        case PadAction::Left: return Key::Left;
-        case PadAction::Right: return Key::Right;
-        case PadAction::Fire: return Key::Space;
-        case PadAction::Enter: return Key::Enter;
-        case PadAction::Look: return Key::Pad5;
-        case PadAction::Pause: return Key::P;
-        case PadAction::Escape: return Key::Esc;
-        case PadAction::Restart: return Key::F1;
-        case PadAction::GiveUp: return Key::F2;
-        case PadAction::Sound: return Key::F3;
-    }
-    return Key::None;
-}
-
 Settings::Settings() {
-    // The platform's default mapping (platform/platform_input.cpp GamepadMapping).
-    pad_at(PadSlot::South) = PadAction::Jump;
-    pad_at(PadSlot::East) = PadAction::Fire;
-    pad_at(PadSlot::West) = PadAction::Fire;
-    pad_at(PadSlot::North) = PadAction::Look;
-    pad_at(PadSlot::RightTrigger) = PadAction::Fire;
-    pad_at(PadSlot::LeftShoulder) = PadAction::Enter;
-    pad_at(PadSlot::RightShoulder) = PadAction::Look;
-    pad_at(PadSlot::Start) = PadAction::Pause;
-    pad_at(PadSlot::Back) = PadAction::Escape;
+    for (std::size_t i = 0; i < kKeyActions; ++i) keys[i] = default_keys(static_cast<Action>(i));
+    for (std::size_t i = 0; i < kButtonActions; ++i) buttons[i] = default_buttons(static_cast<Action>(static_cast<std::size_t>(Action::Jump) + i));
 }
 
 Settings default_settings(bool touch_device) {
@@ -231,6 +219,7 @@ Settings default_settings(bool touch_device) {
 
 const char* setting_key(SettingId id) { return id < SettingId::Count ? field(id).key : ""; }
 const char* setting_label(SettingId id) { return id < SettingId::Count ? field(id).label : ""; }
+const char* setting_help(SettingId id) { return id < SettingId::Count ? field(id).help : ""; }
 
 bool find_setting(std::string_view key, SettingId& id) {
     for (std::size_t i = 0; i < kSettingCount; ++i) {
@@ -269,6 +258,18 @@ bool set_setting(Settings& s, SettingId id, std::string_view text) {
             put_value(s, id, v);
             return true;
         }
+        case Kind::Key: {
+            Key k{};
+            if (!find_key(text, k) || (k != Key::None && !key_can_be_bound(k))) return false;
+            put_value(s, id, static_cast<double>(k));
+            return true;
+        }
+        case Kind::Button: {
+            PadSlot b{};
+            if (!find_button(text, b)) return false;
+            put_value(s, id, static_cast<double>(b));
+            return true;
+        }
     }
     return false;
 }
@@ -284,6 +285,8 @@ std::string setting_text(const Settings& s, SettingId id) {
         }
         case Kind::Bool: return v != 0 ? "true" : "false";
         case Kind::Int: return std::to_string(static_cast<long>(v));
+        case Kind::Key: return key_name(static_cast<Key>(static_cast<int>(v)));
+        case Kind::Button: return button_key(static_cast<PadSlot>(static_cast<int>(v)));
     }
     return {};
 }
@@ -296,6 +299,8 @@ void adjust_setting(Settings& s, SettingId id, int direction) {
     switch (f.kind) {
         case Kind::Choice: put_value(s, id, (static_cast<int>(v) + d + f.count) % f.count); return;
         case Kind::Bool: put_value(s, id, v != 0 ? 0 : 1); return;
+        case Kind::Key:
+        case Kind::Button: return;   // chosen by pressing it (bind_key, bind_button)
         case Kind::Int:
             if (id == SettingId::FrameCap) {
                 const int n = static_cast<int>(std::size(kCapStops));
@@ -512,6 +517,61 @@ struct Json {
 
 }  // namespace
 
+namespace {
+
+// The defaults of 0.1.1 that have changed since.
+constexpr std::pair<SettingId, const char*> kOldDefaults[] = {
+    {SettingId::Backdrop, "black"},
+    {SettingId::PixelAspect, "crt"},
+    {SettingId::RunAhead, "false"},            // before 0.1.2 was released
+    {SettingId::ResponsiveControls, "false"},   // the same
+};
+
+// Version 1 gave each button an action. What is not one of its defaults was chosen by the player.
+struct OldButton {
+    const char* key;
+    PadSlot slot;
+    std::string_view first;
+};
+constexpr OldButton kOldButtons[] = {
+    {"pad_south", PadSlot::South, "jump"},          {"pad_east", PadSlot::East, "fire"},
+    {"pad_west", PadSlot::West, "fire"},            {"pad_north", PadSlot::North, "look"},
+    {"pad_back", PadSlot::Back, "escape"},          {"pad_start", PadSlot::Start, "pause"},
+    {"pad_left_stick", PadSlot::LeftStick, "none"}, {"pad_right_stick", PadSlot::RightStick, "none"},
+    {"pad_left_shoulder", PadSlot::LeftShoulder, "enter"}, {"pad_right_shoulder", PadSlot::RightShoulder, "look"},
+    {"pad_left_trigger", PadSlot::LeftTrigger, "none"},    {"pad_right_trigger", PadSlot::RightTrigger, "fire"},
+};
+constexpr std::pair<std::string_view, Action> kOldActions[] = {
+    {"jump", Action::Jump}, {"fire", Action::Strike}, {"enter", Action::Strike}, {"look", Action::Look}, {"pause", Action::Pause},
+};
+
+// Version 1 wrote every setting as soon as one was changed. A value that was the default then
+// counts as never touched.
+void read_version_1(SettingsDocument& doc, const Settings& defaults) {
+    const auto forget = [&](SettingId id) {
+        copy_setting(doc.values, defaults, id);
+        doc.stored[static_cast<std::size_t>(id)] = false;
+    };
+    for (std::size_t i = 0; i < kSettingCount; ++i)
+        if (const auto id = static_cast<SettingId>(i); same_setting(doc.values, defaults, id)) forget(id);
+    for (const auto& [id, text] : kOldDefaults)
+        if (setting_text(doc.values, id) == text) forget(id);
+    bool buttons = false;
+    for (const OldButton& b : kOldButtons) {
+        const auto m = std::find_if(doc.unknown.begin(), doc.unknown.end(), [&](const UnknownMember& u) { return u.key == b.key; });
+        if (m == doc.unknown.end()) continue;
+        const std::string value = m->raw_value.size() >= 2 ? m->raw_value.substr(1, m->raw_value.size() - 2) : "";
+        doc.unknown.erase(m);
+        if (value == b.first) continue;
+        for (const auto& [name, action] : kOldActions)
+            if (value == name) buttons = bind_button(doc.values, action, 0, b.slot) || buttons;
+    }
+    for (std::size_t i = 0; buttons && i < kButtonActions * kBindings; ++i)
+        doc.stored[static_cast<std::size_t>(SettingId::ButtonFirst) + i] = true;
+}
+
+}  // namespace
+
 bool parse_settings(std::string_view json, const Settings& defaults, SettingsDocument& out, std::vector<std::string>& warnings) {
     out = SettingsDocument{};
     out.values = defaults;
@@ -530,6 +590,7 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
     SettingsDocument doc;
     doc.values = defaults;
     std::vector<std::string> notes;
+    double version = 1;
     if (j.take('{')) {
         j.ws();
         if (j.pos < json.size() && json[j.pos] == '}') {
@@ -557,14 +618,17 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
                         notes.push_back("settings: the file was written by a newer version; changes apply to this run only");
                         doc.keep_file = true;
                     }
+                    if (type == Json::Type::Number && v >= 1) version = v;
                 } else if (find_setting(key, id) && key == setting_key(id)) {
                     const Kind kind = field(id).kind;
-                    const bool type_ok = kind == Kind::Choice ? type == Json::Type::String
+                    const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button ? type == Json::Type::String
                                        : kind == Kind::Bool   ? type == Json::Type::Bool
                                                               : type == Json::Type::Number;
                     if (!type_ok || !set_setting(doc.values, id, scalar)) {
                         copy_setting(doc.values, defaults, id);
                         notes.push_back("settings: invalid value for " + key + "; using the default");
+                    } else {
+                        doc.stored[static_cast<std::size_t>(id)] = true;
                     }
                 } else {
                     UnknownMember m{key, std::string(json.substr(key_begin, key_end - key_begin)),
@@ -589,6 +653,7 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
         out.keep_file = true;
         return false;
     }
+    if (version < 2) read_version_1(doc, defaults);
     warnings.insert(warnings.end(), notes.begin(), notes.end());
     out = std::move(doc);
     return true;
@@ -597,8 +662,9 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
 std::string serialize_settings(const SettingsDocument& doc) {
     std::string s = "{\n  \"version\": " + std::to_string(kSettingsVersion);
     for (std::size_t i = 0; i < kSettingCount; ++i) {
+        if (!doc.stored[i]) continue;
         const auto id = static_cast<SettingId>(i);
-        const bool quote = kFields[i].kind == Kind::Choice;
+        const bool quote = kFields[i].kind != Kind::Bool && kFields[i].kind != Kind::Int;
         s += ",\n  \"";
         s += kFields[i].key;
         s += "\": ";
@@ -695,8 +761,11 @@ bool SettingsStore::override_setting(std::string_view key, std::string_view valu
     return true;
 }
 
-bool SettingsStore::commit(SettingId id) {
-    copy_setting(saved_.values, active_, id);
+bool SettingsStore::commit(std::span<const SettingId> ids) {
+    for (const SettingId id : ids) {
+        copy_setting(saved_.values, active_, id);
+        saved_.stored[static_cast<std::size_t>(id)] = true;
+    }
     if (path_.empty() || saved_.keep_file) return false;
     std::string error;
     if (!save_settings(path_, saved_, error)) {

@@ -84,6 +84,27 @@ A button that is of no use is not there, none ever moves, and one under a finger
 let go. A finger counts on a button up to a third beyond its picture, the nearest one wins, and a
 thumb that rolls from JUMP or either BASH onto another lets go of the first.
 
+## Keys and buttons
+
+`app/controls.hpp` is the one place that knows what an action is: its name, the keys of the
+original it holds down (a strike upwards is Up and Space together), and its first keys and
+buttons. The settings hold a primary and a secondary binding for each.
+
+- **A binding changes places.** Giving Jump the key that Strike had gives Strike the old key of
+  Jump. The last button of the menu cannot be cleared or taken for an empty field, so a gamepad
+  can always get back to the settings.
+- **The original's keys stay underneath.** At first every key is what it was. A key that was an
+  action's first one and is not any more does nothing in play; the original's others (F11, `Q`,
+  `A`, `L`...) work until an action takes them. F10, Esc, F1, F2 and F3 are fixed.
+- **Three places.** In play the bindings count. The game's own screens always understand the
+  arrows, Space, Enter, 1 and 2, whatever they mean in play, and every gamepad button goes on
+  there. While a level code is typed no key is translated; a gamepad moves over a keypad.
+- **Devices.** The platform layer reports gamepad controls as they are, with the number of the
+  gamepad; `Host::pad` gives them a meaning. For a second player that is where the gamepads would
+  part. A button pressed in a menu never reaches the game, one held from a level into a screen
+  or back is let go.
+- **The last device used** decides the hints in the menus and whether touch controls are drawn.
+
 ## Tests
 
 | Test | Shows |
@@ -92,4 +113,6 @@ thumb that rolls from JUMP or either BASH onto another lets go of the first.
 | `run_ahead_pictures` | run-ahead shows the delayed presentation's pictures one delay earlier, from the title screens to play |
 | `run_ahead_response` | the next picture reacts to a key at every phase of a frame |
 | `app_models`, `app_pause` | the touch layout on five screen shapes, each button and the rolls between them; LOOK moves the view; giving up a life and ending the game |
+| `app_gamepad` | the program with a gamepad alone, from the title screens through a level code to play and new buttons; two gamepads; Nintendo's A and B; new keys; touch controls beside a gamepad |
+| `app_models` | bindings, exchanges and names; 20,000 random changes never lose the menu button; settings of 0.1.1 |
 | `runtime_controls` | taps, early presses, strikes upwards, opposite directions, the comparison with the original controls, the demo |

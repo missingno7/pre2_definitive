@@ -6,23 +6,10 @@
 
 #include "platform/platform_impl.hpp"
 
-// Input: keyboard (physical position -> set-1 key identity), gamepads, pointers, and the
+// Input: keyboard (physical position -> set-1 key identity), gamepads as they are, pointers, and the
 // window events that matter to the game.
 
 namespace pre2::platform {
-
-GamepadMapping::GamepadMapping() {
-    button.fill(Key::None);
-    (*this)[PadButton::South] = Key::Up;            // jump
-    (*this)[PadButton::East] = Key::Space;          // fire
-    (*this)[PadButton::West] = Key::Space;          // fire
-    (*this)[PadButton::North] = Key::Pad5;          // look
-    (*this)[PadButton::RightTrigger] = Key::Space;  // fire
-    (*this)[PadButton::LeftShoulder] = Key::Enter;  // fire / front-end confirm
-    (*this)[PadButton::RightShoulder] = Key::Pad5;  // look
-    (*this)[PadButton::Start] = Key::P;             // pause
-    (*this)[PadButton::Back] = Key::Esc;            // quit
-}
 
 // Physical key -> identity. The values are the PC set-1 make codes; E0-prefixed keys take the
 // identity of their unprefixed twin (docs/specification/input.md section 2).
@@ -142,7 +129,30 @@ PadButton pad_button_from_sdl(SDL_GamepadButton b, bool& ok) {
     }
 }
 
-int pad_source(int slot, int control) { return kKeyboardSources + slot * kPadStride + control; }
+// Fractions of the full way.
+constexpr int kStickPress = 16384, kStickRelease = 11469;      // 0.50, 0.35
+constexpr int kTriggerPress = 16384, kTriggerRelease = 11000;
+
+PadLabels labels_of(SDL_Gamepad* pad) {
+#if defined(__vita__)
+    (void)pad;
+    return PadLabels::PlayStation;
+#elif defined(__SWITCH__)
+    (void)pad;
+    return PadLabels::Nintendo;
+#else
+    switch (SDL_GetGamepadType(pad)) {
+        case SDL_GAMEPAD_TYPE_PS3:
+        case SDL_GAMEPAD_TYPE_PS4:
+        case SDL_GAMEPAD_TYPE_PS5: return PadLabels::PlayStation;
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return PadLabels::Nintendo;
+        default: return PadLabels::Xbox;
+    }
+#endif
+}
 
 }  // namespace
 
@@ -169,7 +179,9 @@ void Platform::Impl::release(int source) {
 }
 
 void Platform::Impl::release_all() {
-    for (int i = 0; i < kSourceCount; ++i) release(i);
+    for (int i = 0; i < SDL_SCANCODE_COUNT; ++i) release(i);
+    for (int slot = 0; slot < kMaxPads; ++slot)
+        for (int c = 0; c < kPadControls; ++c) pad_control(slot, c, false);
     kb_down.fill(false);
     kb_consumed.fill(false);
 }
@@ -222,6 +234,7 @@ void Platform::Impl::open_pad(SDL_JoystickID id) {
             return;
         }
         p.id = id;
+        p.labels = labels_of(p.handle);
         p.stick_x = p.stick_y = 0;
         const char* name = SDL_GetGamepadName(p.handle);
         SDL_Log("gamepad %d: %s", i, name != nullptr ? name : "?");
@@ -232,7 +245,8 @@ void Platform::Impl::open_pad(SDL_JoystickID id) {
 void Platform::Impl::close_pad(SDL_JoystickID id) {
     const int slot = pad_slot(id);
     if (slot < 0) return;
-    for (int c = 0; c < kPadStride; ++c) release(pad_source(slot, c));
+    for (int c = 0; c < kPadControls; ++c) pad_control(slot, c, false);
+    if (sink != nullptr) sink->pad_removed = true;
     Pad& p = pads[static_cast<std::size_t>(slot)];
     SDL_CloseGamepad(p.handle);
     p = {};
@@ -240,39 +254,23 @@ void Platform::Impl::close_pad(SDL_JoystickID id) {
 
 void Platform::Impl::pad_control(int slot, int control, bool down) {
     if (slot < 0 || slot >= kMaxPads) return;
-    const int src = pad_source(slot, control);
-    if (sink != nullptr) {
-        PadEvent ev;
-        ev.down = down;
-        if (control < kButtonBase) {
-            ev.is_direction = true;
-            ev.direction = static_cast<PadDirection>(control % 4);   // up, down, left, right
-        } else {
-            ev.button = static_cast<PadButton>(control - kButtonBase);
-        }
-        sink->pads.push_back(ev);
+    Pad& p = pads[static_cast<std::size_t>(slot)];
+    bool& held = p.down[static_cast<std::size_t>(control)];
+    if (held == down) return;
+    held = down;
+    if (sink == nullptr) return;
+    PadEvent ev;
+    ev.pad = static_cast<u8>(slot);
+    ev.down = down;
+    ev.labels = p.labels;
+    if (control < kButtonBase) {
+        ev.is_direction = true;
+        ev.stick = control >= kStickUp;
+        ev.direction = static_cast<PadDirection>(control % 4);   // up, down, left, right
+    } else {
+        ev.button = static_cast<PadButton>(control - kButtonBase);
     }
-    if (!down) {
-        release(src);
-        return;
-    }
-    Key key = Key::None;
-    switch (control) {
-        case kDpadUp: key = pad_map.dpad_up; break;
-        case kDpadDown: key = pad_map.dpad_down; break;
-        case kDpadLeft: key = pad_map.dpad_left; break;
-        case kDpadRight: key = pad_map.dpad_right; break;
-        case kStickUp: key = pad_map.stick_up; break;
-        case kStickDown: key = pad_map.stick_down; break;
-        case kStickLeft: key = pad_map.stick_left; break;
-        case kStickRight: key = pad_map.stick_right; break;
-        default:
-            if (control >= kButtonBase && control < kButtonBase + static_cast<int>(PadButton::Count)) {
-                key = pad_map.button[static_cast<std::size_t>(control - kButtonBase)];
-            }
-            break;
-    }
-    if (pad_keys) press(src, key);
+    sink->pads.push_back(ev);
 }
 
 void Platform::Impl::pad_button(int slot, SDL_GamepadButton b, bool down) {
@@ -289,15 +287,12 @@ void Platform::Impl::pad_button(int slot, SDL_GamepadButton b, bool down) {
 }
 
 void Platform::Impl::pad_stick_update(int slot) {
-    Pad& p = pads[static_cast<std::size_t>(slot)];
-    const float press_at = pad_map.stick_press * 32767.0f;
-    const float release_at = pad_map.stick_release * 32767.0f;
-    const auto dir = [&](int control, float v) {
-        const bool held = source_key[static_cast<std::size_t>(pad_source(slot, control))] != 0;
-        if (!held && v >= press_at) pad_control(slot, control, true);
-        else if (held && v < release_at) pad_control(slot, control, false);
+    const Pad& p = pads[static_cast<std::size_t>(slot)];
+    const auto dir = [&](int control, int v) {
+        if (v >= kStickPress) pad_control(slot, control, true);
+        else if (v < kStickRelease) pad_control(slot, control, false);
     };
-    const float x = static_cast<float>(p.stick_x), y = static_cast<float>(p.stick_y);
+    const int x = p.stick_x, y = p.stick_y;
     dir(kStickLeft, -x);
     dir(kStickRight, x);
     dir(kStickUp, -y);     // SDL: up is negative
@@ -315,9 +310,8 @@ void Platform::Impl::pad_axis(int slot, SDL_GamepadAxis a, int value) {
             const int control = kButtonBase + static_cast<int>(a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER
                                                                    ? PadButton::LeftTrigger
                                                                    : PadButton::RightTrigger);
-            const bool held = source_key[static_cast<std::size_t>(pad_source(slot, control))] != 0;
-            if (!held && value >= 16384) pad_control(slot, control, true);
-            else if (held && value < 11000) pad_control(slot, control, false);
+            if (value >= kTriggerPress) pad_control(slot, control, true);
+            else if (value < kTriggerRelease) pad_control(slot, control, false);
             break;
         }
         default: break;
@@ -463,6 +457,20 @@ void Platform::poll(InputEvents& out) {
     s.sink = nullptr;
 }
 
+char Platform::key_char(Key key) const {
+    if (key == Key::None) return 0;
+    // The letters and signs only: the keypad's twins would give theirs.
+    for (int sc = SDL_SCANCODE_A; sc <= SDL_SCANCODE_SLASH; ++sc) {
+        const auto code = static_cast<SDL_Scancode>(sc);
+        if (sc >= SDL_SCANCODE_RETURN && sc <= SDL_SCANCODE_SPACE) continue;
+        if (key_from_scancode(code) != key) continue;
+        const SDL_Keycode c = SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false);
+        if (c <= ' ' || c >= 0x7F) return 0;
+        return static_cast<char>(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+    }
+    return 0;
+}
+
 // -------------------------------------------------------------------------- self test
 
 namespace {
@@ -534,44 +542,36 @@ bool Platform::self_test_input(std::string& why) {
     key_ev(SDL_SCANCODE_LALT, false);
     if (!expect("alt+enter release", {{Key::Alt, false}})) return false;
     s.set_fullscreen(fs);
-    // Gamepad: dpad and stick give the same key; South jumps; hysteresis keeps a held stick.
+    // Gamepad: every control on its own, once down and once up; the stick holds between its two
+    // thresholds, and focus loss releases what is held.
     s.sink = &ev;
     ev.clear();
     s.pad_button(0, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
     s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, true);
     s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -30000);
+    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -31000);   // still up: no second press
     s.pad_button(0, SDL_GAMEPAD_BUTTON_DPAD_UP, false);
-    s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, false);
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -13000);   // between release and press thresholds: held
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTX, 20000);
+    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -13000);   // between the thresholds: held
     s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, 0);
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTX, 0);
+    s.pad_axis(0, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 20000);
+    s.release_all();
     s.sink = nullptr;
-    const std::vector<KeyEvent> want = {{Key::Up, true}, {Key::Right, true}, {Key::Up, false}, {Key::Right, false}};
-    bool same = ev.keys.size() == want.size();
-    for (std::size_t i = 0; same && i < want.size(); ++i) same = ev.keys[i].key == want[i].key && ev.keys[i].down == want[i].down;
-    if (!same) {
-        why = "gamepad: got ";
-        why += describe(ev.keys);
-        return false;
+    std::string got;
+    for (const PadEvent& e : ev.pads) {
+        got += e.is_direction ? (e.stick ? "stick" : "dpad") + std::to_string(static_cast<int>(e.direction)) : "button" + std::to_string(static_cast<int>(e.button));
+        got += e.down ? "v " : "^ ";
     }
-    // Menus read the pad itself: with pad keys off a press gives a PadEvent and no key.
-    s.sink = &ev;
-    ev.clear();
-    s.pad_keys = false;
-    s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, true);
-    s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, false);
-    s.pad_keys = true;
-    s.sink = nullptr;
-    if (!ev.keys.empty() || ev.pads.size() != 2 || ev.pads[0].button != PadButton::South || !ev.pads[0].down || ev.pads[1].down) {
-        why = "gamepad with pad keys off: got keys " + describe(ev.keys) + "and " + std::to_string(ev.pads.size()) + " pad events";
+    const std::string want = "dpad0v button0v stick0v dpad0^ stick0^ button" + std::to_string(static_cast<int>(PadButton::RightTrigger)) + "v button0^ button" +
+                             std::to_string(static_cast<int>(PadButton::RightTrigger)) + "^ ";
+    if (got != want || !ev.keys.empty()) {
+        why = "gamepad: got " + got + "wanted " + want;
         return false;
     }
     return self_test_hotplug(why);
 }
 
-// Hot-plug with SDL's virtual gamepad: added -> opened, a button gives its key, removed ->
-// what it held is released.
+// Hot-plug with SDL's virtual gamepad: added -> opened, a button is reported, removed -> what it
+// held is released.
 bool Platform::self_test_hotplug(std::string& why) {
     Impl& s = *impl_;
     if (!s.gamepad_inited) return true;   // no gamepad subsystem here: nothing to plug
@@ -597,12 +597,12 @@ bool Platform::self_test_hotplug(std::string& why) {
     SDL_Joystick* joy = SDL_GetGamepadJoystick(s.pads[static_cast<std::size_t>(slot)].handle);
     SDL_SetJoystickVirtualButton(joy, SDL_GAMEPAD_BUTTON_SOUTH, true);
     poll(ev);
-    const bool pressed = ev.keys.size() == 1 && ev.keys[0].key == s.pad_map[PadButton::South] && ev.keys[0].down;
+    const bool pressed = ev.pads.size() == 1 && ev.pads[0].button == PadButton::South && ev.pads[0].down;
     SDL_DetachVirtualJoystick(id);
     poll(ev);
-    const bool released = ev.keys.size() == 1 && ev.keys[0].key == s.pad_map[PadButton::South] && !ev.keys[0].down;
+    const bool released = ev.pads.size() == 1 && ev.pads[0].button == PadButton::South && !ev.pads[0].down && ev.pad_removed;
     if (!pressed || !released || s.pad_slot(id) >= 0) {
-        why = std::string("hot-plug: ") + (!pressed ? "button gave no key" : !released ? "unplug did not release" : "pad kept open");
+        why = std::string("hot-plug: ") + (!pressed ? "button not reported" : !released ? "unplug did not release" : "pad kept open");
         return false;
     }
     return true;

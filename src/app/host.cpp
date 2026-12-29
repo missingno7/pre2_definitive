@@ -17,6 +17,11 @@
 namespace pre2::app {
 
 namespace {
+constexpr LogicalDuration kPadRepeatDelay = LogicalDuration::from_ns(400'000'000);   // a direction held in a menu
+constexpr LogicalDuration kPadRepeat = LogicalDuration::from_ns(90'000'000);
+}  // namespace
+
+namespace {
 
 // The round touch buttons: dark enough to be seen on the sky, light enough to see the game through.
 constexpr u32 kButtonBody = argb(0x000000, 85), kButtonShadow = argb(0x000000, 200);
@@ -51,6 +56,7 @@ int hex_value(u8 c) {
 
 Host::Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress)
     : session_(session), store_(settings), options_(options), progress_(progress ? progress : &own_progress_) {
+    if (options.pad_first) last_device_ = Device::Pad;
     update_presentation();
     update_context();
 }
@@ -85,6 +91,9 @@ OverlayContext Host::overlay_context() const {
     c.windowed = options_.windowed;
     c.vsync_supported = options_.vsync_supported;
     c.touch = options_.touch;
+    c.pad = last_device_ == Device::Pad;
+    c.pad_style = pad_style_;
+    c.key_chars = key_chars_;
     c.save_problem = store_.save_problem();
     return c;
 }
@@ -117,86 +126,232 @@ void Host::set_source(Key k, Source src, bool down) {
     }
 }
 
+ControlContext Host::control_context() const {
+    return code_entry_ ? ControlContext::CodeEntry : gameplay_ ? ControlContext::Play : ControlContext::Screens;
+}
+
 void Host::key(Key k, bool down) {
     if (k == Key::None) return;
     const unsigned i = key_index(k);
-    const bool repeat = down && (sources_[i] & kDevice) != 0;
-    if (paused()) {
-        set_source(k, kDevice, down);
-        if (!down) return;
-        if (overlay_.is_open()) {
-            switch (k) {
-                case Key::Up: menu_command(UiCommand::Up); break;
-                case Key::Down: menu_command(UiCommand::Down); break;
-                case Key::Left: menu_command(UiCommand::Left); break;
-                case Key::Right: menu_command(UiCommand::Right); break;
-                case Key::Enter:
-                case Key::Space: menu_command(UiCommand::Activate); break;
-                case Key::Tab: {
-                    const bool shift = sources_[key_index(Key::LeftShift)] || sources_[key_index(Key::RightShift)];
-                    menu_command(shift ? UiCommand::PrevTab : UiCommand::NextTab);
-                    break;
-                }
-                case Key::PageUp: menu_command(UiCommand::PrevTab); break;
-                case Key::PageDown: menu_command(UiCommand::NextTab); break;
-                case Key::Esc:
-                case Key::F10:
-                    if (!repeat) menu_command(UiCommand::Close);
-                    break;
-                default: break;
-            }
-        } else {
-            switch (k) {
-                case Key::Up: menu_command(UiCommand::Up); break;
-                case Key::Down: menu_command(UiCommand::Down); break;
-                case Key::Left: menu_command(UiCommand::Left); break;
-                case Key::Right: menu_command(UiCommand::Right); break;
-                case Key::Enter:
-                case Key::Space:
-                    if (!repeat) menu_command(UiCommand::Activate);
-                    break;
-                case Key::Esc:
-                    if (!repeat) menu_command(UiCommand::Close);
-                    break;
-                case Key::F10:
-                    if (!repeat) open_overlay();
-                    break;
-                default: break;
-            }
+    const bool repeat = down && key_down_[i];
+    key_down_[i] = down;
+    if (!down) {
+        if (swallowed_ == k) swallowed_ = Key::None;
+        for (Key& g : key_gives_[i]) {
+            if (g != Key::None && --key_holders_[key_index(g)] == 0) set_source(g, kDevice, false);
+            g = Key::None;
         }
         return;
     }
+    if (paused()) {
+        if (!repeat) last_device_ = Device::Keyboard;
+        menu_key(k, repeat);
+        return;
+    }
     if (k == Key::F10) {   // the overlay's key: never the game's
-        if (down && !repeat) open_overlay();
-        sources_[i] = 0;
+        if (!repeat) {
+            last_device_ = Device::Keyboard;
+            open_overlay();
+        }
         return;
     }
     if (repeat) {
-        if (game_down_[i]) session_.key(k, true);   // typematic repeat, as the PC delivers it
+        for (const Key g : key_gives_[i])
+            if (g != Key::None && game_down_[key_index(g)]) session_.key(g, true);   // typematic repeat, as the PC delivers it
         return;
     }
-    set_source(k, kDevice, down);
+    last_device_ = Device::Keyboard;
+    update_context();
+    key_gives_[i] = keyboard_keys(store_.active(), k, control_context());
+    for (const Key g : key_gives_[i])
+        if (g != Key::None && key_holders_[key_index(g)]++ == 0) set_source(g, kDevice, true);
 }
 
-void Host::pad(PadInput input, bool down) {
-    if (!down) return;
-    if (!paused()) {
-        if (input == PadInput::Guide) open_pause();
+void Host::menu_key(Key k, bool repeat) {
+    if (overlay_.is_open() && overlay_.capturing()) {
+        if (repeat) return;
+        swallowed_ = k;
+        handle(overlay_.capture_key(k, store_.active()));
         return;
     }
-    switch (input) {
-        case PadInput::Up: menu_command(UiCommand::Up); break;
-        case PadInput::Down: menu_command(UiCommand::Down); break;
-        case PadInput::Left: menu_command(UiCommand::Left); break;
-        case PadInput::Right: menu_command(UiCommand::Right); break;
-        case PadInput::South: menu_command(UiCommand::Activate); break;
-        case PadInput::East:
-        case PadInput::Start:
-        case PadInput::Guide: menu_command(UiCommand::Close); break;
-        case PadInput::LeftShoulder: menu_command(UiCommand::PrevTab); break;
-        case PadInput::RightShoulder: menu_command(UiCommand::NextTab); break;
+    if (repeat && k == swallowed_) return;
+    switch (k) {
+        case Key::Up: menu_command(UiCommand::Up); break;
+        case Key::Down: menu_command(UiCommand::Down); break;
+        case Key::Left: menu_command(UiCommand::Left); break;
+        case Key::Right: menu_command(UiCommand::Right); break;
+        case Key::Enter:
+        case Key::Space:
+            if (!repeat || overlay_.is_open()) menu_command(UiCommand::Activate);
+            break;
+        case Key::Delete:
+        case Key::Backspace:
+            if (!repeat) menu_command(UiCommand::Clear);
+            break;
+        case Key::Tab: {
+            const bool shift = key_down_[key_index(Key::LeftShift)] || key_down_[key_index(Key::RightShift)];
+            menu_command(shift ? UiCommand::PrevTab : UiCommand::NextTab);
+            break;
+        }
+        case Key::PageUp: menu_command(UiCommand::PrevTab); break;
+        case Key::PageDown: menu_command(UiCommand::NextTab); break;
+        case Key::Esc:
+            if (!repeat) menu_command(UiCommand::Close);
+            break;
+        case Key::F10:
+            if (repeat) break;
+            if (overlay_.is_open()) menu_command(UiCommand::Close);
+            else open_overlay();
+            break;
         default: break;
     }
+}
+
+// ---- gamepads -----------------------------------------------------------------------------------
+
+void Host::pad(PadInput input, bool down, PadStyle style, unsigned pad) {
+    if (input >= PadInput::Count || pad > 7) return;
+    u8& held = pad_held_[static_cast<std::size_t>(input)];
+    const auto bit = static_cast<u8>(1u << pad);
+    if (!down) {
+        if (pad_repeat_ == input) pad_repeat_ = PadInput::Count;
+        held = static_cast<u8>(held & ~bit);
+        apply_pad();
+        return;
+    }
+    last_device_ = Device::Pad;
+    pad_style_ = style;
+    if (paused()) {
+        menu_pad(input);
+        return;
+    }
+    update_context();
+    if (input == PadInput::Guide || (pad_slot(input) != PadSlot::Count && button_action(store_.active(), pad_slot(input)) == Action::Menu)) {
+        open_pause();
+        return;
+    }
+    if (macro_ != MacroPhase::Idle || screen_pad(input)) return;   // the macro owns the input while it types
+    held = static_cast<u8>(held | bit);
+    apply_pad();
+}
+
+// A press in the menus. The confirming button is where the player's own console has it.
+void Host::menu_pad(PadInput input) {
+    const PadSlot slot = pad_slot(input);
+    if (overlay_.is_open() && overlay_.capturing()) {
+        if (slot != PadSlot::Count) handle(overlay_.capture_button(slot, store_.active()));
+        else if (input == PadInput::Guide) overlay_.cancel_capture();
+        return;
+    }
+    const bool nintendo = pad_style_ == PadStyle::Nintendo;
+    const auto command = [&](UiCommand c) {
+        menu_command(c);
+        if (c == UiCommand::Up || c == UiCommand::Down || c == UiCommand::Left || c == UiCommand::Right) {
+            pad_repeat_ = input;
+            pad_repeat_in_ = kPadRepeatDelay;
+        }
+    };
+    switch (input) {
+        case PadInput::Up:
+        case PadInput::StickUp: return command(UiCommand::Up);
+        case PadInput::Down:
+        case PadInput::StickDown: return command(UiCommand::Down);
+        case PadInput::Left:
+        case PadInput::StickLeft: return command(UiCommand::Left);
+        case PadInput::Right:
+        case PadInput::StickRight: return command(UiCommand::Right);
+        case PadInput::South: return command(nintendo ? UiCommand::Close : UiCommand::Activate);
+        case PadInput::East: return command(nintendo ? UiCommand::Activate : UiCommand::Close);
+        case PadInput::West: return command(UiCommand::Clear);
+        case PadInput::LeftShoulder: return command(UiCommand::PrevTab);
+        case PadInput::RightShoulder: return command(UiCommand::NextTab);
+        case PadInput::Start:
+        case PadInput::Guide: return command(UiCommand::Close);
+        default:
+            if (button_action(store_.active(), slot) == Action::Menu) command(UiCommand::Close);
+            return;
+    }
+}
+
+void Host::repeat_pad(LogicalDuration wall) {
+    if (pad_repeat_ == PadInput::Count) return;
+    if (!paused()) {
+        pad_repeat_ = PadInput::Count;
+        return;
+    }
+    if (pad_repeat_in_ > wall) {
+        pad_repeat_in_ = pad_repeat_in_ - wall;
+        return;
+    }
+    menu_pad(pad_repeat_);
+    pad_repeat_in_ = kPadRepeat;
+}
+
+bool Host::screen_pad(PadInput input) {
+    const bool nintendo = pad_style_ == PadStyle::Nintendo;
+    if (menu_picture_) {
+        if (input == PadInput::North) open_level_select();
+        else if (input == PadInput::West) pulse(Key::N2);   // the menu's "2": ENTER CODE
+        else return false;
+        return true;
+    }
+    if (!code_entry_) return false;
+    const int column = keypad_at_ % kCodeKeypadColumns, rows = kCodeKeypadKeys / kCodeKeypadColumns, row = keypad_at_ / kCodeKeypadColumns;
+    const auto go = [&](int r, int c) {
+        keypad_at_ = ((r + rows) % rows) * kCodeKeypadColumns + (c + kCodeKeypadColumns) % kCodeKeypadColumns;
+        return true;
+    };
+    switch (input) {
+        case PadInput::Up:
+        case PadInput::StickUp: return go(row - 1, column);
+        case PadInput::Down:
+        case PadInput::StickDown: return go(row + 1, column);
+        case PadInput::Left:
+        case PadInput::StickLeft: return go(row, column - 1);
+        case PadInput::Right:
+        case PadInput::StickRight: return go(row, column + 1);
+        case PadInput::South:
+        case PadInput::East:
+            if ((input == PadInput::South) != nintendo) pulse(code_keypad_key(keypad_at_));
+            else pulse(Key::Space);   // the screen's own way out
+            return true;
+        default: return true;
+    }
+}
+
+void Host::apply_pad() {
+    std::array<bool, kKeyCount> want{};
+    const Settings& s = store_.active();
+    const ControlContext context = control_context();
+    const auto held = [&](PadInput p) { return pad_held_[static_cast<std::size_t>(p)] != 0; };
+    if (context != ControlContext::CodeEntry) {
+        want[key_index(Key::Left)] = held(PadInput::Left) || held(PadInput::StickLeft);
+        want[key_index(Key::Right)] = held(PadInput::Right) || held(PadInput::StickRight);
+        want[key_index(Key::Down)] = held(PadInput::Down) || held(PadInput::StickDown);
+        want[key_index(Key::Up)] = held(PadInput::Up);
+    }
+    for (std::size_t i = 0; i < kPadSlots; ++i) {
+        const auto slot = static_cast<PadSlot>(i);
+        if (!held(pad_input(slot))) continue;
+        for (const Key k : button_keys(button_action(s, slot), context)) want[key_index(k)] = true;
+    }
+    // Like the touch controls' stick: up aims a strike and climbs with the glider, a button jumps.
+    if (held(PadInput::StickUp) && context != ControlContext::CodeEntry &&
+        (s.stick_jumps || context == ControlContext::Screens || touch_.offer().flying || want[key_index(Key::Space)]))
+        want[key_index(Key::Up)] = true;
+    want[0] = false;
+    // Up before a strike, so that the two together are a strike upwards from the first frame.
+    static constexpr Key kOrder[] = {Key::Left, Key::Right, Key::Down, Key::Up, Key::Space, Key::Pad5, Key::P};
+    for (const Key k : kOrder) {
+        const unsigned i = key_index(k);
+        if (want[i] == pad_gives_[i]) continue;
+        pad_gives_[i] = want[i];
+        set_source(k, kPad, want[i]);
+    }
+}
+
+void Host::pad_removed() {
+    if (last_device_ == Device::Pad && gameplay_ && !paused()) open_pause();
 }
 
 void Host::back() {
@@ -260,6 +415,7 @@ void Host::handle(const UiAction& a) {
     switch (a.kind) {
         case UiAction::Kind::None: return;
         case UiAction::Kind::Changed: changed(a.id); return;
+        case UiAction::Kind::ControlsChanged: controls_changed(); return;
         case UiAction::Kind::Close:
             if (levels_.is_open()) {
                 levels_.close();
@@ -296,6 +452,13 @@ void Host::changed(SettingId id) {
     update_presentation();
 }
 
+void Host::controls_changed() {
+    std::vector<SettingId> ids;
+    for (std::size_t i = static_cast<std::size_t>(SettingId::KeyFirst); i < kSettingCount; ++i)
+        if (const auto id = static_cast<SettingId>(i); !same_setting(store_.active(), store_.saved().values, id)) ids.push_back(id);
+    if (!ids.empty()) store_.commit(ids);
+}
+
 std::vector<SettingId> Host::take_changes() {
     std::vector<SettingId> out;
     out.swap(changes_);
@@ -305,6 +468,7 @@ std::vector<SettingId> Host::take_changes() {
 // ---- pointers and touch -------------------------------------------------------------------------
 
 void Host::pointer(const PointerInput& p) {
+    if (p.phase == PointerInput::Phase::Down) last_device_ = Device::Touch;
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     if (paused()) {
         // Menus: a tap is a press and a release of one pointer; it acts where it went down.
@@ -313,8 +477,18 @@ void Host::pointer(const PointerInput& p) {
             ui_pointer_id_ = p.id;
             ui_down_x_ = p.x;
             ui_down_y_ = p.y;
+            ui_dragged_ = false;
+        } else if (p.phase == PointerInput::Phase::Move && ui_pointer_down_ && p.id == ui_pointer_id_ && overlay_.is_open() && !overlay_.capturing()) {
+            // Dragged by a row or more: the list moves, and letting go chooses nothing.
+            const float row = static_cast<float>(overlay_.row_height() * scale);
+            if (const int by = static_cast<int>((p.y - ui_down_y_) / row); by != 0) {
+                overlay_.scroll(by);
+                ui_down_y_ += static_cast<float>(by) * row;
+                ui_dragged_ = true;
+            }
         } else if (p.phase == PointerInput::Phase::Up && ui_pointer_down_ && p.id == ui_pointer_id_) {
             ui_pointer_down_ = false;
+            if (ui_dragged_) return;
             const int x = static_cast<int>(ui_down_x_) / scale, y = static_cast<int>(ui_down_y_) / scale;
             // The button that opened the pause dialog closes it, too.
             if (options_.touch && pause_.is_open() && touch_hits(touch_.layout().menu, ui_down_x_, ui_down_y_)) back();
@@ -370,6 +544,7 @@ void Host::pointer(const PointerInput& p) {
 }
 
 void Host::update_context() {
+    const ControlContext was = control_context();
     const Scene& s = session_.game().scene();
     const bool gameplay = s.kind == SceneKind::Gameplay && session_.game().state().input_log.demo_playback == 0;
     const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring;
@@ -377,8 +552,14 @@ void Host::update_context() {
     code_entry_ = ring && s.screen.ring.screen == RingScreen::CodeEntry;
     menu_picture_ = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Picture && s.screen.picture == ScreenPicture::Menu;
     if (gameplay) update_offer();
+    if (gameplay != gameplay_ || was != control_context()) {
+        // A gamepad button held across the switch means something else there; the directions do not.
+        for (std::size_t i = static_cast<std::size_t>(PadInput::South); i < kPadInputs; ++i) pad_held_[i] = 0;
+        keypad_at_ = 0;
+    }
     if (gameplay == gameplay_) return;
     gameplay_ = gameplay;
+    apply_pad();
     // A finger held across the switch must not carry into the other context.
     touch_.reset();
     gestures_.reset();
@@ -440,8 +621,11 @@ void Host::apply_touch() {
 // ---- time ---------------------------------------------------------------------------------------
 
 void Host::advance(LogicalDuration wall) {
+    overlay_.tick(wall);
+    repeat_pad(wall);
     if (paused()) return;   // the wall time of a pause is dropped: no catch-up afterwards
     apply_touch();
+    apply_pad();   // the stick upwards depends on what the hero does
     session_.advance(wall);
     record_progress();
     update_context();   // current before the next input arrives
@@ -646,17 +830,25 @@ void Host::draw_touch(UiCanvas& c, int scale) {
         c.text(r.x + 6, r.y + 3, name, label);
         return;
     }
-    draw_menu_corner(c, scale);   // in every context
+    const bool by_pad = pad_in_use();
+    if (!by_pad) draw_menu_corner(c, scale);   // in every context
     if (menu_picture_) {
-        const auto menu_button = [&](const TouchButtonRect& b, bool on, const char* name) {
-            const Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
+        const auto menu_button = [&](const TouchButtonRect& b, bool on, const std::string& name) {
+            Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
+            if (by_pad) {   // a hint, not something to touch: as big as its words
+                r.h = 14;
+                r.w = UiCanvas::text_width(name) + 10;
+                r.x = std::clamp(r.x, 4, std::max(4, c.width() - r.w - 4));
+                c.fill(r, kButtonBody);
+            }
             c.fill(r, on ? held : fill);
             c.frame(r, line);
             c.text(r.x + r.w / 2 - UiCanvas::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
         };
+        const auto hint = [&](PadSlot b) { return by_pad ? std::string(button_name(b, pad_style_)) + ": " : std::string(); };
         const float ww = static_cast<float>(window_w_), wh = static_cast<float>(window_h_);
-        menu_button(menu_continue_button(ww, wh), false, "CONTINUE");
-        menu_button(menu_code_button(ww, wh), pulse_key_ == Key::N2, "PASSWORD");   // the menu picture's own word for its key 2
+        menu_button(menu_continue_button(ww, wh), false, hint(PadSlot::North) + "CONTINUE");
+        menu_button(menu_code_button(ww, wh), pulse_key_ == Key::N2, hint(PadSlot::West) + "PASSWORD");   // the menu picture's own word for its key 2
     }
     if (code_entry_) {
         const CodeKeypad pad = code_keypad(static_cast<float>(window_w_), static_cast<float>(window_h_));
@@ -665,13 +857,15 @@ void Host::draw_touch(UiCanvas& c, int scale) {
             const double y = (pad.y0 + (i / kCodeKeypadColumns) * pad.key_h + pad.gap) * k;
             const Rect r{static_cast<int>(x), static_cast<int>(y), static_cast<int>((pad.key_w - 2 * pad.gap) * k),
                                    static_cast<int>((pad.key_h - 2 * pad.gap) * k)};
+            const bool on = by_pad && i == keypad_at_;
+            if (by_pad) c.fill(r, kButtonBody);
             c.fill(r, pulse_key_ == code_keypad_key(i) ? held : fill);
-            c.frame(r, line);
+            c.frame(r, on ? dialog_colour::kTitle : line, on ? 2 : 1);
             const char name[2] = {kCodeKeypadLabels[i], 0};
             c.text(r.x + r.w / 2 - 4, r.y + r.h / 2 - 4, name, label);
         }
     }
-    if (!gameplay_) return;
+    if (!gameplay_ || by_pad) return;
     if (touch_.stick_active()) {
         c.ring(touch_.base_x() * k, touch_.base_y() * k, l.stick_radius * k, 2, line);
         c.disc(touch_.knob_x() * k, touch_.knob_y() * k, l.knob_radius * k, held);
@@ -718,7 +912,8 @@ void Host::draw_menu_corner(UiCanvas& c, int scale) const {
 
 UiLayer Host::ui() {
     const bool menus = paused();
-    if (!menus && !options_.touch) return {};
+    const bool pad_hints = pad_in_use() && (menu_picture_ || code_entry_ || code_macro_active());
+    if (!menus && !(options_.touch || pad_hints)) return {};
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     const int w = std::max(1, window_w_ / scale), h = std::max(1, window_h_ / scale);
     if (menus) {
@@ -729,7 +924,7 @@ UiLayer Host::ui() {
         std::array<bool, kTouchButtons> buttons_held{};
         for (std::size_t b = 0; b < kTouchButtons; ++b) buttons_held[b] = touch_.held(static_cast<TouchButton>(b));
         const TouchPicture touch{window_w_, window_h_, code_macro_active() ? macro_level_ : -1,
-                                 menu_picture_, code_entry_, gameplay_, pulse_key_,
+                                 menu_picture_, code_entry_, gameplay_, pad_in_use(), keypad_at_, pad_style_, pulse_key_,
                                  touch_.offer(), buttons_held, touch_.stick_active(),
                                  touch_.base_x(), touch_.base_y(), touch_.knob_x(), touch_.knob_y()};
         if (shown_touch_ == touch) return {w, h, shown_ui_, ui_version_};
@@ -741,7 +936,7 @@ UiLayer Host::ui() {
     else if (levels_.is_open()) levels_.draw(canvas_, options_.touch);
     else if (pause_.is_open()) {
         pause_.draw(canvas_, options_.touch);
-        if (options_.touch) draw_menu_corner(canvas_, scale);
+        if (options_.touch && !pad_in_use()) draw_menu_corner(canvas_, scale);
     } else draw_touch(canvas_, scale);
     if (canvas_.pixels() != shown_ui_) {
         shown_ui_ = canvas_.pixels();

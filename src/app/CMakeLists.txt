@@ -3,6 +3,7 @@
 # the host that routes input. No SDL.
 add_library(pre2-app STATIC
     audio_pipe.cpp
+    controls.cpp
     display_layout.cpp
     enhanced_pipe.cpp
     game_session.cpp

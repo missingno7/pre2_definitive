@@ -198,7 +198,6 @@ void Platform::set_window_size(int width, int height) {
     if (!SDL_SetWindowSize(s.window, static_cast<int>(width / k), static_cast<int>(height / k))) SDL_ClearError();
 }
 
-void Platform::set_pad_keys(bool on) { impl_->pad_keys = on; }
 
 void Platform::window_size(int& width, int& height) const {
     width = height = 0;
@@ -208,6 +207,5 @@ void Platform::window_size(int& width, int& height) const {
 bool Platform::vsync_active() const { return impl_->vsync_active; }
 bool Platform::suspended() const { return impl_->suspended.load(); }
 u64 Platform::frames_presented() const { return impl_->presented; }
-GamepadMapping& Platform::mapping() { return impl_->pad_map; }
 
 }  // namespace pre2::platform

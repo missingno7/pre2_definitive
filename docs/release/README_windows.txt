@@ -42,9 +42,10 @@ Also read by the game, as in the original: Q A L ; (up, down, left, right),
 keypad + and -, and the backslash key. F11 is the game's alternate fire key
 with the option --f11-fire; then only Alt+Enter toggles fullscreen.
 
-A gamepad works too: D-pad or left stick move, A jumps, B / X / right
-trigger fire, Y / right shoulder look, left shoulder confirms, Start pauses,
-Back leaves.
+A gamepad works too: D-pad or left stick move, A jumps, X and the right
+trigger strike, B and the left shoulder strike upwards, Y and the right
+shoulder look around, Start opens the pause dialog, Back pauses. The stick
+pushed up aims a strike but does not jump (Gamepad: Stick up jumps).
 
 
 Settings
@@ -60,7 +61,7 @@ are saved. The tabs:
              so the game plays a little differently with it; it is off by
              default.
   Window     fullscreen, window size, vsync, scaling and filtering.
-  Gameplay   Simulation: classic (the original game, the default) or
+  Game       Simulation: classic (the original game, the default) or
              widescreen. Widescreen changes the game itself: with the
              widescreen picture, creatures wake and fight across the whole
              wide view. It takes effect at the next level start.
@@ -73,7 +74,9 @@ are saved. The tabs:
              or original (the DOS game's own 8-bit mix, exactly). With
              enhanced audio: music volume, effects volume, and spatial
              effects (sounds come from where they happen on screen).
-  Controls   the keys, and the gamepad buttons, which can be changed.
+  Keys       what the hero can do, with a primary and a secondary key each.
+             Choose a field, press the new key. Delete clears it.
+  Gamepad    the same for the buttons of a gamepad.
 Every setting can also be given for one run on the command line, for example
   --mode widescreen --aspect 21:9 --audio original
 (pre2_definitive.txt lists them all).

@@ -156,12 +156,34 @@ exactly. Either way the game itself is not affected.
 | Alt+Enter or F11 | window or fullscreen |
 
 The original's other keys work as they did (`Q` `A` `L` `;`, keypad `+` and
-`-`). On the main menu, 1 starts a game and 2 takes a level code.
+`-`) unless you give them to something else. On the main menu, 1 starts a game
+and 2 takes a level code.
 
-A **gamepad** can be plugged in at any time: D-pad or left stick move, A
-jumps, B, X and the right trigger fire, Y looks around, Start pauses, and the
-Guide button opens a pause dialog with the settings. Every button can be
-rebound in the settings.
+**Your own keys and buttons.** The settings have a page for the keyboard and one
+for the gamepad. Each lists what the hero can do, with a primary and a
+secondary key or button; choose a field and press the new one. If something
+else had it, the two change places, so nothing is lost by accident.
+
+<p align="center">
+  <img src="docs/media/controls.png" width="78%" alt="The gamepad page of the settings: jump, strike, strike up, look around, pause and menu, each with a primary and a secondary button">
+</p>
+
+A **gamepad** can be plugged in at any time, and the whole program can be used
+with it, level codes included. The D-pad or the left stick moves:
+
+| Xbox | PlayStation | Nintendo | |
+|---|---|---|---|
+| A | Cross | B | jump; go on in the game's screens |
+| X, RT | Square, R2 | Y, ZR | strike |
+| B, LB | Circle, L1 | A, L | strike upwards |
+| Y, RB | Triangle, R1 | X, R | look around |
+| Start | Start | Plus | the pause dialog, with the settings |
+| Back | Select | Minus | the original's pause |
+
+The stick pushed up aims a strike and climbs with the hang glider, but does not
+jump (*Stick up jumps* changes that; the D-pad always jumps, as the original's
+Up key does). The menus show the names on your gamepad's buttons. If the
+gamepad is unplugged in play, the game waits.
 
 <p align="center">
   <img src="docs/media/touch.png" width="78%" alt="The touch controls over a game: BASH and JUMP under the right thumb, the strike upwards and LOOK above them, the menu button in the left corner">
@@ -180,7 +202,7 @@ original's F1 and F2. The menu gains a level select for the levels you have
 reached, in Beginner and in Expert; a pick types that level's own code into
 the game's code screen for you, so nothing about the game is bypassed.
 Keyboard and gamepad players find the same level select in the pause dialog
-on the menu.
+on the menu, and Y on a gamepad opens it there.
 
 **Windows** is the platform the game is developed and tested on. The
 **Linux** build is new and little tested. The **Android** build, with the touch
@@ -237,8 +259,8 @@ may be from another one, or it may be damaged although its size is right.
 
 <br>
 
-Settings live in `settings.json` in the user data folder and are changed in
-the game with F10. Each can also be given for one run on the command line,
+Settings live in `settings.json` in the user data folder, which holds only what
+you have changed, and are changed in the game with F10. Each can also be given for one run on the command line,
 with `-` for `_` (`--window-scale 4`); such a value is never saved. Booleans
 take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 
@@ -265,7 +287,9 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `mute` | Boolean | off |
 | `spatial_effects` | with `enhanced` audio: effects are placed left or right by where they happen on screen | on |
 | `skip_intro` | a fire key or a tap during the two title pictures goes straight on to the menu; the original shows both for their fixed time | off (on for touch) |
-| `pad_south`, `pad_east`, `pad_west`, `pad_north`, `pad_back`, `pad_start`, `pad_left_stick`, `pad_right_stick`, `pad_left_shoulder`, `pad_right_shoulder`, `pad_left_trigger`, `pad_right_trigger` | `none`, `jump`, `down`, `left`, `right`, `fire`, `enter`, `look`, `pause`, `escape`, `restart`, `give_up`, `sound` | as described above |
+| `key_left`, `key_right`, `key_down`, `key_jump`, `key_strike`, `key_strike_up`, `key_look`, `key_pause`; each also with `_2` for the secondary key | a letter or digit (its place on a US keyboard), `space`, `enter`, `ctrl`, `alt`, `left_shift`, `up`, `keypad_5`, `f1` and so on, or `none` | as described above |
+| `button_jump`, `button_strike`, `button_strike_up`, `button_look`, `button_pause`, `button_menu`; each also with `_2` | `south`, `east`, `west`, `north`, `back`, `start`, `left_stick`, `right_stick`, `left_shoulder`, `right_shoulder`, `left_trigger`, `right_trigger`, `none` | as described above |
+| `stick_jumps` | the gamepad's stick jumps when pushed up | off |
 
 In widescreen the picture is 200 rows high and as wide as the shape asks: 356
 columns for 16:9 with square pixels, 428 with `crt` pixels, up to 2048. Rooms

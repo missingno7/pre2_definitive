@@ -315,49 +315,42 @@ std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, c
     return out;
 }
 
-platform::PadButton pad_button(app::PadSlot slot) {
-    switch (slot) {
-        case app::PadSlot::South: return platform::PadButton::South;
-        case app::PadSlot::East: return platform::PadButton::East;
-        case app::PadSlot::West: return platform::PadButton::West;
-        case app::PadSlot::North: return platform::PadButton::North;
-        case app::PadSlot::Back: return platform::PadButton::Back;
-        case app::PadSlot::Start: return platform::PadButton::Start;
-        case app::PadSlot::LeftStick: return platform::PadButton::LeftStick;
-        case app::PadSlot::RightStick: return platform::PadButton::RightStick;
-        case app::PadSlot::LeftShoulder: return platform::PadButton::LeftShoulder;
-        case app::PadSlot::RightShoulder: return platform::PadButton::RightShoulder;
-        case app::PadSlot::LeftTrigger: return platform::PadButton::LeftTrigger;
-        case app::PadSlot::RightTrigger: return platform::PadButton::RightTrigger;
-        case app::PadSlot::Count: break;
-    }
-    return platform::PadButton::Count;
-}
-
 app::PadInput pad_input(const platform::PadEvent& e) {
+    using app::PadInput;
     if (e.is_direction) {
-        switch (e.direction) {
-            case platform::PadDirection::Up: return app::PadInput::Up;
-            case platform::PadDirection::Down: return app::PadInput::Down;
-            case platform::PadDirection::Left: return app::PadInput::Left;
-            case platform::PadDirection::Right: return app::PadInput::Right;
-        }
+        static_assert(static_cast<int>(PadInput::StickUp) == 4 && static_cast<int>(PadInput::Right) == static_cast<int>(platform::PadDirection::Right));
+        return static_cast<PadInput>(static_cast<int>(e.direction) + (e.stick ? static_cast<int>(PadInput::StickUp) : 0));
     }
     switch (e.button) {
-        case platform::PadButton::South: return app::PadInput::South;
-        case platform::PadButton::East: return app::PadInput::East;
-        case platform::PadButton::West: return app::PadInput::West;
-        case platform::PadButton::North: return app::PadInput::North;
-        case platform::PadButton::Back: return app::PadInput::Back;
-        case platform::PadButton::Guide: return app::PadInput::Guide;
-        case platform::PadButton::Start: return app::PadInput::Start;
-        case platform::PadButton::LeftShoulder: return app::PadInput::LeftShoulder;
-        case platform::PadButton::RightShoulder: return app::PadInput::RightShoulder;
-        default: return app::PadInput::Other;
+        case platform::PadButton::South: return PadInput::South;
+        case platform::PadButton::East: return PadInput::East;
+        case platform::PadButton::West: return PadInput::West;
+        case platform::PadButton::North: return PadInput::North;
+        case platform::PadButton::Back: return PadInput::Back;
+        case platform::PadButton::Guide: return PadInput::Guide;
+        case platform::PadButton::Start: return PadInput::Start;
+        case platform::PadButton::LeftStick: return PadInput::LeftStick;
+        case platform::PadButton::RightStick: return PadInput::RightStick;
+        case platform::PadButton::LeftShoulder: return PadInput::LeftShoulder;
+        case platform::PadButton::RightShoulder: return PadInput::RightShoulder;
+        case platform::PadButton::LeftTrigger: return PadInput::LeftTrigger;
+        case platform::PadButton::RightTrigger: return PadInput::RightTrigger;
+        case platform::PadButton::Count: break;
     }
+    return PadInput::Count;
 }
 
-// The settings that live in the platform: window, display, audio gain, the pad mapping.
+app::PadStyle pad_style(platform::PadLabels l) {
+    return l == platform::PadLabels::PlayStation ? app::PadStyle::PlayStation : l == platform::PadLabels::Nintendo ? app::PadStyle::Nintendo : app::PadStyle::Xbox;
+}
+
+app::KeyChars key_chars(const platform::Platform& p) {
+    app::KeyChars chars{};
+    for (std::size_t i = 0; i < chars.size(); ++i) chars[i] = p.key_char(static_cast<Key>(i));
+    return chars;
+}
+
+// The settings that live in the platform: window, display, audio gain.
 void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId id) {
     using app::SettingId;
     switch (id) {
@@ -374,11 +367,6 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
         case SettingId::Volume:
         case SettingId::Mute: p.audio().set_gain(s.mute ? 0.0f : static_cast<float>(s.volume) / 100.0f); return;
         default: break;
-    }
-    const auto slot = static_cast<std::size_t>(id) - static_cast<std::size_t>(SettingId::PadFirst);
-    if (slot < app::kPadSlots) {
-        const auto ps = static_cast<app::PadSlot>(slot);
-        p.mapping()[pad_button(ps)] = app::pad_action_key(s.pad_at(ps));
     }
 }
 
@@ -589,7 +577,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
 
     shell::LoopHooks hooks;
     hooks.key = [&](const KeyEvent& k) { host.key(k.key, k.down); };
-    hooks.pad = [&](const platform::PadEvent& e) { host.pad(pad_input(e), e.down); };
+    hooks.pad = [&](const platform::PadEvent& e) { host.pad(pad_input(e), e.down, pad_style(e.labels), e.pad); };
+    hooks.pad_removed = [&] { host.pad_removed(); };
     hooks.back = [&] { host.back(); };
     hooks.pointer = [&](const platform::PointerEvent& e) {
         int w = 0, h = 0;
@@ -628,9 +617,9 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     };
     hooks.after_input = [&] {
         for (const app::SettingId id : host.take_changes()) apply_setting(*p, store.active(), id);
-        p->set_pad_keys(!host.paused());
         if (host.paused() != audio_paused) {
             audio_paused = host.paused();
+            if (audio_paused) host.set_key_chars(key_chars(*p));   // the layout may have changed
             p->audio().pause(audio_paused);
         }
     };

@@ -22,7 +22,8 @@ struct LoopHooks {
     std::function<void(platform::AudioOutput&)> fill_audio;         // keep the queue topped up
     std::function<void(const platform::WindowEvent&)> window;       // optional
     std::function<void(const platform::PointerEvent&)> pointer;     // optional (touch hook)
-    std::function<void(const platform::PadEvent&)> pad;             // optional (menus)
+    std::function<void(const platform::PadEvent&)> pad;             // optional
+    std::function<void()> pad_removed;                              // optional
     std::function<void()> back;                                     // optional (Android Back)
     std::function<void()> after_input;                              // optional: once per iteration
     std::function<int()> frame_cap;                                 // optional: presents per second, 0 = none

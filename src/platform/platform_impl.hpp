@@ -12,16 +12,13 @@
 
 namespace pre2::platform {
 
-// Input sources: a physical key or a gamepad control. Each holds at most one game key.
 inline constexpr int kMaxPads = 4;
-inline constexpr int kPadStride = 48;   // controls per pad: 0-3 dpad, 4-7 stick, 8.. buttons/triggers
-inline constexpr int kKeyboardSources = SDL_SCANCODE_COUNT;
-inline constexpr int kSourceCount = kKeyboardSources + kMaxPads * kPadStride;
 
 enum PadControl : int {
     kDpadUp = 0, kDpadDown, kDpadLeft, kDpadRight,
     kStickUp, kStickDown, kStickLeft, kStickRight,
     kButtonBase = 8,   // + PadButton
+    kPadControls = kButtonBase + static_cast<int>(PadButton::Count)
 };
 
 Key key_from_scancode(SDL_Scancode sc);
@@ -52,16 +49,16 @@ struct Platform::Impl {
     std::unique_ptr<AudioOutput> audio;
 
     // input
-    GamepadMapping pad_map;
-    bool pad_keys = true;
-    std::array<u8, kSourceCount> source_key{};   // the Key each source holds (0 = none)
-    std::array<u8, kKeyCount> holders{};         // sources holding each Key
+    std::array<u8, SDL_SCANCODE_COUNT> source_key{};   // the Key each physical key holds (0 = none)
+    std::array<u8, kKeyCount> holders{};               // physical keys holding each Key
     std::array<bool, SDL_SCANCODE_COUNT> kb_down{};
     std::array<bool, SDL_SCANCODE_COUNT> kb_consumed{};   // taken by a platform hotkey
     struct Pad {
         SDL_JoystickID id = 0;
         SDL_Gamepad* handle = nullptr;
+        PadLabels labels = PadLabels::Xbox;
         int stick_x = 0, stick_y = 0;   // -32768..32767
+        std::array<bool, kPadControls> down{};
     };
     std::array<Pad, kMaxPads> pads{};
     InputEvents* sink = nullptr;         // where press/release deliver during poll()

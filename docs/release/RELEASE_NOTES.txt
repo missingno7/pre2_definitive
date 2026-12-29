@@ -23,6 +23,20 @@ Changed
   - The widescreen picture mirrors the backdrop at its sides, and pixels are
     square. Before: black, and 4:3 as on old monitors (Display: Wide backdrop,
     Pixel shape). Settings you have changed yourself stay as they are.
+  - Keys and buttons: the settings list what the hero can do, each with a
+    primary and a secondary key or button. Choose a field, press the new one.
+    The keyboard could not be changed before; buttons you had changed are
+    kept, except for the actions down, left, right, quit, sound, restart and
+    give up, which a button cannot have any more.
+  - Gamepads: Start opens the pause dialog and Back pauses (it quit the program
+    before). B and the left shoulder strike upwards. A goes on in the game's
+    screens, and level codes can be typed. The stick pushed up no longer jumps
+    unless you want it to. A held direction moves on in the menus, and the
+    stick no longer races through them. The menus name the buttons of Xbox,
+    PlayStation and Nintendo gamepads. An unplugged gamepad pauses the game.
+  - The settings explain the chosen line, and by touch the list can be dragged.
+  - settings.json holds only what you have changed. An older version of the
+    program reads it but does not save into it.
   - The pause dialog can give up the life or end the game, which only the keys
     F1 and F2 could.
 

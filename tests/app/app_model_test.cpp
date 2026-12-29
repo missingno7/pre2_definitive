@@ -5,6 +5,7 @@
 // level select (unlocking, navigation, taps, layout).
 //
 // Usage: pre2-app-model-test <scratch folder>. Exit 0 = pass.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -14,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/controls.hpp"
 #include "app/display_layout.hpp"
 #include "app/level_select.hpp"
 #include "app/overlay.hpp"
@@ -50,7 +52,10 @@ void settings_values() {
     check(set_setting(s, SettingId::Mute, "0") && !s.mute, "bool 0");
     check(!set_setting(s, SettingId::WindowScale, "7") && !set_setting(s, SettingId::WindowScale, "2.5"), "window_scale range/integer");
     check(set_setting(s, SettingId::Hud, "none") && s.hud == render::HudLayout::None, "hud none");
-    check(set_setting(s, pad_setting(PadSlot::South), "give_up") && s.pad_at(PadSlot::South) == PadAction::GiveUp, "pad action");
+    check(set_setting(s, button_setting(Action::Look, 1), "left_trigger") && bound_button(s, Action::Look, 1) == PadSlot::LeftTrigger, "a button by name");
+    check(set_setting(s, key_setting(Action::Jump, 0), "w") && bound_key(s, Action::Jump, 0) == Key::W, "a key by name");
+    check(!set_setting(s, key_setting(Action::Jump, 0), "f10") && !set_setting(s, key_setting(Action::Jump, 0), "esc") && bound_key(s, Action::Jump, 0) == Key::W,
+          "the keys of the menus are not to be had");
     SettingId id{};
     check(find_setting("frame-cap", id) && id == SettingId::FrameCap, "option name");
     // The audio settings: defaults, names, ranges and the overlay rows.
@@ -70,7 +75,7 @@ void settings_values() {
         const auto rows = overlay_rows(OverlayTab::Audio);
         auto has = [&](SettingId want, const char* label) {
             for (const OverlayRow& r : rows)
-                if (r.editable && r.id == want) return std::string(setting_label(want)) == label;
+                if (r.editable() && r.id == want) return std::string(setting_label(want)) == label;
             return false;
         };
         check(has(SettingId::Audio, "Audio") && has(SettingId::MusicVolume, "Music volume") && has(SettingId::EffectsVolume, "Effects volume") &&
@@ -108,9 +113,8 @@ void settings_json(const std::filesystem::path& dir) {
     doc.values.mode = Mode::Enhanced;
     doc.values.frame_cap = 60;
     doc.values.volume = 40;
-    doc.values.pad_at(PadSlot::West) = PadAction::Look;
     const std::string with_unknown = R"({"future": {"a": [1, 2, {"b": null}]}, "mode": "enhanced", "frame_cap": 60,
-        "volume": 40, "pad_west": "look", "note": "caf\u00e9"})";
+        "volume": 40, "button_look": "west", "note": "caf\u00e9"})";
     check(parse_settings(with_unknown, defaults, doc, warnings), "parse with unknown");
     check(doc.unknown.size() == 2 && doc.unknown[0].raw_value == R"({"a": [1, 2, {"b": null}]})" && doc.unknown[1].key == "note",
           "unknown members kept");
@@ -140,7 +144,7 @@ void settings_json(const std::filesystem::path& dir) {
     std::string big = "{\"pad\": \"" + std::string(kSettingsMaxBytes, 'a') + "\"}";
     check(!parse_settings(big, defaults, doc, warnings) && doc.keep_file, "64 KiB limit");
     // A newer version: values read, file kept.
-    check(parse_settings(R"({"version": 2, "mute": true})", defaults, doc, warnings) && doc.keep_file && doc.values.mute, "newer version");
+    check(parse_settings(R"({"version": 3, "mute": true})", defaults, doc, warnings) && doc.keep_file && doc.values.mute, "newer version");
 
     // The store: defaults < file < command line; commit saves only the edited field; unknown
     // keys survive a save; the save replaces the old file.
@@ -177,6 +181,103 @@ void settings_json(const std::filesystem::path& dir) {
     check(fresh.active() == defaults && fresh.save_problem().empty(), "missing = defaults");
     fresh.active().volume = 50;
     check(fresh.commit(SettingId::Volume) && std::filesystem::exists(path), "created");
+}
+
+// Version 1 of the file held every setting: only what differs from its defaults is the player's.
+void settings_version_1(const std::filesystem::path& dir) {
+    const Settings defaults = default_settings(false);
+    SettingsDocument doc;
+    std::vector<std::string> warnings;
+    const std::string old = R"({"version": 1, "mode": "enhanced", "backdrop": "black", "pixel_aspect": "crt", "run_ahead": false,
+        "responsive_controls": false, "volume": 100, "hud": "left", "pad_south": "jump", "pad_east": "fire", "pad_west": "fire",
+        "pad_north": "look", "pad_back": "escape", "pad_start": "pause", "pad_left_stick": "none", "pad_right_stick": "none",
+        "pad_left_shoulder": "enter", "pad_right_shoulder": "look", "pad_left_trigger": "none", "pad_right_trigger": "fire", "later": 1})";
+    check(parse_settings(old, defaults, doc, warnings) && warnings.empty(), "a file of 0.1.1");
+    Settings want = defaults;
+    want.mode = Mode::Enhanced;
+    want.hud = render::HudLayout::Left;
+    check(doc.values == want, "the player's choices, and today's defaults for the rest");
+    const std::string now = serialize_settings(doc);
+    check(now.find("\"mode\"") != std::string::npos && now.find("\"later\"") != std::string::npos && now.find("volume") == std::string::npos &&
+              now.find("pad_") == std::string::npos && now.find("backdrop") == std::string::npos,
+          "written back: only what the player chose");
+    // His own buttons are kept: jump on B and the club on A.
+    std::string changed = old;
+    changed.replace(changed.find("\"pad_south\": \"jump\""), 19, "\"pad_south\": \"fire\"");
+    changed.replace(changed.find("\"pad_east\": \"fire\""), 18, "\"pad_east\": \"jump\"");
+    check(parse_settings(changed, defaults, doc, warnings), "with other buttons");
+    check(button_action(doc.values, PadSlot::South) == Action::Strike && button_action(doc.values, PadSlot::East) == Action::Jump &&
+              button_action(doc.values, PadSlot::Start) == Action::Menu,
+          "his buttons, and the menu on Start");
+    SettingsDocument again;
+    check(parse_settings(serialize_settings(doc), defaults, again, warnings) && again.values == doc.values, "and they are stored");
+    // A choice equal to the default stays a choice.
+    const std::filesystem::path path = dir / "version2.json";
+    std::filesystem::remove(path);
+    SettingsStore store(path, defaults);
+    store.load();
+    store.commit(SettingId::Backdrop);
+    check(read_file(path).find("\"backdrop\": \"mirror\"") != std::string::npos && read_file(path).find("volume") == std::string::npos, "one setting, one line");
+}
+
+void controls_model() {
+    const Settings first;
+    Settings s;
+    const auto play = [&](Key k) { return keyboard_keys(s, k, ControlContext::Play); };
+    const auto one = [](Key k) { return GameKeys{k, Key::None}; };
+    for (const Key k : {Key::Up, Key::Down, Key::Left, Key::Right, Key::Space, Key::Enter, Key::Pad5, Key::P, Key::F1, Key::F11, Key::Q, Key::Esc})
+        check(play(k) == one(k), "at first every key is the original's");
+    // A new key: the old one is free, the original's others stay.
+    check(bind_key(s, Action::Strike, 0, Key::Ctrl), "bind");
+    check(play(Key::Ctrl) == one(Key::Space) && play(Key::Space) == GameKeys{} && play(Key::Enter) == one(Key::Enter) && play(Key::F11) == one(Key::F11), "strike with Ctrl");
+    check(keyboard_keys(s, Key::Space, ControlContext::Screens) == one(Key::Space) && keyboard_keys(s, Key::Ctrl, ControlContext::Screens) == one(Key::Space) &&
+              keyboard_keys(s, Key::Ctrl, ControlContext::CodeEntry) == one(Key::Ctrl),
+          "the game's screens know both, the code screen its own keys");
+    // Two actions change keys; the letters of the original give way.
+    bind_key(s, Action::Jump, 0, Key::Ctrl);
+    check(play(Key::Ctrl) == one(Key::Up) && play(Key::Up) == one(Key::Space), "the two changed places");
+    bind_key(s, Action::Left, 1, Key::A);
+    check(play(Key::A) == one(Key::Left) && play(Key::Left) == one(Key::Left), "a secondary key beside the primary");
+    bind_key(s, Action::StrikeUp, 0, Key::X);
+    check(play(Key::X) == GameKeys{Key::Up, Key::Space}, "strike up is two keys");
+    bind_key(s, Action::Left, 1, Key::Left);
+    check(bound_key(s, Action::Left, 0) == Key::A && bound_key(s, Action::Left, 1) == Key::Left, "primary and secondary change places");
+    check(!bind_key(s, Action::Menu, 0, Key::M) && !bind_key(s, Action::Jump, 0, Key::F10) && !bind_key(s, Action::Jump, 0, Key::Esc), "fixed keys");
+    bind_key(s, Action::Pause, 0, Key::None);
+    check(play(Key::P) == GameKeys{}, "cleared");
+    KeyChars chars{};
+    chars[key_index(Key::Y)] = 'Z';
+    check(key_label(Key::Y, chars) == "Z" && key_label(Key::Y, {}) == "Y" && key_label(Key::Space, chars) == "Space", "the player's own keyboard");
+    for (unsigned i = 1; i < kKeyCount; ++i) {
+        const Key k = static_cast<Key>(i);
+        Key back{};
+        if (std::string(key_name(k)) != "none") check(find_key(key_name(k), back) && back == k && key_label(k, {}).size() <= 11, "each key's name, short enough for its field");
+    }
+
+    // Buttons. No binding, clearing or exchange may leave the menu without one.
+    s = first;
+    check(button_action(s, PadSlot::Start) == Action::Menu && !bind_button(s, Action::Menu, 0, PadSlot::Count) && s == first, "the menu's last button cannot be cleared");
+    check(!bind_button(s, Action::Pause, 1, PadSlot::Start) && s == first, "nor taken for an empty field");
+    check(bind_button(s, Action::Jump, 0, PadSlot::Start) && button_action(s, PadSlot::Start) == Action::Jump && button_action(s, PadSlot::South) == Action::Menu, "but exchanged");
+    check(bind_button(s, Action::Menu, 1, PadSlot::LeftStick) && bind_button(s, Action::Menu, 0, PadSlot::Count) && button_action(s, PadSlot::LeftStick) == Action::Menu,
+          "or cleared when there is another");
+    u32 seed = 1;
+    s = first;
+    for (int i = 0; i < 20000; ++i) {
+        seed = seed * 1103515245u + 12345u;
+        const auto a = static_cast<Action>(static_cast<unsigned>(Action::Jump) + (seed >> 16) % kButtonActions);
+        bind_button(s, a, (seed >> 20) & 1, static_cast<PadSlot>((seed >> 22) % (kPadSlots + 1)));
+        int menu = 0;
+        for (std::size_t b = 0; b < kPadSlots; ++b) {
+            menu += button_action(s, static_cast<PadSlot>(b)) == Action::Menu;
+            int places = 0;
+            for (const auto& row : s.buttons) places += static_cast<int>(std::count(row.begin(), row.end(), static_cast<PadSlot>(b)));
+            if (places > 1) check(false, "one button, two actions");
+        }
+        if (menu == 0) check(false, "no menu button left");
+    }
+    for (auto& b : s.buttons.back()) b = PadSlot::Count;   // as a file may have it
+    check(button_action(s, PadSlot::Start) == Action::Menu, "Start opens the menu when nothing does");
 }
 
 void display_layout() {
@@ -261,27 +362,63 @@ void overlay_model(const std::filesystem::path& dir) {
     check(!row_unavailable(SettingId::Interpolate, store.active(), ctx).empty(), "with a reason");
     ctx.audio_available = false;
     check(!row_unavailable(SettingId::Volume, store.active(), ctx).empty(), "no audio reason");
-    // Controls: information rows are skipped; the pad rows edit the mapping.
+    // The controls: information rows are skipped, a row waits for the new key or button.
     o.command(UiCommand::PrevTab, store.active(), ctx);
-    check(o.tab() == OverlayTab::Controls, "prev tab wraps");
+    check(o.tab() == OverlayTab::Gamepad && o.selected_action() == Action::Jump, "prev tab wraps to the gamepad");
     o.command(UiCommand::PrevTab, store.active(), ctx);
-    check(o.tab() == OverlayTab::Audio, "prev tab");
-    o.command(UiCommand::NextTab, store.active(), ctx);
-    check(o.tab() == OverlayTab::Controls && o.selected() == pad_setting(PadSlot::South), "first editable control row");
-    // Drawing and taps: a tap on a row's right side steps forward, outside closes.
+    check(o.tab() == OverlayTab::Keys && o.selected_action() == Action::Left && o.selected_binding() == 0, "the keys, first action");
+    for (int i = 0; i < 3; ++i) o.command(UiCommand::Down, store.active(), ctx);
+    o.command(UiCommand::Right, store.active(), ctx);
+    check(o.selected_action() == Action::Jump && o.selected_binding() == 1, "jump, secondary");
+    Settings& live = store.active();
+    o.command(UiCommand::Activate, live, ctx);
+    check(o.capturing(), "waits");
+    check(o.capture_key(Key::Esc, live).kind == UiAction::Kind::None && !o.capturing() && live.keys == Settings{}.keys, "Esc leaves it as it is");
+    o.command(UiCommand::Activate, live, ctx);
+    check(o.capture_key(Key::W, live).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::W, "the key pressed is the key");
+    o.command(UiCommand::Activate, live, ctx);
+    check(o.capture_button(PadSlot::West, live).kind == UiAction::Kind::None && live.buttons == Settings{}.buttons, "no button on the page of the keys");
+    o.command(UiCommand::Activate, live, ctx);
+    o.tick(Overlay::kCaptureTime);
+    check(!o.capturing(), "it does not wait for ever");
+    check(o.command(UiCommand::Clear, live, ctx).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::None, "clear");
+    // By touch: a tap on a field, in the list and in the box that waits.
+    ctx.touch = true;
     UiCanvas canvas;
-    canvas.resize(480, 360);
-    o.draw(canvas, store.active(), ctx);
-    const PadAction before = store.active().pad_at(PadSlot::South);
-    bool tapped = false;
-    for (int y = 0; y < 360 && !tapped; ++y) {
-        // The selected row is the highlighted one: find it by its colour at the panel's left edge.
-        if (canvas.at(70, y) == argb(0x3A4A70)) {
-            const UiAction t = o.tap(400, y + 2, store.active(), ctx);
-            tapped = t.kind == UiAction::Kind::Changed && t.id == pad_setting(PadSlot::South);
-        }
-    }
-    check(tapped && store.active().pad_at(PadSlot::South) != before, "tap edits the row");
+    canvas.resize(780, 360);
+    o.draw(canvas, live, ctx);
+    const auto selected_y = [&] {
+        for (int y = 0; y < canvas.height(); ++y)
+            if (canvas.at(195, y) == argb(0x3A4A70)) return y;
+        return -1;
+    };
+    const int y0 = selected_y();
+    check(y0 > 0, "the selected row is there");
+    o.tap(195 + 8 * 32, y0 + 5, live, ctx);
+    check(o.capturing() && o.selected_binding() == 1, "a tap on the secondary field");
+    o.capture_key(Key::B, live);
+    o.tap(195 + 8 * 16, y0 + 5, live, ctx);
+    check(o.capturing() && o.selected_binding() == 0, "and on the primary one");
+    o.draw(canvas, live, ctx);
+    o.tap(780 / 2, 360 / 2 + 86 / 2 - 15, live, ctx);
+    check(!o.capturing() && bound_key(live, Action::Jump, 0) == Key::None && bound_key(live, Action::Jump, 1) == Key::B, "Clear in the box");
+    // Reset is the last row that can be chosen.
+    while (o.selected_action() != Action::Pause) o.command(UiCommand::Down, live, ctx);
+    o.command(UiCommand::Down, live, ctx);
+    check(o.command(UiCommand::Activate, live, ctx).kind == UiAction::Kind::ControlsChanged && live.keys == Settings{}.keys, "reset");
+    // A small screen: dragging moves the list, the selection stays in sight.
+    canvas.resize(420, 150);
+    o.command(UiCommand::NextTab, live, ctx);
+    o.draw(canvas, live, ctx);
+    check(o.selected_action() == Action::Jump, "the gamepad's first row");
+    o.scroll(-3);
+    check(o.selected_action() != Action::Jump, "dragged away");
+    o.scroll(20);
+    o.draw(canvas, live, ctx);
+    ctx.touch = false;
+    // Nothing on these pages is cut off in the default window.
+    canvas.resize(480, 300);
+    o.draw(canvas, live, ctx);
     check(o.tap(1, 1, store.active(), ctx).kind == UiAction::Kind::Close, "tap outside closes");
     check(o.command(UiCommand::Close, store.active(), ctx).kind == UiAction::Kind::Close, "close");
     // Small canvas: drawing stays inside.
@@ -609,6 +746,8 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(dir);
     settings_values();
     settings_json(dir);
+    settings_version_1(dir);
+    controls_model();
     display_layout();
     overlay_model(dir);
     touch_math();

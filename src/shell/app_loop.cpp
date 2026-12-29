@@ -30,6 +30,7 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
         for (const auto& p : events.pads) {
             if (hooks.pad) hooks.pad(p);
         }
+        if (events.pad_removed && hooks.pad_removed) hooks.pad_removed();
         if (events.back && hooks.back) hooks.back();
         if (hooks.after_input) hooks.after_input();
         if (events.quit) break;
