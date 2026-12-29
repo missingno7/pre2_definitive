@@ -134,8 +134,18 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
             }
         }
 
-        s.window = SDL_CreateWindow(config.title.c_str(), config.window_width, config.window_height,
-                                    SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        int width = config.window_width, height = config.window_height;
+        SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#if defined(__SWITCH__)
+        // SDL makes no window there unless OpenGL is asked for with it. It is the whole screen, and
+        // SDL gives it the new size when the console goes into its dock or out of it.
+        flags |= SDL_WINDOW_OPENGL;
+        if (const SDL_DisplayMode* screen = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
+            width = screen->w;
+            height = screen->h;
+        }
+#endif
+        s.window = SDL_CreateWindow(config.title.c_str(), width, height, flags);
         if (s.window == nullptr) fail("SDL_CreateWindow");
 #if !defined(__ANDROID__)
         // The window icon (title bar, taskbar); a failure only leaves the default one.
@@ -200,6 +210,10 @@ bool Platform::fullscreen() const { return impl_->fullscreen; }
 
 void Platform::Impl::set_fullscreen(bool on) {
     if (window == nullptr) return;
+#if defined(__SWITCH__)
+    fullscreen = true;   // as it is; SDL would not follow the dock in its own full screen mode
+    return;
+#endif
     if (!has_windows()) {
         // SDL takes the screen mode nearest to the window's size, unless it is told one.
         on = true;
