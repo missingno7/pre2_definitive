@@ -19,10 +19,13 @@ int main(int argc, char** argv) {
     if (session->set_tiles(0, 511, sheet) || session->set_tiles(16, 512, sheet) ||
         session->set_tiles(0, 512, std::vector<u8>(512 * 512, 16))) return 2;
     if (!session->set_tiles(0, 512, sheet)) return 3;
+    if (session->set_tiles(0, 511, sheet)) return 11;  // reject reload without losing the last good sheet
     int samples = 0;
     for (int i = 0; i < 1000 && samples < 36; ++i) {
         session->advance(LogicalDuration::from_ns(50'000'000));
-        if (session->game().scene().kind != SceneKind::Gameplay || session->game().scene().sim_frame < 5) continue;
+        const auto& scene = session->game().scene();
+        if (scene.kind != SceneKind::Gameplay || scene.sim_frame < 5) continue;
+
         const auto now = session->game().now();
         render::PresenterSettings settings;
         if (samples % 2) {

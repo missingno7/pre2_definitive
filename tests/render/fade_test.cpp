@@ -37,6 +37,7 @@
 // published; PRE2_FADE_PNG=<folder> writes mid-fade pictures there (one per 12 fade steps).
 // Exit 0 = pass, 1 = failure, 2 = no data.
 #include <algorithm>
+#include <definitive/tiles.hpp>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -447,6 +448,20 @@ void run_scenario(const Scenario& sc, Run& r) {
     render::Presenter A(r.pa), B(r.pa), F(r.pa), C(r.pa), D(r.pa);
     render::PresenterSettings fades;
     fades.smooth_fades = true;
+    render::PresenterSettings fades_original = fades;
+    const bool check_hd_palette = std::string_view(sc.name) == "level_fades";
+    if (check_hd_palette) fades.tile_levels = 1u;
+    def::TileArt hd_tiles;
+    if (check_hd_palette) {
+        const auto& graphics = r.pa.levels[0].tiles.graphic;
+        std::vector<std::uint8_t> sheet(512 * 512);
+        for (int y = 0; y < 512; ++y)
+            for (int x = 0; x < 512; ++x)
+                sheet[static_cast<std::size_t>(y * 512 + x)] =
+                    graphics[static_cast<std::size_t>(y / 32 * 16 + x / 32)].pixels[static_cast<std::size_t>(y / 2 % 16 * 16 + x / 2 % 16)];
+        if (!hd_tiles.load_indexed({16, 16, 16}, 4, 512, 512, std::move(sheet), 16))
+            throw std::runtime_error("could not load synthetic level-zero indexed art");
+    }
     render::PresenterSettings transitions_only;
     transitions_only.smooth_transitions = true;
     render::PresenterSettings combo_on;
@@ -457,7 +472,11 @@ void run_scenario(const Scenario& sc, Run& r) {
     combo_off.smooth_fades = false;
 
     render::RgbFrame outA, outB, outF, outC, outD;
-    std::vector<u32> exp;
+    std::vector<u32> exp, hd_pixels;
+    std::optional<std::array<assets::Rgb6, 256>> first_level_palette;
+    bool saw_level_palette_change = false;
+    int hd_palette_samples = 0;
+    std::optional<std::array<u32, 16>> last_hd_palette;
     int ew = 0, eh = 0;
     Track track;
     std::map<int, RampTrack> ramp_track;
@@ -722,6 +741,10 @@ void run_scenario(const Scenario& sc, Run& r) {
         game.advance(next - game.now());
         game.take_audio();
         const LogicalTime now = game.now();
+        if (check_hd_palette && game.scene().kind == SceneKind::Gameplay && game.scene().level == 0) {
+            if (!first_level_palette) first_level_palette = game.scene().palette;
+            else if (*first_level_palette != game.scene().palette) saw_level_palette_change = true;
+        }
         for (ScenePublication& p : game.take_scenes()) {
             const Rec* rec = model.push(p);
             if (!rec && !hist.empty()) hist.back().ahead = p.scene.palette_ahead;
@@ -743,11 +766,40 @@ void run_scenario(const Scenario& sc, Run& r) {
         const bool b_now = on_grid && gms % 6 == 0;
         if (a_now) {
             A.render(now, fades, outA);
+            if (check_hd_palette && saw_level_palette_change && A.layers().mapped_level == 0 &&
+                hd_palette_samples < 4) {
+                const auto& layers = A.layers();
+                std::array<u32, 16> palette{};
+                std::copy_n(layers.colours.begin(), palette.size(), palette.begin());
+                const bool changed = last_hd_palette && *last_hd_palette != palette;
+                last_hd_palette = palette;
+                if (changed) {
+                    hd_tiles.render<u32>(outA.width, outA.height, outA.xrgb,
+                        [&](int x, int y) { return layers.addresses[static_cast<std::size_t>(y * outA.width + x)]; },
+                        layers.colours, hd_pixels);
+                    const int scale = hd_tiles.scale();
+                    bool equal = outA.width == 320 && outA.height == 200 &&
+                        hd_pixels.size() == static_cast<std::size_t>(outA.width * outA.height * scale * scale);
+                    for (int y = 0; equal && y < outA.height; ++y) {
+                        for (int x = 0; equal && x < outA.width; ++x) {
+                            for (int dy = 0; equal && dy < scale; ++dy) {
+                                for (int dx = 0; equal && dx < scale; ++dx) {
+                                    if (hd_pixels[static_cast<std::size_t>((y * scale + dy) * outA.width * scale + x * scale + dx)] !=
+                                        outA.xrgb[static_cast<std::size_t>(y * outA.width + x)])
+                                        equal = false;
+                                }
+                            }
+                        }
+                    }
+                    if (!equal) fail("HD indexed tiles do not follow the live fading palette", now);
+                    ++hd_palette_samples;
+                }
+            }
             check_fades(now);
             check_exact(now);
         }
         if (b_now) {
-            B.render(now, fades, outB);
+            B.render(now, fades_original, outB);
             if (on_grid && gms % 12 == 0) {
                 if (!a_now) A.render(now, fades, outA);
                 ++r.st.pair_compare;
@@ -806,6 +858,12 @@ void run_scenario(const Scenario& sc, Run& r) {
     }
     finish_run();
     validate_ahead(hist, r.st);
+    if (check_hd_palette) {
+        if (!saw_level_palette_change || hd_palette_samples < 3)
+            fail("HD indexed palette coverage did not reach three samples during the level fade", game.now());
+        else
+            std::printf("  HD indexed palette: %d live fade samples match the original picture\n", hd_palette_samples);
+    }
 }
 
 // ---- scenarios -------------------------------------------------------------------------------------------

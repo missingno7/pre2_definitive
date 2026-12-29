@@ -157,8 +157,8 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
 }
 
 bool GameSession::set_tiles(int level, int side, std::vector<u8> indices) {
-    if (level < 0 || level >= 16 || std::any_of(indices.begin(), indices.end(), [](u8 c) { return c > 15; }) ||
-        !sheets_[level].load({16, 16, 16}, 4, side, side, std::move(indices))) return false;
+    if (level < 0 || level >= 16 ||
+        !sheets_[level].load_indexed({16, 16, 16}, 4, side, side, std::move(indices), 16)) return false;
     available_tiles_ |= 1u << level;
     rendered_ = false;
     return true;
@@ -184,9 +184,9 @@ const FrameView& GameSession::frame() {
         auto& image = pictures_[1];
         const auto& sheet = sheets_.at(layer.mapped_level);
         density = sheet.scale();
-        sheet.render(image.width, image.height, image.xrgb,
+        sheet.render<u32>(image.width, image.height, image.xrgb,
             [&](int x, int y) { return layer.addresses[y * image.width + x]; },
-            [&](u8 index) { return layer.colours[index]; }, enlarged_);
+            layer.colours, enlarged_);
         image.width *= density;
         image.height *= density;
         image.xrgb.swap(enlarged_);

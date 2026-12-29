@@ -195,7 +195,7 @@ private:
     std::vector<float> faithful_out_, enhanced_out_;   // scratch
 
     std::unique_ptr<render::Presenter> presenter_;
-    std::array<def::TileReplacement<u8>, 16> sheets_;
+    std::array<def::TileArt, 16> sheets_;
     std::vector<u32> enlarged_;
     unsigned available_tiles_ = 0;
     render::PresenterSettings present_;
