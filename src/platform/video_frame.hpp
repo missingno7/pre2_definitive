@@ -2,6 +2,9 @@
 #pragma once
 
 #include <span>
+#include <filesystem>
+#include <vector>
+#include <definitive/overlay.hpp>
 
 #include "core/int.hpp"
 
@@ -21,6 +24,8 @@ struct VideoFrame {
     int height = 0;
     std::span<const u32> xrgb;
     double pixel_aspect = 1.0;
+    int density = 1;
+    u64 serial = 0;    // Zero disables upload reuse.
 };
 
 // A user-interface layer: 0xAARRGGBB with straight alpha, `width * height` pixels, stretched
@@ -31,7 +36,11 @@ struct UiLayer {
     int height = 0;
     std::span<const u32> argb;
     u64 version = 0;
+    std::span<const def::UiDraw> drawing{};
 };
+
+std::vector<u8> load_tiles(const std::filesystem::path& file, int& side);
+void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui);
 
 inline constexpr double kPixelAspect320x200On4x3 = (4.0 / 3.0) * 200.0 / 320.0;   // 5/6
 

@@ -35,6 +35,7 @@
 #include "render/faithful.hpp"
 #include "runtime/game.hpp"
 #include "scenario.hpp"
+#include <definitive/replay.hpp>
 #include "trace.hpp"
 
 using namespace pre2;
@@ -45,6 +46,7 @@ namespace {
 constexpr std::int64_t kMs = 1'000'000;   // ns
 
 struct Options {
+    unsigned cadence = 1000;
     std::string data;
     std::string scenario;
     std::string trace;
@@ -709,14 +711,19 @@ int Runner::run() {
     const char* reason = nullptr;
     try {
         game_ = std::make_unique<Game>(store_, cfg, std::move(go));
-        const LogicalDuration step = LogicalDuration::from_ns(kMs);
+        def::ReplayFrames frames(1'000'000'000, opt_.cadence);
+        def::Tick poll = 0, advanced = 0;
         const std::int64_t limit = static_cast<std::int64_t>((opt_.from_start ? opt_.seconds : sc_.max_seconds) * 1e9);
         std::int64_t next_picture = 0;
-        while (!stopped_) {
-            const std::int64_t now = game_->now().to_ns();
+        // Keep the original 1 ms service points. Host frames can end between
+        // them, including inside a retrace wait or an audio block.
+        auto service_point = [&] {
+            if (stopped_) return false;
+            const auto now = game_->now().to_ns();
+            poll += kMs;
             if (now >= limit) {
                 reason = "time-limit";
-                break;
+                return false;
             }
             service(now);
             for (std::size_t i = 0; i < keys_.size();) {
@@ -732,9 +739,20 @@ int Runner::run() {
                 picture("t" + std::to_string(now / kMs));
                 next_picture = now + static_cast<std::int64_t>(opt_.ppm_every) * 41 * kMs;
             }
-            game_->advance(step);
-            picture_lines();
-            pcm_lines();
+            return !stopped_;
+        };
+        auto advance = [&](def::Tick until) {
+            if (stopped_) return;
+            game_->advance(LogicalDuration::from_ns(static_cast<std::int64_t>(until - advanced)));
+            advanced = until;
+            if (until == poll || stopped_) {
+                picture_lines();
+                pcm_lines();
+            }
+        };
+        while (!stopped_ && !reason) {
+            frames.run_to(frames.next(static_cast<def::Tick>(limit)), [&] { return poll; }, advance, service_point);
+            if (advanced >= static_cast<def::Tick>(limit) && !stopped_) reason = "time-limit";
         }
     } catch (const UnreachableQuirk& q) {
         std::fprintf(stderr, "%s: TRAP at %d:%d: %s\n", sc_.name.c_str(), seg_, tick_, q.what());
@@ -766,6 +784,12 @@ int main(int argc, char** argv) {
         };
         if (a == "--data") o.data = take();
         else if (a == "--scenario") o.scenario = take();
+        else if (a == "--cadence") {
+            const auto v = take();
+            if (v == "irregular") o.cadence = 0;
+            else if (v == "60" || v == "120" || v == "1000") o.cadence = std::stoul(v);
+            else usage();
+        }
         else if (a == "--trace") o.trace = take();
         else if (a == "--ref") o.ref = take();
         else if (a == "--trace-level") o.full = take() == "full";

@@ -17,5 +17,5 @@ add_library(pre2-app STATIC
     ui_canvas.cpp
 )
 target_include_directories(pre2-app PUBLIC ${PRE2_SRC})
-target_link_libraries(pre2-app PUBLIC pre2-runtime pre2-render pre2-audio)
+target_link_libraries(pre2-app PUBLIC def::engine pre2-runtime pre2-render pre2-audio)
 pre2_warnings(pre2-app)

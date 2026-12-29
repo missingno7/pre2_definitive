@@ -70,6 +70,7 @@ struct UiLayer {
     int width = 0, height = 0;
     std::span<const u32> argb;
     u64 version = 0;
+    std::span<const def::UiDraw> drawing{};
 };
 
 class Host {

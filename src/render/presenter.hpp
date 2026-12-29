@@ -57,6 +57,7 @@ struct PresenterSettings {
     int width = kScreenWidth;         // gameplay output width, even, 320..2048 (presentation only)
     BackdropPolicy backdrop = BackdropPolicy::Black;
     HudLayout hud = HudLayout::Anchored;
+    unsigned tile_levels = 0;     // one bit per level with replacement tiles
 };
 
 // 0xFFRRGGBB pixels, row-major. pixel_aspect = width / height of one pixel as the original
@@ -112,6 +113,7 @@ struct CameraDebug {
 class Presenter {
 public:
     explicit Presenter(const PresenterAssets& assets);
+    const GameplayLayers& layers() const { return layers_; }
     ~Presenter();
     Presenter(const Presenter&) = delete;
     Presenter& operator=(const Presenter&) = delete;

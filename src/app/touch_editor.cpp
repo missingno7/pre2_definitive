@@ -177,7 +177,7 @@ bool TouchEditor::try_change(const TouchArrangement& next) {
     if (part_them()) return true;
     now_ = before;
     refresh();
-    note_ = "There is no room for that";
+    note_ = "Move other buttons first";
     return false;
 }
 
@@ -200,7 +200,7 @@ TouchEditor::Result TouchEditor::press(Button b) {
         case Button::Hide:
             if (chosen_ == TouchPart::Count || chosen_ == TouchPart::Stick) break;
             if (chosen_ == TouchPart::Menu) {
-                note_ = "The menu button is always there";
+                note_ = "Menu must stay visible";
                 break;
             }
             next.spots[static_cast<std::size_t>(chosen_)].hidden = !spot(chosen_).hidden;
@@ -308,7 +308,7 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     const bool one = chosen_ != TouchPart::Count;
     const std::string title = one ? kPartNames[static_cast<std::size_t>(chosen_)] : "TOUCH BUTTONS";
     c.text(px + (kWidth - UiCanvas::text_width(title)) / 2, py + 7, title, kTitle);
-    const std::string hint = note_ != nullptr ? note_ : one ? "Drag it, or change it here" : "Drag buttons or this panel";
+    const std::string hint = note_ != nullptr ? note_ : one ? "Drag to reposition" : "Drag buttons or this panel";
     c.text(px + (kWidth - UiCanvas::text_width(hint)) / 2, py + 20, hint, note_ != nullptr ? kValue : kMuted);
 
     const auto button = [&](Button b, Rect r, std::string_view name, bool on, bool enabled = true) {
@@ -322,16 +322,16 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     const auto middle = [&](int x, int w, int i, const std::string& text) { c.text(x + (w - UiCanvas::text_width(text)) / 2, row(i) + 6, text, kValue); };
     const int left = px + 8, half = (kWidth - 20) / 2, right = left + half + 4;
     button(Button::Smaller, {left, row(0), 24, 0}, "-", false);
-    middle(left + 24, 80, 0, one ? "Size " + std::to_string(spot(chosen_).size) : "Size, all");
+    middle(left + 24, 80, 0, one ? "Size " + std::to_string(spot(chosen_).size) : "All sizes");
     button(Button::Larger, {left + 104, row(0), 24, 0}, "+", false);
     const bool can_hide = one && chosen_ != TouchPart::Menu && chosen_ != TouchPart::Stick;
     button(Button::Hide, {left + 136, row(0), 64, 0}, one && spot(chosen_).hidden ? "Show" : "Hide", false, can_hide);
     button(Button::Fainter, {left, row(1), 24, 0}, "-", false);
-    middle(left + 24, 152, 1, "Solid " + std::to_string(opacity_) + "%");
+    middle(left + 24, 152, 1, "Opacity " + std::to_string(opacity_) + "%");
     button(Button::Stronger, {left + 176, row(1), 24, 0}, "+", false);
     button(Button::LeftHanded, {left, row(2), 2 * half + 4, 0}, "Left-handed", now_.left_handed);
     button(Button::FixedStick, {left, row(3), half, 0}, "Fixed stick", now_.fixed_stick);
-    button(Button::LookAlways, {right, row(3), half, 0}, "LOOK always", now_.look_always);
+    button(Button::LookAlways, {right, row(3), half, 0}, "Always LOOK", now_.look_always);
     const int third = (kWidth - 24) / 3;
     button(Button::Reset, {left, row(4) + 6, third, 0}, "Reset", false);
     button(Button::Cancel, {left + third + 4, row(4) + 6, third, 0}, "Cancel", false);

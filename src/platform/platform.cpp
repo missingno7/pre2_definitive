@@ -56,10 +56,10 @@ void teardown(Platform::Impl& s) {
     }
     if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
     s.ui_texture = nullptr;
-    if (s.texture != nullptr) SDL_DestroyTexture(s.texture);
+    s.overlay.reset();
+    s.picture.reset();
     if (s.renderer != nullptr) SDL_DestroyRenderer(s.renderer);
     if (s.window != nullptr) SDL_DestroyWindow(s.window);
-    s.texture = nullptr;
     s.renderer = nullptr;
     s.window = nullptr;
     SDL_Quit();
@@ -73,27 +73,6 @@ void teardown(Platform::Impl& s) {
 bool has_windows() {
     const char* driver = SDL_GetCurrentVideoDriver();
     return driver == nullptr || SDL_strcmp(driver, "kmsdrm") != 0;
-}
-
-// The screen mode to take there: the screen's own, but not a slow one. A 4K screen may do its full
-// size only 30 times a second; then the largest of the same shape that is fast enough.
-bool screen_mode(SDL_DisplayID display, SDL_DisplayMode& mode) {
-    constexpr float kFastEnough = 50;
-    const SDL_DisplayMode* own = SDL_GetDesktopDisplayMode(display);
-    if (own == nullptr) return false;
-    mode = *own;
-    if (own->refresh_rate <= 0 || own->refresh_rate >= kFastEnough) return true;
-    int count = 0;
-    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count);   // the largest first, then the fastest
-    for (int i = 0; modes != nullptr && i < count; ++i) {
-        const SDL_DisplayMode& m = *modes[i];
-        const double shape = static_cast<double>(m.w) * mode.h / (static_cast<double>(m.h) * mode.w);
-        if (m.refresh_rate < kFastEnough || shape < 0.99 || shape > 1.01) continue;
-        mode = m;
-        break;
-    }
-    SDL_free(modes);
-    return true;
 }
 
 }  // namespace
@@ -217,13 +196,7 @@ void Platform::Impl::set_fullscreen(bool on) {
     if (!has_windows()) {
         // SDL takes the screen mode nearest to the window's size, unless it is told one.
         on = true;
-        SDL_DisplayMode mode;
-        if (screen_mode(SDL_GetDisplayForWindow(window), mode) && SDL_SetWindowFullscreenMode(window, &mode)) {
-            SDL_Log("screen: %dx%d, %.0f Hz", mode.w, mode.h, static_cast<double>(mode.refresh_rate));
-        } else {
-            SDL_Log("screen mode: %s", SDL_GetError());
-            SDL_ClearError();
-        }
+        def::sdl::configure_display(window);
     }
     if (!SDL_SetWindowFullscreen(window, on)) {
         SDL_Log("fullscreen: %s", SDL_GetError());
@@ -237,9 +210,6 @@ void Platform::set_integer_scaling(bool on) { impl_->cfg.integer_scaling = on; }
 
 void Platform::set_filter(Filter f) {
     impl_->cfg.filter = f;
-    if (impl_->texture != nullptr) {
-        SDL_SetTextureScaleMode(impl_->texture, f == Filter::Linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
-    }
 }
 
 void Platform::set_title(const std::string& title) { SDL_SetWindowTitle(impl_->window, title.c_str()); }

@@ -392,10 +392,8 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case SDL_EVENT_RENDER_DEVICE_RESET:
         case SDL_EVENT_RENDER_TARGETS_RESET:
             // Textures may be gone: the next present() recreates (and refills) its texture.
-            if (texture != nullptr) {
-                SDL_DestroyTexture(texture);
-                texture = nullptr;
-            }
+            if (picture) picture->invalidate();
+            if (overlay) overlay->invalidate();
             if (ui_texture != nullptr) {
                 SDL_DestroyTexture(ui_texture);
                 ui_texture = nullptr;

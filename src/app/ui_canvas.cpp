@@ -8,12 +8,13 @@
 namespace pre2::app {
 
 void UiCanvas::resize(int width, int height) {
+    drawing_.clear();
     width_ = std::max(0, width);
     height_ = std::max(0, height);
     pixels_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 0u);
 }
 
-void UiCanvas::clear() { std::fill(pixels_.begin(), pixels_.end(), 0u); }
+void UiCanvas::clear() { drawing_.clear(); std::fill(pixels_.begin(), pixels_.end(), 0u); }
 
 // Straight-alpha "over".
 void UiCanvas::blend(int x, int y, u32 c) {
@@ -36,6 +37,7 @@ void UiCanvas::blend(int x, int y, u32 c) {
 }
 
 void UiCanvas::fill(Rect r, u32 color) {
+    if (!writing_text_) drawing_.push_back({def::UiDraw::Kind::fill, {r.x, r.y, r.w, r.h}, color});
     const int x0 = std::max(0, r.x), y0 = std::max(0, r.y);
     const int x1 = std::min(width_, r.x + r.w), y1 = std::min(height_, r.y + r.h);
     for (int y = y0; y < y1; ++y)
@@ -56,6 +58,7 @@ void UiCanvas::ring(double centre_x, double centre_y, double radius, double thic
     const double inner = std::max(0.0, radius - thickness);
     const int x0 = static_cast<int>(std::floor(centre_x - radius)), x1 = static_cast<int>(std::ceil(centre_x + radius));
     const int y0 = static_cast<int>(std::floor(centre_y - radius)), y1 = static_cast<int>(std::ceil(centre_y + radius));
+    drawing_.push_back({def::UiDraw::Kind::ring, {x0, y0, x1 - x0, y1 - y0}, color, {}, float(thickness)});
     for (int y = std::max(0, y0); y <= std::min(height_ - 1, y1); ++y)
         for (int x = std::max(0, x0); x <= std::min(width_ - 1, x1); ++x) {
             const double off_x = x + 0.5 - centre_x, off_y = y + 0.5 - centre_y;
@@ -64,8 +67,21 @@ void UiCanvas::ring(double centre_x, double centre_y, double radius, double thic
         }
 }
 
-int UiCanvas::text(int x, int y, std::string_view s, u32 color, int scale) {
+int UiCanvas::text(int x, int y, std::string_view s, u32 color, int scale, def::UiDraw::Align alignment) {
     scale = std::max(1, scale);
+    std::string label(s);
+    for (char& ch : label) {
+        switch (ch) {
+            case 16: ch = '>'; break;
+            case 17: ch = '<'; break;
+            case 24: case 30: ch = '^'; break;
+            case 25: case 31: ch = 'v'; break;
+            default: if (static_cast<unsigned char>(ch) >= 127 || ch < 32) ch = '?'; break;
+        }
+    }
+    const int w = text_width(s, scale);
+    drawing_.push_back({def::UiDraw::Kind::text, {x, y - 2 * scale, w, 12 * scale}, color, label, 0, alignment});
+    writing_text_ = true;
     int pen_x = x;
     for (const char character : s) {
         auto c = static_cast<unsigned char>(character);
@@ -77,6 +93,7 @@ int UiCanvas::text(int x, int y, std::string_view s, u32 color, int scale) {
                 if (g[row] & (0x80u >> col)) fill({pen_x + col * scale, y + row * scale, scale, scale}, color);
         pen_x += 8 * scale;
     }
+    writing_text_ = false;
     return pen_x - x;
 }
 

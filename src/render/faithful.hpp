@@ -105,6 +105,11 @@ void gameplay_placements(const Scene& scene, const RenderAssets& assets, const G
 // One presenter's reusable palette indices. The backdrop depends on the
 // level and layout, never on camera position, palette or animation phase.
 struct GameplayLayers {
+    // Optional source address per visible pixel. -1 leaves the original intact.
+    int mapped_level = -1;
+    std::vector<int> addresses;
+    std::vector<u8> coverage;
+    std::array<u32, 256> colours{};
     const assets::LevelAssets* level = nullptr;
     BackdropPolicy policy = BackdropPolicy::Black;
     assets::IndexedImage backdrop;

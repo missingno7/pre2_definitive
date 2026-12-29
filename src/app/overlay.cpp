@@ -22,18 +22,14 @@ constexpr OverlayRow kDisplay[] = {
 // Window: how the picture reaches the screen.
 constexpr OverlayRow kWindow[] = {
     edit(SettingId::Fullscreen), edit(SettingId::WindowScale), edit(SettingId::Vsync),
-    edit(SettingId::FrameCap),   edit(SettingId::IntegerScaling), edit(SettingId::Filter),
+    edit(SettingId::FrameCap),   edit(SettingId::IntegerScaling), edit(SettingId::Filter), edit(SettingId::HdTiles),
 };
 // The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting here that changes
 // the game itself. The responsive controls change the inputs only, skip intro the start-up only.
 constexpr OverlayRow kGameplay[] = {
     edit(SettingId::Simulation),
-    info("CHANGES THE GAMEPLAY: widescreen lets"),
-    info("the game itself see, wake and fight"),
-    info("across the wide picture (mode must be"),
-    info("widescreen; width from the aspect)."),
-    info("Takes effect at the next level start"),
-    info("or new game; demos stay classic."),
+    info("Classic uses the original view."),
+    info("Widescreen can wake enemies earlier."),
     edit(SettingId::ResponsiveControls),
     edit(SettingId::SkipIntro),
 };
@@ -42,7 +38,7 @@ constexpr OverlayRow kAudio[] = {
     edit(SettingId::MusicVolume),   edit(SettingId::EffectsVolume),  edit(SettingId::SpatialEffects),
 };
 constexpr OverlayRow kKeys[] = {
-    info("What to do     Primary       Secondary"),
+    info("Action"),
     bind(Action::Left),
     bind(Action::Right),
     bind(Action::Down),
@@ -51,12 +47,12 @@ constexpr OverlayRow kKeys[] = {
     bind(Action::StrikeUp),
     bind(Action::Look),
     bind(Action::Pause),
-    reset("Reset the keys"),
-    info("Always: F10 settings, F1 give up the life,"),
-    info("F2 end the game, F3 sound, Esc quit"),
+    reset("Reset key bindings"),
+    info("F10 Settings    F1 Lose a life"),
+    info("F2 End game    F3 Sound    Esc Quit"),
 };
 constexpr OverlayRow kGamepad[] = {
-    info("What to do     Primary       Secondary"),
+    info("Action"),
     bind(Action::Jump),
     bind(Action::Strike),
     bind(Action::StrikeUp),
@@ -64,18 +60,18 @@ constexpr OverlayRow kGamepad[] = {
     bind(Action::Pause),
     bind(Action::Menu),
     edit(SettingId::StickJumps),
-    reset("Reset the gamepad"),
-    info("The d-pad and the left stick move."),
+    reset("Reset gamepad bindings"),
+    info("Move with the D-pad or left stick."),
 };
 constexpr OverlayRow kTouch[] = {
-    {OverlayRow::Kind::EditTouch, SettingId::Mode, "Arrange the buttons on the screen...", Action::Count},
+    {OverlayRow::Kind::EditTouch, SettingId::Mode, "Edit touch layout", Action::Count},
     edit(SettingId::TouchOpacity),
     edit(SettingId::TouchLeftHanded),
     edit(SettingId::TouchFixedStick),
     edit(SettingId::TouchLookAlways),
-    reset("Reset the touch controls"),
-    info("The first finger brings the buttons back"),
-    info("after a gamepad or a key was used."),
+    reset("Reset touch controls"),
+    info("After using a keyboard or gamepad,"),
+    info("tap once to show the controls."),
 };
 // Columns of the action rows, in characters.
 constexpr int kPrimaryColumn = 15, kSecondaryColumn = 29;
@@ -120,13 +116,15 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
         case SettingId::SmoothTransitions:
         case SettingId::SmoothFades:
         case SettingId::Hud:
-            return s.mode == Mode::Faithful ? "off in faithful" : "";
+            return s.mode == Mode::Faithful ? "enhanced or wide" : "";
         case SettingId::RunAhead: {
             const render::PresenterSettings p = presenter_settings(s, 0, 0);
-            return p.interpolation || p.smooth_transitions || p.smooth_fades ? "" : "nothing smooth on";
+            return p.interpolation || p.smooth_transitions || p.smooth_fades ? "" : "smoothing off";
         }
         case SettingId::Fullscreen:
             return ctx.windowed ? "" : "always on here";
+        case SettingId::HdTiles:
+            return ctx.hd_tiles ? "" : "no pack installed";
         case SettingId::WindowScale:
             if (!ctx.windowed) return "no window here";
             return s.fullscreen ? "windowed only" : "";
@@ -150,7 +148,9 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
 std::string row_value(SettingId id, const Settings& s) {
     std::string v = setting_text(s, id);
     switch (id) {
-        case SettingId::FrameCap: return s.frame_cap == 0 ? "off" : v + "/s";
+        case SettingId::FrameCap: return s.frame_cap == 0 ? "off" : v + " fps";
+        case SettingId::Filter: return std::string(def::scaler(s.filter).name);
+        case SettingId::TouchOpacity: return v + "%";
         case SettingId::WindowScale: return v + "x";
         case SettingId::Volume:
         case SettingId::MusicVolume:
@@ -167,7 +167,7 @@ std::string row_value(SettingId id, const Settings& s) {
 
 const OverlayRow* Overlay::current() const {
     const auto rows = overlay_rows(tab_);
-    return row_ >= 0 && row_ < static_cast<int>(rows.size()) ? &rows[static_cast<std::size_t>(row_)] : nullptr;
+    return cursor_.row >= 0 && cursor_.row < static_cast<int>(rows.size()) ? &rows[static_cast<std::size_t>(cursor_.row)] : nullptr;
 }
 
 void Overlay::open() {
@@ -189,32 +189,19 @@ Action Overlay::selected_action() const {
 
 void Overlay::select_first() {
     const auto rows = overlay_rows(tab_);
-    row_ = 0;
-    first_ = 0;
-    while (row_ < static_cast<int>(rows.size()) && !rows[static_cast<std::size_t>(row_)].editable()) ++row_;
+    cursor_.row = 0;
+    cursor_.first = 0;
+    while (cursor_.row < static_cast<int>(rows.size()) && !rows[static_cast<std::size_t>(cursor_.row)].editable()) ++cursor_.row;
 }
 
 void Overlay::step_row(int d) {
     const auto rows = overlay_rows(tab_);
-    const int n = static_cast<int>(rows.size());
-    for (int k = 0, r = row_; k < n; ++k) {
-        r = (r + d + n) % n;
-        if (rows[static_cast<std::size_t>(r)].editable()) {
-            row_ = r;
-            return;
-        }
-    }
+    cursor_.step(static_cast<int>(rows.size()), d, [&](int i) { return rows[static_cast<std::size_t>(i)].editable(); });
 }
 
 void Overlay::scroll(int by) {
     const auto rows = overlay_rows(tab_);
-    const int n = static_cast<int>(rows.size());
-    first_ = std::clamp(first_ - by, 0, std::max(0, n - visible_));
-    // The selection stays in sight, or draw() would scroll back to it.
-    const int last = std::min(n, first_ + visible_) - 1, d = row_ < first_ ? 1 : -1;
-    int r = std::clamp(row_, first_, last);
-    while (r >= first_ && r <= last && !rows[static_cast<std::size_t>(r)].editable()) r += d;
-    if (r >= first_ && r <= last) row_ = r;
+    cursor_.scroll(static_cast<int>(rows.size()), by, [&](int i) { return rows[static_cast<std::size_t>(i)].editable(); });
 }
 
 UiAction Overlay::change(Settings& s, const OverlayContext& ctx, int direction) {
@@ -237,10 +224,10 @@ UiAction Overlay::change(Settings& s, const OverlayContext& ctx, int direction) 
             else {
                 s.touch = {};
                 s.touch_opacity = Settings{}.touch_opacity;
-                note_ = "As it was at first";
+                note_ = "Defaults restored";
                 return {UiAction::Kind::ControlsChanged};
             }
-            note_ = "As it was at first";
+            note_ = "Defaults restored";
             return {UiAction::Kind::ControlsChanged};
         case OverlayRow::Kind::EditTouch: return {UiAction::Kind::EditTouch};
         case OverlayRow::Kind::Info: break;
@@ -264,7 +251,7 @@ UiAction Overlay::capture_button(PadSlot b, Settings& s) {
     note_.clear();
     if (a == Action::Count) return {};
     if (tab_ != OverlayTab::Gamepad) note_ = "This page is for the keyboard";
-    else if (!bind_button(s, a, which_, b)) note_ = "The menu needs a button: change that first";
+    else if (!bind_button(s, a, which_, b)) note_ = "Bind another menu button first.";
     return {note_.empty() ? UiAction::Kind::ControlsChanged : UiAction::Kind::None};
 }
 
@@ -274,7 +261,7 @@ UiAction Overlay::clear_binding(Settings& s) {
     note_.clear();
     if (a == Action::Count) return {};
     if (tab_ == OverlayTab::Keys) bind_key(s, a, which_, Key::None);
-    else if (!bind_button(s, a, which_, PadSlot::Count)) note_ = "The menu needs a button";
+    else if (!bind_button(s, a, which_, PadSlot::Count)) note_ = "Keep one button bound to Menu.";
     return {note_.empty() ? UiAction::Kind::ControlsChanged : UiAction::Kind::None};
 }
 
@@ -332,7 +319,7 @@ UiAction Overlay::tap(int x, int y, Settings& s, const OverlayContext& ctx) {
     for (const RowRect& r : rows_) {
         if (!r.r.contains(x, y)) continue;
         if (!overlay_rows(tab_)[static_cast<std::size_t>(r.row)].editable()) return {};
-        row_ = r.row;
+        cursor_.row = r.row;
         if (current()->kind == OverlayRow::Kind::Bind) which_ = x < r.value_x ? 0 : 1;
         return change(s, ctx, x < r.value_x ? -1 : 1);
     }
@@ -340,17 +327,29 @@ UiAction Overlay::tap(int x, int y, Settings& s, const OverlayContext& ctx) {
 }
 
 // One line about the selected row.
-std::string Overlay::help(const OverlayContext& ctx) const {
+std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) const {
     if (!note_.empty()) return note_;
     const OverlayRow* r = current();
     if (r == nullptr) return {};
-    if (r->kind == OverlayRow::Kind::EditTouch) return "Drag them, change their size, hide them";
-    if (r->kind == OverlayRow::Kind::Reset) return "Back to how it was at first";
+    if (r->kind == OverlayRow::Kind::EditTouch) return "Move, resize or hide controls.";
+    if (r->kind == OverlayRow::Kind::Reset) return tab_ == OverlayTab::Touch ? "Resets layout and opacity." : "Restores the default bindings.";
     if (r->kind == OverlayRow::Kind::Bind) {
         const auto name = [&](PadSlot b) { return std::string(button_name(b, ctx.pad_style)); };
         if (ctx.pad) return name(ctx.pad_style == PadStyle::Nintendo ? PadSlot::East : PadSlot::South) + ": change, " + name(PadSlot::West) + ": clear";
         return ctx.touch ? "Tap a field to change it" : "Enter: change, Del: clear";
     }
+    if (r->id == SettingId::HdTiles && !ctx.hd_tiles) return "Level 0 needs gamedata/tiles-00.bmp.";
+    if (r->id == SettingId::Filter) {
+        if (settings.hd_tiles && ctx.hd_tiles) return "HD tiles skip pixel enlargement.";
+        switch (settings.filter) {
+            case Filter::Nearest: return "Keeps sharp pixel edges.";
+            case Filter::Linear: return "Blends adjacent pixels.";
+            case Filter::PixelArt: return "Softens edges between pixels.";
+            case Filter::Contour: return "Rounds corners using nearby colours.";
+        }
+    }
+    if (r->id == SettingId::Simulation && settings.mode != Mode::Widescreen)
+        return "Select Widescreen in Display first.";
     return setting_help(r->id);
 }
 
@@ -389,7 +388,7 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
     c.frame(panel_, kBorder);
 
     // Title and the close button.
-    c.text(px + 8, py + ty + 2, "SETTINGS", kTitle);
+    c.text(px + 8, py + ty + 2, "SETTINGS", kTitle, 1, def::UiDraw::Align::left);
     close_ = {px + pw - 8 * 7 - 6, py + 2, 8 * 7, rh};
     c.frame(close_, kBorder);
     c.text(close_.x + 4, close_.y + ty, "Close", kText);
@@ -406,35 +405,36 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
 
     // Rows, scrolled so the selection is visible.
     const int top = py + header, visible = std::max(1, (ph - header - footer) / rh);
-    visible_ = visible;
-    if (row_ < first_) first_ = row_;
-    if (row_ >= first_ + visible) first_ = row_ - visible + 1;
-    first_ = std::clamp(first_, 0, std::max(0, static_cast<int>(rows.size()) - visible));
+    cursor_.reveal(static_cast<int>(rows.size()), visible);
     const int chars = (pw - 16) / 8;
-    for (int i = first_; i < static_cast<int>(rows.size()) && i < first_ + visible; ++i) {
+    for (int i = cursor_.first; i < static_cast<int>(rows.size()) && i < cursor_.first + visible; ++i) {
         const OverlayRow& row = rows[static_cast<std::size_t>(i)];
-        const Rect r{px + 4, top + (i - first_) * rh, pw - 8, rh};
+        const Rect r{px + 4, top + (i - cursor_.first) * rh, pw - 8, rh};
+        if (i == 0 && (tab_ == OverlayTab::Keys || tab_ == OverlayTab::Gamepad)) {
+            c.text(r.x + 4 + 8 * kPrimaryColumn, r.y + ty, "Primary", kMuted, 1, def::UiDraw::Align::left);
+            c.text(r.x + 4 + 8 * kSecondaryColumn, r.y + ty, "Secondary", kMuted, 1, def::UiDraw::Align::left);
+        }
         if (!row.editable()) {
-            c.text(r.x + 4, r.y + ty, fit(row.text, chars), kMuted);
+            c.text(r.x + 4, r.y + ty, fit(row.text, chars), kMuted, 1, def::UiDraw::Align::left);
             rows_.push_back({i, r, r.x + r.w});
             continue;
         }
-        if (i == row_) c.fill(r, kSelected);
+        if (i == cursor_.row) c.fill(r, kSelected);
         if (row.kind == OverlayRow::Kind::Reset || row.kind == OverlayRow::Kind::EditTouch) {
-            c.text(r.x + 4, r.y + ty, fit(row.text, chars), kValue);
+            c.text(r.x + 4, r.y + ty, fit(row.text, chars), kValue, 1, def::UiDraw::Align::left);
             rows_.push_back({i, r, r.x});
             continue;
         }
         if (row.kind == OverlayRow::Kind::Bind) {
-            c.text(r.x + 4, r.y + ty, action_label(row.action), kText);
+            c.text(r.x + 4, r.y + ty, action_label(row.action), kText, 1, def::UiDraw::Align::left);
             const int second = r.x + 4 + 8 * kSecondaryColumn - 4;
             for (std::size_t which = 0; which < kBindings; ++which) {
                 const std::string name = tab_ == OverlayTab::Keys ? key_label(bound_key(s, row.action, which), ctx.key_chars)
                                                                   : button_name(bound_button(s, row.action, which), ctx.pad_style);
                 const int at = r.x + 4 + 8 * (which == 0 ? kPrimaryColumn : kSecondaryColumn), w = 8 * (kSecondaryColumn - kPrimaryColumn) - 6;
                 const Rect cell{at - 4, r.y + 1, std::min(w, r.x + r.w - at), rh - 2};
-                if (i == row_ && which == which_) c.fill(cell, kTabOn);
-                c.frame(cell, i == row_ && which == which_ ? kTitle : kField);
+                if (i == cursor_.row && which == which_) c.fill(cell, kTabOn);
+                c.frame(cell, i == cursor_.row && which == which_ ? kTitle : kField);
                 c.text(at, r.y + ty, fit(name, (cell.w - 6) / 8), name == "-" ? kMuted : kValue);
             }
             rows_.push_back({i, r, second});
@@ -444,18 +444,18 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
         const std::string value = why.empty() ? std::string("\x11 ") + row_value(row.id, s) + " \x10" : why;
         const int vw = UiCanvas::text_width(value);
         const int label_chars = std::max(0, chars - static_cast<int>(value.size()) - 1);
-        c.text(r.x + 4, r.y + ty, fit(setting_label(row.id), label_chars), why.empty() ? kText : kMuted);
+        c.text(r.x + 4, r.y + ty, fit(setting_label(row.id), label_chars), why.empty() ? kText : kMuted, 1, def::UiDraw::Align::left);
         const int vx = r.x + r.w - 4 - vw;
-        c.text(vx, r.y + ty, value, why.empty() ? kValue : kMuted);
+        c.text(vx, r.y + ty, value, why.empty() ? kValue : kMuted, 1, def::UiDraw::Align::right);
         rows_.push_back({i, r, vx + vw / 2});
     }
-    if (first_ > 0) c.text(px + pw - 14, top - 9, "\x1E", kMuted);
-    if (first_ + visible < static_cast<int>(rows.size())) c.text(px + pw - 14, top + visible * rh, "\x1F", kMuted);
+    if (cursor_.first > 0) c.text(px + pw - 14, top - 9, "\x1E", kMuted);
+    if (cursor_.first + visible < static_cast<int>(rows.size())) c.text(px + pw - 14, top + visible * rh, "\x1F", kMuted);
 
     // Footer: about the selected row, how to go on, and why edits are not saved.
     const int fy = py + ph - footer + 2;
-    const std::string about = help(ctx);
-    c.text(px + 8, fy + ty, fit(about, chars), note_.empty() ? kText : kTitle);
+    const std::string about = help(ctx, s);
+    c.text(px + 8, fy + ty, fit(about, chars), note_.empty() ? kText : kTitle, 1, def::UiDraw::Align::left);
     std::string keys = "Arrows: choose and change", more = "Tab: next page, Esc: close";
     if (ctx.pad) {
         const bool swapped = ctx.pad_style == PadStyle::Nintendo;
@@ -463,12 +463,12 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
         keys = "D-pad or stick: choose and change";
         more = name(PadSlot::LeftShoulder) + "/" + name(PadSlot::RightShoulder) + ": page, " + name(swapped ? PadSlot::South : PadSlot::East) + ": close";
     } else if (ctx.touch) {
-        keys = more = "Tap a value to change it, drag to scroll";
+        keys = more = "Tap to change. Drag to scroll.";
     }
-    if (footer > 2 * rh + 4) c.text(px + 8, fy + rh + ty, fit(keys, chars), kMuted);
+    if (footer > 2 * rh + 4) c.text(px + 8, fy + rh + ty, fit(keys, chars), kMuted, 1, def::UiDraw::Align::left);
     const int last = fy + footer - 4 - rh + ty;
     if (!ctx.save_problem.empty()) c.text(px + 8, last, fit(ctx.save_problem, chars), kWarn);
-    else c.text(px + 8, last, fit(more, chars), kMuted);
+    else c.text(px + 8, last, fit(more, chars), kMuted, 1, def::UiDraw::Align::left);
     if (capturing()) draw_capture(c);
 }
 
@@ -476,7 +476,7 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
 
 void PauseMenu::open(bool offer_levels, bool in_game, bool touch) {
     open_ = true;
-    item_ = 0;
+    cursor_.row = 0;
     count_ = 0;
     for (int i = 0; i < kMaxItems; ++i) {
         const auto it = static_cast<Item>(i);
@@ -503,9 +503,9 @@ UiAction PauseMenu::command(UiCommand c) {
     if (!open_) return {};
     const int n = count_;
     switch (c) {
-        case UiCommand::Up: item_ = (item_ + n - 1) % n; return {};
-        case UiCommand::Down: item_ = (item_ + 1) % n; return {};
-        case UiCommand::Activate: return activate(item_);
+        case UiCommand::Up: cursor_.step(n, -1); return {};
+        case UiCommand::Down: cursor_.step(n, 1); return {};
+        case UiCommand::Activate: return activate(cursor_.row);
         case UiCommand::Close: return {UiAction::Kind::Resume};
         default: return {};
     }
@@ -515,7 +515,7 @@ UiAction PauseMenu::tap(int x, int y) {
     if (!open_) return {};
     for (int i = 0; i < count_; ++i) {
         if (items_[i].contains(x, y)) {
-            item_ = i;
+            cursor_.row = i;
             return activate(i);
         }
     }
@@ -525,7 +525,7 @@ UiAction PauseMenu::tap(int x, int y) {
 void PauseMenu::draw(UiCanvas& c, bool touch) {
     c.fill({0, 0, c.width(), c.height()}, kDim);
     if (!open_) return;
-    static constexpr const char* kNames[kMaxItems] = {"Resume", "Continue from a level", "Settings", "Touch buttons", "Give up this life", "End this game", "Quit"};
+    static constexpr const char* kNames[kMaxItems] = {"Resume", "Select level", "Settings", "Edit touch layout", "Lose a life", "End game", "Quit"};
     int bw = 8 * 12;
     for (int i = 0; i < count_; ++i) bw = std::max(bw, UiCanvas::text_width(kNames[static_cast<int>(shown_[i])]) + 16);
     const int button_h = touch ? 26 : 16, gap = touch ? 8 : 4;
@@ -537,7 +537,7 @@ void PauseMenu::draw(UiCanvas& c, bool touch) {
     for (int i = 0; i < count_; ++i) {
         const char* name = kNames[static_cast<int>(shown_[i])];
         items_[i] = {panel.x + 16, panel.y + 20 + i * (button_h + gap), bw, button_h};
-        if (i == item_) c.fill(items_[i], kSelected);
+        if (i == cursor_.row) c.fill(items_[i], kSelected);
         c.frame(items_[i], kBorder);
         c.text(items_[i].x + (bw - UiCanvas::text_width(name)) / 2, items_[i].y + (button_h - 8) / 2, name, kText);
     }

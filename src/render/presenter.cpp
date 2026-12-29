@@ -227,6 +227,7 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
     PresenterSettings s = in;
     s.width = std::clamp(s.width & ~1, kScreenWidth, kMaxPresentWidth);
     debug_.gameplay = false;
+    layers_.mapped_level = -1;
 
     std::size_t available = count_;
     while (available && now < record(available - 1).shown_at) --available;
@@ -247,6 +248,12 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
     while (at + 1 < available && record(at + 1).shown_at <= t) ++at;
     const Scene& f = record(at).scene;
 
+    if (f.kind == SceneKind::Gameplay && !f.blank && f.game.world_valid() && f.level < 16 &&
+        (s.tile_levels & (1u << f.level)) && assets_for(f).level) {
+        layers_.mapped_level = f.level;
+        layers_.addresses.assign(std::size_t(s.width) * kScreenHeight, -1);
+        layers_.colours = fade_lut(f, nullptr, 0);
+    }
     if (!delayed && s.width == kScreenWidth && s.hud != HudLayout::None) {
         // The faithful picture, unchanged.
         if (f.kind == SceneKind::Gameplay) render_gameplay(f, assets_for(f), {}, frame_, &layers_);
@@ -348,6 +355,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     frame_.blank = f.blank;
     std::array<u32, 256> lut;
     if (fade_lut_at(at, available, t, s, lut)) {
+        if (layers_.mapped_level >= 0) layers_.colours = lut;
         for (std::size_t i = 0; i < frame_.pixels.size() && i < out.xrgb.size(); ++i) out.xrgb[i] = lut[frame_.pixels[i]];
     } else {
         to_xrgb(frame_, out.xrgb);
@@ -363,7 +371,13 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     const int right = std::clamp(visible.x1 - raster.x, left, w);
     for (int y = 0; y < ph; ++y) {
         u32* row = out.xrgb.data() + y * w;
-        if (raster.y + y < visible.y0 || raster.y + y >= visible.y1) {
+        const bool clipped = raster.y + y < visible.y0 || raster.y + y >= visible.y1;
+        if (layers_.mapped_level >= 0) {
+            auto* map = layers_.addresses.data() + y * w;
+            std::fill_n(map, clipped ? w : left, -1);
+            std::fill(map + right, map + w, -1);
+        }
+        if (clipped) {
             std::fill_n(row, w, kBlack);
         } else {
             std::fill_n(row, left, kBlack);

@@ -72,6 +72,7 @@ struct FrameView {
     std::span<const u32> xrgb;
     double pixel_aspect = 1.0;
     u64 serial = 0;
+    int density = 1;
 };
 
 // Which audio the device gets. The game's audio commands reach both mixers all the time (the
@@ -138,6 +139,8 @@ public:
     // The picture for the current logical time. Renders again only when something it depends
     // on changed (a new publication, the settings, or the time when an enhancement uses it).
     const FrameView& frame();
+    bool has_tiles() const { return available_tiles_ != 0; }
+    bool set_tiles(int level, int side, std::vector<u8> indices);
     // Audio for the device: see AudioPipe::pump. Nothing when audio is off.
     void pump_audio(std::size_t device_queued_frames, std::vector<float>& out, bool& clear_device);
 
@@ -191,6 +194,13 @@ private:
     std::vector<float> faithful_out_, enhanced_out_;   // scratch
 
     std::unique_ptr<render::Presenter> presenter_;
+    struct Sheet {
+        int scale = 1;
+        std::vector<u8> indices;
+    };
+    std::array<Sheet, 16> sheets_;
+    std::vector<u32> enlarged_;
+    unsigned available_tiles_ = 0;
     render::PresenterSettings present_;
     LookAhead ahead_;
     bool ahead_known_ = false;              // the presenter has the next picture

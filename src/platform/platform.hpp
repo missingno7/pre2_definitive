@@ -9,6 +9,7 @@
 #pragma once
 
 #include <array>
+#include <definitive/scaler.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,7 +21,7 @@
 
 namespace pre2::platform {
 
-enum class Filter { Nearest, Linear };
+using Filter = def::Filter;
 
 struct PlatformConfig {
     std::string title = "Prehistorik 2";

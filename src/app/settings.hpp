@@ -16,6 +16,7 @@
 #pragma once
 
 #include <array>
+#include <definitive/scaler.hpp>
 #include <cstddef>
 #include <filesystem>
 #include <span>
@@ -37,7 +38,7 @@ enum class Mode : u8 { Faithful, Enhanced, Widescreen };
 enum class Aspect : u8 { R16x9, R16x10, R21x9, Window };
 // square: 320x200 shows 16:10; crt: the original's 4:3 display (pixels 6/5 taller than wide).
 enum class PixelAspect : u8 { Square, Crt };
-enum class Filter : u8 { Nearest, Linear };
+using Filter = def::Filter;
 // original: the original's 8-bit mono mix at its own rate; enhanced: the same music and effects
 // mixed at the device rate in stereo (audio/enhanced_engine.hpp).
 enum class AudioMode : u8 { Original, Enhanced };
@@ -75,6 +76,7 @@ struct Settings {
     int frame_cap = 0;                   // presents per second, 0 = no cap
     bool integer_scaling = false;
     Filter filter = Filter::Nearest;
+    bool hd_tiles = false;
     PixelAspect pixel_aspect = PixelAspect::Square;
     int volume = 100;                    // percent
     bool mute = false;
@@ -101,7 +103,7 @@ Settings default_settings(bool touch_device);
 
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, RunAhead, Hud, Backdrop,
-    Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
+    Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, HdTiles, PixelAspect,
     Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro, StickJumps,
     TouchOpacity, TouchLeftHanded, TouchLookAlways, TouchFixedStick,
     TouchFirst,   // + TouchPart

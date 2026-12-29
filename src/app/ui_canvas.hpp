@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string_view>
+#include <definitive/overlay.hpp>
 #include <vector>
 
 #include "core/int.hpp"
@@ -37,6 +38,7 @@ public:
     const std::vector<u32>& pixels() const { return pixels_; }
     u32 at(int x, int y) const { return pixels_[static_cast<std::size_t>(y) * static_cast<std::size_t>(width_) + static_cast<std::size_t>(x)]; }
 
+    std::span<const def::UiDraw> drawing() const { return drawing_; }
     void clear();                                   // fully transparent
     void fill(Rect r, u32 color);                   // blended over what is there
     void frame(Rect r, u32 color, int thickness = 1);
@@ -44,7 +46,8 @@ public:
     void ring(double centre_x, double centre_y, double radius, double thickness, u32 color);
     // Text in the 8x8 font scaled by `scale`; characters outside 0x20..0x7E draw as '?' except
     // the code page 437 symbols below 0x20 (arrows). Returns the advance width.
-    int text(int x, int y, std::string_view s, u32 color, int scale = 1);
+    int text(int x, int y, std::string_view s, u32 color, int scale = 1,
+             def::UiDraw::Align align = def::UiDraw::Align::center);
     static int text_width(std::string_view s, int scale = 1) { return static_cast<int>(s.size()) * 8 * scale; }
 
 private:
@@ -52,6 +55,8 @@ private:
 
     int width_ = 0, height_ = 0;
     std::vector<u32> pixels_;
+    std::vector<def::UiDraw> drawing_;
+    bool writing_text_ = false;
 };
 
 }  // namespace pre2::app

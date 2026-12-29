@@ -2,6 +2,8 @@
 #pragma once
 
 #include <SDL3/SDL.h>
+#include <definitive/sdl_picture.hpp>
+#include <definitive/sdl_overlay.hpp>
 
 #include <array>
 #include <atomic>
@@ -29,7 +31,11 @@ struct Platform::Impl {
     // window and drawing
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
-    SDL_Texture* texture = nullptr;
+    std::unique_ptr<def::sdl::Picture> picture;
+    std::vector<def::Color> rgba;
+    u64 uploaded = 0;
+    Filter uploaded_filter = Filter::Nearest;
+    std::unique_ptr<def::sdl::Overlay> overlay;
     int tex_w = 0, tex_h = 0;
     SDL_Texture* ui_texture = nullptr;
     int ui_w = 0, ui_h = 0;

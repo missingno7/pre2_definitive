@@ -36,7 +36,7 @@ constexpr const char* kHuds[] = {"anchored", "left", "centre", "right", "none"};
 constexpr render::HudLayout kHudValues[] = {render::HudLayout::Anchored, render::HudLayout::Left, render::HudLayout::Centre,
                                             render::HudLayout::Right, render::HudLayout::None};
 constexpr const char* kBackdrops[] = {"black", "mirror", "stretch"};
-constexpr const char* kFilters[] = {"nearest", "linear"};
+constexpr const char* kFilters[] = {"nearest", "linear", "pixel-art", "contour"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
 constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kSimulations[] = {"classic", "widescreen"};
@@ -46,36 +46,37 @@ constexpr const char* kSimulations[] = {"classic", "widescreen"};
 #define PRE2_BUTTON(key) {key, "", Kind::Button, nullptr, 0, 0, 0}, {key "_2", "", Kind::Button, nullptr, 0, 0, 0}
 
 constexpr Field kFields[kSettingCount] = {
-    PRE2_CHOICE("mode", "Mode", kModes, "The original picture, or a smoother, wider one"),
-    PRE2_CHOICE("aspect", "Wide aspect", kAspects, "How wide the widescreen picture is"),
-    {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1, "Movement between the game's 24 pictures/s"},
-    {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1, "Follows closely and looks ahead"},
-    {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1, "Wipes between screens without steps"},
-    {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1, "Fades without steps"},
-    {"run_ahead", "Run-ahead (no delay)", Kind::Bool, nullptr, 0, 0, 1, "Smooth picture without its delay"},
-    PRE2_CHOICE("hud", "HUD layout", kHuds, "Where lives, score and energy are"),
-    PRE2_CHOICE("backdrop", "Wide backdrop", kBackdrops, "What fills the sides of pictures"),
-    {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1, "Alt+Enter does it as well"},
-    {"window_scale", "Window scale", Kind::Int, nullptr, 0, 1, 6, "Size of the window"},
-    {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1, "No torn picture"},
-    {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000, "Most pictures shown in a second"},
-    {"integer_scaling", "Integer scaling", Kind::Bool, nullptr, 0, 0, 1, "All pixels equally big, wider borders"},
-    PRE2_CHOICE("filter", "Filter", kFilters, "Nearest: sharp pixels, linear: soft"),
-    PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects, "crt: taller, as on a monitor of 1993"),
-    {"volume", "Volume (%)", Kind::Int, nullptr, 0, 0, 100, "Of everything"},
-    {"mute", "Mute", Kind::Bool, nullptr, 0, 0, 1, "No sound"},
-    PRE2_CHOICE("audio", "Audio", kAudioModes, "The same notes, mixed in stereo or as 1993"),
-    {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100, "With the enhanced audio"},
-    {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100, "With the enhanced audio"},
-    {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1, "Sounds come from where they happen"},
-    PRE2_CHOICE("simulation", "Simulation", kSimulations, "How far the game itself can see"),
-    {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1, "Short taps and early presses count"},
-    {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1, "A strike ends the two title screens"},
-    {"stick_jumps", "Stick up jumps", Kind::Bool, nullptr, 0, 0, 1, "Off: the stick aims, only buttons jump"},
-    {"touch_opacity", "How solid they are (%)", Kind::Int, nullptr, 0, 20, 100, "The touch controls: faint or easy to see"},
-    {"touch_left_handed", "Left-handed", Kind::Bool, nullptr, 0, 0, 1, "Buttons on the left, the stick on the right"},
-    {"touch_look_always", "Always show LOOK", Kind::Bool, nullptr, 0, 0, 1, "Off: only while it is of use"},
-    {"touch_fixed_stick", "Stick stays in one place", Kind::Bool, nullptr, 0, 0, 1, "Off: it comes to where the thumb lands"},
+    PRE2_CHOICE("mode", "Mode", kModes, "Widescreen shows more of the level."),
+    PRE2_CHOICE("aspect", "Aspect ratio", kAspects, "Choose Window to follow resizing."),
+    {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1, "Smooth motion between game frames."},
+    {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1, "Look ahead in the direction you move."},
+    {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1, "Animate wipes between game frames."},
+    {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1, "Blend colours between fade steps."},
+    {"run_ahead", "Run-ahead", Kind::Bool, nullptr, 0, 0, 1, "Removes one frame of smoothing delay."},
+    PRE2_CHOICE("hud", "HUD layout", kHuds, "Move or hide the status bar."),
+    PRE2_CHOICE("backdrop", "Side borders", kBackdrops, "Fill the sides of narrow backgrounds."),
+    {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1, ""},
+    {"window_scale", "Window scale", Kind::Int, nullptr, 0, 1, 6, ""},
+    {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1, "Sync frames to the display refresh."},
+    {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000, "Game speed stays the same."},
+    {"integer_scaling", "Integer scaling", Kind::Bool, nullptr, 0, 0, 1, "Scales height by whole multiples."},
+    PRE2_CHOICE("filter", "Image filter", kFilters, ""),
+    {"hd_tiles", "HD tiles", Kind::Bool, nullptr, 0, 0, 1, "Levels without HD art stay original."},
+    PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects, "CRT shows 320 x 200 in a 4:3 frame."),
+    {"volume", "Master volume", Kind::Int, nullptr, 0, 0, 100, ""},
+    {"mute", "Mute", Kind::Bool, nullptr, 0, 0, 1, ""},
+    PRE2_CHOICE("audio", "Audio", kAudioModes, "Enhanced unlocks separate volumes."),
+    {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100, ""},
+    {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100, ""},
+    {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1, "Pan effects based on their position."},
+    PRE2_CHOICE("simulation", "Simulation", kSimulations, "Applies when the next level starts."),
+    {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1, "Keeps taps between input checks."},
+    {"skip_intro", "Allow intro skip", Kind::Bool, nullptr, 0, 0, 1, "After restart, Fire skips logos."},
+    {"stick_jumps", "Jump with stick", Kind::Bool, nullptr, 0, 0, 1, "Turn off to aim up without jumping."},
+    {"touch_opacity", "Opacity", Kind::Int, nullptr, 0, 20, 100, ""},
+    {"touch_left_handed", "Left-handed", Kind::Bool, nullptr, 0, 0, 1, "Move the stick to the right."},
+    {"touch_look_always", "Always show LOOK", Kind::Bool, nullptr, 0, 0, 1, "Keep LOOK visible when unavailable."},
+    {"touch_fixed_stick", "Fixed stick", Kind::Bool, nullptr, 0, 0, 1, "Off places the stick at first touch."},
     PRE2_SPOT("touch_jump"),
     PRE2_SPOT("touch_bash"),
     PRE2_SPOT("touch_bash_up"),
@@ -178,6 +179,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::FrameCap: return s.frame_cap;
         case SettingId::IntegerScaling: return s.integer_scaling;
         case SettingId::Filter: return static_cast<double>(s.filter);
+        case SettingId::HdTiles: return s.hd_tiles;
         case SettingId::PixelAspect: return static_cast<double>(s.pixel_aspect);
         case SettingId::Volume: return s.volume;
         case SettingId::Mute: return s.mute;
@@ -221,6 +223,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::FrameCap: s.frame_cap = i; return;
         case SettingId::IntegerScaling: s.integer_scaling = i != 0; return;
         case SettingId::Filter: s.filter = static_cast<Filter>(i); return;
+        case SettingId::HdTiles: s.hd_tiles = i != 0; return;
         case SettingId::PixelAspect: s.pixel_aspect = static_cast<PixelAspect>(i); return;
         case SettingId::Volume: s.volume = i; return;
         case SettingId::Mute: s.mute = i != 0; return;

@@ -90,6 +90,7 @@ void Host::update_presentation() {
 
 OverlayContext Host::overlay_context() const {
     OverlayContext c;
+    c.hd_tiles = session_.has_tiles();
     c.audio_available = options_.audio_available;
     c.windowed = options_.windowed;
     c.vsync_supported = options_.vsync_supported;
@@ -879,7 +880,7 @@ void Host::step_macro() {
 
 const FrameView& Host::frame() {
     view_ = session_.frame();
-    view_.pixel_aspect = frame_pixel_aspect(store_.active(), view_.width, view_.height);
+    view_.pixel_aspect = frame_pixel_aspect(store_.active(), view_.width / view_.density, view_.height / view_.density);
     return view_;
 }
 
@@ -965,7 +966,7 @@ UiLayer Host::ui() {
                                  menu_picture_, code_entry_, gameplay_, pad_in_use(), keypad_at_, pad_style_, pulse_key_,
                                  touch_.offer(), buttons_held, touch_.stick_active(),
                                  touch_.base_x(), touch_.base_y(), touch_.knob_x(), touch_.knob_y()};
-        if (shown_touch_ == touch) return {w, h, shown_ui_, ui_version_};
+        if (shown_touch_ == touch) return {w, h, shown_ui_, ui_version_, canvas_.drawing()};
         shown_touch_ = touch;
     }
     if (canvas_.width() != w || canvas_.height() != h) canvas_.resize(w, h);
@@ -981,7 +982,7 @@ UiLayer Host::ui() {
         shown_ui_ = canvas_.pixels();
         ++ui_version_;
     }
-    return {w, h, shown_ui_, ui_version_};
+    return {w, h, shown_ui_, ui_version_, canvas_.drawing()};
 }
 
 }  // namespace pre2::app

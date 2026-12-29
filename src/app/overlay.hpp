@@ -13,6 +13,7 @@
 // Settings and Quit, and on the game's menu "Continue from a level" (app/level_select.hpp).
 #pragma once
 
+#include <definitive/menu.hpp>
 #include <span>
 #include <string>
 #include <vector>
@@ -28,6 +29,7 @@ inline constexpr int kOverlayTabs = static_cast<int>(OverlayTab::Count);
 
 // What decides whether a row can apply on this machine and run.
 struct OverlayContext {
+    bool hd_tiles = false;
     bool audio_available = true;
     bool windowed = true;          // false where the program always fills the screen (Android)
     bool vsync_supported = true;
@@ -70,7 +72,7 @@ public:
     void close() { open_ = false; }
     bool is_open() const { return open_; }
     OverlayTab tab() const { return tab_; }
-    int row() const { return row_; }   // index into overlay_rows(tab())
+    int row() const { return cursor_.row; }   // index into overlay_rows(tab())
     SettingId selected() const;        // Mode when the row is not a setting
     Action selected_action() const;    // Count when the row is not an action
     std::size_t selected_binding() const { return which_; }   // 0 primary, 1 secondary
@@ -98,14 +100,12 @@ private:
     void select_first();
     void step_row(int d);
     UiAction change(Settings& s, const OverlayContext& ctx, int direction);
-    std::string help(const OverlayContext& ctx) const;
+    std::string help(const OverlayContext& ctx, const Settings& settings) const;
     void draw_capture(UiCanvas& c);
 
     bool open_ = false;
     OverlayTab tab_ = OverlayTab::Display;
-    int row_ = 0;
-    int first_ = 0;   // first visible row (scrolling)
-    int visible_ = 1;   // rows the last draw() had room for
+    def::MenuCursor cursor_;
     int row_height_ = 12;
     std::size_t which_ = 0;
     Action capture_ = Action::Count;
@@ -132,7 +132,7 @@ public:
     void open(bool offer_levels = false, bool in_game = false, bool touch = false);
     void close() { open_ = false; }
     bool is_open() const { return open_; }
-    int item() const { return item_; }            // index into the items shown
+    int item() const { return cursor_.row; }            // index into the items shown
     int item_count() const { return count_; }
     Item item_at(int i) const { return shown_[i]; }
 
@@ -145,7 +145,7 @@ private:
     UiAction activate(int item);
 
     bool open_ = false;
-    int item_ = 0;
+    def::MenuCursor cursor_;
     int count_ = 0;
     Item shown_[kMaxItems]{};
     Rect items_[kMaxItems]{};

@@ -1,0 +1,88 @@
+"""P1 and V4. Compare with the untouched runner and its independent C control."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--data", type=Path, default=root.parent / "pre2_recon/assets")
+parser.add_argument("--engine", type=Path, default=root.parent / "definitive_engine")
+parser.add_argument("--reference", type=Path, default=root / "build/reference")
+parser.add_argument("--native", type=Path, default=root / "build/native")
+parser.add_argument("--all", action="store_true")
+args = parser.parse_args()
+sys.path.insert(0, str(args.engine / "tools"))
+sys.path.insert(0, str(root / "tools/headless"))
+from observations import first_difference
+from run_all import ignore_args, ORDER
+
+proof = root / "build/proof"
+proof.mkdir(exist_ok=True, parents=True)
+suffix = ".exe" if sys.platform == "win32" else ""
+control = args.reference / ("verification/pre2-ref-trace" + suffix)
+baseline = args.reference / ("tools/headless/pre2-headless" + suffix)
+candidate = args.native / ("tools/headless/pre2-headless" + suffix)
+compare = [sys.executable, "-B", root / "verification/compare.py"]
+pilots = ("level00", "respawn", "warp_bonus", "level0A")
+
+
+def run(*cmd, expected=0):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=100)
+    if p.returncode != expected:
+        raise RuntimeError(f"{cmd}: {p.returncode}\n{p.stdout[:700]} {p.stderr[:500]}")
+    return p.stdout
+
+
+def observations(path):
+    with path.open() as stream:
+        for line in stream:
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts = line.split()
+            fields = {}
+            for i, token in enumerate(parts[3:]):
+                k, sep, v = token.partition("=")
+                fields[k if sep and k not in fields else str(i)] = v if sep else token
+            yield " ".join(parts[:3]), fields
+
+
+def check(name):
+    sc = root / "verification/scenarios" / (name + ".scn")
+    ref, base = [proof / (name + ext) for ext in (".ref", ".base")]
+    run(control, "--assets", args.data, "--scenario", sc, "--out", ref)
+    common = ["--data", args.data, "--scenario", sc, "--ref", ref]
+    run(baseline, *common, "--trace", base)
+    rates = ("60", "120", "irregular") if name in pilots else ("60",)
+    for rate in rates:
+        tick = proof / f"{name}.{rate}"
+        run(candidate, *common, "--trace", tick, "--cadence", rate)
+        if base.read_bytes() != tick.read_bytes():
+            raise ValueError(f"{name} {rate}: {first_difference(observations(base), observations(tick))}")
+    if name in pilots and first_difference(observations(base), observations(tick)):
+        raise ValueError(name)
+    result = run(*compare, ref, tick, *ignore_args(name))
+    return f"{name}: {result.strip()} | native exact {','.join(rates)}"
+
+
+with ThreadPoolExecutor(max_workers=3) as pool:
+    for result in pool.map(check, ORDER if args.all else pilots):
+        print(result, flush=True)
+
+base = proof / "level00.base"
+lines = base.read_text().splitlines(keepends=True)
+i = next(i for i, line in enumerate(lines) if line.startswith("T 0:7 player "))
+mutant = proof / "mutation.trace"
+mutant.write_text("".join(lines[:i] + [lines[i].replace("PlayerX=", "PlayerX=F", 1)] + lines[i+1:]))
+diff = first_difference(observations(base), observations(mutant))
+report = run(*compare, base, mutant, expected=1)
+if not diff or (diff.kind, diff.key, diff.field) != ("different", "T 0:7 player", "PlayerX") or (
+        "first divergence: T 0:7 " not in report or "player.PlayerX" not in report):
+    raise ValueError((diff, report[:400]))
+missing = proof / "missing.trace"
+missing.write_text("".join(lines[:i] + lines[i+1:]))
+gap = first_difference(observations(base), observations(missing))
+if not gap or gap.kind != "incomplete" or gap.key != diff.key:
+    raise ValueError(gap)
+print("Both comparators located T 0:7 player.PlayerX. Missing player observation classified incomplete.")

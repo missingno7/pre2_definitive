@@ -1,6 +1,7 @@
 #include "app/game_session.hpp"
 
 #include <algorithm>
+#include <definitive/tiles.hpp>
 #include <exception>
 
 #include "game/scene.hpp"
@@ -12,7 +13,7 @@ namespace pre2::app {
 namespace {
 
 bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
-    return a.interpolation == b.interpolation &&
+    return a.tile_levels == b.tile_levels && a.interpolation == b.interpolation &&
            a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.run_ahead == b.run_ahead && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
 
@@ -156,6 +157,16 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
     ahead_known_ = false;
 }
 
+bool GameSession::set_tiles(int level, int side, std::vector<u8> indices) {
+    const int scale = def::TileGrid{16, 16, 16}.factor(side, side, 4);
+    if (!scale || level < 0 || level >= 16 || indices.size() != std::size_t(side) * side ||
+        std::any_of(indices.begin(), indices.end(), [](u8 c) { return c > 15; })) return false;
+    sheets_[level] = {scale, std::move(indices)};
+    available_tiles_ |= 1u << level;
+    rendered_ = false;
+    return true;
+}
+
 const FrameView& GameSession::frame() {
     const LogicalTime now = game_->now();
     if (rendered_ && rendered_pushes_ == stats_.pushes && same_settings(rendered_settings_, present_) &&
@@ -166,16 +177,33 @@ const FrameView& GameSession::frame() {
     rendered_pushes_ = stats_.pushes;
     rendered_at_ = now;
     rendered_settings_ = present_;
-    presenter_->render(now, present_, pictures_[1]);
+    auto settings = present_;
+    settings.tile_levels &= available_tiles_;
+    if (options_.camera_debug) settings.tile_levels = 0;
+    presenter_->render(now, settings, pictures_[1]);
+    const auto& layer = presenter_->layers();
+    int density = 1;
+    if (layer.mapped_level >= 0) {
+        auto& image = pictures_[1];
+        const auto& sheet = sheets_.at(layer.mapped_level);
+        density = sheet.scale;
+        def::expand_tiles<u32, u8>({16, 16, 16}, density, image.width, image.height, image.xrgb, sheet.indices,
+            [&](int x, int y) { return layer.addresses[y * image.width + x]; },
+            [&](u8 index) { return layer.colours[index]; }, enlarged_);
+        image.width *= density;
+        image.height *= density;
+        image.xrgb.swap(enlarged_);
+    }
     if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1]);
     ++stats_.renders;
     const render::RgbFrame& old = pictures_[0];
     const render::RgbFrame& f = pictures_[1];
-    if (view_.serial != 0 && old.width == f.width && old.height == f.height && old.pixel_aspect == f.pixel_aspect && old.xrgb == f.xrgb)
+    if (view_.serial != 0 && density == view_.density && old.width == f.width && old.height == f.height && old.pixel_aspect == f.pixel_aspect && old.xrgb == f.xrgb)
         return view_;
     std::swap(pictures_[0], pictures_[1]);
     ++stats_.images;
     const render::RgbFrame& shown = pictures_[0];
+    view_.density = density;
     view_.width = shown.width;
     view_.height = shown.height;
     view_.xrgb = shown.xrgb;

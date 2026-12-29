@@ -37,7 +37,7 @@ add_library(pre2-platform STATIC
     user_folders.cpp
 )
 target_include_directories(pre2-platform PUBLIC ${PRE2_SRC})
-target_link_libraries(pre2-platform PUBLIC pre2-core ${PRE2_SDL3_TARGET})
+target_link_libraries(pre2-platform PUBLIC def::engine pre2-core ${PRE2_SDL3_TARGET})
 if(COMMAND pre2_warnings)
     pre2_warnings(pre2-platform)
 endif()

@@ -7,6 +7,7 @@
 // display's pace with the UI layer over it, and the game's audio is queued to the device.
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
@@ -296,18 +297,40 @@ const char* scene_name(const Scene& s) {
 
 // The window as the player sees it: the picture letterboxed as present() places it, the UI
 // layer stretched over it. For --selftest-window-shot.
-std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, bool integer_scaling) {
+std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, bool integer_scaling, def::Filter filter) {
     std::vector<u32> out(static_cast<std::size_t>(ww) * static_cast<std::size_t>(wh), 0xFF000000u);
-    const platform::PixelRect r = platform::fit_frame(ww, wh, f.width, f.height, f.pixel_aspect, integer_scaling);
+    const platform::PixelRect r = platform::fit_frame(ww, wh, f.width / f.density, f.height / f.density, f.pixel_aspect, integer_scaling);
+    auto mode = def::scaler(filter);
+    if (f.density > 1) mode = {"HD", 1, mode.sampling};
+    std::vector<def::Color> source(f.xrgb.size()), scratch;
+    std::transform(f.xrgb.begin(), f.xrgb.end(), source.begin(), [](u32 c) {
+        return def::Color{u8(c >> 16), u8(c >> 8), u8(c), 255};
+    });
+    const auto pixels = def::prepare(mode, f.width, f.height, source, scratch);
+    const int w = f.width * mode.factor, h = f.height * mode.factor;
+    auto read = [&](int x, int y) { return pixels[std::clamp(y, 0, h - 1) * w + std::clamp(x, 0, w - 1)]; };
     for (int y = 0; y < r.h; ++y) {
-        const int sy = (2 * y + 1) * f.height / (2 * r.h);   // the point in the middle, as a graphics chip takes it
+        const double sy = (y + 0.5) * h / r.h;
         for (int x = 0; x < r.w; ++x) {
-            const int sx = (2 * x + 1) * f.width / (2 * r.w);
-            out[static_cast<std::size_t>(r.y + y) * static_cast<std::size_t>(ww) + static_cast<std::size_t>(r.x + x)] =
-                f.xrgb[static_cast<std::size_t>(sy) * static_cast<std::size_t>(f.width) + static_cast<std::size_t>(sx)];
+            const double sx = (x + 0.5) * w / r.w;
+            auto pixel = read(int(sx), int(sy));
+            if (mode.sampling == def::Sampling::linear) {
+                const int ix = int(std::floor(sx - 0.5)), iy = int(std::floor(sy - 0.5));
+                auto component = [&](u8 def::Color::*channel) {
+                    const double a = sx - 0.5 - ix, b = sy - 0.5 - iy;
+                    auto row = [&](int j) { return (1 - a) * read(ix, j).*channel + a * read(ix + 1, j).*channel; };
+                    return u8(std::lround((1 - b) * row(iy) + b * row(iy + 1)));
+                };
+                pixel = {component(&def::Color::r), component(&def::Color::g), component(&def::Color::b), 255};
+            }
+            out[(r.y + y) * ww + r.x + x] = 0xFF000000u | (u32(pixel.r) << 16) | (u32(pixel.g) << 8) | pixel.b;
         }
     }
     if (ui.width <= 0) return out;
+    if (!ui.drawing.empty()) {
+        platform::paint_ui(out, ww, wh, ui);
+        return out;
+    }
     for (int y = 0; y < wh; ++y) {
         const int sy = (2 * y + 1) * ui.height / (2 * wh);
         for (int x = 0; x < ww; ++x) {
@@ -370,7 +393,7 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
         }
         case SettingId::Vsync: p.set_vsync(s.vsync); return;
         case SettingId::IntegerScaling: p.set_integer_scaling(s.integer_scaling); return;
-        case SettingId::Filter: p.set_filter(s.filter == app::Filter::Linear ? platform::Filter::Linear : platform::Filter::Nearest); return;
+        case SettingId::Filter: p.set_filter(s.filter); return;
         case SettingId::Volume:
         case SettingId::Mute: p.audio().set_gain(s.mute ? 0.0f : static_cast<float>(s.volume) / 100.0f); return;
         default: break;
@@ -514,7 +537,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     app::window_size_for(s0, cfg.window_width, cfg.window_height);
     cfg.fullscreen = s0.fullscreen;
     cfg.integer_scaling = s0.integer_scaling;
-    cfg.filter = s0.filter == app::Filter::Linear ? platform::Filter::Linear : platform::Filter::Nearest;
+    cfg.filter = s0.filter;
     cfg.vsync = s0.vsync;
     cfg.audio = !o.no_audio;
     cfg.f11_fullscreen = !o.f11_fire;
@@ -559,6 +582,16 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     platform::print_out("game data: %s\n", data.dir.string().c_str());
 
     auto p = std::make_unique<platform::Platform>(cfg);
+    for (int level = 0; level < 16; ++level) {
+        char file[24];
+        std::snprintf(file, sizeof file, "tiles-%02d.bmp", level);
+        int side = 0;
+        auto pixels = platform::load_tiles(data.dir / file, side);
+        if (!pixels.empty()) {
+            const bool valid = session->set_tiles(level, side, std::move(pixels));
+            platform::print_out("Tiles %s: %s\n", file, valid ? "available" : "invalid palette indices");
+        }
+    }
     session->open_audio(p->audio().available() ? static_cast<u32>(p->audio().sample_rate()) : 0, p->audio().channels());
     platform::print_out("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
     if (p->audio().available()) platform::print_out(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);
@@ -681,7 +714,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     };
     hooks.frame = [&] {
         const app::FrameView& f = host.frame();
-        last_presented = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect};
+        last_presented = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
         black_watch.look(session->game().scene(), f, session->game().now(), host.paused());
         if (capturing && !capture_failed && session->game().now().seconds() >= o.selftest_from) {
             char name[32];
@@ -695,7 +728,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     if (capturing) hooks.fixed_step = [&] { return capture_step; };
     hooks.ui = [&] {
         const app::UiLayer u = host.ui();
-        last_ui = platform::UiLayer{u.width, u.height, u.argb, u.version};
+        last_ui = platform::UiLayer{u.width, u.height, u.argb, u.version, u.drawing};
         return last_ui;
     };
     hooks.fill_audio = [&](platform::AudioOutput& a) {
@@ -827,7 +860,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             int ww = 0, wh = 0;
             p->window_size(ww, wh);
             const std::vector<u32> shot = last_presented.width > 0 && ww > 0
-                                              ? compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling)
+                                              ? compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling, store.active().filter)
                                               : std::vector<u32>{};
             if (shot.empty() || !shell::write_png(o.selftest_window_shot, ww, wh, shot)) {
                 platform::print_err("selftest: cannot write %s\n", o.selftest_window_shot.c_str());
@@ -845,7 +878,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             }
             // A graphics chip may round a colour or an edge the other way: a pixel counts when it is
             // unlike the one that should be there and all around it.
-            const std::vector<u32> wanted = compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling);
+            const std::vector<u32> wanted = compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling, store.active().filter);
             const auto alike = [](u32 a, u32 b) {
                 for (const int sh : {16, 8, 0})
                     if (std::abs(static_cast<int>((a >> sh) & 0xFF) - static_cast<int>((b >> sh) & 0xFF)) > 10) return false;

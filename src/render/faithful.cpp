@@ -316,6 +316,11 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int
             for (int y = y0; y < y1; ++y) {
                 u8* dst = &im.at(x0, y);
                 const u8* src = pixels.data() + (y - oy) * 16 + (x0 - ox);
+                if (layers && layers->mapped_level >= 0 && cls != assets::kTileTransparent) {
+                    for (int i = 0; i < count; ++i)
+                        if (cls == assets::kTileOpaque || src[i])
+                            layers->addresses[y * w + x0 + i] = int(t) * 256 + (y - oy) * 16 + x0 - ox + i;
+                }
                 if (cls == assets::kTileOpaque) {
                     std::memcpy(dst, src, static_cast<std::size_t>(count));
                     continue;
@@ -683,6 +688,18 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
         draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, options.backdrop, im, layers);
     } else {
         draw_panel(g, assets, image_x, image_y, im);
+    }
+    if (layers && layers->mapped_level >= 0) {
+        // Probe both bit patterns so a sprite of the same colour as the tile
+        // still masks it. OR dots and the original byte-mask blits are retained.
+        for (u8 seed : {u8{0}, u8{255}}) {
+            layers->coverage.assign(out.pixels.size(), seed);
+            Canvas mask{layers->coverage.data(), w, kScreenHeight};
+            draw_objects(g, assets, v, options.positions, mask);
+            apply_transition(scene, assets, options, image_x, image_y, ph, mask);
+            for (std::size_t i = 0; i < layers->coverage.size(); ++i)
+                if (layers->coverage[i] != seed) layers->addresses[i] = -1;
+        }
     }
     draw_objects(g, assets, v, options.positions, im);
     if (options.hud != HudLayout::None) {

@@ -8,7 +8,7 @@
 namespace pre2::shell {
 
 const char* usage() {
-    return "pre2_definitive [options]\n"
+    return "pre2_engine [options]\n"
            "  --data DIR           the folder with the original game files (else $PRE2_GAME_DATA,\n"
            "                       <exe folder>/gamedata, <user data folder>/gamedata)\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
@@ -32,8 +32,8 @@ const char* usage() {
            "  --interpolate [B]    --modern-camera [B]\n"
            "  --smooth-transitions [B]    --hud anchored|left|centre|right|none\n"
            "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
-           "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear\n"
-           "  --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
+           "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear|pixel-art|contour\n"
+           "  --hd-tiles [B]    --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
            "  --audio original|enhanced    --music-volume 0..100    --effects-volume 0..100\n"
            "  --spatial-effects [B]        (the last three apply to the enhanced audio only)\n"
            "  --simulation classic|widescreen    --skip-intro [B] (fire ends the title screens)\n"

@@ -23,15 +23,15 @@ std::filesystem::path pref_path() {
     // One folder that a player finds with any file manager: settings, log, and gamedata for the
     // game files, made at the first start so that it is plain where they go.
 #if defined(__vita__)
-    const std::filesystem::path r = "ux0:data/pre2_definitive";
+    const std::filesystem::path r = "ux0:data/pre2_engine";
 #else
-    const std::filesystem::path r = "sdmc:/switch/pre2_definitive";
+    const std::filesystem::path r = "sdmc:/switch/pre2_engine";
 #endif
     std::error_code ec;
     std::filesystem::create_directories(r / "gamedata", ec);
     return r;
 #else
-    char* p = SDL_GetPrefPath("Prehistorik2Definitive", "Prehistorik2");
+    char* p = SDL_GetPrefPath("Prehistorik2Engine", "Prehistorik2");
     if (p == nullptr) {
         SDL_ClearError();
         return {};
