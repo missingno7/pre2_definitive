@@ -2,7 +2,6 @@
 #include <definitive/sdl_bitmap.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstring>
 
@@ -14,19 +13,9 @@ namespace pre2::platform {
 
 PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel_aspect, bool integer_scaling) {
     if (out_w <= 0 || out_h <= 0 || frame_w <= 0 || frame_h <= 0) return {};
-    const double pa = pixel_aspect > 0.0 ? pixel_aspect : 1.0;
-    const double shown_w = frame_w * pa;   // width of the frame at one row of pixels per frame row
-    const double shown_h = frame_h;
-    double scale = std::min(out_w / shown_w, out_h / shown_h);
-    if (integer_scaling && scale >= 1.0) scale = std::floor(scale);
-    PixelRect r;
-    r.w = std::max(1, static_cast<int>(std::lround(shown_w * scale)));
-    r.h = std::max(1, static_cast<int>(std::lround(shown_h * scale)));
-    r.w = std::min(r.w, out_w);
-    r.h = std::min(r.h, out_h);
-    r.x = (out_w - r.w) / 2;
-    r.y = (out_h - r.h) / 2;
-    return r;
+    const auto r = def::fit_frame({0, 0, out_w, out_h}, frame_w, frame_h,
+                                  pixel_aspect > 0.0 ? pixel_aspect : 1.0, integer_scaling);
+    return {r.x, r.y, r.w, r.h};
 }
 
 std::vector<u8> load_tiles(const std::filesystem::path& file, int& side) {
