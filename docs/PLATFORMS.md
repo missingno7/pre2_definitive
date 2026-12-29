@@ -7,7 +7,7 @@
 | Windows x86-64 | ZIP | the platform of development: all checks, played |
 | Linux x86-64 | `tar.gz` (glibc 2.39), AppImage (glibc 2.31) | the `tar.gz` was started and checked; the AppImage is new |
 | Android 5.0+, arm64, ARMv7, x86-64 | APK | checked in the emulator, played on a phone |
-| Linux ARM64 (Raspberry Pi 4 and 5) | `tar.gz`, AppImage | new, not tried on a device |
+| Linux ARM64 (Raspberry Pi 4 and 5) | `tar.gz`, AppImage | ran on a Raspberry Pi 5 in text mode (below); not tried: a Pi 4, a desktop, sound, a gamepad |
 | PortMaster handhelds (ARM64) | ZIP | new, not tried on a device |
 | macOS 11+, Apple Silicon | `tar.gz` | new, not played by anybody; signed only ad hoc (`xattr -dr com.apple.quarantine FOLDER`) |
 | Nintendo Switch homebrew | ZIP with `pre2_definitive.nro` | new, **never started on a console** |
@@ -52,6 +52,18 @@ folders, defaults, page of text and way to save, and nothing of the console itse
 
 To try first on a console: does it start and find the files, is the picture smooth, does the sound
 crackle, do Home and sleep lead back into the game.
+
+## Raspberry Pi and other systems without a desktop
+
+Tried on 2026-12-29 on a Raspberry Pi 5 with Debian 12 (glibc 2.36) and SDL's `kmsdrm`, by the
+scripted self-test, silent: 60 pictures a second at 2560x1440 with the smooth wide picture and
+run-ahead, about a tenth of one core, 94 MB.
+
+There are no windows there, so the program always takes the whole screen, whatever the settings say.
+It has to choose the screen's mode itself (`screen_mode` in `platform/platform.cpp`): left alone, SDL
+takes the one nearest to the size of a window, and the screen's own mode can be 4K at 30 Hz. It takes
+the screen's own mode, or, if that is slower than 50 Hz, the largest of the same shape that is not.
+"Could not restore CRTC" in the log at the end comes from SDL; the console is back as it was.
 
 ## Handhelds and the Steam Deck
 

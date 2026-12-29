@@ -69,6 +69,33 @@ void teardown(Platform::Impl& s) {
     throw std::runtime_error(std::string(what) + " failed: " + SDL_GetError());
 }
 
+// Without a desktop (a Raspberry Pi in text mode, PortMaster handhelds) the program has the screen to itself.
+bool has_windows() {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver == nullptr || SDL_strcmp(driver, "kmsdrm") != 0;
+}
+
+// The screen mode to take there: the screen's own, but not a slow one. A 4K screen may do its full
+// size only 30 times a second; then the largest of the same shape that is fast enough.
+bool screen_mode(SDL_DisplayID display, SDL_DisplayMode& mode) {
+    constexpr float kFastEnough = 50;
+    const SDL_DisplayMode* own = SDL_GetDesktopDisplayMode(display);
+    if (own == nullptr) return false;
+    mode = *own;
+    if (own->refresh_rate <= 0 || own->refresh_rate >= kFastEnough) return true;
+    int count = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count);   // the largest first, then the fastest
+    for (int i = 0; modes != nullptr && i < count; ++i) {
+        const SDL_DisplayMode& m = *modes[i];
+        const double shape = static_cast<double>(m.w) * mode.h / (static_cast<double>(m.h) * mode.w);
+        if (m.refresh_rate < kFastEnough || shape < 0.99 || shape > 1.01) continue;
+        mode = m;
+        break;
+    }
+    SDL_free(modes);
+    return true;
+}
+
 }  // namespace
 
 Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>()) {
@@ -133,7 +160,7 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
                 s.vsync_active = false;
             }
         }
-        if (config.fullscreen) set_fullscreen(true);
+        if (config.fullscreen || !has_windows()) set_fullscreen(true);
 
         s.audio = std::make_unique<AudioOutput>();
         if (!SDL_AddEventWatch(lifecycle_watch, &s)) fail("SDL_AddEventWatch");
@@ -173,6 +200,17 @@ bool Platform::fullscreen() const { return impl_->fullscreen; }
 
 void Platform::Impl::set_fullscreen(bool on) {
     if (window == nullptr) return;
+    if (!has_windows()) {
+        // SDL takes the screen mode nearest to the window's size, unless it is told one.
+        on = true;
+        SDL_DisplayMode mode;
+        if (screen_mode(SDL_GetDisplayForWindow(window), mode) && SDL_SetWindowFullscreenMode(window, &mode)) {
+            SDL_Log("screen: %dx%d, %.0f Hz", mode.w, mode.h, static_cast<double>(mode.refresh_rate));
+        } else {
+            SDL_Log("screen mode: %s", SDL_GetError());
+            SDL_ClearError();
+        }
+    }
     if (!SDL_SetWindowFullscreen(window, on)) {
         SDL_Log("fullscreen: %s", SDL_GetError());
         SDL_ClearError();

@@ -52,9 +52,9 @@ its name begins with `Prehistorik2Definitive` and the version.
 | **Windows** 10 or newer, 64-bit | `windows-x64.zip` | Developed and played on Windows 11 |
 | **Linux** x86-64 | `linux-x86_64.tar.gz` or `x86_64.AppImage` | Started by the automated checks |
 | **Android** 5 or newer, 64-bit | `android.apk` | Played by touch on a phone |
-| **Android** 5 or newer, 32-bit ARM | `android-armv7.apk` | Tested on a tablet |
+| **Android** 5 or newer, 32-bit ARM | `android-armv7.apk` | Tested on a tablet of 2016: a steady 60 pictures a second |
 | **Steam Deck** | `x86_64.AppImage` | Experimental: not tried on one yet |
-| **Raspberry Pi** 4 and 5, other ARM64 Linux | `aarch64.AppImage` or `linux-aarch64.tar.gz` | Experimental: not tried on one yet |
+| **Raspberry Pi** 4 and 5, other ARM64 Linux | `aarch64.AppImage` or `linux-aarch64.tar.gz` | Tested on a Pi 5 without a desktop: 60 pictures a second |
 | **Handhelds** with PortMaster | `portmaster.zip` | Experimental: not tried on one yet |
 | **macOS** 11 or newer, Apple Silicon | `macos-arm64.tar.gz` | Experimental: nobody has played it yet |
 | **Nintendo Switch** with homebrew | `switch.zip` | Experimental: never started on a console |
@@ -90,6 +90,9 @@ works. That is what this project needs most.
 - **Android:** the APK is installed by hand; your device asks you to allow that.
   The app copies your game files in, and uninstalling it deletes that copy, so
   keep your own. [android/README.md](android/README.md) has more.
+- **Raspberry Pi:** it runs with a desktop or straight from the text console. There
+  it takes the largest size your screen shows at 50 Hz or more. Sound, a gamepad
+  and a desktop have not been tried on it yet.
 - **PortMaster:** unpack the ZIP into the `ports` folder of the handheld and copy
   the game files into `ports/prehistorik2/gamedata`.
 - **macOS:** the program is not signed by Apple. After unpacking it, allow it with

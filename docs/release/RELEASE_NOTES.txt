@@ -3,8 +3,8 @@ Prehistorik 2 Definitive @VERSION@ - release notes
 
 0.1.2
 -----
-New platforms (homebrew and packages nobody has tried on the device yet:
-please report how it goes, also when it works)
+New platforms (only the Raspberry Pi 5 and an old tablet have been tried:
+please report how it goes on the others, also when it works)
   - Nintendo Switch and PlayStation Vita with homebrew.
   - Linux on ARM64 (Raspberry Pi 4 and 5), handhelds with PortMaster, macOS on
     Apple Silicon.
@@ -161,8 +161,10 @@ Known issues
     checks and have not yet been played on a desktop: sound devices,
     fullscreen and gamepads there are untested. The macOS program is not signed
     by Apple: xattr -dr com.apple.quarantine FOLDER allows it.
-  - Switch, Vita, ARM64 and PortMaster: built, but never started on a device by
-    the developer.
+  - Raspberry Pi: tried on a Pi 5 without a desktop, not with sound, a gamepad
+    or a desktop.
+  - Switch, Vita, Steam Deck and PortMaster: built, but never started on a
+    device by the developer.
   - Android: tried on one phone, one tablet and in the emulator. Removing the
     app removes the copied game files
     and your settings with it. The APK is signed with the project's own key
