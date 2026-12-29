@@ -25,7 +25,9 @@ void timer_tick(Sim& g);
 // Original: PollInputState. Sets the six game inputs (left, right, up, down, fire, look). Demo
 // playback: from the next log entry (the end word or any key ends the demo). Live: from the
 // keyboard (the reference machine has no joystick), recorded into the log while it has room.
-void poll_input_state(Sim& g);
+// `hero`: the poll of the player update, whose live inputs the responsive controls shape when they
+// are on (controls.hpp); the log then records what the hero got.
+void poll_input_state(Sim& g, bool hero = false);
 
 // The life keys, which the original reads in UpdatePlayer right after hiding the player's overlay:
 // F1 (while no respawn is running) gives up this life, F2 abandons the game. Returns true when one

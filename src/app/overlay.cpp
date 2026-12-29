@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 
+#include "app/display_layout.hpp"
+
 namespace pre2::app {
 
 namespace {
@@ -16,7 +18,7 @@ constexpr OverlayRow pad(PadSlot s) {
 // Display: what the picture shows and how it moves (presentation only; changes apply at once).
 constexpr OverlayRow kDisplay[] = {
     edit(SettingId::Mode),       edit(SettingId::Aspect),            edit(SettingId::Interpolate), edit(SettingId::ModernCamera),
-    edit(SettingId::SmoothTransitions), edit(SettingId::SmoothFades),
+    edit(SettingId::SmoothTransitions), edit(SettingId::SmoothFades), edit(SettingId::RunAhead),
     edit(SettingId::Hud),        edit(SettingId::Backdrop),          edit(SettingId::PixelAspect),
 };
 // Window: how the picture reaches the screen.
@@ -24,8 +26,8 @@ constexpr OverlayRow kWindow[] = {
     edit(SettingId::Fullscreen), edit(SettingId::WindowScale), edit(SettingId::Vsync),
     edit(SettingId::FrameCap),   edit(SettingId::IntegerScaling), edit(SettingId::Filter),
 };
-// The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting that changes
-// the game itself. Skip intro changes the start-up only.
+// The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting here that changes
+// the game itself. The responsive controls change the inputs only, skip intro the start-up only.
 constexpr OverlayRow kGameplay[] = {
     edit(SettingId::Simulation),
     info("CHANGES THE GAMEPLAY: widescreen lets"),
@@ -34,6 +36,9 @@ constexpr OverlayRow kGameplay[] = {
     info("widescreen; width from the aspect)."),
     info("Takes effect at the next level start"),
     info("or new game; demos stay classic."),
+    edit(SettingId::ResponsiveControls),
+    info("Quick taps count, a jump or a blow"),
+    info("asked for too early still happens."),
     edit(SettingId::SkipIntro),
     info("Fire ends the two title screens."),
     info("Read when the program starts."),
@@ -100,6 +105,10 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
         case SettingId::SmoothFades:
         case SettingId::Hud:
             return s.mode == Mode::Faithful ? "off in faithful" : "";
+        case SettingId::RunAhead: {
+            const render::PresenterSettings p = presenter_settings(s, 0, 0);
+            return p.interpolation || p.smooth_transitions || p.smooth_fades ? "" : "nothing smooth on";
+        }
         case SettingId::Fullscreen:
             return ctx.windowed ? "" : "always on here";
         case SettingId::WindowScale:

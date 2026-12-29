@@ -167,7 +167,25 @@ Presenter::~Presenter() = default;
 void Presenter::reset() {
     head_ = 0;
     count_ = 0;
+    has_ahead_ = false;
     debug_ = CameraDebug{};
+}
+
+LogicalTime Presenter::view_time(const Scene& scene, LogicalTime at) const {
+    if (count_ == 0) return at;
+    const Record& last = record(count_ - 1);
+    const bool same_view = scene.kind == SceneKind::Gameplay && last.scene.kind == SceneKind::Gameplay && last.scene.sim_frame == scene.sim_frame &&
+                           last.scene.sim_step == scene.sim_step && last.scene.level_epoch == scene.level_epoch;
+    return same_view ? last.view_at : at;
+}
+
+bool Presenter::shows(const Scene& scene) const { return count_ != 0 && same_picture(record(count_ - 1).scene, scene); }
+
+void Presenter::set_ahead(const Scene& scene, LogicalTime at) {
+    ahead_.view_at = view_time(scene, at);
+    ahead_.scene = scene;
+    ahead_.shown_at = at;
+    has_ahead_ = true;
 }
 
 RenderAssets Presenter::assets_for(const Scene& scene) const {
@@ -181,6 +199,7 @@ RenderAssets Presenter::assets_for(const Scene& scene) const {
 // presenter_push: repeats keep their first time; a simulation view keeps the time it was
 // first shown across the publications of that view (palette steps, HUD copies).
 void Presenter::push(const Scene& scene, LogicalTime shown_at) {
+    has_ahead_ = false;
     if (count_ && shown_at < record(count_ - 1).shown_at) reset();
     if (count_) {
         Record& last = history_[(head_ + count_ - 1) % kPresenterHistory];
@@ -192,13 +211,7 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
             return;
         }
     }
-    LogicalTime view_at = shown_at;
-    if (count_) {
-        const Record& last = record(count_ - 1);
-        if (scene.kind == SceneKind::Gameplay && last.scene.kind == SceneKind::Gameplay && last.scene.sim_frame == scene.sim_frame &&
-            last.scene.sim_step == scene.sim_step && last.scene.level_epoch == scene.level_epoch)
-            view_at = last.view_at;
-    }
+    const LogicalTime view_at = view_time(scene, shown_at);
     if (count_ == kPresenterHistory) {
         head_ = (head_ + 1) % kPresenterHistory;
         --count_;
@@ -223,7 +236,10 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
     }
     const bool delayed = s.interpolation || s.smooth_transitions || s.smooth_fades;
     LogicalTime t = now;
-    if (delayed) t = now < kPresentationDelay ? LogicalTime{} : now - kPresentationDelay;
+    if (delayed && s.run_ahead) {
+        // No delay: the later endpoint of the interval `now` lies in is the picture set ahead.
+        if (has_ahead_ && available == count_ && now < ahead_.shown_at) ++available;
+    } else if (delayed) t = now < kPresentationDelay ? LogicalTime{} : now - kPresentationDelay;
     // Right after a reset the history may start later than the delayed time: hold its oldest
     // picture (it was on screen at or before `now`) rather than show nothing.
     if (t < record(0).shown_at) t = record(0).shown_at;
@@ -266,7 +282,6 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     // sprite with its own id), so the newer view is complete
     // and is shown as published.
     interpolate(f, f, 1, pose_);
-    const Record* to = &r;   // the interval's newer view (r itself when there is none)
     if (s.interpolation && kind == TransitionKind::None) {
         for (std::size_t k = at + 1; k < available; ++k) {
             const Record& b = record(k);
@@ -274,13 +289,13 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
                 b.scene.level_epoch != f.level_epoch)
                 break;
             if (b.scene.sim_frame == f.sim_frame && b.scene.sim_step == f.sim_step) continue;
-            interpolate(f, b.scene, fraction(t, r.view_at, b.view_at), pose_);
-            to = &b;
+            const double alpha = fraction(t, r.view_at, b.view_at);
+            if (k == count_) approach(f, b.scene, alpha, live_, pose_);   // the picture set ahead
+            else interpolate(f, b.scene, alpha, pose_);
             break;
         }
     }
     const Scene* view = pose_.view;
-    const Record& shown = view == &f ? r : *to;
     const int ph = s.hud == HudLayout::None ? kScreenHeight : kViewHeight;
 
     // The camera and the world the region lets the picture show: the simulation's camera
@@ -339,7 +354,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     }
     if (!world) return;
     const RasterOrigin raster = gameplay_raster(view->game, o);
-    fill_debug(shown, o, raster, visible);
+    fill_debug(*view, o, raster, visible);
     debug_.camera_interpolated = lerp;
     if (f.blank) return;
     // Outside the region's visible world: literal black, not DAC entry 0. The world pixel of a
@@ -357,8 +372,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     }
 }
 
-void Presenter::fill_debug(const Record& shown, const GameplayRenderOptions& o, const RasterOrigin& raster, const WorldRect& visible) {
-    const Scene& view = shown.scene;
+void Presenter::fill_debug(const Scene& view, const GameplayRenderOptions& o, const RasterOrigin& raster, const WorldRect& visible) {
     const GameplayScene& g = view.game;
     CameraDebug& d = debug_;
     d.gameplay = true;

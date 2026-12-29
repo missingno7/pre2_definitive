@@ -116,6 +116,19 @@ the recorded demos, the passwords and your progress as they are.
   (up to 640 pixels): creatures wake, move and fight across all of it.
   [docs/WIDESCREEN_SIMULATION.md](docs/WIDESCREEN_SIMULATION.md)
 
+Two more are about how the game answers your keys, also off by default:
+
+- **Run-ahead.** The smooth settings show every picture one game frame (41 ms)
+  late. With run-ahead that delay is gone: the game works out its own next
+  frame and the picture moves toward it, so the hero reacts in the very next
+  picture after a key. The game itself is not changed in any way.
+- **Responsive controls.** Quick taps always count, a jump or a blow asked for
+  a moment too early still happens, and the newer of two opposite directions
+  wins. The hero can do nothing a perfectly timed player of the original
+  could not.
+
+[docs/CONTROLS.md](docs/CONTROLS.md) has both.
+
 ## Sound
 
 The music and the effects are the original's. **Enhanced** audio (the
@@ -222,6 +235,8 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `aspect` | widescreen shape: `16:9`, `16:10`, `21:9`, `window` | `16:9` (Android: `window`) |
 | `interpolate`, `smooth_transitions`, `smooth_fades` | smooth movement between the game's frames; the iris, wipes and map scroll drawn continuously; palette fades blended between the original's steps | off (Android: on) |
 | `modern_camera` | the modern camera (above); implies `interpolate`; demos keep the original camera | off |
+| `run_ahead` | the smooth settings without their delay of one game frame (above) | off |
+| `responsive_controls` | taps and early presses count (above); demos keep the original controls | off |
 | `simulation` | `classic` (the original game), `widescreen` (above); takes effect at the next level start | `classic` |
 | `hud` | `anchored`, `left`, `centre`, `right`, `none` | `anchored` |
 | `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `black` |
@@ -443,6 +458,7 @@ Each directory of `src` depends only on those above it.
 | [docs/VERIFICATION.md](docs/VERIFICATION.md) | how the engine is checked against the reference |
 | [docs/BEHAVIOUR_COVERAGE.md](docs/BEHAVIOUR_COVERAGE.md) | which behaviours of the game were compared, and which were not |
 | [docs/CAMERA.md](docs/CAMERA.md) | the modern camera |
+| [docs/CONTROLS.md](docs/CONTROLS.md) | run-ahead and the responsive controls |
 | [docs/WIDESCREEN.md](docs/WIDESCREEN.md), [docs/WIDESCREEN_SIMULATION.md](docs/WIDESCREEN_SIMULATION.md) | the widescreen picture; the optional widescreen simulation |
 | [src/audio/README.md](src/audio/README.md) | the two audio engines |
 | [docs/BUILDING.md](docs/BUILDING.md) | build notes, options, dependencies |

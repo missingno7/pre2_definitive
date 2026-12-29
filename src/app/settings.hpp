@@ -9,6 +9,7 @@
 // Nothing here reaches the simulation (every setting is presentation, audio output, window or
 // input mapping) except `simulation`: the optional TRUE WIDESCREEN SIMULATION
 // (docs/WIDESCREEN_SIMULATION.md), which changes gameplay and is latched at the next level start,
+// `modern_camera` and `responsive_controls` (docs/CAMERA.md, docs/CONTROLS.md), in force at once,
 // and `skip_intro` (GameConfig::skippable_intro), which is read once when the program starts.
 #pragma once
 
@@ -59,6 +60,7 @@ struct Settings {
     bool modern_camera = false;          // the simulation's modern camera (Game::request_modern_camera); implies interpolation
     bool smooth_transitions = false;
     bool smooth_fades = false;           // palette fades blended between their steps
+    bool run_ahead = false;              // the three smooth settings without their delay (Game::look_ahead)
     render::HudLayout hud = render::HudLayout::Anchored;
     render::BackdropPolicy backdrop = render::BackdropPolicy::Black;
     bool fullscreen = false;
@@ -75,6 +77,7 @@ struct Settings {
     int effects_volume = 100;            // percent, enhanced audio only
     bool spatial_effects = true;         // effects panned by their position on screen, enhanced audio only
     Simulation simulation = Simulation::Classic;
+    bool responsive_controls = false;    // taps and early presses count (Game::request_responsive_controls)
     bool skip_intro = false;             // a fire key ends the TITUS and PRESENT title screens (read at program start)
     std::array<PadAction, kPadSlots> pad{};
 
@@ -89,9 +92,9 @@ struct Settings {
 Settings default_settings(bool touch_device);
 
 enum class SettingId : u8 {
-    Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, Hud, Backdrop,
+    Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, RunAhead, Hud, Backdrop,
     Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, PixelAspect,
-    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, SkipIntro,
+    Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro,
     PadFirst,   // + PadSlot
     Count = PadFirst + kPadSlots
 };

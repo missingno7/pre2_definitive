@@ -82,7 +82,7 @@ void update_player_after_pause(Sim& g) {
     GameState& s = g.st;
     PlayerSlot& p = s.slots.player;
     PerLifeBlock& pl = s.per_life;
-    poll_input_state(g);
+    poll_input_state(g, true);
     const InputState& in = s.input;
 
     pl.player.horizontal_input_held = in.held_byte(in.input_left || in.input_right);

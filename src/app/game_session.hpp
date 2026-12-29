@@ -42,6 +42,8 @@ struct SessionOptions {
     u16 wide_simulation_width = kClassicViewWidth;
     // The modern camera (Game::Options::modern_camera) from the start.
     bool modern_camera = false;
+    // The responsive controls (Game::Options::responsive_controls) from the start.
+    bool responsive_controls = false;
     // The most logical time one advance() may run (after a stall or a debugger pause the game
     // continues where it was instead of catching up in a burst).
     LogicalDuration max_step = LogicalDuration::from_ns(100'000'000);
@@ -95,6 +97,7 @@ struct SessionStats {
     u64 pushes = 0;           // scenes pushed to the presenter
     u64 renders = 0;          // pictures rendered
     u64 images = 0;           // of which differed from the one before
+    u64 looks_ahead = 0;      // Game::look_ahead calls (PresenterSettings::run_ahead)
     u64 audio_blocks = 0;     // faithful PCM blocks produced by the game
 };
 
@@ -115,9 +118,20 @@ public:
     void advance(LogicalDuration dt);
     // The TRUE WIDESCREEN SIMULATION request (Game::request_wide_simulation): latched at the
     // game's next level start. Returns false for a width outside 320..640 in steps of 16.
-    bool set_wide_simulation(u16 width) { return game_->request_wide_simulation(width); }
+    bool set_wide_simulation(u16 width) {
+        ahead_known_ = false;
+        return game_->request_wide_simulation(width);
+    }
     // The modern camera's request (Game::request_modern_camera): latched at the game's next tick.
-    void set_modern_camera(bool on) { game_->request_modern_camera(on); }
+    void set_modern_camera(bool on) {
+        game_->request_modern_camera(on);
+        ahead_known_ = false;
+    }
+    // The responsive controls' request (Game::request_responsive_controls): in force at the next poll.
+    void set_responsive_controls(bool on) {
+        game_->request_responsive_controls(on);
+        ahead_known_ = false;
+    }
     // The presentation settings frame() uses (presentation only: the game never sees them).
     void set_presentation(const render::PresenterSettings& settings);
     const render::PresenterSettings& presentation() const { return present_; }
@@ -150,6 +164,10 @@ private:
     // Pushes every publication since the last call (Game::take_scenes) to the presenter.
     void publish();
     void drain_audio();
+    // PresenterSettings::run_ahead: gives the presenter the game's next picture. One look holds until
+    // the game publishes, a key arrives or a request changes; while nothing is due within a
+    // presentation delay the next frame() looks again.
+    void look_ahead();
 
     SessionOptions options_;
     GameConfig config_;
@@ -174,6 +192,8 @@ private:
 
     std::unique_ptr<render::Presenter> presenter_;
     render::PresenterSettings present_;
+    LookAhead ahead_;
+    bool ahead_known_ = false;              // the presenter has the next picture
     // What the shown picture was rendered from.
     std::array<render::RgbFrame, 2> pictures_;   // [0] shown, [1] scratch
     bool rendered_ = false;

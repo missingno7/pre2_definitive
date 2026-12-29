@@ -13,7 +13,7 @@ namespace {
 
 bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
     return a.interpolation == b.interpolation &&
-           a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
+           a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.run_ahead == b.run_ahead && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
 
 // Whether the picture can change with the rendered time alone (between publications).
@@ -36,6 +36,7 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     game_options.collect_audio_events = true;
     game_options.wide_simulation_width = options_.wide_simulation_width;
     game_options.modern_camera = options_.modern_camera;
+    game_options.responsive_controls = options_.responsive_controls;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
     publish();
     if (stats_.pushes == 0) {   // the picture on screen at start-up, whether or not it was collected
@@ -104,6 +105,8 @@ GameSession::~GameSession() = default;
 
 void GameSession::key(Key key, bool down) {
     game_->key_event(key, down);
+    ahead_known_ = false;
+    rendered_ = false;   // the picture may change at this very instant (run_ahead)
     publish();   // a key event runs the play flow at once
     drain_audio();
 }
@@ -124,7 +127,16 @@ void GameSession::publish() {
     for (const ScenePublication& p : game_->take_scenes()) {
         presenter_->push(p.scene, p.at);
         ++stats_.pushes;
+        ahead_known_ = false;
     }
+}
+
+void GameSession::look_ahead() {
+    if (ahead_known_ || !present_.run_ahead || !time_dependent(present_)) return;
+    ++stats_.looks_ahead;
+    ahead_known_ = game_->look_ahead(render::kPresentationDelay, ahead_, [this](const Scene& s) { return presenter_->shows(s); });
+    if (ahead_known_) presenter_->set_ahead(ahead_.scene(), ahead_.at());
+    else presenter_->clear_ahead();
 }
 
 void GameSession::drain_audio() {
@@ -139,13 +151,17 @@ void GameSession::drain_audio() {
     }
 }
 
-void GameSession::set_presentation(const render::PresenterSettings& settings) { present_ = settings; }
+void GameSession::set_presentation(const render::PresenterSettings& settings) {
+    present_ = settings;
+    ahead_known_ = false;
+}
 
 const FrameView& GameSession::frame() {
     const LogicalTime now = game_->now();
     if (rendered_ && rendered_pushes_ == stats_.pushes && same_settings(rendered_settings_, present_) &&
         (rendered_at_ == now || !time_dependent(present_)))
         return view_;
+    look_ahead();
     rendered_ = true;
     rendered_pushes_ = stats_.pushes;
     rendered_at_ = now;

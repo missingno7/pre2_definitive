@@ -66,6 +66,19 @@ struct AudioEvent {
 audio::EngineAssets engine_assets(const assets::AssetStore& store);
 audio::Command engine_command(const AudioCommand& c);
 
+// The next picture before its time (Game::look_ahead): a copy of the game run on by its own rules.
+class LookAhead {
+public:
+    const Scene& scene() const { return out_.scene; }
+    LogicalTime at() const { return sched_.now; }   // when the game will publish it
+
+private:
+    friend class Game;
+    std::unique_ptr<GameState> st_;   // kept between calls, so that a look allocates nothing
+    StepOutput out_;
+    Scheduler sched_;
+};
+
 class Game {
 public:
     struct DirectStart {
@@ -93,6 +106,8 @@ public:
         u16 wide_simulation_width = kClassicViewWidth;
         // The MODERN CAMERA (game/view.hpp ModernCamera): requested from the start.
         bool modern_camera = false;
+        // The responsive controls (game/controls.hpp): requested from the start.
+        bool responsive_controls = false;
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -105,6 +120,15 @@ public:
 
     void key_event(Key key, bool down);
     void advance(LogicalDuration dt);
+
+    // The next picture the program will publish if no input comes before it, when it does so
+    // within `limit` from now (inclusive). It is not an estimate: a copy of the game runs the same
+    // rules, so it is the picture take_scenes() will give, at the same instant. The game itself
+    // is not touched; the audio commands of the copy are dropped. A picture that `on_screen` (when
+    // given) says is the one shown already is passed over: the program publishes some again
+    // unchanged. False: nothing is published in that time (or the copy met a trap, which the game
+    // then meets itself).
+    bool look_ahead(LogicalDuration limit, LookAhead& ahead, const std::function<bool(const Scene&)>& on_screen = {}) const;
 
     const GameState& state() const { return *st_; }
     // Verification only (pokes at FlowEventKind::TickBegin).
@@ -138,6 +162,10 @@ public:
     // head of the next gameplay tick and at every LevelStart, so it may change during play;
     // demos always run the original camera.
     void request_modern_camera(bool on) { st_->view.modern.requested = on; }
+    // The responsive controls' request (game/controls.hpp, project's own): the hero's inputs are
+    // worked out from the presses since the last frame. A run input like a key event, in force from
+    // the next poll; demos always run the original controls.
+    void request_responsive_controls(bool on) { st_->controls.requested = on; }
 
 private:
     Sim sim();

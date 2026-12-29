@@ -15,9 +15,14 @@
 //  - Interpolation, smooth transitions and smooth fades delay the whole presentation by one gameplay frame
 //    (kPresentationDelay), so both endpoints of every interval have been published; nothing is
 //    extrapolated and no unpublished destination is shown.
+//  - With run_ahead there is no delay: the game says what it will publish next (set_ahead,
+//    Game::look_ahead), and that picture is the later endpoint of the interval `now` lies in. It
+//    is the game's own next picture, not an extrapolation; a key pressed before its time changes
+//    it, and the caller sets the new one. In play the picture keeps the published content and
+//    moves toward the next (motion.hpp approach).
 //  - With every enhancement off and width 320 the picture is exactly
 //    to_xrgb(render_faithful(newest scene pushed at or before `now`)).
-//  - The picture for a time is a function of the pushed history and the settings only, not of
+//  - The picture for a time is a function of the pushed history, the picture set ahead and the settings only, not of
 //    how often or at which times render() was called before.
 #pragma once
 
@@ -48,6 +53,7 @@ struct PresenterSettings {
     bool interpolation = false;       // sprite and camera interpolation between published views
     bool smooth_transitions = false;  // iris, column reveal, staggered wipe, map scroll
     bool smooth_fades = false;        // palette fades blended between the published palette states
+    bool run_ahead = false;           // the three above without their delay (needs set_ahead)
     int width = kScreenWidth;         // gameplay output width, even, 320..2048 (presentation only)
     BackdropPolicy backdrop = BackdropPolicy::Black;
     HudLayout hud = HudLayout::Anchored;
@@ -114,6 +120,13 @@ public:
     // Called in time order; a push earlier than the newest one is a discontinuity and resets
     // the history first.
     void push(const Scene& scene, LogicalTime shown_at);
+    // The picture the game will publish at `at` (later than every pushed time) if nothing changes
+    // until then; it replaces the one set before. Dropped by the next push, reset and
+    // clear_ahead. Read only with PresenterSettings::run_ahead.
+    void set_ahead(const Scene& scene, LogicalTime at);
+    void clear_ahead() { has_ahead_ = false; }
+    // Whether `scene` is the newest pushed picture again (such a push is a repeat, not a change).
+    bool shows(const Scene& scene) const;
     // The picture for logical time `now` (now >= every pushed time; later pushes are ignored by
     // this call). With nothing pushed the picture is black.
     void render(LogicalTime now, const PresenterSettings& settings, RgbFrame& out);
@@ -121,6 +134,8 @@ public:
     void reset();
 
     std::size_t history_size() const { return count_; }
+    // When the newest picture was first pushed (0 with none).
+    LogicalTime newest_time() const { return count_ ? record(count_ - 1).shown_at : LogicalTime{}; }
     // The camera of the last render (gameplay false when it was not a gameplay World picture).
     const CameraDebug& camera_debug() const { return debug_; }
 
@@ -131,11 +146,13 @@ private:
         LogicalTime view_at{};    // first push of its simulation view (kind, sim_frame, sim_step, epoch)
     };
 
-    const Record& record(std::size_t i) const { return history_[(head_ + i) % kPresenterHistory]; }
-    Record& record(std::size_t i) { return history_[(head_ + i) % kPresenterHistory]; }
+    // Record count_ is the picture set ahead, when render() counts it as available.
+    const Record& record(std::size_t i) const { return i == count_ && has_ahead_ ? ahead_ : history_[(head_ + i) % kPresenterHistory]; }
+    // The time a simulation view was first shown when `scene` is shown at `at` after the newest record.
+    LogicalTime view_time(const Scene& scene, LogicalTime at) const;
     RenderAssets assets_for(const Scene& scene) const;
     void render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
-    void fill_debug(const Record& shown, const GameplayRenderOptions& o, const RasterOrigin& raster, const WorldRect& visible);
+    void fill_debug(const Scene& view, const GameplayRenderOptions& o, const RasterOrigin& raster, const WorldRect& visible);
     void render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
     // The colours of the picture at `at` while a palette fade moves them (smooth_fades); false: the faithful ones.
     bool fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const;
@@ -143,10 +160,13 @@ private:
     PresenterAssets assets_;
     std::vector<Record> history_;   // ring of kPresenterHistory records
     std::size_t head_ = 0, count_ = 0;
+    Record ahead_;                  // valid while has_ahead_
+    bool has_ahead_ = false;
     CameraDebug debug_;
     GameplayLayers layers_;
     // Scratch, kept to avoid reallocating per picture (no state between calls).
     Pose pose_;
+    Scene live_;                    // the picture between a view and the one set ahead
     IndexedFrame frame_, next_frame_, layer_;
     std::vector<SpritePlacement> placements_;
 };

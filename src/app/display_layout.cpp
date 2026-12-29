@@ -43,6 +43,7 @@ int simulation_width(const Settings& s, int window_w, int window_h) {
 
 render::PresenterSettings presenter_settings(const Settings& s, int window_w, int window_h) {
     render::PresenterSettings p;
+    p.run_ahead = s.run_ahead;   // matters only with a smooth setting on
     // The modern camera (a simulation option, available in every mode) implies interpolation:
     // its pixel steps are shown between the views.
     if (s.mode == Mode::Faithful) {

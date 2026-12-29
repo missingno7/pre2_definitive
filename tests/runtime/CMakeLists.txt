@@ -61,3 +61,12 @@ pre2_warnings(pre2-modern-camera-test)
 if(PRE2_GAME_DATA)
   add_test(NAME runtime_modern_camera COMMAND pre2-modern-camera-test "${PRE2_GAME_DATA}")
 endif()
+
+# The responsive controls: taps, early presses, opposite directions, and nothing a player of the
+# original could not do.
+add_executable(pre2-controls-test controls_test.cpp)
+target_link_libraries(pre2-controls-test PRIVATE pre2-runtime)
+pre2_warnings(pre2-controls-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME runtime_controls COMMAND pre2-controls-test "${PRE2_GAME_DATA}")
+endif()

@@ -189,6 +189,8 @@ struct SceneSprite {
     i16 screen_y = 0;       // SpriteTopRow): camera, FineScroll and ShakeRows already applied
 };
 
+using SceneSpriteList = StaticList<SceneSprite, kMaxSceneSprites>;
+
 enum class DotKind : u8 { Particle, Fly, Flake };
 
 // A single OR-plotted pixel in the composed image (screen coordinates of the play field).
@@ -436,7 +438,7 @@ struct GameplayScene {
     // the start of each DrawSpriteObjects call of this image. A World image's pass then appends
     // the margin sprites (margin_only) as one trailing run in the same slot order
     // (present_sprites.cpp record_margin_sources; the coverage above).
-    StaticList<SceneSprite, kMaxSceneSprites> sprites;
+    SceneSpriteList sprites;
     // Every plotted point, in plot order, recorded as it is plotted (before its record moves on
     // or is freed):
     //   UpdateEffectParticles: after the move, before X = 0xFFFF: (X - CameraCol*16,

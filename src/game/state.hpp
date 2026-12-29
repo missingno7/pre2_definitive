@@ -12,6 +12,7 @@
 #include "assets/level_records.hpp"
 #include "assets/types.hpp"
 #include "core/int.hpp"
+#include "game/controls.hpp"
 #include "game/flow_state.hpp"
 #include "game/original_layout.hpp"
 #include "game/present_state.hpp"
@@ -569,6 +570,8 @@ struct GameState {
     PresentState present{};
     // the simulation's view geometry and the optional widescreen simulation (view.hpp)
     ViewState view{};
+    // the optional responsive controls (controls.hpp)
+    ResponsiveControls controls{};
 };
 
 // ---- reset helpers (game-state.md 2; pure data) -----------------------------------------------

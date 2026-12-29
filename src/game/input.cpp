@@ -11,23 +11,17 @@
 // routines are kept: the inputs come from the keyboard alone, as on that machine.
 #include "game/input.hpp"
 
+#include <algorithm>
 #include <initializer_list>
 
 #include "core/keys.hpp"
+#include "game/controls.hpp"
 #include "game/player.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
 
 namespace {
-
-// The game inputs in an input log entry (InputLogEntry::value).
-constexpr u8 kLogLeft = 0x01;
-constexpr u8 kLogRight = 0x02;
-constexpr u8 kLogUp = 0x04;
-constexpr u8 kLogDown = 0x08;
-constexpr u8 kLogFire = 0x10;
-constexpr u8 kLogLook = 0x20;
 
 // The keys of each game input (input.md 5). Sc7x are identities no AT key produces; the original
 // reads them all the same. Grey arrows and the keypad share identities (Key::Up is keypad 8).
@@ -43,6 +37,13 @@ bool any_key_held(const Sim& g, std::initializer_list<Key> keys) {
     u8 held = 0;
     for (const Key k : keys) held |= g.st.input.key_down_table[key_index(k)];
     return held != 0;
+}
+
+// The inputs a key belongs to.
+u8 inputs_of(Key key) {
+    const auto among = [key](std::initializer_list<Key> keys) { return std::find(keys.begin(), keys.end(), key) != keys.end(); };
+    return static_cast<u8>((among(kLeftKeys) ? kInputLeft : 0) | (among(kRightKeys) ? kInputRight : 0) | (among(kUpKeys) ? kInputUp : 0) |
+                           (among(kDownKeys) ? kInputDown : 0) | (among(kFireKeys) ? kInputFire : 0) | (among(kLookKeys) ? kInputLook : 0));
 }
 
 // The log entry at byte offset `cursor` as playback reads it.
@@ -62,24 +63,23 @@ InputLogEntry log_entry_at(const Sim& g, u16 cursor) {
 // FFh and 01h have).
 u8 encode_inputs(const InputState& in) {
     u8 bits = 0;
-    if (in.input_left) bits |= kLogLeft;
-    if (in.input_right) bits |= kLogRight;
-    if (in.input_up) bits |= kLogUp;
-    if (in.input_down) bits |= kLogDown;
-    if (in.input_fire) bits |= kLogFire;
-    if (in.input_look) bits |= kLogLook;
+    if (in.input_left) bits |= kInputLeft;
+    if (in.input_right) bits |= kInputRight;
+    if (in.input_up) bits |= kInputUp;
+    if (in.input_down) bits |= kInputDown;
+    if (in.input_fire) bits |= kInputFire;
+    if (in.input_look) bits |= kInputLook;
     return bits;
 }
 
-// A log entry value as the six inputs (the original stores each as 0 or 1).
-void decode_inputs(InputState& in, u8 bits) {
-    in.source = InputSource::DemoLog;
-    in.input_left = (bits & kLogLeft) != 0;
-    in.input_right = (bits & kLogRight) != 0;
-    in.input_up = (bits & kLogUp) != 0;
-    in.input_down = (bits & kLogDown) != 0;
-    in.input_fire = (bits & kLogFire) != 0;
-    in.input_look = (bits & kLogLook) != 0;
+void set_inputs(InputState& in, InputSource source, u8 bits) {
+    in.source = source;
+    in.input_left = (bits & kInputLeft) != 0;
+    in.input_right = (bits & kInputRight) != 0;
+    in.input_up = (bits & kInputUp) != 0;
+    in.input_down = (bits & kInputDown) != 0;
+    in.input_fire = (bits & kInputFire) != 0;
+    in.input_look = (bits & kInputLook) != 0;
 }
 
 // Demo playback: the next poll's inputs from the log. Each entry holds its value for count + 1
@@ -102,7 +102,7 @@ void play_back_inputs(Sim& g) {
         log.demo_repeat_count = entry.count;
         bits = entry.value;
     }
-    decode_inputs(in, bits);
+    set_inputs(in, InputSource::DemoLog, bits);   // the original stores each as 0 or 1
 }
 
 // Recording: run-length coded into the log while it has room. The first entry also records the
@@ -143,6 +143,7 @@ KeyboardResult keyboard_byte(Sim& g, u8 code) {
         }
     }
     // bit 7 of the code marks a release
+    if ((code & 0x80) == 0 && in.key_down_table[code] == 0) note_input_press(g.st.controls, inputs_of(static_cast<Key>(code)));
     in.key_down_table[code & 0x7F] = (code & 0x80) != 0 ? u8{0x00} : u8{0xFF};
     return KeyboardResult{};
 }
@@ -163,7 +164,7 @@ void timer_tick(Sim& g) {
 // Original: PollInputState. In demo playback (DemoPlayback 1) the inputs come from the log; live
 // (0) they come from the keyboard (no joystick: see the top of the file) and are recorded. Any
 // other value does both.
-void poll_input_state(Sim& g) {
+void poll_input_state(Sim& g, bool hero) {
     InputState& in = g.st.input;
     const InputLog& log = g.st.input_log;
     if (log.demo_playback != 0) play_back_inputs(g);
@@ -176,6 +177,8 @@ void poll_input_state(Sim& g) {
     in.input_left = any_key_held(g, kLeftKeys);
     in.input_fire = any_key_held(g, kFireKeys);
     in.input_look = any_key_held(g, kLookKeys);
+
+    if (hero && g.st.controls.requested) set_inputs(in, InputSource::Keyboard, responsive_inputs(g, encode_inputs(in)));
 
     record_inputs(g);
 }

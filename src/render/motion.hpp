@@ -40,4 +40,13 @@ struct Pose {
 // level change give the complete endpoint view with no overrides.
 void interpolate(const Scene& a, const Scene& b, double alpha, Pose& out);
 
+// The picture at a fraction `alpha` of the interval between view A, on screen now, and view B, the
+// game's next one known ahead of its time (Game::look_ahead). Everything keeps A's discrete content
+// (cels, tiles, HUD, what exists) and moves toward its place in B, so a hit, a new object or a
+// removal shows at the instant the game gives it, together with its sound. The hero alone (his
+// body and overlay) already shows B's cels: what the player just pressed is seen at once. `live`
+// is the picture's scene, which `out.view` points to; without a motion to show (alpha 0, a camera
+// cut on B, another level) `out.view` is A.
+void approach(const Scene& a, const Scene& b, double alpha, Scene& live, Pose& out);
+
 }  // namespace pre2::render

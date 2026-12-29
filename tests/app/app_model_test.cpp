@@ -211,6 +211,13 @@ void display_layout() {
     check(std::fabs(frame_pixel_aspect(s, 356, 200) - 5.0 / 6.0) < 1e-12 && frame_pixel_aspect(s, 640, 480) == 1.0, "pixel aspect");
     s.pixel_aspect = PixelAspect::Square;
     check(frame_pixel_aspect(s, 320, 200) == 1.0, "square");
+    check(!default_settings(false).run_ahead && !default_settings(true).run_ahead && !default_settings(false).responsive_controls &&
+              !default_settings(true).responsive_controls, "run-ahead and the responsive controls are off by default, touch included");
+    s = Settings{};
+    s.run_ahead = true;
+    check(presenter_settings(s, 1920, 1080).run_ahead && !row_unavailable(SettingId::RunAhead, s, {}).empty(), "run-ahead alone has no delay to remove");
+    s.modern_camera = true;
+    check(row_unavailable(SettingId::RunAhead, s, {}).empty(), "with the modern camera's interpolation it has");
     int w = 0, h = 0;
     window_size_for(Settings{}, w, h);
     check(w == 960 && h == 720, "default window 960x720");

@@ -25,3 +25,16 @@ add_executable(pre2-app-enhanced-pipe-test enhanced_pipe_test.cpp)
 target_link_libraries(pre2-app-enhanced-pipe-test PRIVATE pre2-app audio_test_util)
 pre2_warnings(pre2-app-enhanced-pipe-test)
 add_test(NAME app_enhanced_pipe COMMAND pre2-app-enhanced-pipe-test ${PRE2_GAME_DATA})
+
+# Run-ahead: the picture looked ahead to is the game's own next one, run-ahead shows the delayed
+# presentation's pictures one delay earlier, and the next picture reacts to a key.
+add_executable(pre2-app-run-ahead-test run_ahead_test.cpp)
+target_link_libraries(pre2-app-run-ahead-test PRIVATE pre2-app)
+pre2_warnings(pre2-app-run-ahead-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME run_ahead_exact_0_5 COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" exact 0 5)
+  add_test(NAME run_ahead_exact_6_10 COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" exact 6 10)
+  add_test(NAME run_ahead_exact_11_15 COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" exact 11 15)
+  add_test(NAME run_ahead_pictures COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" pictures)
+  add_test(NAME run_ahead_response COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" response)
+endif()

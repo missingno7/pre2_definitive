@@ -197,6 +197,7 @@ be reachable only by an edit of the state (moving the player a long way in one s
 | direct start (`--level N`, `--expert`) | starts in a level without the startup screens and the front end |
 | `simulation` = `widescreen` (`Game::Options::wide_simulation_width`, `--wide-sim`) | the true widescreen simulation (below) |
 | `modern_camera` (`Game::request_modern_camera`) | a dead-zone camera drives the simulation in place of the original camera (below) |
+| `responsive_controls` (`Game::request_responsive_controls`) | the hero's inputs are worked out from the presses since the last frame, not from the keys held at the poll; no rule changes, and the demos keep the original's poll (`docs/CONTROLS.md`) |
 
 ## The true widescreen simulation (optional, off by default)
 

@@ -48,6 +48,7 @@ constexpr Field kFields[kSettingCount] = {
     {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1},
     {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1},
     {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1},
+    {"run_ahead", "Run-ahead (no delay)", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_CHOICE("hud", "HUD layout", kHuds),
     PRE2_CHOICE("backdrop", "Wide backdrop", kBackdrops),
     {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1},
@@ -64,6 +65,7 @@ constexpr Field kFields[kSettingCount] = {
     {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100},
     {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_CHOICE("simulation", "Simulation", kSimulations),
+    {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1},
     {"skip_intro", "Skip intro", Kind::Bool, nullptr, 0, 0, 1},
     PRE2_PAD("pad_south", "A / Cross"),
     PRE2_PAD("pad_east", "B / Circle"),
@@ -103,6 +105,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::ModernCamera: return s.modern_camera;
         case SettingId::SmoothTransitions: return s.smooth_transitions;
         case SettingId::SmoothFades: return s.smooth_fades;
+        case SettingId::RunAhead: return s.run_ahead;
         case SettingId::Hud: return hud_index(s.hud);
         case SettingId::Backdrop: return static_cast<double>(s.backdrop);
         case SettingId::Fullscreen: return s.fullscreen;
@@ -119,6 +122,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::EffectsVolume: return s.effects_volume;
         case SettingId::SpatialEffects: return s.spatial_effects;
         case SettingId::Simulation: return static_cast<double>(s.simulation);
+        case SettingId::ResponsiveControls: return s.responsive_controls;
         case SettingId::SkipIntro: return s.skip_intro;
         default: break;
     }
@@ -135,6 +139,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::ModernCamera: s.modern_camera = i != 0; return;
         case SettingId::SmoothTransitions: s.smooth_transitions = i != 0; return;
         case SettingId::SmoothFades: s.smooth_fades = i != 0; return;
+        case SettingId::RunAhead: s.run_ahead = i != 0; return;
         case SettingId::Hud: s.hud = kHudValues[i]; return;
         case SettingId::Backdrop: s.backdrop = static_cast<render::BackdropPolicy>(i); return;
         case SettingId::Fullscreen: s.fullscreen = i != 0; return;
@@ -151,6 +156,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::EffectsVolume: s.effects_volume = i; return;
         case SettingId::SpatialEffects: s.spatial_effects = i != 0; return;
         case SettingId::Simulation: s.simulation = static_cast<Simulation>(i); return;
+        case SettingId::ResponsiveControls: s.responsive_controls = i != 0; return;
         case SettingId::SkipIntro: s.skip_intro = i != 0; return;
         default: break;
     }

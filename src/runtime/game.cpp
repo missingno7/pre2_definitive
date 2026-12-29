@@ -45,6 +45,24 @@ AudioEvent audio_event(const AudioCommand& c, LogicalTime at, const GameState& s
     return e;
 }
 
+// Moves `sched` over every clock event at or before `target`: all events of one instant in tie
+// order (`on_event`), then the play flow (`run`, which returns false to stop at that instant).
+template <class OnEvent, class Run>
+void run_clocks(Scheduler& sched, LogicalTime target, OnEvent on_event, Run run) {
+    for (;;) {
+        LogicalTime at{};
+        Scheduler::Event e = sched.peek(target, at);
+        if (e == Scheduler::Event::None) return;
+        const LogicalTime instant = at;
+        while (e != Scheduler::Event::None) {
+            sched.consume(e);
+            on_event(e, instant);
+            e = sched.peek(instant, at);
+        }
+        if (!run()) return;
+    }
+}
+
 }  // namespace
 
 Game::Game(const assets::AssetStore& store, const GameConfig& config) : Game(store, config, Options{}) {}
@@ -64,6 +82,7 @@ Game::Game(const assets::AssetStore& store, const GameConfig& config, Options op
     if (!request_wide_simulation(options_.wide_simulation_width))
         unreachable_quirk("Game: widescreen simulation width outside 320..640 in steps of 16");
     request_modern_camera(options_.modern_camera);
+    request_responsive_controls(options_.responsive_controls);
     run_machine();
 }
 
@@ -172,20 +191,48 @@ void Game::on_clock_event(Scheduler::Event event, LogicalTime at) {
 
 void Game::advance(LogicalDuration dt) {
     const LogicalTime target = sched_.now + dt;
-    for (;;) {
-        LogicalTime at{};
-        Scheduler::Event e = sched_.peek(target, at);
-        if (e == Scheduler::Event::None) break;
-        // Every event of this instant, in tie order, then the play flow.
-        const LogicalTime instant = at;
-        while (e != Scheduler::Event::None) {
-            sched_.consume(e);
-            on_clock_event(e, instant);
-            e = sched_.peek(instant, at);
-        }
-        run_machine();
-    }
+    run_clocks(
+        sched_, target, [this](Scheduler::Event e, LogicalTime at) { on_clock_event(e, at); },
+        [this] {
+            run_machine();
+            return true;
+        });
     sched_.now = target;
+}
+
+bool Game::look_ahead(LogicalDuration limit, LookAhead& ahead, const std::function<bool(const Scene&)>& on_screen) const {
+    if (!ahead.st_) ahead.st_ = std::make_unique<GameState>();
+    GameState& st = *ahead.st_;
+    StepOutput& out = ahead.out_;
+    Scheduler& sched = ahead.sched_;
+    st = *st_;
+    out.audio.clear();
+    out.scene = out_.scene;
+    out.scene_serial = out_.scene_serial;
+    out.palette_cut = out_.palette_cut;
+    out.palette_ahead.reset();
+    sched = sched_;
+    Sim g{st, sim_assets_, cfg_, out};
+    u64 seen = out.scene_serial;
+    bool published = false;
+    try {
+        run_clocks(
+            sched, sched.now + limit,
+            [&g](Scheduler::Event e, LogicalTime) {
+                if (e == Scheduler::Event::TimerTick) timer_tick(g);
+            },
+            [&] {
+                while (sched.wait_over(frame_wait_over(st))) sched.begin_wait(step_program(g, FlowHooks{}));
+                out.audio.clear();
+                published = out.scene_serial != seen && !(on_screen && on_screen(out.scene));
+                seen = out.scene_serial;
+                return !published;
+            });
+    } catch (const UnreachableQuirk&) {
+        return false;
+    }
+    if (published) out.scene.palette_change = out.palette_cut ? PaletteChange::Cut : PaletteChange::Fade;
+    return published;
 }
 
 void Game::key_event(Key key, bool down) {

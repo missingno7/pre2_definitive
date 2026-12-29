@@ -155,6 +155,7 @@ public:
     Game(const assets::AssetStore&, const GameConfig&, Options = {});
     void key_event(Key key, bool down);          // input, applied at the current logical time
     void advance(LogicalDuration dt);            // run the game for dt of logical time
+    bool look_ahead(LogicalDuration limit, LookAhead&, on_screen) const;   // its next picture, before its time
     const GameState& state() const;
     const Scene& scene() const;                  // the newest presentation output
     std::vector<AudioBlock> take_audio();        // PCM produced during advance(), with start times
@@ -185,6 +186,12 @@ original stays in its own clock domain (timing.md section 7).
 
 Presentation frequency never determines gameplay speed; the audio device never drives the
 clock; a run is a function of its configuration and its input schedule.
+
+Run-ahead. The whole program is a value (the state, the step's output, the clocks), so
+`Game::look_ahead` can run a copy of it on to the next picture and leave the game alone. With the
+setting `run_ahead` the presenter uses that picture as the later end of the interval it draws, in
+place of delaying the presentation by a gameplay frame (docs/CONTROLS.md). The simulation knows
+nothing of it. Whatever is added to a run must stay part of that value.
 
 Audio paths. `GameSession` feeds the device from one of two paths, chosen by the `audio` setting
 and changeable during play. The original's mixer runs inside `Game` and its blocks go through
@@ -300,11 +307,13 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
 - Where the original's behaviour depends on the contents of DOS memory that this program does
   not have, the difference is written down in `docs/DEVIATIONS.md`. A difference that is not
   listed there is a defect.
-- Presentation enhancements (interpolation, widescreen margins, smooth
+- Presentation enhancements (interpolation, run-ahead, widescreen margins, smooth
   transitions, smooth palette fades, filters, volume) live in `render`, `app` and `platform` and cannot reach the
   simulation. The one exception is the widescreen margin capture: it reads the state at the
   end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
   (docs/WIDESCREEN.md).
+- The responsive controls (docs/CONTROLS.md) are a run input as well: `game/controls.hpp` shapes the
+  six inputs of the hero's poll and nothing else, never in a demo.
 - The camera is the simulation's. The optional modern camera (docs/CAMERA.md) is a rule of the
   game in `game`, requested as a run input and off by default; the presenter has no camera of
   its own and shows the published one.
