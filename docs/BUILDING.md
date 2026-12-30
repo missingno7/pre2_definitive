@@ -14,6 +14,30 @@ The engine targets (`pre2-core`, `pre2-assets`, `pre2-game`, `pre2-audio`, `pre2
 `pre2-render`, `pre2-app`) and the tests need only the compiler (`docs/ARCHITECTURE.md`, Layers).
 Only `pre2-platform` and `pre2` (the program) need SDL3.
 
+## Definitive Engine
+
+All builds link the static C++20 library. On first configure CMake downloads the
+public source archive of [804e87a9](https://github.com/missingno7/definitive_engine/commit/804e87a9d925b9abe3a484b17d150811ea3fdb94)
+and checks its SHA-256 against `cmake/engine.cmake`. No sibling project is
+searched. The game has no separate engine DLL, runtime download or font requirement.
+
+For development or an offline build, point `-DDEF_ENGINE=/path/to/definitive_engine`
+at an unpacked source tree. Use the same revision to reproduce the pinned build.
+An override bypasses archive verification. Use a separate build directory when
+testing another revision. An SDL-free build works with either source selection.
+
+```sh
+cmake -S . -B build/core -G Ninja -DPRE2_BUILD_APP=OFF -DPRE2_WERROR=ON
+cmake --build build/core
+ctest --test-dir build/core --output-on-failure --no-tests=error
+```
+
+The standard packages use the built-in bitmap font. For an output-resolution UI
+build use `-DPRE2_TTF=ON -DSDL3_ttf_DIR=/path/to/lib/cmake/SDL3_ttf` with
+SDL3_ttf 3.2 or newer. The engine stages Barlow Condensed SemiBold and its licence.
+Check the additional library dependencies before distributing a custom build.
+See [Android](../android/README.md) for the corresponding Gradle properties.
+
 ## Options
 
 | Option | Default | Meaning |

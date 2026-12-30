@@ -1,6 +1,7 @@
 # Platforms
 
-"Runs" means that it was tried there; "builds" says nothing about running.
+The table below records the public release history. See the [integration matrix](VERIFICATION.md#definitive-engine-migration)
+for the builds and devices checked since the engine change.
 
 | Target | Package | State |
 |---|---|---|

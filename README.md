@@ -326,8 +326,9 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `window_scale` | 1..6: window height 200 (240 with `crt`) times this | `3` |
 | `vsync` | Boolean | on |
 | `frame_cap` | presents per second, 0 = no cap | `0` |
-| `integer_scaling` | Boolean | off |
-| `filter` | `nearest`, `linear` | `nearest` |
+| `scaling` | `fit` preserves proportions, `integer` uses whole steps when possible, `stretch` fills the window | `fit` |
+| `filter` | `nearest`, `linear`, `pixel-art`, `contour` | `nearest` |
+| `hd_tiles` | use optional indexed tile sheets for levels that have one | off |
 | `audio` | `enhanced`, `original` | `enhanced` |
 | `volume`, `music_volume`, `effects_volume` | 0..100 (the last two with `enhanced` audio) | `100` |
 | `mute` | Boolean | off |
@@ -347,6 +348,22 @@ the original shows as one fixed screen stay 320 wide, centred.
 the original screen.
 
 </details>
+
+The game reads existing `integer_scaling` preferences and still accepts
+`--integer`, `--integer-scaling on|off` and `--linear`. The settings file uses
+`scaling` the next time you save. Settings and unlocked levels stay in their usual folder.
+
+### Optional HD tiles
+
+Place `tiles-00.bmp` through `tiles-15.bmp` in your selected game data folder,
+using the level's zero-based decimal number. Each sheet is an 8-bit indexed BMP,
+512, 768 or 1024 pixels square. Lay out 256 tiles in a 16 by 16 grid, left to right
+in tile ID order with no gaps. Use indices 0 through 15. The live game palette
+supplies the colours, including during fades.
+
+Enable **HD tiles** or use `--hd-tiles on`. Missing sheets leave the original level
+art in place. Sprites, the background and the HUD keep their original art.
+No replacement graphics are included.
 
 ## How accurate is it?
 
@@ -402,7 +419,9 @@ The full account is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 You need CMake 3.20 or later, a C++20 compiler (GCC 12, Clang or MSVC 2022)
 and, for the program, SDL 3 (3.4.16 is the version used). The engine and the
-tests need no SDL. [docs/BUILDING.md](docs/BUILDING.md) has the details.
+tests need no SDL. CMake downloads a pinned revision of the
+[Definitive Engine source](https://github.com/missingno7/definitive_engine)
+on first configure. [Build instructions](docs/BUILDING.md) include an offline option.
 
 <details>
 <summary><b>Windows</b></summary>

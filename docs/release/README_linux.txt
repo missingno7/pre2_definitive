@@ -88,6 +88,9 @@ Start ./pre2_definitive from a terminal with:
   --f11-fire           F11 is a game key, not the fullscreen toggle
   --integer            integer scaling
   --linear             linear filtering (default: nearest)
+  --scaling MODE       fit (default), integer or stretch
+  --filter MODE        nearest, linear, pixel-art or contour
+  --hd-tiles on        use optional indexed tile sheets where available
   --no-vsync           do not wait for the display
   --no-audio           no sound
   --help               list the options
@@ -120,4 +123,4 @@ The pre2_definitive_licenses folder holds the licence of Prehistorik 2
 Definitive (LICENSE.txt: what was written for it is under the MIT License; no
 licence is granted on what reproduces the original game, whose rights stay
 with their holders) and the notices of the libraries in this package
-(THIRD_PARTY.md; SDL3, zlib licence).
+(THIRD_PARTY.md; Definitive Engine, MIT and SDL3, zlib licence).

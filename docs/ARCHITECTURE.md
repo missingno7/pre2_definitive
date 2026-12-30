@@ -25,7 +25,8 @@ make something look or feel right: a discrepancy is resolved by reading the sour
 
 ## Layers
 
-Each directory under `src/` depends only on those listed before it.
+The table lists dependencies within the game. The linked Definitive Engine library
+and optional SDL services are described below.
 
 | Directory | Namespace | What it is | Needs |
 |---|---|---|---|
@@ -46,6 +47,35 @@ Rules:
 - `render` and `audio` consume simulation output. They never write `GameState`.
 - `verification/` and `tests/` may depend on anything; nothing depends on them.
 - Includes are written from the `src` root: `#include "game/state.hpp"`.
+
+## Definitive Engine boundaries
+
+- `assets` decodes the game's files. Indexed bitmaps, tile storage, palette expansion
+  and colour blending use engine primitives. Sprite offsets, the original byte windows,
+  palette indices, visibility and foreground masks remain game data.
+- `render::Presenter` uses `def::FrameHistory<Scene, LogicalTime>` and the engine
+  motion sampler. Prehistorik chooses which sprites correspond, when to predict,
+  how to handle camera jumps and which animation phase to draw. Replacing terrain
+  changes the texture density only. The faithful indexed output remains available
+  for comparison even with enhancements selected.
+- `app` owns the two audio timelines, tracker events and effect positions. The engine
+  supplies stereo gain calculations, queue control and the SDL output stream. Audio
+  startup is accounted for before the host advances gameplay. A device queue is
+  measured in sample frames and excludes latency after SDL consumes those frames.
+- `shell/app_loop.cpp` uses `def::run_host` for pacing and diagnostics. The game
+  retains its logical clocks, pause rules, input sampling and replay decisions.
+  The platform adapter maps lifecycle, keyboard, controller and touchscreen events.
+  The app retains the two binding slots, menu pages, touch layout and level selector.
+  The engine reads bounded text and replaces files atomically. The app owns the JSON
+  schema, migration rules and existing application-specific storage paths.
+- The display adapter places one opaque picture, then the UI. The default UI uses
+  the public bitmap font. A font build paints the same commands at output resolution.
+  An HD sheet never changes input coordinates or collision geometry.
+
+For one process, set `DEF_REPORT` to a JSON output path or `PRE2_AUDIO_TRACE` to a
+CSV path. Use distinct files for concurrent runs. With the optional font build,
+`DEF_DEBUG=1` shows the timing bar. The engine's `tools/audio_report.py --rate HZ FILE`
+uses the device rate printed by the application.
 
 ## Build
 
