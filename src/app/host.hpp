@@ -39,7 +39,7 @@
 namespace pre2::app {
 
 struct HostOptions {
-    bool touch = false;            // on-screen touch controls (Android; --touch on desktop)
+    bool touch = false;            // show touch controls immediately on a touchscreen or with --touch
     bool pad_first = false;        // a console: its buttons are at hand, touch controls appear with the first touch
     bool windowed = true;          // the program has a window to size (false on Android)
     bool audio_available = true;
@@ -65,6 +65,7 @@ struct PointerInput {
     Phase phase = Phase::Down;
     u64 id = 0;
     float x = 0, y = 0;   // window pixels
+    bool finger = false;  // only real contact can reveal a previously unknown touchscreen
 };
 
 // The user-interface layer drawn over the picture: window / scale pixels, 0xAARRGGBB with

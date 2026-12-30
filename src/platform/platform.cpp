@@ -1,6 +1,7 @@
 #include "platform/platform.hpp"
 
 #include <SDL3/SDL.h>
+#include <definitive/sdl_pointer.hpp>
 
 #include <stdexcept>
 #include <string>
@@ -73,13 +74,7 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
                 SDL_ClearError();
             }
         }
-        if (config.gamepad) {
-            s.gamepad_inited = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
-            if (!s.gamepad_inited) {
-                SDL_Log("gamepads unavailable: %s", SDL_GetError());
-                SDL_ClearError();
-            }
-        }
+        s.gamepad_inited = config.gamepad && def::sdl::init_gamepads();
 
         int width = config.window_width, height = config.window_height;
         SDL_WindowFlags flags = 0;
@@ -127,6 +122,8 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
         throw;
     }
 }
+
+bool Platform::has_touchscreen() const { return def::sdl::has_touchscreen(); }
 
 Platform::~Platform() {
     if (impl_) teardown(*impl_);

@@ -605,7 +605,8 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     }
 
     app::HostOptions ho;
-    ho.touch = kTouchDevice || o.touch;
+    // Keep scripted runs independent of hardware connected to the build machine.
+    ho.touch = kTouchDevice || o.touch || (o.selftest_seconds <= 0 && p->has_touchscreen());
     ho.pad_first = kConsole || o.handheld;
     ho.windowed = !small_device;
     ho.audio_available = p->audio().available();
@@ -664,6 +665,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         in.x = e.x * static_cast<float>(w);
         in.y = e.y * static_cast<float>(h);
         if (e.device == platform::PointerEvent::Device::Finger) {
+            in.finger = true;
             in.id = e.id;
             in.phase = e.phase == platform::PointerEvent::Phase::Down   ? app::PointerInput::Phase::Down
                        : e.phase == platform::PointerEvent::Phase::Move ? app::PointerInput::Phase::Move

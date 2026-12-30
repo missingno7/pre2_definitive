@@ -139,6 +139,22 @@ int main(int argc, char** argv) {
     check(b.host->quit_requested(), "Quit");
 
     // Touch, in a live game: the stick gives Right, a BASH tap gives one fire press.
+    // A hot-plugged screen may report its first contact after startup.
+    // The revealing tap must not also press the pause button.
+    {
+        Run late(data, false);
+        const auto corner = touch_layout(960, 720).menu;
+        const auto tap = [&](bool finger) {
+            late.host->pointer({PointerInput::Phase::Down, 7, corner.x, corner.y, finger});
+            late.host->pointer({PointerInput::Phase::Up, 7, corner.x, corner.y, finger});
+        };
+        tap(false);
+        check(late.host->ui().argb.empty(), "mouse does not enable touchscreen controls");
+        tap(true);
+        check(!late.host->paused() && !late.host->ui().argb.empty(), "first contact reveals touch controls");
+        tap(true);
+        check(late.host->pause_menu().is_open(), "next contact activates the touch control");
+    }
     Run t(data, true);
     for (int i = 0; i < 600 && !t.host->touch_gameplay(); ++i) {
         if (i % 40 == 0) t.host->key(Key::Space, true);   // through the level's start screen

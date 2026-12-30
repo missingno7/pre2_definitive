@@ -1,4 +1,5 @@
 #include <SDL3/SDL.h>
+#include <definitive/sdl_pointer.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -381,7 +382,8 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case SDL_EVENT_MOUSE_MOTION:
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
-            if (e.motion.which == SDL_TOUCH_MOUSEID) break;
+            const auto mouse = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.which : e.button.which;
+            if (mouse == SDL_TOUCH_MOUSEID) break;
             int w = 0, h = 0;
             SDL_GetWindowSize(window, &w, &h);
             if (w <= 0 || h <= 0) break;
@@ -404,6 +406,7 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED: {
+            if (!def::sdl::screen_contact(e.tfinger.touchID)) break;
             PointerEvent p;
             p.device = PointerEvent::Device::Finger;
             p.phase = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Phase::Down

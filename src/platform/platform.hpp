@@ -138,6 +138,7 @@ public:
     // it: `down` is reported when the first is pressed, `up` when the last is released.
     // Gamepads give PadEvents. Focus loss and gamepad removal release everything held.
     void poll(InputEvents& out);
+    bool has_touchscreen() const;
 
     // Shows a picture (letterboxed, aspect-correct) and, when given, a user-interface layer
     // stretched over the whole window and blended on top; returns once the frame is queued
