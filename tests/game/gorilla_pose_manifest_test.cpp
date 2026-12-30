@@ -21,10 +21,52 @@ const tables::BossJoint& joint(u16 parent, u16 child) {
     throw std::runtime_error("authored gorilla frame pair has no joint");
 }
 
+bool validate_replacement_plan(const tables::BossOp& authored) {
+    GameplayScene page{};
+    auto add = [&](unsigned slot) {
+        SceneSprite sprite{};
+        sprite.slot = static_cast<u16>(slot);
+        return page.sprites.push_back(sprite);
+    };
+    if (!add(kSlotCount - 1)) return false;
+    for (unsigned slot = kBossPartSlots; slot-- > 0;) {
+        if (!add(kSlotBossPart0 + slot)) return false;
+    }
+    if (!add(kSlotPlayer)) return false;
+    const auto plan = inspection::shown_composite_plan(page, authored.slot_part);
+    if (plan.status != def::CompositeStatus::ready || plan.first != 1) return false;
+    for (std::size_t order = 0; order < page.sprites.size(); ++order) {
+        const auto expected = order == 0 || order > kBossPartSlots ? def::CompositeDraw::original
+            : order == 1 ? def::CompositeDraw::replacement : def::CompositeDraw::suppressed;
+        if (plan.draw(order, true) != expected || plan.draw(order, false) != def::CompositeDraw::original)
+            return false;
+    }
+
+    auto fallback = [&](def::CompositeStatus status) {
+        const auto result = inspection::shown_composite_plan(page, authored.slot_part);
+        if (result.status != status) return false;
+        for (std::size_t order = 0; order < page.sprites.size() + page.dots.size(); ++order)
+            if (result.draw(order, true) != def::CompositeDraw::original) return false;
+        return true;
+    };
+    SceneDot particle{};
+    particle.before_sprite = 3;
+    if (!page.dots.push_back(particle) || !fallback(def::CompositeStatus::interleaved)) return false;
+    page.dots.clear();
+    std::swap(page.sprites[0], page.sprites[3]);
+    if (!fallback(def::CompositeStatus::interleaved)) return false;
+    std::swap(page.sprites[0], page.sprites[3]);
+    page.sprites[3].slot = page.sprites[2].slot;
+    if (!fallback(def::CompositeStatus::invalid)) return false;
+    page.sprites[3].slot = kSlotPlayer;
+    return fallback(def::CompositeStatus::incomplete);
+}
+
 bool validate_case(unsigned op, bool mirrored, bool lowered, std::ostream& manifest) {
     constexpr i16 origin_x = 1024;
     constexpr i16 origin_y = 768;
     const auto& authored = tables::kBossOpTable.at(op);
+    if (!validate_replacement_plan(authored)) return false;
     const auto normal = boss_detail::compute_gorilla_pose(static_cast<u8>(op), origin_x, origin_y,
                                                           mirrored, false);
     const auto pose = boss_detail::compute_gorilla_pose(static_cast<u8>(op), origin_x, origin_y,
@@ -123,7 +165,7 @@ int main(int argc, char** argv) try {
         if (!file)
             throw std::runtime_error("Could not write complete gorilla pose manifest");
     }
-    std::cout << "Validated 76 gorilla table poses, five parts each. Gameplay-observed op coverage is separate.\n";
+    std::cout << "Validated 76 gorilla table poses and atomic replacement coverage. Gameplay-observed op coverage is separate.\n";
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

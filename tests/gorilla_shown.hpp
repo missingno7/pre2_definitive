@@ -1,6 +1,7 @@
 #pragma once
 #include "game/boss_internal.hpp"
 #include "game/tables/boss.hpp"
+#include <definitive/composition.hpp>
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -11,6 +12,25 @@ using GorillaSlots = std::array<const SceneSprite*, kBossPartSlots>;
 using GorillaRoles = std::array<u8, kBossPartSlots>;
 inline constexpr std::array<std::string_view, kBossPoseCount> roles{
     "anchor", "body", "head", "guard_arm", "strike_arm"};
+
+// Use the regular sprite pass in faithful.cpp. Margin sources have their
+// own rear pass. Even a single dot can separate two draws in the regular pass.
+inline def::CompositePlan shown_composite_plan(const GameplayScene& page, const GorillaRoles& mapping) {
+    std::array<def::CompositePart, kBossPartSlots> parts{};
+    std::size_t count = 0, order = 0;
+    for (std::size_t i = 0; i < page.sprites.size(); ++i) {
+        const auto& sprite = page.sprites[i];
+        if (sprite.margin_only) continue;
+        for (const auto& dot : page.dots)
+            if (dot.before_sprite == i) ++order;
+        if (sprite.slot >= kSlotBossPart0 && sprite.slot < kSlotBossPart0 + kBossPartSlots) {
+            if (count == parts.size()) return {def::CompositeStatus::invalid};
+            parts[count++] = {mapping[sprite.slot - kSlotBossPart0], order};
+        }
+        ++order;
+    }
+    return def::plan_composite(kBossPoseCount, std::span(parts).first(count));
+}
 
 // The published page can lag the boss workspace. Recover roles only if
 // every matching placement agrees. Ops 6 and 15 share a pose, while op 18

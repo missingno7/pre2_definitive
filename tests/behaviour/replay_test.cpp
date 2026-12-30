@@ -502,6 +502,11 @@ private:
                            [&](u8 pixel) { return palette[pixel]; });
         }
         const auto mapping = inspection::shown_roles(slots);
+        if (mapping) {
+            const auto plan = inspection::shown_composite_plan(scene.game, *mapping);
+            if (plan.status != def::CompositeStatus::ready)
+                throw std::runtime_error("Complete shown gorilla pose is not a contiguous composite");
+        }
         auto identity = [&](boss_detail::GorillaPart part) {
             const auto it = std::ranges::find(*mapping, static_cast<u8>(part));
             const auto& s = *slots.at(static_cast<std::size_t>(it - mapping->begin()));

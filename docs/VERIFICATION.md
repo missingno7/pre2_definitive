@@ -11,7 +11,16 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `9770a0d7`. None of the three controls is needed to build or play the game.
+pin is `3f55a4ec`. None of the three controls is needed to build or play the game.
+
+Since `9329a90` the five changed platform files went from 982 to 940 lines
+and from 70 to 66 direct SDL calls. The pose and replay tests added 67 net
+lines separately. All 80 tests and five font-build checks passed on Windows,
+along with 35 reference scenarios, 94 PNGs and 601 frames per display mode.
+The boss replay with `--inspect` matched all 42 cases. The 76 authored pose
+variants also exercise the engine's single-draw decision. A particle or a
+different sprite between the arms must preserve every original draw.
+These tests leave the faithful renderer and shipped art unchanged.
 
 The controller and display change since `b7e477d` removed 49 net lines from
 three platform files. The same Windows comparison passed 35 scenarios,
