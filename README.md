@@ -362,7 +362,9 @@ in tile ID order with no gaps. Use indices 0 through 15. The live game palette
 supplies the colours, including during fades.
 
 Enable **HD tiles** or use `--hd-tiles on`. Missing sheets leave the original level
-art in place. Sprites, the background and the HUD keep their original art.
+art in place. The game decodes a sheet only when it displays that level with HD
+enabled. It retains one file at a time. Restart after correcting a malformed sheet.
+Sprites, the background and the HUD keep their original art.
 No replacement graphics are included.
 
 ## How accurate is it?

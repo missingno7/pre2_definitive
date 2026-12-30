@@ -74,13 +74,33 @@ Rules:
   work from emptying the initial audio queue. Frame-limited runs and fixed-step
   captures still present exactly their requested frames.
 - The display adapter places one opaque picture, then the UI. The default UI uses
-  the public bitmap font. A font build paints the same commands at output resolution.
+  the public bitmap font. A font build emits commands for output-resolution drawing.
   An HD sheet never changes input coordinates or collision geometry.
 
 For one process, set `DEF_REPORT` to a JSON output path or `PRE2_AUDIO_TRACE` to a
 CSV path. Use distinct files for concurrent runs. With the optional font build,
 `DEF_DEBUG=1` shows the timing bar. The engine's `tools/audio_report.py --rate HZ FILE`
 uses the device rate printed by the application.
+
+### Ownership after the second extraction
+
+| Area | Shared now | Game responsibility and next boundary |
+|---|---|---|
+| Application | `run_host`, display, lifecycle, pacing, diagnostics and stream lifetime | Startup, data search, settings effects, pause, replay and logical clocks stay in the shell. `shell/selftest.cpp` owns scripted input, black-frame diagnostics and an independent window compositor. |
+| UI | `Canvas8` emits straight-alpha pixels with the borrowed 8x8 font, or only drawing commands for the optional scalable backend | `app/host_ui.cpp` lays out touch controls and hints. Content, glyphs, passwords, cheat sequences, progress and layout policies stay here. The bitmap upload still has its own version and blend mode. Generalize it when a second client needs this contract. |
+| Input | SDL device slots, held keys, stick and trigger threshold evaluation, pointer classification and window normalization | Preserve physical key identity, negative-before-positive ordering, the two release thresholds and source arbitration in `Host`. A connected pad alone must not replace touch prompts. Revisit shared source selection only with matching menu and capture rules. |
+| Audio | `AudioQueue::write` applies padding and silent cuts, maps mono/stereo to output lanes and counts emitted frames, even for standby playback | `AudioPipe` owns block overlap and resampling. `EnhancedPipe` owns logical coverage and event submission. The session owns mixer selection and crossfade. A producer can skip standby work only inside the controller's budget and must retain the boundary sample. |
+| Artwork | Bounded indexed BMP decoding, grid validation, palette lookup and tile expansion | The shell probes names. Only the displayed level, chosen **after** delayed presentation, requests a file. One decoded file is cached. Changing levels or disabling HD evicts it. Failed candidates stop retrying until the source is reset. Explicit test sheets have separate lifetime and retain their last valid contents. First use is synchronous. |
+| Display | `Picture::upload_xrgb` owns texture format, invalidation, serial reuse and filtering. Packed opaque pixels require no client RGBA copy. | Keep viewport policy and scene dimensions here. CPU filters still require conversion. Software readback models the SDL nearest step in 16.16 fixed point. Logical window captures retain mathematical pixel centres. The indexed renderer never reads either result. |
+
+### Moving from frames to objects
+
+Dave's `src/scene.cpp` publishes stable objects and samples motion separately from its page data. Overkill's `src/game.cpp` and `src/live.cpp` sample actors and scrolling terrain at the same instant, with a separate HUD. Prehistorik already publishes an immutable game scene, but a draw-list index can change owners, foreground tiles can cover parts of a sprite, and look-ahead can choose a different scene from the live simulation.
+
+1. Keep the faithful indexed renderer as an independent control. Start with a read-only export from the **selected** scene. Record layer, owner and generation, part identity, pose, anchor, palette variant, flash state and draw order. Separate attachment from ordering. Mark unknown ownership explicitly.
+2. Start with the gorilla pose manifest in `tests/game/gorilla_pose_manifest_test.cpp`. Require coverage of authored part placements, including hidden parts and facing changes. Check masks, priority, camera cuts and palette cycles against exact indexed output before switching any layer. A missing observation is a reconstruction gap.
+3. For an optional replacement, resolve whole object, clip, pose and part coverage before drawing. An accepted complete replacement suppresses all owned originals. If required coverage is missing, draw the original group atomically. Partial replacements must name the parts they replace. Keep independent hit effects and global fades separate.
+4. Sample an artist's clip from game phase and synchronization points. Additional frames or model poses may interpolate between those points. Damage, contact, sound events, prediction and collision remain on the existing timeline. Defer a general scene graph, pack lifecycle and model runtime until an actual replacement exercises them.
 
 ## Build
 

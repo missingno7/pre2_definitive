@@ -11,7 +11,7 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `804e87a9`. None of the three controls is needed to build or play the game.
+pin is `48e32ef8`. None of the three controls is needed to build or play the game.
 
 ### Repeating the comparison
 
@@ -52,7 +52,104 @@ candidate. Keep all generated captures and traces in ignored build directories.
 | Input, settings, progress | Rebinding, controller removal, pause, level selection, run-ahead response and layout tests passed. A v2 profile with integer scaling, secondary bindings and moved touch controls survived an unrelated edit. Application identifiers and storage paths are unchanged. |
 | Menu output and filters | Pause, settings, layout editor and level selector across nearest, linear, pixel-art and contour reported zero mismatching pixels with both bitmap and optional font builds. Readback uses the existing neighbourhood comparison. |
 
-### Timing and memory
+### Second extraction and independent checks
+
+The comparison spans public `e1fdcad`, integrated `24c10f3` and audited `316c762`
+with engine `48e32ef8`. Counts include comments and blank lines in tracked
+`.cpp` and `.hpp` files. SDL sites count lexical matches for `\bSDL_\w+\s*\(`,
+including macros. These are source dependencies, not runtime call counts.
+
+| Scope | Public | Integrated | Audited |
+|---|---:|---:|---:|
+| Application | 5,996 | 5,905 | 5,751 |
+| Platform | 2,926 | 2,702 | 2,644 |
+| Shell, including checks | 1,402 | 1,476 | 1,550 |
+| Three directories | 10,324 | 10,083 | 9,945 |
+| SDL sites / distinct names / files including SDL | 159 / 80 / 8 | 94 / 52 / 6 | 92 / 52 / 6 |
+| All client source | 38,942 | 38,657 | 38,519 |
+| Client tests | 12,921 | 13,572 | 13,604 |
+
+The three extractions removed 266 net client lines. Lazy HD loading added 46.
+Separating orchestration and diagnostics added 48, and the fractional-scale
+readback check and span handling added 34. Net reduction since the first
+integration was 138. Moving code from `main.cpp` (985 to 731) and `host.cpp`
+(981 to 879) to other client files is included on both sides. The engine
+gained 297 implementation lines and 78 test lines. Client tests gained 32.
+No game, runtime, renderer, asset decoder or mixer sources changed in this pass.
+See [ownership decisions](ARCHITECTURE.md#ownership-after-the-second-extraction).
+
+Windows Release with warnings as errors passed 79/79 including 29 behaviour
+tests. The optional SDL3_ttf build passed four menu captures and the platform
+scenario. The comparison above was rerun on both data sets with the extra
+native control. The engine passed 39/39 including SDL. Independent builds
+against this engine passed Vlak 3/3, Dave 26/26 including the campaign, and
+Overkill 91/91. MSVC 2022 without SDL and Clang 21 under WSL with SDL 3.4.2
+passed 13/13 each with the data directory in the environment. The packaged
+Windows executable passed the virtual pad, screen and loop checks.
+
+#### Fractional HD scaling
+
+The same 16 synthetic sheets were placed beside a private copy of the game
+files. Each was an indexed 1024-square BMP with index `x % 16`. Tests used
+level 0, Enhanced, nearest, a 960x600 window, dummy video, software rendering,
+audio off and a 4 s script. Peak working set includes all process allocations.
+
+| Windows ZIP | HD off, files decoded / MiB | HD on, files decoded / MiB |
+|---|---:|---:|
+| Before, `48052f0` | 16 / 61.70 | 16 / 82.44 |
+| After, `cfb1929` | 0 / 37.77 | 1 / 58.68 |
+
+The stress pattern exposed a false failure in both builds. With a fixed 50 Hz
+step, 138,420 of 576,000 output pixels disagreed with the old floating-point
+expectation. The [SDL software nearest sampler](https://github.com/libsdl-org/SDL/blob/fa2c02bb6e21974a89ea9824bc53c9932abe5f9c/src/video/SDL_stretch.c#L849-L865)
+truncates the step before advancing to each pixel. After modelling that step
+for software readback, `316c762` reported zero mismatches. All 200 source
+PNGs and the final SDL readback were byte-identical to `48052f0`. The new
+platform self-test also compares every RGB value of a two-axis stripe image
+at a fractional ratio, including a source span with a spare word. No tolerance
+or reference capture changed.
+
+#### Windows playback after extraction
+
+With the Direct3D 11 setup below, level 0 at 48 kHz, the Original path
+used 0.828 s of process time on the public port and 0.812 s on `cfb1929`
+over 15 seconds. The latter peaked at 73.48 MiB with a 45.8–57.5 ms queue.
+A single Enhanced run varied enough to warrant paired repeats. Two 15 s
+Enhanced runs per version, with the order reversed for the second pass,
+gave the following ranges. Integrated builds recorded timing diagnostics.
+
+| Build | CPU seconds | Peak MiB | Underruns |
+|---|---:|---:|---:|
+| Public | 0.781–0.828 | 72.87–72.95 | 0 |
+| Earlier integration `48052f0` | 0.828–0.922 | 73.26–73.52 | 0 |
+| Audited `316c762` | 0.672–0.969 | 73.02–73.27 | 0 |
+
+Audited frame p99 was 17 ms, with no frame over 50 ms. Input processing
+peaked at 0.305 ms and the pre-submit queue spanned 53.6–69.2 ms.
+The small sample and overlapping ranges do not establish a CPU speedup.
+
+#### Platform recheck
+
+The [audited Platforms run](https://github.com/missingno7/pre2_definitive/actions/runs/52789985403)
+built Linux x86-64, Linux ARM64, Switch and Vita from `316c762`. macOS ARM64
+was still queued without a runner at review time. Earlier passing macOS
+results below apply to the earlier revision only. The table below includes
+historical checks that were not repeated on every revision.
+
+- Raspberry Pi 5 ran the CI AppImage with dummy video and real audio at
+  48 kHz for 12 seconds. It delivered 60.0 frames/s, 52.1–60.0 ms queued,
+  zero underruns and an exact 1024x768 screen check.
+- The physical SM-T580 ran the ARMv7 debug update under the isolated testing
+  ID. Settings and progress SHA-256 values matched before and after the
+  update. Opening the touch editor changed the pause screenshot. Back
+  restored it byte for byte without changing either file. The unsigned
+  release APK retained the public ID, code 102 and both ARM ABIs.
+- The final 21 s emulator runs all returned zero with zero mismatched pixels
+  and zero underruns. Yuzu delivered 60.1 frames/s at both 1280x720 and
+  1920x1080. Vita3K delivered 60.0 at 960x544. These are isolated runs.
+  See the separate intermittent emulator shutdown finding below.
+
+### Timing and memory before the second extraction
 
 Release builds ran level 0 with `--no-settings-file --mode widescreen --interpolate
 --no-vsync --frame-cap 60 --volume 0` and each audio mode. These are individual runs.
@@ -101,7 +198,7 @@ tests handheld startup. The table distinguishes execution from a successful link
 | PortMaster | ARM64 ZIP packaging, unpacked game started on Pi | Launcher and controls on a PortMaster device |
 | Android ARMv7 | Physical SM-T580, isolated debug ID. Touch editor, pause, level selector, gameplay and background/foreground. Moved Jump and progress persisted across a test upgrade. | Upgrade from a production-signed APK |
 | Android ARM64 | Debug and unsigned release builds, also built for ARMv7. Application ID `org.pre2.definitive`, version code 102. APK assets inspected, only licence files in the standard build. | ARM64 device and production signing |
-| macOS ARM64 | Hosted build, install and platform self-test | Interactive Retina display, sound and controller |
+| macOS ARM64 | Hosted build, install and platform self-test at `48052f0` | Runner for `316c762`, interactive Retina display, sound and controller |
 | Nintendo Switch | Homebrew cross-build, yuzu handheld and docked | Physical console, dock events and sleep |
 | PlayStation Vita | Homebrew cross-build, Vita3K | Physical console, memory pressure, touch and sleep |
 
@@ -111,28 +208,47 @@ outside the tracked sources and packages.
 
 ### Console startup and limitations
 
-Both Platforms runs passed all five jobs. The follow-up built `48052f0`.
+The first two Platforms runs passed all five jobs. The follow-up built `48052f0`.
 The later CLI alias `--integer_scaling` was tested locally with both UI variants.
 The public signing configuration and workflow files are unchanged.
 
 The first console builds showed an Enhanced audio underrun in the first ten
 seconds. The console and `--handheld` path now presents the initial scene before
-the real-time loop. The measured first presentation was 89–121 ms in yuzu
+the real-time loop. On `48052f0` the measured first presentation was 89–121 ms in yuzu
 and 48 ms in Vita3K, at zero logical time. No audio queue target was increased.
 
-| Emulated homebrew | Time | Output | Mismatching pixels | Underruns |
+| Emulated homebrew at `48052f0` | Time | Output | Mismatching pixels | Underruns |
 |---|---:|---|---:|---:|
 | Switch handheld, yuzu | 21 s | 1280x720 | 0 | 0 |
 | Switch docked, yuzu | 9 s | 1920x1080 | 0 | 0 |
 | Vita, Vita3K | 21 s | 960x544 | 0 | 0 |
 
-**Open issue on emulator shutdown.** The Windows yuzu-cmd process returned
-`0xc0000005` after writing the final passing readback on three of nine handheld
-runs (two 21 s and one 9 s run). All three isolated 9 s repeats exited normally.
-Seven comparable runs of the older local homebrew binary exited normally.
-The emulator's NVDRV syncpoint assertion appeared even on successful exits
-with the older program. The cause remains unresolved. Check termination on a
-real Switch before release. Emulation cannot validate the physical lifecycle.
+**Windows emulator shutdown.** A paired investigation used isolated
+yuzu-cmd Mainline 636 (g60c9a3495, Vulkan), the local pre-integration NRO
+(SHA-256 prefix `672ce7d14e3d0156`) and the Platforms binaries. All 62
+instrumented runs wrote the final gameplay state and reported zero incorrect
+pixels. Process exit was checked separately.
+
+| Series | Older local NRO | Integrated NRO | Conditions |
+|---|---:|---:|---|
+| A | 0/4 | 0/4 | 9 s, debugger from launch, 720p |
+| B | 0/6 | 1/6 | 9 s, debugger after 8 s, 720p |
+| C | 0/16 | 0/6 | 4 s, debugger after 4 s wall time, 720p |
+| D | 2/6 | 0/6 | 9 s, debugger after 10 s wall time, 720p |
+| E | — | 1/8 | 9 s, debugger after 8 s, actual output 1080p |
+
+Counts are abnormal exits / launches. A–D used `48052f0` for the integrated
+binary. E used `cfb1929`. The emulator restored docked mode for E. The debugger
+changes timing, especially from launch, so these runs cannot measure latency
+or estimate a population crash rate. Two older exits and the E failure were
+unhandled Windows `0xc0000005` exceptions on the host thread named `Mouse`,
+attempting execution at address zero. B recorded the exception before thread
+names were collected. NVDRV syncpoint assertions also occur on clean exits.
+
+This reproduces the failure independently of the integration. The underlying
+host teardown defect has not been isolated to a specific call. Do not mask
+the process failure with a delay, a changed success code or a skipped check.
+Real Switch lifecycle verification remains open.
 
 ## What is compared
 
