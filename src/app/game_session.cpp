@@ -1,6 +1,7 @@
 #include "app/game_session.hpp"
 
 #include <algorithm>
+#include <definitive/diagnostics.hpp>
 #include <exception>
 
 #include "game/scene.hpp"
@@ -103,8 +104,22 @@ std::optional<AudioStatus> GameSession::audio_status() const {
 
 GameSession::~GameSession() = default;
 
+void GameSession::set_diagnostics(def::Diagnostics* diagnostics) {
+    diagnostics_ = diagnostics;
+    reported_step_ = game_->state().present.sim_step;
+}
+
+void GameSession::report_steps() {
+    if (!diagnostics_ || !diagnostics_->enabled) return;
+    // A real advance or key may finish several sprite passes before returning.
+    // The state counter includes passes that did not publish a picture.
+    const u32 committed = game_->state().present.sim_step;
+    while (reported_step_ != committed) diagnostics_->step(++reported_step_);
+}
+
 void GameSession::key(Key key, bool down) {
     game_->key_event(key, down);
+    report_steps();
     ahead_known_ = false;
     rendered_ = false;   // the picture may change at this very instant (run_ahead)
     publish();   // a key event runs the play flow at once
@@ -119,6 +134,7 @@ void GameSession::advance(LogicalDuration dt) {
     }
     if (dt <= LogicalDuration{}) return;
     game_->advance(dt);
+    report_steps();
     publish();
     drain_audio();
 }
@@ -133,6 +149,7 @@ void GameSession::publish() {
 
 void GameSession::look_ahead() {
     if (ahead_known_ || !present_.run_ahead || !time_dependent(present_)) return;
+    def::Measure timing(diagnostics_, def::Phase::predict);
     ++stats_.looks_ahead;
     ahead_known_ = game_->look_ahead(render::kPresentationDelay, ahead_, [this](const Scene& s) { return presenter_->shows(s); });
     if (ahead_known_) presenter_->set_ahead(ahead_.scene(), ahead_.at());
@@ -202,6 +219,7 @@ const FrameView& GameSession::frame() {
         (rendered_at_ == now || !time_dependent(present_)))
         return view_;
     look_ahead();
+    def::Measure timing(diagnostics_, def::Phase::render);
     rendered_ = true;
     rendered_pushes_ = stats_.pushes;
     rendered_at_ = now;

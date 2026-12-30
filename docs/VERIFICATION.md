@@ -5,13 +5,26 @@ The native engine is compared tick by tick with the verified C reconstruction
 
 ## Definitive Engine migration
 
+`DEF_REPORT` attributes prediction, native rendering, UI, framebuffer upload and presentation
+to separate phases. The live game's `sim_step` counts sprite passes, including nested passes.
+A wait or menu with no sprite pass contributes no steps, and one host frame can commit several.
+
+Two 15-second runs of level 1 (widescreen, interpolation, Ryzen 9 7950X3D, dummy video and audio drivers with
+software rendering, 901 intervals each) put prediction at 0.015 ms per picture on average and 0.17 ms at worst.
+Native rendering took 0.057 ms with run-ahead and 0.053 ms without. No interval exceeded 17 ms. These figures
+compare phases on one machine. They say nothing about a real display or a phone.
+
+`runtime_determinism` and `run_ahead_exact_*` compare in-memory simulation, scene and PCM digests
+at gameplay tick ends, nested frame ends and level restarts. The detector must report a deliberately
+changed PCM byte as `step 32: audio`. The final-state assertions still run.
+
 The regression baseline is the public port at `e1fdcad`, kept in a detached worktree.
 The integration prototype has an independent Git root (`ccd1bb9`). At that root the
 game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `175610e9`. None of the three controls is needed to build or play the game.
+pin is `609a3d2a`. None of the three controls is needed to build or play the game.
 
 The touch controller now delegates contact ownership, tap latching, button
 sliding and stick geometry to the same pad as Aladdin. The editor, gesture

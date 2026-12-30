@@ -90,7 +90,7 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
         s.display = std::make_unique<def::sdl::Display>(config.title.c_str(), width, height, 320, 200, config.vsync, flags);
         s.window = s.display->window();
         s.renderer = s.display->renderer();
-        s.presenter = std::make_unique<def::sdl::FramePresenter>(s.renderer, def::FrameAlignment::pixel);
+        s.presenter = std::make_unique<def::sdl::FramePresenter>(s.renderer, def::FrameAlignment::pixel, &s.stats);
 #if !defined(__ANDROID__)
         // The window icon (title bar, taskbar); a failure only leaves the default one.
         if (SDL_Surface* icon = SDL_CreateSurfaceFrom(kWindowIconSize, kWindowIconSize, SDL_PIXELFORMAT_RGBA32,

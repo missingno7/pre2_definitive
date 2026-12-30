@@ -30,6 +30,8 @@
 #include "render/presenter.hpp"
 #include "runtime/game.hpp"
 
+namespace def { struct Diagnostics; }
+
 namespace pre2::app {
 
 struct SessionOptions {
@@ -113,6 +115,9 @@ public:
     GameSession(const GameSession&) = delete;
     GameSession& operator=(const GameSession&) = delete;
 
+    // Optional host diagnostics, attached after platform startup.
+    void set_diagnostics(def::Diagnostics* diagnostics);
+
     // Decides the audio output once: rate 0 = none (the game's blocks are dropped).
     void open_audio(u32 rate, int channels);
 
@@ -171,6 +176,7 @@ private:
     // Pushes every publication since the last call (Game::take_scenes) to the presenter.
     void publish();
     void drain_audio();
+    void report_steps();
     // PresenterSettings::run_ahead: gives the presenter the game's next picture. One look holds until
     // the game publishes, a key arrives or a request changes; while nothing is due within a
     // presentation delay the next frame() looks again.
@@ -217,6 +223,8 @@ private:
     render::PresenterSettings rendered_settings_;
     FrameView view_;
     SessionStats stats_;
+    def::Diagnostics* diagnostics_ = nullptr;
+    u32 reported_step_ = 0;
 };
 
 }  // namespace pre2::app

@@ -322,6 +322,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     platform::print_out("game data: %s\n", data.dir.string().c_str());
 
     auto p = std::make_unique<platform::Platform>(cfg);
+    if (p->diagnostics().enabled) session->set_diagnostics(&p->diagnostics());
     std::array<std::filesystem::path, 16> files;
     unsigned candidates = 0;
     for (int level = 0; level < 16; ++level) {

@@ -50,11 +50,15 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
     if (!impl_->draw(frame, ui)) return;
 #ifdef PRE2_TTF
     if (impl_->stats.overlay) {
+        def::Measure timing(&impl_->stats, def::Phase::ui);
         if (!impl_->overlay) impl_->overlay = std::make_unique<def::sdl::Overlay>(impl_->renderer);
         impl_->overlay->debug(impl_->stats);
     }
 #endif
-    impl_->display->present();
+    {
+        def::Measure timing(&impl_->stats, def::Phase::present);
+        impl_->display->present();
+    }
     ++impl_->presented;
 }
 
@@ -102,6 +106,7 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     if (!s.presenter->draw(picture, s.cfg.filter, s.cfg.frame_scale)) return false;
 #ifdef PRE2_TTF
     if (ui && !ui->drawing.empty()) {
+        def::Measure timing(&s.stats, def::Phase::ui);
         if (!s.overlay) s.overlay = std::make_unique<def::sdl::Overlay>(s.renderer);
         SDL_SetRenderDrawBlendMode(s.renderer, SDL_BLENDMODE_BLEND);
         s.overlay->paint(ui->width, ui->height, ui->drawing);

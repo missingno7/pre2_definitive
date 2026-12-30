@@ -48,9 +48,12 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
             hooks.fill_audio(audio);
         }
         if (hooks.frame) {
-            def::Measure timing(&stats, def::Phase::render);
             const auto f = hooks.frame();
-            const auto ui = hooks.ui ? hooks.ui() : platform::UiLayer{};
+            const auto ui = [&] {
+                if (!hooks.ui) return platform::UiLayer{};
+                def::Measure timing(&stats, def::Phase::ui);
+                return hooks.ui();
+            }();
             platform.present(f, ui.width > 0 ? &ui : nullptr);
             ++result.frames;
         }
