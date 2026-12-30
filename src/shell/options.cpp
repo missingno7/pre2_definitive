@@ -86,7 +86,7 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--fullscreen") o.settings.emplace_back("fullscreen", "true");
         else if (a == "--handheld") o.handheld = true;
         else if (a == "--integer") o.settings.emplace_back("scaling", "integer");
-        else if (a == "--integer-scaling") {
+        else if (a == "--integer-scaling" || a == "--integer_scaling") {
             const std::string value = has_value && is_bool_word(argv[i + 1]) ? argv[++i] : "true";
             o.settings.emplace_back("scaling", value == "true" || value == "on" || value == "1" ? "integer" : "fit");
         } else if (a == "--linear") o.settings.emplace_back("filter", "linear");
