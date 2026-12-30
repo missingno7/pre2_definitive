@@ -112,28 +112,6 @@ Key key_from_scancode(SDL_Scancode sc) {
 
 namespace {
 
-PadButton pad_button_from_sdl(SDL_GamepadButton b, bool& ok) {
-    ok = true;
-    switch (b) {
-        case SDL_GAMEPAD_BUTTON_SOUTH: return PadButton::South;
-        case SDL_GAMEPAD_BUTTON_EAST: return PadButton::East;
-        case SDL_GAMEPAD_BUTTON_WEST: return PadButton::West;
-        case SDL_GAMEPAD_BUTTON_NORTH: return PadButton::North;
-        case SDL_GAMEPAD_BUTTON_BACK: return PadButton::Back;
-        case SDL_GAMEPAD_BUTTON_GUIDE: return PadButton::Guide;
-        case SDL_GAMEPAD_BUTTON_START: return PadButton::Start;
-        case SDL_GAMEPAD_BUTTON_LEFT_STICK: return PadButton::LeftStick;
-        case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return PadButton::RightStick;
-        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return PadButton::LeftShoulder;
-        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return PadButton::RightShoulder;
-        default: ok = false; return PadButton::Count;
-    }
-}
-
-// Fractions of the full way.
-constexpr int kStickPress = 16384, kStickRelease = 11469;      // 0.50, 0.35
-constexpr int kTriggerPress = 16384, kTriggerRelease = 11000;
-
 PadLabels labels_of(SDL_Gamepad* pad) {
 #if defined(__vita__)
     (void)pad;
@@ -176,7 +154,7 @@ void Platform::Impl::release(int source) {
 void Platform::Impl::release_all() {
     for (int i = 0; i < SDL_SCANCODE_COUNT; ++i) release(i);
     for (int slot = 0; slot < kMaxPads; ++slot)
-        for (int c = 0; c < kPadControls; ++c) pad_control(slot, c, false);
+        release_pad(slot);
     kb_down.fill(false);
     kb_consumed.fill(false);
 }
@@ -232,27 +210,26 @@ void Platform::Impl::open_pad(SDL_JoystickID id) {
 void Platform::Impl::close_pad(SDL_JoystickID id) {
     const int slot = pad_slot(id);
     if (slot < 0) return;
-    for (int c = 0; c < kPadControls; ++c) pad_control(slot, c, false);
+    release_pad(slot);
     if (sink != nullptr) sink->pad_removed = true;
     Pad& p = pads[static_cast<std::size_t>(slot)];
     gamepads.disconnect(id);
     p = {};
 }
 
-void Platform::Impl::pad_control(int slot, int control, bool down) {
-    if (slot < 0 || slot >= kMaxPads) return;
-    Pad& p = pads[static_cast<std::size_t>(slot)];
-    bool& held = p.down[static_cast<std::size_t>(control)];
-    if (held == down) return;
-    held = down;
+void Platform::Impl::pad_control(int slot, def::PadControl which, bool down) {
     if (sink == nullptr) return;
+    const auto& p = pads[static_cast<std::size_t>(slot)];
+    const int control = static_cast<int>(which);
+    constexpr int kButtonBase = static_cast<int>(def::PadControl::south);
+    static_assert(kButtonBase + static_cast<int>(PadButton::Count) == static_cast<int>(def::PadControl::count));
     PadEvent ev;
     ev.pad = static_cast<u8>(slot);
     ev.down = down;
     ev.labels = p.labels;
     if (control < kButtonBase) {
         ev.is_direction = true;
-        ev.stick = control >= kStickUp;
+        ev.stick = control >= static_cast<int>(def::PadControl::stick_up);
         ev.direction = static_cast<PadDirection>(control % 4);   // up, down, left, right
     } else {
         ev.button = static_cast<PadButton>(control - kButtonBase);
@@ -260,26 +237,21 @@ void Platform::Impl::pad_control(int slot, int control, bool down) {
     sink->pads.push_back(ev);
 }
 
+void Platform::Impl::release_pad(int slot) {
+    pads[static_cast<std::size_t>(slot)].digital.release(
+        [&](def::PadControl c, bool down) { pad_control(slot, c, down); });
+}
+
 void Platform::Impl::pad_button(int slot, SDL_GamepadButton b, bool down) {
-    switch (b) {
-        case SDL_GAMEPAD_BUTTON_DPAD_UP: pad_control(slot, kDpadUp, down); return;
-        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: pad_control(slot, kDpadDown, down); return;
-        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: pad_control(slot, kDpadLeft, down); return;
-        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: pad_control(slot, kDpadRight, down); return;
-        default: break;
-    }
-    bool ok = false;
-    const PadButton pb = pad_button_from_sdl(b, ok);
-    if (ok) pad_control(slot, kButtonBase + static_cast<int>(pb), down);
+    if (slot < 0 || slot >= kMaxPads) return;
+    pads[static_cast<std::size_t>(slot)].digital.button(b, down,
+        [&](def::PadControl c, bool pressed) { pad_control(slot, c, pressed); });
 }
 
 void Platform::Impl::pad_axis(int slot, SDL_GamepadAxis axis, Sint16 value) {
-    constexpr def::sdl::DigitalAxes axes{
-        kStickLeft, kStickRight, kStickUp, kStickDown,
-        kButtonBase + static_cast<int>(PadButton::LeftTrigger),
-        kButtonBase + static_cast<int>(PadButton::RightTrigger),
-        {kStickPress, kStickRelease}, {kTriggerPress, kTriggerRelease}};
-    axes.apply(axis, value, [&](int control, bool down) { pad_control(slot, control, down); });
+    if (slot < 0 || slot >= kMaxPads) return;
+    pads[static_cast<std::size_t>(slot)].digital.axis(axis, value,
+        [&](def::PadControl c, bool down) { pad_control(slot, c, down); });
 }
 
 // ------------------------------------------------------------------------------ events

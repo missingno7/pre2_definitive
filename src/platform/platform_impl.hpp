@@ -19,13 +19,6 @@ namespace pre2::platform {
 
 inline constexpr int kMaxPads = 4;
 
-enum PadControl : int {
-    kDpadUp = 0, kDpadDown, kDpadLeft, kDpadRight,
-    kStickUp, kStickDown, kStickLeft, kStickRight,
-    kButtonBase = 8,   // + PadButton
-    kPadControls = kButtonBase + static_cast<int>(PadButton::Count)
-};
-
 Key key_from_scancode(SDL_Scancode sc);
 
 struct Platform::Impl {
@@ -61,7 +54,7 @@ struct Platform::Impl {
     def::sdl::Gamepads<kMaxPads> gamepads;
     struct Pad {
         PadLabels labels = PadLabels::Xbox;
-        std::array<bool, kPadControls> down{};
+        def::sdl::DigitalPad digital;
     };
     std::array<Pad, kMaxPads> pads{};
     InputEvents* sink = nullptr;         // where press/release deliver during poll()
@@ -71,7 +64,8 @@ struct Platform::Impl {
     void release(int source);
     void release_all();
     void handle_key(const SDL_KeyboardEvent& e);
-    void pad_control(int slot, int control, bool down);
+    void release_pad(int slot);
+    void pad_control(int slot, def::PadControl control, bool down);
     void pad_button(int slot, SDL_GamepadButton b, bool down);
     void pad_axis(int slot, SDL_GamepadAxis a, Sint16 value);
     void open_pad(SDL_JoystickID id);

@@ -73,6 +73,10 @@ Rules:
 - `shell/app_loop.cpp` uses `def::run_host` for pacing and diagnostics. The game
   retains its logical clocks, pause rules, input sampling and replay decisions.
   The platform adapter maps lifecycle, keyboard, controller and touchscreen events.
+  The engine owns gamepad handles, enumeration, physical edges and hysteresis.
+  Prehistorik keeps four player slots, device labels and its direction and button
+  events. Focus loss and removal drain the corresponding held controls in order.
+  Display sizes cross this boundary in output pixels.
   The app retains the two binding slots, menu pages, touch layout and level selector.
   The engine reads bounded text and replaces files via a temporary file (see the console
   exceptions in [Platforms](PLATFORMS.md)). The app owns the JSON

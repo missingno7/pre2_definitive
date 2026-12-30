@@ -17,7 +17,7 @@ Only `pre2-platform` and `pre2` (the program) need SDL3.
 ## Definitive Engine
 
 All builds link the static C++20 library. On first configure CMake downloads the
-public source archive of [9c902644](https://github.com/missingno7/definitive_engine/commit/9c9026441cfcc64c59edd428d139721bf3dad69c)
+public source archive of [9770a0d7](https://github.com/missingno7/definitive_engine/commit/9770a0d7f503a0f69183b0a091fbf8ac95a1e31f)
 and checks its SHA-256 against `cmake/engine.cmake`. No sibling project is
 searched. The game has no separate engine DLL, runtime download or font requirement.
 

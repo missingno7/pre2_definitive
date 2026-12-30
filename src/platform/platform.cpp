@@ -108,16 +108,8 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
                     s.audio->stats().startup_timeout ? " (timeout)" : "");
         s.lifecycle = std::make_unique<def::sdl::Lifecycle>(*s.audio);
 
-        if (s.gamepad_inited) {
-            int count = 0;
-            SDL_JoystickID* ids = SDL_GetGamepads(&count);
-            if (ids != nullptr) {
-                for (int i = 0; i < count; ++i) s.open_pad(ids[i]);
-                SDL_free(ids);
-            } else {
-                SDL_ClearError();
-            }
-        }
+        if (s.gamepad_inited)
+            def::sdl::enumerate_gamepads([&](SDL_JoystickID id) { s.open_pad(id); });
     } catch (...) {
         teardown(s);
         throw;
@@ -175,18 +167,11 @@ void Platform::set_vsync(bool on) {
 void Platform::set_window_size(int width, int height) {
     Impl& s = *impl_;
     if (s.window == nullptr || s.fullscreen || width <= 0 || height <= 0) return;
-    // The size is asked in pixels; SDL sizes windows in its own units (points on high density
-    // displays).
-    const float density = SDL_GetWindowPixelDensity(s.window);
-    const float k = density > 0 ? density : 1.0f;
-    SDL_RestoreWindow(s.window);
-    if (!SDL_SetWindowSize(s.window, static_cast<int>(width / k), static_cast<int>(height / k))) SDL_ClearError();
+    s.display->set_window_size(width, height);
 }
 
-
 void Platform::window_size(int& width, int& height) const {
-    width = height = 0;
-    SDL_GetWindowSizeInPixels(impl_->window, &width, &height);
+    impl_->display->window_size(width, height);
 }
 
 bool Platform::vsync_active() const { return impl_->display->vsync(); }

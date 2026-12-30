@@ -11,7 +11,12 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `9c902644`. None of the three controls is needed to build or play the game.
+pin is `9770a0d7`. None of the three controls is needed to build or play the game.
+
+The controller and display change since `b7e477d` removed 49 net lines from
+three platform files. The same Windows comparison passed 35 scenarios,
+94 PNGs and 601 frames in each mode. All 80 tests and the five font checks
+passed. The gorilla manifest still validates with the new logical root support.
 
 The follow-up to `0cbcdc8` shares the bitmap publication and upload code with
 Aladdin. It removes 41 net lines from eight client source files. Windows
