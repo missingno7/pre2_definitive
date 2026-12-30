@@ -286,6 +286,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     }
     o.positions = pose_.positions;
     o.interpolating = s.interpolation;
+    o.decoded_sprites = true;
 
     // Smooth transitions: the original's own timeline drawn continuously between two published
     // steps; at a step's own time the published endpoint.

@@ -28,6 +28,8 @@ public:
     int height(std::size_t frame) const { return frames_[frame].height; }
     int row_bytes(std::size_t frame) const { return (frames_[frame].width + 7) / 8; }
 
+    bool linear(std::size_t frame) const { return frames_[frame].linear; }
+
     // The byte at `offset` (wrapping at 64 KiB) of the frame's source window.
     u8 byte(std::size_t frame, u16 offset) const {
         const Placement& p = frames_[frame];
@@ -40,6 +42,7 @@ private:
         std::size_t window = 0;   // linear address of the frame's segment (relative to the sheet)
         u16 offset = 0;           // FrameDataOffsets entry
         u8 width = 0, height = 0;
+        bool linear = false;  // The byte blitter reads only the original pixels of this frame.
     };
     std::vector<u8> memory_;
     std::vector<Placement> frames_;

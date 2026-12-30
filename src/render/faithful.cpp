@@ -377,7 +377,9 @@ SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& 
 
 // Sprites with their dots, foreground, trailing dots: enh_render's passes after the raster.
 // A sprite with a presentation position moves by its anchor's displacement.
-void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, std::span<const SpritePosition> positions, Canvas& im) {
+void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
+                  const GameplayRenderOptions& options, Canvas& im) {
+    const auto positions = options.positions;
     const int w = v.w, ph = v.ph, raster_x = v.raster_x, raster_y = v.raster_y;
     const int image_x = g.camera_x - raster_x, image_y = g.camera_y - raster_y;
     std::size_t regular = g.sprites.size();
@@ -394,8 +396,12 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
             const SpritePlacement p = place(g, s, v, positions);
             const int x = p.x, y = p.y;
             if (x >= w || x + cel.w < 0 || y >= ph || y + cel.h <= 0) continue;
-            if (!s.margin_only) {
+            const auto draw = [&] {
+                if (options.decoded_sprites && draw_indexed(s, cel, a.game->sprites, x, y, ph, im)) return;
                 draw_sprite(s, cel, x, y, w, ph, im);
+            };
+            if (!s.margin_only) {
+                draw();
                 continue;
             }
             // Keep the simulation window's pixels (including a byte-shift carry at its edges):
@@ -408,7 +414,7 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v, 
                 for (int r = y0; r < y1; ++r)
                     std::memcpy(saved.data() + static_cast<std::size_t>((r - y0) * (x1 - x0)), &im.at(x0, r), static_cast<std::size_t>(x1 - x0));
             }
-            draw_sprite(s, cel, x, y, w, ph, im);
+            draw();
             if (window) {
                 for (int r = y0; r < y1; ++r)
                     std::memcpy(&im.at(x0, r), saved.data() + static_cast<std::size_t>((r - y0) * (x1 - x0)), static_cast<std::size_t>(x1 - x0));
@@ -695,13 +701,13 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
         for (u8 seed : {u8{0}, u8{255}}) {
             layers->coverage.assign(out.pixels.size(), seed);
             Canvas mask{layers->coverage.data(), w, kScreenHeight};
-            draw_objects(g, assets, v, options.positions, mask);
+            draw_objects(g, assets, v, options, mask);
             apply_transition(scene, assets, options, image_x, image_y, ph, mask);
             for (std::size_t i = 0; i < layers->coverage.size(); ++i)
                 if (layers->coverage[i] != seed) layers->addresses[i] = -1;
         }
     }
-    draw_objects(g, assets, v, options.positions, im);
+    draw_objects(g, assets, v, options, im);
     if (options.hud != HudLayout::None) {
         u8* strip = &im.at(0, kHudTop);
         const auto size = static_cast<std::size_t>(w) * kHudHeight;

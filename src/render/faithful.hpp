@@ -81,6 +81,7 @@ struct GameplayRenderOptions {
     bool interpolating = false;
     TransitionDraw transition = TransitionDraw::Endpoint;
     double transition_value = 0;
+    bool decoded_sprites = false;  // The faithful control always uses byte passes.
 };
 
 // The world pixel shown at the play field's top-left corner (the tile raster's camera): the

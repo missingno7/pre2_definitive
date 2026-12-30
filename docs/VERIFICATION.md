@@ -11,13 +11,23 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `4cbbfbb4`. None of the three controls is needed to build or play the game.
+pin is `9c902644`. None of the three controls is needed to build or play the game.
 
 The follow-up to `0cbcdc8` shares the bitmap publication and upload code with
 Aladdin. It removes 41 net lines from eight client source files. Windows
 passed 79/79 tests and 5/5 optional font checks. Repeating the comparison
 below matched all 35 scenarios for both data sets, 94 presenter PNGs and
 601 application frames per mode, including the final readbacks.
+
+The decoded sprite path passed 80/80 Windows tests with the pinned public
+engine archive. For each of GOG and floppy data, `render_indexed_sprites`
+exercised 460 frames, both orientations, eight shifts, four horizontal
+placements and three passes on a 322-pixel canvas. The test matched 71,760
+direct draws with the byte renderer and confirmed that 16,560 exceptional
+draws left the canvas untouched for that renderer. These counts describe the
+test distribution, not the frequency of fallbacks during play. The 5/5 font
+checks, 94 PNGs, 35 scenarios per data set and application comparisons also
+passed with the local engine checkout.
 
 ### Repeating the comparison
 

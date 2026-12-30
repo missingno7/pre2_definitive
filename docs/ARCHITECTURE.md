@@ -58,6 +58,14 @@ Rules:
   how to handle camera jumps and which animation phase to draw. Replacing terrain
   changes the texture density only. The faithful indexed output remains available
   for comparison even with enhancements selected.
+- Enhanced and widescreen gameplay borrow the decoded sprite pixels directly.
+  `def::stamp_sprite` handles transparency, mirror, silhouette ink and clipping.
+  The game accounts for mirrored row padding and preserves the high bits of
+  coverage probes. A clipped flash can read beyond the intended mask, even
+  when a sprite ends exactly on the last byte column. That case and wrapped
+  frame sources still go through `draw_sprite`. Faithful rendering uses the
+  original byte passes throughout. HUD glyphs and transitions retain their
+  original source rules.
 - `app` owns the two audio timelines, tracker events and effect positions. The engine
   supplies stereo gain calculations, queue control and the SDL output stream. Audio
   startup is accounted for before the host advances gameplay. A device queue is

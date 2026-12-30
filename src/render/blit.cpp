@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "assets/font.hpp"
+#include <definitive/catalog.hpp>
 
 namespace pre2::render {
 
@@ -165,6 +166,27 @@ void draw_sprite(const SceneSprite& sprite, const Cel& cel, int x, int y, int wi
         source = static_cast<u16>(source + skipped);
         source = draw_pass(cel, source, l, false, flash ? kAllPlanes : static_cast<u8>(1u << plane), canvas, width, height);
     }
+}
+
+bool draw_indexed(const SceneSprite& sprite, const Cel& cel, const assets::SpriteSheet& sheet,
+                  int x, int y, int height, Canvas& canvas) {
+    if (!cel.source->linear(cel.frame) || cel.frame >= sheet.frames.size() ||
+        !cel.w || !cel.h || height <= 0 || height > canvas.height || canvas.width > 8192) return false;
+    const auto& art = sheet.frames[cel.frame];
+    if (art.width != cel.w || art.height != cel.h) return false;
+    // A clipped flash can read outside its own mask. Keep the original passes
+    // even on exact byte-column equality at the right boundary.
+    if (sprite.pass == SpritePass::Flash &&
+        (x < 0 || x / 8 + cel.row >= (canvas.width + 7) / 8)) return false;
+    if (x < -cel.w || x >= canvas.width) return true;
+    // The mirrored row includes the transparent padding after its last pixel.
+    if (sprite.mirror) x += 8 * cel.row - cel.w;
+    def::SpriteInk ink{0, sprite.mirror, {}, kAllPlanes};
+    if (sprite.pass == SpritePass::Black) ink.silhouette = 0;
+    if (sprite.pass == SpritePass::Flash) ink.silhouette = kAllPlanes;
+    const auto count = static_cast<std::size_t>(canvas.width) * static_cast<std::size_t>(height);
+    def::stamp_sprite({{canvas.px, count}, canvas.width, height}, x, y, {art.pixels, cel.w, cel.h}, ink);
+    return true;
 }
 
 u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y) {

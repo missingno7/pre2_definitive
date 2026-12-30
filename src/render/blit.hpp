@@ -43,6 +43,11 @@ bool cel_for(const RenderAssets& assets, u16 frame, Cel& out);
 // drawable area is columns 0..width-1 and rows 0..height-1 (the play field).
 void draw_sprite(const SceneSprite& sprite, const Cel& cel, int x, int y, int width, int height, Canvas& canvas);
 
+// Draw decoded indices where they describe the exact pass. False leaves the
+// canvas untouched so the caller can use the byte blitter for exceptional reads.
+bool draw_indexed(const SceneSprite& sprite, const Cel& cel, const assets::SpriteSheet& sheet,
+                  int x, int y, int height, Canvas& canvas);
+
 // Pixel (x, y) of an opaque HUD art draw, relative to the art's origin (0 outside it).
 u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y);
 

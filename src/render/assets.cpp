@@ -20,6 +20,7 @@ SpriteSource::SpriteSource(const assets::SpriteSheet& sheet) {
         p.offset = offset;
         p.width = f.width;
         p.height = f.height;
+        p.linear = segment + offset == memory_.size() && offset + block * kFrameBlocks <= 65536;
         frames_.push_back(p);
         // An offset of 4 KiB or more moves on to the next segment window, 4 KiB further.
         // quirk (c/sprites.c BuildFrameOffsets): at most once per frame.

@@ -6,6 +6,13 @@ if(PRE2_GAME_DATA)
   add_test(NAME render_presenter COMMAND pre2-presenter-test "${PRE2_GAME_DATA}")
 endif()
 
+add_executable(pre2-sprite-test sprite_test.cpp)
+target_link_libraries(pre2-sprite-test PRIVATE pre2-render)
+pre2_warnings(pre2-sprite-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME render_indexed_sprites COMMAND pre2-sprite-test "${PRE2_GAME_DATA}")
+endif()
+
 # The foreground tiles of an interpolating presentation: one rule in every picture, always on top.
 add_executable(pre2-foreground-test foreground_test.cpp)
 target_link_libraries(pre2-foreground-test PRIVATE pre2-runtime pre2-render)
