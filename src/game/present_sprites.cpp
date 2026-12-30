@@ -105,6 +105,8 @@ void draw_object(Sim& g, unsigned slot) {
     sp.frame = frame_number(frame_word);
     sp.mirror = mirror;
     sp.pass = pass;
+    sp.blink_remaining = h.blink;
+    sp.effect_step = s.present.sim_step;
     sp.screen_space = frame == kFrameGauge;
     sp.attached = slot == kSlotOverlay;
     if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
@@ -217,6 +219,7 @@ struct MarginCapture {
         sp.gen = s.present.level_epoch;
         sp.id = kMarginIdBit | ordinal;
         sp.pass = frame_flashing(fw) ? SpritePass::Flash : SpritePass::Normal;
+        sp.effect_step = s.present.sim_step;
         sp.object = object;
         push(sp, kSlotCount);
     }
@@ -234,6 +237,8 @@ struct MarginCapture {
         sp.gen = s.present.slot_generation[slot];
         sp.id = sprite_id(sp.gen, slot);
         sp.pass = h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
+        sp.blink_remaining = h.blink;
+        sp.effect_step = s.present.sim_step;
         sp.object = slot_object(s, slot);
         push(sp, slot);
     }
@@ -322,7 +327,6 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
 
 }  // namespace
 
-// Original: StepRandomSeed. The seed generator (the flies, the wanderer's moves).
 // Original: DrawSpriteObjects. The sprite pass, render slot 115 (drawn first, at the back) down to
 // 0.
 void draw_sprite_objects(Sim& g) {

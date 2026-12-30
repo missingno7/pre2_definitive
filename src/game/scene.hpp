@@ -44,6 +44,7 @@
 // A presenter interpolates only between sprites of equal id (gen included).
 #pragma once
 
+#include <definitive/sprite_effect.hpp>
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -53,6 +54,7 @@
 #include "assets/types.hpp"
 #include "core/int.hpp"
 #include "core/logical_time.hpp"
+#include "game/effects.hpp"
 #include "game/scene_screens.hpp"
 
 namespace pre2 {
@@ -160,11 +162,8 @@ struct TilePaint {
     i16 backdrop_y = 0;
 };
 
-enum class SpritePass : u8 {
-    Black = 0,    // PlanePassMode 0: blink-off, the coverage is cleared to colour 0 only
-    Normal = 1,   // PlanePassMode 1: clear + four colour planes
-    Flash = 2,    // PlanePassMode 10h: white silhouette (clipped draws also clear and run four passes)
-};
+// Preserve the recorded pass values and the game's clipped planar blits.
+using SpritePass = def::SpriteEffect;
 
 // One sprite as the sprite pass drew it. Draw order = list order (slot 115 first, slot 0 last).
 struct SceneSprite {
@@ -174,6 +173,9 @@ struct SceneSprite {
     u16 frame = 0;          // frame word & 0x1FFF
     bool mirror = false;    // frame word bit 15
     SpritePass pass = SpritePass::Normal;
+    u8 blink_remaining = 0;
+    u32 effect_step = 0;    // pass that composed this page, independent of later flips
+    std::optional<def::EffectPhase> effect_phase() const;
     bool screen_space = false;   // frame 309 (boss gauge): placed without the camera
     bool margin_only = false;    // margin source: not drawn by the sprite pass (a render slot culled by
                                  // any of its window tests, so wholly outside the window; or a record
@@ -188,6 +190,18 @@ struct SceneSprite {
     i16 screen_x = 0;       // left column and top row as the pass placed them (SpriteScreenX,
     i16 screen_y = 0;       // SpriteTopRow): camera, FineScroll and ShakeRows already applied
 };
+
+// A normal pass between black passes still belongs to the same hurt interval.
+inline std::optional<def::EffectPhase> SceneSprite::effect_phase() const {
+    if (pass == SpritePass::Flash)
+        return def::EffectPhase{def::EffectKind::Hit, effect_step, 0};
+    if ((slot == kSlotPlayer || slot == kSlotOverlay) && blink_remaining && blink_remaining < kHurtBlink) {
+        const auto elapsed = kHurtBlink - 1 - blink_remaining;
+        return def::EffectPhase{def::EffectKind::Blink, effect_step + blink_remaining,
+                                double(elapsed) / (kHurtBlink - 2)};
+    }
+    return std::nullopt;
+}
 
 using SceneSpriteList = StaticList<SceneSprite, kMaxSceneSprites>;
 

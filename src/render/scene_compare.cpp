@@ -8,6 +8,7 @@ namespace {
 
 bool eq(const SceneSprite& a, const SceneSprite& b) {
     return a.slot == b.slot && a.id == b.id && a.gen == b.gen && a.frame == b.frame && a.mirror == b.mirror && a.pass == b.pass &&
+           a.effect_phase() == b.effect_phase() &&
            a.screen_space == b.screen_space && a.margin_only == b.margin_only && a.object == b.object && a.world_x == b.world_x &&
            a.world_y == b.world_y && a.screen_x == b.screen_x && a.screen_y == b.screen_y;
 }

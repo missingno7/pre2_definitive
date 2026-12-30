@@ -4,6 +4,7 @@
 #include "game/tables/boss.hpp"
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -26,6 +27,7 @@ class GorillaCoverage {
     static constexpr auto& ops = tables::kBossAnimScripts;
     std::array<std::array<unsigned, 2>, ops.size()> samples_{};
     decltype(samples_) unlatched_{};
+    unsigned full_flash_{}, partial_flash_{}, hero_black_{}, hero_normal_{};
 
 public:
     void record(const GameState& s) {
@@ -35,6 +37,28 @@ public:
         // A restart clears the slot pool while retaining the last workspace.
         if (std::ranges::all_of(s.slots.boss_parts, [](const auto& p) { return p.is_free(); }))
             return;
+        // Inspect the shown page separately. Its slots can still describe the
+        // previous pose even after the simulation has consumed a flash request.
+        const auto& shown = s.present.images[s.present.composing ^ 1u].game;
+        if (shown.world_valid()) {
+            unsigned flash = 0;
+            for (const auto& sprite : shown.sprites) {
+                if (sprite.margin_only)
+                    continue;
+                const auto phase = sprite.effect_phase();
+                if (sprite.slot == kSlotPlayer && phase && phase->kind == def::EffectKind::Blink) {
+                    hero_black_ += sprite.pass == def::SpriteEffect::Black;
+                    hero_normal_ += sprite.pass == def::SpriteEffect::Normal;
+                }
+                if (sprite.slot >= kSlotBossPart0 && sprite.slot < kSlotBossPart0 + kBossPartSlots &&
+                    phase && phase->kind == def::EffectKind::Hit)
+                    flash |= 1u << (sprite.slot - kSlotBossPart0);
+            }
+            if (flash == (1u << kBossPartSlots) - 1)
+                ++full_flash_;
+            else if (flash)
+                ++partial_flash_;
+        }
         const auto op = unsigned(w.boss_op_byte & ~boss_detail::kLoweredPose);
         const auto& entry = tables::kBossOpTable.at(op);
         const bool lowered = (w.boss_op_byte & boss_detail::kLoweredPose) != 0;
@@ -68,7 +92,11 @@ public:
         ++samples_[pos][mirrored];
     }
 
-    void write(const std::string& path) const {
+    void write(const std::string& path, bool require_effects) const {
+        std::printf("Shown-page observations during gorilla ticks: full flash %u, partial flash %u, "
+                    "hero blink black %u, normal %u\n", full_flash_, partial_flash_, hero_black_, hero_normal_);
+        if (require_effects && (!full_flash_ || !hero_black_ || !hero_normal_))
+            throw std::runtime_error("Missing full boss flash or player blink coverage");
         std::ofstream out(path);
         if (!out)
             throw std::runtime_error("Cannot create gorilla coverage file");

@@ -607,7 +607,7 @@ int main(int argc, char** argv) {
                 if (quick) return 1;
             }
         }
-        if (!coverage.empty() && ran && !bad) gorilla.write(coverage);
+        if (!coverage.empty() && ran && !bad) gorilla.write(coverage, only.empty() && !skipped);
         std::printf("%d cases, %d differ, %d skipped (other level data)\n", ran, bad, skipped);
         return bad ? 1 : ran ? 0 : 77;
     } catch (const std::exception& e) {
