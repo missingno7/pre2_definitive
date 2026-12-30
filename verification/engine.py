@@ -1,5 +1,6 @@
 """Compare an integration build with a frozen native port and its independent C control."""
 import argparse
+import os
 from hashlib import sha256
 from tempfile import TemporaryDirectory
 from concurrent.futures import ThreadPoolExecutor
@@ -10,12 +11,14 @@ import sys
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--data", type=Path, default=root.parent / "pre2_recon/assets")
+parser.add_argument("--alternate-data", type=Path, help="Compare native frame and PCM hashes on a second release")
 parser.add_argument("--engine", type=Path, help="Override the engine tools directory's source checkout")
 parser.add_argument("--peer", type=Path, help="Additional native build to check at each cadence")
 parser.add_argument("--work", type=Path, default=root / "build/proof")
 parser.add_argument("--reference", type=Path, default=root / "build/reference")
 parser.add_argument("--native", type=Path, default=root / "build/native")
 parser.add_argument("--all", action="store_true")
+parser.add_argument("--application", action="store_true", help="compare fixed-step SDL output to the frozen application")
 parser.add_argument("--presentation", action="store_true",
                     help="compare presenter probe output with the independent native port")
 args = parser.parse_args()
@@ -37,8 +40,8 @@ compare = [sys.executable, "-B", root / "verification/compare.py"]
 pilots = ("level00", "respawn", "warp_bonus", "level0A")
 
 
-def run(*cmd, expected=0):
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=100)
+def run(*cmd, expected=0, env=None):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=100, env=env)
     if p.returncode != expected:
         raise RuntimeError(f"{cmd}: {p.returncode}\n{p.stdout[:700]} {p.stderr[:500]}")
     return p.stdout
@@ -55,6 +58,21 @@ def observations(path):
                 k, sep, v = token.partition("=")
                 fields[k if sep and k not in fields else str(i)] = v if sep else token
             yield " ".join(parts[:3]), fields
+
+
+def alternate_release(name, scenario):
+    common = ["--data", args.alternate_data, "--scenario", scenario, "--frames", "--pcm-hash"]
+    expected = None
+    with TemporaryDirectory(dir=proof) as directory:
+        for label, build in (("base", args.reference), ("native", args.native), ("peer", args.peer)):
+            if build is None:
+                continue
+            trace = Path(directory) / label
+            run(build / candidate.relative_to(args.native), *common, "--trace", trace)
+            actual = trace.read_bytes()
+            if not actual or (expected is not None and actual != expected):
+                raise ValueError(f"{name}: {label} trace differs on alternate game data")
+            expected = actual
 
 
 def check(name):
@@ -90,8 +108,11 @@ def check(name):
     if name in pilots and first_difference(observations(base), observations(tick)):
         raise ValueError(name)
     result = run(*compare, ref, tick, *ignore_args(name))
+    if args.alternate_data:
+        alternate_release(name, sc)
     sound = " | PCM exact" if exact_audio else ""
-    return f"{name}: {result.strip()} | native exact {','.join(rates)}{sound}"
+    other = " | alternate exact" if args.alternate_data else ""
+    return f"{name}: {result.strip()} | native exact {','.join(rates)}{sound}{other}"
 
 
 def presentation(build, folder):
@@ -99,6 +120,37 @@ def presentation(build, folder):
     folder.mkdir()
     run(probe, args.data, folder)
     return {image.name: sha256(image.read_bytes()).digest() for image in folder.glob("*.png")}
+
+
+def application(build, mode):
+    # Compare identical logical instants. A real-time frame cap cannot ensure
+    # that both processes cross the last tick boundary on the same side.
+    env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIO_DRIVER="dummy")
+    with TemporaryDirectory(dir=proof) as directory:
+        folder = Path(directory)
+        options = ["--data", args.data, "--no-settings-file", "--no-audio", "--no-vsync",
+                   "--level", "0", "--mode", mode, "--selftest", "10", "--selftest-fps", "60",
+                   "--selftest-frames", folder / "frames", "--selftest-screen", folder / "screen.png"]
+        if mode != "faithful":
+            options.extend(["--modern-camera", "--smooth-transitions", "--smooth-fades", "--interpolate"])
+        if mode == "widescreen":
+            options.extend(["--simulation", "widescreen"])
+        run(build / "src/shell" / ("pre2_definitive" + suffix), *options, env=env)
+        frames = {p.name: sha256(p.read_bytes()).digest() for p in (folder / "frames").iterdir()}
+        if len(frames) != 601:
+            raise ValueError(f"{mode}: expected 601 frames, got {len(frames)}")
+        frames["final screen"] = sha256((folder / "screen.png").read_bytes()).digest()
+        return frames
+
+
+if args.application:
+    for mode in ("faithful", "enhanced", "widescreen"):
+        expected = application(args.reference, mode)
+        actual = application(args.native, mode)
+        for key in sorted(expected.keys() | actual.keys()):
+            if expected.get(key) != actual.get(key):
+                raise ValueError(f"{mode}: application differs at {key}")
+        print(f"{mode}: 601 frames and final screen identical", flush=True)
 
 
 if args.presentation:
