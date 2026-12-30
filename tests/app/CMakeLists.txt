@@ -51,3 +51,20 @@ if(PRE2_GAME_DATA)
   add_test(NAME run_ahead_pictures COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" pictures)
   add_test(NAME run_ahead_response COMMAND pre2-app-run-ahead-test "${PRE2_GAME_DATA}" response)
 endif()
+
+# Exercise the packaged CLI, overlays and both logical and output resolutions.
+# Keep the game and progress files out of the user's profile.
+if(PRE2_GAME_DATA AND TARGET pre2 AND NOT CMAKE_CROSSCOMPILING)
+  function(pre2_screen menu mode filter)
+    add_test(NAME screen_${menu} COMMAND pre2
+      --data "${PRE2_GAME_DATA}" --no-settings-file --touch --level 0
+      --mode ${mode} --filter ${filter} ${ARGN} --selftest 2 --selftest-menu ${menu}
+      --selftest-screen "${CMAKE_CURRENT_BINARY_DIR}/${menu}.png")
+    set_tests_properties(screen_${menu} PROPERTIES TIMEOUT 45
+      ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+  endfunction()
+  pre2_screen(pause faithful nearest --integer-scaling on)
+  pre2_screen(overlay enhanced linear --integer-scaling off)
+  pre2_screen(touch widescreen pixel-art --interpolate --scaling fit)
+  pre2_screen(levels widescreen contour --scaling stretch --simulation widescreen)
+endif()

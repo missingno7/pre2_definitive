@@ -161,6 +161,24 @@ void settings_json(const std::filesystem::path& dir) {
     // The store: defaults < file < command line; commit saves only the edited field; unknown
     // keys survive a save; the save replaces the old file.
     const std::filesystem::path path = dir / "settings.json";
+    // Upgrade a v2 profile, including secondary controls and the edited layout.
+    write_file(path, R"({"version":2,"integer_scaling":true,"filter":"linear","key_jump_2":"x",
+        "button_jump_2":"west","touch_jump":"bottom_right 210 230 130","touch_opacity":80})");
+    SettingsStore upgrade(path, defaults);
+    upgrade.load();
+    const auto old = upgrade.active();
+    check(old.frame_scale == def::FrameScale::integer && old.filter == Filter::Linear &&
+              old.touch_opacity == 80, "public display and touch settings");
+    upgrade.active().mute = true;
+    check(upgrade.commit(SettingId::Mute), "save upgraded profile");
+    SettingsDocument upgraded;
+    check(load_settings(path, defaults, upgraded, warnings) == LoadResult::Loaded &&
+              upgraded.unknown.empty() && upgraded.values.mute, "read upgraded profile");
+    upgraded.values.mute = old.mute;
+    const auto profile = serialize_settings(upgraded);
+    check(upgraded.values == old && profile.find("bottom_right 210 230 130") != std::string::npos &&
+              profile.find("key_jump_2") != std::string::npos && profile.find("button_jump_2") != std::string::npos,
+          "bindings and layout survive a settings edit");
     std::filesystem::remove(path);
     write_file(path, R"({"version": 1, "mode": "enhanced", "volume": 70, "zzz_later": [true]})");
     SettingsStore store(path, defaults);
