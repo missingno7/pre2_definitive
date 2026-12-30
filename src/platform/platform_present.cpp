@@ -158,8 +158,11 @@ bool Platform::window_to_frame(float nx, float ny, float& fx, float& fy) const {
     if (!s.have_frame || s.last_dst.w <= 0 || s.last_dst.h <= 0) return false;
     const float px = nx * static_cast<float>(s.last_out_w);
     const float py = ny * static_cast<float>(s.last_out_h);
-    fx = (px - static_cast<float>(s.last_dst.x)) * static_cast<float>(s.tex_w) / static_cast<float>(s.last_dst.w);
-    fy = (py - static_cast<float>(s.last_dst.y)) * static_cast<float>(s.tex_h) / static_cast<float>(s.last_dst.h);
+    const auto& r = s.last_dst;
+    const auto point = def::frame_point({r.x, r.y, r.w, r.h}, s.tex_w, s.tex_h, px, py);
+    if (!point) return false;
+    fx = point->x;
+    fy = point->y;
     return true;
 }
 
