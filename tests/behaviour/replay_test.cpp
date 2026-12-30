@@ -31,12 +31,15 @@
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "game/present.hpp"
+#include "gorilla_coverage.hpp"
 #include "runtime/game.hpp"
 
 namespace {
 
 using namespace pre2;
 using Facts = std::map<std::string, std::string>;
+
+inspection::GorillaCoverage gorilla;
 
 constexpr int kKeyTick = 10;         // semantic.py KEYTICK
 constexpr int kPlatformWatch = 160;  // semantic.py WATCH
@@ -383,6 +386,7 @@ private:
         flow_.clear(), sounds_.clear(), frames_.clear();
         if (!in_case()) return;
         const bool over = frames.contains("gameover");   // it lasts until a key: no length to compare
+        if (!over) gorilla.record(game_->state());
         const Tick t = facts(game_->state(), over, std::find(flow.begin(), flow.end(), "!ending") != flow.end());
         last_key_ = key();
         if (fresh_) {   // the level's lists are the level's, not the case's
@@ -558,7 +562,7 @@ std::string fnv64(const std::vector<u8>& d) {
 
 int main(int argc, char** argv) {
     pre2::set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
-    std::string data, only;
+    std::string data, only, coverage;
     std::vector<std::string> paths;
     bool print = false, quick = false;
     for (int i = 1; i < argc; ++i) {
@@ -566,6 +570,7 @@ int main(int argc, char** argv) {
         if (a == "--case" && i + 1 < argc) only = argv[++i];
         else if (a == "--print") print = true;
         else if (a == "--quick") quick = true;
+        else if (a == "--gorilla-coverage" && i + 1 < argc) coverage = argv[++i];
         else if (a == "--facts") print = g_facts = true;
         else if (data.empty()) data = a;
         else paths.push_back(a);
@@ -602,6 +607,7 @@ int main(int argc, char** argv) {
                 if (quick) return 1;
             }
         }
+        if (!coverage.empty() && ran && !bad) gorilla.write(coverage);
         std::printf("%d cases, %d differ, %d skipped (other level data)\n", ran, bad, skipped);
         return bad ? 1 : ran ? 0 : 77;
     } catch (const std::exception& e) {

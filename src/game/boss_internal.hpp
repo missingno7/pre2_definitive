@@ -4,12 +4,19 @@
 
 #include "core/int.hpp"
 #include "game/present.hpp"
+#include <array>
 
 namespace pre2 {
 
 struct Sim;
 
 namespace boss_detail {
+
+enum class GorillaPart : unsigned { Anchor, Body, Head, GuardArm, StrikeArm };
+
+// Pure view of the game's authored gorilla op. Runtime placement below uses this same solver.
+std::array<BossPose, kBossPoseCount> compute_gorilla_pose(u8 op, i16 anchor_x, i16 anchor_y,
+                                                         bool mirrored, bool lowered);
 
 // Player reactions shared by the three bosses.
 inline constexpr u8 kKnockbackTraction = 3;     // MotionShift: a knocked-back player slides

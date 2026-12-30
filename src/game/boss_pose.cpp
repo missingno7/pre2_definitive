@@ -14,13 +14,11 @@ namespace pre2 {
 namespace {
 
 // The parts, as indexed in BossWorkspace::boss_pose and tables::BossOp (P0..P4).
-enum BossPart : unsigned {
-    kAnchor = 0,
-    kBody = 1,       // P1, the chest and shoulders: the other three hang from it
-    kHead = 2,       // the only part a weapon can hurt; a bounce pad for the player
-    kGuardArm = 3,   // destroys weapons while raised; hurts the player
-    kStrikeArm = 4,  // hurts the player
-};
+constexpr unsigned kAnchor = static_cast<unsigned>(boss_detail::GorillaPart::Anchor);
+constexpr unsigned kBody = static_cast<unsigned>(boss_detail::GorillaPart::Body);
+constexpr unsigned kHead = static_cast<unsigned>(boss_detail::GorillaPart::Head);
+constexpr unsigned kGuardArm = static_cast<unsigned>(boss_detail::GorillaPart::GuardArm);
+constexpr unsigned kStrikeArm = static_cast<unsigned>(boss_detail::GorillaPart::StrikeArm);
 
 // The joint of the exact (parent, child) frame pair, mirror bits included (Original:
 // FindBossJointOffset). The original scans without a bound: a missing pair never returns (every
@@ -41,9 +39,11 @@ void attach(BossPose& child, const BossPose& parent, bool mirrored) {
 }
 
 // The five parts of `op` from the anchor's position (Original: ComputeBossPose).
-void compute_pose(Sim& g, const tables::BossOp& op) {
-    auto& pose = g.st.boss.boss_pose;
-    const bool mirrored = g.st.boss.boss_mirrored;
+std::array<BossPose, kBossPoseCount> compute_pose(const tables::BossOp& op, i16 anchor_x, i16 anchor_y,
+                                                  bool mirrored, bool lowered) {
+    std::array<BossPose, kBossPoseCount> pose{};
+    pose[kAnchor].x = anchor_x;
+    pose[kAnchor].y = anchor_y;
 
     pose[kAnchor].frame = op.frames[kAnchor];
     pose[kBody].frame = op.frames[kBody];
@@ -55,7 +55,7 @@ void compute_pose(Sim& g, const tables::BossOp& op) {
 
     // The lowered variant: the body 2 px lower, the parts on it 1 px (they were placed
     // from it before it moved).
-    if (g.st.boss.boss_op_byte & boss_detail::kLoweredPose) {
+    if (lowered) {
         pose[kBody].y += 2;
         for (unsigned part = kHead; part < kBossPoseCount; ++part) ++pose[part].y;
     }
@@ -64,17 +64,24 @@ void compute_pose(Sim& g, const tables::BossOp& op) {
     if (mirrored) {
         for (BossPose& p : pose) p.frame = mirror_flipped(p.frame);
     }
+    return pose;
 }
 
 }  // namespace
 
 namespace boss_detail {
 
-void place_boss_parts(Sim& g, u8 op) {
+std::array<BossPose, kBossPoseCount> compute_gorilla_pose(u8 op, i16 anchor_x, i16 anchor_y,
+                                                         bool mirrored, bool lowered) {
     if (op >= tables::kBossOpTable.size()) unreachable_quirk("PlaceBossParts: op past BossOpTable");
-    const tables::BossOp& entry = tables::kBossOpTable[op];
-    compute_pose(g, entry);
+    return compute_pose(tables::kBossOpTable[op], anchor_x, anchor_y, mirrored, lowered);
+}
+
+void place_boss_parts(Sim& g, u8 op) {
     BossWorkspace& w = g.st.boss;
+    w.boss_pose = compute_gorilla_pose(op, w.boss_pose[kAnchor].x, w.boss_pose[kAnchor].y,
+                                      w.boss_mirrored, (w.boss_op_byte & kLoweredPose) != 0);
+    const tables::BossOp& entry = tables::kBossOpTable[op];
     for (unsigned n = 0; n < kBossPartSlots; ++n) {
         const unsigned slot = kSlotBossPart0 + n;
         const unsigned part = entry.slot_part[n];

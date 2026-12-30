@@ -21,3 +21,9 @@ add_executable(pre2-level-segment-test level_segment_test.cpp)
 target_link_libraries(pre2-level-segment-test PRIVATE pre2-game)
 pre2_warnings(pre2-level-segment-test)
 add_test(NAME game_level_segment COMMAND pre2-level-segment-test)
+
+# Every authored gorilla op, mirrored state and lowered variant through the production pose solver.
+add_executable(pre2-gorilla-pose-test gorilla_pose_manifest_test.cpp)
+target_link_libraries(pre2-gorilla-pose-test PRIVATE pre2-game def::engine)
+pre2_warnings(pre2-gorilla-pose-test)
+add_test(NAME game_gorilla_pose COMMAND pre2-gorilla-pose-test --manifest "${CMAKE_BINARY_DIR}/gorilla-poses.tsv")
