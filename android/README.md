@@ -53,7 +53,12 @@ for arm64 (`-DPRE2_BUILD_APP=OFF`, no warnings). Gradle passes CMake `-DSDL3_DIR
 (16 KB memory pages; without it Android 15 and later show a compatibility warning at start), and
 builds the target `pre2`. The debug APK's native code is built as `RelWithDebInfo` (optimized,
 with symbols), because the debug APK is the one that gets played. The APK holds
-`libmain.so`, `libSDL3.so` and the Java classes; no assets.
+`libmain.so`, `libSDL3.so`, Java classes and licence notices. Game data stays outside the APK.
+
+The first CMake configure fetches the public engine archive pinned by SHA-256 in
+`cmake/engine.cmake`. For an offline build, pass `-PdefinitiveEngine=/absolute/path/to/definitive_engine`
+to Gradle. An optional `-PttfSource=/path/to/SDL_ttf` also needs that override and the
+vendored FreeType sources. Only this variant adds the font and its notices.
 
 ## SDL3: get the archive (not committed, not fetched by the build)
 

@@ -233,7 +233,7 @@ android {
     sourceSets {
         main {
             // Never add a game directory to the package.
-            assets.srcDirs = ttfSource ? ["build/overlay-assets"] : []
+            assets.srcDirs = ["build/overlay-assets"]
         }
     }
 
@@ -245,18 +245,26 @@ android {
     }
 }
 
-if (ttfSource) {
-    tasks.register("overlayAssets", Sync) {
+tasks.register("overlayAssets", Sync) {
+    from(repoRoot) {
+        include "LICENSE", "THIRD_PARTY.md"
+        into "licenses"
+    }
+    from(new File(sdl3Sdk, "share/licenses/SDL3/LICENSE.txt")) {
+        rename { "SDL3.txt" }
+        into "licenses"
+    }
+    if (ttfSource) {
         from(file(engineRoot + "/assets/fonts")) {
             include "BarlowCondensed-SemiBold.ttf", "OFL.txt"
         }
         from(file(engineRoot + "/NOTICE.txt"))
         from(file(ttfSource + "/external/freetype/docs/FTL.TXT"))
         from(file(ttfSource + "/LICENSE.txt")) { rename { "SDL_ttf.txt" } }
-        into("build/overlay-assets")
     }
-    preBuild.dependsOn("overlayAssets")
+    into("build/overlay-assets")
 }
+preBuild.dependsOn("overlayAssets")
 
 dependencies {
     // SDL's Java glue (SDLActivity, SDLSurface, controller/HID managers).
