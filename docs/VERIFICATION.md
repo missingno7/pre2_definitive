@@ -11,7 +11,13 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `3f55a4ec`. None of the three controls is needed to build or play the game.
+pin is `aaf042a0`. None of the three controls is needed to build or play the game.
+
+The touch controller now delegates contact ownership, tap latching, button
+sliding and stick geometry to the same pad as Aladdin. The editor, gesture
+policy and polling stay here. Production touch controls lost 88 net lines.
+The Windows SDL build passed all 80 tests including 29 behaviour checks
+and the added active-stick resize regression.
 
 Since `9329a90` the five changed platform files went from 982 to 940 lines
 and from 70 to 66 direct SDL calls. The pose and replay tests added 67 net

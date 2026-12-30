@@ -17,6 +17,7 @@
 #pragma once
 
 #include <array>
+#include <definitive/touch_pad.hpp>
 #include <cstddef>
 
 #include "core/int.hpp"
@@ -94,6 +95,7 @@ public:
     static constexpr float kDeadZone = 0.28f;    // of the stick radius
     static constexpr float kThreshold = 0.34f;   // per axis, of the stick radius
 
+    TouchControls();
     void set_size(float w, float h);
     void set_arrangement(const TouchArrangement& a);   // drops every finger when it changes something
     void set_offer(const TouchOffer& offer) { offer_ = offer; }
@@ -108,40 +110,27 @@ public:
 
     // Render model.
     const TouchLayout& layout() const { return layout_; }
-    bool stick_active() const { return stick_ >= 0; }
-    float base_x() const { return base_x_; }
-    float base_y() const { return base_y_; }
-    float knob_x() const { return knob_x_; }
-    float knob_y() const { return knob_y_; }
+    bool stick_active() const { return pad_.stick_active(); }
+    float base_x() const { return pad_.base_x(); }
+    float base_y() const { return pad_.base_y(); }
+    float knob_x() const { return pad_.knob_x(); }
+    float knob_y() const { return pad_.knob_y(); }
     const TouchOffer& offer() const { return offer_; }
-    bool held(TouchButton b) const { return buttons_[static_cast<std::size_t>(b)].finger >= 0 || buttons_[static_cast<std::size_t>(b)].tapped; }
+    bool held(TouchButton b) const { return pad_.held(static_cast<std::size_t>(b)); }
     bool shown(TouchButton b) const { return offered(b) || held(b); }
 
 private:
-    struct Finger {
-        u64 id = 0;
-        float x = 0, y = 0;
-        bool used = false;
+    struct ButtonGeometry {
+        std::array<def::touch::Circle, kTouchButtons> circles{};
+        std::array<bool, kTouchButtons> enabled{};
     };
-    struct ButtonState {
-        int finger = -1;        // the finger slot that holds it
-        bool polled = false;    // this press has been reported
-        bool tapped = false;    // released before it was: still to be reported
-    };
-    static constexpr int kFingers = 10;
-    int find(u64 id) const;
+    ButtonGeometry button_geometry() const;
     bool offered(TouchButton b) const;
-    void press(std::size_t button, int finger);
-    void release(std::size_t button);
-    void update_knob();
 
     TouchArrangement arrangement_;
     TouchLayout layout_ = touch_layout(1, 1);
-    std::array<Finger, kFingers> fingers_{};
-    int stick_ = -1;            // the finger slot that holds the stick
-    std::array<ButtonState, kTouchButtons> buttons_{};
     TouchOffer offer_;
-    float base_x_ = 0, base_y_ = 0, knob_x_ = 0, knob_y_ = 0;
+    def::touch::Pad<kTouchButtons> pad_;
 };
 
 // The keypad of the level-code screen, which reads the keys 0..9 and A..F and has no other way

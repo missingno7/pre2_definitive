@@ -133,22 +133,21 @@ TouchButtonRect code_back_button(const TouchLayout& l) {
 
 // ---- gameplay -----------------------------------------------------------------------------------
 
+TouchControls::TouchControls() {
+    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
+}
+
 void TouchControls::set_size(float w, float h) {
     if (w != layout_.w || h != layout_.h) layout_ = touch_layout(w, h, arrangement_);
-    update_knob();
+    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
 }
 
 void TouchControls::set_arrangement(const TouchArrangement& a) {
     if (a == arrangement_) return;
     arrangement_ = a;
     layout_ = touch_layout(layout_.w, layout_.h, a);
-    reset();
-}
-
-int TouchControls::find(u64 id) const {
-    for (int i = 0; i < kFingers; ++i)
-        if (fingers_[static_cast<std::size_t>(i)].used && fingers_[static_cast<std::size_t>(i)].id == id) return i;
-    return -1;
+    pad_.reset();
+    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
 }
 
 bool TouchControls::offered(TouchButton b) const {
@@ -161,128 +160,52 @@ bool TouchControls::offered(TouchButton b) const {
     }
 }
 
-void TouchControls::press(std::size_t button, int finger) { buttons_[button] = {finger, false, false}; }
-
-void TouchControls::release(std::size_t button) {
-    // Released before anyone saw it pressed: it still counts once.
-    buttons_[button] = {-1, false, !buttons_[button].polled};
+TouchControls::ButtonGeometry TouchControls::button_geometry() const {
+    ButtonGeometry result;
+    for (std::size_t i = 0; i < kTouchButtons; ++i) {
+        const auto& circle = layout_.buttons[i];
+        result.circles[i] = {circle.x, circle.y, circle.r};
+        result.enabled[i] = shown(static_cast<TouchButton>(i));
+    }
+    return result;
 }
 
 void TouchControls::down(u64 id, float x, float y) {
-    if (find(id) >= 0) return;
-    int slot = -1;
-    for (int i = 0; i < kFingers && slot < 0; ++i)
-        if (!fingers_[static_cast<std::size_t>(i)].used) slot = i;
-    if (slot < 0) return;
-    // The nearest button within reach; buttons win over the stick where they overlap. A finger
-    // that takes nothing is ignored.
-    std::size_t hit = kTouchButtons;
-    float nearest = 0;
-    for (std::size_t b = 0; b < kTouchButtons; ++b) {
-        const TouchCircle& c = layout_.buttons[b];
-        if (buttons_[b].finger >= 0 || !shown(static_cast<TouchButton>(b)) || !touch_hits(c, x, y)) continue;
-        const float distance = std::hypot(x - c.x, y - c.y);
-        if (hit != kTouchButtons && distance >= nearest) continue;
-        hit = b;
-        nearest = distance;
-    }
-    if (hit != kTouchButtons) {
-        press(hit, slot);
-    } else if (stick_ < 0 && layout_.takes_stick(x, y)) {
-        stick_ = slot;
-        base_x_ = layout_.fixed_stick ? layout_.stick.x : x;   // floating stick: the base goes under the thumb
-        base_y_ = layout_.fixed_stick ? layout_.stick.y : y;
-    } else {
-        return;
-    }
-    fingers_[static_cast<std::size_t>(slot)] = {id, x, y, true};
-    update_knob();
+    const auto geometry = button_geometry();
+    pad_.down(id, x, y, geometry.circles, geometry.enabled,
+              layout_.takes_stick(x, y), layout_.fixed_stick);
 }
 
 void TouchControls::move(u64 id, float x, float y) {
-    const int i = find(id);
-    if (i < 0) return;
-    fingers_[static_cast<std::size_t>(i)].x = x;
-    fingers_[static_cast<std::size_t>(i)].y = y;
-    // A thumb that rolls from one button onto another lets go of the first. LOOK takes no part: it
-    // is held, and must not be left or met by accident.
+    const auto geometry = button_geometry();
     constexpr std::size_t kSliding = static_cast<std::size_t>(TouchButton::Look);
-    for (std::size_t from = 0; from < kSliding; ++from) {
-        if (buttons_[from].finger != i) continue;
-        for (std::size_t to = 0; to < kSliding; ++to) {
-            if (to == from || buttons_[to].finger >= 0 || !shown(static_cast<TouchButton>(to)) || !in_circle(layout_.buttons[to], x, y, 1.0f)) continue;
-            release(from);
-            press(to, i);
-            break;
-        }
-        break;
-    }
-    update_knob();
+    pad_.move(id, x, y, geometry.circles, geometry.enabled, kSliding);
 }
 
-void TouchControls::up(u64 id) {
-    const int i = find(id);
-    if (i < 0) return;
-    fingers_[static_cast<std::size_t>(i)].used = false;
-    for (std::size_t b = 0; b < kTouchButtons; ++b)
-        if (buttons_[b].finger == i) release(b);
-    if (i == stick_) stick_ = -1;
-    update_knob();
-}
-
-void TouchControls::reset() {
-    fingers_ = {};
-    stick_ = -1;
-    buttons_ = {};
-    update_knob();
-}
-
-void TouchControls::update_knob() {
-    if (stick_ < 0) {
-        base_x_ = knob_x_ = layout_.stick.x;
-        base_y_ = knob_y_ = layout_.stick.y;
-        return;
-    }
-    const Finger& f = fingers_[static_cast<std::size_t>(stick_)];
-    float reach_x = f.x - base_x_, reach_y = f.y - base_y_;
-    const float dist = std::hypot(reach_x, reach_y), r = layout_.stick.r;
-    if (dist > r && dist > 0) {   // the knob stays on the ring
-        reach_x *= r / dist;
-        reach_y *= r / dist;
-    }
-    knob_x_ = base_x_ + reach_x;
-    knob_y_ = base_y_ + reach_y;
-}
+void TouchControls::up(u64 id) { pad_.up(id); }
+void TouchControls::reset() { pad_.reset(); }
 
 TouchKeys TouchControls::poll() {
     TouchKeys k;
     const bool bash_up = held(TouchButton::BashUp);
-    const bool jump = held(TouchButton::Jump) || bash_up, bash = held(TouchButton::Bash) || bash_up;
+    const bool jump = held(TouchButton::Jump) || bash_up;
+    const bool bash = held(TouchButton::Bash) || bash_up;
     k.look = held(TouchButton::Look);
     k.pause = held(TouchButton::Pause);
-    for (ButtonState& b : buttons_) {
-        b.polled = b.finger >= 0;
-        b.tapped = false;
-    }
-    if (stick_ >= 0) {
-        const float r = layout_.stick.r;
-        const float tilt_x = knob_x_ - base_x_, tilt_y = knob_y_ - base_y_;
-        if (std::hypot(tilt_x, tilt_y) >= kDeadZone * r) {
-            const float t = kThreshold * r;
-            if (tilt_x <= -t) k.left = true;
-            else if (tilt_x >= t) k.right = true;
-            if (tilt_y >= t) k.down = true;
-            else if (tilt_y <= -t && (bash || offer_.flying)) k.up = true;   // the strike upwards, or climbing; walking up a slope never jumps
-        }
-    }
+
+    const auto axes = pad_.directions(kDeadZone, kThreshold);
+    k.left = axes.left;
+    k.right = axes.right;
+    k.down = axes.down;
+    k.up = axes.up && (bash || offer_.flying);
     if (jump) {
         k.up = true;
-        k.down = false;   // a stray crouch must not cancel the jump or the strike
+        k.down = false;
     }
     if (bash) k.fire = true;
+    pad_.consume();
     return k;
 }
-
 // ---- menus --------------------------------------------------------------------------------------
 
 void MenuGestures::down(u64 id, float, float y) {

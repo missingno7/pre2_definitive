@@ -483,6 +483,11 @@ void touch_math() {
     check(k.right && !k.left && !k.up && !k.down, "right");
     t.move(1, 300 + 5 * r, 600);
     check(std::fabs(t.knob_x() - (300 + r)) < 0.01f, "knob stays on the ring");
+    t.set_size(w, 1200);
+    const float taller_radius = t.layout().stick.r;
+    check(std::fabs(t.knob_x() - (300 + taller_radius)) < 0.01f,
+          "an active stick is reclamped after resizing");
+    t.set_size(w, h);
     // Up only while BASH is held.
     t.move(1, 300, 600 - r);
     k = t.poll();
