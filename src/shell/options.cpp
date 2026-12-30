@@ -32,7 +32,7 @@ const char* usage() {
            "  --interpolate [B]    --modern-camera [B]\n"
            "  --smooth-transitions [B]    --hud anchored|left|centre|right|none\n"
            "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
-           "  --frame-cap N (0 = none)    --integer-scaling [B]    --filter nearest|linear|pixel-art|contour\n"
+           "  --frame-cap N (0 = none)    --scaling fit|integer|stretch    --filter nearest|linear|pixel-art|contour\n"
            "  --hd-tiles [B]    --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
            "  --audio original|enhanced    --music-volume 0..100    --effects-volume 0..100\n"
            "  --spatial-effects [B]        (the last three apply to the enhanced audio only)\n"
@@ -84,8 +84,11 @@ Options parse_options(int argc, char** argv) {
         if (a == "--platform-selftest") o.platform_selftest = true;
         else if (a == "--fullscreen") o.settings.emplace_back("fullscreen", "true");
         else if (a == "--handheld") o.handheld = true;
-        else if (a == "--integer") o.settings.emplace_back("integer_scaling", "true");
-        else if (a == "--linear") o.settings.emplace_back("filter", "linear");
+        else if (a == "--integer") o.settings.emplace_back("scaling", "integer");
+        else if (a == "--integer-scaling") {
+            const std::string value = has_value && is_bool_word(argv[i + 1]) ? argv[++i] : "true";
+            o.settings.emplace_back("scaling", value == "true" || value == "on" || value == "1" ? "integer" : "fit");
+        } else if (a == "--linear") o.settings.emplace_back("filter", "linear");
         else if (a == "--no-vsync") o.settings.emplace_back("vsync", "false");
         else if (a == "--no-audio") o.no_audio = true;
         else if (a == "--f11-fire") o.f11_fire = true;

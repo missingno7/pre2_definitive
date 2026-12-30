@@ -29,7 +29,7 @@ struct PlatformConfig {
     int window_width = 960;
     int window_height = 600;
     bool fullscreen = false;        // borderless fullscreen at the desktop resolution
-    bool integer_scaling = false;   // whole-number scale (letterboxed more) instead of fit-to-window
+    def::FrameScale frame_scale = def::FrameScale::fit;
     Filter filter = Filter::Nearest;
     bool vsync = true;
     bool audio = true;              // false: no audio subsystem, AudioOutput is a no-op
@@ -158,6 +158,7 @@ public:
     void set_fullscreen(bool on);
     void toggle_fullscreen();
     bool fullscreen() const;
+    void set_frame_scale(def::FrameScale mode);
     void set_integer_scaling(bool on);
     void set_filter(Filter f);
     void set_title(const std::string& title);

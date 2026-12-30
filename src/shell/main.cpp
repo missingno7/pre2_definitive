@@ -298,9 +298,9 @@ const char* scene_name(const Scene& s) {
 
 // The window as the player sees it: the picture letterboxed as present() places it, the UI
 // layer stretched over it. For --selftest-window-shot.
-std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, bool integer_scaling, def::Filter filter) {
+std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, def::FrameScale frame_scale, def::Filter filter) {
     std::vector<u32> out(static_cast<std::size_t>(ww) * static_cast<std::size_t>(wh), 0xFF000000u);
-    const platform::PixelRect r = platform::fit_frame(ww, wh, f.width / f.density, f.height / f.density, f.pixel_aspect, integer_scaling);
+    const platform::PixelRect r = platform::fit_frame(ww, wh, f.width / f.density, f.height / f.density, f.pixel_aspect, frame_scale);
     auto mode = def::scaler(filter);
     if (f.density > 1) mode = {"HD", 1, mode.sampling};
     std::vector<def::Color> source(f.xrgb.size()), scratch;
@@ -393,7 +393,7 @@ void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId
             return;
         }
         case SettingId::Vsync: p.set_vsync(s.vsync); return;
-        case SettingId::IntegerScaling: p.set_integer_scaling(s.integer_scaling); return;
+        case SettingId::ScaleMode: p.set_frame_scale(s.frame_scale); return;
         case SettingId::Filter: p.set_filter(s.filter); return;
         case SettingId::Volume:
         case SettingId::Mute: p.audio().set_gain(s.mute ? 0.0f : static_cast<float>(s.volume) / 100.0f); return;
@@ -537,7 +537,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     cfg.title = "Prehistorik 2";
     app::window_size_for(s0, cfg.window_width, cfg.window_height);
     cfg.fullscreen = s0.fullscreen;
-    cfg.integer_scaling = s0.integer_scaling;
+    cfg.frame_scale = s0.frame_scale;
     cfg.filter = s0.filter;
     cfg.vsync = s0.vsync;
     cfg.audio = !o.no_audio;
@@ -881,7 +881,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             int ww = 0, wh = 0;
             p->window_size(ww, wh);
             const std::vector<u32> shot = last_presented.width > 0 && ww > 0
-                                              ? compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling, store.active().filter)
+                                              ? compose_window(ww, wh, last_presented, last_ui, store.active().frame_scale, store.active().filter)
                                               : std::vector<u32>{};
             if (shot.empty() || !shell::write_png(o.selftest_window_shot, ww, wh, shot)) {
                 platform::print_err("selftest: cannot write %s\n", o.selftest_window_shot.c_str());
@@ -899,7 +899,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             }
             // A graphics chip may round a colour or an edge the other way: a pixel counts when it is
             // unlike the one that should be there and all around it.
-            const std::vector<u32> wanted = compose_window(ww, wh, last_presented, last_ui, store.active().integer_scaling, store.active().filter);
+            const std::vector<u32> wanted = compose_window(ww, wh, last_presented, last_ui, store.active().frame_scale, store.active().filter);
             const auto alike = [](u32 a, u32 b) {
                 for (const int sh : {16, 8, 0})
                     if (std::abs(static_cast<int>((a >> sh) & 0xFF) - static_cast<int>((b >> sh) & 0xFF)) > 10) return false;

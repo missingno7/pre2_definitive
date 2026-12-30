@@ -22,7 +22,7 @@ constexpr OverlayRow kDisplay[] = {
 // Window: how the picture reaches the screen.
 constexpr OverlayRow kWindow[] = {
     edit(SettingId::Fullscreen), edit(SettingId::WindowScale), edit(SettingId::Vsync),
-    edit(SettingId::FrameCap),   edit(SettingId::IntegerScaling), edit(SettingId::Filter), edit(SettingId::HdTiles),
+    edit(SettingId::FrameCap),   edit(SettingId::ScaleMode), edit(SettingId::Filter), edit(SettingId::HdTiles),
 };
 // The TRUE WIDESCREEN SIMULATION (docs/WIDESCREEN_SIMULATION.md): the one setting here that changes
 // the game itself. The responsive controls change the inputs only, skip intro the start-up only.

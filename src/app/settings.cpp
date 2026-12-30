@@ -35,6 +35,7 @@ constexpr const char* kHuds[] = {"anchored", "left", "centre", "right", "none"};
 constexpr render::HudLayout kHudValues[] = {render::HudLayout::Anchored, render::HudLayout::Left, render::HudLayout::Centre,
                                             render::HudLayout::Right, render::HudLayout::None};
 constexpr const char* kBackdrops[] = {"black", "mirror", "stretch"};
+constexpr const char* kScaleModes[] = {"fit", "integer", "stretch"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
 constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kSimulations[] = {"classic", "widescreen"};
@@ -57,7 +58,7 @@ constexpr Field kFields[kSettingCount] = {
     {"window_scale", "Window scale", Kind::Int, nullptr, 0, 1, 6, ""},
     {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1, "Sync frames to the display refresh."},
     {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000, "Game speed stays the same."},
-    {"integer_scaling", "Integer scaling", Kind::Bool, nullptr, 0, 0, 1, "Scales height by whole multiples."},
+    PRE2_CHOICE("scaling", "Screen scaling", kScaleModes, "Fit preserves aspect; stretch fills the window."),
     PRE2_CHOICE("filter", "Image filter", def::filter_keys, ""),
     {"hd_tiles", "HD tiles", Kind::Bool, nullptr, 0, 0, 1, "Levels without HD art stay original."},
     PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects, "CRT shows 320 x 200 in a 4:3 frame."),
@@ -175,7 +176,7 @@ double get_value(const Settings& s, SettingId id) {
         case SettingId::WindowScale: return s.window_scale;
         case SettingId::Vsync: return s.vsync;
         case SettingId::FrameCap: return s.frame_cap;
-        case SettingId::IntegerScaling: return s.integer_scaling;
+        case SettingId::ScaleMode: return static_cast<double>(s.frame_scale);
         case SettingId::Filter: return static_cast<double>(s.filter);
         case SettingId::HdTiles: return s.hd_tiles;
         case SettingId::PixelAspect: return static_cast<double>(s.pixel_aspect);
@@ -219,7 +220,7 @@ void put_value(Settings& s, SettingId id, double v) {
         case SettingId::WindowScale: s.window_scale = i; return;
         case SettingId::Vsync: s.vsync = i != 0; return;
         case SettingId::FrameCap: s.frame_cap = i; return;
-        case SettingId::IntegerScaling: s.integer_scaling = i != 0; return;
+        case SettingId::ScaleMode: s.frame_scale = static_cast<def::FrameScale>(i); return;
         case SettingId::Filter: s.filter = static_cast<Filter>(i); return;
         case SettingId::HdTiles: s.hd_tiles = i != 0; return;
         case SettingId::PixelAspect: s.pixel_aspect = static_cast<PixelAspect>(i); return;
@@ -694,6 +695,9 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
                         doc.keep_file = true;
                     }
                     if (type == Json::Type::Number && v >= 1) version = v;
+                } else if (key == "integer_scaling" && type == Json::Type::Bool) {
+                    doc.values.frame_scale = scalar == "true" ? def::FrameScale::integer : def::FrameScale::fit;
+                    doc.stored[static_cast<std::size_t>(SettingId::ScaleMode)] = true;
                 } else if (find_setting(key, id) && key == setting_key(id)) {
                     const Kind kind = field(id).kind;
                     const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button || kind == Kind::Spot ? type == Json::Type::String

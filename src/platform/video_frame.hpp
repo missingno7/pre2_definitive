@@ -54,6 +54,9 @@ struct PixelRect {
 // largest whole number that fits, else the picture is shrunk to fit instead) and the width
 // follows from the aspect. Pure function: used by present() and by pointer mapping.
 PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel_aspect,
-                    bool integer_scaling);
+                    def::FrameScale mode);
+inline PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel_aspect, bool integer_scaling) {
+    return fit_frame(out_w, out_h, frame_w, frame_h, pixel_aspect, integer_scaling ? def::FrameScale::integer : def::FrameScale::fit);
+}
 
 }  // namespace pre2::platform

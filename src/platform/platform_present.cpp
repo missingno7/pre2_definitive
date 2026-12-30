@@ -11,10 +11,10 @@
 
 namespace pre2::platform {
 
-PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel_aspect, bool integer_scaling) {
+PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel_aspect, def::FrameScale mode) {
     if (out_w <= 0 || out_h <= 0 || frame_w <= 0 || frame_h <= 0) return {};
     const auto r = def::fit_frame({0, 0, out_w, out_h}, frame_w, frame_h,
-                                  pixel_aspect > 0.0 ? pixel_aspect : 1.0, integer_scaling);
+                                  pixel_aspect > 0.0 ? pixel_aspect : 1.0, mode);
     return {r.x, r.y, r.w, r.h};
 }
 
@@ -108,7 +108,7 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     s.tex_h = frame.height / frame.density;
     int out_w = 0, out_h = 0;
     SDL_GetCurrentRenderOutputSize(s.renderer, &out_w, &out_h);
-    s.last_dst = fit_frame(out_w, out_h, s.tex_w, s.tex_h, frame.pixel_aspect, s.cfg.integer_scaling);
+    s.last_dst = fit_frame(out_w, out_h, s.tex_w, s.tex_h, frame.pixel_aspect, s.cfg.frame_scale);
     s.last_out_w = out_w;
     s.last_out_h = out_h;
     s.have_frame = true;

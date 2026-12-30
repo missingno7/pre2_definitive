@@ -16,6 +16,7 @@
 #pragma once
 
 #include <array>
+#include <definitive/overlay.hpp>
 #include <definitive/scaler.hpp>
 #include <cstddef>
 #include <filesystem>
@@ -74,7 +75,7 @@ struct Settings {
     int window_scale = 3;                // 1..6: window = picture height 200 (crt: 240) x scale
     bool vsync = true;
     int frame_cap = 0;                   // presents per second, 0 = no cap
-    bool integer_scaling = false;
+    def::FrameScale frame_scale = def::FrameScale::fit;
     Filter filter = Filter::Nearest;
     bool hd_tiles = false;
     PixelAspect pixel_aspect = PixelAspect::Square;
@@ -103,7 +104,7 @@ Settings default_settings(bool touch_device);
 
 enum class SettingId : u8 {
     Mode, Aspect, Interpolate, ModernCamera, SmoothTransitions, SmoothFades, RunAhead, Hud, Backdrop,
-    Fullscreen, WindowScale, Vsync, FrameCap, IntegerScaling, Filter, HdTiles, PixelAspect,
+    Fullscreen, WindowScale, Vsync, FrameCap, ScaleMode, Filter, HdTiles, PixelAspect,
     Volume, Mute, Audio, MusicVolume, EffectsVolume, SpatialEffects, Simulation, ResponsiveControls, SkipIntro, StickJumps,
     TouchOpacity, TouchLeftHanded, TouchLookAlways, TouchFixedStick,
     TouchFirst,   // + TouchPart
