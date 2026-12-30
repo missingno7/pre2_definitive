@@ -56,6 +56,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+include(cmake/engine.cmake)
 set(PRE2_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 # Windows resources (version info, optional icon) of the program: needs the RC language.
