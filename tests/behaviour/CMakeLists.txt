@@ -1,7 +1,7 @@
 # The behaviour corpus: gameplay facts recorded from the reference, replayed on the native game
 # (verification/behaviour/README.md). One test per family.
 add_executable(pre2-behaviour-test replay_test.cpp)
-target_link_libraries(pre2-behaviour-test PRIVATE pre2-runtime)
+target_link_libraries(pre2-behaviour-test PRIVATE pre2-runtime pre2-render)
 pre2_warnings(pre2-behaviour-test)
 if(PRE2_GAME_DATA)
   file(GLOB corpus CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/corpus/*.txt")

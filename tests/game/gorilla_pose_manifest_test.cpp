@@ -1,4 +1,4 @@
-#include "game/boss_internal.hpp"
+#include "../gorilla_shown.hpp"
 #include "game/tables/boss.hpp"
 #include <definitive/composition.hpp>
 
@@ -12,8 +12,7 @@ namespace {
 using namespace pre2;
 using boss_detail::GorillaPart;
 
-constexpr std::array<std::string_view, kBossPoseCount> roles{
-    "anchor", "body", "head", "guard_arm", "strike_arm"};
+using inspection::roles;
 
 const tables::BossJoint& joint(u16 parent, u16 child) {
     for (const auto& candidate : tables::kBossJointTable)
@@ -55,6 +54,23 @@ bool validate_case(unsigned op, bool mirrored, bool lowered, std::ostream& manif
                 return false;
         }
     }
+
+    std::array<SceneSprite, kBossPartSlots> shown{};
+    inspection::GorillaSlots slots{};
+    for (unsigned n = 0; n < kBossPartSlots; ++n) {
+        auto& sprite = shown[n];
+        const auto& source = pose.at(authored.slot_part[n]);
+        sprite.world_x = source.x;
+        sprite.world_y = source.y;
+        sprite.mirror = frame_mirrored(source.frame);
+        sprite.frame = frame_number(source.frame);
+        slots[n] = &sprite;
+    }
+    if (inspection::shown_roles(slots) != authored.slot_part) return false;
+    ++shown[0].world_x;
+    if (inspection::shown_roles(slots)) return false;
+    slots[0] = nullptr;
+    if (inspection::shown_roles(slots)) return false;
 
     std::array<def::PosePart, kBossPoseCount> parts{};
     // The production sprite pass runs slots 115 down through 0. Boss slots 107..103

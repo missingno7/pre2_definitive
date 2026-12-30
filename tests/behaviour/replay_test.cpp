@@ -8,6 +8,7 @@
 //
 // Usage: replay_test <game-data> <corpus file>... [--case <id>] [--print | --facts] [--quick]
 //        --quick: stop at the first difference.
+//        --inspect DIR: capture selected displayed pages from the boss corpus.
 // Exit 0 = all equal, 1 = differences, 2 = usage, 77 = nothing to run (other game data).
 #include <algorithm>
 #include <array>
@@ -19,6 +20,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -28,16 +30,32 @@
 #include <utility>
 #include <vector>
 
+#include <definitive/inspection.hpp>
+
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "game/present.hpp"
 #include "gorilla_coverage.hpp"
+#include "../gorilla_shown.hpp"
+#include "render/assets.hpp"
+#include "render/faithful.hpp"
+#include "render/frame.hpp"
 #include "runtime/game.hpp"
 
 namespace {
 
 using namespace pre2;
 using Facts = std::map<std::string, std::string>;
+
+struct InspectionContext {
+    InspectionContext(const assets::AssetStore& assets, def::InspectionWriter& output)
+        : writer(output), sprites(assets.assets().sprites) {}
+    def::InspectionWriter& writer;
+    render::SpriteSource sprites;
+    std::array<std::optional<assets::LevelAssets>, 16> levels{};
+    std::array<unsigned, 4> counts{};
+    std::array<std::set<std::string>, 4> signatures{};
+};
 
 inspection::GorillaCoverage gorilla;
 
@@ -265,7 +283,8 @@ u8 key_code(const std::string& n) {
 
 class Replay {
 public:
-    Replay(const assets::AssetStore& store, const Case& c) : c_(c) {
+    Replay(const assets::AssetStore& store, const Case& c, InspectionContext* inspect = nullptr)
+        : c_(c), store_(store), inspect_(inspect) {
         Game::Options o;
         Game::DirectStart ds;
         ds.level = static_cast<u8>(c.from_level >= 0 ? c.from_level : c.level);
@@ -387,6 +406,7 @@ private:
         if (!in_case()) return;
         const bool over = frames.contains("gameover");   // it lasts until a key: no length to compare
         if (!over) gorilla.record(game_->state());
+        if (inspect_) inspect_page();
         const Tick t = facts(game_->state(), over, std::find(flow.begin(), flow.end(), "!ending") != flow.end());
         last_key_ = key();
         if (fresh_) {   // the level's lists are the level's, not the case's
@@ -433,6 +453,107 @@ private:
         }
     }
 
+    void inspect_page() {
+        const Scene& scene = game_->scene();
+        if (scene.kind != SceneKind::Gameplay || scene.game.sprites.empty()) return;
+        if (scene.level != 2 && scene.level != 8) return;
+        inspection::GorillaSlots slots{};
+        unsigned boss_normal = 0, boss_flash = 0;
+        bool hero_black = false, hero_normal = false;
+        for (const SceneSprite& s : scene.game.sprites) {
+            if (s.margin_only) continue;
+            if (s.slot >= kSlotBossPart0 && s.slot < kSlotBossPart0 + kBossPartSlots) {
+                slots[s.slot - kSlotBossPart0] = &s;
+                boss_normal += s.pass == def::SpriteEffect::Normal;
+                boss_flash += s.pass == def::SpriteEffect::Flash;
+            }
+            if (s.slot == kSlotPlayer && s.effect_phase() && s.effect_phase()->kind == def::EffectKind::Blink) {
+                hero_black |= s.pass == def::SpriteEffect::Black;
+                hero_normal |= s.pass == def::SpriteEffect::Normal;
+            }
+        }
+        constexpr std::array categories{"gorilla normal", "gorilla full flash", "hero blink black", "hero blink normal"};
+        const std::array eligible{boss_normal == kBossPartSlots, boss_flash == kBossPartSlots, hero_black, hero_normal};
+        std::size_t category_index = 0;
+        while (category_index < eligible.size() &&
+               (!eligible[category_index] || inspect_->counts[category_index] >= 3)) ++category_index;
+        if (category_index == eligible.size()) return;
+        const auto category = categories[category_index];
+        std::ostringstream signature;
+        for (const SceneSprite& s : scene.game.sprites) {
+            const bool member = category_index < 2
+                                    ? s.slot >= kSlotBossPart0 && s.slot < kSlotBossPart0 + kBossPartSlots
+                                    : s.slot == kSlotPlayer;
+            if (member && !s.margin_only)
+                signature << s.slot << ':' << s.frame << ':' << s.mirror << ':' << unsigned(s.pass) << ':'
+                          << s.world_x << ':' << s.world_y << ';';
+        }
+        if (!inspect_->signatures[category_index].insert(signature.str()).second) return;
+        auto& level = inspect_->levels.at(scene.level);
+        if (!level) level = store_.load_level(scene.level);
+        render::RenderAssets ra{&store_.assets(), &*level, &inspect_->sprites};
+        render::IndexedFrame indexed;
+        render::render_faithful(scene, ra, indexed);
+        std::vector<def::Color> rgba(indexed.pixels.size());
+        if (indexed.blank) std::fill(rgba.begin(), rgba.end(), def::Color{0, 0, 0, 255});
+        else {
+            const auto palette = render::display_palette(indexed.palette);
+            std::transform(indexed.pixels.begin(), indexed.pixels.end(), rgba.begin(),
+                           [&](u8 pixel) { return palette[pixel]; });
+        }
+        const auto mapping = inspection::shown_roles(slots);
+        auto identity = [&](boss_detail::GorillaPart part) {
+            const auto it = std::ranges::find(*mapping, static_cast<u8>(part));
+            const auto& s = *slots.at(static_cast<std::size_t>(it - mapping->begin()));
+            return def::VisualId{s.slot, s.gen};
+        };
+        std::vector<def::InspectedPart> parts;
+        parts.reserve(scene.game.sprites.size());
+        for (const SceneSprite& s : scene.game.sprites) {
+            if (s.margin_only || s.frame >= store_.assets().sprites.size()) continue;
+            const assets::SpriteFrame& frame = store_.assets().sprites[s.frame];
+            def::InspectedPart p;
+            p.object.id = {s.slot, s.gen};
+            p.object.asset = s.frame;
+            p.object.size = {double(frame.width), double(frame.height)};
+            p.object.position = {double(s.world_x - frame.hot_x_for(s.mirror)),
+                                 double(s.world_y + frame.hot_y - frame.height)};
+            p.object.effect = s.pass;
+            p.object.effect_phase = s.effect_phase();
+            p.source = "planar";
+            if (s.slot >= kSlotBossPart0 && s.slot < kSlotBossPart0 + kBossPartSlots) {
+                using boss_detail::GorillaPart;
+                if (mapping) {
+                    const auto role = mapping->at(s.slot - kSlotBossPart0);
+                    p.role = "Gorilla / " + std::string(inspection::roles.at(role));
+                    const auto part = static_cast<GorillaPart>(role);
+                    if (part != GorillaPart::Anchor) {
+                        p.object.owner = identity(GorillaPart::Anchor);
+                        p.object.parent = identity(part == GorillaPart::Body ? GorillaPart::Anchor : GorillaPart::Body);
+                    }
+                } else {
+                    p.role = "Gorilla slot " + std::to_string(s.slot);
+                    p.reason = "No unambiguous complete pose on this page";
+                }
+            } else if (s.slot == kSlotPlayer) {
+                p.role = "Hero";
+            } else if (s.screen_space) {
+                p.role = "Gauge";
+                p.object.position = {double(s.screen_x), double(s.screen_y)};
+            } else {
+                p.role = "Sprite slot " + std::to_string(s.slot);
+            }
+            p.x = s.screen_x; p.y = s.screen_y;
+            p.width = frame.width; p.height = frame.height;
+            p.tex_width = frame.width; p.tex_height = frame.height;
+            p.applied = s.pass; p.mirror = s.mirror;
+            parts.push_back(std::move(p));
+        }
+        const std::string label = "boss case " + c_.id + " tick " + std::to_string(tick_) + " " + category;
+        inspect_->writer.frame(label, indexed.width, indexed.height, rgba, parts);
+        ++inspect_->counts[category_index];
+    }
+
     void on_event(const FlowEvent& e) {
         if (stopped_) return;
         switch (e.kind) {
@@ -475,6 +596,8 @@ private:
     }
 
     const Case& c_;
+    const assets::AssetStore& store_;
+    InspectionContext* inspect_ = nullptr;
     std::unique_ptr<Game> game_;
     std::vector<std::string> out_, flow_, sounds_;
     std::map<std::string, int> frames_;
@@ -562,7 +685,7 @@ std::string fnv64(const std::vector<u8>& d) {
 
 int main(int argc, char** argv) {
     pre2::set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
-    std::string data, only, coverage;
+    std::string data, only, coverage, inspect_path;
     std::vector<std::string> paths;
     bool print = false, quick = false;
     for (int i = 1; i < argc; ++i) {
@@ -571,6 +694,7 @@ int main(int argc, char** argv) {
         else if (a == "--print") print = true;
         else if (a == "--quick") quick = true;
         else if (a == "--gorilla-coverage" && i + 1 < argc) coverage = argv[++i];
+        else if (a == "--inspect" && i + 1 < argc) inspect_path = argv[++i];
         else if (a == "--facts") print = g_facts = true;
         else if (data.empty()) data = a;
         else paths.push_back(a);
@@ -582,6 +706,10 @@ int main(int argc, char** argv) {
     try {
         const assets::FolderSource source{std::filesystem::path(data)};
         const assets::AssetStore store(source);
+        std::unique_ptr<def::InspectionWriter> inspector;
+        std::unique_ptr<InspectionContext> inspect_context;
+        if (!inspect_path.empty()) inspector = std::make_unique<def::InspectionWriter>(inspect_path);
+        if (inspector) inspect_context = std::make_unique<InspectionContext>(store, *inspector);
         int ran = 0, bad = 0, skipped = 0;
         for (const std::string& path : paths) {
             const Corpus corpus = read_corpus(path);
@@ -595,7 +723,8 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 ++ran;
-                const std::vector<std::string> got = Replay(store, c).run();
+                const bool inspect_boss = inspect_context && std::filesystem::path(path).stem() == "boss";
+                const std::vector<std::string> got = Replay(store, c, inspect_boss ? inspect_context.get() : nullptr).run();
                 if (print)
                     for (const std::string& l : got) std::printf("%s\n", l.c_str());
                 std::size_t i = 0;
@@ -608,6 +737,7 @@ int main(int argc, char** argv) {
             }
         }
         if (!coverage.empty() && ran && !bad) gorilla.write(coverage, only.empty() && !skipped);
+        if (inspector && ran && !bad) inspector->finish();
         std::printf("%d cases, %d differ, %d skipped (other level data)\n", ran, bad, skipped);
         return bad ? 1 : ran ? 0 : 77;
     } catch (const std::exception& e) {
