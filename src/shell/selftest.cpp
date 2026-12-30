@@ -50,6 +50,23 @@ int platform_selftest() {
     if (!same_rect(fit_frame(1920, 1080, 320, 200, pa, def::FrameScale::stretch), 0, 0, 1920, 1080))
         return fail_check("stretch ignores pixel aspect");
 
+    if (p.software_renderer()) {
+        // Six source texels cover five output pixels. A half-texel tie
+        // selects different stripes with fixed and floating point steps.
+        std::vector<u32> stripes(768 * 576 + 1);
+        for (int y = 0; y < 576; ++y)
+            for (int x = 0; x < 768; ++x)
+                stripes[y * 768 + x] = static_cast<u32>((x % 16) * 0x110000 + (y % 16) * 0x11);
+        const platform::VideoFrame hd{768, 576, stripes, 1.0, 4};
+        std::vector<u32> actual;
+        int w = 0, h = 0;
+        if (!p.present_and_read(hd, nullptr, actual, w, h)) return fail_check("HD readback");
+        const auto expected = compose_window(w, h, hd, {}, cfg.frame_scale, cfg.filter, true);
+        if (actual.size() != expected.size()) return fail_check("HD output dimensions");
+        for (std::size_t i = 0; i < actual.size(); ++i)
+            if ((actual[i] ^ expected[i]) & 0xFFFFFFu) return fail_check("HD nearest sampling", std::to_string(i));
+    }
+
     std::vector<u32> picture(320 * 200);
     for (std::size_t i = 0; i < picture.size(); ++i) picture[i] = static_cast<u32>((i % 320) * 255 / 319) * 0x010101u;
     std::vector<float> silence;
@@ -193,23 +210,31 @@ const char* scene_name(const Scene& s) {
 
 // The window as the player sees it: the picture letterboxed as present() places it, the UI
 // layer stretched over it. For --selftest-window-shot.
-std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, def::FrameScale frame_scale, def::Filter filter) {
+std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, def::FrameScale frame_scale, def::Filter filter, bool software) {
     std::vector<u32> out(static_cast<std::size_t>(ww) * static_cast<std::size_t>(wh), 0xFF000000u);
     const platform::PixelRect r = platform::fit_frame(ww, wh, f.width / f.density, f.height / f.density, f.pixel_aspect, frame_scale);
     auto mode = def::scaler(filter);
     if (f.density > 1) mode = {"HD", 1, mode.sampling};
-    std::vector<def::Color> source(f.xrgb.size()), scratch;
-    std::transform(f.xrgb.begin(), f.xrgb.end(), source.begin(), [](u32 c) {
+    std::vector<def::Color> source(static_cast<std::size_t>(f.width) * f.height), scratch;
+    const auto visible = f.xrgb.first(source.size());
+    std::transform(visible.begin(), visible.end(), source.begin(), [](u32 c) {
         return def::Color{u8(c >> 16), u8(c >> 8), u8(c), 255};
     });
     const auto pixels = def::prepare(mode, f.width, f.height, source, scratch);
     const int w = f.width * mode.factor, h = f.height * mode.factor;
     auto read = [&](int x, int y) { return pixels[std::clamp(y, 0, h - 1) * w + std::clamp(x, 0, w - 1)]; };
+    // SDL software nearest uses a truncated 16.16 step on both axes.
+    // Model it only for readback. Keep logical captures backend-independent.
+    const auto nearest = [software](int i, int src, int dst, double centre) {
+        if (!software) return int(centre);
+        const auto step = (static_cast<i64>(src) << 16) / dst;
+        return static_cast<int>((step / 2 + i * step) >> 16);
+    };
     for (int y = 0; y < r.h; ++y) {
         const double sy = (y + 0.5) * h / r.h;
         for (int x = 0; x < r.w; ++x) {
             const double sx = (x + 0.5) * w / r.w;
-            auto pixel = read(int(sx), int(sy));
+            auto pixel = read(nearest(x, w, r.w, sx), nearest(y, h, r.h, sy));
             if (mode.sampling == def::Sampling::linear) {
                 const int ix = int(std::floor(sx - 0.5)), iy = int(std::floor(sy - 0.5));
                 auto component = [&](u8 def::Color::*channel) {

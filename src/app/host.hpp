@@ -68,8 +68,8 @@ struct PointerInput {
     bool finger = false;  // only real contact can reveal a previously unknown touchscreen
 };
 
-// The user-interface layer drawn over the picture: window / scale pixels, 0xAARRGGBB with
-// straight alpha, stretched over the whole window. `version` changes when the pixels do.
+// Overlay in window / scale units. The selected backend receives straight-alpha
+// ARGB pixels or drawing commands. The version tracks changes to bitmap uploads.
 struct UiLayer {
     int width = 0, height = 0;
     std::span<const u32> argb;

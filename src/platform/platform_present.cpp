@@ -59,6 +59,11 @@ void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
     ++impl_->presented;
 }
 
+bool Platform::software_renderer() const {
+    const char* name = SDL_GetRendererName(impl_->renderer);
+    return name && std::strcmp(name, "software") == 0;
+}
+
 bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std::vector<u32>& xrgb, int& width, int& height) {
 #if defined(__vita__)
     // SDL reads what the display shows there, not what has just been drawn: it has to get there first.
@@ -97,7 +102,8 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
         return false;
     }
     if (!s.picture) s.picture = std::make_unique<def::sdl::Picture>(s.renderer);
-    s.picture->upload_xrgb(frame.width, frame.height, frame.xrgb, s.cfg.filter, frame.density > 1, frame.serial);
+    const auto visible = frame.xrgb.first(static_cast<std::size_t>(frame.width) * frame.height);
+    s.picture->upload_xrgb(frame.width, frame.height, visible, s.cfg.filter, frame.density > 1, frame.serial);
     s.tex_w = frame.width / frame.density;
     s.tex_h = frame.height / frame.density;
     int out_w = 0, out_h = 0;

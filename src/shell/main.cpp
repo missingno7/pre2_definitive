@@ -660,7 +660,9 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             }
             // A graphics chip may round a colour or an edge the other way: a pixel counts when it is
             // unlike the one that should be there and all around it.
-            const std::vector<u32> wanted = shell::compose_window(ww, wh, last_presented, last_ui, store.active().frame_scale, store.active().filter);
+            const std::vector<u32> wanted = shell::compose_window(ww, wh, last_presented, last_ui,
+                                                                  store.active().frame_scale, store.active().filter,
+                                                                  p->software_renderer());
             const auto alike = [](u32 a, u32 b) {
                 for (const int sh : {16, 8, 0})
                     if (std::abs(static_cast<int>((a >> sh) & 0xFF) - static_cast<int>((b >> sh) & 0xFF)) > 10) return false;

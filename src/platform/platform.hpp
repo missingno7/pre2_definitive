@@ -145,6 +145,8 @@ public:
     // (with vsync, after waiting for the display). Skipped while suspended.
     void present(const VideoFrame& frame, const UiLayer* ui = nullptr);
 
+    bool software_renderer() const;
+
     // The same, and gives what the display's renderer made of it, read back from the graphics
     // chip: XRGB pixels, `width` x `height`. False if that is not possible. Slow, for tests.
     bool present_and_read(const VideoFrame& frame, const UiLayer* ui, std::vector<u32>& xrgb, int& width, int& height);

@@ -28,9 +28,8 @@ struct VideoFrame {
     u64 serial = 0;    // Zero disables upload reuse.
 };
 
-// A user-interface layer: 0xAARRGGBB with straight alpha, `width * height` pixels, stretched
-// over the whole window (nearest neighbour) and blended over the picture. `version` changes
-// whenever the pixels do (an unchanged layer is not uploaded again).
+// Either straight-alpha ARGB stretched over the window with nearest sampling
+// or commands for the output-resolution renderer. Version guards bitmap uploads.
 struct UiLayer {
     int width = 0;
     int height = 0;
