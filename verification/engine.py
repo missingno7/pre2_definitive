@@ -60,24 +60,38 @@ def observations(path):
 def check(name):
     sc = root / "verification/scenarios" / (name + ".scn")
     ref, base = [proof / (name + ext) for ext in (".ref", ".base")]
-    run(control, "--assets", args.data, "--scenario", sc, "--out", ref)
+    # These two routes have a known exact reference stream from boot. Other
+    # routes have documented differences in the reference machine's timers.
+    exact_audio = name in ("fe_beginner", "fe_expert")
+    def audio_args(tag):
+        return ["--pcm", proof / f"{name}.{tag}.pcm"] if exact_audio else []
+
+    run(control, "--assets", args.data, "--scenario", sc, "--out", ref, *audio_args("ref"))
     common = ["--data", args.data, "--scenario", sc, "--ref", ref]
-    run(baseline, *common, "--trace", base)
+    run(baseline, *common, "--trace", base, *audio_args("base"))
     rates = ("60", "120", "irregular") if name in pilots else ("60",)
     for rate in rates:
         tick = proof / f"{name}.{rate}"
-        run(candidate, *common, "--trace", tick, "--cadence", rate)
+        run(candidate, *common, "--trace", tick, "--cadence", rate, *audio_args("native"))
         if args.peer:
             peer = proof / f"{name}.peer.{rate}"
-            run(args.peer / candidate.relative_to(args.native), *common, "--trace", peer, "--cadence", rate)
+            run(args.peer / candidate.relative_to(args.native), *common, "--trace", peer, "--cadence", rate, *audio_args("peer"))
             if peer.read_bytes() != tick.read_bytes():
                 raise ValueError(f"{name} {rate} peer: {first_difference(observations(peer), observations(tick))}")
         if base.read_bytes() != tick.read_bytes():
             raise ValueError(f"{name} {rate}: {first_difference(observations(base), observations(tick))}")
+    if exact_audio:
+        pcm = (proof / f"{name}.ref.pcm").read_bytes()
+        if len(pcm) != 1732 * 168:
+            raise ValueError(f"{name}: unexpected reference PCM length {len(pcm)}")
+        for tag in (["base", "native", "peer"] if args.peer else ["base", "native"]):
+            if (proof / f"{name}.{tag}.pcm").read_bytes() != pcm:
+                raise ValueError(f"{name}: {tag} PCM differs from reference")
     if name in pilots and first_difference(observations(base), observations(tick)):
         raise ValueError(name)
     result = run(*compare, ref, tick, *ignore_args(name))
-    return f"{name}: {result.strip()} | native exact {','.join(rates)}"
+    sound = " | PCM exact" if exact_audio else ""
+    return f"{name}: {result.strip()} | native exact {','.join(rates)}{sound}"
 
 
 def presentation(build, folder):
