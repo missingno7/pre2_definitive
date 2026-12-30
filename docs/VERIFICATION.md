@@ -11,7 +11,7 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `aaf042a0`. None of the three controls is needed to build or play the game.
+pin is `175610e9`. None of the three controls is needed to build or play the game.
 
 The touch controller now delegates contact ownership, tap latching, button
 sliding and stick geometry to the same pad as Aladdin. The editor, gesture
