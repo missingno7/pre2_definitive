@@ -148,9 +148,16 @@ The small sample and overlapping ranges do not establish a CPU speedup.
 
 The [audited Platforms run](https://github.com/missingno7/pre2_definitive/actions/runs/52789985403)
 built Linux x86-64, Linux ARM64, Switch and Vita from `316c762`. macOS ARM64
-was cancelled before completing. Earlier passing macOS
-results below apply to the earlier revision only. The table below includes
-historical checks that were not repeated on every revision.
+was cancelled before completing. All five jobs subsequently passed in the
+[decoded sprite run](https://github.com/missingno7/pre2_definitive/actions/runs/52797920508)
+at `4ff0e85` with engine `9c902644`. Both Linux jobs exercised the unpacked
+program and AppImage. macOS ran its platform self-test. Switch and Vita were
+cross-builds. The Windows ZIP from an independent local clone passed its
+platform self-test. The pinned Windows build matched the same 35 scenarios
+on both data sets, 94 PNGs and three 601-frame application checks.
+
+The device and emulator results below are historical. The decoded sprite
+change was not re-tested on those devices.
 
 - Raspberry Pi 5 ran the CI AppImage with dummy video and real audio at
   48 kHz for 12 seconds. It delivered 60.0 frames/s, 52.1–60.0 ms queued,
@@ -208,13 +215,13 @@ tests handheld startup. The table distinguishes execution from a successful link
 
 | Target | Checked | Still to check |
 |---|---|---|
-| Windows x64 | MinGW Release with warnings as errors. Public 73/73, prototype 75/75 and integrated 79/79 with data. Clean ZIP allowlist, DLL checks, virtual gamepad self-test, Direct3D 11 and 48 kHz playback. MSVC 2022 SDL-free build and tests. | Physical controller button latency and acoustic latency |
+| Windows x64 | MinGW Release with warnings as errors. Public 73/73, prototype 75/75, integrated 79/79 and decoded sprites 80/80 with data. Clean ZIP allowlist, DLL checks, virtual gamepad self-test, Direct3D 11 and 48 kHz playback. MSVC 2022 SDL-free build and tests. | Physical controller button latency and acoustic latency |
 | Linux x86-64 | GCC application, Clang SDL-free tests, tar and AppImage platform checks under WSL. Pinned SDL build and AppImage checks on hosted Linux. | Physical Steam Deck, gamescope, hotplug during play |
 | Linux ARM64 | Native Raspberry Pi 5 build, display, audio and platform checks. 77 tests passed across the full and targeted runs, one GOG-specific asset test skipped without the matching original EXE. The first transfer omitted scenarios, so the margin test was rerun after restoring the fixtures. AppImage executed on Pi. | Pi 4 and other video drivers |
 | PortMaster | ARM64 ZIP packaging, unpacked game started on Pi | Launcher and controls on a PortMaster device |
 | Android ARMv7 | Physical SM-T580, isolated debug ID. Touch editor, pause, level selector, gameplay and background/foreground. Moved Jump and progress persisted across a test upgrade. | Upgrade from a production-signed APK |
 | Android ARM64 | Debug and unsigned release builds, also built for ARMv7. Application ID `org.pre2.definitive`, version code 102. APK assets inspected, only licence files in the standard build. | ARM64 device and production signing |
-| macOS ARM64 | Hosted build, install and platform self-test at `48052f0` | Cancelled job for `316c762`, interactive Retina display, sound and controller |
+| macOS ARM64 | Hosted build, install and platform self-test at `4ff0e85` | Interactive Retina display, sound and controller |
 | Nintendo Switch | Homebrew cross-build, yuzu handheld and docked | Physical console, dock events and sleep |
 | PlayStation Vita | Homebrew cross-build, Vita3K | Physical console, memory pressure, touch and sleep |
 
