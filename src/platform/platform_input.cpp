@@ -273,36 +273,13 @@ void Platform::Impl::pad_button(int slot, SDL_GamepadButton b, bool down) {
     if (ok) pad_control(slot, kButtonBase + static_cast<int>(pb), down);
 }
 
-void Platform::Impl::pad_stick_update(int slot) {
-    const Pad& p = pads[static_cast<std::size_t>(slot)];
-    const auto dir = [&](int control, int v) {
-        if (v >= kStickPress) pad_control(slot, control, true);
-        else if (v < kStickRelease) pad_control(slot, control, false);
-    };
-    const int x = p.stick_x, y = p.stick_y;
-    dir(kStickLeft, -x);
-    dir(kStickRight, x);
-    dir(kStickUp, -y);     // SDL: up is negative
-    dir(kStickDown, y);
-}
-
-void Platform::Impl::pad_axis(int slot, SDL_GamepadAxis a, int value) {
-    if (slot < 0 || slot >= kMaxPads) return;
-    Pad& p = pads[static_cast<std::size_t>(slot)];
-    switch (a) {
-        case SDL_GAMEPAD_AXIS_LEFTX: p.stick_x = value; pad_stick_update(slot); break;
-        case SDL_GAMEPAD_AXIS_LEFTY: p.stick_y = value; pad_stick_update(slot); break;
-        case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
-        case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: {
-            const int control = kButtonBase + static_cast<int>(a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER
-                                                                   ? PadButton::LeftTrigger
-                                                                   : PadButton::RightTrigger);
-            if (value >= kTriggerPress) pad_control(slot, control, true);
-            else if (value < kTriggerRelease) pad_control(slot, control, false);
-            break;
-        }
-        default: break;
-    }
+void Platform::Impl::pad_axis(int slot, SDL_GamepadAxis axis, Sint16 value) {
+    constexpr def::sdl::DigitalAxes axes{
+        kStickLeft, kStickRight, kStickUp, kStickDown,
+        kButtonBase + static_cast<int>(PadButton::LeftTrigger),
+        kButtonBase + static_cast<int>(PadButton::RightTrigger),
+        {kStickPress, kStickRelease}, {kTriggerPress, kTriggerRelease}};
+    axes.apply(axis, value, [&](int control, bool down) { pad_control(slot, control, down); });
 }
 
 // ------------------------------------------------------------------------------ events
@@ -383,42 +360,19 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         // Pointer hook (see PointerEvent). Positions normalised to the window.
         case SDL_EVENT_MOUSE_MOTION:
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        case SDL_EVENT_MOUSE_BUTTON_UP: {
-            const auto mouse = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.which : e.button.which;
-            if (mouse == SDL_TOUCH_MOUSEID) break;
-            int w = 0, h = 0;
-            SDL_GetWindowSize(window, &w, &h);
-            if (w <= 0 || h <= 0) break;
-            PointerEvent p;
-            p.device = PointerEvent::Device::Mouse;
-            if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                p.phase = PointerEvent::Phase::Move;
-                p.x = e.motion.x / static_cast<float>(w);
-                p.y = e.motion.y / static_cast<float>(h);
-            } else {
-                p.phase = e.button.down ? PointerEvent::Phase::Down : PointerEvent::Phase::Up;
-                p.id = e.button.button;
-                p.x = e.button.x / static_cast<float>(w);
-                p.y = e.button.y / static_cast<float>(h);
-            }
-            sink->pointers.push_back(p);
-            break;
-        }
+        case SDL_EVENT_MOUSE_BUTTON_UP:
         case SDL_EVENT_FINGER_DOWN:
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED: {
-            if (!def::sdl::screen_contact(e.tfinger.touchID)) break;
-            PointerEvent p;
-            p.device = PointerEvent::Device::Finger;
-            p.phase = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Phase::Down
-                      : e.type == SDL_EVENT_FINGER_MOTION ? PointerEvent::Phase::Move
-                      : e.type == SDL_EVENT_FINGER_UP     ? PointerEvent::Phase::Up
-                                                          : PointerEvent::Phase::Cancel;
-            p.id = e.tfinger.fingerID;
-            p.x = e.tfinger.x;
-            p.y = e.tfinger.y;
-            sink->pointers.push_back(p);
+            if (const auto p = def::sdl::normalized_pointer(window, e)) {
+                using Phase = PointerEvent::Phase;
+                using Device = PointerEvent::Device;
+                const auto phase = p->phase == def::sdl::Phase::down ? Phase::Down
+                                 : p->phase == def::sdl::Phase::move ? Phase::Move
+                                 : p->phase == def::sdl::Phase::up ? Phase::Up : Phase::Cancel;
+                sink->pointers.push_back({p->finger ? Device::Finger : Device::Mouse, phase, p->id, p->x, p->y});
+            }
             break;
         }
         default:

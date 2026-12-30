@@ -34,9 +34,6 @@ struct Platform::Impl {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
     std::unique_ptr<def::sdl::Picture> picture;
-    std::vector<def::Color> rgba;
-    u64 uploaded = 0;
-    Filter uploaded_filter = Filter::Nearest;
 #ifdef PRE2_TTF
     std::unique_ptr<def::sdl::Overlay> overlay;
 #endif
@@ -65,7 +62,6 @@ struct Platform::Impl {
     def::sdl::Gamepads<kMaxPads> gamepads;
     struct Pad {
         PadLabels labels = PadLabels::Xbox;
-        int stick_x = 0, stick_y = 0;   // -32768..32767
         std::array<bool, kPadControls> down{};
     };
     std::array<Pad, kMaxPads> pads{};
@@ -78,8 +74,7 @@ struct Platform::Impl {
     void handle_key(const SDL_KeyboardEvent& e);
     void pad_control(int slot, int control, bool down);
     void pad_button(int slot, SDL_GamepadButton b, bool down);
-    void pad_axis(int slot, SDL_GamepadAxis a, int value);
-    void pad_stick_update(int slot);
+    void pad_axis(int slot, SDL_GamepadAxis a, Sint16 value);
     void open_pad(SDL_JoystickID id);
     void close_pad(SDL_JoystickID id);
     int pad_slot(SDL_JoystickID id) const;
