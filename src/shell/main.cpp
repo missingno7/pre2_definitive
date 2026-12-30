@@ -790,6 +790,17 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         return session->game().now() >= selftest_end;
     };
 
+    // The first console swap can take longer than the entire PCM queue.
+    // Present the startup scene before the real-time loop starts producing sound.
+    // Offline captures and frame-limited runs must present exactly the requested frames.
+    if ((kConsole || o.handheld) && !capturing && o.frames <= 0 && p->audio().available()) {
+        const i64 start = p->now_ns();
+        const auto initial = hooks.frame();
+        const auto ui = hooks.ui();
+        p->present(initial, ui.width > 0 ? &ui : nullptr);
+        if (selftest) platform::print_out("selftest: initial presentation %.1f ms at %.6f s logical\n",
+                                         static_cast<double>(p->now_ns() - start) * 1e-6, session->game().now().seconds());
+    }
     const i64 wall0 = p->now_ns();
     shell::LoopResult r;
     try {
