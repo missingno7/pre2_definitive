@@ -86,6 +86,8 @@ int platform_selftest() {
                                              std::to_string(r.w) + "," + std::to_string(r.h));
     }
     if (!same_rect(fit_frame(800, 800, 640, 400, 1.0, false), 0, 150, 800, 500)) return fail_check("fit square");
+    if (!same_rect(fit_frame(1920, 1080, 320, 200, pa, def::FrameScale::stretch), 0, 0, 1920, 1080))
+        return fail_check("stretch ignores pixel aspect");
 
     std::vector<u32> picture(320 * 200);
     for (std::size_t i = 0; i < picture.size(); ++i) picture[i] = static_cast<u32>((i % 320) * 255 / 319) * 0x010101u;

@@ -124,6 +124,17 @@ void settings_json(const std::filesystem::path& dir) {
     check(again.values == doc.values && again.unknown.size() == 2 && again.unknown[0].raw_value == doc.unknown[0].raw_value &&
               again.unknown[1].raw_value == "\"caf\\u00e9\"",
           "round trip");
+    check(defaults.frame_scale == def::FrameScale::fit, "fit by default");
+    check(parse_settings(R"({"integer_scaling":true})", defaults, doc, warnings) &&
+              doc.values.frame_scale == def::FrameScale::integer && doc.unknown.empty(), "legacy integer");
+    const auto migrated = serialize_settings(doc);
+    check(migrated.find("integer_scaling") == std::string::npos &&
+              parse_settings(migrated, defaults, again, warnings) && again.values == doc.values, "save migrated scale");
+    check(parse_settings(R"({"integer_scaling":false})", defaults, doc, warnings) &&
+              doc.values.frame_scale == def::FrameScale::fit, "legacy fit");
+    check(parse_settings(R"({"scaling":"stretch"})", defaults, doc, warnings) &&
+              doc.values.frame_scale == def::FrameScale::stretch &&
+              parse_settings(serialize_settings(doc), defaults, again, warnings) && again.values == doc.values, "stretch round trip");
     // Invalid known values fall back per key; siblings survive.
     warnings.clear();
     check(parse_settings(R"({"mode": "bogus", "mute": "yes", "volume": 30, "window_scale": 2.5, "fullscreen": true})", defaults, doc, warnings),
