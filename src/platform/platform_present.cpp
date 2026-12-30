@@ -105,6 +105,10 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
             s.rgba[i] = {u8(rgb >> 16), u8(rgb >> 8), u8(rgb), 255};
         }
         s.picture->upload(frame.width, frame.height, s.rgba, def::scaler(s.cfg.filter), frame.density > 1);
+        // The game picture is opaque. Blending it over the cleared window is
+        // especially costly on SDL's software renderer. The UI blends separately.
+        if (!SDL_SetTextureBlendMode(s.picture->get(), SDL_BLENDMODE_NONE))
+            throw std::runtime_error(SDL_GetError());
         s.uploaded = frame.serial;
         s.uploaded_filter = s.cfg.filter;
     }
