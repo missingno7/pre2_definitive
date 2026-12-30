@@ -18,6 +18,24 @@ three platform files. The same Windows comparison passed 35 scenarios,
 94 PNGs and 601 frames in each mode. All 80 tests and the five font checks
 passed. The gorilla manifest still validates with the new logical root support.
 
+At `7ee1f4c`, direct SDL calls in the three changed platform files fell
+from 54 to 46. [Platforms](https://github.com/missingno7/pre2_definitive/actions/runs/52803123165)
+passed Linux x86-64, Linux ARM64, macOS ARM64, Switch and Vita. GitHub
+could not allocate the first macOS runner. The retry succeeded. The
+Windows ZIP and the ARM64 CI AppImage on a physical Raspberry Pi 5 both
+passed `--platform-selftest` with dummy video, 120 frames in 2.00 s and
+stereo output at 44.1 kHz. This checks device operation, not audible latency.
+
+The clean Android debug APK contained SDL and the client for armeabi-v7a
+and arm64-v8a. A second debug build changed only the application ID to
+`org.pre2.definitive.migration` for the ARMv7 SM-T580. The process survived
+two background transitions. The first Android activity wait stayed pending
+although the game had focus and responded to touch. A repeat without the
+wait restored the exact pause PNG. Touch opened the layout editor and Back
+restored the same pause image. The temporary installation was removed.
+No ARM64 Android hardware, Switch, Vita or console emulator was tested in
+this pass.
+
 The follow-up to `0cbcdc8` shares the bitmap publication and upload code with
 Aladdin. It removes 41 net lines from eight client source files. Windows
 passed 79/79 tests and 5/5 optional font checks. Repeating the comparison
@@ -161,8 +179,8 @@ cross-builds. The Windows ZIP from an independent local clone passed its
 platform self-test. The pinned Windows build matched the same 35 scenarios
 on both data sets, 94 PNGs and three 601-frame application checks.
 
-The device and emulator results below are historical. The decoded sprite
-change was not re-tested on those devices.
+The device and emulator results below are historical. See the current
+controller and display checks at the top of this section.
 
 - Raspberry Pi 5 ran the CI AppImage with dummy video and real audio at
   48 kHz for 12 seconds. It delivered 60.0 frames/s, 52.1–60.0 ms queued,
