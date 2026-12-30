@@ -13,7 +13,7 @@ which file is which.
 |---|---|---|
 | 1: no licence granted | the original game as reconstructed: its logic, state and constant tables, its course through start-up, menus, screens and levels, the decoders of its files, its music player and mixer, its renderer; the maps of the original program and the comparison with it; the icon | `src/game/` (without `follow_camera.*`), `src/runtime/`, `src/assets/`, `src/audio/` (without `output_stage.*`, `enhanced_engine.*`), `faithful.*`, `screens.*`, `assets.*` and `frame.*` of `src/render/`; `docs/ROUTINE_MAP.md`, `docs/STATE_MAP.md`, `docs/TABLE_MAP.md`, `tools/gen_tables.py`, `tools/tables_spec.py`, `tools/state_map/`, `tools/headless/`, `verification/`, the expected values in `tests/`; `tools/icon_grid.png` and the files generated from it |
 | 2: MIT | everything written for Prehistorik 2 Definitive that does not derive from the original: the presenter (smooth movement, widescreen, transitions, fades), the modern camera, the enhanced mixer and the output stage, the interface and touch controls, the program and its platform layer, tests, tools, the Android app, build scripts and documentation | the rest of `src/`, `tests/`, `tools/`, `cmake/`, `android/`, `docs/`, `.github/` |
-| 3: their own licences | SDL 3, the VGA 8x8 font, the GCC runtime | [THIRD_PARTY.md](../THIRD_PARTY.md) |
+| 3: their own licences | Definitive Engine (including its adaptations of MIT code from this project), SDL 3, the VGA 8x8 font, the GCC runtime | [THIRD_PARTY.md](../THIRD_PARTY.md) |
 
 The optional modes that live inside files of part 1 (the widescreen simulation, the modern
 camera's place in the game's view) were written here; the files they live in stay in part 1.

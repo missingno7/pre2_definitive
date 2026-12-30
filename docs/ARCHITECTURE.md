@@ -66,8 +66,13 @@ Rules:
   retains its logical clocks, pause rules, input sampling and replay decisions.
   The platform adapter maps lifecycle, keyboard, controller and touchscreen events.
   The app retains the two binding slots, menu pages, touch layout and level selector.
-  The engine reads bounded text and replaces files atomically. The app owns the JSON
+  The engine reads bounded text and replaces files via a temporary file (see the console
+  exceptions in [Platforms](PLATFORMS.md)). The app owns the JSON
   schema, migration rules and existing application-specific storage paths.
+- On consoles and with `--handheld`, the application presents the initial scene
+  at logical time zero before starting the real-time loop. This keeps first-use GPU
+  work from emptying the initial audio queue. Frame-limited runs and fixed-step
+  captures still present exactly their requested frames.
 - The display adapter places one opaque picture, then the UI. The default UI uses
   the public bitmap font. A font build paints the same commands at output resolution.
   An HD sheet never changes input coordinates or collision geometry.
@@ -83,9 +88,10 @@ CMake (3.20+), C++20, C11 for reused C. Each directory owns its `CMakeLists.txt`
 file only adds subdirectories and options. Targets: `pre2-core`, `pre2-assets`, `pre2-game`,
 `pre2-audio`, `pre2-runtime`, `pre2-render`, `pre2-app`, `pre2` (the SDL3 program,
 `PRE2_BUILD_APP`), `pre2-headless` and the other tools (`PRE2_BUILD_TOOLS`), tests
-(`PRE2_BUILD_TESTS`, CTest). The engine targets build with nothing but a C++20 compiler.
+(`PRE2_BUILD_TESTS`, CTest). The shared static library and the SDL-free targets build with a C++20 toolchain
+once the [pinned sources](BUILDING.md#definitive-engine) are available.
 
-Warnings: `-Wall -Wextra -pedantic` (or `/W4`), clean. No compiler extensions, no
+Warnings: `-Wall -Wextra -pedantic` (or `/W4`), clean. Console SDKs require extensions for POSIX names. No
 `__int128`, no `std::format` (GCC 12 must build it). Signed overflow is never relied on:
 wrapping arithmetic is done in unsigned types.
 

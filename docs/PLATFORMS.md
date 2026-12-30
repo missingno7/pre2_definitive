@@ -43,10 +43,12 @@ Switch. [CONTROLS.md](CONTROLS.md) has the rest.
 - **Vita.** VitaSDK's compiler and SDL3 itself, whose renderer for the console has its shaders
   ready, so `libshacccg.suprx` is not needed. The touch pad on the back is off, the processor runs
   at 444 MHz.
-- **Memory.** 32 MB at most in a game with the widescreen picture and the enhanced audio (counted
-  on Linux); the Vita's program has 128 MB. A stack of 256 KB is enough.
+- **Memory.** The earlier Linux measurement of 32 MB excluded optional HD art.
+  The Vita reserves 128 MB. Sixteen 1024-square indexed sheets alone take 16 MiB,
+  before output buffers and GPU textures. Leave custom packs off for baseline tests.
+  Peak usage with a full pack on physical consoles has not been measured.
 - **Their file systems** do not rename onto a file that is there, so settings are written with one
-  step more (`core/replace_file.hpp`).
+  step more (Definitive Engine, `src/settings_file.cpp`).
 
 ### What the emulators showed
 
@@ -84,7 +86,7 @@ scripted self-test, silent: 60 pictures a second at 2560x1440 with the smooth wi
 run-ahead, about a tenth of one core, 94 MB.
 
 There are no windows there, so the program always takes the whole screen, whatever the settings say.
-It has to choose the screen's mode itself (`screen_mode` in `platform/platform.cpp`): left alone, SDL
+It has to choose the screen's mode itself (`def::sdl::configure_display` in `sdl_picture.hpp`): left alone, SDL
 takes the one nearest to the size of a window, and the screen's own mode can be 4K at 30 Hz. It takes
 the screen's own mode, or, if that is slower than 50 Hz, the largest of the same shape that is not.
 "Could not restore CRTC" in the log at the end comes from SDL; the console is back as it was.

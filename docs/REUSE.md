@@ -1,5 +1,8 @@
 # Reuse inventory
 
+This is the historical survey from before implementation. The current module
+boundaries are in [Architecture](ARCHITECTURE.md#definitive-engine-boundaries).
+
 What the enhanced presenter, the app layer and the product shell can lift from the three sibling
 projects. Read-only survey; nothing is copied yet. Paths: `RECON` = `D:\Prog\pre2_recon`, `PORT` =
 `external/refs/pre2_port` (Python, presentation ideas only), `SKY` = `D:\Prog\skyroads_definitive`.

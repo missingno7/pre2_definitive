@@ -3,6 +3,137 @@
 The native engine is compared tick by tick with the verified C reconstruction
 (`pre2_recon`) through the semantic traces of `verification/TRACE.md`.
 
+## Definitive Engine migration
+
+The regression baseline is the public port at `e1fdcad`, kept in a detached worktree.
+The integration prototype has an independent Git root (`ccd1bb9`). At that root the
+game, tests and tools had the same contents as the public port. The differences
+were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
+were replayed by subsystem, keeping the public project, file names and distribution
+scripts. The other independent control is the C reconstruction at `314aa21`. The library
+pin is `804e87a9`. None of the three controls is needed to build or play the game.
+
+### Repeating the comparison
+
+Use a single-configuration CMake generator. Build the [offline tracer](../verification/README.md)
+prerequisite first. Set `GAME_DATA` to a GOG game directory and `SDL3_DIR` to the SDL3
+CMake package. If the detached control already exists, use its path and skip worktree creation.
+
+```sh
+git worktree add --detach ../pre2-baseline e1fdcad
+cmake -S ../pre2-baseline -B build/reference -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DSDL3_DIR="$SDL3_DIR" -DPRE2_GAME_DATA="$GAME_DATA" -DPRE2_BUILD_VERIFICATION=ON
+cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DSDL3_DIR="$SDL3_DIR" -DPRE2_GAME_DATA="$GAME_DATA" -DPRE2_WERROR=ON
+cmake --build build/reference
+cmake --build build/native
+ctest --test-dir build/reference --output-on-failure --no-tests=error
+ctest --test-dir build/native --output-on-failure --no-tests=error
+python -B verification/engine.py --data "$GAME_DATA" --reference build/reference \
+  --native build/native --all --presentation --application
+```
+
+Add `--alternate-data PATH` for the floppy release and `--peer BUILD` for a third native
+runner and presenter. For an engine outside the default locations, pass `--engine PATH`
+to select its source tree. The application comparison uses dummy SDL video and a
+fixed logical step. It requires the public executable name only in the baseline and
+candidate. Keep all generated captures and traces in ignored build directories.
+
+### Feature parity
+
+| Area | Evidence on this branch |
+|---|---|
+| Simulation, input records, demo playback, codes, deaths, bosses and endings | 35 scenarios equal to the C tracer under the existing exclusions. Native traces byte-identical to both native controls. Four pilots also at 120 Hz and irregular cadence. The mutation test found the changed player field and detected a missing observation. |
+| Original display and long runs | 35 frame comparisons, 35 displayed picture comparisons and 16 seeded soak runs passed the existing checks. The original timing and VGA exceptions below still apply. |
+| Other game data | 35 floppy scenarios with frame and PCM hashes matched both native controls. The public port is the control for these data. |
+| Faithful, Enhanced, Widescreen, cameras, prediction, transitions and palette | 94 identical presenter PNGs across three builds. The application additionally matched the public port for 601 frames and a final readback per mode (10 s at 60 Hz). The wide run reached a 352-pixel simulation view. The suite also exercises 480 and 640. |
+| HD graphics and effects | Generated 2x terrain matched 36 frames, then 123,930 changed subpixels stayed within the intended mask and the HUD was unchanged. Boss pose tests write `gorilla-poses.tsv` (parts) and `gorilla-coverage.tsv` (observed script placements). Zero placements do not prove a pose is unreachable. |
+| Sound | Both boot routes yielded 290,976 identical PCM bytes each across the C control and all three native builds. Device-rate mixing, spatial effects and switching paths have separate tests. See Sound below for the limits of exact PCM comparisons. |
+| Input, settings, progress | Rebinding, controller removal, pause, level selection, run-ahead response and layout tests passed. A v2 profile with integer scaling, secondary bindings and moved touch controls survived an unrelated edit. Application identifiers and storage paths are unchanged. |
+| Menu output and filters | Pause, settings, layout editor and level selector across nearest, linear, pixel-art and contour reported zero mismatching pixels with both bitmap and optional font builds. Readback uses the existing neighbourhood comparison. |
+
+### Timing and memory
+
+Release builds ran level 0 with `--no-settings-file --mode widescreen --interpolate
+--no-vsync --frame-cap 60 --volume 0` and each audio mode. These are individual runs.
+CPU is process time. Peak working set includes graphics and runtime
+allocations. The SDL queue measures audio before submission and excludes downstream
+latency. Input timings cover event processing only.
+
+| Windows x64, Direct3D 11, 48 kHz, 15 s | Frames/s | CPU s | Peak MiB | Queue range ms | Underruns |
+|---|---:|---:|---:|---:|---:|
+| Public, Original | 58.8 | 0.719 | 72.71 | 48.0–60.4 | 0 |
+| Integrated, Original | 58.8 | 0.875 | 73.88 | 49.7–62.5 | 0 |
+| Public, Enhanced | 58.8 | 0.672 | 72.34 | 49.4–62.0 | 0 |
+| Integrated, Enhanced | 58.8 | 0.797 | 73.60 | 53.1–67.2 | 0 |
+
+Integrated frame p99 was 17 ms in both cases. Maximum input processing time was
+0.204 ms. The candidate recorded diagnostics. On the software renderer, disabling
+blending for the opaque game layer reduced CPU from 2.00 to 0.78 s in a separate
+15 s Original run (public 0.59 s). An Enhanced software run had a single 77 ms
+frame with no underrun. The device-backed runs had no frames above 50 ms.
+
+On Raspberry Pi 5 with dummy video and real PulseAudio via PipeWire at 48 kHz,
+all four 30 s runs reached 59.8 frames/s with zero underruns. Public queue maxima
+were 330.8 ms (Original) and 343.8 ms (Enhanced). The integrated stream took
+310.8 and 318.2 ms to start before simulation. Queue p50/p95/max then measured
+52/56/57.8 and 57/62/64.4 ms. This isolates the large initial spike from steady
+play. With SDL dummy audio at 44.1 kHz, public underruns were 3/3 versus 3/1
+on the integrated build. Those synthetic devices drifted even without frame stalls.
+
+On the physical Pi's 1920x1080 KMSDRM display at 60 Hz with vsync, interpolation,
+modern camera, smooth transitions and fades, both 30 s tests reached 59.9 frames/s.
+Both readbacks reported zero mismatching pixels out of 2,073,600, and both had zero
+underruns. Queue ranges were 51.4–65.3 and 51.9–66.0 ms. Process high-water marks
+sampled after eight seconds were 95,568 and 95,440 KiB.
+
+### Platform matrix
+
+The [first Platforms run](https://github.com/missingno7/pre2_definitive/actions/runs/52782589316)
+built the macOS, Linux and console packages. The [follow-up](https://github.com/missingno7/pre2_definitive/actions/runs/52783740905)
+tests handheld startup. The table distinguishes execution from a successful link.
+
+| Target | Checked | Still to check |
+|---|---|---|
+| Windows x64 | MinGW Release with warnings as errors. Public 73/73, prototype 75/75 and integrated 79/79 with data. Clean ZIP allowlist, DLL checks, virtual gamepad self-test, Direct3D 11 and 48 kHz playback. MSVC 2022 SDL-free build and tests. | Physical controller button latency and acoustic latency |
+| Linux x86-64 | GCC application, Clang SDL-free tests, tar and AppImage platform checks under WSL. Pinned SDL build and AppImage checks on hosted Linux. | Physical Steam Deck, gamescope, hotplug during play |
+| Linux ARM64 | Native Raspberry Pi 5 build, display, audio and platform checks. 77 tests passed across the full and targeted runs, one GOG-specific asset test skipped without the matching original EXE. The first transfer omitted scenarios, so the margin test was rerun after restoring the fixtures. AppImage executed on Pi. | Pi 4 and other video drivers |
+| PortMaster | ARM64 ZIP packaging, unpacked game started on Pi | Launcher and controls on a PortMaster device |
+| Android ARMv7 | Physical SM-T580, isolated debug ID. Touch editor, pause, level selector, gameplay and background/foreground. Moved Jump and progress persisted across a test upgrade. | Upgrade from a production-signed APK |
+| Android ARM64 | Debug and unsigned release builds, also built for ARMv7. Application ID `org.pre2.definitive`, version code 102. APK assets inspected, only licence files in the standard build. | ARM64 device and production signing |
+| macOS ARM64 | Hosted build, install and platform self-test | Interactive Retina display, sound and controller |
+| Nintendo Switch | Homebrew cross-build, yuzu handheld and docked | Physical console, dock events and sleep |
+| PlayStation Vita | Homebrew cross-build, Vita3K | Physical console, memory pressure, touch and sleep |
+
+Data-free Windows and Linux test builds ran 12 tests successfully and skipped the
+asset test by design. Production keys, original assets and private captures are
+outside the tracked sources and packages.
+
+### Console startup and limitations
+
+Both Platforms runs passed all five jobs. The follow-up built `48052f0`.
+The later CLI alias `--integer_scaling` was tested locally with both UI variants.
+The public signing configuration and workflow files are unchanged.
+
+The first console builds showed an Enhanced audio underrun in the first ten
+seconds. The console and `--handheld` path now presents the initial scene before
+the real-time loop. The measured first presentation was 89–121 ms in yuzu
+and 48 ms in Vita3K, at zero logical time. No audio queue target was increased.
+
+| Emulated homebrew | Time | Output | Mismatching pixels | Underruns |
+|---|---:|---|---:|---:|
+| Switch handheld, yuzu | 21 s | 1280x720 | 0 | 0 |
+| Switch docked, yuzu | 9 s | 1920x1080 | 0 | 0 |
+| Vita, Vita3K | 21 s | 960x544 | 0 | 0 |
+
+**Open issue on emulator shutdown.** The Windows yuzu-cmd process returned
+`0xc0000005` after writing the final passing readback on three of nine handheld
+runs (two 21 s and one 9 s run). All three isolated 9 s repeats exited normally.
+Seven comparable runs of the older local homebrew binary exited normally.
+The emulator's NVDRV syncpoint assertion appeared even on successful exits
+with the older program. The cause remains unresolved. Check termination on a
+real Switch before release. Emulation cannot validate the physical lifecycle.
+
 ## What is compared
 
 - Reference: `pre2-ref-trace` (verification build) runs the reconstruction under the period
