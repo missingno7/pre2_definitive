@@ -76,8 +76,6 @@ private:
 
     std::vector<float> frames_;     // scratch: the stereo frames rendered by this pump
     std::vector<float> chunk_;
-    bool have_last_ = false;
-    float last_[2] = {0.0f, 0.0f};  // last frame handed out
     AudioPipeStats stats_;
 };
 

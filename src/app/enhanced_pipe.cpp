@@ -1,7 +1,6 @@
 #include "app/enhanced_pipe.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 namespace pre2::app {
 
@@ -55,48 +54,8 @@ void EnhancedPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<
     const std::size_t produced = frames_.size() / 2;
     if (produced == 0) return;
 
-    auto quiet = [](float l, float r) { return std::fabs(l) < kSilence && std::fabs(r) < kSilence; };
-
-    const bool silent = (!have_last_ || quiet(last_[0], last_[1])) && quiet(frames_[0], frames_[1]);
-    const auto plan = queue_.plan(device_queued, produced, silent, stats_);
-    clear_device = plan.clear;
-    const auto pad = plan.pad;
-    auto drop = plan.drop;
-
-    const auto channels = static_cast<std::size_t>(config_.channels);
-    out.reserve((pad + produced) * channels);
-    out.assign(pad * channels, 0.0f);
-    stats_.silence_inserted += pad;
-    float prev[2] = {0.0f, 0.0f};
-    if (pad == 0 && have_last_) {
-        prev[0] = last_[0];
-        prev[1] = last_[1];
-    }
-    std::size_t emitted = pad;
-    for (std::size_t i = 0; i < produced; ++i) {
-        const float l = frames_[2 * i], r = frames_[2 * i + 1];
-        if (drop > 0 && quiet(l, r) && quiet(prev[0], prev[1])) {
-            --drop;
-            ++stats_.silence_dropped;
-            continue;
-        }
-        if (channels == 1) {
-            out.push_back(0.5f * (l + r));
-        } else {
-            out.push_back(l);
-            out.push_back(r);
-            for (std::size_t c = 2; c < channels; ++c) out.push_back(0.0f);
-        }
-        prev[0] = l;
-        prev[1] = r;
-        ++emitted;
-    }
-    have_last_ = emitted > 0 || have_last_;
-    last_[0] = prev[0];
-    last_[1] = prev[1];
-    stats_.frames_out += emitted;
-
-    queue_.commit(plan, emitted, stats_);
+    clear_device = queue_.write(device_queued, frames_, 2, config_.channels, kSilence,
+                                out, stats_);
 }
 
 }  // namespace pre2::app

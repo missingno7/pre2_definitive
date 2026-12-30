@@ -46,9 +46,6 @@ struct AudioPipeStats : def::QueueStats {
     u64 blocks = 0;               // faithful blocks received
     u64 overlaps = 0;             // blocks that truncated their predecessor
     u64 pumps = 0;
-    u64 frames_out = 0;           // device frames handed out (silence padding included)
-    u64 silence_inserted = 0;     // frames of padding (start, underruns, low queue at silence)
-    u64 silence_dropped = 0;      // silent frames dropped (high queue)
 };
 
 class AudioPipe {
@@ -85,8 +82,6 @@ private:
     std::vector<u8> released_;      // scratch
     std::vector<float> mono_;       // scratch
 
-    bool have_last_ = false;
-    float last_ = 0.0f;             // last frame handed out
     AudioPipeStats stats_;
 };
 

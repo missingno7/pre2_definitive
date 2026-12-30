@@ -1,7 +1,6 @@
 #include "app/audio_pipe.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 namespace pre2::app {
 
@@ -64,46 +63,14 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
     out.clear();
     clear_device = false;
     ++stats_.pumps;
-    // Outside the normal queue range the controller inspects individual
-    // samples for silent junctions, even when the other mixer is playing.
-    const bool can_skip = !audible && queue_.started() && device_queued >= queue_.target() / 2 && device_queued < 2 * queue_.target();
-    const auto budget = can_skip ? 2 * queue_.target() - device_queued : 0;
+    const auto budget = audible ? 0 : queue_.standby_budget(device_queued);
     const auto skipped = now > kAudioBlock ? release(now - kAudioBlock, budget) : 0;
     mono_.resize(stage_.available());
     mono_.resize(stage_.pop_f32(mono_));
     if (mono_.empty()) return;
 
-    const bool silent = (!have_last_ || std::fabs(last_) < kSilence) && std::fabs(mono_[0]) < kSilence;
-    const auto plan = queue_.plan(device_queued, skipped + mono_.size(), silent, stats_);
-    clear_device = plan.clear;
-    const auto pad = plan.pad;
-    auto drop = plan.drop;
-
-    const auto channels = static_cast<std::size_t>(config_.channels);
-    if (audible) {
-        out.reserve((pad + mono_.size()) * channels);
-        out.assign(pad * channels, 0.0f);
-    }
-    stats_.silence_inserted += pad;
-    float prev = pad > 0 ? 0.0f : (have_last_ ? last_ : 0.0f);
-    std::size_t emitted = pad + skipped;
-    for (float x : mono_) {
-        if (drop > 0 && std::fabs(x) < kSilence && std::fabs(prev) < kSilence) {
-            --drop;
-            ++stats_.silence_dropped;
-            continue;
-        }
-        if (audible) {
-            for (std::size_t c = 0; c < channels; ++c) out.push_back(x);
-        }
-        prev = x;
-        ++emitted;
-    }
-    have_last_ = emitted > 0 || have_last_;
-    last_ = prev;
-    stats_.frames_out += emitted;
-
-    queue_.commit(plan, emitted, stats_);
+    clear_device = queue_.write(device_queued, mono_, 1, config_.channels, kSilence,
+                                out, stats_, audible, skipped);
     stage_.set_rate_trim_ppm(stats_.trim);
 }
 
