@@ -329,7 +329,7 @@ std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, c
             out[(r.y + y) * ww + r.x + x] = 0xFF000000u | (u32(pixel.r) << 16) | (u32(pixel.g) << 8) | pixel.b;
         }
     }
-    if (ui.width <= 0) return out;
+    if (ui.width <= 0 || (ui.argb.empty() && ui.drawing.empty())) return out;
 #ifdef PRE2_TTF
     if (!ui.drawing.empty()) {
         platform::paint_ui(out, ww, wh, ui);
@@ -614,7 +614,12 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     ho.audio_available = p->audio().available();
     ho.vsync_supported = !s0.vsync || p->vsync_active();
     ho.direct_start = so.direct_start.has_value();
-    app::Host host(*session, store, ho, &progress);
+#ifdef PRE2_TTF
+    constexpr bool command_ui = true;
+#else
+    constexpr bool command_ui = false;
+#endif
+    app::Host host(*session, store, ho, &progress, command_ui);
     {
         int w = 0, h = 0;
         p->window_size(w, h);

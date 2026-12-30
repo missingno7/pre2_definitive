@@ -83,7 +83,8 @@ public:
     static constexpr LogicalDuration kLookDelay = LogicalDuration::from_ns(400'000'000);   // of rest before LOOK is offered
 
     // Without a progress store the host keeps one in memory.
-    Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress = nullptr);
+    Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress = nullptr,
+         bool command_ui = false);
 
     void set_options(const HostOptions& options) { options_ = options; }
     void set_window(int width, int height);   // window pixels

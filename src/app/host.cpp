@@ -55,8 +55,9 @@ int hex_value(u8 c) {
 
 }  // namespace
 
-Host::Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress)
-    : session_(session), store_(settings), options_(options), progress_(progress ? progress : &own_progress_) {
+Host::Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress, bool command_ui)
+    : session_(session), store_(settings), options_(options), progress_(progress ? progress : &own_progress_),
+      canvas_(command_ui) {
     if (options.pad_first) last_device_ = Device::Pad;
     update_presentation();
     update_context();
@@ -971,7 +972,7 @@ UiLayer Host::ui() {
         pause_.draw(canvas_, options_.touch);
         if (options_.touch && !pad_in_use()) draw_menu_corner(canvas_, scale);
     } else draw_touch(canvas_, scale);
-    if (canvas_.pixels() != shown_ui_) {
+    if (canvas_.commands() || canvas_.pixels() != shown_ui_) {
         shown_ui_ = canvas_.pixels();
         ++ui_version_;
     }
