@@ -1,9 +1,10 @@
 // A run is a function of the configuration and the input schedule, not of how advance() is
 // chunked: the same key schedule driven with 1 ms, 16.6 ms and 5 s chunks (each split exactly at
-// the key instants) must end in the same game state, scene counters and audio output.
+// the key instants) must agree at the game's committed observations and at the end.
 //
 // Usage: determinism_test [game-data-folder]   (default: $PRE2_GAME_DATA). Exit 0 = pass,
 // 1 = mismatch, 2 = no data.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,6 +17,7 @@
 #include "core/keys.hpp"
 #include "core/logical_time.hpp"
 #include "runtime/game.hpp"
+#include "../committed_trace.hpp"
 
 namespace {
 
@@ -68,27 +70,7 @@ void put(std::vector<u8>& out, const T& v) {
 Summary summarize(Game& game, const std::vector<AudioBlock>& audio) {
     const GameState& s = game.state();
     Summary r;
-    put(r.bytes, s.clocks.timer_tick_count);
-    put(r.bytes, s.clocks.last_frame_tick);
-    put(r.bytes, s.rng.random_seed);
-    put(r.bytes, s.game.current_level);
-    put(r.bytes, s.game.lives);
-    put(r.bytes, static_cast<u16>(s.game.score));
-    put(r.bytes, static_cast<u16>(s.game.score >> 16));
-    put(r.bytes, s.game.item_total);
-    put(r.bytes, s.input_log.input_log_cursor);
-    put(r.bytes, s.input_log.demo_playback);
-    put(r.bytes, s.audio.sound_state);
-    put(r.bytes, s.slots.player.x);
-    put(r.bytes, s.slots.player.y);
-    put(r.bytes, s.slots.player.frame);
-    put(r.bytes, s.camera.camera_col);
-    put(r.bytes, s.camera.camera_row);
-    put(r.bytes, s.per_life.clock.sprite_pass_counter);
-    put(r.bytes, static_cast<u8>(s.per_life.outcome.game_end));
-    put(r.bytes, s.per_life.health.hearts);
-    put(r.bytes, s.flow.program);
-    put(r.bytes, s.flow.frame);
+    test::simulation_fields(s, [&](const auto&... values) { (put(r.bytes, values), ...); });
     r.sim_frame = game.scene().sim_frame;
     r.sim_step = game.scene().sim_step;
     r.audio_blocks = audio.size();
@@ -101,9 +83,10 @@ Summary summarize(Game& game, const std::vector<AudioBlock>& audio) {
     return r;
 }
 
-Summary run(const assets::AssetStore& store, LogicalDuration chunk, LogicalTime end) {
-    Game game(store, GameConfig{});
-    std::vector<AudioBlock> audio;
+Summary run(const assets::AssetStore& store, LogicalDuration chunk, LogicalTime end, test::CommittedTrace& trace) {
+    Game::Options options;
+    options.observer = [&](const FlowEvent& e, const Game& g) { trace.observe(e, g); };
+    Game game(store, GameConfig{}, options);
     const std::vector<KeyAt> keys = schedule();
     std::size_t next = 0;
     while (game.now() < end) {
@@ -115,14 +98,30 @@ Summary run(const assets::AssetStore& store, LogicalDuration chunk, LogicalTime 
             game.key_event(keys[next].key, keys[next].down);
             ++next;
         }
-        for (AudioBlock& b : game.take_audio()) audio.push_back(b);
+        trace.take_audio(game);
     }
-    return summarize(game, audio);
+    return summarize(game, trace.pcm);
 }
 
 bool same(const Summary& a, const Summary& b) {
     return a.bytes == b.bytes && a.sim_frame == b.sim_frame && a.sim_step == b.sim_step &&
            a.audio_blocks == b.audio_blocks && a.audio_hash == b.audio_hash && a.retraces == b.retraces;
+}
+
+bool detects_audio_difference(test::CommittedTrace& trace, std::stringstream& recorded) {
+    constexpr u32 step = 32;
+    const auto point = std::find_if(trace.points.begin(), trace.points.end(), [](const auto& p) { return p.step == step; });
+    if (point == trace.points.begin() || point == trace.points.end()) return false;
+    const auto block = std::find_if(trace.pcm.begin(), trace.pcm.end(), [&](const AudioBlock& b) {
+        return b.start > (point - 1)->at && b.start <= point->at;
+    });
+    if (block == trace.pcm.end()) return false;
+    block->pcm.front() ^= 1;
+    const auto mismatch = trace.difference(recorded);
+    block->pcm.front() ^= 1;
+    const std::string expected = "step " + std::to_string(step) + ": audio";
+    std::printf("perturbed PCM: %s\n", mismatch.value_or("no difference").c_str());
+    return mismatch == expected;
 }
 
 }  // namespace
@@ -137,15 +136,30 @@ int main(int argc, char** argv) {
         const assets::FolderSource source{std::filesystem::path(folder)};
         const assets::AssetStore store(source);
         const LogicalTime end = ms(60'000);
-        const Summary fine = run(store, ms(1), end);
-        const Summary frame = run(store, LogicalDuration::from_ns(16'600'000), end);
-        const Summary coarse = run(store, ms(5'000), end);
+        test::CommittedTrace fine_trace, frame_trace, coarse_trace;
+        const Summary fine = run(store, ms(1), end, fine_trace);
+        const Summary frame = run(store, LogicalDuration::from_ns(16'600'000), end, frame_trace);
+        const Summary coarse = run(store, ms(5'000), end, coarse_trace);
+        std::stringstream recorded;
+        fine_trace.write(recorded);
+        bool traces_equal = true;
+        const auto compare = [&](const test::CommittedTrace& trace, const char* chunk) {
+            if (const auto mismatch = trace.difference(recorded)) {
+                std::printf("FAIL %s chunks versus 1 ms: %s\n", chunk, mismatch->c_str());
+                traces_equal = false;
+            }
+        };
+        compare(frame_trace, "16.6 ms");
+        compare(coarse_trace, "5 s");
+        const bool detector_ok = detects_audio_difference(fine_trace, recorded);
+        if (!detector_ok) std::printf("FAIL: expected the PCM perturbation at step 32 in audio\n");
         std::printf("frames %u steps %u audio blocks %zu retraces %llu\n", fine.sim_frame, fine.sim_step, fine.audio_blocks,
                     static_cast<unsigned long long>(fine.retraces));
         if (!same(fine, frame) || !same(fine, coarse)) {
             std::printf("FAIL: the run depends on the advance() chunking\n");
             return 1;
         }
+        if (!traces_equal || !detector_ok) return 1;
         std::printf("PASS\n");
         return 0;
     } catch (const std::exception& e) {

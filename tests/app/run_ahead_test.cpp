@@ -15,6 +15,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <definitive/diagnostics.hpp>
 #include <memory>
 #include <random>
 #include <string>
@@ -26,6 +27,7 @@
 #include "render/presenter.hpp"
 #include "render/scene_compare.hpp"
 #include "runtime/game.hpp"
+#include "../committed_trace.hpp"
 
 namespace {
 
@@ -95,7 +97,11 @@ void exact(const assets::AssetStore& store, u8 level, bool wide) {
         o.wide_simulation_width = 416;
         o.modern_camera = o.responsive_controls = true;
     }
-    Game game(store, GameConfig{}, o), plain(store, GameConfig{}, o);
+    test::CommittedTrace with_trace, plain_trace;
+    o.observer = [&](const FlowEvent& e, const Game& g) { with_trace.observe(e, g); };
+    Game game(store, GameConfig{}, o);
+    o.observer = [&](const FlowEvent& e, const Game& g) { plain_trace.observe(e, g); };
+    Game plain(store, GameConfig{}, o);
     const std::string name = "level " + std::to_string(level) + (wide ? " wide" : " classic");
     const std::vector<KeyAt> keys = random_play(level * 31u + wide, ms(3'000), ms(60'000));
     LookAhead ahead;
@@ -116,10 +122,19 @@ void exact(const assets::AssetStore& store, u8 level, bool wide) {
                  check(!known || ahead.at() < p.at, name + ": a picture before the one ahead");
              }
          },
-         look);
+         [&] {
+             with_trace.take_audio(game);
+             look();
+         });
     total += looked;
     check(looked > 900, name + ": pictures compared (" + std::to_string(looked) + ")");
-    play(plain, keys, ms(60'000), ms(50), [] {}, [](const ScenePublication&) {}, [] {});
+    play(plain, keys, ms(60'000), ms(50), [] {}, [](const ScenePublication&) {}, [&] { plain_trace.take_audio(plain); });
+    std::stringstream recorded;
+    plain_trace.write(recorded);
+    if (const auto mismatch = with_trace.difference(recorded)) {
+        ++failures;
+        std::printf("FAIL %s: %s\n", name.c_str(), mismatch->c_str());
+    }
     const GameState &a = game.state(), &b = plain.state();
     check(a.rng.random_seed == b.rng.random_seed && a.slots.player.x == b.slots.player.x && a.slots.player.y == b.slots.player.y &&
               a.game.score == b.game.score && same_scene(game.scene(), plain.scene()),
@@ -240,9 +255,12 @@ void response(const assets::AssetStore& store, const render::PresenterAssets& pa
     }
 
     // The session looks ahead by itself, once per interval, and again after a key.
+    def::Diagnostics diagnostics;
+    diagnostics.enabled = true;
     app::SessionOptions so;
     so.direct_start = Game::DirectStart{0, false};
     app::GameSession session(folder, app::program_config(), so);
+    session.set_diagnostics(&diagnostics);
     render::PresenterSettings p;
     p.interpolation = p.run_ahead = true;
     session.set_presentation(p);
@@ -250,7 +268,10 @@ void response(const assets::AssetStore& store, const render::PresenterAssets& pa
     const u32 frame = session.game().scene().sim_frame;
     while (session.game().scene().sim_frame == frame) session.advance(ms(1));
     session.advance(ms(8));
+    diagnostics.cut();
     session.frame();
+    check(diagnostics.cut().steps == 0 && diagnostics[def::Phase::predict].samples == 1,
+          "prediction is timed and commits no steps");
     const u64 looks = session.stats().looks_ahead, serial = session.frame().serial;
     session.advance(ms(4));
     session.frame();
@@ -259,6 +280,14 @@ void response(const assets::AssetStore& store, const render::PresenterAssets& pa
     session.key(Key::Right, true);
     check(session.frame().serial == before + 1, "a key shows in the picture of the same instant");
     check(session.stats().looks_ahead == looks + 1 && serial <= before, "after one more look");
+    check(diagnostics[def::Phase::predict].samples == session.stats().looks_ahead, "only actual looks are timed");
+    const u32 before_step = session.game().state().present.sim_step;
+    diagnostics.cut();
+    session.advance(ms(100));
+    const auto cost = diagnostics.cut();
+    const u32 after_step = session.game().state().present.sim_step;
+    check(cost.steps > 1 && cost.steps == after_step - before_step && cost.step == after_step,
+          "a single advance reports every committed sprite pass");
 }
 
 }  // namespace
