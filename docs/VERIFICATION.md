@@ -22,6 +22,21 @@ variants also exercise the engine's single-draw decision. A particle or a
 different sprite between the arms must preserve every original draw.
 These tests leave the faithful renderer and shipped art unchanged.
 
+[Platforms at `676d2e0`](https://github.com/missingno7/pre2_definitive/actions/runs/52814124420)
+built and ran the platform self-test on Linux x86-64, Linux ARM64 and macOS
+ARM64. The first macOS job was cancelled in the queue. The retry passed.
+The workflow also built PortMaster, Switch and Vita packages. Those three
+were not run on target hardware in this pass.
+
+The clean Windows ZIP and the CI AppImage on a physical Raspberry Pi 5
+each passed the dummy-driver self-test in 2.00 s for 120 frames with
+44.1 kHz stereo. The debug APK contained both ARM ABIs and retained
+`org.pre2.definitive`, version code 102. On an ARMv7 SM-T580 an isolated
+test ID ran level 1 with touch movement and jump. Pause, layout editor,
+level selection and return from background were exercised. The game
+kept its process and position. Touch events came from ADB. No ARM64
+Android hardware or physical console was tested in this pass.
+
 The controller and display change since `b7e477d` removed 49 net lines from
 three platform files. The same Windows comparison passed 35 scenarios,
 94 PNGs and 601 frames in each mode. All 80 tests and the five font checks
