@@ -330,10 +330,12 @@ std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, c
         }
     }
     if (ui.width <= 0) return out;
+#ifdef PRE2_TTF
     if (!ui.drawing.empty()) {
         platform::paint_ui(out, ww, wh, ui);
         return out;
     }
+#endif
     for (int y = 0; y < wh; ++y) {
         const int sy = (2 * y + 1) * ui.height / (2 * wh);
         for (int x = 0; x < ww; ++x) {

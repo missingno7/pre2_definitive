@@ -30,6 +30,7 @@ std::vector<u8> load_tiles(const std::filesystem::path& file, int& side) {
     return std::move(image.pixels);
 }
 
+#ifdef PRE2_TTF
 // Software control for the same design-space commands in screenshot tests.
 void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui) {
     if (output.size() != std::size_t(width) * height) throw std::invalid_argument("window dimensions");
@@ -44,13 +45,16 @@ void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui) {
     canvas.paint(ui.width, ui.height, ui.drawing);
     SDL_FlushRenderer(renderer.get());
 }
+#endif
 
 void Platform::present(const VideoFrame& frame, const UiLayer* ui) {
     if (!impl_->draw(frame, ui)) return;
+#ifdef PRE2_TTF
     if (impl_->stats.overlay) {
         if (!impl_->overlay) impl_->overlay = std::make_unique<def::sdl::Overlay>(impl_->renderer);
         impl_->overlay->debug(impl_->stats);
     }
+#endif
     impl_->display->present();
     ++impl_->presented;
 }
@@ -118,12 +122,14 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     const SDL_FRect dst{static_cast<float>(s.last_dst.x), static_cast<float>(s.last_dst.y),
                         static_cast<float>(s.last_dst.w), static_cast<float>(s.last_dst.h)};
     SDL_RenderTexture(s.renderer, s.picture->get(), nullptr, &dst);
+#ifdef PRE2_TTF
     if (ui && !ui->drawing.empty()) {
         if (!s.overlay) s.overlay = std::make_unique<def::sdl::Overlay>(s.renderer);
         SDL_SetRenderDrawBlendMode(s.renderer, SDL_BLENDMODE_BLEND);
         s.overlay->paint(ui->width, ui->height, ui->drawing);
         return true;
     }
+#endif
     if (ui != nullptr && ui->width > 0 && ui->height > 0 &&
         ui->argb.size() >= static_cast<std::size_t>(ui->width) * static_cast<std::size_t>(ui->height)) {
         if (s.ui_texture == nullptr || s.ui_w != ui->width || s.ui_h != ui->height) {

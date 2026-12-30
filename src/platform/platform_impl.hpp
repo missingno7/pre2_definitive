@@ -37,7 +37,9 @@ struct Platform::Impl {
     std::vector<def::Color> rgba;
     u64 uploaded = 0;
     Filter uploaded_filter = Filter::Nearest;
+#ifdef PRE2_TTF
     std::unique_ptr<def::sdl::Overlay> overlay;
+#endif
     int tex_w = 0, tex_h = 0;
     SDL_Texture* ui_texture = nullptr;
     int ui_w = 0, ui_h = 0;

@@ -8,12 +8,13 @@
 namespace pre2::shell {
 
 const char* usage() {
-    return "pre2_engine [options]\n"
+    return "pre2_definitive [options]\n"
            "  --data DIR           the folder with the original game files (else $PRE2_GAME_DATA,\n"
            "                       <exe folder>/gamedata, <user data folder>/gamedata)\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
            "  --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle\n"
            "  --integer            integer scaling (= --integer-scaling on)\n"
+           "  --integer-scaling [B] legacy spelling for --scaling integer or fit\n"
            "  --linear             linear filtering (= --filter linear)\n"
            "  --no-vsync           do not wait for the display (= --vsync off)\n"
            "  --no-audio           no sound\n"

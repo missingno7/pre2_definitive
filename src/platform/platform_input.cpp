@@ -330,7 +330,9 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case AppEvent::resumed: push_window(WindowEvent::Kind::Resumed); return;
         case AppEvent::reset:
             if (picture) picture->invalidate();
+#ifdef PRE2_TTF
             if (overlay) overlay->invalidate();
+#endif
             if (ui_texture) SDL_DestroyTexture(ui_texture);
             ui_texture = nullptr;
             ui_w = ui_h = 0;

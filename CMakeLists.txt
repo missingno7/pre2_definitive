@@ -56,6 +56,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
+option(PRE2_TTF "Render UI text at output resolution with SDL3_ttf and the engine font" OFF)
 include(cmake/engine.cmake)
 set(PRE2_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 

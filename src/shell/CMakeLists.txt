@@ -54,7 +54,14 @@ if(PRE2_CONSOLE)
     include("${PROJECT_SOURCE_DIR}/cmake/consoles.cmake")
 endif()
 
-if(WIN32 AND TARGET SDL3::SDL3-shared)
+if(PRE2_TTF)
+    include("${DEF_ENGINE}/cmake/Overlay.cmake")
+    if(ANDROID)
+        set(BUILD_SHARED_LIBS OFF)
+    endif()
+    def_overlay(pre2 INSTALL)
+    target_compile_definitions(pre2-platform PUBLIC PRE2_TTF)
+elseif(WIN32 AND TARGET SDL3::SDL3-shared)
     # SDL3.dll beside the executable, so it runs from the build tree.
     add_custom_command(TARGET pre2 POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

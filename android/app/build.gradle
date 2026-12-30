@@ -10,6 +10,10 @@ plugins {
 // becomes libmain.so on Android; tools and tests are switched off there).
 // ---------------------------------------------------------------------------
 def repoRoot = rootProject.projectDir.parentFile
+def engineRoot = providers.gradleProperty("definitiveEngine").orNull
+def ttfSource = providers.gradleProperty("ttfSource").orNull
+if (ttfSource && !engineRoot) throw new GradleException("The font build needs -PdefinitiveEngine for its assets.")
+def cmakePath = { dir -> dir ? file(dir).absolutePath.replace('\\', '/') : "" }
 
 // The version is the one of the CMake project: project(... VERSION x.y.z).
 def projectVersion = (new File(repoRoot, "CMakeLists.txt").text =~
@@ -157,6 +161,9 @@ android {
         externalNativeBuild {
             cmake {
                 arguments "-DSDL3_DIR=${sdl3CmakeDir}",
+                    "-DDEF_ENGINE=${cmakePath(engineRoot)}",
+                    "-DPRE2_TTF=${ttfSource ? 'ON' : 'OFF'}",
+                    "-DTTF_SOURCE=${cmakePath(ttfSource)}",
                     "-DPRE2_BUILD_APP=ON",
                     // libmain.so is the only C++ library in the APK
                     // (libSDL3.so is built with stl=none), so a static C++
@@ -225,8 +232,8 @@ android {
 
     sourceSets {
         main {
-            // No assets at all: nothing of the game is packaged.
-            assets.srcDirs = []
+            // Never add a game directory to the package.
+            assets.srcDirs = ttfSource ? ["build/overlay-assets"] : []
         }
     }
 
@@ -236,6 +243,19 @@ android {
             useLegacyPackaging false
         }
     }
+}
+
+if (ttfSource) {
+    tasks.register("overlayAssets", Sync) {
+        from(file(engineRoot + "/assets/fonts")) {
+            include "BarlowCondensed-SemiBold.ttf", "OFL.txt"
+        }
+        from(file(engineRoot + "/NOTICE.txt"))
+        from(file(ttfSource + "/external/freetype/docs/FTL.TXT"))
+        from(file(ttfSource + "/LICENSE.txt")) { rename { "SDL_ttf.txt" } }
+        into("build/overlay-assets")
+    }
+    preBuild.dependsOn("overlayAssets")
 }
 
 dependencies {

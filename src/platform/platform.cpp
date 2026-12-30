@@ -34,7 +34,9 @@ void teardown(Platform::Impl& s) {
     for (auto& pad : s.pads) pad = {};
     if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
     s.ui_texture = nullptr;
+#ifdef PRE2_TTF
     s.overlay.reset();
+#endif
     s.picture.reset();
     s.display.reset();
     SDL_Quit();
