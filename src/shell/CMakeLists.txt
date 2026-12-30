@@ -6,7 +6,6 @@ set(PRE2_SHELL_SOURCES
     options.cpp
     app_loop.cpp
     notice.cpp
-    png.cpp
 )
 
 if(ANDROID)

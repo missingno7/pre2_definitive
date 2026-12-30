@@ -31,7 +31,7 @@
 #include "core/trap.hpp"
 #include "ds_image.hpp"
 #include "labels.hpp"
-#include "png.hpp"
+#include <definitive/png.hpp>
 #include "render/faithful.hpp"
 #include "runtime/game.hpp"
 #include "scenario.hpp"
@@ -487,7 +487,7 @@ void Runner::picture(const std::string& name) {
     const std::string path = opt_.ppm_dir + "/" + sc_.name + "_" + file + ".png";
     std::vector<u32> xrgb(static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height));
     render::to_xrgb(frame, xrgb);
-    if (!write_png(path, frame.width, frame.height, xrgb)) std::fprintf(stderr, "cannot write %s\n", path.c_str());
+    if (!def::write_png(path, frame.width, frame.height, xrgb)) std::fprintf(stderr, "cannot write %s\n", path.c_str());
     ++pictures_;
 }
 
@@ -566,7 +566,7 @@ void Runner::picture_lines() {
             std::snprintf(name, sizeof name, "_v%05u.png", vcount_ - 1);
             const std::string path = opt_.picture_dir + "/" + sc_.name + name;
             if (frame.blank) std::fill(xrgb.begin(), xrgb.end(), 0xFF000000u);
-            write_png(path, frame.width, frame.height, xrgb);
+            def::write_png(path, frame.width, frame.height, xrgb);
         }
     }
 }

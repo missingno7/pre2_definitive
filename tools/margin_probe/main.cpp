@@ -39,7 +39,7 @@
 #include "assets/store.hpp"
 #include "core/keys.hpp"
 #include "core/logical_time.hpp"
-#include "png.hpp"
+#include <definitive/png.hpp>
 #include "render/presenter.hpp"
 #include "render/regions.hpp"
 #include "runtime/game.hpp"
@@ -256,7 +256,7 @@ private:
         presenter_.render(at, s, f);
         char name[160];
         std::snprintf(name, sizeof name, "%s_w%d_t%02d.png", shot_prefix.c_str(), width, static_cast<int>(t));
-        if (!headless::write_png(name, f.width, f.height, f.xrgb)) std::fprintf(stderr, "cannot write %s\n", name);
+        if (!def::write_png(name, f.width, f.height, f.xrgb)) std::fprintf(stderr, "cannot write %s\n", name);
         const GameState& st = game_->state();
         char line[300];
         std::snprintf(line, sizeof line, "  shot %s: camera (%d,%d), player (%d,%d)", name, st.camera.camera_col * 16, st.camera.camera_row * 16,

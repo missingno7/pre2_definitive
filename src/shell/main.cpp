@@ -42,7 +42,7 @@
 #include "shell/app_loop.hpp"
 #include "shell/notice.hpp"
 #include "shell/options.hpp"
-#include "shell/png.hpp"
+#include <definitive/png.hpp>
 
 using namespace pre2;
 
@@ -479,7 +479,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             char name[32];
             std::snprintf(name, sizeof name, "frame-%05u.png", captured);
             const std::string path = (std::filesystem::path(o.selftest_frames) / name).string();
-            if (shell::write_png(path, f.width, f.height, f.xrgb)) ++captured;
+            if (def::write_png(path, f.width, f.height, f.xrgb)) ++captured;
             else capture_failed = true;
         }
         return last_presented;
@@ -631,7 +631,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
                         o.selftest_frames.c_str(), o.selftest_fps, o.selftest_from);
         }
         if (!o.selftest_shot.empty()) {
-            if (last_presented.width == 0 || !shell::write_png(o.selftest_shot, last_presented.width, last_presented.height, last_presented.xrgb)) {
+            if (last_presented.width == 0 || !def::write_png(o.selftest_shot, last_presented.width, last_presented.height, last_presented.xrgb)) {
                 platform::print_err("selftest: cannot write %s\n", o.selftest_shot.c_str());
                 return kExitError;
             }
@@ -644,7 +644,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
             const std::vector<u32> shot = last_presented.width > 0 && ww > 0
                                               ? shell::compose_window(ww, wh, last_presented, last_ui, store.active().frame_scale, store.active().filter)
                                               : std::vector<u32>{};
-            if (shot.empty() || !shell::write_png(o.selftest_window_shot, ww, wh, shot)) {
+            if (shot.empty() || !def::write_png(o.selftest_window_shot, ww, wh, shot)) {
                 platform::print_err("selftest: cannot write %s\n", o.selftest_window_shot.c_str());
                 return kExitError;
             }
@@ -654,7 +654,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
         if (!o.selftest_screen.empty()) {
             int ww = 0, wh = 0;
             std::vector<u32> screen;
-            if (!p->present_and_read(last_presented, last_ui.width > 0 ? &last_ui : nullptr, screen, ww, wh) || !shell::write_png(o.selftest_screen, ww, wh, screen)) {
+            if (!p->present_and_read(last_presented, last_ui.width > 0 ? &last_ui : nullptr, screen, ww, wh) || !def::write_png(o.selftest_screen, ww, wh, screen)) {
                 platform::print_err("selftest: cannot read the screen or write %s\n", o.selftest_screen.c_str());
                 return kExitError;
             }
