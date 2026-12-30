@@ -787,9 +787,9 @@ int main(int argc, char** argv) {
         if (a == "--data") o.data = take();
         else if (a == "--scenario") o.scenario = take();
         else if (a == "--cadence") {
-            const auto v = take();
-            if (v == "irregular") o.cadence = 0;
-            else if (v == "60" || v == "120" || v == "1000") o.cadence = std::stoul(v);
+            const auto rate = take();
+            if (rate == "irregular") o.cadence = 0;
+            else if (rate == "60" || rate == "120" || rate == "1000") o.cadence = std::stoul(rate);
             else usage();
         }
         else if (a == "--trace") o.trace = take();

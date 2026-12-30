@@ -1,4 +1,4 @@
-"""P1 and V4. Compare with the untouched runner and its independent C control."""
+"""Compare an integration build with a frozen native port and its independent C control."""
 import argparse
 from hashlib import sha256
 from tempfile import TemporaryDirectory
@@ -10,19 +10,24 @@ import sys
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--data", type=Path, default=root.parent / "pre2_recon/assets")
-parser.add_argument("--engine", type=Path, default=root.parent / "definitive_engine")
+parser.add_argument("--engine", type=Path, help="Override the engine tools directory's source checkout")
+parser.add_argument("--peer", type=Path, help="Additional native build to check at each cadence")
+parser.add_argument("--work", type=Path, default=root / "build/proof")
 parser.add_argument("--reference", type=Path, default=root / "build/reference")
 parser.add_argument("--native", type=Path, default=root / "build/native")
 parser.add_argument("--all", action="store_true")
 parser.add_argument("--presentation", action="store_true",
                     help="compare presenter probe output with the independent native port")
 args = parser.parse_args()
+if args.engine is None:
+    fetched = args.native / "_deps/definitive_engine-src"
+    args.engine = fetched if fetched.is_dir() else root.parent / "definitive_engine"
 sys.path.insert(0, str(args.engine / "tools"))
 sys.path.insert(0, str(root / "tools/headless"))
 from observations import first_difference
 from run_all import ignore_args, ORDER
 
-proof = root / "build/proof"
+proof = args.work
 proof.mkdir(exist_ok=True, parents=True)
 suffix = ".exe" if sys.platform == "win32" else ""
 control = args.reference / ("verification/pre2-ref-trace" + suffix)
@@ -62,6 +67,11 @@ def check(name):
     for rate in rates:
         tick = proof / f"{name}.{rate}"
         run(candidate, *common, "--trace", tick, "--cadence", rate)
+        if args.peer:
+            peer = proof / f"{name}.peer.{rate}"
+            run(args.peer / candidate.relative_to(args.native), *common, "--trace", peer, "--cadence", rate)
+            if peer.read_bytes() != tick.read_bytes():
+                raise ValueError(f"{name} {rate} peer: {first_difference(observations(peer), observations(tick))}")
         if base.read_bytes() != tick.read_bytes():
             raise ValueError(f"{name} {rate}: {first_difference(observations(base), observations(tick))}")
     if name in pilots and first_difference(observations(base), observations(tick)):
@@ -81,6 +91,8 @@ if args.presentation:
     with TemporaryDirectory(dir=proof) as work:
         expected = presentation(args.reference, Path(work) / "reference")
         actual = presentation(args.native, Path(work) / "engine")
+        if args.peer and presentation(args.peer, Path(work) / "peer") != actual:
+            raise ValueError("Presenter output differs from additional native build")
         if len(expected) != 94:
             raise ValueError(f"Expected 94 reference PNGs, got {len(expected)}")
         for name in sorted(expected.keys() | actual.keys()):
