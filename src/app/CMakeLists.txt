@@ -8,6 +8,7 @@ add_library(pre2-app STATIC
     enhanced_pipe.cpp
     game_session.cpp
     host.cpp
+    host_ui.cpp
     level_select.cpp
     overlay.cpp
     progress.cpp

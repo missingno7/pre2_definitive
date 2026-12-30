@@ -2,6 +2,7 @@
 
 set(PRE2_SHELL_SOURCES
     main.cpp
+    selftest.cpp
     options.cpp
     app_loop.cpp
     notice.cpp
