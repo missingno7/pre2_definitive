@@ -156,9 +156,41 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
     ahead_known_ = false;
 }
 
+void GameSession::evict_tiles() {
+    if (cached_level_ < 0) return;
+    sheets_[cached_level_] = {};
+    cached_level_ = -1;
+}
+
+void GameSession::set_tile_source(unsigned candidates, TileLoader load) {
+    evict_tiles();
+    load_tiles_ = std::move(load);
+    candidates_ = load_tiles_ ? (candidates & 0xffffu) : 0;
+    rendered_ = false;
+}
+
+// Use the delayed picture's level, which can differ from the live game.
+// Explicit sheets survive eviction and take precedence over files.
+bool GameSession::resolve_tiles(int level) {
+    if (level != cached_level_) evict_tiles();
+    if (level < 0 || level >= 16) return false;
+    const unsigned bit = 1u << level;
+    if (cached_level_ == level || (available_tiles_ & bit)) return true;
+    if (!(candidates_ & bit)) return false;
+    int side = 0;
+    auto indices = load_tiles_(level, side);
+    if (!sheets_[level].load_indexed({16, 16, 16}, 4, side, side, std::move(indices), 16)) {
+        candidates_ &= ~bit;
+        return false;
+    }
+    cached_level_ = level;
+    return true;
+}
+
 bool GameSession::set_tiles(int level, int side, std::vector<u8> indices) {
     if (level < 0 || level >= 16 ||
         !sheets_[level].load_indexed({16, 16, 16}, 4, side, side, std::move(indices), 16)) return false;
+    if (level == cached_level_) cached_level_ = -1;
     available_tiles_ |= 1u << level;
     rendered_ = false;
     return true;
@@ -175,12 +207,13 @@ const FrameView& GameSession::frame() {
     rendered_at_ = now;
     rendered_settings_ = present_;
     auto settings = present_;
-    settings.tile_levels &= available_tiles_;
+    settings.tile_levels &= (available_tiles_ | candidates_);
     if (options_.camera_debug) settings.tile_levels = 0;
     presenter_->render(now, settings, pictures_[1]);
     const auto& layer = presenter_->layers();
     int density = 1;
-    if (layer.mapped_level >= 0) {
+    if (!settings.tile_levels && !enlarged_.empty()) std::vector<u32>().swap(enlarged_);
+    if (resolve_tiles(layer.mapped_level)) {
         auto& image = pictures_[1];
         const auto& sheet = sheets_.at(layer.mapped_level);
         density = sheet.scale();

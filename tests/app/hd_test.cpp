@@ -67,5 +67,37 @@ int main(int argc, char** argv) {
             ++changed;
         }
     std::printf("%d exact frames, %d changed subpixels, HUD unchanged\n", samples, changed);
-    return changed ? 0 : 10;
+    if (!changed) return 10;
+
+    int loads = 0;
+    auto lazy = std::make_unique<app::GameSession>(argv[1], app::program_config(), options);
+    lazy->set_tile_source(0xffff, [&](int n, int& side) {
+        ++loads;
+        side = 512;
+        return n == 0 ? sheet : std::vector<u8>{};
+    });
+    for (int i = 0; i < 1000 && lazy->game().now() < session->game().now(); ++i)
+        lazy->advance(LogicalDuration::from_ns(50'000'000));
+    render::PresenterSettings settings;
+    if (lazy->frame().density != 1 || loads != 0) return 12;
+    settings.tile_levels = 0xffff;
+    lazy->set_presentation(settings);
+    if (lazy->frame().density != 2 || loads != 1) return 13;
+    settings.width = 426;
+    lazy->set_presentation(settings);
+    if (lazy->frame().density != 2 || loads != 1) return 14;
+    lazy->set_presentation({});
+    if (lazy->frame().density != 1) return 15;
+    lazy->set_presentation(settings);
+    if (lazy->frame().density != 2 || loads != 2) return 16;
+    lazy->set_tile_source(1, [&](int, int& side) {
+        ++loads;
+        side = 512;
+        return std::vector<u8>(512 * 512, 16);
+    });
+    if (lazy->frame().density != 1 || lazy->has_tiles() || loads != 3) return 17;
+    settings.width = 320;
+    lazy->set_presentation(settings);
+    if (lazy->frame().density != 1 || loads != 3) return 18;
+    return 0;
 }

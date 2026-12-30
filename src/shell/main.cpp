@@ -7,6 +7,7 @@
 // display's pace with the UI layer over it, and the game's audio is queued to the device.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cctype>
 #include <cstddef>
@@ -587,16 +588,20 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     platform::print_out("game data: %s\n", data.dir.string().c_str());
 
     auto p = std::make_unique<platform::Platform>(cfg);
+    std::array<std::filesystem::path, 16> files;
+    unsigned candidates = 0;
     for (int level = 0; level < 16; ++level) {
         char file[24];
         std::snprintf(file, sizeof file, "tiles-%02d.bmp", level);
-        int side = 0;
-        auto pixels = platform::load_tiles(data.dir / file, side);
-        if (!pixels.empty()) {
-            const bool valid = session->set_tiles(level, side, std::move(pixels));
-            platform::print_out("Tiles %s: %s\n", file, valid ? "available" : "invalid palette indices");
-        }
+        files[level] = data.dir / file;
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(files[level], ec)) candidates |= 1u << level;
     }
+    if (candidates) session->set_tile_source(candidates, [files](int level, int& side) {
+        auto pixels = platform::load_tiles(files.at(level), side);
+        platform::print_out("Tiles %02d: %s\n", level, pixels.empty() ? "unreadable" : "decoded");
+        return pixels;
+    });
     session->open_audio(p->audio().available() ? static_cast<u32>(p->audio().sample_rate()) : 0, p->audio().channels());
     platform::print_out("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
     if (p->audio().available()) platform::print_out(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);
