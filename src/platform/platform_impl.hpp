@@ -2,8 +2,7 @@
 #pragma once
 
 #include <SDL3/SDL.h>
-#include <definitive/sdl_picture.hpp>
-#include <definitive/sdl_bitmap_overlay.hpp>
+#include <definitive/sdl_framebuffer.hpp>
 #include <definitive/sdl_overlay.hpp>
 #include <definitive/sdl_gamepads.hpp>
 #include <definitive/bindings.hpp>
@@ -27,20 +26,15 @@ struct Platform::Impl {
     // window and drawing
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
-    std::unique_ptr<def::sdl::Picture> picture;
+    std::unique_ptr<def::sdl::FramePresenter> presenter;
 #ifdef PRE2_TTF
     std::unique_ptr<def::sdl::Overlay> overlay;
 #endif
-    int tex_w = 0, tex_h = 0;
-    def::sdl::BitmapOverlay bitmap_ui;
     std::unique_ptr<def::sdl::Display> display;
     def::Diagnostics stats = def::Diagnostics::environment();
     bool fullscreen = false;
     std::unique_ptr<def::sdl::Lifecycle> lifecycle;
     u64 presented = 0;
-    PixelRect last_dst{};
-    int last_out_w = 0, last_out_h = 0;
-    bool have_frame = false;
 
     // subsystems
     bool audio_inited = false;

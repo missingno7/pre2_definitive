@@ -13,9 +13,8 @@ namespace pre2::platform {
 
 PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel_aspect, def::FrameScale mode) {
     if (out_w <= 0 || out_h <= 0 || frame_w <= 0 || frame_h <= 0) return {};
-    const auto r = def::fit_frame({0, 0, out_w, out_h}, frame_w, frame_h,
-                                  pixel_aspect > 0.0 ? pixel_aspect : 1.0, mode);
-    return {r.x, r.y, r.w, r.h};
+    return def::fit_frame({0, 0, out_w, out_h}, frame_w, frame_h,
+                          pixel_aspect > 0.0 ? pixel_aspect : 1.0, mode);
 }
 
 std::vector<u8> load_tiles(const std::filesystem::path& file, int& side) {
@@ -97,27 +96,10 @@ bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std:
 bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     Impl& s = *this;
     if (s.lifecycle->suspended()) return false;
-    if (frame.width <= 0 || frame.height <= 0 || frame.density < 1 || frame.density > 4 ||
-        frame.xrgb.size() < static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height)) {
-        return false;
-    }
-    if (!s.picture) s.picture = std::make_unique<def::sdl::Picture>(s.renderer);
-    const auto visible = frame.xrgb.first(static_cast<std::size_t>(frame.width) * frame.height);
-    s.picture->upload_xrgb(frame.width, frame.height, visible, s.cfg.filter, frame.density > 1, frame.serial);
-    s.tex_w = frame.width / frame.density;
-    s.tex_h = frame.height / frame.density;
-    int out_w = 0, out_h = 0;
-    SDL_GetCurrentRenderOutputSize(s.renderer, &out_w, &out_h);
-    s.last_dst = fit_frame(out_w, out_h, s.tex_w, s.tex_h, frame.pixel_aspect, s.cfg.frame_scale);
-    s.last_out_w = out_w;
-    s.last_out_h = out_h;
-    s.have_frame = true;
-
-    SDL_SetRenderDrawColor(s.renderer, 0, 0, 0, 255);
-    SDL_RenderClear(s.renderer);
-    const SDL_FRect dst{static_cast<float>(s.last_dst.x), static_cast<float>(s.last_dst.y),
-                        static_cast<float>(s.last_dst.w), static_cast<float>(s.last_dst.h)};
-    SDL_RenderTexture(s.renderer, s.picture->get(), nullptr, &dst);
+    if (frame.density < 1 || frame.density > 4) return false;
+    auto picture = frame;
+    if (!(picture.pixel_aspect > 0.0)) picture.pixel_aspect = 1.0;
+    if (!s.presenter->draw(picture, s.cfg.filter, s.cfg.frame_scale)) return false;
 #ifdef PRE2_TTF
     if (ui && !ui->drawing.empty()) {
         if (!s.overlay) s.overlay = std::make_unique<def::sdl::Overlay>(s.renderer);
@@ -126,23 +108,15 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
         return true;
     }
 #endif
-    if (ui != nullptr && ui->width > 0 && ui->height > 0 &&
-        ui->argb.size() >= static_cast<std::size_t>(ui->width) * static_cast<std::size_t>(ui->height)) {
-        if (!s.bitmap_ui.draw(s.renderer, out_w, out_h, *ui)) {
-            SDL_Log("present: cannot draw the UI: %s", SDL_GetError());
-            SDL_ClearError();
-        }
+    if (!s.presenter->bitmap(ui)) {
+        SDL_Log("present: cannot draw the UI: %s", SDL_GetError());
+        SDL_ClearError();
     }
     return true;
 }
 
 bool Platform::window_to_frame(float nx, float ny, float& fx, float& fy) const {
-    const Impl& s = *impl_;
-    if (!s.have_frame || s.last_dst.w <= 0 || s.last_dst.h <= 0) return false;
-    const float px = nx * static_cast<float>(s.last_out_w);
-    const float py = ny * static_cast<float>(s.last_out_h);
-    const auto& r = s.last_dst;
-    const auto point = def::frame_point({r.x, r.y, r.w, r.h}, s.tex_w, s.tex_h, px, py);
+    const auto point = impl_->presenter->window_to_frame(nx, ny);
     if (!point) return false;
     fx = point->x;
     fy = point->y;

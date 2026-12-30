@@ -278,11 +278,10 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case AppEvent::focus_gained: push_window(WindowEvent::Kind::FocusGained); return;
         case AppEvent::resumed: push_window(WindowEvent::Kind::Resumed); return;
         case AppEvent::reset:
-            if (picture) picture->invalidate();
+            presenter->invalidate();
 #ifdef PRE2_TTF
             if (overlay) overlay->invalidate();
 #endif
-            bitmap_ui.invalidate();
             push_window(WindowEvent::Kind::GraphicsReset);
             return;
         case AppEvent::other: break;
