@@ -30,13 +30,7 @@ struct VideoFrame {
 
 // Either straight-alpha ARGB stretched over the window with nearest sampling
 // or commands for the output-resolution renderer. Version guards bitmap uploads.
-struct UiLayer {
-    int width = 0;
-    int height = 0;
-    std::span<const u32> argb;
-    u64 version = 0;
-    std::span<const def::UiDraw> drawing{};
-};
+using UiLayer = def::UiLayer;
 
 std::vector<u8> load_tiles(const std::filesystem::path& file, int& side);
 void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui);

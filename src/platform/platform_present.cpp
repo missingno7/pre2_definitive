@@ -128,28 +128,9 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
 #endif
     if (ui != nullptr && ui->width > 0 && ui->height > 0 &&
         ui->argb.size() >= static_cast<std::size_t>(ui->width) * static_cast<std::size_t>(ui->height)) {
-        if (s.ui_texture == nullptr || s.ui_w != ui->width || s.ui_h != ui->height) {
-            if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
-            s.ui_texture = SDL_CreateTexture(s.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, ui->width, ui->height);
-            s.ui_w = s.ui_h = 0;
-            if (s.ui_texture != nullptr) {
-                SDL_SetTextureScaleMode(s.ui_texture, SDL_SCALEMODE_NEAREST);   // the 8x8 font stays sharp
-                SDL_SetTextureBlendMode(s.ui_texture, SDL_BLENDMODE_BLEND);
-                s.ui_w = ui->width;
-                s.ui_h = ui->height;
-                s.ui_version = ui->version - 1;   // upload
-            } else {
-                SDL_Log("present: cannot create the UI texture: %s", SDL_GetError());
-                SDL_ClearError();
-            }
-        }
-        if (s.ui_texture != nullptr) {
-            if (s.ui_version != ui->version) {
-                if (SDL_UpdateTexture(s.ui_texture, nullptr, ui->argb.data(), ui->width * 4)) s.ui_version = ui->version;
-                else SDL_ClearError();
-            }
-            const SDL_FRect all{0, 0, static_cast<float>(out_w), static_cast<float>(out_h)};
-            SDL_RenderTexture(s.renderer, s.ui_texture, nullptr, &all);
+        if (!s.bitmap_ui.draw(s.renderer, out_w, out_h, *ui)) {
+            SDL_Log("present: cannot draw the UI: %s", SDL_GetError());
+            SDL_ClearError();
         }
     }
     return true;

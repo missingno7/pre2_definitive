@@ -310,9 +310,7 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
 #ifdef PRE2_TTF
             if (overlay) overlay->invalidate();
 #endif
-            if (ui_texture) SDL_DestroyTexture(ui_texture);
-            ui_texture = nullptr;
-            ui_w = ui_h = 0;
+            bitmap_ui.invalidate();
             push_window(WindowEvent::Kind::GraphicsReset);
             return;
         case AppEvent::other: break;

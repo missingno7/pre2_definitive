@@ -32,8 +32,7 @@ void teardown(Platform::Impl& s) {
     s.audio.reset();
     s.gamepads.clear();
     for (auto& pad : s.pads) pad = {};
-    if (s.ui_texture != nullptr) SDL_DestroyTexture(s.ui_texture);
-    s.ui_texture = nullptr;
+    s.bitmap_ui.invalidate();
 #ifdef PRE2_TTF
     s.overlay.reset();
 #endif

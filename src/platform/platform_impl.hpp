@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <definitive/sdl_picture.hpp>
+#include <definitive/sdl_bitmap_overlay.hpp>
 #include <definitive/sdl_overlay.hpp>
 #include <definitive/sdl_gamepads.hpp>
 #include <definitive/bindings.hpp>
@@ -38,9 +39,7 @@ struct Platform::Impl {
     std::unique_ptr<def::sdl::Overlay> overlay;
 #endif
     int tex_w = 0, tex_h = 0;
-    SDL_Texture* ui_texture = nullptr;
-    int ui_w = 0, ui_h = 0;
-    u64 ui_version = 0;
+    def::sdl::BitmapOverlay bitmap_ui;
     std::unique_ptr<def::sdl::Display> display;
     def::Diagnostics stats = def::Diagnostics::environment();
     bool fullscreen = false;

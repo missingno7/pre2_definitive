@@ -11,7 +11,13 @@ game, tests and tools had the same contents as the public port. The differences
 were packaging, CI, README and executable bits. Fourteen changes through `1dce8d9`
 were replayed by subsystem, keeping the public project, file names and distribution
 scripts. The other independent control is the C reconstruction at `314aa21`. The library
-pin is `48e32ef8`. None of the three controls is needed to build or play the game.
+pin is `4cbbfbb4`. None of the three controls is needed to build or play the game.
+
+The follow-up to `0cbcdc8` shares the bitmap publication and upload code with
+Aladdin. It removes 41 net lines from eight client source files. Windows
+passed 79/79 tests and 5/5 optional font checks. Repeating the comparison
+below matched all 35 scenarios for both data sets, 94 presenter PNGs and
+601 application frames per mode, including the final readbacks.
 
 ### Repeating the comparison
 
@@ -132,7 +138,7 @@ The small sample and overlapping ranges do not establish a CPU speedup.
 
 The [audited Platforms run](https://github.com/missingno7/pre2_definitive/actions/runs/52789985403)
 built Linux x86-64, Linux ARM64, Switch and Vita from `316c762`. macOS ARM64
-was still queued without a runner at review time. Earlier passing macOS
+was cancelled before completing. Earlier passing macOS
 results below apply to the earlier revision only. The table below includes
 historical checks that were not repeated on every revision.
 
@@ -198,7 +204,7 @@ tests handheld startup. The table distinguishes execution from a successful link
 | PortMaster | ARM64 ZIP packaging, unpacked game started on Pi | Launcher and controls on a PortMaster device |
 | Android ARMv7 | Physical SM-T580, isolated debug ID. Touch editor, pause, level selector, gameplay and background/foreground. Moved Jump and progress persisted across a test upgrade. | Upgrade from a production-signed APK |
 | Android ARM64 | Debug and unsigned release builds, also built for ARMv7. Application ID `org.pre2.definitive`, version code 102. APK assets inspected, only licence files in the standard build. | ARM64 device and production signing |
-| macOS ARM64 | Hosted build, install and platform self-test at `48052f0` | Runner for `316c762`, interactive Retina display, sound and controller |
+| macOS ARM64 | Hosted build, install and platform self-test at `48052f0` | Cancelled job for `316c762`, interactive Retina display, sound and controller |
 | Nintendo Switch | Homebrew cross-build, yuzu handheld and docked | Physical console, dock events and sleep |
 | PlayStation Vita | Homebrew cross-build, Vita3K | Physical console, memory pressure, touch and sleep |
 

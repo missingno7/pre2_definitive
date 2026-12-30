@@ -92,7 +92,7 @@ UiLayer Host::ui() {
                                  menu_picture_, code_entry_, gameplay_, pad_in_use(), keypad_at_, pad_style_, pulse_key_,
                                  touch_.offer(), buttons_held, touch_.stick_active(),
                                  touch_.base_x(), touch_.base_y(), touch_.knob_x(), touch_.knob_y()};
-        if (shown_touch_ == touch) return {w, h, shown_ui_, ui_version_, canvas_.drawing()};
+        if (shown_touch_ == touch) return canvas_.layer();
         shown_touch_ = touch;
     }
     if (canvas_.width() != w || canvas_.height() != h) canvas_.resize(w, h);
@@ -104,11 +104,7 @@ UiLayer Host::ui() {
         pause_.draw(canvas_, options_.touch);
         if (options_.touch && !pad_in_use()) draw_menu_corner(canvas_, scale);
     } else draw_touch(canvas_, scale);
-    if (canvas_.commands() || canvas_.pixels() != shown_ui_) {
-        shown_ui_ = canvas_.pixels();
-        ++ui_version_;
-    }
-    return {w, h, shown_ui_, ui_version_, canvas_.drawing()};
+    return canvas_.publish();
 }
 
 }  // namespace pre2::app

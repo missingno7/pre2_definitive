@@ -485,8 +485,7 @@ int run_program(const shell::Options& o, const platform::AppLog& log) {
     };
     if (capturing) hooks.fixed_step = [&] { return capture_step; };
     hooks.ui = [&] {
-        const app::UiLayer u = host.ui();
-        last_ui = platform::UiLayer{u.width, u.height, u.argb, u.version, u.drawing};
+        last_ui = host.ui();
         return last_ui;
     };
     hooks.fill_audio = [&](platform::AudioOutput& a) {

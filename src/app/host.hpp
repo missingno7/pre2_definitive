@@ -70,12 +70,7 @@ struct PointerInput {
 
 // Overlay in window / scale units. The selected backend receives straight-alpha
 // ARGB pixels or drawing commands. The version tracks changes to bitmap uploads.
-struct UiLayer {
-    int width = 0, height = 0;
-    std::span<const u32> argb;
-    u64 version = 0;
-    std::span<const def::UiDraw> drawing{};
-};
+using UiLayer = def::UiLayer;
 
 class Host {
 public:
@@ -259,8 +254,6 @@ private:
     };
     std::optional<TouchPicture> shown_touch_;
     UiCanvas canvas_;
-    std::vector<u32> shown_ui_;
-    u64 ui_version_ = 0;
 };
 
 }  // namespace pre2::app
