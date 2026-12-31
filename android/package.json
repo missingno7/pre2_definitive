@@ -1,0 +1,127 @@
+{
+  "id": "org.pre2.definitive",
+  "alternate_ids": [
+    "org.missingno7.pre2engine"
+  ],
+  "name": "Prehistorik 2 Definitive",
+  "cmake_version": "project\\(\\s*pre2_definitive\\s+VERSION\\s+(\\d+\\.\\d+\\.\\d+)",
+  "notices": [
+    "LICENSE",
+    "THIRD_PARTY.md"
+  ],
+  "private_files": ["PRE2.EXE", "PRE2.SQZ"],
+  "android": {
+    "launcher": "org.pre2.definitive.Pre2Activity",
+    "target": "pre2",
+    "main": "src/shell/libmain.so",
+    "target_sdk": 36,
+    "ndk": "27.0.12077973",
+    "abis": [
+      "arm64-v8a"
+    ],
+    "alternate_abis": [
+      "armeabi-v7a"
+    ],
+    "cmake_options": [
+      "PRE2_BUILD_APP=ON",
+      "PRE2_BUILD_TOOLS=OFF",
+      "PRE2_BUILD_TESTS=OFF",
+      "PRE2_BUILD_VERIFICATION=OFF",
+      "PRE2_GAME_DATA="
+    ],
+    "ttf_option": "PRE2_TTF",
+    "install_auto": true,
+    "vibrate": true,
+    "icon": true,
+    "fragile_user_data": true,
+    "forward_back": true,
+    "immersive": true,
+    "native_audio_rate": true
+  },
+  "import": {
+    "destination": "gamedata",
+    "message": "Choose a ZIP or folder containing your Prehistorik 2 files.",
+    "problem_file": "gamedata_problem.txt",
+    "external_fallback": true,
+    "other_editions": true,
+    "auto_play": true,
+    "files": [
+      ["ALLFONTS.SQZ", [4097, "1d2816450dc5364970bdd946f0ce19a25aec61947ce799533fa7d3c341e30f21"]],
+      ["BACK0.SQZ", [6449, "82f182c1c310a252d5b6cf8cd06b0f0a0e6d2c18ed79aa17bcd52b7b29269773"]],
+      ["BACK1.SQZ", [16423, "9bc41189d6f67abf3ab89860a55d67e957c8948af55a0cc2367f540e2887c8ef"]],
+      ["BACK2.SQZ", [15400, "67b033452db693c21eec33b41eb8b2c93669994efa13a8bd169eccd91d978336"]],
+      ["BACK3.SQZ", [19233, "d1c73b8ebb6ad1aefabd97ee489f6edce5fb66aa1ff7bb989e1772f2de198d2e"]],
+      ["BACK4.SQZ", [13257, "96bf56446fdfb7da51aeca9c9889290c405b85d042687c555c23b9b032f82264"]],
+      ["BACK5.SQZ", [13636, "e369e6e41299e10068b8d8efdf087f486447d50b734ec43403d70432f4dbfd8a"]],
+      ["BOULA.TRK", [18762, "032289f344d0b9aaccd76aaf353f3ebb1f417fed83d057cf55e73ed58103476c"]],
+      ["BRAVO.TRK", [23057, "52d9ad5a31df5bd33bf9ef02ca892962135002ee2ce4848a6100f428d22a8703"]],
+      ["CARTE.TRK", [4237, "fa9daf1da2952cfabbca0eb98953bdfd327537e6b00e011f6e4860b57bc25793"]],
+      ["CASTLE.SQZ", [23233, "70fded89bd9458b768ad90802ea2fbeb38032a1b7a162338769d9ba7564e784d"]],
+      ["CODE.TRK", [3491, "32d588e1057cf1fe854e698cf20662d6679bcdb9d6cc5b6e1ea1c5dbb9704e1e"]],
+      ["FINAL.TRK", [27545, "0b4c1d9f167172fb79886a668ddc423c09dbee7be8960f7ef3c4154f60eff664"]],
+      ["FRONT.SQZ", [14539, "e552bfbf6d7c9033a99b29fb58ab6c2f83eb59ed05871fac8d95e874876c902a"]],
+      ["GAMEOVER.SQZ", [10553, "18e4cdf0719bba85cec912041454b739c94608d90e97d70ae928bdfe0cc6c0f2"]],
+      ["GLACE.TRK", [28396, "9d5f26ca38247382f213518107c9ea687957a1d0d0422d510bff46e6c3834482"]],
+      ["KEYB.SQZ", [521, "8fdb04aa361f0f1fec6b449b0ac328b32b72798af22c106fe91583a4119d6d63"]],
+      ["KOOL.TRK", [26532, "c13d730754fdcb3e86e9e2248c8c3b224a2adeb1fcd9b3ac2ad9f78fef6b566a"]],
+      ["LEVEL1.SQZ", [7328, "750c7472958155e0d86a6f43d79e95cfa2ef5168e8e7b974139ca984fd3453ea"]],
+      ["LEVEL2.SQZ", [14157, "85f3d989dc45cfc71cde9bd0a3eb6fcb7cb8cdfeb30bf9399d8e4bd4390da646"]],
+      ["LEVEL3.SQZ", [15756, "d42ddc604df6c2d1abe5c006ac07cb9529ef1db4f0c42b84e2ca4a41137972c6"]],
+      ["LEVEL4.SQZ", [22432, "3f768b4199b6a1e429595847d68ead23c2ee152ca8fcae0cac09c2d4820ec1e7"], [22432, "fnv64:f6ea9aa3f46fbf17"]],
+      ["LEVEL5.SQZ", [31405, "54bf86a2077b558e254edca31967873a7114618b0a91d432cdbfa322e75900df"], [31407, "fnv64:ee5b1a5f87be1a44"]],
+      ["LEVEL6.SQZ", [17922, "3277b17201a829742aec7651dd882279749a7875e843933a9edc8919eadac1b5"]],
+      ["LEVEL7.SQZ", [12100, "c83cef14e0b942fc8c816c85ce404b2491496517c688714df6b81503666c3063"]],
+      ["LEVEL8.SQZ", [32432, "66edb33517b73cd1d7295624ea0a601f131c08494a83927e9ab63467befcd7e2"], [26713, "fnv64:0653d8ac9c4f3efb"]],
+      ["LEVEL9.SQZ", [26252, "49f4b56f80a3642501a7230263a7a6ffa6b573a15242fa586a9c021333975d7e"]],
+      ["LEVELA.SQZ", [20060, "d7ba4e57a6407ae151af0e1e2ab68bc93eb6ae3d0a52d3075b599c4844357c8a"]],
+      ["LEVELB.SQZ", [1739, "b8837edaf9847bcc250f6a69aff398e34796de305e4e187bb1efab90859a25eb"]],
+      ["LEVELC.SQZ", [1547, "740a327cdbaf970e267f0ae25fb33132f030a3dfa11e8f91205ee3303be0bdfd"]],
+      ["LEVELD.SQZ", [1798, "9f5cb83da77e08844d54240557d78baf290e009f4d9b3f70f9a23dd222acb109"]],
+      ["LEVELE.SQZ", [17621, "c8bf87f56135a91179f1e75e469961b8bf23a443eb8dccfe276c8e7f2bf6da94"], [17617, "fnv64:7234076b1066ed15"]],
+      ["LEVELF.SQZ", [5276, "75c92c6b29aa9c85278572a1320fd30a72e987fd3689750e9f7fbc7c3a2db161"]],
+      ["LEVELG.SQZ", [6079, "52844782c87c22921abcf0bf1d22367810ba8674746e70f065ba15cf58120d65"]],
+      ["LEVELH.SQZ", [39424, "a630b15f92a7611a371d4dd06b4242a05cddff4722aa375bdb44cce132cd2a9e"]],
+      ["LEVELI.SQZ", [24312, "7601f2641b4a2bab5bdf0a2913a6a0fc43f4138855d6b398370ab1b9a90355a7"]],
+      ["MAP.SQZ", [36121, "952d98d5d2dd4a064ccadd34e04ed9adcdc935e0d687f2eee61bb7c251e7aaa0"]],
+      ["MENU.SQZ", [21201, "3ddcffa50f4df80c692ae9b48e41efc6b579292b2993bba394c849e042582031"]],
+      ["MENU2.SQZ", [18930, "464ccc6ac61ad5a8a106c3b4800d72396f2b3c060553afb981de6b0c369b961d"]],
+      ["MINES.TRK", [21577, "b0c57532e4afabd8b15c0aab043b90064a94772be76a3fbfcba118414adfb3ec"]],
+      ["MONSTER.TRK", [24751, "3533bce9d49bbad156d8b90662565e17f664e1d8344fd44ddfa2a5f4f707c1a0"]],
+      ["MOTIF.SQZ", [9396, "fa3a9785e9fa1288e71e4edf91e45db3dd0b0eacac968062d5c5edba0d2ab8d1"]],
+      ["MYSTERY.TRK", [29937, "47219dbc4aff86c8c5bc6d5c3430d5b243c4b8d0c3609318dcb04a7e1c30cadf"]],
+      ["PRES.TRK", [30103, "956c54a838dbe0f4d23499017e3d98b313e917e5a5efbad44a768f761985b4a7"]],
+      ["PRESENT.SQZ", [36739, "0055011dbf9d3cd5f50ce3139bf68595916ee57fc56d353f16f2132b84c22796"]],
+      ["PRESENTA.TRK", [45927, "dd4b7840301f128c95f9bb24afb8fcbf95b5e2c33e19b9a2647e59ecb90c0c5c"]],
+      ["SAMPLE.SQZ", [55917, "44bf0ce46992e0d4c0b830928ae5e43b38f824a9b3004e75c347beca8b5d6fcd"]],
+      ["SPRITES.SQZ", [93621, "829990e2dd27708bc986c074217f0142b574361f92246742ec420bb4f114ed0a"]],
+      ["THEEND.SQZ", [13549, "9db4f672025daa845edf3f3e9a0ea6d2e1c01aa3b69d20a30832d59ef6143c2e"]],
+      ["TITUS.SQZ", [5676, "80213e0f9fcc613bde4956ec390e43fa672c33ce4f527e46dddd9d4dc4e5266d"]],
+      ["UNION.SQZ", [45272, "a2451f64ab46fc4b8566f3dc4a411c1244644dc1be3ca029ba3abbaa32410d6d"]]
+    ]
+  },
+  "desktop": {
+    "target": "pre2",
+    "folder": "Prehistorik2Definitive",
+    "exe": "pre2_definitive.exe",
+    "cmake_options": [
+      "PRE2_BUILD_APP=ON",
+      "PRE2_BUILD_TOOLS=OFF",
+      "PRE2_BUILD_TESTS=OFF",
+      "PRE2_BUILD_VERIFICATION=OFF",
+      "PRE2_GAME_DATA="
+    ],
+    "binaries": {
+      "pre2_definitive.exe": "src/shell/pre2_definitive.exe",
+      "pre2_definitive.txt": "generated/pre2_definitive.txt"
+    },
+    "staged_files": {
+      "gamedata/PUT_GAME_FILES_HERE.txt": "docs/release/PUT_GAME_FILES_HERE.txt"
+    },
+    "smoke": [
+      "--data",
+      "{data}",
+      "--frames",
+      "60"
+    ]
+  }
+}

@@ -19,7 +19,7 @@ Files written:
     cmake/pre2.ico                                    Windows (16..256, see ICO_SIZES)
     src/platform/icon_data.hpp                        window icon compiled into the program
     docs/release/pre2_definitive.png                  256x256, shipped in the Linux package
-    android/app/src/main/res/mipmap-*/ic_launcher.png launcher icons (8 % margin each side)
+    android/icon/mipmap-*/ic_launcher.png launcher icons (8 % margin each side)
 """
 import argparse
 import os
@@ -172,7 +172,7 @@ def main():
     write("src/platform/icon_data.hpp", header_text(render(grid, WINDOW_ICON_SIZE, cell=3, outline=1)), text=True)
     write("docs/release/pre2_definitive.png", png_bytes(render(grid, 256)))
     for density, size in ANDROID:
-        write("android/app/src/main/res/mipmap-%s/ic_launcher.png" % density,
+        write("android/icon/mipmap-%s/ic_launcher.png" % density,
               png_bytes(render_margin(grid, size, ANDROID_MARGIN)))
 
 
