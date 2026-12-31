@@ -121,7 +121,9 @@ public:
 
     UiAction command(UiCommand c);
     UiAction tap(int x, int y);
-    void draw(UiCanvas& canvas, bool touch);
+    void draw(UiCanvas& canvas, bool touch, double pixels_per_mm = 0);
+    int row_stride() const { return menu_.row_stride(); }
+    void scroll(int by) { menu_.scroll(by); }
 
 private:
     static constexpr int kMaxItems = static_cast<int>(Item::Count);

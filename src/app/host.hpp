@@ -93,6 +93,7 @@ public:
 
     void set_options(const HostOptions& options) { options_ = options; }
     void set_window(int width, int height);   // window pixels
+    void touch_pixels_per_mm(double value) { touch_pixels_per_mm_ = value; }
 
     // Input.
     void key(Key key, bool down);              // the keyboard, repeats as extra downs
@@ -151,6 +152,7 @@ public:
     static constexpr LogicalDuration kMacroTimeout = LogicalDuration::from_ns(30'000'000'000);
 
 private:
+    double touch_pixels_per_mm_{};
     enum Source : u8 { kDevice = 1, kTouch = 2, kMacro = 4, kPad = 8 };
     enum class Device : u8 { Keyboard, Pad, Touch };
     // The code macro: N2 and Tab on the menu (Open), a pause for the screen's first frames

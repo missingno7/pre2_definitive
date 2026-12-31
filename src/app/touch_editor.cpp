@@ -73,9 +73,11 @@ void draw_touch_part(UiCanvas& c, TouchPart part, const TouchCircle& at, double 
 // ---- the editor ---------------------------------------------------------------------------------
 
 void TouchEditor::open(const Settings& s, float w, float h) {
-    open_ = true;
-    now_ = s.touch;
-    opacity_ = s.touch_opacity;
+    draft_.emplace(s.touch.spots, kPartRadius, s.touch_opacity);
+    draft_->begin();
+    left_handed_ = s.touch.left_handed;
+    fixed_stick_ = s.touch.fixed_stick;
+    look_always_ = s.touch.look_always;
     chosen_ = TouchPart::Count;
     note_ = nullptr;
     drag_ = Drag::None;
@@ -84,73 +86,58 @@ void TouchEditor::open(const Settings& s, float w, float h) {
 }
 
 void TouchEditor::set_size(float w, float h) {
-    layout_ = touch_layout(w, h, now_);
+    layout_ = touch_layout(w, h, arrangement());
     lost();
 }
 
+TouchArrangement TouchEditor::arrangement() const {
+    TouchArrangement result;
+    if (draft_) std::ranges::copy(draft_->anchors(), result.spots.begin());
+    result.left_handed = left_handed_;
+    result.fixed_stick = fixed_stick_;
+    result.look_always = look_always_;
+    return result;
+}
+
 bool TouchEditor::finish(bool keep, Settings& s) {
-    open_ = false;
-    const bool changed = keep && !(s.touch == now_ && s.touch_opacity == opacity_);
+    if (!is_open()) return false;
+    const auto next = arrangement();
+    const auto opacity = draft_->opacity();
+    const bool changed = keep && !(s.touch == next && s.touch_opacity == opacity);
+    draft_->finish(keep);
     if (changed) {
-        s.touch = now_;
-        s.touch_opacity = opacity_;
+        s.touch = next;
+        s.touch_opacity = opacity;
     }
     return changed;
 }
 
-std::array<def::touch::Circle, kTouchParts> TouchEditor::circles(std::array<bool, kTouchParts>& active) const {
-    std::array<def::touch::Circle, kTouchParts> positions;
-    for (std::size_t i = 0; i < positions.size(); ++i) {
-        const auto part = static_cast<TouchPart>(i);
-        const auto& c = layout_.part(part);
-        positions[i] = {c.x, c.y, c.r};
-        active[i] = solid(part);
-    }
-    return positions;
+std::array<bool, kTouchParts> TouchEditor::obstacles(const TouchArrangement& settings) {
+    std::array<bool, kTouchParts> active{};
+    for (std::size_t i = 0; i < active.size(); ++i)
+        active[i] = !settings.spots[i].hidden && (i != static_cast<std::size_t>(TouchPart::Stick) || settings.fixed_stick);
+    return active;
 }
 
 void TouchEditor::drag_part(float x, float y) {
-    std::array<bool, kTouchParts> active{};
-    const auto at = circles(active);
-    const auto index = static_cast<std::size_t>(chosen_);
-    const def::touch::Circle point{x, y, at[index].radius};
-    const bool check_neighbors = active[index];
-    active[index] = false;
-    const auto candidate = check_neighbors
-        ? def::touch::slide(point, at, active, layout_.w, layout_.h, 0.004f * layout_.unit)
-        : std::optional(def::touch::clamp_inside(point, layout_.w, layout_.h));
-    if (!candidate) return;
-    spot(chosen_) = touch_spot_at(layout_, candidate->x, candidate->y, spot(chosen_));
-    refresh();
+    if (draft_->move_anchor(static_cast<std::size_t>(chosen_), x, y, {layout_.w, layout_.h, left_handed_},
+                            obstacles(arrangement())))
+        refresh();
 }
 
-bool TouchEditor::part_them() {
-    refresh();
-    std::array<bool, kTouchParts> active{};
-    auto at = circles(active);
-    const float gap = 0.004f * layout_.unit;
-    std::array<bool, kTouchParts> pushed{};
-    if (!def::touch::separate(at, active, layout_.w, layout_.h, gap, 300, 0.25f, pushed)) return false;
-    for (std::size_t i = 0; i < kTouchParts; ++i)
-        if (pushed[i]) now_.spots[i] = touch_spot_at(layout_, at[i].x, at[i].y, now_.spots[i]);
+bool TouchEditor::try_change(const TouchArrangement& next) {
+    if (!draft_->arrange_anchors(next.spots, {layout_.w, layout_.h, next.left_handed}, obstacles(next))) {
+        note_ = "Move other buttons first";
+        return false;
+    }
+    fixed_stick_ = next.fixed_stick;
     refresh();
     return true;
 }
 
-// Takes the arrangement if there is room for it.
-bool TouchEditor::try_change(const TouchArrangement& next) {
-    const TouchArrangement before = now_;
-    now_ = next;
-    if (part_them()) return true;
-    now_ = before;
-    refresh();
-    note_ = "Move other buttons first";
-    return false;
-}
-
 // The chosen control, or all of them.
 void TouchEditor::resize(int by) {
-    TouchArrangement next = now_;
+    TouchArrangement next = arrangement();
     for (std::size_t i = 0; i < kTouchParts; ++i) {
         if (chosen_ != TouchPart::Count && static_cast<TouchPart>(i) != chosen_) continue;
         next.spots[i].size = static_cast<u8>(std::clamp(next.spots[i].size + by, TouchSpot::kMinSize, TouchSpot::kMaxSize));
@@ -160,7 +147,7 @@ void TouchEditor::resize(int by) {
 
 TouchEditor::Result TouchEditor::press(Button b) {
     note_ = nullptr;
-    TouchArrangement next = now_;
+    TouchArrangement next = arrangement();
     switch (b) {
         case Button::Smaller: resize(-10); break;
         case Button::Larger: resize(10); break;
@@ -173,25 +160,26 @@ TouchEditor::Result TouchEditor::press(Button b) {
             next.spots[static_cast<std::size_t>(chosen_)].hidden = !spot(chosen_).hidden;
             try_change(next);
             break;
-        case Button::Fainter: opacity_ = std::max(20, opacity_ - 10); break;
-        case Button::Stronger: opacity_ = std::min(100, opacity_ + 10); break;
+        case Button::Fainter: draft_->set_opacity(draft_->opacity() - 10); break;
+        case Button::Stronger: draft_->set_opacity(draft_->opacity() + 10); break;
         case Button::LeftHanded:
-            now_.left_handed = !now_.left_handed;
+            left_handed_ = !left_handed_;
             refresh();
             break;
         case Button::FixedStick:
-            next.fixed_stick = !now_.fixed_stick;
-            if (try_change(next) && !now_.fixed_stick && chosen_ == TouchPart::Stick) chosen_ = TouchPart::Count;
+            next.fixed_stick = !fixed_stick_;
+            if (try_change(next) && !fixed_stick_ && chosen_ == TouchPart::Stick) chosen_ = TouchPart::Count;
             break;
-        case Button::LookAlways: now_.look_always = !now_.look_always; break;
+        case Button::LookAlways: look_always_ = !look_always_; break;
         case Button::Reset:
             if (chosen_ != TouchPart::Count) {
                 next.spots[static_cast<std::size_t>(chosen_)] = default_touch_spot(chosen_);
                 try_change(next);
                 break;
             }
-            now_ = TouchArrangement{};
-            opacity_ = Settings{}.touch_opacity;
+            draft_->reset_anchors(TouchArrangement{}.spots);
+            draft_->set_opacity(Settings{}.touch_opacity);
+            left_handed_ = fixed_stick_ = look_always_ = false;
             chosen_ = TouchPart::Count;
             refresh();
             break;
@@ -255,7 +243,7 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     for (std::size_t i = 0; i < kTouchParts; ++i) {
         const auto p = static_cast<TouchPart>(i);
         if (!on_screen(p)) continue;
-        draw_touch_part(c, p, layout_.part(p), k, {drag_ == Drag::Part && p == chosen_, false, spot(p).hidden, p == chosen_, opacity_});
+        draw_touch_part(c, p, layout_.part(p), k, {drag_ == Drag::Part && p == chosen_, false, spot(p).hidden, p == chosen_, draft_->opacity()});
     }
     if (drag_ == Drag::Part && moved_) return;   // the panel makes way for what is dragged
 
@@ -267,7 +255,8 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     panel_.caption({0, 17, width, 14}, note_ ? note_ : one ? "Drag to reposition" : "Drag buttons or this panel");
 
     const auto button = [&](Button b, int x, int y, int w, std::string label, bool on = false, bool enabled = true) {
-        panel_.button(static_cast<int>(b), {x, y, w, row_height - 4}, std::move(label), on, enabled);
+        panel_.button(static_cast<int>(b), {x, y, w, row_height - 4}, std::move(label), on, enabled,
+                      b == Button::Reset);
     };
     const auto row = [&](int i) { return header + i * row_height; };
     const auto middle = [&](int x, int w, int i, std::string label) {
@@ -281,11 +270,11 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     button(Hide, left + 136, row(0), 64, one && spot(chosen_).hidden ? "Show" : "Hide", false,
            one && chosen_ != TouchPart::Menu && chosen_ != TouchPart::Stick);
     button(Fainter, left, row(1), 24, "-");
-    middle(left + 24, 152, 1, "Opacity " + std::to_string(opacity_) + "%");
+    middle(left + 24, 152, 1, "Opacity " + std::to_string(draft_->opacity()) + "%");
     button(Stronger, left + 176, row(1), 24, "+");
-    button(LeftHanded, left, row(2), 2 * half + 4, "Left-handed", now_.left_handed);
-    button(FixedStick, left, row(3), half, "Fixed stick", now_.fixed_stick);
-    button(LookAlways, right, row(3), half, "Always LOOK", now_.look_always);
+    button(LeftHanded, left, row(2), 2 * half + 4, "Left-handed", left_handed_);
+    button(FixedStick, left, row(3), half, "Fixed stick", fixed_stick_);
+    button(LookAlways, right, row(3), half, "Always LOOK", look_always_);
     button(Reset, left, row(4) + 6, third, "Reset");
     button(Cancel, left + third + 4, row(4) + 6, third, "Cancel");
     button(Done, left + 2 * (third + 4), row(4) + 6, third, "Done");

@@ -29,7 +29,7 @@ class TouchEditor {
 public:
     void open(const Settings& s, float w, float h);
     void set_size(float w, float h);
-    bool is_open() const { return open_; }
+    bool is_open() const { return draft_ && draft_->editing(); }
     // Closes it. `keep`: `s` gets the arrangement; returns whether that changed anything.
     bool finish(bool keep, Settings& s);
 
@@ -42,7 +42,7 @@ public:
 
     void draw(UiCanvas& canvas, int scale);
 
-    const TouchArrangement& arrangement() const { return now_; }
+    TouchArrangement arrangement() const;
     const TouchLayout& layout() const { return layout_; }
     TouchPart chosen() const { return chosen_; }   // Count: none
 
@@ -54,20 +54,16 @@ public:
 private:
     enum class Drag : u8 { None, Part, Panel };
 
-    TouchSpot& spot(TouchPart p) { return now_.spots[static_cast<std::size_t>(p)]; }
-    const TouchSpot& spot(TouchPart p) const { return now_.spots[static_cast<std::size_t>(p)]; }
-    bool on_screen(TouchPart p) const { return p != TouchPart::Stick || now_.fixed_stick; }   // to be arranged at all
-    bool solid(TouchPart p) const { return on_screen(p) && !spot(p).hidden; }                 // others keep away from it
-    void refresh() { layout_ = touch_layout(layout_.w, layout_.h, now_); }
-    std::array<def::touch::Circle, kTouchParts> circles(std::array<bool, kTouchParts>& active) const;
+    const TouchSpot& spot(TouchPart p) const { return draft_->anchors()[static_cast<std::size_t>(p)]; }
+    bool on_screen(TouchPart p) const { return p != TouchPart::Stick || fixed_stick_; }
+    void refresh() { layout_ = touch_layout(layout_.w, layout_.h, arrangement()); }
+    static std::array<bool, kTouchParts> obstacles(const TouchArrangement& settings);
     void drag_part(float x, float y);
-    bool part_them();   // moves controls apart that touch each other; false: there is no room
     bool try_change(const TouchArrangement& next);
     void resize(int by);
 
-    bool open_ = false;
-    TouchArrangement now_;
-    int opacity_ = 60;
+    std::optional<def::TouchLayout> draft_;
+    bool left_handed_{}, fixed_stick_{}, look_always_{};
     TouchLayout layout_ = touch_layout(1, 1);
     TouchPart chosen_ = TouchPart::Count;
     const char* note_ = nullptr;

@@ -17,6 +17,7 @@
 #pragma once
 
 #include <array>
+#include <definitive/overlay.hpp>
 #include <definitive/touch_pad.hpp>
 #include <cstddef>
 
@@ -31,15 +32,8 @@ inline constexpr std::size_t kTouchButtons = static_cast<std::size_t>(TouchButto
 enum class TouchPart : u8 { Jump, Bash, BashUp, Look, Pause, Menu, Stick, Count };
 inline constexpr std::size_t kTouchParts = static_cast<std::size_t>(TouchPart::Count);
 
-// The place of one control.
-struct TouchSpot {
-    static constexpr int kMost = 4000, kMinSize = 60, kMaxSize = 200;
-    bool right = false, bottom = false;   // the corner
-    u16 x = 0, y = 0;                     // from it to the centre, thousandths of the shorter side
-    u8 size = 100;                        // percent
-    bool hidden = false;                  // never the menu
-    bool operator==(const TouchSpot&) const = default;
-};
+using TouchSpot = def::TouchLayout::Anchor;
+inline constexpr std::array<float, kTouchParts> kPartRadius{0.11f, 0.11f, 0.085f, 0.07f, 0.06f, 0.06f, 0.15f};
 TouchSpot default_touch_spot(TouchPart p);
 
 struct TouchArrangement {

@@ -101,7 +101,7 @@ UiLayer Host::ui() {
     else if (overlay_.is_open()) overlay_.draw(canvas_, store_.active(), overlay_context());
     else if (levels_.is_open()) levels_.draw(canvas_, options_.touch);
     else if (pause_.is_open()) {
-        pause_.draw(canvas_, options_.touch);
+        pause_.draw(canvas_, options_.touch, touch_pixels_per_mm_ / scale);
         if (options_.touch && !pad_in_use()) draw_menu_corner(canvas_, scale);
     } else draw_touch(canvas_, scale);
     return canvas_.publish();

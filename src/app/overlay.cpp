@@ -350,10 +350,11 @@ UiAction PauseMenu::tap(int x, int y) {
     return menu_.tap(x, y).kind == def::Menu::Kind::activate ? activate(menu_.row()) : UiAction{};
 }
 
-void PauseMenu::draw(UiCanvas& c, bool touch) {
+void PauseMenu::draw(UiCanvas& c, bool touch, double pixels_per_mm) {
     const Rect output{0, 0, c.width(), c.height()};
-    menu_.layout(output, {.row_height = touch ? 22 : 16, .max_width = 170, .footer_rows = 0,
-                          .list = true, .outside_closes = false});
+    menu_.layout(output, {.row_height = touch ? 26 : 16, .max_width = 184, .footer_rows = 0,
+                          .list = true, .outside_closes = false, .row_gap = touch ? 8 : 4,
+                          .list_margin = 16, .pixels_per_mm = pixels_per_mm, .touch = touch});
     c.paint(menu_.draw(output, "PAUSED"));
 }
 

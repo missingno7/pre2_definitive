@@ -7,11 +7,6 @@ namespace pre2::app {
 
 bool touch_hits(const TouchCircle& c, float x, float y) { return def::touch::contains({c.x, c.y, c.r}, x, y); }
 
-namespace {
-// Radius at 100%, in units of the shorter side of the screen.
-constexpr float kPartRadius[kTouchParts] = {0.11f, 0.11f, 0.085f, 0.07f, 0.06f, 0.06f, 0.15f};
-}  // namespace
-
 // The buttons lie around the right thumb, measured from the corner it reaches from, so that they are
 // as far apart on every screen: JUMP at its rest, BASH beside it, the strike upwards above JUMP,
 // LOOK, needed only while standing, farthest. The menu is in the opposite corner: nothing for the
@@ -41,11 +36,9 @@ TouchLayout touch_layout(float w, float h, const TouchArrangement& a) {
     l.left_handed = a.left_handed;
     l.fixed_stick = a.fixed_stick;
     const auto place = [&](TouchPart p) {
-        const TouchSpot& s = a.spots[static_cast<std::size_t>(p)];
-        const float r = std::min(kPartRadius[static_cast<std::size_t>(p)] * l.unit * static_cast<float>(s.size) / 100.0f, 0.5f * l.unit);
-        const float dx = static_cast<float>(s.x) * l.unit / 1000.0f, dy = static_cast<float>(s.y) * l.unit / 1000.0f;
-        const auto at = def::touch::anchor({dx, dy, r}, w, h, s.right, s.bottom);
-        return TouchCircle{a.left_handed ? w - at.x : at.x, at.y, at.radius};
+        const auto i = static_cast<std::size_t>(p);
+        const auto c = def::TouchLayout::project_anchor(a.spots[i], kPartRadius[i], {w, h, a.left_handed});
+        return TouchCircle{c.x, c.y, c.radius};
     };
     for (std::size_t i = 0; i < kTouchButtons; ++i) {
         l.buttons[i] = place(static_cast<TouchPart>(i));
@@ -66,14 +59,7 @@ bool TouchLayout::takes_stick(float x, float y) const {
 }
 
 TouchSpot touch_spot_at(const TouchLayout& l, float x, float y, const TouchSpot& from) {
-    if (l.left_handed) x = l.w - x;
-    TouchSpot s = from;
-    s.right = x > 0.5f * l.w;
-    s.bottom = y > 0.5f * l.h;
-    const auto part = [&](float distance) { return static_cast<u16>(std::clamp(std::lround(1000.0f * distance / std::max(1.0f, l.unit)), 0l, static_cast<long>(TouchSpot::kMost))); };
-    s.x = part(s.right ? l.w - x : x);
-    s.y = part(s.bottom ? l.h - y : y);
-    return s;
+    return def::TouchLayout::anchor_at(from, x, y, {l.w, l.h, l.left_handed});
 }
 
 // ---- the code keypad ----------------------------------------------------------------------------

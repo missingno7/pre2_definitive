@@ -490,11 +490,13 @@ void Host::pointer(const PointerInput& p) {
             ui_down_x_ = p.x;
             ui_down_y_ = p.y;
             ui_dragged_ = false;
-        } else if (p.phase == PointerInput::Phase::Move && ui_pointer_.owns(p.id) && overlay_.is_open() && !overlay_.capturing()) {
+        } else if (p.phase == PointerInput::Phase::Move && ui_pointer_.owns(p.id) &&
+                   ((overlay_.is_open() && !overlay_.capturing()) || pause_.is_open())) {
             // Dragged by a row or more: the list moves, and letting go chooses nothing.
-            const float row = static_cast<float>(overlay_.row_height() * scale);
+            const float row = static_cast<float>((pause_.is_open() ? pause_.row_stride() : overlay_.row_height()) * scale);
             if (const int by = static_cast<int>((p.y - ui_down_y_) / row); by != 0) {
-                overlay_.scroll(by);
+                if (pause_.is_open()) pause_.scroll(by);
+                else overlay_.scroll(by);
                 ui_down_y_ += static_cast<float>(by) * row;
                 ui_dragged_ = true;
             }

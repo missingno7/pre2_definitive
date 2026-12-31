@@ -340,6 +340,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         int w = 0, h = 0;
         p->window_size(w, h);
         host.set_window(w, h);
+        host.touch_pixels_per_mm(p->touch_pixels_per_mm());
     }
 
     std::vector<float> audio_buf;
@@ -415,7 +416,10 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     };
     hooks.window = [&](const platform::WindowEvent& w) {
         switch (w.kind) {
-            case platform::WindowEvent::Kind::Resized: host.set_window(w.width, w.height); break;
+            case platform::WindowEvent::Kind::Resized:
+                host.set_window(w.width, w.height);
+                host.touch_pixels_per_mm(p->touch_pixels_per_mm());
+                break;
             case platform::WindowEvent::Kind::FullscreenChanged: host.note_fullscreen(w.fullscreen); break;
             case platform::WindowEvent::Kind::FocusLost:
             case platform::WindowEvent::Kind::Suspended: host.focus_lost(); break;

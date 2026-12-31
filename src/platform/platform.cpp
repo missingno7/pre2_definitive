@@ -1,4 +1,5 @@
 #include "platform/platform.hpp"
+#include <definitive/sdl_touch_metrics.hpp>
 
 #include <SDL3/SDL.h>
 #include <definitive/sdl_pointer.hpp>
@@ -140,6 +141,8 @@ void Platform::set_window_size(int width, int height) {
 void Platform::window_size(int& width, int& height) const {
     impl_->display->window_size(width, height);
 }
+
+double Platform::touch_pixels_per_mm() const { return def::sdl::touch_pixels_per_mm(impl_->window); }
 
 bool Platform::vsync_active() const { return impl_->display->vsync(); }
 bool Platform::suspended() const { return impl_->pause_reasons || impl_->lifecycle->suspended(); }

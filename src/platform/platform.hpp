@@ -157,6 +157,7 @@ public:
     // display's density).
     void set_window_size(int width, int height);
     void window_size(int& width, int& height) const;   // pixels
+    double touch_pixels_per_mm() const;
     // True when present() paces itself to the display. Without it the caller should delay.
     bool vsync_active() const;
     bool suspended() const;
