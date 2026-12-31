@@ -126,7 +126,7 @@ lists what a release contains and where each licence text is.
 
   - SDL 3 (Simple DirectMedia Layer), linked as a shared library and shipped
     beside the program: zlib licence.
-  - The VGA 8x8 font of the interface (src/app/vga_font8x8.hpp), from
+  - The VGA 8x8 font of the interface (Definitive Engine, src/font8.cpp), from
     SeaBIOS vgafonts.c: public domain.
   - The GCC runtime libraries linked into the Windows program: GPL 3 with
     the GCC Runtime Library Exception.
