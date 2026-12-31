@@ -13,6 +13,8 @@
 // for its immutable assets without changing the picture.
 #pragma once
 
+#include <optional>
+
 #include <cmath>
 #include <span>
 #include <vector>
@@ -67,17 +69,13 @@ struct GameplayRenderOptions {
     // fraction. Unset: the scene's camera with the 320 window centred.
     bool camera_set = false;
     double camera_x = 0, camera_y = 0;
+    std::optional<int> backdrop_left; // Original aperture's column inside a wide output.
     // Sprites drawn at another world anchor (interpolation). Their foreground neighbourhood is
     // regenerated over the whole view and the recorded foreground requests are not replayed
     // while any sprite has one (unless `interpolating`).
     std::span<const SpritePosition> positions;
-    // The presentation interpolates (set for every picture of it, also at alpha 0 and 1, cuts and
-    // transitions). The foreground over the sprites then follows ONE rule in every picture: the
-    // DrawForegroundOverSprites neighbourhood of every listed sprite is regenerated from the map
-    // (tile flag 40h) at the sprite's presented place, everywhere in the picture, whether or not
-    // any sprite has a position of its own in this picture; the recorded requests are never
-    // replayed. Unset: the original's own requests (replayed, or regenerated when `positions`
-    // is not empty).
+    // Between views, regenerate every listed sprite's foreground neighbourhood from the map.
+    // At an endpoint, keep the game's published foreground requests.
     bool interpolating = false;
     TransitionDraw transition = TransitionDraw::Endpoint;
     double transition_value = 0;
@@ -103,8 +101,8 @@ struct SpritePlacement {
 };
 void gameplay_placements(const Scene& scene, const RenderAssets& assets, const GameplayRenderOptions& options, std::vector<SpritePlacement>& out);
 
-// One presenter's reusable palette indices. The backdrop depends on the
-// level and layout, never on camera position, palette or animation phase.
+// One presenter's reusable palette indices. The backdrop depends on the level, layout and
+// aperture origin. Palette and animation changes can reuse it.
 struct GameplayLayers {
     // Optional source address per visible pixel. -1 leaves the original intact.
     int mapped_level = -1;
@@ -113,6 +111,7 @@ struct GameplayLayers {
     std::array<u32, 256> colours{};
     const assets::LevelAssets* level = nullptr;
     BackdropPolicy policy = BackdropPolicy::Black;
+    int backdrop_left = 0;
     assets::IndexedImage backdrop;
     HudStrip strip;
     HudLayout layout = HudLayout::None;

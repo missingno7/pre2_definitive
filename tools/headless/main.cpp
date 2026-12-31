@@ -37,6 +37,9 @@
 #include "scenario.hpp"
 #include <definitive/replay.hpp>
 #include "trace.hpp"
+#ifdef PRE2_CLIENT_READBACK
+#include "client_readback.hpp"
+#endif
 
 using namespace pre2;
 using namespace pre2::headless;
@@ -66,6 +69,9 @@ struct Options {
     std::string frame_dir;          // PPM of the F frames (--frame-ppm-dir), as pre2-ref-trace --ppm-dir
     std::string frame_ticks;        // SEG:TICK,... or all
     bool pictures = false;          // V lines: the sequence of distinct pictures (--pictures)
+#ifdef PRE2_CLIENT_READBACK
+    std::string readback;
+#endif
     std::string picture_dir;        // PPM of every V picture (--picture-ppm-dir)
     bool pcm_hash = false;          // A lines (--pcm-hash), as pre2-ref-trace --pcm-hash
     std::string pcm_file;           // every PCM block from boot, raw (--pcm), as pre2-ref-trace --pcm
@@ -241,6 +247,9 @@ private:
     int pictures_ = 0;
     u64 last_vhash_ = 1;
     unsigned vcount_ = 0;
+#ifdef PRE2_CLIENT_READBACK
+    std::unique_ptr<ClientReadback> client_;
+#endif
 };
 
 const assets::LevelAssets* Runner::level_assets(unsigned level) {
@@ -533,6 +542,9 @@ void Runner::frame_line(const std::string& key) {
 void Runner::picture_lines() {
     if (!opt_.pictures || !out_ || stopped_) return;
     for (const ScenePublication& p : game_->take_scenes()) {
+#ifdef PRE2_CLIENT_READBACK
+        if (client_) client_->push(p);
+#endif
         render::RenderAssets ra;
         ra.game = &store_.assets();
         ra.level = level_assets(p.scene.level < kLevelCount ? p.scene.level : 0);
@@ -561,6 +573,22 @@ void Runner::picture_lines() {
                          rs == ScrollScreen::WorldMap ? "map" : rs == ScrollScreen::ModeSelect ? "mode" : "code");
         }
         std::fprintf(out_, "\n");
+#ifdef PRE2_CLIENT_READBACK
+        if (client_) {
+            const auto pixels = client_->capture(p.at, p.scene);
+            if (!pixels.empty()) {
+                u64 readback = kFnv0;
+                bool black = true;
+                for (u32 color : pixels) {
+                    const u8 rgb[3] = {u8(color >> 16), u8(color >> 8), u8(color)};
+                    readback = fnv(rgb, 3, readback);
+                    black = black && !(color & 0xFFFFFFu);
+                }
+                if (frame.blank && black) readback = 0;
+                std::fprintf(out_, "R %u %016llX\n", vcount_ - 1, static_cast<unsigned long long>(readback));
+            }
+        }
+#endif
         if (!opt_.picture_dir.empty()) {
             char name[64];
             std::snprintf(name, sizeof name, "_v%05u.png", vcount_ - 1);
@@ -666,6 +694,9 @@ void Runner::service(std::int64_t now) {
 }
 
 int Runner::run() {
+#ifdef PRE2_CLIENT_READBACK
+    if (!opt_.readback.empty()) client_ = std::make_unique<ClientReadback>(store_, sprites_, opt_.readback == "touch");
+#endif
     if (!opt_.trace.empty()) {
         out_ = std::fopen(opt_.trace.c_str(), "w");
         if (!out_) throw std::runtime_error("cannot write " + opt_.trace);
@@ -812,6 +843,13 @@ int main(int argc, char** argv) {
             o.frames = true;
         } else if (a == "--frame-ppm-ticks") o.frame_ticks = take();
         else if (a == "--pictures") o.pictures = true;
+#ifdef PRE2_CLIENT_READBACK
+        else if (a == "--client-readback") {
+            o.readback = take();
+            if (o.readback != "desktop" && o.readback != "touch") usage();
+            o.pictures = true;
+        }
+#endif
         else if (a == "--pcm-hash") o.pcm_hash = true;
         else if (a == "--pcm") o.pcm_file = take();
         else if (a == "--margin-sources") {

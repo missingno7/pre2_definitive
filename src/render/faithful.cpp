@@ -48,11 +48,11 @@ constexpr bool kSeamlessBackdrop[assets::kLevelCount] = {true, true, true, false
 
 // ---- backdrop, tiles, foreground --------------------------------------------------------------
 
-u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, BackdropPolicy mode) {
+u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, int left, BackdropPolicy mode) {
     constexpr int kWidth = kScreenWidth, kHeight = kScreenHeight;   // the BACKn picture
     const assets::IndexedImage& b = level.backdrop;
     if (y < 0 || y >= kHeight || b.width != kWidth || b.height < kHeight) return 0;
-    int sx = x - (w - kWidth) / 2;
+    int sx = x - left;
     const int id = level.info.id;
     if (id >= 0 && id < assets::kLevelCount && kSeamlessBackdrop[id]) {
         sx %= kWidth;
@@ -70,20 +70,21 @@ u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, BackdropPolic
 
 // BACKn is already decoded at 320 columns. For wider windows expand it once
 // in palette indices so fades and palette cycling don't invalidate it.
-const u8* prepared_backdrop(const assets::LevelAssets& level, int w, BackdropPolicy policy, GameplayLayers* layers) {
+const u8* prepared_backdrop(const assets::LevelAssets& level, int w, int left, BackdropPolicy policy, GameplayLayers* layers) {
     const auto& b = level.backdrop;
     if (w == kScreenWidth && b.width == w && b.height >= kScreenHeight) return b.pixels.data();
     if (!layers) return nullptr;
     auto& image = layers->backdrop;
-    if (layers->level != &level || layers->policy != policy || image.width != w) {
+    if (layers->level != &level || layers->policy != policy || image.width != w || layers->backdrop_left != left) {
         image.pixels.resize(static_cast<std::size_t>(w) * kScreenHeight);
         for (int y = 0; y < kScreenHeight; ++y)
             for (int x = 0; x < w; ++x)
-                image.pixels[static_cast<std::size_t>(y * w + x)] = backdrop(level, x, y, w, policy);
+                image.pixels[static_cast<std::size_t>(y * w + x)] = backdrop(level, x, y, w, left, policy);
         image.width = w;
         image.height = kScreenHeight;
         layers->level = &level;
         layers->policy = policy;
+        layers->backdrop_left = left;
     }
     return image.pixels.data();
 }
@@ -253,7 +254,7 @@ void draw_dots(const GameplayScene& g, std::size_t before, int image_x, int imag
 // Tiles and backdrop of the play field for the raster camera (raster_x, raster_y) (enh_render's
 // raster). The shake moves the world and the screen-fixed backdrop down by shake_rows, with the
 // top rows black.
-void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int raster_y, int w, int ph, BackdropPolicy policy,
+void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int raster_y, int w, int ph, int backdrop_left, BackdropPolicy policy,
                 Canvas& im, GameplayLayers* layers) {
     const int shake = g.shake_rows;
     const assets::LevelAssets& level = *a.level;
@@ -266,7 +267,7 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int
     // The frame starts cleared. Clip the visible cells to the map and leave
     // the shake band and any off-map margins black.
     const int top = std::max(0, shake);
-    const u8* background = prepared_backdrop(level, w, policy, layers);
+    const u8* background = prepared_backdrop(level, w, backdrop_left, policy, layers);
     if (background) {
         const int left = std::max(0, -raster_x), right = std::min(w, last_column * 16 - raster_x);
         const int first = std::max(top, shake - raster_y);
@@ -330,7 +331,7 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int
                     if (background && bx >= 0 && bx + count <= w && sy >= 0 && sy < kScreenHeight) {
                         std::memcpy(dst, background + sy * w + bx, static_cast<std::size_t>(count));
                     } else {
-                        for (int i = 0; i < count; ++i) dst[i] = backdrop(level, bx + i, sy, w, policy);
+                        for (int i = 0; i < count; ++i) dst[i] = backdrop(level, bx + i, sy, w, backdrop_left, policy);
                     }
                 }
                 if (cls != assets::kTileTransparent) {
@@ -348,6 +349,11 @@ const SpritePosition* position_of(std::span<const SpritePosition> positions, u32
     return nullptr;
 }
 
+int screen_sprite_offset(const GameplayScene& g, int width, int image_x) {
+    // The boss gauge uses screen coordinates within the simulation's aperture.
+    return g.world_valid() && g.view_width <= kViewWidth && width > kViewWidth ? image_x : 0;
+}
+
 // The place of a sprite: ONE rounding of its anchor's offset from the camera, plus the integer
 // offset of its cel from the record position in the discrete view (`hot`: the frame's hot spot,
 // FineScroll and ShakeRows). A sprite that does not move therefore keeps
@@ -356,7 +362,7 @@ const SpritePosition* position_of(std::span<const SpritePosition> positions, u32
 SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& v, std::span<const SpritePosition> positions) {
     SpritePlacement p;
     if (s.screen_space) {
-        p.x = p.anchor_x = s.screen_x;
+        p.x = p.anchor_x = s.screen_x + screen_sprite_offset(g, v.w, g.camera_x - v.raster_x);
         p.y = p.anchor_y = s.screen_y;
         return p;
     }
@@ -569,11 +575,14 @@ void cut_circle(Canvas& im, double ix, double iy, double radius, int y0, int y1)
             if ((x - ix) * (x - ix) + (y - iy) * (y - iy) > radius * radius) im.at(x, y) = 0;
 }
 
-void draw_iris_sprites(const Transition& t, const RenderAssets& a, int image_x, int image_y, int ph, Canvas& im) {
+void draw_iris_sprites(const Scene& scene, const RenderAssets& a, int image_x, int image_y, int ph, Canvas& im) {
+    const Transition& t = scene.transition;
+    const int screen_x = screen_sprite_offset(scene.game, im.width, image_x);
     for (const SceneSprite& s : t.iris_sprites) {
         Cel cel{};
         if (cel_for(a, s.frame, cel))
-            draw_sprite(s, cel, s.screen_x + (s.screen_space ? 0 : image_x), s.screen_y + (s.screen_space ? 0 : image_y), im.width, ph, im);
+            draw_sprite(s, cel, s.screen_x + (s.screen_space ? screen_x : image_x),
+                        s.screen_y + (s.screen_space ? 0 : image_y), im.width, ph, im);
     }
 }
 
@@ -589,7 +598,7 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
     if (o.transition == TransitionDraw::Circle) {
         if (t.kind != TransitionKind::Iris) return;
         cut_circle(im, image_x + t.centre_x, image_y + t.centre_y, o.transition_value, 0, im.height);
-        draw_iris_sprites(t, a, image_x, image_y, ph, im);
+        draw_iris_sprites(scene, a, image_x, image_y, ph, im);
         return;
     }
     if (o.transition == TransitionDraw::Curtain) {
@@ -621,7 +630,7 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
                     if ((x < image_x || x >= image_x + kScreenWidth || y < top || y >= bottom) && (x - ix) * (x - ix) + (y - iy) * (y - iy) > r2) im.at(x, y) = 0;
             if (o.hud != HudLayout::None && w != kScreenWidth) cut_circle(im, ix, iy, t.radius, kHudTop, kScreenHeight);
         }
-        draw_iris_sprites(t, a, image_x, image_y, ph, im);
+        draw_iris_sprites(scene, a, image_x, image_y, ph, im);
         break;
     }
     case TransitionKind::StaggeredBlocks: {
@@ -691,7 +700,8 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     const int image_x = g.camera_x - v.raster_x;
     const int image_y = g.camera_y - v.raster_y;
     if (g.world_valid()) {
-        draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, options.backdrop, im, layers);
+        const int backdrop_left = options.backdrop_left.value_or((w - kScreenWidth) / 2);
+        draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, backdrop_left, options.backdrop, im, layers);
     } else {
         draw_panel(g, assets, image_x, image_y, im);
     }

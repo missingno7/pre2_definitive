@@ -203,7 +203,7 @@ unchanged and passes. It runs only the classic simulation.
 
 ## Known rough edges
 
-- In a wide view the boss gauge (frame 309, screen space) stays at the 320 window's origin, at
-  the left part of the view, not centred.
+- The boss gauge (frame 309) is anchored to the simulation's screen origin. When the
+  simulation is classic and the display is wide, it follows the original aperture.
 - Scene dots (particles, flies, flakes) carry no ids, as in the classic Scene.
 - The flake field is tiled with period 320 across a wide view.

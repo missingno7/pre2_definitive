@@ -283,9 +283,12 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
         o.camera_set = true;
         o.camera_x = window.x;
         o.camera_y = window.y;
+        if (w > kScreenWidth) o.backdrop_left = raster_camera(pose_.x) - raster_camera(window.x);
     }
     o.positions = pose_.positions;
-    o.interpolating = s.interpolation;
+    // At a published endpoint the original foreground requests still apply.
+    // Rebuild their neighbourhoods only when sampling between views.
+    o.interpolating = pose_.interpolated;
     o.decoded_sprites = true;
 
     // Smooth transitions: the original's own timeline drawn continuously between two published
