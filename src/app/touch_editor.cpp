@@ -79,7 +79,7 @@ void TouchEditor::open(const Settings& s, float w, float h) {
     chosen_ = TouchPart::Count;
     note_ = nullptr;
     drag_ = Drag::None;
-    panel_dx_ = panel_dy_ = 0;
+    panel_.reset();
     set_size(w, h);
 }
 
@@ -98,55 +98,36 @@ bool TouchEditor::finish(bool keep, Settings& s) {
     return changed;
 }
 
-bool TouchEditor::free_at(TouchPart p, float x, float y) const {
-    const float r = layout_.part(p).r;
-    for (std::size_t i = 0; i < kTouchParts; ++i) {
-        const auto other = static_cast<TouchPart>(i);
-        if (other == p || !solid(other)) continue;
-        const TouchCircle& o = layout_.part(other);
-        if (def::touch::overlaps({x, y, r}, {o.x, o.y, o.r})) return false;
+std::array<def::touch::Circle, kTouchParts> TouchEditor::circles(std::array<bool, kTouchParts>& active) const {
+    std::array<def::touch::Circle, kTouchParts> positions;
+    for (std::size_t i = 0; i < positions.size(); ++i) {
+        const auto part = static_cast<TouchPart>(i);
+        const auto& c = layout_.part(part);
+        positions[i] = {c.x, c.y, c.r};
+        active[i] = solid(part);
     }
-    return true;
+    return positions;
 }
 
-// The control follows the finger and slides along what is in its way.
 void TouchEditor::drag_part(float x, float y) {
-    const TouchPart p = chosen_;
-    const float r = layout_.part(p).r;
-    const auto inside = [&] {
-        const auto point = def::touch::clamp_inside({x, y, r}, layout_.w, layout_.h);
-        x = point.x;
-        y = point.y;
-    };
-    inside();
-    if (solid(p)) {
-        for (int turn = 0; turn < 12 && !free_at(p, x, y); ++turn) {
-            for (std::size_t i = 0; i < kTouchParts; ++i) {
-                const auto other = static_cast<TouchPart>(i);
-                if (other == p || !solid(other)) continue;
-                const TouchCircle& o = layout_.part(other);
-                const float dx = x - o.x, dy = y - o.y, d = std::hypot(dx, dy), apart = r + o.r + 0.004f * layout_.unit;
-                if (d >= r + o.r) continue;
-                x = o.x + (d > 0.01f ? dx / d : 1.0f) * apart;
-                y = o.y + (d > 0.01f ? dy / d : 0.0f) * apart;
-            }
-            inside();
-        }
-        if (!free_at(p, x, y)) return;   // no room here: it stays where it was
-    }
-    spot(p) = touch_spot_at(layout_, x, y, spot(p));
+    std::array<bool, kTouchParts> active{};
+    const auto at = circles(active);
+    const auto index = static_cast<std::size_t>(chosen_);
+    const def::touch::Circle point{x, y, at[index].radius};
+    const bool check_neighbors = active[index];
+    active[index] = false;
+    const auto candidate = check_neighbors
+        ? def::touch::slide(point, at, active, layout_.w, layout_.h, 0.004f * layout_.unit)
+        : std::optional(def::touch::clamp_inside(point, layout_.w, layout_.h));
+    if (!candidate) return;
+    spot(chosen_) = touch_spot_at(layout_, candidate->x, candidate->y, spot(chosen_));
     refresh();
 }
 
 bool TouchEditor::part_them() {
     refresh();
-    std::array<def::touch::Circle, kTouchParts> at;
     std::array<bool, kTouchParts> active{};
-    for (std::size_t i = 0; i < kTouchParts; ++i) {
-        const auto& circle = layout_.part(static_cast<TouchPart>(i));
-        at[i] = {circle.x, circle.y, circle.r};
-        active[i] = solid(static_cast<TouchPart>(i));
-    }
+    auto at = circles(active);
     const float gap = 0.004f * layout_.unit;
     std::array<bool, kTouchParts> pushed{};
     if (!def::touch::separate(at, active, layout_.w, layout_.h, gap, 300, 0.25f, pushed)) return false;
@@ -204,6 +185,11 @@ TouchEditor::Result TouchEditor::press(Button b) {
             break;
         case Button::LookAlways: now_.look_always = !now_.look_always; break;
         case Button::Reset:
+            if (chosen_ != TouchPart::Count) {
+                next.spots[static_cast<std::size_t>(chosen_)] = default_touch_spot(chosen_);
+                try_change(next);
+                break;
+            }
             now_ = TouchArrangement{};
             opacity_ = Settings{}.touch_opacity;
             chosen_ = TouchPart::Count;
@@ -221,14 +207,8 @@ void TouchEditor::down(float x, float y, int scale) {
     down_x_ = x;
     down_y_ = y;
     moved_ = false;
-    pressed_ = Button::Count;
-    const int cx = static_cast<int>(x) / scale_, cy = static_cast<int>(y) / scale_;
-    if (panel_.contains(cx, cy)) {
-        for (std::size_t i = 0; i < kButtons; ++i)
-            if (buttons_[i].contains(cx, cy)) pressed_ = static_cast<Button>(i);
-        drag_ = pressed_ != Button::Count ? Drag::Button : Drag::Panel;
-        grip_x_ = static_cast<float>(panel_dx_);
-        grip_y_ = static_cast<float>(panel_dy_);
+    if (panel_.down(x / scale_, y / scale_)) {
+        drag_ = Drag::Panel;
         return;
     }
     // The nearest control under the finger.
@@ -255,22 +235,19 @@ void TouchEditor::move(float x, float y) {
     if (drag_ == Drag::Part) {
         drag_part(x + grip_x_, y + grip_y_);
     } else if (drag_ == Drag::Panel) {
-        panel_dx_ = static_cast<int>(grip_x_ + (x - down_x_) / static_cast<float>(scale_));
-        panel_dy_ = static_cast<int>(grip_y_ + (y - down_y_) / static_cast<float>(scale_));
+        panel_.move(x / scale_, y / scale_);
     }
 }
 
 TouchEditor::Result TouchEditor::up(float x, float y) {
-    const Drag was = drag_;
-    const Button b = pressed_;
-    lost();
-    if (was != Drag::Button || !buttons_[static_cast<std::size_t>(b)].contains(static_cast<int>(x) / scale_, static_cast<int>(y) / scale_)) return Result::Open;
-    return press(b);
+    const auto button = panel_.up(x / scale_, y / scale_);
+    drag_ = Drag::None;
+    return button ? press(static_cast<Button>(*button)) : Result::Open;
 }
 
 void TouchEditor::lost() {
     drag_ = Drag::None;
-    pressed_ = Button::Count;
+    panel_.lost();
 }
 
 void TouchEditor::draw(UiCanvas& c, int scale) {
@@ -282,46 +259,37 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     }
     if (drag_ == Drag::Part && moved_) return;   // the panel makes way for what is dragged
 
-    constexpr int kWidth = 216, kRow = 24, kHead = 34;
-    const int ph = kHead + 5 * kRow + 10;
-    const auto keep = [](int offset, int room) { return std::clamp(offset, -room / 2, room / 2); };
-    panel_dx_ = keep(panel_dx_, std::max(0, c.width() - kWidth));
-    panel_dy_ = keep(panel_dy_, std::max(0, c.height() - ph));
-    panel_ = {(c.width() - kWidth) / 2 + panel_dx_, (c.height() - ph) / 2 + panel_dy_, kWidth, ph};
-    const int px = panel_.x, py = panel_.y;
-    c.fill(panel_, kPanel);
-    c.frame(panel_, kBorder);
+    constexpr int width = 216, row_height = 24, header = 34, height = header + 5 * row_height + 10;
+    const Rect output{0, 0, c.width(), c.height()};
+    panel_.layout(output, {(output.w - width) / 2, (output.h - height) / 2, width, height}, true);
     const bool one = chosen_ != TouchPart::Count;
-    const std::string title = one ? kPartNames[static_cast<std::size_t>(chosen_)] : "TOUCH BUTTONS";
-    c.text(px + (kWidth - UiCanvas::text_width(title)) / 2, py + 7, title, kTitle);
-    const std::string hint = note_ != nullptr ? note_ : one ? "Drag to reposition" : "Drag buttons or this panel";
-    c.text(px + (kWidth - UiCanvas::text_width(hint)) / 2, py + 20, hint, note_ != nullptr ? kValue : kMuted);
+    panel_.caption({0, 4, width, 14}, one ? kPartNames[static_cast<std::size_t>(chosen_)] : "TOUCH BUTTONS", true);
+    panel_.caption({0, 17, width, 14}, note_ ? note_ : one ? "Drag to reposition" : "Drag buttons or this panel");
 
-    const auto button = [&](Button b, Rect r, std::string_view name, bool on, bool enabled = true) {
-        r.h = kRow - 4;
-        buttons_[static_cast<std::size_t>(b)] = r;
-        if (b == pressed_ || on) c.fill(r, kSelected);
-        c.frame(r, kBorder);
-        c.text(r.x + (r.w - UiCanvas::text_width(name)) / 2, r.y + (r.h - 8) / 2, name, enabled ? kText : kMuted);
+    const auto button = [&](Button b, int x, int y, int w, std::string label, bool on = false, bool enabled = true) {
+        panel_.button(static_cast<int>(b), {x, y, w, row_height - 4}, std::move(label), on, enabled);
     };
-    const auto row = [&](int i) { return py + kHead + i * kRow; };
-    const auto middle = [&](int x, int w, int i, const std::string& text) { c.text(x + (w - UiCanvas::text_width(text)) / 2, row(i) + 6, text, kValue); };
-    const int left = px + 8, half = (kWidth - 20) / 2, right = left + half + 4;
-    button(Button::Smaller, {left, row(0), 24, 0}, "-", false);
+    const auto row = [&](int i) { return header + i * row_height; };
+    const auto middle = [&](int x, int w, int i, std::string label) {
+        panel_.caption({x, row(i), w, row_height - 4}, std::move(label));
+    };
+    constexpr int left = 8, half = (width - 20) / 2, right = left + half + 4, third = (width - 24) / 3;
+    using enum Button;
+    button(Smaller, left, row(0), 24, "-");
     middle(left + 24, 80, 0, one ? "Size " + std::to_string(spot(chosen_).size) : "All sizes");
-    button(Button::Larger, {left + 104, row(0), 24, 0}, "+", false);
-    const bool can_hide = one && chosen_ != TouchPart::Menu && chosen_ != TouchPart::Stick;
-    button(Button::Hide, {left + 136, row(0), 64, 0}, one && spot(chosen_).hidden ? "Show" : "Hide", false, can_hide);
-    button(Button::Fainter, {left, row(1), 24, 0}, "-", false);
+    button(Larger, left + 104, row(0), 24, "+");
+    button(Hide, left + 136, row(0), 64, one && spot(chosen_).hidden ? "Show" : "Hide", false,
+           one && chosen_ != TouchPart::Menu && chosen_ != TouchPart::Stick);
+    button(Fainter, left, row(1), 24, "-");
     middle(left + 24, 152, 1, "Opacity " + std::to_string(opacity_) + "%");
-    button(Button::Stronger, {left + 176, row(1), 24, 0}, "+", false);
-    button(Button::LeftHanded, {left, row(2), 2 * half + 4, 0}, "Left-handed", now_.left_handed);
-    button(Button::FixedStick, {left, row(3), half, 0}, "Fixed stick", now_.fixed_stick);
-    button(Button::LookAlways, {right, row(3), half, 0}, "Always LOOK", now_.look_always);
-    const int third = (kWidth - 24) / 3;
-    button(Button::Reset, {left, row(4) + 6, third, 0}, "Reset", false);
-    button(Button::Cancel, {left + third + 4, row(4) + 6, third, 0}, "Cancel", false);
-    button(Button::Done, {left + 2 * (third + 4), row(4) + 6, third, 0}, "Done", false);
+    button(Stronger, left + 176, row(1), 24, "+");
+    button(LeftHanded, left, row(2), 2 * half + 4, "Left-handed", now_.left_handed);
+    button(FixedStick, left, row(3), half, "Fixed stick", now_.fixed_stick);
+    button(LookAlways, right, row(3), half, "Always LOOK", now_.look_always);
+    button(Reset, left, row(4) + 6, third, "Reset");
+    button(Cancel, left + third + 4, row(4) + 6, third, "Cancel");
+    button(Done, left + 2 * (third + 4), row(4) + 6, third, "Done");
+    c.paint(panel_.draw());
 }
 
-}  // namespace pre2::app
+} // namespace pre2::app

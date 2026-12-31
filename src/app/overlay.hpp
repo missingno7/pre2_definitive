@@ -12,10 +12,9 @@
 // The pause dialog (Android Back, gamepad Start and Guide, the touch pause corner) offers Resume,
 // Settings and Quit, and on the game's menu "Continue from a level" (app/level_select.hpp).
 #pragma once
-#include <definitive/binding_editor.hpp>
+#include <definitive/settings_menu.hpp>
 #include <definitive/menu_input.hpp>
 
-#include <definitive/menu.hpp>
 #include <span>
 #include <string>
 #include <vector>
@@ -71,21 +70,21 @@ std::string row_value(SettingId id, const Settings& s);
 class Overlay {
 public:
     void open();
-    void close() { open_ = false; }
-    bool is_open() const { return open_; }
-    OverlayTab tab() const { return tab_; }
-    int row() const { return cursor_.row; }   // index into overlay_rows(tab())
+    void close() { menu_.close(); }
+    bool is_open() const { return menu_.is_open(); }
+    OverlayTab tab() const { return static_cast<OverlayTab>(menu_.tab()); }
+    int row() const { return menu_.row(); }   // index into overlay_rows(tab())
     SettingId selected() const;        // Mode when the row is not a setting
     Action selected_action() const;    // Count when the row is not an action
-    std::size_t selected_binding() const { return binding_.slot; }   // 0 primary, 1 secondary
+    std::size_t selected_binding() const { return menu_.capture.slot; }   // 0 primary, 1 secondary
 
     // An action waits for the key or button it shall have, for kCaptureTime at most.
     static constexpr LogicalDuration kCaptureTime = LogicalDuration::from_ns(6'000'000'000);
-    bool capturing() const { return binding_.waiting(); }
+    bool capturing() const { return menu_.capture.waiting(); }
     UiAction capture_key(Key k, Settings& s);
     UiAction capture_button(PadSlot b, Settings& s);
     UiAction clear_binding(Settings& s);   // of the selected row
-    void cancel_capture() { binding_.cancel(); }
+    void cancel_capture() { menu_.capture.cancel(); }
     void tick(LogicalDuration wall);   // time passes
 
     // Navigation and editing. Changes `s` for a Changed action.
@@ -94,31 +93,17 @@ public:
     UiAction tap(int x, int y, Settings& s, const OverlayContext& ctx);
     // The finger moved the list by whole rows (down: positive).
     void scroll(int rows);
-    int row_height() const { return row_height_; }
+    int row_height() const { return menu_.row_height(); }
     void draw(UiCanvas& canvas, const Settings& s, const OverlayContext& ctx);
 
 private:
     const OverlayRow* current() const;
-    void select_first();
-    void step_row(int d);
-    UiAction change(Settings& s, const OverlayContext& ctx, int direction);
+    void pages(const Settings& settings, const OverlayContext& context);
+    UiAction change(Settings& s, def::Menu::Result result);
     std::string help(const OverlayContext& ctx, const Settings& settings) const;
 
-    bool open_ = false;
-    OverlayTab tab_ = OverlayTab::Display;
-    def::MenuCursor cursor_;
-    int row_height_ = 12;
-    def::BindingEditor<Action> binding_;
-    std::string note_;   // why the last key or button was not taken
-    // Layout of the last draw, for tap().
-    def::BitmapSettingsPanel panel_;
-    struct RowRect {
-        int row;
-        Rect r;
-        int value_x;   // taps left of the value's centre step back; Bind: where the secondary one begins
-    };
-    std::vector<RowRect> rows_;
-    Rect clear_{};     // in the capture box
+    def::Menu menu_;
+    std::string note_;
 };
 
 class PauseMenu {
@@ -130,7 +115,7 @@ public:
     void open(bool offer_levels = false, bool in_game = false, bool touch = false);
     void close() { menu_.close(); }
     bool is_open() const { return menu_.is_open(); }
-    int item() const { return menu_.item(); }            // index into the items shown
+    int item() const { return menu_.row(); }            // index into the items shown
     int item_count() const { return count_; }
     Item item_at(int i) const { return shown_[i]; }
 
@@ -142,7 +127,7 @@ private:
     static constexpr int kMaxItems = static_cast<int>(Item::Count);
     UiAction activate(int item);
 
-    def::BitmapPauseMenu menu_;
+    def::Menu menu_;
     int count_ = 0;
     Item shown_[kMaxItems]{};
 };

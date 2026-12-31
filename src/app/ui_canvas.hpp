@@ -1,6 +1,6 @@
 #pragma once
 
-#include <definitive/bitmap_menu.hpp>
+#include <definitive/settings_menu.hpp>
 #include "core/int.hpp"
 
 namespace pre2::app {

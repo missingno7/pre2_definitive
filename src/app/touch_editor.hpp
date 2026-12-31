@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstddef>
+#include <definitive/touch_panel.hpp>
 
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
@@ -48,18 +49,17 @@ public:
     // What the panel's buttons do.
     enum class Button : u8 { Smaller, Larger, Hide, Fainter, Stronger, LeftHanded, FixedStick, LookAlways, Reset, Cancel, Done, Count };
     Result press(Button b);
-    Rect button_rect(Button b) const { return buttons_[static_cast<std::size_t>(b)]; }   // canvas pixels, of the last draw()
+    Rect button_rect(Button b) const { return panel_.bounds(static_cast<int>(b)); }   // canvas pixels, of the last draw()
 
 private:
-    static constexpr std::size_t kButtons = static_cast<std::size_t>(Button::Count);
-    enum class Drag : u8 { None, Part, Panel, Button };
+    enum class Drag : u8 { None, Part, Panel };
 
     TouchSpot& spot(TouchPart p) { return now_.spots[static_cast<std::size_t>(p)]; }
     const TouchSpot& spot(TouchPart p) const { return now_.spots[static_cast<std::size_t>(p)]; }
     bool on_screen(TouchPart p) const { return p != TouchPart::Stick || now_.fixed_stick; }   // to be arranged at all
     bool solid(TouchPart p) const { return on_screen(p) && !spot(p).hidden; }                 // others keep away from it
     void refresh() { layout_ = touch_layout(layout_.w, layout_.h, now_); }
-    bool free_at(TouchPart p, float x, float y) const;
+    std::array<def::touch::Circle, kTouchParts> circles(std::array<bool, kTouchParts>& active) const;
     void drag_part(float x, float y);
     bool part_them();   // moves controls apart that touch each other; false: there is no room
     bool try_change(const TouchArrangement& next);
@@ -76,11 +76,8 @@ private:
     bool moved_ = false;                    // far enough to be meant
     float down_x_ = 0, down_y_ = 0;
     float grip_x_ = 0, grip_y_ = 0;         // from the finger to the centre of what it drags
-    Button pressed_ = Button::Count;
     int scale_ = 1;
-    int panel_dx_ = 0, panel_dy_ = 0;       // from the middle, canvas pixels
-    Rect panel_{};
-    Rect buttons_[kButtons]{};
+    def::TouchPanel panel_;
 };
 
-}  // namespace pre2::app
+} // namespace pre2::app

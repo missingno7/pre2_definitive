@@ -75,15 +75,13 @@ constexpr OverlayRow kTouch[] = {
     info("tap once to show the controls."),
 };
 constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Window", "Game", "Audio", "Keys", "Gamepad", "Touch"};
+constexpr const char* kShortTabs[kOverlayTabs] = {"View", "Win", "Game", "Audio", "Keys", "Pad", "Touch"};
 
-// Colours.
-using namespace dialog_colour;
 using def::BindingDevice;
 
 // The Touch tab is the last one, and only there with touch controls.
 int tab_count(const OverlayContext& ctx) { return ctx.touch ? kOverlayTabs : kOverlayTabs - 1; }
 
-using def::fit_menu_text;
 
 }  // namespace
 
@@ -163,94 +161,92 @@ std::string row_value(SettingId id, const Settings& s) {
     return v;
 }
 
-// ---- the overlay --------------------------------------------------------------------------------
-
 const OverlayRow* Overlay::current() const {
-    const auto rows = overlay_rows(tab_);
-    return cursor_.row >= 0 && cursor_.row < static_cast<int>(rows.size()) ? &rows[static_cast<std::size_t>(cursor_.row)] : nullptr;
+    const auto rows = overlay_rows(tab());
+    return menu_.row() < int(rows.size()) ? &rows[menu_.row()] : nullptr;
 }
 
 void Overlay::open() {
-    open_ = true;
-    cancel_capture();
+    menu_.open();
     note_.clear();
-    if (const OverlayRow* r = current(); r == nullptr || !r->editable()) select_first();
 }
 
 SettingId Overlay::selected() const {
-    const OverlayRow* r = current();
-    return r != nullptr && r->kind == OverlayRow::Kind::Setting ? r->id : SettingId::Mode;
+    const auto* r = current();
+    return r && r->kind == OverlayRow::Kind::Setting ? r->id : SettingId::Mode;
 }
 
 Action Overlay::selected_action() const {
-    const OverlayRow* r = current();
-    return r != nullptr ? r->action : Action::Count;
+    const auto* r = current();
+    return r ? r->action : Action::Count;
 }
 
-void Overlay::select_first() {
-    const auto rows = overlay_rows(tab_);
-    cursor_.home(static_cast<int>(rows.size()), [&](int i) { return rows[i].editable(); });
-}
-
-void Overlay::step_row(int d) {
-    const auto rows = overlay_rows(tab_);
-    cursor_.step(static_cast<int>(rows.size()), d, [&](int i) { return rows[static_cast<std::size_t>(i)].editable(); });
-}
-
-void Overlay::scroll(int by) {
-    const auto rows = overlay_rows(tab_);
-    cursor_.scroll(static_cast<int>(rows.size()), by, [&](int i) { return rows[static_cast<std::size_t>(i)].editable(); });
-}
-
-UiAction Overlay::change(Settings& s, const OverlayContext& ctx, int direction) {
-    note_.clear();
-    const OverlayRow* r = current();
-    if (r == nullptr) return {};
-    switch (r->kind) {
-        case OverlayRow::Kind::Setting:
-            if (!row_unavailable(r->id, s, ctx).empty()) return {};
-            adjust_setting(s, r->id, direction);
-            // A step may not take the menu's last button away; that row says so.
-            return {UiAction::Kind::Changed, r->id};
-        case OverlayRow::Kind::Bind:
-            binding_.start(r->action, tab_ == OverlayTab::Keys ? BindingDevice::keyboard : BindingDevice::gamepad,
-                           kCaptureTime.to_ns());
-            return {};
-        case OverlayRow::Kind::Reset:
-            if (tab_ == OverlayTab::Keys) s.keys = Settings{}.keys;
-            else if (tab_ == OverlayTab::Gamepad) s.buttons = Settings{}.buttons;
-            else {
-                s.touch = {};
-                s.touch_opacity = Settings{}.touch_opacity;
-                note_ = "Defaults restored";
-                return {UiAction::Kind::ControlsChanged};
+void Overlay::pages(const Settings& s, const OverlayContext& ctx) {
+    using enum def::MenuRowKind;
+    std::vector<def::MenuPage> pages;
+    for (int i = 0; i < tab_count(ctx); ++i) {
+        const auto tab = static_cast<OverlayTab>(i);
+        def::MenuPage page{kTabNames[i], {}, kShortTabs[i]};
+        for (const auto& r : overlay_rows(tab)) {
+            if (r.kind == OverlayRow::Kind::Bind) {
+                const bool keys = tab == OverlayTab::Keys;
+                const auto name = [&](int slot) -> std::string {
+                    if (keys) return key_label(bound_key(s, r.action, slot), ctx.key_chars);
+                    return std::string(button_name(bound_button(s, r.action, slot), ctx.pad_style));
+                };
+                page.rows.push_back({binding, action_label(r.action), name(0), {}, name(1), 2,
+                                     keys ? BindingDevice::keyboard : BindingDevice::gamepad, kCaptureTime.to_ns()});
+            } else if (r.kind == OverlayRow::Kind::Setting) {
+                page.rows.push_back({value, setting_label(r.id), row_value(r.id, s), row_unavailable(r.id, s, ctx)});
+            } else if (r.kind == OverlayRow::Kind::Info && page.rows.empty() &&
+                       (tab == OverlayTab::Keys || tab == OverlayTab::Gamepad)) {
+                page.rows.push_back({binding_header, r.text, "Primary", {}, "Secondary"});
+            } else {
+                page.rows.push_back({r.editable() ? action : text, r.text});
             }
-            note_ = "Defaults restored";
-            return {UiAction::Kind::ControlsChanged};
-        case OverlayRow::Kind::EditTouch: return {UiAction::Kind::EditTouch};
-        case OverlayRow::Kind::Info: break;
+        }
+        pages.push_back(std::move(page));
     }
-    return {};
+    menu_.pages(std::move(pages));
+}
+
+UiAction Overlay::change(Settings& s, def::Menu::Result result) {
+    using enum def::Menu::Kind;
+    if (result.kind == close) return {UiAction::Kind::Close};
+    if (result.kind == clear) return clear_binding(s);
+    const auto* r = current();
+    if (!r) return {};
+    if (result.kind == adjust) {
+        adjust_setting(s, r->id, result.direction);
+        return {UiAction::Kind::Changed, r->id};
+    }
+    if (result.kind != activate) return {};
+    if (r->kind == OverlayRow::Kind::EditTouch) return {UiAction::Kind::EditTouch};
+    if (tab() == OverlayTab::Keys) s.keys = Settings{}.keys;
+    else if (tab() == OverlayTab::Gamepad) s.buttons = Settings{}.buttons;
+    else {
+        s.touch = {};
+        s.touch_opacity = Settings{}.touch_opacity;
+    }
+    note_ = "Defaults restored";
+    return {UiAction::Kind::ControlsChanged};
 }
 
 UiAction Overlay::capture_key(Key k, Settings& s) {
-    note_.clear();
     if (k == Key::Esc) {
         cancel_capture();
         return {};
     }
-    const auto changed = binding_.input(BindingDevice::keyboard, [&](Action a, std::size_t slot) {
-        return bind_key(s, a, slot, k) ? "" : "This key always opens the settings";
+    const auto changed = menu_.capture.input(BindingDevice::keyboard, [&](int row, std::size_t slot) {
+        return bind_key(s, overlay_rows(tab())[row].action, slot, k) ? "" : "This key always opens the settings";
     });
-    note_ = binding_.note();
     return {changed ? UiAction::Kind::ControlsChanged : UiAction::Kind::None};
 }
 
 UiAction Overlay::capture_button(PadSlot b, Settings& s) {
-    const auto changed = binding_.input(BindingDevice::gamepad, [&](Action a, std::size_t slot) {
-        return bind_button(s, a, slot, b) ? "" : "Bind another menu button first.";
+    const auto changed = menu_.capture.input(BindingDevice::gamepad, [&](int row, std::size_t slot) {
+        return bind_button(s, overlay_rows(tab())[row].action, slot, b) ? "" : "Bind another menu button first.";
     });
-    note_ = binding_.note();
     return {changed ? UiAction::Kind::ControlsChanged : UiAction::Kind::None};
 }
 
@@ -259,73 +255,31 @@ UiAction Overlay::clear_binding(Settings& s) {
     cancel_capture();
     note_.clear();
     if (a == Action::Count) return {};
-    if (tab_ == OverlayTab::Keys) bind_key(s, a, binding_.slot, Key::None);
-    else if (!bind_button(s, a, binding_.slot, PadSlot::Count)) note_ = "Keep one button bound to Menu.";
+    if (tab() == OverlayTab::Keys) bind_key(s, a, menu_.capture.slot, Key::None);
+    else if (!bind_button(s, a, menu_.capture.slot, PadSlot::Count)) note_ = "Keep one button bound to Menu.";
     return {note_.empty() ? UiAction::Kind::ControlsChanged : UiAction::Kind::None};
 }
 
-void Overlay::tick(LogicalDuration wall) { binding_.tick(wall.to_ns()); }
+void Overlay::tick(LogicalDuration wall) { menu_.capture.tick(wall.to_ns()); }
+void Overlay::scroll(int by) { menu_.scroll(by); }
 
 UiAction Overlay::command(UiCommand c, Settings& s, const OverlayContext& ctx) {
-    if (!open_) return {};
-    const auto is_value = [&] { return current() != nullptr && current()->kind == OverlayRow::Kind::Setting; };
-    switch (c) {
-        case UiCommand::Up: note_.clear(); step_row(-1); return {};
-        case UiCommand::Down: note_.clear(); step_row(1); return {};
-        case UiCommand::Left:
-        case UiCommand::Right:
-            if (is_value()) return change(s, ctx, c == UiCommand::Left ? -1 : 1);
-            binding_.slot = c == UiCommand::Left ? 0 : 1;
-            return {};
-        case UiCommand::Activate: return change(s, ctx, 1);
-        case UiCommand::Clear: return clear_binding(s);
-        case UiCommand::NextTab:
-        case UiCommand::PrevTab: {
-            const int d = c == UiCommand::NextTab ? 1 : -1;
-            note_.clear();
-            const int n = tab_count(ctx);
-            tab_ = static_cast<OverlayTab>(def::step_tab(static_cast<int>(tab_), n, d));
-            select_first();
-            return {};
-        }
-        case UiCommand::Close: return {UiAction::Kind::Close};
-    }
-    return {};
+    pages(s, ctx);
+    note_.clear();
+    return change(s, menu_.command(c));
 }
 
 UiAction Overlay::tap(int x, int y, Settings& s, const OverlayContext& ctx) {
-    if (!open_) return {};
-    if (capturing()) {
-        if (clear_.contains(x, y)) return clear_binding(s);
-        cancel_capture();
-        return {};
-    }
-    if (!panel_.bounds.contains(x, y) || panel_.close.contains(x, y)) return {UiAction::Kind::Close};
-    if (const auto tab = panel_.tab_at(x, y, tab_count(ctx))) {
-        note_.clear();
-        if (static_cast<int>(tab_) != *tab) {
-            tab_ = static_cast<OverlayTab>(*tab);
-            select_first();
-        }
-        return {};
-    }
-    if (auto hit = def::first_hit(rows_.size(), x, y, [&](auto i) { return rows_[i].r; })) {
-        const auto& r = rows_[*hit];
-        const auto rows = overlay_rows(tab_);
-        if (!cursor_.select(r.row, static_cast<int>(rows.size()), [&](int i) { return rows[i].editable(); })) return {};
-        if (current()->kind == OverlayRow::Kind::Bind) binding_.slot = x < r.value_x ? 0 : 1;
-        return change(s, ctx, x < r.value_x ? -1 : 1);
-    }
-    return {};
+    pages(s, ctx);
+    note_.clear();
+    return change(s, menu_.tap(x, y));
 }
-
-// One line about the selected row.
 std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) const {
     if (!note_.empty()) return note_;
     const OverlayRow* r = current();
     if (r == nullptr) return {};
     if (r->kind == OverlayRow::Kind::EditTouch) return "Move, resize or hide controls.";
-    if (r->kind == OverlayRow::Kind::Reset) return tab_ == OverlayTab::Touch ? "Resets layout and opacity." : "Restores the default bindings.";
+    if (r->kind == OverlayRow::Kind::Reset) return tab() == OverlayTab::Touch ? "Resets layout and opacity." : "Restores the default bindings.";
     if (r->kind == OverlayRow::Kind::Bind) {
         const auto name = [&](PadSlot b) { return std::string(button_name(b, ctx.pad_style)); };
         if (ctx.pad) return name(ctx.pad_style == PadStyle::Nintendo ? PadSlot::East : PadSlot::South) + ": change, " + name(PadSlot::West) + ": clear";
@@ -342,82 +296,34 @@ std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) c
 }
 
 void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
-    rows_.clear();
-    c.fill({0, 0, c.width(), c.height()}, kDim);
-    if (!open_) return;
-    const auto rows = overlay_rows(tab_);
-    const int rh = ctx.touch ? 18 : 12;   // row height
-    row_height_ = rh;
-    const int ty = (rh - 8) / 2;          // text offset in a row
-    std::size_t most = 0;
-    for (int t = 0; t < kOverlayTabs; ++t) most = std::max(most, overlay_rows(static_cast<OverlayTab>(t)).size());
-    panel_.draw(c, std::span(kTabNames, tab_count(ctx)), static_cast<int>(tab_), int(most),
-                rh, ctx.touch ? 464 : 400, ctx.touch ? 2 : 3, def::UiDraw::Align::left);
-    const int px = panel_.bounds.x;
-    const int visible = panel_.visible, chars = panel_.chars;
-    cursor_.reveal(static_cast<int>(rows.size()), visible);
-    for (int i = cursor_.first; i < static_cast<int>(rows.size()) && i < cursor_.first + visible; ++i) {
-        const OverlayRow& row = rows[static_cast<std::size_t>(i)];
-        const Rect r = panel_.row(i - cursor_.first);
-        if (i == 0 && (tab_ == OverlayTab::Keys || tab_ == OverlayTab::Gamepad)) def::binding_columns(c, r);
-        if (!row.editable()) {
-            c.text(r.x + 4, r.y + ty, fit_menu_text(row.text, chars), kMuted, 1, def::UiDraw::Align::left);
-            rows_.push_back({i, r, r.x + r.w});
-            continue;
-        }
-        if (i == cursor_.row) c.fill(r, kSelected);
-        if (row.kind == OverlayRow::Kind::Reset || row.kind == OverlayRow::Kind::EditTouch) {
-            c.text(r.x + 4, r.y + ty, fit_menu_text(row.text, chars), kValue, 1, def::UiDraw::Align::left);
-            rows_.push_back({i, r, r.x});
-            continue;
-        }
-        if (row.kind == OverlayRow::Kind::Bind) {
-            std::array<std::string, kBindings> names;
-            for (std::size_t slot = 0; slot < names.size(); ++slot)
-                names[slot] = tab_ == OverlayTab::Keys ? key_label(bound_key(s, row.action, slot), ctx.key_chars)
-                    : button_name(bound_button(s, row.action, slot), ctx.pad_style);
-            rows_.push_back({i, r, def::binding_row(c, r, action_label(row.action), names,
-                                                   i == cursor_.row ? static_cast<int>(binding_.slot) : -1)});
-            continue;
-        }
-        const std::string why = row_unavailable(row.id, s, ctx);
-        const def::SettingRow item{setting_label(row.id),
-            why.empty() ? std::string("\x11 ") + row_value(row.id, s) + " \x10" : why, why.empty()};
-        const int value_x = c.setting_row(r, item, item.enabled ? kText : kMuted, item.enabled ? kValue : kMuted);
-        rows_.push_back({i, r, value_x});
-    }
-    panel_.scroll_indicators(c, cursor_.first, int(rows.size()));
-
-    // Footer: about the selected row, how to go on, and why edits are not saved.
-    const int fy = panel_.footer;
-    const std::string about = help(ctx, s);
-    c.text(px + 8, fy + ty, fit_menu_text(about, chars), note_.empty() ? kText : kTitle, 1, def::UiDraw::Align::left);
-    std::string keys = "Arrows: choose and change", more = "Tab: next page, Esc: close";
+    pages(s, ctx);
+    const Rect output{0, 0, c.width(), c.height()};
+    menu_.layout(output, {ctx.touch ? 18 : 12, ctx.touch ? 464 : 400, ctx.touch ? 2 : 3});
+    def::MenuHints hints{help(ctx, s), "Arrows: choose and change", "Tab: next page, Esc: close", ctx.save_problem};
     if (ctx.pad) {
-        const bool swapped = ctx.pad_style == PadStyle::Nintendo;
         const auto name = [&](PadSlot b) { return std::string(button_name(b, ctx.pad_style)); };
-        keys = "D-pad or stick: choose and change";
-        more = name(PadSlot::LeftShoulder) + "/" + name(PadSlot::RightShoulder) + ": page, " + name(swapped ? PadSlot::South : PadSlot::East) + ": close";
+        hints.navigation = "D-pad or stick: choose and change";
+        hints.pages = name(PadSlot::LeftShoulder) + "/" + name(PadSlot::RightShoulder) + ": page, "
+            + name(ctx.pad_style == PadStyle::Nintendo ? PadSlot::South : PadSlot::East) + ": close";
     } else if (ctx.touch) {
-        keys = more = "Tap to change. Drag to scroll.";
+        hints.pages = "Tap to change. Drag to scroll.";
     }
-    if (!ctx.touch) c.text(px + 8, fy + rh + ty, fit_menu_text(keys, chars), kMuted, 1, def::UiDraw::Align::left);
-    const int last = fy + (ctx.touch ? 1 : 2) * rh + ty;
-    if (!ctx.save_problem.empty()) c.text(px + 8, last, fit_menu_text(ctx.save_problem, chars), kWarn);
-    else c.text(px + 8, last, fit_menu_text(more, chars), kMuted, 1, def::UiDraw::Align::left);
-    if (auto target = binding_.target()) clear_ = binding_.draw_prompt(c, action_label(*target));
+    c.paint(menu_.draw(output, "SETTINGS", hints));
 }
-
-// ---- the pause dialog ---------------------------------------------------------------------------
-
 void PauseMenu::open(bool offer_levels, bool in_game, bool touch) {
-    menu_.open();
     count_ = 0;
     for (int i = 0; i < kMaxItems; ++i) {
         const auto it = static_cast<Item>(i);
         const bool offered = it == Item::Levels ? offer_levels : it == Item::TouchButtons ? touch : it == Item::LoseLife || it == Item::EndGame ? in_game : true;
         if (offered) shown_[count_++] = it;
     }
+    constexpr std::string_view names[]{"Resume", "Select level", "Settings", "Edit touch layout",
+                                       "Lose a life", "End game", "Quit"};
+    def::MenuPage page{"", {}};
+    for (int i = 0; i < count_; ++i)
+        page.rows.push_back({def::MenuRowKind::action, std::string(names[static_cast<int>(shown_[i])])});
+    menu_.pages({std::move(page)});
+    menu_.open(0);
 }
 
 UiAction PauseMenu::activate(int item) {
@@ -435,28 +341,20 @@ UiAction PauseMenu::activate(int item) {
 }
 
 UiAction PauseMenu::command(UiCommand c) {
-    if (!is_open()) return {};
-    const int n = count_;
-    switch (c) {
-        case UiCommand::Up: menu_.step(n, -1); return {};
-        case UiCommand::Down: menu_.step(n, 1); return {};
-        case UiCommand::Activate: return activate(menu_.item());
-        case UiCommand::Close: return {UiAction::Kind::Resume};
-        default: return {};
-    }
+    const auto result = menu_.command(c);
+    if (result.kind == def::Menu::Kind::close) return {UiAction::Kind::Resume};
+    return result.kind == def::Menu::Kind::activate ? activate(menu_.row()) : UiAction{};
 }
 
 UiAction PauseMenu::tap(int x, int y) {
-    if (const auto hit = menu_.tap(x, y)) return activate(*hit);
-    return {};
+    return menu_.tap(x, y).kind == def::Menu::Kind::activate ? activate(menu_.row()) : UiAction{};
 }
 
 void PauseMenu::draw(UiCanvas& c, bool touch) {
-    constexpr std::string_view names[]{"Resume", "Select level", "Settings", "Edit touch layout",
-                                       "Lose a life", "End game", "Quit"};
-    std::array<std::string_view, kMaxItems> shown;
-    for (int i = 0; i < count_; ++i) shown[i] = names[static_cast<int>(shown_[i])];
-    menu_.draw(c, std::span(shown.data(), count_), touch);
+    const Rect output{0, 0, c.width(), c.height()};
+    menu_.layout(output, {.row_height = touch ? 22 : 16, .max_width = 170, .footer_rows = 0,
+                          .list = true, .outside_closes = false});
+    c.paint(menu_.draw(output, "PAUSED"));
 }
 
-}  // namespace pre2::app
+} // namespace pre2::app
