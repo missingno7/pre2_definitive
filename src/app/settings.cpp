@@ -1,15 +1,12 @@
 #include "app/settings.hpp"
 
 #include <algorithm>
-#include <cerrno>
 #include <charconv>
 #include <cmath>
-#include <cstdlib>
 #include <utility>
 #include <system_error>
 
 #include "app/controls.hpp"
-#include <definitive/settings_file.hpp>
 
 namespace pre2::app {
 
@@ -253,15 +250,6 @@ bool valid_number(SettingId id, double v) {
     return v >= f.min && v <= f.max && v == std::floor(v);
 }
 
-bool parse_number(std::string_view text, double& v) {
-    if (text.empty() || text.size() > 64 || text.front() == ' ' || text.front() == '+') return false;
-    const std::string s(text);
-    char* end = nullptr;
-    errno = 0;
-    v = std::strtod(s.c_str(), &end);
-    return end == s.c_str() + s.size() && errno == 0 && std::isfinite(v);
-}
-
 }  // namespace
 
 // ---- values -------------------------------------------------------------------------------------
@@ -322,7 +310,7 @@ bool set_setting(Settings& s, SettingId id, std::string_view text) {
             return true;
         case Kind::Int: {
             double v = 0;
-            if (!parse_number(text, v) || !valid_number(id, v)) return false;
+            if (!def::parse_setting_number(text, v) || !valid_number(id, v)) return false;
             put_value(s, id, v);
             return true;
         }
@@ -414,187 +402,6 @@ bool same_setting(const Settings& a, const Settings& b, SettingId id) { return g
 
 namespace {
 
-// A strict JSON reader with bounded depth. It validates everything (unknown compound values
-// too, so junk cannot hide behind an unknown key) and reports the scalar of a value.
-struct Json {
-    enum class Type : u8 { None, String, Number, Bool, Null, Compound };
-    std::string_view text;
-    std::size_t pos = 0;
-    bool bad = false;
-    std::string why;
-
-    void fail(const char* w) {
-        if (!bad) why = w;
-        bad = true;
-    }
-    void ws() {
-        while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t' || text[pos] == '\n' || text[pos] == '\r')) ++pos;
-    }
-    bool take(char c) {
-        ws();
-        if (pos < text.size() && text[pos] == c) {
-            ++pos;
-            return true;
-        }
-        fail("unexpected character");
-        return false;
-    }
-    static void utf8(std::string& out, unsigned cp) {
-        if (cp < 0x80) {
-            out += static_cast<char>(cp);
-        } else if (cp < 0x800) {
-            out += static_cast<char>(0xC0 | (cp >> 6));
-            out += static_cast<char>(0x80 | (cp & 0x3F));
-        } else if (cp < 0x10000) {
-            out += static_cast<char>(0xE0 | (cp >> 12));
-            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (cp & 0x3F));
-        } else {
-            out += static_cast<char>(0xF0 | (cp >> 18));
-            out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (cp & 0x3F));
-        }
-    }
-    bool hex4(unsigned& v) {
-        v = 0;
-        for (int k = 0; k < 4; ++k) {
-            if (pos >= text.size()) return false;
-            const char c = text[pos++];
-            v <<= 4;
-            if (c >= '0' && c <= '9') v |= static_cast<unsigned>(c - '0');
-            else if (c >= 'a' && c <= 'f') v |= static_cast<unsigned>(c - 'a' + 10);
-            else if (c >= 'A' && c <= 'F') v |= static_cast<unsigned>(c - 'A' + 10);
-            else return false;
-        }
-        return true;
-    }
-    void string(std::string* out) {
-        if (!take('"')) return;
-        for (;;) {
-            if (pos >= text.size()) return fail("unterminated string");
-            const auto c = static_cast<unsigned char>(text[pos++]);
-            if (c == '"') return;
-            if (c < 0x20) return fail("control character in a string");
-            if (c != '\\') {
-                if (out) *out += static_cast<char>(c);
-                continue;
-            }
-            if (pos >= text.size()) return fail("unterminated string");
-            const char e = text[pos++];
-            char plain = 0;
-            switch (e) {
-                case '"': plain = '"'; break;
-                case '\\': plain = '\\'; break;
-                case '/': plain = '/'; break;
-                case 'b': plain = '\b'; break;
-                case 'f': plain = '\f'; break;
-                case 'n': plain = '\n'; break;
-                case 'r': plain = '\r'; break;
-                case 't': plain = '\t'; break;
-                case 'u': {
-                    unsigned cp = 0;
-                    if (!hex4(cp)) return fail("bad \\u escape");
-                    if (cp >= 0xD800 && cp < 0xDC00) {
-                        unsigned lo = 0;
-                        if (pos + 1 < text.size() && text[pos] == '\\' && text[pos + 1] == 'u') {
-                            pos += 2;
-                            if (!hex4(lo) || lo < 0xDC00 || lo >= 0xE000) return fail("bad surrogate pair");
-                            cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
-                        } else {
-                            return fail("bad surrogate pair");
-                        }
-                    } else if (cp >= 0xDC00 && cp < 0xE000) {
-                        return fail("bad surrogate pair");
-                    }
-                    if (out) utf8(*out, cp);
-                    continue;
-                }
-                default: return fail("bad escape");
-            }
-            if (out) *out += plain;
-        }
-    }
-    static bool digit(char c) { return c >= '0' && c <= '9'; }
-    void number() {
-        if (pos < text.size() && text[pos] == '-') ++pos;
-        if (pos < text.size() && text[pos] == '0') ++pos;
-        else if (pos < text.size() && text[pos] >= '1' && text[pos] <= '9') while (pos < text.size() && digit(text[pos])) ++pos;
-        else return fail("bad number");
-        if (pos < text.size() && text[pos] == '.') {
-            ++pos;
-            if (pos >= text.size() || !digit(text[pos])) return fail("bad number");
-            while (pos < text.size() && digit(text[pos])) ++pos;
-        }
-        if (pos < text.size() && (text[pos] == 'e' || text[pos] == 'E')) {
-            ++pos;
-            if (pos < text.size() && (text[pos] == '+' || text[pos] == '-')) ++pos;
-            if (pos >= text.size() || !digit(text[pos])) return fail("bad number");
-            while (pos < text.size() && digit(text[pos])) ++pos;
-        }
-    }
-    bool literal(std::string_view word) {
-        if (text.substr(pos, word.size()) != word) return false;
-        pos += word.size();
-        return true;
-    }
-    // A value at nesting `depth` (the top-level object is depth 1). `scalar` gets a string's
-    // decoded text, or a number's / literal's token.
-    Type value(int depth, std::string* scalar) {
-        ws();
-        if (pos >= text.size()) {
-            fail("unexpected end");
-            return Type::None;
-        }
-        const char c = text[pos];
-        if (c == '"') {
-            string(scalar);
-            return Type::String;
-        }
-        if (c == '{' || c == '[') {
-            if (depth + 1 > kSettingsMaxDepth) {
-                fail("nested too deep");
-                return Type::None;
-            }
-            const char close = c == '{' ? '}' : ']';
-            ++pos;
-            ws();
-            if (pos < text.size() && text[pos] == close) {
-                ++pos;
-                return Type::Compound;
-            }
-            for (;;) {
-                if (close == '}') {
-                    ws();
-                    string(nullptr);
-                    take(':');
-                }
-                value(depth + 1, nullptr);
-                if (bad) return Type::None;
-                ws();
-                if (pos < text.size() && text[pos] == close) {
-                    ++pos;
-                    return Type::Compound;
-                }
-                if (!take(',')) return Type::None;
-            }
-        }
-        const std::size_t begin = pos;
-        Type t = Type::Number;
-        if (c == '-' || digit(c)) number();
-        else if (literal("true") || literal("false")) t = Type::Bool;
-        else if (literal("null")) t = Type::Null;
-        else fail("unexpected character");
-        if (bad) return Type::None;
-        if (scalar) *scalar = std::string(text.substr(begin, pos - begin));
-        return t;
-    }
-};
-
-}  // namespace
-
-namespace {
-
 // The defaults of 0.1.1 that have changed since.
 constexpr std::pair<SettingId, const char*> kOldDefaults[] = {
     {SettingId::Backdrop, "black"},
@@ -651,86 +458,47 @@ void read_version_1(SettingsDocument& doc, const Settings& defaults) {
 bool parse_settings(std::string_view json, const Settings& defaults, SettingsDocument& out, std::vector<std::string>& warnings) {
     out = SettingsDocument{};
     out.values = defaults;
-    if (json.size() > kSettingsMaxBytes) {
-        warnings.push_back("settings: the file is larger than 64 KiB; using defaults");
+    auto parsed = def::parse_settings_json(json);
+    if (!parsed.warning.empty()) {
+        warnings.push_back(std::move(parsed.warning));
         out.keep_file = true;
         return false;
     }
-    if (json.find('\0') != std::string_view::npos) {
-        warnings.push_back("settings: the file contains a NUL byte; using defaults");
-        out.keep_file = true;
-        return false;
-    }
-    Json j;
-    j.text = json;
     SettingsDocument doc;
     doc.values = defaults;
     std::vector<std::string> notes;
     double version = 1;
-    if (j.take('{')) {
-        j.ws();
-        if (j.pos < json.size() && json[j.pos] == '}') {
-            ++j.pos;
-        } else {
-            for (;;) {
-                j.ws();
-                const std::size_t key_begin = j.pos;
-                std::string key;
-                j.string(&key);
-                const std::size_t key_end = j.pos;
-                j.take(':');
-                j.ws();
-                const std::size_t value_begin = j.pos;
-                std::string scalar;
-                const Json::Type type = j.value(1, &scalar);
-                if (j.bad) break;
-                const std::size_t value_end = j.pos;
-                SettingId id{};
-                if (key == "version") {
-                    double v = 0;
-                    if (type != Json::Type::Number || !parse_number(scalar, v) || v != std::floor(v) || v < 1) {
-                        notes.push_back("settings: invalid version; ignored");
-                    } else if (v > kSettingsVersion) {
-                        notes.push_back("settings: the file was written by a newer version; changes apply to this run only");
-                        doc.keep_file = true;
-                    }
-                    if (type == Json::Type::Number && v >= 1) version = v;
-                } else if (key == "integer_scaling" && type == Json::Type::Bool) {
-                    doc.values.frame_scale = scalar == "true" ? def::FrameScale::integer : def::FrameScale::fit;
-                    doc.stored[static_cast<std::size_t>(SettingId::ScaleMode)] = true;
-                } else if (find_setting(key, id) && key == setting_key(id)) {
-                    const Kind kind = field(id).kind;
-                    const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button || kind == Kind::Spot ? type == Json::Type::String
-                                       : kind == Kind::Bool   ? type == Json::Type::Bool
-                                                              : type == Json::Type::Number;
-                    if (!type_ok || !set_setting(doc.values, id, scalar)) {
-                        copy_setting(doc.values, defaults, id);
-                        notes.push_back("settings: invalid value for " + key + "; using the default");
-                    } else {
-                        doc.stored[static_cast<std::size_t>(id)] = true;
-                    }
-                } else {
-                    UnknownMember m{key, std::string(json.substr(key_begin, key_end - key_begin)),
-                                    std::string(json.substr(value_begin, value_end - value_begin))};
-                    const auto same = std::find_if(doc.unknown.begin(), doc.unknown.end(), [&](const UnknownMember& u) { return u.key == key; });
-                    if (same != doc.unknown.end()) *same = std::move(m);
-                    else doc.unknown.push_back(std::move(m));
-                }
-                j.ws();
-                if (j.pos < json.size() && json[j.pos] == '}') {
-                    ++j.pos;
-                    break;
-                }
-                if (!j.take(',')) break;
+    for (const auto& member : parsed.members) {
+        const auto& key = member.key;
+        const auto type = member.kind;
+        const auto scalar = member.scalar();
+        SettingId id{};
+        if (key == "version") {
+            double v = 0;
+            if (type != def::JsonKind::number || !def::parse_setting_number(scalar, v) || v != std::floor(v) || v < 1) {
+                notes.push_back("settings: invalid version; ignored");
+            } else if (v > kSettingsVersion) {
+                notes.push_back("settings: the file was written by a newer version; changes apply to this run only");
+                doc.keep_file = true;
             }
+            if (type == def::JsonKind::number && v >= 1) version = v;
+        } else if (key == "integer_scaling" && type == def::JsonKind::boolean) {
+            doc.values.frame_scale = scalar == "true" ? def::FrameScale::integer : def::FrameScale::fit;
+            doc.stored[static_cast<std::size_t>(SettingId::ScaleMode)] = true;
+        } else if (find_setting(key, id) && key == setting_key(id)) {
+            const Kind kind = field(id).kind;
+            const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button || kind == Kind::Spot ? type == def::JsonKind::string
+                               : kind == Kind::Bool   ? type == def::JsonKind::boolean
+                                                      : type == def::JsonKind::number;
+            if (!type_ok || !set_setting(doc.values, id, scalar)) {
+                copy_setting(doc.values, defaults, id);
+                notes.push_back("settings: invalid value for " + key + "; using the default");
+            } else {
+                doc.stored[static_cast<std::size_t>(id)] = true;
+            }
+        } else {
+            def::preserve_json_member(doc.unknown, member);
         }
-        j.ws();
-        if (!j.bad && j.pos != json.size()) j.fail("text after the object");
-    }
-    if (j.bad) {
-        warnings.push_back("settings: malformed JSON (" + j.why + " at byte " + std::to_string(j.pos) + "); using defaults");
-        out.keep_file = true;
-        return false;
     }
     if (version < 2) read_version_1(doc, defaults);
     warnings.insert(warnings.end(), notes.begin(), notes.end());
@@ -739,36 +507,24 @@ bool parse_settings(std::string_view json, const Settings& defaults, SettingsDoc
 }
 
 std::string serialize_settings(const SettingsDocument& doc) {
-    std::string s = "{\n  \"version\": " + std::to_string(kSettingsVersion);
+    def::SettingsJsonWriter writer(kSettingsVersion);
     for (std::size_t i = 0; i < kSettingCount; ++i) {
         if (!doc.stored[i]) continue;
         const auto id = static_cast<SettingId>(i);
         const bool quote = kFields[i].kind != Kind::Bool && kFields[i].kind != Kind::Int;
-        s += ",\n  \"";
-        s += kFields[i].key;
-        s += "\": ";
-        if (quote) s += '"';
-        s += setting_text(doc.values, id);
-        if (quote) s += '"';
+        writer.add(kFields[i].key, setting_text(doc.values, id), quote);
     }
-    for (const UnknownMember& m : doc.unknown) s += ",\n  " + m.raw_key + ": " + m.raw_value;
-    s += "\n}\n";
-    return s;
+    for (const auto& member : doc.unknown) writer.add_raw(member.raw_key, member.raw_value);
+    return std::move(writer).finish();
 }
 
 LoadResult load_settings(const std::filesystem::path& path, const Settings& defaults, SettingsDocument& out,
                          std::vector<std::string>& warnings) {
     out = SettingsDocument{};
     out.values = defaults;
-    const def::TextReadResult file = def::read_text_file(path, kSettingsMaxBytes);
+    const auto file = def::read_settings_text(path, warnings);
     if (file.status == def::TextReadStatus::Missing) return LoadResult::Missing;
-    if (file.status == def::TextReadStatus::TooLarge) {
-        warnings.push_back("settings: the file is larger than 64 KiB; using defaults");
-        out.keep_file = true;
-        return LoadResult::Failed;
-    }
-    if (file.status == def::TextReadStatus::Failed) {
-        warnings.push_back("settings: cannot read the file; using defaults");
+    if (file.status != def::TextReadStatus::Loaded) {
         out.keep_file = true;
         return LoadResult::Failed;
     }
@@ -776,18 +532,7 @@ LoadResult load_settings(const std::filesystem::path& path, const Settings& defa
 }
 
 bool save_settings(const std::filesystem::path& path, const SettingsDocument& doc, std::string& error) {
-    const std::string text = serialize_settings(doc);
-    const def::TextWriteResult result = def::write_text_file_atomic(path, text);
-    if (result.status == def::TextWriteStatus::Written) return true;
-    switch (result.status) {
-        case def::TextWriteStatus::CreateFailed: error = "cannot create the settings file"; break;
-        case def::TextWriteStatus::WriteFailed: error = "cannot write the settings file"; break;
-        case def::TextWriteStatus::ReplaceFailed:
-            error = "cannot replace the settings file: " + result.error.message();
-            break;
-        case def::TextWriteStatus::Written: break;
-    }
-    return false;
+    return def::write_settings_text(path, serialize_settings(doc), error);
 }
 
 // ---- the store ----------------------------------------------------------------------------------

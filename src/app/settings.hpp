@@ -15,6 +15,7 @@
 // and `skip_intro` (GameConfig::skippable_intro), which is read once when the program starts.
 #pragma once
 
+#include <definitive/settings_json.hpp>
 #include <array>
 #include <definitive/overlay.hpp>
 #include <definitive/scaler.hpp>
@@ -141,17 +142,13 @@ bool find_setting(std::string_view key, SettingId& id);
 
 // ---- the file -----------------------------------------------------------------------------------
 
-inline constexpr std::size_t kSettingsMaxBytes = 64 * 1024;
-inline constexpr int kSettingsMaxDepth = 32;
+using def::kSettingsMaxBytes;
+using def::kSettingsMaxDepth;
 inline constexpr int kSettingsVersion = 2;
 
 // A member this version does not know: its decoded key, and the key token and value text exactly
 // as they were in the file.
-struct UnknownMember {
-    std::string key;
-    std::string raw_key;
-    std::string raw_value;
-};
+using UnknownMember = def::RawJsonMember;
 
 struct SettingsDocument {
     Settings values;
