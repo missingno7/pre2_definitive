@@ -11,9 +11,8 @@
 # $ORIGIN), the player's README (pre2_definitive.txt), the icon
 # (pre2_definitive.png) and a launcher entry to adapt (pre2_definitive.desktop), the notices
 # (pre2_definitive_licenses/), the SDL licence text and an
-# empty gamedata/ folder with PUT_GAME_FILES_HERE.txt. It never contains game
-# data: the script compares the staged files with the list below and stops on
-# anything else.
+# empty gamedata/ folder with PUT_GAME_FILES_HERE.txt. The engine packager
+# checks the staged files against the Linux layout in android/package.json.
 #
 # SDL is the pinned version, built from its source archive: the archive is
 # taken from build/deps/ when it is there and fetched from SDL's releases
@@ -35,18 +34,8 @@ cd "$root"
 system_sdl=0
 [ "${1:-}" = "--system-sdl" ] && system_sdl=1
 
-# The only files a package may hold (paths relative to its folder).
-allowed=(
-    "pre2_definitive"
-    "libSDL3.so.0"
-    "pre2_definitive.txt"
-    "pre2_definitive.png"
-    "pre2_definitive.desktop"
-    "pre2_definitive_licenses/LICENSE.txt"
-    "pre2_definitive_licenses/THIRD_PARTY.md"
-    "gamedata/PUT_GAME_FILES_HERE.txt"
-    "pre2_definitive_licenses/SDL3.txt"
-)
+packager="${DEFINITIVE_PACKAGER:-$root/../engine/tools/package.py}"
+[ -f "$packager" ] || { echo "error: set DEFINITIVE_PACKAGER to the engine packaging tool" >&2; exit 1; }
 
 sdl_args=()
 sdl_licence=""
@@ -64,7 +53,7 @@ if [ "$system_sdl" = 0 ]; then
         cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
             -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib > /dev/null
-        cmake --build "$src/build"
+        cmake --build "$src/build" --parallel "${PACKAGE_JOBS:-4}"
         cmake --install "$src/build" > /dev/null
     fi
     sdl_args=(-DSDL3_DIR="$prefix/lib/cmake/SDL3")
@@ -77,7 +66,7 @@ cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DPRE2_BUILD_APP=ON -DPRE2_BUILD_TOOLS=OFF -DPRE2_BUILD_TESTS=OFF \
     -DPRE2_BUILD_VERIFICATION=OFF -DPRE2_GAME_DATA= \
     -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" "${sdl_args[@]}" > /dev/null
-cmake --build "$build" --target pre2
+cmake --build "$build" --parallel "${PACKAGE_JOBS:-4}" --target pre2
 
 info="$build/generated/pre2_build_info.hpp"
 version="$(sed -n 's/^#define PRE2_VERSION "\(.*\)"$/\1/p' "$info")"
@@ -112,23 +101,6 @@ if [ -z "$sdl_licence" ]; then
     sdl_licence="$(ls /usr/share/doc/libsdl3-0*/copyright 2> /dev/null | head -1 || true)"
 fi
 [ -f "$sdl_licence" ] || { echo "error: SDL's licence text was not found" >&2; exit 1; }
-mkdir -p "$stage/pre2_definitive_licenses"
-cp "$sdl_licence" "$stage/pre2_definitive_licenses/SDL3.txt"
-
-# Nothing but what is listed (no game data can slip in).
-actual="$(cd "$stage" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
-expected="$(printf '%s\n' "${allowed[@]}" | LC_ALL=C sort)"
-if [ "$actual" != "$expected" ]; then
-    echo "error: the staged files are not the listed ones." >&2
-    echo "expected:" >&2; echo "$expected" | sed 's/^/  /' >&2
-    echo "found:" >&2; echo "$actual" | sed 's/^/  /' >&2
-    exit 1
-fi
-if echo "$actual" | grep -qiE '\.(sqz|trk)$'; then
-    echo "error: a game data file is in the package" >&2
-    exit 1
-fi
-
 # Every library the program needs is in the package, or is the C library or
 # a driver-provided one.
 missing=0
@@ -149,7 +121,8 @@ objdump -p "$stage/pre2_definitive" | grep -E 'R(UN)?PATH +\$ORIGIN *$' > /dev/n
     exit 1
 }
 
-tar -C "$out" -czf "$out/$name.tar.gz" "$name"
+python3 "$packager" stage-archive android/package.json --layout linux --stage "$stage" \
+    --sdl-license "$sdl_licence" --out "$out/$name.tar.gz"
 echo "Prehistorik 2 Definitive $version ($describe)"
 tar -tzf "$out/$name.tar.gz" | sed 's/^/  /'
 echo "package: $out/$name.tar.gz"

@@ -8,12 +8,13 @@
 # dist/Prehistorik2Definitive-<version>-windows-x64/ and zipped beside it.
 # The package holds the program, SDL3.dll, the player's README (pre2_definitive.txt),
 # the notices (pre2_definitive_licenses/), the SDL licence text and an empty gamedata/ folder with
-# PUT_GAME_FILES_HERE.txt. It never contains game data: the script compares
-# the staged files with the list below and stops on anything else.
+# PUT_GAME_FILES_HERE.txt. The engine packager checks the staged files
+# against the Windows layout in android/package.json before archiving.
 #
 # Needs: a MinGW-w64 GCC toolchain, CMake, Ninja, Python 3 and SDL3 (set
 # PRE2_SDL3_DIR or SDL3_DIR to the folder with SDL3Config.cmake; for a
 # private machine setup tools/dev/env.sh is sourced when it exists).
+# Set DEFINITIVE_PACKAGER if the engine checkout is elsewhere.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,16 +30,9 @@ fi
 py="$(command -v python3 || command -v python || true)"
 [ -n "$py" ] || { echo "error: Python 3 is needed (for the ZIP)" >&2; exit 1; }
 
-# The only files a package may hold (paths relative to its folder).
-allowed=(
-    "pre2_definitive.exe"
-    "SDL3.dll"
-    "pre2_definitive.txt"
-    "pre2_definitive_licenses/LICENSE.txt"
-    "pre2_definitive_licenses/THIRD_PARTY.md"
-    "gamedata/PUT_GAME_FILES_HERE.txt"
-    "pre2_definitive_licenses/SDL3.txt"
-)
+packager="${DEFINITIVE_PACKAGER:-$root/../engine/tools/package.py}"
+[ -f "$packager" ] || { echo "error: set DEFINITIVE_PACKAGER to the engine packaging tool" >&2; exit 1; }
+
 # DLLs the program may import besides the ones in the package.
 system_dlls='^(kernel32|user32|gdi32|msvcrt|advapi32|shell32|ole32|oleaut32|imm32|winmm|version|setupapi|cfgmgr32|ws2_32|shlwapi|comdlg32|ntdll|bcrypt|crypt32|dwmapi|uxtheme|hid|dinput8|xinput1_4|d3d9|d3d11|dxgi|api-ms-win-.*)\.dll$'
 
@@ -47,7 +41,7 @@ rm -rf "$build"   # always a clean build
 cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DPRE2_BUILD_APP=ON -DPRE2_BUILD_TOOLS=OFF -DPRE2_BUILD_TESTS=OFF \
     -DPRE2_BUILD_VERIFICATION=OFF -DPRE2_GAME_DATA= -DSDL3_DIR="$SDL3_DIR" > /dev/null
-cmake --build "$build" --target pre2
+cmake --build "$build" --parallel "${PACKAGE_JOBS:-4}" --target pre2
 
 info="$build/generated/pre2_build_info.hpp"
 version="$(sed -n 's/^#define PRE2_VERSION "\(.*\)"$/\1/p' "$info")"
@@ -63,20 +57,6 @@ stage="$out/$name"
 rm -rf "$stage" "$out/$name.zip"
 mkdir -p "$out"
 cmake --install "$build" --prefix "$stage" > /dev/null
-
-# Nothing but what is listed (no game data can slip in).
-actual="$(cd "$stage" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
-expected="$(printf '%s\n' "${allowed[@]}" | LC_ALL=C sort)"
-if [ "$actual" != "$expected" ]; then
-    echo "error: the staged files are not the listed ones." >&2
-    echo "expected:" >&2; echo "$expected" | sed 's/^/  /' >&2
-    echo "found:" >&2; echo "$actual" | sed 's/^/  /' >&2
-    exit 1
-fi
-if echo "$actual" | grep -qiE '\.(sqz|trk)$|(^|/)pre2\.sqz$'; then
-    echo "error: a game data file is in the package" >&2
-    exit 1
-fi
 
 # The program carries its icon (cmake/pre2.ico is in its resources: they are larger than the .ico).
 ico_size="$(wc -c < "$root/cmake/pre2.ico")"
@@ -100,16 +80,7 @@ for f in "$stage/pre2_definitive.exe" "$stage/SDL3.dll"; do
 done
 [ "$missing" = 0 ] || exit 1
 
-"$py" - "$out" "$name" <<'PYEOF'
-import os, sys, zipfile
-out, name = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(os.path.join(out, name + '.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for base, dirs, files in os.walk(os.path.join(out, name)):
-        dirs.sort()
-        for f in sorted(files):
-            p = os.path.join(base, f)
-            z.write(p, os.path.relpath(p, out).replace(os.sep, '/'))
-PYEOF
+"$py" "$packager" stage-archive android/package.json --layout windows --stage "$stage" --out "$out/$name.zip"
 
 echo "Prehistorik 2 Definitive $version ($describe)"
 "$py" -c "import sys, zipfile; [print('  ' + n) for n in zipfile.ZipFile(sys.argv[1]).namelist()]" "$out/$name.zip"

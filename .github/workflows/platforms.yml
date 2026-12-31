@@ -18,6 +18,7 @@ on:
       - packaging/**
       - tools/package_linux.sh
       - tools/package_portable.sh
+      - android/package.json
 
 permissions:
   contents: read
@@ -42,6 +43,8 @@ jobs:
     runs-on: ${{ matrix.on }}
     container: debian:11   # glibc 2.31: not newer than that of a Raspberry Pi, a Steam Deck and most handhelds
     timeout-minutes: 40
+    env:
+      DEFINITIVE_PACKAGER: .packager-engine/tools/package.py
     steps:
       - name: Tools
         run: |
@@ -53,6 +56,12 @@ jobs:
             libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
           pip3 install -q cmake==3.31.6
       - uses: actions/checkout@v4
+      - name: Check out the published engine packager
+        uses: actions/checkout@v4
+        with:
+          repository: missingno7/definitive_engine
+          ref: c1887bbbfe91556079f48193eb48a12ec442a664
+          path: .packager-engine
       - name: The program and SDL3
         run: |
           git config --global --add safe.directory "$PWD"

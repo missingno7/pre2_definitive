@@ -10,6 +10,7 @@
     "THIRD_PARTY.md"
   ],
   "private_files": ["PRE2.EXE", "PRE2.SQZ"],
+  "licence": {"terms": "Mixed terms as stated in LICENSE, with MIT applying to the parts identified there.", "notice": "LICENSE"},
   "android": {
     "launcher": "org.pre2.definitive.Pre2Activity",
     "target": "pre2",
@@ -123,5 +124,67 @@
       "--frames",
       "60"
     ]
+  },
+  "release_licence": {
+    "directory": "pre2_definitive_licenses",
+    "client": "LICENSE.txt",
+    "third_party": "THIRD_PARTY.md",
+    "sdl": "SDL3.txt"
+  },
+  "release_layouts": {
+    "windows": {
+      "files": [
+        "pre2_definitive.exe",
+        "SDL3.dll",
+        "pre2_definitive.txt",
+        "pre2_definitive_licenses/LICENSE.txt",
+        "pre2_definitive_licenses/THIRD_PARTY.md",
+        "pre2_definitive_licenses/SDL3.txt",
+        "gamedata/PUT_GAME_FILES_HERE.txt"
+      ]
+    },
+    "linux": {
+      "files": [
+        "pre2_definitive",
+        "libSDL3.so.0",
+        "pre2_definitive.txt",
+        "pre2_definitive_licenses/LICENSE.txt",
+        "pre2_definitive_licenses/THIRD_PARTY.md",
+        "pre2_definitive_licenses/SDL3.txt",
+        "gamedata/PUT_GAME_FILES_HERE.txt",
+        "pre2_definitive.png",
+        "pre2_definitive.desktop"
+      ],
+      "sdl_license": "pre2_definitive_licenses/SDL3.txt"
+    },
+    "appimage": {
+      "files": [
+        "pre2_definitive",
+        "libSDL3.so.0",
+        "pre2_definitive_licenses/LICENSE.txt",
+        "pre2_definitive_licenses/THIRD_PARTY.md",
+        "pre2_definitive_licenses/SDL3.txt",
+        "pre2_definitive.png",
+        "pre2_definitive.desktop",
+        "AppRun"
+      ],
+      "links": {
+        ".DirIcon": "pre2_definitive.png"
+      }
+    },
+    "portmaster": {
+      "files": [
+        "Prehistorik 2.sh",
+        "prehistorik2/pre2_definitive",
+        "prehistorik2/libSDL3.so.0",
+        "prehistorik2/pre2_definitive_licenses/LICENSE.txt",
+        "prehistorik2/pre2_definitive_licenses/THIRD_PARTY.md",
+        "prehistorik2/pre2_definitive_licenses/SDL3.txt",
+        "prehistorik2/gamedata/PUT_GAME_FILES_HERE.txt",
+        "prehistorik2/port.json"
+      ],
+      "include_stage": false,
+      "include_dirs": true
+    }
   }
 }
