@@ -36,7 +36,7 @@ The standard packages use the built-in bitmap font. For an output-resolution UI
 build use `-DPRE2_TTF=ON -DSDL3_ttf_DIR=/path/to/lib/cmake/SDL3_ttf` with
 SDL3_ttf 3.2 or newer. The engine stages Barlow Condensed SemiBold and its licence.
 Check the additional library dependencies before distributing a custom build.
-See [Android](../android/README.md) for the corresponding Gradle properties.
+See [Android](../android/README.md) for the packager's options.
 
 ## Options
 
@@ -147,7 +147,7 @@ the build is not in a git checkout.
 `pre2_definitive.exe` carries version information (`cmake/pre2.rc.in`) and the icon
 `cmake/pre2.ico`. Elsewhere the window gets its icon from `src/platform/icon_data.hpp`, the Linux
 package ships `pre2_definitive.png` with a launcher entry to adapt, and the Android app has
-launcher icons under `android/app/src/main/res`.
+launcher icons under `android/icon`.
 
 The icon's master is `tools/icon_grid.png`, a 19x16 pixel picture. `python tools/make_icon.py`
 (Python 3 with Pillow, development only) regenerates every file above from it; the generated
