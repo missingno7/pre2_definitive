@@ -20,8 +20,10 @@ i64 samples_in(LogicalDuration d, bool round) {
 }  // namespace
 
 AudioPipe::AudioPipe(const AudioPipeConfig& config)
-    : config_(config), stage_(audio::OutputConfig{config.device_rate, config.volume, 0.0f, 5.0f}) {
+    : config_(config), stage_({kAudioSampleRateNumerator, kAudioSampleRateDenominator,
+                              config.device_rate, 0, 5, -1}) {
     config_.channels = std::max(config_.channels, 1);
+    config_.volume = std::clamp(config_.volume, 0.f, 4.f);
 }
 
 void AudioPipe::add_block(LogicalTime start, std::span<const u8> pcm) {
@@ -44,9 +46,10 @@ std::size_t AudioPipe::release(LogicalTime until, std::size_t skip_budget) {
         const i64 n = samples_in(until - cursor_, false);
         if (n <= 0) break;
         const auto count = static_cast<std::size_t>(n);
-        released_.assign(count, 0x00);
+        released_.assign(count, -1.f); // the unsigned DAC's 00h silence
         const std::size_t from_tl = std::min(count, tl_.size());
-        std::copy_n(tl_.begin(), from_tl, released_.begin());
+        std::transform(tl_.begin(), tl_.begin() + static_cast<std::ptrdiff_t>(from_tl), released_.begin(),
+                       [](u8 value) { return (static_cast<float>(value) - 128.f) / 128.f; });
         tl_.erase(tl_.begin(), tl_.begin() + static_cast<std::ptrdiff_t>(from_tl));
         cursor_ = cursor_ + LogicalDuration::from_units(kSampleUnits * n);
         // Only skip when this is the whole release, so the queue decision
@@ -54,7 +57,7 @@ std::size_t AudioPipe::release(LogicalTime until, std::size_t skip_budget) {
         if (skip_budget && until - cursor_ < kAudioSample)
             return stage_.push_inaudible(released_, skip_budget);
         skip_budget = 0;
-        stage_.push_block(released_);
+        stage_.push(released_);
     }
     return 0;
 }
@@ -66,8 +69,9 @@ void AudioPipe::pump(LogicalTime now, std::size_t device_queued, std::vector<flo
     const auto budget = audible ? 0 : queue_.standby_budget(device_queued);
     const auto skipped = now > kAudioBlock ? release(now - kAudioBlock, budget) : 0;
     mono_.resize(stage_.available());
-    mono_.resize(stage_.pop_f32(mono_));
+    mono_.resize(stage_.pop(mono_));
     if (mono_.empty()) return;
+    for (auto& sample : mono_) sample *= config_.volume;
 
     clear_device = queue_.write(device_queued, mono_, 1, config_.channels, kSilence,
                                 out, stats_, audible, skipped);

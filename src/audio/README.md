@@ -1,17 +1,17 @@
 # pre2-audio
 
 The original tracker and mixer of Prehistorik 2, driven by semantic commands, producing
-8403 Hz PCM blocks on logical time. Namespace `pre2::audio`; depends on `pre2-core` only.
+8403 Hz PCM blocks on logical time. The enhanced mixer uses Definitive Engine interpolators,
+gain ramps, DC blocking and limiting.
 
 ## Boundary
 
 - `engine.hpp`: `Engine` (faithful) and the command set. No clock, no threads, no device, no
   SDL, no DOS/Sound Blaster/DMA/PIC concepts in the API. Two engines never share state.
-- `output_stage.hpp`: `OutputStage`, the *non-faithful* conversion of the faithful stream to a
-  device format (float32 / s16, any rate 1..768 kHz, windowed-sinc streaming resampler with
-  the rate ratio kept as an exact rational so it never drifts, volume ramp, optional
-  Butterworth low-pass, DC blocker for the 00h silence). It reads copies the caller pushes;
-  nothing it does can reach the engine.
+- `app/audio_pipe.hpp` assembles committed PCM blocks with one block of lookahead. It
+  rounds block starts to the nearest source sample and handles early restarts and gaps.
+  Definitive Engine's resampler converts the result to device PCM with rational rate trim
+  and a DC blocker initialized to the unsigned DAC's silence level.
 - `core/`: the faithful tracker, mixer and module loader, C++ on typed state. It began as
   `pre2_recon` (commit `314aa21`) `native/audio*.c` and was rebuilt from it with the same
   arithmetic; the reconstruction's engine is still the parity test's reference.
@@ -114,7 +114,7 @@ reproduces this from explicit inputs, not from a memory model:
   one-shot fade. Needs no game files.
 
 - `audio_output_stage`: lengths for seven rates, chunking invariance, tone amplitude and frequency,
-  DC, volume ramp, s16 saturation, imaging and aliasing rejection, low-pass.
+  DC, volume ramp, reset, imaging and aliasing rejection, low-pass.
 - `audio_engine`: API behaviour on the real files, determinism, moves.
 - `audio_parity`: builds the reconstruction's own engine from `${PRE2_RECON_DIR}/native/audio*.c`
   unmodified and drives both with the same commands. At every block, byte equality of the PCM,

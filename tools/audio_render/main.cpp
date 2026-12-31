@@ -17,6 +17,7 @@
 // DC blocker); the enhanced mode runs audio::EnhancedEngine. Both start the song the way the
 // game does (device, song, output start, ready) at time 0.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -28,7 +29,7 @@
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "audio/enhanced_engine.hpp"
-#include "audio/output_stage.hpp"
+#include <definitive/resampler.hpp>
 
 using namespace pre2;
 
@@ -119,14 +120,20 @@ bool parse(int argc, char** argv, Options& o) {
 
 std::vector<float> render_original(const audio::EngineAssets& assets, const Options& o) {
     audio::Engine e(assets);
-    audio::OutputStage stage(audio::OutputConfig{o.rate, 1.0f, 0.0f, 5.0f});
+    def::Resampler stage({kAudioSampleRateNumerator, kAudioSampleRateDenominator, o.rate, 0, 5, -1});
+    const auto push = [&](const audio::PcmBlock& block) {
+        std::array<float, kAudioBlockSamples> normalized;
+        std::transform(block.begin(), block.end(), normalized.begin(),
+                       [](u8 value) { return (static_cast<float>(value) - 128.f) / 128.f; });
+        stage.push(normalized);
+    };
     e.apply(audio::Command::device_init(true));
     if (o.slot >= 0) {
         e.apply(audio::Command::song_begin(static_cast<u16>(o.slot)));
         e.apply(audio::Command::song_end(static_cast<u16>(o.slot)));
     }
     const audio::CommandResult st = e.apply(audio::Command::output_start());
-    if (st.block) stage.push_block(*st.block);
+    if (st.block) push(*st.block);
     e.apply(audio::Command::output_ready(true));
     const std::size_t want = static_cast<std::size_t>(std::llround(o.seconds * o.rate));
     std::vector<float> mono;
@@ -137,10 +144,10 @@ std::vector<float> render_original(const audio::EngineAssets& assets, const Opti
         while (next_fx < o.fx.size() && at_seconds(o.fx[next_fx].at) < boundary) e.apply(audio::Command::sound_effect(o.fx[next_fx++].id));
         const std::optional<audio::PcmBlock> b = e.mix_block();
         if (!b) break;
-        stage.push_block(*b);
+        push(*b);
         boundary = boundary + kAudioBlock;
         std::vector<float> chunk(stage.available());
-        chunk.resize(stage.pop_f32(chunk));
+        chunk.resize(stage.pop(chunk));
         mono.insert(mono.end(), chunk.begin(), chunk.end());
     }
     mono.resize(std::min(mono.size(), want));

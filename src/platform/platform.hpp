@@ -11,18 +11,19 @@
 #include <array>
 #include <definitive/scaler.hpp>
 #include <definitive/diagnostics.hpp>
+#include <definitive/sdl_audio_output.hpp>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/int.hpp"
 #include "core/keys.hpp"
-#include "platform/audio_output.hpp"
 #include "platform/video_frame.hpp"
 
 namespace pre2::platform {
 
 using Filter = def::Filter;
+using AudioOutput = def::sdl::AudioOutput;
 
 struct PlatformConfig {
     std::string title = "Prehistorik 2";

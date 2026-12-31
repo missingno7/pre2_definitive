@@ -5,6 +5,8 @@
 #include <cmath>
 #include <deque>
 #include <numbers>
+#include <definitive/sample_sinc.hpp>
+#include <definitive/sound_dsp.hpp>
 #include <definitive/spatial.hpp>
 #include <optional>
 #include <stdexcept>
@@ -29,10 +31,6 @@ constexpr double kDcBlockHz = 5.0;           // high-pass that removes the DC of
 constexpr double kEndFadeSamples = 4.0;      // a one-shot sample fades over its last source samples
 constexpr std::size_t kGhosts = 24;
 
-constexpr int kKernelHalf = 8;               // taps per side at unity ratio
-constexpr int kKernelRes = 256;              // table entries per source sample
-constexpr double kKernelCutoff = 0.95;       // of the source Nyquist rate
-constexpr double kKernelBeta = 8.0;          // Kaiser window
 
 constexpr std::array<u16, kSfxCount + 1> sfx_starts() {
     std::array<u16, kSfxCount + 1> s{};
@@ -71,99 +69,6 @@ u64 mul_div_ceil(u64 a, u64 b, u64 c) {
 
 u64 units_of(LogicalDuration d) { return static_cast<u64>(d.sec) * static_cast<u64>(kUnitsPerSecond) + static_cast<u64>(d.frac); }
 
-// ---- the interpolation kernel ---------------------------------------------------------------------
-
-double bessel_i0(double x) {
-    double sum = 1.0, term = 1.0;
-    for (int k = 1; k < 60; ++k) {
-        term *= (x / (2.0 * k)) * (x / (2.0 * k));
-        sum += term;
-    }
-    return sum;
-}
-
-// h(x) for 0 <= x < kKernelHalf, tabulated at 1/kKernelRes steps (+2 entries of padding).
-const std::vector<float>& kernel_table() {
-    static const std::vector<float> table = [] {
-        std::vector<float> t(static_cast<std::size_t>(kKernelHalf) * kKernelRes + 2, 0.0f);
-        const double i0b = bessel_i0(kKernelBeta);
-        for (std::size_t i = 0; i < t.size(); ++i) {
-            const double x = static_cast<double>(i) / kKernelRes;
-            if (x >= kKernelHalf) continue;
-            const double u = x / kKernelHalf;
-            const double window = bessel_i0(kKernelBeta * std::sqrt(1.0 - u * u)) / i0b;
-            const double px = std::numbers::pi * kKernelCutoff * x;
-            const double sinc = x == 0.0 ? 1.0 : std::sin(px) / px;
-            t[i] = static_cast<float>(kKernelCutoff * sinc * window);
-        }
-        return t;
-    }();
-    return table;
-}
-
-// The kernel at unity ratio as polyphase rows: row r holds the 2 * kKernelHalf weights for a
-// fractional position r / kPhases, normalised to sum 1 (so a constant signal stays constant).
-constexpr std::size_t kPhases = 256;
-constexpr std::size_t kTaps = 2 * kKernelHalf;
-
-const std::vector<float>& polyphase_rows() {
-    static const std::vector<float> rows = [] {
-        const std::vector<float>& t = kernel_table();
-        std::vector<float> r((kPhases + 1) * kTaps, 0.0f);
-        for (std::size_t p = 0; p <= kPhases; ++p) {
-            const double frac = static_cast<double>(p) / static_cast<double>(kPhases);
-            double sum = 0.0;
-            for (std::size_t j = 0; j < kTaps; ++j) {
-                const double x = std::fabs(static_cast<double>(j) - (kKernelHalf - 1) - frac);
-                const double fi = x * kKernelRes;
-                const auto k = static_cast<std::size_t>(fi);
-                const double w = static_cast<double>(t[k]) + (static_cast<double>(t[k + 1]) - static_cast<double>(t[k])) * (fi - static_cast<double>(k));
-                r[p * kTaps + j] = static_cast<float>(w);
-                sum += w;
-            }
-            for (std::size_t j = 0; j < kTaps; ++j) r[p * kTaps + j] = static_cast<float>(static_cast<double>(r[p * kTaps + j]) / sum);
-        }
-        return r;
-    }();
-    return rows;
-}
-
-// ---- gain ramps ----------------------------------------------------------------------------------
-
-struct Ramp {
-    float cur = 0.0f, target = 0.0f, step = 0.0f;
-    void jump(float v) { cur = target = v; step = 0.0f; }
-    void set(float t, std::size_t frames) {
-        target = t;
-        if (frames == 0 || t == cur) {
-            cur = t;
-            step = 0.0f;
-        } else {
-            step = (t - cur) / static_cast<float>(frames);
-        }
-    }
-    bool settled() const { return cur == target; }
-    float next() {
-        if (cur != target) {
-            cur += step;
-            if ((step > 0.0f && cur >= target) || (step < 0.0f && cur <= target)) {
-                cur = target;
-                step = 0.0f;
-            }
-        }
-        return cur;
-    }
-};
-
-float soft_limit(float x, bool& limited) {
-    const float a = std::fabs(x);
-    if (a <= kLimiterKnee) return x;
-    limited = true;
-    const float room = 1.0f - kLimiterKnee;
-    const float y = kLimiterKnee + room * std::tanh((a - kLimiterKnee) / room);
-    return x < 0.0f ? -y : y;
-}
-
 // ---- a voice -----------------------------------------------------------------------------------------
 
 struct Voice {
@@ -178,7 +83,7 @@ struct Voice {
     bool music = true;                  // bus
     int effect_id = -1;
     u64 serial = 0;
-    Ramp left, right;
+    def::GainRamp left, right;
 
     bool loops() const { return loop_end > loop_start; }
 
@@ -199,49 +104,15 @@ struct Voice {
         return n >= 0 && n < static_cast<long>(length) ? data[n] : 0.0f;
     }
 
-    // The common case (the device rate is at least the voice's rate): the polyphase rows, with
-    // a direct read when every tap lies inside the data.
-    float interpolate_unity() const {
-        const std::vector<float>& rows = polyphase_rows();
-        const long i0 = static_cast<long>(std::floor(pos));
-        const double fp = (pos - static_cast<double>(i0)) * static_cast<double>(kPhases);
-        const auto r = std::min<std::size_t>(static_cast<std::size_t>(fp), kPhases - 1);
-        const float fr = static_cast<float>(fp - static_cast<double>(r));
-        const float* a = &rows[r * kTaps];
-        const float* b = a + kTaps;
-        const long first = i0 - (kKernelHalf - 1);
-        const long limit = static_cast<long>(loops() ? loop_end : length);
-        float sum = 0.0f;
-        if (first >= 0 && first + static_cast<long>(kTaps) <= limit) {
-            const float* d = data + first;
-            for (std::size_t j = 0; j < kTaps; ++j) sum += (a[j] + (b[j] - a[j]) * fr) * d[j];
-        } else {
-            for (std::size_t j = 0; j < kTaps; ++j) sum += (a[j] + (b[j] - a[j]) * fr) * fetch(first + static_cast<long>(j));
-        }
-        return sum;
-    }
-
-    // The band-limited value at `pos`; `ratio` is source samples per output frame (> 1 widens the
-    // kernel so the output stays alias-free when the device rate is below the voice's rate).
-    float interpolate(double ratio) const {
-        if (ratio <= 1.0) return interpolate_unity();
-        const std::vector<float>& t = kernel_table();
-        const double scale = std::max(1.0, ratio);
-        const long half = static_cast<long>(std::ceil(kKernelHalf * scale));
-        const long i0 = static_cast<long>(std::floor(pos));
-        const double inv = 1.0 / scale;
-        float sum = 0.0f, wsum = 0.0f;
-        for (long n = i0 - half + 1; n <= i0 + half; ++n) {
-            const double x = std::fabs(static_cast<double>(n) - pos) * inv;
-            if (x >= kKernelHalf) continue;
-            const double fi = x * kKernelRes;
-            const auto k = static_cast<std::size_t>(fi);
-            const float fr = static_cast<float>(fi - static_cast<double>(k));
-            const float w = t[k] + (t[k + 1] - t[k]) * fr;
-            sum += w * fetch(n);
-            wsum += w;
-        }
-        return wsum > 0.0f ? sum / wsum : 0.0f;
+    float interpolate(double advance) const {
+        const auto frame = static_cast<long>(std::floor(pos));
+        const auto radius = def::detail::sample_sinc_half;
+        const auto limit = static_cast<long>(loops() ? loop_end : length);
+        if (advance <= 1.0 && frame >= radius - 1 && frame + radius < limit)
+            return def::sample_sinc(pos, advance, [this](std::int64_t sample) { return data[sample]; });
+        return def::sample_sinc(pos, advance, [this](std::int64_t sample) {
+            return fetch(static_cast<long>(sample));
+        });
     }
 };
 
@@ -276,8 +147,9 @@ struct EnhancedEngine::Impl {
     std::array<Voice, kGhosts> ghosts;
     u64 serial = 0;
 
-    Ramp gate, music_bus, effects_bus;
-    float dc_x[2] = {0, 0}, dc_y[2] = {0, 0}, dc_r = 1.0f;   // the DC blocker
+    def::GainRamp gate, music_bus, effects_bus;
+    std::array<def::DcBlocker, 2> dc;
+    float dc_r = 1.0f;
     bool spatial = true;
     EnhancedStats stats;
 
@@ -330,7 +202,7 @@ struct EnhancedEngine::Impl {
             if (c.restarted) {
                 ghost(v);
                 const ModuleInstrument& in = sequencer->module().instrument(c.instrument);
-                v = Voice{};
+                v = Voice();
                 v.music = true;
                 if (in.length == 0) continue;
                 v.data = in.data.data();
@@ -471,9 +343,9 @@ struct EnhancedEngine::Impl {
         collect(ghosts);
         const double dt = frame_dt;
         for (std::size_t f = 0; f < frames; ++f) {
-            if (gate.settled() && gate.cur == 0.0f) {   // silent: nothing advances, the filter is empty
+            if (gate.settled() && gate.value() == 0.0f) {   // silent: nothing advances, the filter is empty
                 out[2 * f] = out[2 * f + 1] = 0.0f;
-                dc_x[0] = dc_x[1] = dc_y[0] = dc_y[1] = 0.0f;
+                for (auto& filter : dc) filter.reset();
                 continue;
             }
             float ml = 0, mr = 0, el = 0, er = 0;
@@ -504,16 +376,15 @@ struct EnhancedEngine::Impl {
                 } else if (v.pos >= static_cast<double>(v.length)) {
                     v.active = false;
                 }
-                if (v.dying && v.left.settled() && v.right.settled() && v.left.cur == 0.0f && v.right.cur == 0.0f) v.active = false;
+                if (v.dying && v.left.settled() && v.right.settled() && v.left.value() == 0.0f && v.right.value() == 0.0f) v.active = false;
             }
             const float mg = music_bus.next(), eg = effects_bus.next(), g = gate.next();
             bool limited = false;
             const float in[2] = {(ml * mg + el * eg) * g, (mr * mg + er * eg) * g};
             for (std::size_t c = 0; c < 2; ++c) {
-                const float y = in[c] - dc_x[c] + dc_r * dc_y[c];
-                dc_x[c] = in[c];
-                dc_y[c] = y;
-                out[2 * f + c] = soft_limit(y, limited);
+                const float y = dc[c].process(in[c], dc_r);
+                limited |= std::abs(y) > kLimiterKnee;
+                out[2 * f + c] = def::limit_sound_sample(y, kLimiterKnee);
             }
             if (limited) ++stats.peak_frames_limited;
         }

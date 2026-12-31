@@ -3,7 +3,7 @@
 # reference engine from native/audio*.c, unmodified.
 
 add_executable(audio_output_stage_test output_stage_test.cpp)
-target_link_libraries(audio_output_stage_test PRIVATE pre2-audio)
+target_link_libraries(audio_output_stage_test PRIVATE pre2-audio def::engine)
 pre2_warnings(audio_output_stage_test)
 add_test(NAME audio_output_stage COMMAND audio_output_stage_test)
 

@@ -1,4 +1,5 @@
 #include "app/overlay.hpp"
+#include <definitive/sound_settings.hpp>
 
 #include <algorithm>
 #include <array>
@@ -146,15 +147,23 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
 }
 
 std::string row_value(SettingId id, const Settings& s) {
+    const def::SoundSettings sound{
+        {.music = static_cast<float>(s.music_volume) / 100.f,
+         .effects = static_cast<float>(s.effects_volume) / 100.f, .mute = s.mute},
+        s.spatial_effects};
     std::string v = setting_text(s, id);
     switch (id) {
         case SettingId::FrameCap: return s.frame_cap == 0 ? "off" : v + " fps";
         case SettingId::Filter: return std::string(def::scaler(s.filter).name);
         case SettingId::TouchOpacity: return v + "%";
         case SettingId::WindowScale: return v + "x";
-        case SettingId::Volume:
-        case SettingId::MusicVolume:
-        case SettingId::EffectsVolume: return v + "%";
+        case SettingId::Volume: return v + "%";
+        case SettingId::MusicVolume: return def::sound_setting_row(def::SoundSetting::music, sound).value;
+        case SettingId::EffectsVolume: return def::sound_setting_row(def::SoundSetting::effects, sound).value;
+        case SettingId::Mute:
+            return def::sound_setting_row(def::SoundSetting::mute, sound).value == "On" ? "on" : "off";
+        case SettingId::SpatialEffects:
+            return def::sound_setting_row(def::SoundSetting::spatial, sound).value == "On" ? "on" : "off";
         default: break;
     }
     if (v == "true") return "on";

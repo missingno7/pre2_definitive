@@ -1,11 +1,9 @@
-# pre2-audio: the original tracker and mixer driven by semantic commands, plus the separate
-# non-faithful output stage. Uses shared pan math without owning a clock, thread or device.
+# pre2-audio: the original tracker and mixer driven by semantic commands.
 add_library(pre2-audio STATIC
     engine.cpp
     module.cpp
     sequencer.cpp
     enhanced_engine.cpp
-    output_stage.cpp
     core/data_segment.cpp
     core/loader.cpp
     core/mixer.cpp
