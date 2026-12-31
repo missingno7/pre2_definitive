@@ -175,12 +175,18 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
 }
 
 def::PackCatalog GameSession::pack_catalog() const {
-    return render::level_pack(levels_);
+    return render::level_pack(levels_, {&store_.assets(), nullptr, &sprites_});
 }
 
 void GameSession::use_pack(std::vector<def::PackLayer> layers) {
     packs_ = std::move(layers);
     pack_.use(nullptr, packs_);
+    has_sprite_pack_ = std::ranges::any_of(packs_, [&](const def::PackLayer& layer) {
+        return std::ranges::any_of(layer.replacements, [&](const auto& entry) {
+            const auto bank = entry.first >> 32;
+            return bank != 3 && bank != 4 && pack_.replacement(entry.first);
+        });
+    });
     available_tiles_ = 0;
     for (unsigned level = 0; level < levels_.size(); ++level) {
         bool replaces = pack_.replacement(render::level_backdrop_key(level)) != nullptr;
@@ -192,12 +198,12 @@ void GameSession::use_pack(std::vector<def::PackLayer> layers) {
 }
 
 int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLayers& layer, LogicalTime now) {
-    if (layer.mapped_level < 0) return 1;
     constexpr int backdrop = assets::kTileIdCount;
     std::array<const def::Image*, backdrop + 1> images{};
     std::array<bool, backdrop + 1> sampled{};
     const auto index_of = [&](int address) { return address < -1 ? backdrop : address / 256; };
-    int density = 1;
+    const bool sprites = !layer.pack.samples.empty();
+    int density = layer.pack.density;
     for (const int address : layer.addresses) {
         if (address == -1) continue;
         const int index = index_of(address);
@@ -214,7 +220,7 @@ int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLay
             def::PackUsage::record(key, def::PackUse::drawn);
         }
     }
-    if (std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
+    if (!sprites && std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
     std::array<def::Color, 256> palette;
     std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
         return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
@@ -227,24 +233,24 @@ int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLay
             const auto original = image.xrgb[offset];
             u32& out = enlarged_[y * stride + x];
             out = original;
-            const int address = layer.addresses[offset];
-            if (address == -1) continue;
-            const bool background = address < -1;
-            const auto* art = images[index_of(address)];
-            if (!art) continue;
-            const int width = background ? kScreenWidth : 16;
-            const int height = background ? kScreenHeight : 16;
-            const int texel = background ? -2 - address : address % 256;
-            const int sx = ((texel % width) * density + x % density) * art->width() / (width * density);
-            const int sy = ((texel / width) * density + y % density) * art->height() / (height * density);
-            const auto color = art->pixel(sx, sy, palette);
-            if (color.a == 255) {
-                out = def::xrgb(color);
-            } else if (color.a) {
+            const int address = layer.addresses.empty() ? -1 : layer.addresses[offset];
+            const auto* art = address == -1 ? nullptr : images[index_of(address)];
+            if (art) {
+                const bool background = address < -1;
+                const int width = background ? kScreenWidth : 16;
+                const int height = background ? kScreenHeight : 16;
+                const int texel = background ? -2 - address : address % 256;
+                const int sx = ((texel % width) * density + x % density) * art->width() / (width * density);
+                const int sy = ((texel / width) * density + y % density) * art->height() / (height * density);
+                const auto color = art->pixel(sx, sy, palette);
                 const auto mix = [&](unsigned fg, unsigned shift) {
                     return u8((fg * color.a + ((original >> shift) & 255) * (255 - color.a) + 127) / 255);
                 };
                 out = def::xrgb({mix(color.r, 16), mix(color.g, 8), mix(color.b, 0)});
+            }
+            if (sprites && layer.pack.heads[offset] >= 0) {
+                const def::Color base{u8(out >> 16), u8(out >> 8), u8(out)};
+                out = def::xrgb(layer.pack.color(offset, x % density, y % density, density, base, palette));
             }
         }
     image.width *= density;
@@ -256,7 +262,8 @@ int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLay
 const FrameView& GameSession::frame() {
     const LogicalTime now = game_->now();
     if (rendered_ && rendered_pushes_ == stats_.pushes && same_settings(rendered_settings_, present_) &&
-        (rendered_at_ == now || (!time_dependent(present_) && !(present_.tile_levels & available_tiles_))))
+        (rendered_at_ == now || (!time_dependent(present_) && !(present_.tile_levels & available_tiles_) &&
+                                  !(present_.tile_levels && has_sprite_pack_))))
         return view_;
     look_ahead();
     def::Measure timing(diagnostics_, def::Phase::render);
@@ -267,9 +274,10 @@ const FrameView& GameSession::frame() {
     auto settings = present_;
     settings.tile_levels &= available_tiles_;
     if (options_.camera_debug) settings.tile_levels = 0;
-    presenter_->render(now, settings, pictures_[1]);
+    const bool packed_sprites = !options_.camera_debug && present_.tile_levels && has_sprite_pack_;
+    presenter_->render(now, settings, pictures_[1], packed_sprites ? &pack_ : nullptr);
     const auto& layer = presenter_->layers();
-    if (!settings.tile_levels && !enlarged_.empty()) std::vector<u32>().swap(enlarged_);
+    if (!settings.tile_levels && !packed_sprites && !enlarged_.empty()) std::vector<u32>().swap(enlarged_);
     const int density = resolve_pack(pictures_[1], layer, now);
     if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1]);
     ++stats_.renders;

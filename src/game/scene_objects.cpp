@@ -1,6 +1,7 @@
 #include "game/scene.hpp"
 #include "game/captions.hpp"
 #include "game/records.hpp"
+#include "game/sprite_animation.hpp"
 #include "game/tables/sprites.hpp"
 
 namespace pre2 {
@@ -66,6 +67,7 @@ def::SceneSnapshot Scene::objects() const {
             {sprite.screen_x + camera.x, sprite.screen_y + camera.y}, sprite_role(sprite));
         object.effect = sprite.pass;
         object.effect_phase = sprite.effect_phase();
+        object.animation = player_clip_phase(sprite.player_clip_start, sprite.player_clip_frame);
         object.authored = sprite.gorilla_part == 0xff ? sprite.object :
             (std::uint64_t{1} << 32) | sprite.gorilla_part;
         object.mirrored = sprite.mirror;
@@ -102,31 +104,36 @@ def::SceneSnapshot Scene::objects() const {
 
 std::vector<def::SceneText> Scene::text() const {
     std::vector<def::SceneText> lines;
-    const auto append = [&](char ch, int x, int y, int advance, std::string_view role) {
-        if (lines.empty() || lines.back().role != role || lines.back().advance != advance ||
-            lines.back().origin.y != y || lines.back().origin.x + advance * lines.back().text.size() != x)
-            lines.push_back({{}, role, {double(x), double(y)}, advance, {}});
-        lines.back().text.push_back(ch);
+    const auto append = [&](unsigned glyph, char32_t ch, int x, int y, int advance,
+                            std::string_view role, std::string_view font) {
+        def::append_scene_glyph(def::scene_text_run(lines, role, font, {double(x), double(y)}, advance), glyph, ch);
     };
     if (kind == SceneKind::Screen && screen.kind == ScreenKind::TextPage)
         for (unsigned i = 0; i < screen.text_count; ++i) {
             const auto& cell = screen.text[i];
-            append(static_cast<char>(cell.character), cell.x, cell.y, 8, "credits");
+            append(cell.character, cell.character < 128 ? char32_t(cell.character) : U'\ufffd',
+                   cell.x, cell.y, 8, "credits", "pre2/credits");
         }
     if (kind == SceneKind::Screen && screen.kind == ScreenKind::Scroll)
         scroll_captions(screen.scroll, [&](std::string_view text, int x, int y, int advance, std::string_view role) {
-            lines.push_back({std::string(text), role, {double(x), double(y)}, advance, {}});
+            for (const unsigned char ch : text) {
+                append(ch == ' ' ? 0xff : caption_glyph(static_cast<char>(ch)),
+                       ch < 128 ? char32_t(ch) : U'\ufffd', x, y, advance, role, "pre2/caption");
+                x += advance;
+            }
         });
     if (kind == SceneKind::Gameplay) {
         for (const auto& cell : game.hud.elements)
             if ((cell.art == HudArt::Glyph || cell.art == HudArt::Digit) && cell.index < 10)
-                append(char('0' + cell.index), cell.x, cell.y + kHudTop, 16,
-                       hud_roles[static_cast<std::size_t>(cell.field)]);
+                append(cell.index, char32_t('0' + cell.index), cell.x, cell.y + kHudTop, 16,
+                       hud_roles[static_cast<std::size_t>(cell.field)],
+                       cell.art == HudArt::Glyph ? "pre2/hud-glyph" : "pre2/hud-digit");
         for (const auto& cell : game.panel)
             if (cell.art == HudArt::Digit && cell.index < 10)
-                append(char('0' + cell.index), cell.x, cell.y, 16, "tally");
+                append(cell.index, char32_t('0' + cell.index), cell.x, cell.y, 16, "tally", "pre2/hud-digit");
             else if (cell.art == HudArt::SpriteGlyph && cell.index <= 26)
-                append(cell.index == 26 ? '%' : char('A' + cell.index), cell.x, cell.y, 16, "tally");
+                append(cell.index, cell.index == 26 ? U'%' : char32_t('A' + cell.index),
+                       cell.x, cell.y, 16, "tally", "pre2/tally");
     }
     return lines;
 }

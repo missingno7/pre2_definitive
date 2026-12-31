@@ -22,6 +22,7 @@
 #include "game/scene.hpp"
 #include "render/assets.hpp"
 #include "render/frame.hpp"
+#include "render/pack.hpp"
 
 namespace pre2::render {
 
@@ -109,6 +110,7 @@ struct GameplayLayers {
     std::vector<int> addresses;
     std::vector<u8> coverage;
     std::array<u32, 256> colours{};
+    PackRaster pack;
     const assets::LevelAssets* level = nullptr;
     BackdropPolicy policy = BackdropPolicy::Black;
     int backdrop_left = 0;
@@ -123,6 +125,6 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
                      GameplayLayers* layers = nullptr);
 
 // The original 320x200 picture of any scene.
-void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out);
+void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out, GameplayLayers* layers = nullptr);
 
 }  // namespace pre2::render

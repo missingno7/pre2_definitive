@@ -3,6 +3,9 @@
 #include "game/tables/frontend.hpp"
 
 namespace pre2 {
+constexpr unsigned caption_glyph(char c) { return c <= '9' ? c - '0' : c - 'A' + 10; }
+constexpr std::uint64_t caption_key(unsigned glyph) { return (std::uint64_t{8} << 32) | glyph; }
+
 template<class Draw>
 void scroll_captions(const ScrollView& view, const Draw& draw) {
     if (!view.caption_visible) return;

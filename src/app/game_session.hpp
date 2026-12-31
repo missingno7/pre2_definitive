@@ -148,7 +148,7 @@ public:
     const FrameView& frame();
     def::PackCatalog pack_catalog() const;
     void use_pack(std::vector<def::PackLayer> layers);
-    bool has_tiles() const { return available_tiles_ != 0; }
+    bool has_tiles() const { return available_tiles_ != 0 || has_sprite_pack_; }
     // Audio for the device: see AudioPipe::pump. Nothing when audio is off.
     void pump_audio(std::size_t device_queued_frames, std::vector<float>& out, bool& clear_device);
 
@@ -207,6 +207,7 @@ private:
     def::ScenePack pack_;
     std::vector<u32> enlarged_;
     unsigned available_tiles_ = 0;
+    bool has_sprite_pack_ = false;
     int resolve_pack(render::RgbFrame& image, const render::GameplayLayers& layer, LogicalTime now);
     render::PresenterSettings present_;
     LookAhead ahead_;

@@ -12,10 +12,13 @@ namespace pre2::render {
 // The picture of a Screen scene: 320x200 (pixel aspect 5:6, shown 4:3) for every kind but
 // IntroPicture, which is 640x480 (square pixels). Needs assets.game; IntroScene and GameOver
 // also assets.sprites (their sprite pass). A scene that is not a Screen renders as colour 0.
-void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame& out);
+struct PackRaster;
+void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame& out, PackRaster* pack = nullptr);
 
 // The map fills the width. The motif fills the sides around the classic caption area.
 enum class ScrollLayers : u8 { All, Background };
-bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers, IndexedFrame& out);
+bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers,
+                        IndexedFrame& out, PackRaster* pack = nullptr);
+u8 caption_pixel(const assets::GameAssets& art, unsigned glyph, int x, int y);
 
 }  // namespace pre2::render

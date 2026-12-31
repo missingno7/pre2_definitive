@@ -156,11 +156,15 @@ int hud_offset(HudLayout layout, HudField field, int w) {
 }
 
 void paint_hud_art(const HudElement& e, const RenderAssets& a, int x0, int x1, int top, int ox, Canvas& im) {
+    const int w = HudStrip::art_width(e.art), h = HudStrip::art_height(e.art);
+    const auto* art = im.replacement(hud_key(e.art, e.index), w, h);
     for (int y = e.y0; y < e.y1; ++y) {
         if (y < 0 || y >= kHudHeight || top + y >= im.height) continue;
         for (int x = x0; x < x1; ++x) {
             if (x + ox < 0 || x + ox >= im.width) continue;
             im.at(x + ox, top + y) = hud_pixel(a, e.art, e.index, x - e.x, y - e.y);
+            if (art)
+                im.pack->put((top + y) * im.width + x + ox, *art, x - e.x, y - e.y, w, h);
         }
     }
 }
@@ -202,11 +206,13 @@ void draw_hud(const HudStrip& hud, const RenderAssets& a, int top, HudLayout lay
 void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, int oy, Canvas& im) {
     for (const PanelGlyph& p : g.panel) {
         const int w = HudStrip::art_width(p.art), h = HudStrip::art_height(p.art);
+        const auto* art = im.replacement(hud_key(p.art, p.index), w, h);
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
                 const int px = p.x + x + ox, py = p.y + y + oy;
                 if (px < 0 || px >= im.width || py < 0 || py >= im.height) continue;
                 im.at(px, py) = hud_pixel(a, p.art, p.index, x, y);
+                if (art) im.pack->put(py * im.width + px, *art, x, y, w, h);
             }
         }
     }
@@ -395,6 +401,38 @@ SpritePlacement place(const GameplayScene& g, const SceneSprite& s, const View& 
     return p;
 }
 
+// Check the complete recorded pose before the draw loop culls individual cels.
+// The rear pass has a different clip, and a dot can divide the regular pass.
+std::optional<def::ScenePack::PoseRun> gorilla_run(const GameplayScene& g, const RenderAssets& assets, const Canvas& im,
+                                                   const View& view, std::size_t regular,
+                                                   std::span<const SpritePosition> positions) {
+    if (!im.pack) return {};
+    const auto anchor = std::ranges::find(g.sprites, 0, &SceneSprite::gorilla_part);
+    if (anchor == g.sprites.end()) return {};
+    const auto key = gorilla_key(anchor->gorilla_pose);
+    const auto* item = im.pack->pack->replacement(key);
+    if (!item) return {};
+    constexpr std::array<std::size_t, 5> roles{0, 1, 2, 3, 4};
+    std::vector<def::CompositePart> parts;
+    for (std::size_t i = 0; i < g.sprites.size(); ++i) {
+        const auto& s = g.sprites[i];
+        if (s.gorilla_part == 0xff) continue;
+        parts.push_back({s.gorilla_part, i, {}, i < regular && s.pass == SpritePass::Normal &&
+                        s.gorilla_pose == anchor->gorilla_pose && s.gorilla_mirrored == anchor->gorilla_mirrored});
+    }
+    if (!parts.empty() && std::ranges::any_of(g.dots, [&](const SceneDot& dot) {
+            return dot.before_sprite > parts.front().order && dot.before_sprite <= parts.back().order;
+        })) return {};
+    const std::array slices{def::CompositeSlice{{key, {double(item->width), double(item->height)}}, roles}};
+    const auto plan = def::plan_composite(roles.size(), parts, slices);
+    const auto root = place(g, *anchor, view, positions);
+    const auto& cel = assets.game->sprites[anchor->frame];
+    auto runs = im.pack->pack->pose(plan, {double(root.x + cel.hot_x_for(anchor->mirror)),
+                                          double(root.y + cel.height - cel.hot_y)},
+                                   anchor->gorilla_mirrored, false);
+    return runs.empty() ? std::nullopt : std::optional(runs.front());
+}
+
 // Sprites with their dots, foreground, trailing dots: enh_render's passes after the raster.
 // A sprite with a presentation position moves by its anchor's displacement.
 void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
@@ -404,20 +442,34 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
     const int image_x = g.camera_x - raster_x, image_y = g.camera_y - raster_y;
     std::size_t regular = g.sprites.size();
     while (regular && g.sprites[regular - 1].margin_only) --regular;
+    const auto whole = gorilla_run(g, a, im, v, regular, positions);
     // Appended margin sources are a rear pass; the original order and dot indices stay intact.
     std::vector<u8> saved;
+    std::vector<int> saved_terrain;
     for (int rear = 0; rear < 2; ++rear) {
         const std::size_t begin = rear ? 0 : regular, end = rear ? regular : g.sprites.size();
         for (std::size_t i = begin; i < end; ++i) {
             if (rear) draw_dots(g, i, image_x, image_y, v, im);
+            if (rear && whole) {
+                const auto action = whole->run.draws.draw(i, true);
+                if (action == def::CompositeDraw::replacement) {
+                    def::PackUsage::record(whole->run.extent.key, def::PackUse::drawn);
+                    im.paint(*whole->image, int(whole->origin.x), int(whole->origin.y),
+                             int(whole->run.extent.size.width), int(whole->run.extent.size.height), ph, whole->mirror_x);
+                }
+                if (action != def::CompositeDraw::original) continue;
+            }
             const SceneSprite& s = g.sprites[i];
             Cel cel{};
             if (!cel_for(a, s.frame, cel)) continue;
             const SpritePlacement p = place(g, s, v, positions);
             const int x = p.x, y = p.y;
+            std::optional<std::array<int, 4>> exclude;
+            if (s.margin_only) exclude = std::array{image_x, image_y, image_x + g.view_width, image_y + g.view_height};
+            if (paint_packed_sprite(a, s, cel, x, y, ph, im, exclude)) continue;
             if (x >= w || x + cel.w < 0 || y >= ph || y + cel.h <= 0) continue;
             const auto draw = [&] {
-                if (options.decoded_sprites && draw_indexed(s, cel, a.game->sprites, x, y, ph, im)) return;
+                if (!im.pack && options.decoded_sprites && draw_indexed(s, cel, a.game->sprites, x, y, ph, im)) return;
                 draw_sprite(s, cel, x, y, w, ph, im);
             };
             if (!s.margin_only) {
@@ -430,14 +482,23 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
             const int y0 = std::max(image_y, 0), y1 = std::min(image_y + int{g.view_height}, ph);
             const bool window = x0 < x1 && y0 < y1;
             if (window) {
-                saved.resize(static_cast<std::size_t>((x1 - x0) * (y1 - y0)));
-                for (int r = y0; r < y1; ++r)
-                    std::memcpy(saved.data() + static_cast<std::size_t>((r - y0) * (x1 - x0)), &im.at(x0, r), static_cast<std::size_t>(x1 - x0));
+                const int width = x1 - x0;
+                saved.resize(std::size_t(width) * (y1 - y0));
+                if (im.terrain_sources) saved_terrain.resize(saved.size());
+                for (int r = y0; r < y1; ++r) {
+                    const int row = r * im.width + x0, save = (r - y0) * width;
+                    std::copy_n(im.px + row, width, saved.data() + save);
+                    if (im.terrain_sources) std::copy_n(im.terrain_sources + row, width, saved_terrain.data() + save);
+                }
             }
             draw();
             if (window) {
-                for (int r = y0; r < y1; ++r)
-                    std::memcpy(&im.at(x0, r), saved.data() + static_cast<std::size_t>((r - y0) * (x1 - x0)), static_cast<std::size_t>(x1 - x0));
+                const int width = x1 - x0;
+                for (int r = y0; r < y1; ++r) {
+                    const int row = r * im.width + x0, save = (r - y0) * width;
+                    std::copy_n(saved.data() + save, width, im.px + row);
+                    if (im.terrain_sources) std::copy_n(saved_terrain.data() + save, width, im.terrain_sources + row);
+                }
             }
         }
     }
@@ -594,9 +655,10 @@ void draw_iris_sprites(const Scene& scene, const RenderAssets& a, int image_x, i
     const int screen_x = screen_sprite_offset(scene.game, im.width, image_x);
     for (const SceneSprite& s : t.iris_sprites) {
         Cel cel{};
-        if (cel_for(a, s.frame, cel))
-            draw_sprite(s, cel, s.screen_x + (s.screen_space ? screen_x : image_x),
-                        s.screen_y + (s.screen_space ? 0 : image_y), im.width, ph, im);
+        if (!cel_for(a, s.frame, cel)) continue;
+        const int x = s.screen_x + (s.screen_space ? screen_x : image_x);
+        const int y = s.screen_y + (s.screen_space ? 0 : image_y);
+        if (!paint_packed_sprite(a, s, cel, x, y, ph, im)) draw_sprite(s, cel, x, y, im.width, ph, im);
     }
 }
 
@@ -716,10 +778,14 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     if (g.world_valid()) {
         const int backdrop_left = options.backdrop_left.value_or((w - kScreenWidth) / 2);
         draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, backdrop_left, options.backdrop, im, layers);
-    } else {
-        draw_panel(g, assets, image_x, image_y, im);
     }
-    if (layers && layers->mapped_level >= 0) {
+    if (layers && layers->pack.pack && !scene.blank) {
+        layers->pack.reset(out.pixels.size());
+        im.pack = &layers->pack;
+        if (layers->mapped_level >= 0) im.terrain_sources = layers->addresses.data();
+    }
+    if (!g.world_valid()) draw_panel(g, assets, image_x, image_y, im);
+    if (!im.pack && layers && layers->mapped_level >= 0) {
         // Probe both bit patterns so a sprite of the same colour as the tile
         // still masks it. OR dots and the original byte-mask blits are retained.
         for (u8 seed : {u8{0}, u8{255}}) {
@@ -735,7 +801,7 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     if (options.hud != HudLayout::None) {
         u8* strip = &im.at(0, kHudTop);
         const auto size = static_cast<std::size_t>(w) * kHudHeight;
-        if (layers && layers->hud.size() == size && layers->layout == options.hud && same_hud(layers->strip, g.hud)) {
+        if (!im.pack && layers && layers->hud.size() == size && layers->layout == options.hud && same_hud(layers->strip, g.hud)) {
             std::memcpy(strip, layers->hud.data(), size);
         } else {
             draw_hud(g.hud, assets, kHudTop, options.hud, im);
@@ -750,12 +816,12 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     apply_transition(scene, assets, options, image_x, image_y, ph, im);
 }
 
-void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out) {
+void render_faithful(const Scene& scene, const RenderAssets& assets, IndexedFrame& out, GameplayLayers* layers) {
     if (scene.kind == SceneKind::Screen) {
-        render_screen(scene, assets, out);
+        render_screen(scene, assets, out, layers ? &layers->pack : nullptr);
         return;
     }
-    render_gameplay(scene, assets, GameplayRenderOptions{}, out);
+    render_gameplay(scene, assets, GameplayRenderOptions{}, out, layers);
 }
 
 }  // namespace pre2::render

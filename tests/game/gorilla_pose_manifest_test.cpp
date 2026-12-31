@@ -67,6 +67,19 @@ bool validate_case(unsigned op, bool mirrored, bool lowered, std::ostream& manif
     constexpr i16 origin_y = 768;
     const auto& authored = tables::kBossOpTable.at(op);
     if (!validate_replacement_plan(authored)) return false;
+    std::array<def::CompositePart, kBossPoseCount> draws{};
+    std::array<std::size_t, kBossPoseCount> expected{};
+    for (std::size_t order = 0; order < draws.size(); ++order) {
+        expected[order] = order;
+        draws[order] = {authored.slot_part[draws.size() - 1 - order], order};
+    }
+    const std::array replacement{def::CompositeSlice{{op + 1, {32, 32}, {16, 24}}, expected}};
+    const auto plan = def::plan_composite(draws.size(), draws, replacement);
+    if (plan.status != def::CompositeStatus::ready || plan.runs.size() != 1 ||
+        plan.runs.front().draws.count != 5) return false;
+    draws.back().replaceable = false; // A clipped hardware mode requires the five source cels.
+    if (def::plan_composite(draws.size(), draws, replacement).status != def::CompositeStatus::incompatible)
+        return false;
     const auto normal = boss_detail::compute_gorilla_pose(static_cast<u8>(op), origin_x, origin_y,
                                                           mirrored, false);
     const auto pose = boss_detail::compute_gorilla_pose(static_cast<u8>(op), origin_x, origin_y,

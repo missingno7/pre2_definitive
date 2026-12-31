@@ -192,11 +192,15 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     });
 }
 
-void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out) {
+void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out, const def::ScenePack* pack) {
     PresenterSettings s = in;
     s.width = std::clamp(s.width & ~1, kScreenWidth, kMaxPresentWidth);
     debug_.gameplay = false;
     layers_.mapped_level = -1;
+    layers_.addresses.clear();
+    layers_.pack.reset(0);
+    layers_.pack.pack = pack;
+    layers_.pack.seconds = now.seconds();
 
     const bool smooth = s.interpolation || s.smooth_transitions || s.smooth_fades;
     LogicalTime target = now;
@@ -213,12 +217,12 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
         (s.tile_levels & (1u << f.level)) && assets_for(f).level) {
         layers_.mapped_level = f.level;
         layers_.addresses.assign(std::size_t(s.width) * kScreenHeight, -1);
-        layers_.colours = fade_lut(f, nullptr, 0);
     }
+    if (pack || layers_.mapped_level >= 0) layers_.colours = fade_lut(f, nullptr, 0);
     if (!smooth && s.width == kScreenWidth && s.hud != HudLayout::None) {
         // The faithful picture, unchanged.
         if (f.kind == SceneKind::Gameplay) render_gameplay(f, assets_for(f), {}, frame_, &layers_);
-        else render_faithful(f, assets_for(f), frame_);
+        else render_faithful(f, assets_for(f), frame_, &layers_);
         out.width = frame_.width;
         out.height = frame_.height;
         out.xrgb.resize(frame_.pixels.size());
@@ -320,7 +324,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     frame_.blank = f.blank;
     std::array<u32, 256> lut;
     if (fade_lut_at(at, available, t, s, lut)) {
-        if (layers_.mapped_level >= 0) layers_.colours = lut;
+        if (layers_.mapped_level >= 0 || layers_.pack.pack) layers_.colours = lut;
         for (std::size_t i = 0; i < frame_.pixels.size() && i < out.xrgb.size(); ++i) out.xrgb[i] = lut[frame_.pixels[i]];
     } else {
         to_xrgb(frame_, out.xrgb);
@@ -341,6 +345,11 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
             auto* map = layers_.addresses.data() + y * w;
             std::fill_n(map, clipped ? w : left, -1);
             std::fill(map + right, map + w, -1);
+        }
+        if (!layers_.pack.heads.empty()) {
+            auto* heads = layers_.pack.heads.data() + y * w;
+            std::fill_n(heads, clipped ? w : left, -1);
+            std::fill(heads + right, heads + w, -1);
         }
         if (clipped) {
             std::fill_n(row, w, kBlack);
@@ -435,8 +444,8 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
     const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
 
-    const bool wide_scroll = render_scroll_wide(f, assets_for(f), s.width, ScrollLayers::All, frame_);
-    if (!wide_scroll) render_faithful(f, assets_for(f), frame_);
+    const bool wide_scroll = render_scroll_wide(f, assets_for(f), s.width, ScrollLayers::All, frame_, &layers_.pack);
+    if (!wide_scroll) render_faithful(f, assets_for(f), frame_, &layers_);
     const int ow = std::max(s.width, frame_.width), oh = frame_.height, ox = (ow - frame_.width) / 2;
     out.width = ow;
     out.height = oh;
@@ -447,6 +456,13 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     // Palette fade: every changing entry blended between the two published palettes.
     std::array<u32, 256> lut;
     if (!fade_lut_at(at, available, t, s, lut)) lut = fade_lut(f, nullptr, 0);
+    if (layers_.pack.pack) layers_.colours = lut;
+    if (!layers_.pack.heads.empty() && ow != frame_.width) {
+        std::vector<int> centered(std::size_t(ow) * oh, -1);
+        for (int y = 0; y < oh; ++y)
+            std::copy_n(layers_.pack.heads.data() + y * frame_.width, frame_.width, centered.data() + y * ow + ox);
+        layers_.pack.heads.swap(centered);
+    }
     for (int y = 0; y < frame_.height; ++y)
         for (int x = 0; x < frame_.width; ++x)
             out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];
@@ -468,6 +484,7 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
                         out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)] = lut[c];
         }
     } else if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
+        if (f.screen.scroll.screen == ScrollScreen::WorldMap) layers_.pack.reset(0);
         render_faithful(next->scene, assets_for(next->scene), next_frame_);
         const int shift_x = next->scene.transition.centre_x - f.transition.centre_x;
         const int shift_y = next->scene.transition.centre_y - f.transition.centre_y;

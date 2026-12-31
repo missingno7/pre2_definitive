@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "assets/font.hpp"
+#include "game/sprite_animation.hpp"
 #include <definitive/catalog.hpp>
 
 namespace pre2::render {
@@ -109,6 +110,25 @@ void Canvas::fill_rows(int y0, int y1, int x0, int x1) {
         for (int x = x0; x < x1; ++x) at(x, y) = 0;
 }
 
+const def::Image* Canvas::replacement(std::uint64_t key, int w, int h, std::uint64_t place,
+                                      std::optional<def::AnimationPhase> phase) const {
+    if (!pack) return nullptr;
+    std::uint64_t selected{};
+    const auto* art = pack->pack->frame(key, w, h, phase, pack->seconds, place, &selected);
+    if (art) def::PackUsage::record(selected, def::PackUse::drawn);
+    return art;
+}
+
+void Canvas::paint(const def::Image& art, int x, int y, int w, int h, int bottom, bool mirror,
+                   std::optional<std::array<int, 4>> exclude) {
+    for (int dy = std::max(y, 0); dy < std::min(y + h, bottom); ++dy)
+        for (int dx = std::max(x, 0); dx < std::min(x + w, width); ++dx) {
+            if (exclude && dx >= (*exclude)[0] && dy >= (*exclude)[1] && dx < (*exclude)[2] && dy < (*exclude)[3])
+                continue;
+            pack->put(dy * width + dx, art, dx - x, dy - y, w, h, mirror);
+        }
+}
+
 bool cel_for(const RenderAssets& assets, u16 frame, Cel& out) {
     if (!assets.sprites || frame >= assets.sprites->frame_count()) return false;
     out.source = assets.sprites;
@@ -116,6 +136,29 @@ bool cel_for(const RenderAssets& assets, u16 frame, Cel& out) {
     out.w = assets.sprites->width(frame);
     out.h = assets.sprites->height(frame);
     out.row = assets.sprites->row_bytes(frame);
+    return true;
+}
+
+bool paint_packed_sprite(const RenderAssets& assets, const SceneSprite& sprite, const Cel& cel,
+                         int x, int y, int bottom, Canvas& canvas, std::optional<std::array<int, 4>> exclude) {
+    if (!canvas.pack || sprite.pass != SpritePass::Normal) return false;
+    if (const auto phase = player_clip_phase(sprite.player_clip_start, sprite.player_clip_frame)) {
+        if (const auto* item = canvas.pack->pack->replacement(phase->clip)) {
+            if (const auto* image = canvas.replacement(phase->clip, item->width, item->height, sprite.slot, phase)) {
+                const auto& original = assets.game->sprites[sprite.frame];
+                const def::Point2 root{double(x + original.hot_x_for(sprite.mirror)), double(y + cel.h - original.hot_y)};
+                const auto origin = def::extent_origin({phase->clip, {double(item->width), double(item->height)},
+                    {double(item->pivot_x), double(item->pivot_y)}}, root, sprite.mirror, false);
+                canvas.paint(*image, int(origin.x), int(origin.y), item->width, item->height, bottom, sprite.mirror, exclude);
+                return true;
+            }
+        }
+    }
+    const auto* image = sprite.gorilla_part == 0xff ? nullptr :
+        canvas.replacement(gorilla_part_key(sprite.gorilla_part, sprite.frame), cel.w, cel.h, sprite.slot);
+    if (!image) image = canvas.replacement(sprite.frame, cel.w, cel.h, sprite.slot);
+    if (!image) return false;
+    canvas.paint(*image, x, y, cel.w, cel.h, bottom, sprite.mirror, exclude);
     return true;
 }
 
@@ -234,6 +277,32 @@ u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y) {
         colour = static_cast<u8>(colour | (((b >> (7 - x % 8)) & 1) << plane));
     }
     return colour;
+}
+
+void PackRaster::put(int pixel, const def::Image& art, int x, int y, int width, int height, bool mirrored) {
+    samples.push_back({&art, x, y, width, height, heads[pixel], mirrored});
+    heads[pixel] = static_cast<int>(samples.size()) - 1;
+    density = std::max(density, art.width() / width);
+}
+
+def::Color PackRaster::color(int pixel, int dx, int dy, int scale, def::Color base,
+                            std::span<const def::Color> palette) const {
+    // Collect from front to back, then composite in the original order.
+    // Most pixels have at most one replacement over the native image.
+    const auto blend = [&](const auto& self, int node) -> def::Color {
+        if (node < 0) return base;
+        const auto& s = samples[node];
+        const int sx = (s.x * scale + dx) * s.art->width() / (s.width * scale);
+        const int sy = (s.y * scale + dy) * s.art->height() / (s.height * scale);
+        const auto color = s.art->pixel(s.mirrored ? s.art->width() - 1 - sx : sx, sy, palette);
+        if (color.a == 255) return color;
+        const auto back = self(self, s.below);
+        const auto mix = [&](unsigned fg, unsigned bg) {
+            return u8((fg * color.a + bg * (255 - color.a) + 127) / 255);
+        };
+        return {mix(color.r, back.r), mix(color.g, back.g), mix(color.b, back.b)};
+    };
+    return blend(blend, heads[pixel]);
 }
 
 }  // namespace pre2::render

@@ -179,6 +179,9 @@ struct SceneSprite {
     i16 screen_x = 0;       // left column and top row as the pass placed them (SpriteScreenX,
     i16 screen_y = 0;       // SpriteTopRow): camera, FineScroll and ShakeRows already applied
     u8 gorilla_part = 0xFF; // authored part, independent of the slot's painter order
+    u8 gorilla_pose{};
+    bool gorilla_mirrored{};
+    u8 player_clip_start{0xff}, player_clip_frame{};
     bool burst_pickup = false;
 };
 

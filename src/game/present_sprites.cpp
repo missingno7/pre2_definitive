@@ -18,6 +18,7 @@
 #include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
+#include "game/sprite_animation.hpp"
 #include "game/tables/boss.hpp"
 #include "game/tables/sprites.hpp"
 
@@ -50,6 +51,20 @@ u32 slot_object(const GameState& s, unsigned slot) {
 }
 
 void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
+    if (slot == kSlotPlayer) {
+        const auto cursor = s.slots.player.anim_cursor.index;
+        for (const auto& clip : player_clips) {
+            const auto start = static_cast<u8>(tables::kAnimSeqPtrTable[index_of(clip.action)].index);
+            const auto frames = player_clip_frames(start);
+            // AdvancePlayerAnim leaves its cursor one word beyond the displayed pose.
+            if (cursor <= start || std::size_t(cursor - start) > frames.size()) continue;
+            const auto step = cursor - start - 1;
+            if (frame_number(frames[step]) != sp.frame) continue;
+            sp.player_clip_start = start;
+            sp.player_clip_frame = static_cast<u8>(step);
+            break;
+        }
+    }
     const auto place = role_of(slot);
     if (place.role == SlotRole::Particle) {
         const auto& particle = particle_at(s, place.index);
@@ -59,8 +74,11 @@ void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
     if (place.role == SlotRole::BossPart &&
         (s.level.loaded_level == kLevelGorilla || s.level.loaded_level == kLevelCastleGorilla)) {
         const auto op = s.boss.boss_op_byte & ~boss_detail::kLoweredPose;
-        if (unsigned(op) < tables::kBossOpTable.size())
+        if (unsigned(op) < tables::kBossOpTable.size()) {
             sp.gorilla_part = tables::kBossOpTable[op].slot_part[place.index];
+            sp.gorilla_pose = s.boss.boss_op_byte;
+            sp.gorilla_mirrored = s.boss.boss_mirrored;
+        }
     }
 }
 

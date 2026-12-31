@@ -12,7 +12,7 @@ const char* usage() {
     return "pre2_definitive [options]\n"
            "  --data DIR           the folder with the original game files (else $PRE2_GAME_DATA,\n"
            "                       <exe folder>/gamedata, <user data folder>/gamedata)\n"
-           "  --pack DIR           layer a named asset pack over the original level art\n"
+           "  --pack DIR           layer a named asset pack over the original game art\n"
            "  --export-pack DIR | --check-pack DIR | --test-pack DIR\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
            "  --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle\n"

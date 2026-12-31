@@ -132,7 +132,7 @@ public:
     bool shows(const Scene& scene) const;
     // The picture for logical time `now` (now >= every pushed time; later pushes are ignored by
     // this call). With nothing pushed the picture is black.
-    void render(LogicalTime now, const PresenterSettings& settings, RgbFrame& out);
+    void render(LogicalTime now, const PresenterSettings& settings, RgbFrame& out, const def::ScenePack* pack = nullptr);
     // Drops the history (and with it every camera state).
     void reset();
 

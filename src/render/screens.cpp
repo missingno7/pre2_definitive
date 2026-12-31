@@ -22,7 +22,8 @@ void draw_sprite_pass(const Scene& scene, const RenderAssets& a, Canvas& im) {
         if (s.margin_only) continue;
         Cel cel{};
         if (!cel_for(a, s.frame, cel)) continue;
-        draw_sprite(s, cel, s.screen_x, s.screen_y, kWidth, kPlayRows, im);
+        if (!paint_packed_sprite(a, s, cel, s.screen_x, s.screen_y, kPlayRows, im))
+            draw_sprite(s, cel, s.screen_x, s.screen_y, kWidth, kPlayRows, im);
     }
 }
 
@@ -32,11 +33,14 @@ void draw_hud(const HudStrip& hud, const RenderAssets& a, Canvas& im) {
     for (int y = kHudTop; y < kHudTop + kHudHeight; ++y)
         for (int x = 0; x < kWidth; ++x) im.at(x, y) = 0;
     for (const HudElement& e : hud.elements) {
+        const int w = HudStrip::art_width(e.art), h = HudStrip::art_height(e.art);
+        const auto* art = im.replacement(hud_key(e.art, e.index), w, h);
         for (int y = e.y0; y < e.y1; ++y) {
             if (y < 0 || y >= kHudHeight) continue;
             for (int x = e.x0; x < e.x1; ++x) {
                 if (x < 0 || x >= kWidth) continue;
                 im.at(x, kHudTop + y) = hud_pixel(a, e.art, e.index, x - e.x, y - e.y);
+                if (art) im.pack->put((kHudTop + y) * im.width + x, *art, x - e.x, y - e.y, w, h);
             }
         }
     }
@@ -142,22 +146,16 @@ CaptionSeam caption_seam(const ScrollView& view) {
 
 void draw_caption(const assets::GameAssets& art, CaptionSeam seam, int align, std::string_view text,
                   int x, int y, int spacing, int left, Canvas& out) {
-    constexpr unsigned kFontOrigin = 0x1FE0;
-    constexpr unsigned kGlyphSize = 64;
-    constexpr unsigned kSecondColour = 32;
     for (const char c : text) {
         if (c != ' ') {
-            const unsigned glyph = c <= '9' ? c - '0' : c - 'A' + 10;
-            const auto ink = [&](unsigned at) -> u8 { return at < art.font.raw.size() ? art.font.raw[at] : 0; };
+            const unsigned glyph = caption_glyph(c);
+            const auto* image = out.replacement(caption_key(glyph), 16, 12);
             for (int row = 0; row < 12; ++row) {
-                const unsigned line = kFontOrigin + glyph * kGlyphSize + (row + 2) * 2;
                 const int glyph_left = x - (x + align) % 8;
                 const int end = row + y == seam.y && glyph_left < seam.x ? std::min(16, seam.x - x) : 16;
                 for (int pixel = 0; pixel < end && x + pixel < kClassicScrollWidth; ++pixel) {
-                    const unsigned at = line + pixel / 8;
-                    const unsigned bit = 7 - pixel % 8;
-                    const u8 color = static_cast<u8>(((ink(at) >> bit) & 1) * 4 + ((ink(at + kSecondColour) >> bit) & 1) * 8);
-                    out.at(left + x + pixel, y + row) |= color;
+                    if (image) out.pack->put((y + row) * out.width + left + x + pixel, *image, pixel, row, 16, 12);
+                    else out.at(left + x + pixel, y + row) |= caption_pixel(art, glyph, pixel, row);
                 }
             }
         }
@@ -211,18 +209,39 @@ void draw_scroll(const ScrollView& v, const assets::GameAssets& art, ScrollLayer
 
 }  // namespace
 
-bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers, IndexedFrame& out) {
+u8 caption_pixel(const assets::GameAssets& art, unsigned glyph, int x, int y) {
+    constexpr unsigned kFontOrigin = 0x1FE0;
+    constexpr unsigned kGlyphSize = 64;
+    constexpr unsigned kSecondColour = 32;
+    const unsigned at = kFontOrigin + glyph * kGlyphSize + (y + 2) * 2 + x / 8;
+    const unsigned bit = 7 - x % 8;
+    const auto ink = [&](unsigned index) { return index < art.font.raw.size() ? art.font.raw[index] : u8{0}; };
+    return static_cast<u8>(((ink(at) >> bit) & 1) * 4 + ((ink(at + kSecondColour) >> bit) & 1) * 8);
+}
+
+void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 font_word, Canvas& im) {
+    draw_text_cell(cell, font, font_word, im);
+    if (const auto* art = im.replacement(credits_key(cell.character), 8, kFontGlyphRows))
+        im.paint(*art, cell.x, cell.y, 8, kFontGlyphRows, im.height);
+}
+
+bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers,
+                        IndexedFrame& out, PackRaster* pack) {
     if (scene.kind != SceneKind::Screen || scene.screen.kind != ScreenKind::Scroll || !assets.game || width <= kWidth)
         return false;
     out.resize(width, kHeight);
     out.palette = scene.palette;
     out.blank = scene.blank;
     Canvas canvas{out.pixels.data(), out.width, out.height};
+    if (pack && pack->pack && !scene.blank) {
+        pack->reset(out.pixels.size());
+        canvas.pack = pack;
+    }
     draw_scroll(scene.screen.scroll, *assets.game, layers, canvas);
     return true;
 }
 
-void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame& out) {
+void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame& out, PackRaster* pack) {
     const ScreenScene& sc = scene.screen;
     const bool screen = scene.kind == SceneKind::Screen;
     out.resize(screen ? sc.width : kWidth, screen ? sc.height : kHeight);
@@ -230,6 +249,10 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
     out.blank = scene.blank;
     if (!screen || !assets.game) return;
     Canvas im{out.pixels.data(), out.width, out.height};
+    if (pack && pack->pack && !scene.blank) {
+        pack->reset(out.pixels.size());
+        im.pack = pack;
+    }
     const assets::GameAssets& a = *assets.game;
     switch (sc.kind) {
     case ScreenKind::Black: break;
@@ -238,7 +261,7 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
         if (sc.present_logo) copy_picture(&a.present.logo, a.present.logo.height, out);
         break;
     case ScreenKind::TextPage:
-        for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i) draw_text_cell(sc.text[i], a.font.raw, sc.font_segment_word, im);
+        for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i) credits_cell(sc.text[i], a.font.raw, sc.font_segment_word, im);
         break;
     case ScreenKind::Scroll: draw_scroll(sc.scroll, a, ScrollLayers::All, im); break;
     case ScreenKind::IntroScene:

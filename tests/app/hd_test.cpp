@@ -1,8 +1,68 @@
 #include "app/game_session.hpp"
+#include "game/boss_internal.hpp"
+#include "game/levels.hpp"
+#include "game/tables/boss.hpp"
 #include <algorithm>
 #include <cstdio>
 
 using namespace pre2;
+
+bool gorilla_pack(const char* directory, const def::PackCatalog& catalog) {
+    assets::FolderSource source(directory);
+    assets::AssetStore store(source);
+    const render::SpriteSource sprites(store.assets().sprites);
+    const auto level = store.load_level(kLevelGorilla);
+    const render::RenderAssets assets{&store.assets(), &level, &sprites};
+    const auto key = render::gorilla_key(0);
+    const auto* declaration = catalog.find(key);
+    if (!declaration || !catalog.find("player/run") || !catalog.find("caption/glyph-0")) return false;
+    def::PackLayer layer;
+    auto& item = layer.replacements[key] = *declaration;
+    const def::Color ink{240, 16, 96};
+    item.frames = {std::make_shared<def::Image>(2 * item.width, 2 * item.height,
+                   std::vector<def::Color>(4 * item.width * item.height, ink))};
+    def::ScenePack pack;
+    pack.use(&catalog, std::span(&layer, 1));
+    render::GameplayLayers layers;
+    layers.pack.pack = &pack;
+    auto scene = std::make_unique<Scene>();
+    scene->kind = SceneKind::Gameplay;
+    scene->blank = false;
+    scene->game.surface = Surface::Cleared;
+    constexpr i16 x = 160, y = 110;
+    constexpr auto order = tables::kBossOpTable[0].slot_part;
+    const auto pose = boss_detail::compute_gorilla_pose(0, x, y, false, false);
+    for (auto role = order.rbegin(); role != order.rend(); ++role) {
+        const auto& part = pose[*role];
+        const auto frame = frame_number(part.frame);
+        const auto& cel = store.assets().sprites[frame];
+        SceneSprite sprite;
+        sprite.slot = static_cast<u16>(scene->game.sprites.size());
+        sprite.frame = frame;
+        sprite.gorilla_part = *role;
+        sprite.mirror = frame_mirrored(part.frame);
+        sprite.world_x = part.x;
+        sprite.world_y = part.y;
+        sprite.screen_x = static_cast<i16>(part.x - cel.hot_x_for(sprite.mirror));
+        sprite.screen_y = static_cast<i16>(part.y + cel.hot_y - cel.height);
+        scene->game.sprites.push_back(sprite);
+    }
+    render::IndexedFrame native, probe;
+    render::render_gameplay(*scene, assets, {}, probe, &layers);
+    const int origin = (y - item.pivot_y) * kScreenWidth + x - item.pivot_x;
+    if (layers.pack.density != 2 || layers.pack.heads[origin] < 0 ||
+        layers.pack.color(origin, 1, 1, 2, {}, {}) != ink ||
+        layers.pack.samples.size() != std::size_t(item.width * item.height)) return false;
+
+    SceneDot dot;
+    dot.x = x;
+    dot.y = y;
+    dot.before_sprite = 2;
+    scene->game.dots.push_back(dot);
+    render::render_gameplay(*scene, assets, {}, probe, &layers);
+    render::render_gameplay(*scene, assets, {}, native);
+    return layers.pack.samples.empty() && probe.pixels == native.pixels;
+}
 
 int main(int argc, char** argv) {
     if (argc != 2) return 1;
@@ -10,6 +70,7 @@ int main(int argc, char** argv) {
     options.direct_start = Game::DirectStart{0, false};
     auto session = std::make_unique<app::GameSession>(argv[1], app::program_config(), options);
     const auto catalog = session->pack_catalog();
+    if (!gorilla_pack(argv[1], catalog)) return 16;
     const auto make_layer = [&](bool changed, bool backdrop_only = false) {
         def::PackLayer layer;
         for (const auto& [key, original] : catalog.items()) {
