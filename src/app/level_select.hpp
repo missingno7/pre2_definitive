@@ -10,7 +10,7 @@
 
 #include "app/overlay.hpp"
 #include "app/progress.hpp"
-#include "app/ui_canvas.hpp"
+#include <definitive/ui_canvas.hpp>
 
 namespace pre2::app {
 
@@ -37,12 +37,12 @@ public:
     // A click or tap at canvas pixel (x, y), using the layout of the last draw(). A tap outside
     // the panel closes; on a locked cell or between the controls it does nothing.
     UiAction tap(int x, int y);
-    void draw(UiCanvas& canvas, bool touch);
+    void draw(def::Canvas8& canvas, bool touch);
 
     // Layout of the last draw.
-    Rect panel() const { return panel_; }
-    Rect cell(int level, bool expert) const { return cells_[expert ? 1 : 0][level]; }
-    Rect back_button() const { return back_; }
+    def::Box panel() const { return panel_; }
+    def::Box cell(int level, bool expert) const { return cells_[expert ? 1 : 0][level]; }
+    def::Box back_button() const { return back_; }
 
 private:
     UiAction activate() const;
@@ -53,8 +53,8 @@ private:
     bool open_ = false;
     Progress progress_;
     Focus focus_;
-    Rect panel_{}, back_{};
-    Rect cells_[2][kLevelRows]{};
+    def::Box panel_{}, back_{};
+    def::Box cells_[2][kLevelRows]{};
 };
 
 }  // namespace pre2::app

@@ -295,9 +295,9 @@ std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) c
     return setting_help(r->id);
 }
 
-void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
+void Overlay::draw(def::Canvas8& c, const Settings& s, const OverlayContext& ctx) {
     pages(s, ctx);
-    const Rect output{0, 0, c.width(), c.height()};
+    const def::Box output{0, 0, c.width(), c.height()};
     menu_.layout(output, {ctx.touch ? 18 : 12, ctx.touch ? 464 : 400, ctx.touch ? 2 : 3});
     def::MenuHints hints{help(ctx, s), "Arrows: choose and change", "Tab: next page, Esc: close", ctx.save_problem};
     if (ctx.pad) {
@@ -310,52 +310,15 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
     }
     c.paint(menu_.draw(output, "SETTINGS", hints));
 }
-void PauseMenu::open(bool offer_levels, bool in_game, bool touch) {
-    count_ = 0;
-    for (int i = 0; i < kMaxItems; ++i) {
-        const auto it = static_cast<Item>(i);
-        const bool offered = it == Item::Levels ? offer_levels : it == Item::TouchButtons ? touch : it == Item::LoseLife || it == Item::EndGame ? in_game : true;
-        if (offered) shown_[count_++] = it;
-    }
-    constexpr std::string_view names[]{"Resume", "Select level", "Settings", "Edit touch layout",
-                                       "Lose a life", "End game", "Quit"};
-    def::MenuPage page{"", {}};
-    for (int i = 0; i < count_; ++i)
-        page.rows.push_back({def::MenuRowKind::action, std::string(names[static_cast<int>(shown_[i])])});
-    menu_.pages({std::move(page)});
-    menu_.open(0);
-}
-
-UiAction PauseMenu::activate(int item) {
-    if (item < 0 || item >= count_) return {};
-    switch (shown_[item]) {
-        case Item::Resume: return {UiAction::Kind::Resume};
-        case Item::Levels: return {UiAction::Kind::OpenLevelSelect};
-        case Item::Settings: return {UiAction::Kind::OpenSettings};
-        case Item::TouchButtons: return {UiAction::Kind::EditTouch};
-        case Item::LoseLife: return {UiAction::Kind::LoseLife};
-        case Item::EndGame: return {UiAction::Kind::EndGame};
-        case Item::Quit: return {UiAction::Kind::Quit};
-        default: return {};
-    }
-}
-
-UiAction PauseMenu::command(UiCommand c) {
-    const auto result = menu_.command(c);
-    if (result.kind == def::Menu::Kind::close) return {UiAction::Kind::Resume};
-    return result.kind == def::Menu::Kind::activate ? activate(menu_.row()) : UiAction{};
-}
-
-UiAction PauseMenu::tap(int x, int y) {
-    return menu_.tap(x, y).kind == def::Menu::Kind::activate ? activate(menu_.row()) : UiAction{};
-}
-
-void PauseMenu::draw(UiCanvas& c, bool touch, double pixels_per_mm) {
-    const Rect output{0, 0, c.width(), c.height()};
-    menu_.layout(output, {.row_height = touch ? 26 : 16, .max_width = 184, .footer_rows = 0,
-                          .list = true, .outside_closes = false, .row_gap = touch ? 8 : 4,
-                          .list_margin = 16, .pixels_per_mm = pixels_per_mm, .touch = touch});
-    c.paint(menu_.draw(output, "PAUSED"));
+void open_pause(PauseMenu& menu, bool levels, bool in_game, bool touch) {
+    using Kind = UiAction::Kind;
+    menu.open({{"Resume", {Kind::Resume}},
+               {"Select level", {Kind::OpenLevelSelect}, levels},
+               {"Settings", {Kind::OpenSettings}},
+               {"Edit touch layout", {Kind::EditTouch}, touch},
+               {"Lose a life", {Kind::LoseLife}, in_game},
+               {"End game", {Kind::EndGame}, in_game},
+               {"Quit", {Kind::Quit}}}, {Kind::Resume});
 }
 
 } // namespace pre2::app

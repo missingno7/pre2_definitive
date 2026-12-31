@@ -8,10 +8,10 @@ namespace pre2::app {
 namespace {
 
 // The colours of the other dialogs, and dim ones for locked cells.
-using namespace dialog_colour;
-constexpr u32 kLockedFill = argb(0x242A36);
-constexpr u32 kLockedLine = argb(0x3A4150);
-constexpr u32 kLockedText = argb(0x505868);
+using namespace def::dialog_colour;
+constexpr u32 kLockedFill = def::argb(0x242A36);
+constexpr u32 kLockedLine = def::argb(0x3A4150);
+constexpr u32 kLockedText = def::argb(0x505868);
 
 // The furthest unlocked cell of a column, or -1.
 int furthest(const Progress& p, bool expert) { return std::min(expert ? p.expert : p.beginner, level_count(expert) - 1); }
@@ -101,7 +101,7 @@ UiAction LevelSelect::tap(int x, int y) {
     return {};
 }
 
-void LevelSelect::draw(UiCanvas& c, bool touch) {
+void LevelSelect::draw(def::Canvas8& c, bool touch) {
     c.fill({0, 0, c.width(), c.height()}, kDim);
     if (!open_) return;
     // Rows: title, column heads, ten cell rows, a note, BACK. The row height shrinks to fit.
@@ -114,7 +114,7 @@ void LevelSelect::draw(UiCanvas& c, bool touch) {
     const int px = panel_.x, py = panel_.y;
     c.fill(panel_, kPanel);
     c.frame(panel_, kBorder);
-    const auto centred = [&](int centre_x, int y, const std::string& s, u32 color) { c.text(centre_x - UiCanvas::text_width(s) / 2, y, s, color); };
+    const auto centred = [&](int centre_x, int y, const std::string& s, u32 color) { c.text(centre_x - def::Canvas8::text_width(s) / 2, y, s, color); };
     centred(px + pw / 2, py + 7, "CONTINUE", kTitle);
 
     const int gap = 12;
@@ -124,7 +124,7 @@ void LevelSelect::draw(UiCanvas& c, bool touch) {
         const int x = gx + (expert ? col_w + gap : 0);
         centred(x + col_w / 2, py + 22, expert ? "EXPERT" : "BEGINNER", kValue);
         for (int i = 0; i < kLevelRows; ++i) {
-            Rect& r = cells_[expert ? 1 : 0][i];
+            def::Box& r = cells_[expert ? 1 : 0][i];
             if (i >= level_count(expert)) {
                 r = {};
                 continue;
@@ -145,7 +145,7 @@ void LevelSelect::draw(UiCanvas& c, bool touch) {
         if (!expert) {
             const std::string only = "EXPERT ONLY";
             const int rows = kLevelRows - kBeginnerLevels;
-            if (UiCanvas::text_width(only) <= col_w)
+            if (def::Canvas8::text_width(only) <= col_w)
                 centred(x + col_w / 2, py + kTop + kBeginnerLevels * rh + (rows * rh - 2 - 8) / 2, only, kLockedText);
         }
     }

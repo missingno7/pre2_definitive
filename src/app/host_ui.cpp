@@ -9,32 +9,32 @@
 
 namespace pre2::app {
 
-constexpr u32 kButtonBody = argb(0x000000, 85);   // under the gamepad's hints
+constexpr u32 kButtonBody = def::argb(0x000000, 85);   // under the gamepad's hints
 
-void Host::draw_touch(UiCanvas& c, int scale) {
+void Host::draw_touch(def::Canvas8& c, int scale) {
     const TouchLayout& l = touch_.layout();
     const double k = 1.0 / scale;
-    const u32 line = argb(0xFFFFFF, 150), fill = argb(0xFFFFFF, 50), held = argb(0xFFE080, 140), label = argb(0xFFFFFF, 220);
+    const u32 line = def::argb(0xFFFFFF, 150), fill = def::argb(0xFFFFFF, 50), held = def::argb(0xFFE080, 140), label = def::argb(0xFFFFFF, 220);
     if (macro_ != MacroPhase::Idle) {
         const std::string name = "LEVEL " + std::to_string(macro_level_ + 1);
-        const Rect r{c.width() / 2 - UiCanvas::text_width(name) / 2 - 6, c.height() - 22, UiCanvas::text_width(name) + 12, 14};
-        c.fill(r, argb(0x000000, 140));
+        const def::Box r{c.width() / 2 - def::Canvas8::text_width(name) / 2 - 6, c.height() - 22, def::Canvas8::text_width(name) + 12, 14};
+        c.fill(r, def::argb(0x000000, 140));
         c.text(r.x + 6, r.y + 3, name, label);
         return;
     }
     const bool by_pad = pad_in_use();
     if (!by_pad) draw_menu_corner(c, scale);   // in every context
     const auto menu_button = [&](const TouchButtonRect& b, bool on, const std::string& name) {
-        Rect r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
+        def::Box r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
         if (by_pad) {   // a hint, not something to touch: as big as its words
             r.h = 14;
-            r.w = UiCanvas::text_width(name) + 10;
+            r.w = def::Canvas8::text_width(name) + 10;
             r.x = std::clamp(r.x, 4, std::max(4, c.width() - r.w - 4));
             c.fill(r, kButtonBody);
         }
         c.fill(r, on ? held : fill);
         c.frame(r, line);
-        c.text(r.x + r.w / 2 - UiCanvas::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
+        c.text(r.x + r.w / 2 - def::Canvas8::text_width(name) / 2, r.y + r.h / 2 - 4, name, label);
     };
     const auto hint = [&](PadSlot b) { return by_pad ? std::string(button_name(b, pad_style_)) + ": " : std::string(); };
     if (menu_picture_) {
@@ -48,12 +48,12 @@ void Host::draw_touch(UiCanvas& c, int scale) {
         for (int i = 0; i < kCodeKeypadKeys; ++i) {
             const double x = (pad.x0 + (i % kCodeKeypadColumns) * pad.key_w + pad.gap) * k;
             const double y = (pad.y0 + (i / kCodeKeypadColumns) * pad.key_h + pad.gap) * k;
-            const Rect r{static_cast<int>(x), static_cast<int>(y), static_cast<int>((pad.key_w - 2 * pad.gap) * k),
+            const def::Box r{static_cast<int>(x), static_cast<int>(y), static_cast<int>((pad.key_w - 2 * pad.gap) * k),
                                    static_cast<int>((pad.key_h - 2 * pad.gap) * k)};
             const bool on = by_pad && i == keypad_at_;
             if (by_pad) c.fill(r, kButtonBody);
             c.fill(r, pulse_key_ == code_keypad_key(i) ? held : fill);
-            c.frame(r, on ? dialog_colour::kTitle : line, on ? 2 : 1);
+            c.frame(r, on ? def::dialog_colour::kTitle : line, on ? 2 : 1);
             const char name[2] = {kCodeKeypadLabels[i], 0};
             c.text(r.x + r.w / 2 - 4, r.y + r.h / 2 - 4, name, label);
         }
@@ -67,7 +67,7 @@ void Host::draw_touch(UiCanvas& c, int scale) {
     }
 }
 
-void Host::draw_menu_corner(UiCanvas& c, int scale) const {
+void Host::draw_menu_corner(def::Canvas8& c, int scale) const {
     draw_touch_part(c, TouchPart::Menu, touch_.layout().menu, 1.0 / scale, {false, false, false, false, store_.active().touch_opacity});
 }
 
@@ -96,7 +96,7 @@ UiLayer Host::ui() {
     else if (overlay_.is_open()) overlay_.draw(canvas_, store_.active(), overlay_context());
     else if (levels_.is_open()) levels_.draw(canvas_, options_.touch);
     else if (pause_.is_open()) {
-        pause_.draw(canvas_, options_.touch, touch_pixels_per_mm_ / scale);
+        pause_.draw(canvas_, 184, options_.touch, touch_pixels_per_mm_ / scale);
         if (options_.touch && !pad_in_use()) draw_menu_corner(canvas_, scale);
     } else draw_touch(canvas_, scale);
     return canvas_.publish();

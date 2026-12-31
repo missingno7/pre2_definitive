@@ -56,7 +56,7 @@ int hex_value(u8 c) {
 
 Host::Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress, bool command_ui)
     : session_(session), store_(settings), options_(options), progress_(progress ? progress : &own_progress_),
-      canvas_(command_ui) {
+      canvas_(command_ui ? nullptr : &def::font8) {
     if (options.pad_first) last_device_ = Device::Pad;
     update_presentation();
     update_context();
@@ -350,7 +350,7 @@ void Host::open_pause() {
     focus_lost();
 }
 
-void Host::open_pause_menu() { pause_.open(menu_picture_ && macro_ == MacroPhase::Idle, gameplay_, options_.touch); }
+void Host::open_pause_menu() { app::open_pause(pause_, menu_picture_ && macro_ == MacroPhase::Idle, gameplay_, options_.touch); }
 
 void Host::open_touch_editor() {
     if (editor_.is_open() || !options_.touch) return;
@@ -461,7 +461,7 @@ std::vector<SettingId> Host::take_changes() {
 // ---- pointers and touch -------------------------------------------------------------------------
 
 void Host::pointer(const PointerInput& p) {
-    if (p.phase == PointerInput::Phase::Down) {
+    if (p.phase == PointerInput::Phase::down) {
         const bool discovered = p.finger && !options_.touch;
         options_.touch |= p.finger;
         const bool hidden = discovered || (options_.touch && pad_in_use() && !paused());
@@ -471,26 +471,26 @@ void Host::pointer(const PointerInput& p) {
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     if (editor_.is_open()) {
         // One finger at a time.
-        if (p.phase == PointerInput::Phase::Down && ui_pointer_.acquire(p.id)) {
+        if (p.phase == PointerInput::Phase::down && ui_pointer_.acquire(p.id)) {
             editor_.down(p.x, p.y, scale);
         } else if (ui_pointer_.owns(p.id)) {
-            if (p.phase == PointerInput::Phase::Move) {
+            if (p.phase == PointerInput::Phase::move) {
                 editor_.move(p.x, p.y);
                 return;
             }
             ui_pointer_.release(p.id);
-            if (p.phase == PointerInput::Phase::Cancel) editor_.lost();
+            if (p.phase == PointerInput::Phase::cancel) editor_.lost();
             else if (const TouchEditor::Result r = editor_.up(p.x, p.y); r != TouchEditor::Result::Open) close_touch_editor(r == TouchEditor::Result::Done);
         }
         return;
     }
     if (paused()) {
         // Menus: a tap is a press and a release of one pointer; it acts where it went down.
-        if (p.phase == PointerInput::Phase::Down && ui_pointer_.acquire(p.id)) {
+        if (p.phase == PointerInput::Phase::down && ui_pointer_.acquire(p.id)) {
             ui_down_x_ = p.x;
             ui_down_y_ = p.y;
             ui_dragged_ = false;
-        } else if (p.phase == PointerInput::Phase::Move && ui_pointer_.owns(p.id) &&
+        } else if (p.phase == PointerInput::Phase::move && ui_pointer_.owns(p.id) &&
                    ((overlay_.is_open() && !overlay_.capturing()) || pause_.is_open())) {
             // Dragged by a row or more: the list moves, and letting go chooses nothing.
             const float row = static_cast<float>((pause_.is_open() ? pause_.row_stride() : overlay_.row_height()) * scale);
@@ -500,7 +500,7 @@ void Host::pointer(const PointerInput& p) {
                 ui_down_y_ += static_cast<float>(by) * row;
                 ui_dragged_ = true;
             }
-        } else if (p.phase == PointerInput::Phase::Up && ui_pointer_.release(p.id)) {
+        } else if (p.phase == PointerInput::Phase::up && ui_pointer_.release(p.id)) {
             if (ui_dragged_) return;
             const int x = static_cast<int>(ui_down_x_) / scale, y = static_cast<int>(ui_down_y_) / scale;
             // The button that opened the pause dialog closes it, too.
@@ -508,7 +508,7 @@ void Host::pointer(const PointerInput& p) {
             else if (overlay_.is_open()) handle(overlay_.tap(x, y, store_.active(), overlay_context()));
             else if (levels_.is_open()) handle(levels_.tap(x, y));
             else if (pause_.is_open()) handle(pause_.tap(x, y));
-        } else if (p.phase == PointerInput::Phase::Cancel) {
+        } else if (p.phase == PointerInput::Phase::cancel) {
             ui_pointer_.release(p.id);
         }
         return;
@@ -516,7 +516,7 @@ void Host::pointer(const PointerInput& p) {
     if (!options_.touch || macro_ != MacroPhase::Idle) return;   // the macro owns the input while it types
     update_context();
     switch (p.phase) {
-        case PointerInput::Phase::Down: {
+        case PointerInput::Phase::down: {
             if (touch_hits(touch_.layout().menu, p.x, p.y)) {
                 open_pause();
                 return;
@@ -540,15 +540,15 @@ void Host::pointer(const PointerInput& p) {
             gestures_.down(p.id, p.x, p.y);
             break;
         }
-        case PointerInput::Phase::Move:
+        case PointerInput::Phase::move:
             touch_.move(p.id, p.x, p.y);
             gestures_.move(p.id, p.x, p.y, static_cast<float>(window_w_), static_cast<float>(window_h_));
             break;
-        case PointerInput::Phase::Up:
+        case PointerInput::Phase::up:
             touch_.up(p.id);
             gestures_.up(p.id);
             break;
-        case PointerInput::Phase::Cancel:
+        case PointerInput::Phase::cancel:
             touch_.up(p.id);
             gestures_.reset();
             break;

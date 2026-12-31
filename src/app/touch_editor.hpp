@@ -11,7 +11,7 @@
 
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
-#include "app/ui_canvas.hpp"
+#include <definitive/ui_canvas.hpp>
 
 namespace pre2::app {
 
@@ -23,7 +23,7 @@ struct TouchPartLook {
     int opacity = 60;        // percent (Settings::touch_opacity)
 };
 // Draws a control at window pixels `at`; `k`: canvas pixels for one of the window.
-void draw_touch_part(UiCanvas& canvas, TouchPart part, const TouchCircle& at, double k, const TouchPartLook& look);
+void draw_touch_part(def::Canvas8& canvas, TouchPart part, const TouchCircle& at, double k, const TouchPartLook& look);
 
 class TouchEditor {
 public:
@@ -40,7 +40,7 @@ public:
     Result up(float x, float y);
     void lost();   // the finger is gone without being lifted
 
-    void draw(UiCanvas& canvas, int scale);
+    void draw(def::Canvas8& canvas, int scale);
 
     TouchArrangement arrangement() const;
     const TouchLayout& layout() const { return layout_; }
@@ -49,7 +49,7 @@ public:
     // What the panel's buttons do.
     enum class Button : u8 { Smaller, Larger, Hide, Fainter, Stronger, LeftHanded, FixedStick, LookAlways, Reset, Cancel, Done, Count };
     Result press(Button b);
-    Rect button_rect(Button b) const { return panel_.bounds(static_cast<int>(b)); }   // canvas pixels, of the last draw()
+    def::Box button_rect(Button b) const { return panel_.bounds(static_cast<int>(b)); }   // canvas pixels, of the last draw()
 
 private:
     enum class Drag : u8 { None, Part, Panel };

@@ -152,7 +152,7 @@ void in_a_level(const std::filesystem::path& data) {
     check(r.host->pause_menu().item() == 1, "one press, one step");
     r.press(PadInput::Down, 60);   // held for a second
     check(r.host->pause_menu().item() != 2, "held: it goes on");
-    while (r.host->pause_menu().item_at(r.host->pause_menu().item()) != PauseMenu::Item::Settings) r.press(PadInput::Down);
+    while (r.host->pause_menu().item_at(r.host->pause_menu().item()).kind != UiAction::Kind::OpenSettings) r.press(PadInput::Down);
     r.press(PadInput::South);
     check(r.host->overlay().is_open(), "to the settings");
     // A new button for the jump: choose the row, press A, press the button.
@@ -249,7 +249,7 @@ void touch(const std::filesystem::path& data) {
         return n;
     };
     check(r.host->pad_in_use() && drawn() == 0, "no touch controls in a gamepad player's picture");
-    r.host->pointer({PointerInput::Phase::Down, 1, 640, 300});
+    r.host->pointer({PointerInput::Phase::down, 1, 640, 300});
     check(drawn() > 0, "a touch brings them back");
     ho.pad_first = true;
     Run console(data, true, ho);

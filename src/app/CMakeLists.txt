@@ -15,7 +15,6 @@ add_library(pre2-app STATIC
     settings.cpp
     touch_controls.cpp
     touch_editor.cpp
-    ui_canvas.cpp
 )
 target_include_directories(pre2-app PUBLIC ${PRE2_SRC})
 target_link_libraries(pre2-app PUBLIC def::engine pre2-runtime pre2-render pre2-audio)

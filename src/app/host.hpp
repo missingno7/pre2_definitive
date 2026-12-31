@@ -34,7 +34,7 @@
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
 #include "app/touch_editor.hpp"
-#include "app/ui_canvas.hpp"
+#include <definitive/ui_canvas.hpp>
 
 namespace pre2::app {
 
@@ -70,13 +70,7 @@ inline constexpr PadSlot pad_slot(PadInput p) {
     return p >= PadInput::South && p < PadInput::Guide ? static_cast<PadSlot>(static_cast<unsigned>(p) - static_cast<unsigned>(PadInput::South)) : PadSlot::Count;
 }
 
-struct PointerInput {
-    enum class Phase : u8 { Down, Move, Up, Cancel };
-    Phase phase = Phase::Down;
-    u64 id = 0;
-    float x = 0, y = 0;   // window pixels
-    bool finger = false;  // only real contact can reveal a previously unknown touchscreen
-};
+using PointerInput = def::PointerSample;
 
 // Overlay in window / scale units. The selected backend receives straight-alpha
 // ARGB pixels or drawing commands. The version tracks changes to bitmap uploads.
@@ -177,8 +171,8 @@ private:
     void pulse(Key k);
     void leave_code_screen();
     OverlayContext overlay_context() const;
-    void draw_touch(UiCanvas& c, int scale);
-    void draw_menu_corner(UiCanvas& c, int scale) const;
+    void draw_touch(def::Canvas8& c, int scale);
+    void draw_menu_corner(def::Canvas8& c, int scale) const;
     void close_touch_editor(bool keep);
     void open_pause_menu();
     void commit_changed(SettingId from, SettingId to);   // of the settings [from, to) those that differ from the saved ones
@@ -264,7 +258,7 @@ private:
         bool operator==(const TouchPicture&) const = default;
     };
     std::optional<TouchPicture> shown_touch_;
-    UiCanvas canvas_;
+    def::Canvas8 canvas_;
 };
 
 }  // namespace pre2::app

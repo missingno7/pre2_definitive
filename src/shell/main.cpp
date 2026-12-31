@@ -394,26 +394,17 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     hooks.pointer = [&](const platform::PointerEvent& e) {
         int w = 0, h = 0;
         p->window_size(w, h);
-        app::PointerInput in;
-        in.x = e.x * static_cast<float>(w);
-        in.y = e.y * static_cast<float>(h);
-        if (e.device == platform::PointerEvent::Device::Finger) {
-            in.finger = true;
-            in.id = e.id;
-            in.phase = e.phase == platform::PointerEvent::Phase::Down   ? app::PointerInput::Phase::Down
-                       : e.phase == platform::PointerEvent::Phase::Move ? app::PointerInput::Phase::Move
-                       : e.phase == platform::PointerEvent::Phase::Up   ? app::PointerInput::Phase::Up
-                                                                        : app::PointerInput::Phase::Cancel;
-        } else {
+        auto in = e;
+        in.x *= static_cast<float>(w);
+        in.y *= static_cast<float>(h);
+        if (!e.finger) {
             // The left mouse button is one finger.
             in.id = kMouseFinger;
-            if (e.phase == platform::PointerEvent::Phase::Move) {
+            if (e.phase == def::PointerPhase::move) {
                 if (!mouse_down) return;
-                in.phase = app::PointerInput::Phase::Move;
             } else {
                 if (e.id != 1) return;
-                mouse_down = e.phase == platform::PointerEvent::Phase::Down;
-                in.phase = mouse_down ? app::PointerInput::Phase::Down : app::PointerInput::Phase::Up;
+                mouse_down = e.phase == def::PointerPhase::down;
             }
         }
         host.pointer(in);

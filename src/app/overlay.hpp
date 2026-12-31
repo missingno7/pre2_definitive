@@ -21,7 +21,7 @@
 
 #include "app/controls.hpp"
 #include "app/settings.hpp"
-#include "app/ui_canvas.hpp"
+#include <definitive/ui_canvas.hpp>
 
 namespace pre2::app {
 
@@ -94,7 +94,7 @@ public:
     // The finger moved the list by whole rows (down: positive).
     void scroll(int rows);
     int row_height() const { return menu_.row_height(); }
-    void draw(UiCanvas& canvas, const Settings& s, const OverlayContext& ctx);
+    void draw(def::Canvas8& canvas, const Settings& s, const OverlayContext& ctx);
 
 private:
     const OverlayRow* current() const;
@@ -106,32 +106,7 @@ private:
     std::string note_;
 };
 
-class PauseMenu {
-public:
-    // Levels ("Continue from a level") is offered only while the game's menu picture is up, LoseLife
-    // and EndGame (the original's F1 and F2) only in a live game, TouchButtons with touch controls.
-    enum class Item : u8 { Resume, Levels, Settings, TouchButtons, LoseLife, EndGame, Quit, Count };
-
-    void open(bool offer_levels = false, bool in_game = false, bool touch = false);
-    void close() { menu_.close(); }
-    bool is_open() const { return menu_.is_open(); }
-    int item() const { return menu_.row(); }            // index into the items shown
-    int item_count() const { return count_; }
-    Item item_at(int i) const { return shown_[i]; }
-
-    UiAction command(UiCommand c);
-    UiAction tap(int x, int y);
-    void draw(UiCanvas& canvas, bool touch, double pixels_per_mm = 0);
-    int row_stride() const { return menu_.row_stride(); }
-    void scroll(int by) { menu_.scroll(by); }
-
-private:
-    static constexpr int kMaxItems = static_cast<int>(Item::Count);
-    UiAction activate(int item);
-
-    def::Menu menu_;
-    int count_ = 0;
-    Item shown_[kMaxItems]{};
-};
+using PauseMenu = def::ActionMenu<UiAction>;
+void open_pause(PauseMenu& menu, bool levels = false, bool in_game = false, bool touch = false);
 
 }  // namespace pre2::app

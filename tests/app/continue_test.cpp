@@ -63,13 +63,13 @@ struct Run {
         d.x = x;
         d.y = y;
         host->pointer(d);
-        d.phase = PointerInput::Phase::Up;
+        d.phase = PointerInput::Phase::up;
         host->pointer(d);
     }
     // A tap on a cell of the level select shown now (window pixels = canvas * scale).
     void tap_cell(int level, bool expert) {
         host->ui();   // the layout taps use is the one of the last draw
-        const Rect r = host->level_select().cell(level, expert);
+        const def::Box r = host->level_select().cell(level, expert);
         const float s = static_cast<float>(ui_scale(kW, kH, true));
         tap((static_cast<float>(r.x) + 0.5f * static_cast<float>(r.w)) * s, (static_cast<float>(r.y) + 0.5f * static_cast<float>(r.h)) * s);
     }
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         check(r.reach_menu(), "fallback: menu");
         r.host->set_code_macro_tab(false);
         r.host->pad(PadInput::Guide, true);
-        check(r.host->pause_menu().is_open() && r.host->pause_menu().item_at(1) == PauseMenu::Item::Levels, "the pause dialog offers the level select on the menu");
+        check(r.host->pause_menu().is_open() && r.host->pause_menu().item_at(1).kind == UiAction::Kind::OpenLevelSelect, "the pause dialog offers the level select on the menu");
         r.host->key(Key::Down, true);
         r.host->key(Key::Down, false);
         r.host->key(Key::Enter, true);

@@ -145,8 +145,8 @@ int main(int argc, char** argv) {
         Run late(data, false);
         const auto corner = touch_layout(960, 720).menu;
         const auto tap = [&](bool finger) {
-            late.host->pointer({PointerInput::Phase::Down, 7, corner.x, corner.y, finger});
-            late.host->pointer({PointerInput::Phase::Up, 7, corner.x, corner.y, finger});
+            late.host->pointer({PointerInput::Phase::down, 7, corner.x, corner.y, finger});
+            late.host->pointer({PointerInput::Phase::up, 7, corner.x, corner.y, finger});
         };
         tap(false);
         check(late.host->ui().argb.empty(), "mouse does not enable touchscreen controls");
@@ -166,9 +166,9 @@ int main(int argc, char** argv) {
     const u64 idle = t.host->ui().version;
     check(t.host->ui().version == idle, "idle controls reuse the same picture");
     const TouchCircle& jump = l.button(TouchButton::Jump);
-    t.host->pointer({PointerInput::Phase::Down, 6, jump.x, jump.y});
+    t.host->pointer({PointerInput::Phase::down, 6, jump.x, jump.y});
     check(t.host->ui().version != idle, "JUMP lights up");
-    t.host->pointer({PointerInput::Phase::Up, 6, jump.x, jump.y});
+    t.host->pointer({PointerInput::Phase::up, 6, jump.x, jump.y});
     t.host->advance(kFrame);
     const u64 released = t.host->ui().version;
     check(released == idle + 2, "JUMP returns to its idle picture");
@@ -179,14 +179,14 @@ int main(int argc, char** argv) {
     t.host->pointer(p);
     const u64 planted = t.host->ui().version;
     check(planted != released, "stick appears");
-    p.phase = PointerInput::Phase::Move;
+    p.phase = PointerInput::Phase::move;
     p.x += l.stick.r;
     t.host->pointer(p);
     check(t.host->ui().version != planted, "stick knob moves");
     const LogicalTime before = t.now();
     for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
     check(t.now() > before, "touch run advances");
-    p.phase = PointerInput::Phase::Up;
+    p.phase = PointerInput::Phase::up;
     t.host->pointer(p);
     const auto controls = t.host->ui().argb;
     const std::vector<u32> before_pause(controls.begin(), controls.end());
@@ -204,12 +204,12 @@ int main(int argc, char** argv) {
           "resume restores the identical controls after the dialog used their canvas");
     // The same corner closes the dialog again.
     t.host->pointer(corner);
-    corner.phase = PointerInput::Phase::Up;
+    corner.phase = PointerInput::Phase::up;
     t.host->pointer(corner);
     check(t.host->pause_menu().is_open(), "the press that opened it does not close it");
-    corner.phase = PointerInput::Phase::Down;
+    corner.phase = PointerInput::Phase::down;
     t.host->pointer(corner);
-    corner.phase = PointerInput::Phase::Up;
+    corner.phase = PointerInput::Phase::up;
     t.host->pointer(corner);
     check(!t.host->paused(), "the menu corner closes the dialog");
     // LOOK: offered to a hero at rest, and it moves the view; not offered while he runs.
@@ -219,43 +219,43 @@ int main(int argc, char** argv) {
     const TouchCircle& look = l.button(TouchButton::Look);
     const auto view = [&] { return t.session->game().state().camera.camera_col; };
     const auto from = view();
-    t.host->pointer({PointerInput::Phase::Down, 9, look.x, look.y});
+    t.host->pointer({PointerInput::Phase::down, 9, look.x, look.y});
     for (int i = 0; i < 90; ++i) t.host->advance(kFrame);
     check(view() != from, "LOOK moves the view");
-    t.host->pointer({PointerInput::Phase::Up, 9, look.x, look.y});
-    t.host->pointer({PointerInput::Phase::Down, 7, 200, 500});
-    t.host->pointer({PointerInput::Phase::Move, 7, 200 + l.stick.r, 500});
+    t.host->pointer({PointerInput::Phase::up, 9, look.x, look.y});
+    t.host->pointer({PointerInput::Phase::down, 7, 200, 500});
+    t.host->pointer({PointerInput::Phase::move, 7, 200 + l.stick.r, 500});
     for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
     check(!look_shown(), "no LOOK while he runs");
-    t.host->pointer({PointerInput::Phase::Up, 7, 200, 500});
+    t.host->pointer({PointerInput::Phase::up, 7, 200, 500});
     // The editor of the buttons, from the dialog: JUMP to another place, which counts in play and is saved.
     const auto finger = [&](PointerInput::Phase phase, float x, float y) { t.host->pointer({phase, 31, x, y}); };
     const auto tap_editor = [&](TouchEditor::Button b) {
         const UiLayer u = t.host->ui();   // drawn: the buttons have their places
-        const Rect r = t.host->touch_editor().button_rect(b);
+        const def::Box r = t.host->touch_editor().button_rect(b);
         const float k = 960.0f / static_cast<float>(u.width), x = static_cast<float>(r.x + r.w / 2) * k, y = static_cast<float>(r.y + r.h / 2) * k;
-        finger(PointerInput::Phase::Down, x, y);
-        finger(PointerInput::Phase::Up, x, y);
+        finger(PointerInput::Phase::down, x, y);
+        finger(PointerInput::Phase::up, x, y);
     };
     t.host->back();
     check(t.host->pause_menu().is_open(), "the dialog again");
     t.host->open_touch_editor();
     check(t.host->touch_editor().is_open() && t.host->paused() && !t.host->pause_menu().is_open(), "the editor instead of the dialog");
     const LogicalTime frozen = t.now();
-    finger(PointerInput::Phase::Down, jump.x, jump.y);
-    t.host->pointer({PointerInput::Phase::Up, 32, jump.x, jump.y});
+    finger(PointerInput::Phase::down, jump.x, jump.y);
+    t.host->pointer({PointerInput::Phase::up, 32, jump.x, jump.y});
     check(t.host->touch_editor().is_open(), "a second finger cannot finish the captured drag");
-    finger(PointerInput::Phase::Move, 500, 600);
-    finger(PointerInput::Phase::Up, 500, 600);
+    finger(PointerInput::Phase::move, 500, 600);
+    finger(PointerInput::Phase::up, 500, 600);
     t.host->advance(kFrame);
     check(t.now() == frozen, "the game stands still");
     tap_editor(TouchEditor::Button::Done);
     check(!t.host->touch_editor().is_open() && t.host->pause_menu().is_open(), "Done leads back to the dialog");
     check(t.store->active().touch.spots[0] != default_touch_spot(TouchPart::Jump) && t.store->saved().values.touch == t.store->active().touch, "and saves");
     t.host->back();
-    finger(PointerInput::Phase::Down, 500, 600);
+    finger(PointerInput::Phase::down, 500, 600);
     check(t.host->touch_controls().held(TouchButton::Jump), "JUMP is where it was put");
-    finger(PointerInput::Phase::Up, 500, 600);
+    finger(PointerInput::Phase::up, 500, 600);
     // Cancel; and the keys of the pause: Back keeps what was done.
     t.host->back();
     t.host->open_touch_editor();
@@ -272,18 +272,18 @@ int main(int argc, char** argv) {
     const TouchCircle pause = t.host->touch_controls().layout().button(TouchButton::Pause);
     const auto still = [&] { return t.session->game().state().flow.frame == FramePhase::PauseReleased; };
     for (const bool stops : {true, false}) {
-        finger(PointerInput::Phase::Down, pause.x, pause.y);
+        finger(PointerInput::Phase::down, pause.x, pause.y);
         for (int i = 0; i < 10; ++i) t.host->advance(kFrame);
-        finger(PointerInput::Phase::Up, pause.x, pause.y);
+        finger(PointerInput::Phase::up, pause.x, pause.y);
         for (int i = 0; i < 20; ++i) t.host->advance(kFrame);
         check(still() == stops && t.host->touch_gameplay(), stops ? "PAUSE stops the game" : "and lets it go on");
     }
     // Giving up the life costs one, ending the game leads to the menu; both from the dialog.
-    const auto choose = [&](PauseMenu::Item item) {
+    const auto choose = [&](UiAction::Kind item) {
         t.host->back();
         const PauseMenu& menu = t.host->pause_menu();
         int at = 0;
-        while (at < menu.item_count() && menu.item_at(at) != item) ++at;
+        while (at < menu.item_count() && menu.item_at(at).kind != item) ++at;
         check(at < menu.item_count(), "the dialog offers it");
         for (int i = 0; i < at; ++i) {
             t.host->key(Key::Down, true);
@@ -295,15 +295,15 @@ int main(int argc, char** argv) {
     };
     const auto lives = [&] { return static_cast<int>(t.session->game().state().game.lives); };
     const int had = lives();
-    choose(PauseMenu::Item::LoseLife);
+    choose(UiAction::Kind::LoseLife);
     for (int i = 0; i < 400; ++i) t.host->advance(kFrame);
     check(lives() == had - 1 && t.host->touch_gameplay(), "one life less, and the level again");
-    choose(PauseMenu::Item::EndGame);
+    choose(UiAction::Kind::EndGame);
     for (int i = 0; i < 3000 && t.host->touch_gameplay(); ++i) t.host->advance(kFrame);
     check(!t.host->touch_gameplay(), "the game is over");
     t.host->back();
     bool gives_up = false;
-    for (int i = 0; i < t.host->pause_menu().item_count(); ++i) gives_up = gives_up || t.host->pause_menu().item_at(i) == PauseMenu::Item::LoseLife;
+    for (int i = 0; i < t.host->pause_menu().item_count(); ++i) gives_up = gives_up || t.host->pause_menu().item_at(i).kind == UiAction::Kind::LoseLife;
     check(!gives_up, "nothing to give up outside a game");
     t.host->back();
     const int width = t.host->ui().width;
@@ -320,7 +320,7 @@ int main(int argc, char** argv) {
             d.x = x;
             d.y = y;
             c.host->pointer(d);
-            d.phase = PointerInput::Phase::Up;
+            d.phase = PointerInput::Phase::up;
             c.host->pointer(d);
         };
         const auto run = [&](int frames) {

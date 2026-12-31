@@ -1,5 +1,6 @@
 #include "app/touch_editor.hpp"
 #include <definitive/bitmap_touch.hpp>
+#include <definitive/settings_menu.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,20 +11,20 @@
 
 namespace pre2::app {
 
-using namespace dialog_colour;
+using namespace def::dialog_colour;
 
 namespace {
 
 constexpr const char* kPartNames[kTouchParts] = {"JUMP", "BASH", "BASH UP", "LOOK", "PAUSE", "MENU", "STICK"};
 
 // `alpha` is that of 60%, the default.
-u32 with_opacity(u32 rgb, int alpha, int opacity) { return argb(rgb, static_cast<u32>(std::clamp(alpha * opacity / 60, 0, 255))); }
+u32 with_opacity(u32 rgb, int alpha, int opacity) { return def::argb(rgb, static_cast<u32>(std::clamp(alpha * opacity / 60, 0, 255))); }
 
 }  // namespace
 
 // ---- a control ----------------------------------------------------------------------------------
 
-void draw_touch_part(UiCanvas& c, TouchPart part, const TouchCircle& at, double k, const TouchPartLook& look) {
+void draw_touch_part(def::Canvas8& c, TouchPart part, const TouchCircle& at, double k, const TouchPartLook& look) {
     const int opacity = look.faint ? 25 : look.opacity;
     const u32 line = look.chosen ? kTitle : with_opacity(0xFFFFFF, 150, opacity), label = with_opacity(0xFFFFFF, 220, opacity);
     // The body is dark enough to be seen on the sky, light enough to see the game through.
@@ -66,7 +67,7 @@ void draw_touch_part(UiCanvas& c, TouchPart part, const TouchCircle& at, double 
             for (int i = 0; i < static_cast<int>(cells.size()); ++i)
                 if (cells[static_cast<std::size_t>(i)] != ' ') c.fill({x - static_cast<int>(cells.size()) / 2 + i + shift, top + row + shift, 1, 1}, color);
         }
-        c.text(x - UiCanvas::text_width(name) / 2 + shift, top + (height != 0 ? height + 2 : 0) + shift, name, color);
+        c.text(x - def::Canvas8::text_width(name) / 2 + shift, top + (height != 0 ? height + 2 : 0) + shift, name, color);
     }
 }
 
@@ -238,7 +239,7 @@ void TouchEditor::lost() {
     panel_.lost();
 }
 
-void TouchEditor::draw(UiCanvas& c, int scale) {
+void TouchEditor::draw(def::Canvas8& c, int scale) {
     const double k = 1.0 / std::max(1, scale);
     for (std::size_t i = 0; i < kTouchParts; ++i) {
         const auto p = static_cast<TouchPart>(i);
@@ -248,7 +249,7 @@ void TouchEditor::draw(UiCanvas& c, int scale) {
     if (drag_ == Drag::Part && moved_) return;   // the panel makes way for what is dragged
 
     constexpr int width = 216, row_height = 24, header = 34, height = header + 5 * row_height + 10;
-    const Rect output{0, 0, c.width(), c.height()};
+    const def::Box output{0, 0, c.width(), c.height()};
     panel_.layout(output, {(output.w - width) / 2, (output.h - height) / 2, width, height}, true);
     const bool one = chosen_ != TouchPart::Count;
     panel_.caption({0, 4, width, 14}, one ? kPartNames[static_cast<std::size_t>(chosen_)] : "TOUCH BUTTONS", true);

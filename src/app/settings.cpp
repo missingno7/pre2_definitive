@@ -14,17 +14,13 @@ namespace {
 
 // ---- the field table: one entry per setting --------------------------------------------------
 
-enum class Kind : u8 { Choice, Bool, Int, Key, Button, Spot };
+using Field = def::SettingField<Settings>;
+using Def = def::SettingNumber;
 
-struct Field {
-    const char* key;
-    const char* label;
-    Kind kind;
-    const char* const* choices;
-    int count;      // choices
-    double min, max;
-    const char* help = "";
-};
+template<auto Member>
+constexpr Field choice(const char* key, const char* label, std::span<const char* const> values, const char* help) {
+    return Field::member<Member>(key, label, Def::choices_of(values), help);
+}
 
 constexpr const char* kModes[] = {"faithful", "enhanced", "widescreen"};
 constexpr const char* kAspects[] = {"16:9", "16:10", "21:9", "window"};
@@ -36,50 +32,57 @@ constexpr const char* kScaleModes[] = {"fit", "integer", "stretch"};
 constexpr const char* kPixelAspects[] = {"square", "crt"};
 constexpr const char* kAudioModes[] = {"original", "enhanced"};
 constexpr const char* kSimulations[] = {"classic", "widescreen"};
-#define PRE2_CHOICE(key, label, list, help) {key, label, Kind::Choice, list, static_cast<int>(std::size(list)), 0, 0, help}
-#define PRE2_KEY(key) {key, "", Kind::Key, nullptr, 0, 0, 0}, {key "_2", "", Kind::Key, nullptr, 0, 0, 0}
-#define PRE2_SPOT(key) {key, "", Kind::Spot, nullptr, 0, 0, 0}
-#define PRE2_BUTTON(key) {key, "", Kind::Button, nullptr, 0, 0, 0}, {key "_2", "", Kind::Button, nullptr, 0, 0, 0}
 
+constexpr int kCapStops[] = {0, 30, 60, 75, 120, 144, 165, 240};
+
+int hud_index(render::HudLayout h) {
+    for (int i = 0; i < static_cast<int>(std::size(kHudValues)); ++i)
+        if (kHudValues[i] == h) return i;
+    return 0;
+}
+
+#define PRE2_KEY(key) {key, ""}, {key "_2", ""}
 constexpr Field kFields[kSettingCount] = {
-    PRE2_CHOICE("mode", "Mode", kModes, "Widescreen shows more of the level."),
-    PRE2_CHOICE("aspect", "Aspect ratio", kAspects, "Choose Window to follow resizing."),
-    {"interpolate", "Interpolation", Kind::Bool, nullptr, 0, 0, 1, "Smooth motion between game frames."},
-    {"modern_camera", "Modern camera", Kind::Bool, nullptr, 0, 0, 1, "Look ahead in the direction you move."},
-    {"smooth_transitions", "Smooth transitions", Kind::Bool, nullptr, 0, 0, 1, "Animate wipes between game frames."},
-    {"smooth_fades", "Smooth palette fades", Kind::Bool, nullptr, 0, 0, 1, "Blend colours between fade steps."},
-    {"run_ahead", "Run-ahead", Kind::Bool, nullptr, 0, 0, 1, "Removes one frame of smoothing delay."},
-    PRE2_CHOICE("hud", "HUD layout", kHuds, "Move or hide the status bar."),
-    PRE2_CHOICE("backdrop", "Side borders", kBackdrops, "Fill the sides of narrow backgrounds."),
-    {"fullscreen", "Fullscreen", Kind::Bool, nullptr, 0, 0, 1, ""},
-    {"window_scale", "Window scale", Kind::Int, nullptr, 0, 1, 6, ""},
-    {"vsync", "Vsync", Kind::Bool, nullptr, 0, 0, 1, "Sync frames to the display refresh."},
-    {"frame_cap", "Frame cap", Kind::Int, nullptr, 0, 0, 1000, "Game speed stays the same."},
-    PRE2_CHOICE("scaling", "Screen scaling", kScaleModes, "Fit preserves aspect; stretch fills the window."),
-    PRE2_CHOICE("filter", "Image filter", def::filter_keys, ""),
-    {"hd_tiles", "HD tiles", Kind::Bool, nullptr, 0, 0, 1, "Levels without HD art stay original."},
-    PRE2_CHOICE("pixel_aspect", "Pixel shape", kPixelAspects, "CRT shows 320 x 200 in a 4:3 frame."),
-    {"volume", "Master volume", Kind::Int, nullptr, 0, 0, 100, ""},
-    {"mute", "Mute", Kind::Bool, nullptr, 0, 0, 1, ""},
-    PRE2_CHOICE("audio", "Audio", kAudioModes, "Enhanced unlocks separate volumes."),
-    {"music_volume", "Music volume", Kind::Int, nullptr, 0, 0, 100, ""},
-    {"effects_volume", "Effects volume", Kind::Int, nullptr, 0, 0, 100, ""},
-    {"spatial_effects", "Spatial effects", Kind::Bool, nullptr, 0, 0, 1, "Pan effects based on their position."},
-    PRE2_CHOICE("simulation", "Simulation", kSimulations, "Applies when the next level starts."),
-    {"responsive_controls", "Responsive controls", Kind::Bool, nullptr, 0, 0, 1, "Keeps taps between input checks."},
-    {"skip_intro", "Allow intro skip", Kind::Bool, nullptr, 0, 0, 1, "After restart, Fire skips logos."},
-    {"stick_jumps", "Jump with stick", Kind::Bool, nullptr, 0, 0, 1, "Turn off to aim up without jumping."},
-    {"touch_opacity", "Opacity", Kind::Int, nullptr, 0, 20, 100, ""},
-    {"touch_left_handed", "Left-handed", Kind::Bool, nullptr, 0, 0, 1, "Move the stick to the right."},
-    {"touch_look_always", "Always show LOOK", Kind::Bool, nullptr, 0, 0, 1, "Keep LOOK visible when unavailable."},
-    {"touch_fixed_stick", "Fixed stick", Kind::Bool, nullptr, 0, 0, 1, "Off places the stick at first touch."},
-    PRE2_SPOT("touch_jump"),
-    PRE2_SPOT("touch_bash"),
-    PRE2_SPOT("touch_bash_up"),
-    PRE2_SPOT("touch_look"),
-    PRE2_SPOT("touch_pause"),
-    PRE2_SPOT("touch_menu"),
-    PRE2_SPOT("touch_stick"),
+    choice<&Settings::mode>("mode", "Mode", kModes, "Widescreen shows more of the level."),
+    choice<&Settings::aspect>("aspect", "Aspect ratio", kAspects, "Choose Window to follow resizing."),
+    Field::member<&Settings::interpolate>("interpolate", "Interpolation", {Def::toggle}, "Smooth motion between game frames."),
+    Field::member<&Settings::modern_camera>("modern_camera", "Modern camera", {Def::toggle}, "Look ahead in the direction you move."),
+    Field::member<&Settings::smooth_transitions>("smooth_transitions", "Smooth transitions", {Def::toggle}, "Animate wipes between game frames."),
+    Field::member<&Settings::smooth_fades>("smooth_fades", "Smooth palette fades", {Def::toggle}, "Blend colours between fade steps."),
+    Field::member<&Settings::run_ahead>("run_ahead", "Run-ahead", {Def::toggle}, "Removes one frame of smoothing delay."),
+    {"hud", "HUD layout", Def::choices_of(kHuds),
+     [](const Settings& s) { return hud_index(s.hud); },
+     [](Settings& s, int i) { s.hud = kHudValues[i]; }, "Move or hide the status bar."},
+    choice<&Settings::backdrop>("backdrop", "Side borders", kBackdrops, "Fill the sides of narrow backgrounds."),
+    Field::member<&Settings::fullscreen>("fullscreen", "Fullscreen", {Def::toggle}, ""),
+    Field::member<&Settings::window_scale>("window_scale", "Window scale", {Def::integer, 1, 6}, ""),
+    Field::member<&Settings::vsync>("vsync", "Vsync", {Def::toggle}, "Sync frames to the display refresh."),
+    Field::member<&Settings::frame_cap>("frame_cap", "Frame cap", {Def::integer, 0, 1000, 1, {}, kCapStops}, "Game speed stays the same."),
+    choice<&Settings::frame_scale>("scaling", "Screen scaling", kScaleModes, "Fit preserves aspect; stretch fills the window."),
+    choice<&Settings::filter>("filter", "Image filter", def::filter_keys, ""),
+    Field::member<&Settings::hd_tiles>("hd_tiles", "HD tiles", {Def::toggle}, "Levels without HD art stay original."),
+    choice<&Settings::pixel_aspect>("pixel_aspect", "Pixel shape", kPixelAspects, "CRT shows 320 x 200 in a 4:3 frame."),
+    Field::member<&Settings::volume>("volume", "Master volume", {Def::integer, 0, 100, 10}, ""),
+    Field::member<&Settings::mute>("mute", "Mute", {Def::toggle}, ""),
+    choice<&Settings::audio>("audio", "Audio", kAudioModes, "Enhanced unlocks separate volumes."),
+    Field::member<&Settings::music_volume>("music_volume", "Music volume", {Def::integer, 0, 100, 10}, ""),
+    Field::member<&Settings::effects_volume>("effects_volume", "Effects volume", {Def::integer, 0, 100, 10}, ""),
+    Field::member<&Settings::spatial_effects>("spatial_effects", "Spatial effects", {Def::toggle}, "Pan effects based on their position."),
+    choice<&Settings::simulation>("simulation", "Simulation", kSimulations, "Applies when the next level starts."),
+    Field::member<&Settings::responsive_controls>("responsive_controls", "Responsive controls", {Def::toggle}, "Keeps taps between input checks."),
+    Field::member<&Settings::skip_intro>("skip_intro", "Allow intro skip", {Def::toggle}, "After restart, Fire skips logos."),
+    Field::member<&Settings::stick_jumps>("stick_jumps", "Jump with stick", {Def::toggle}, "Turn off to aim up without jumping."),
+    Field::member<&Settings::touch_opacity>("touch_opacity", "Opacity", {Def::integer, 20, 100, 10}, ""),
+    Field::member<[](auto& s) -> auto& { return s.touch.left_handed; }>("touch_left_handed", "Left-handed", {Def::toggle}, "Move the stick to the right."),
+    Field::member<[](auto& s) -> auto& { return s.touch.look_always; }>("touch_look_always", "Always show LOOK", {Def::toggle}, "Keep LOOK visible when unavailable."),
+    Field::member<[](auto& s) -> auto& { return s.touch.fixed_stick; }>("touch_fixed_stick", "Fixed stick", {Def::toggle}, "Off places the stick at first touch."),
+    {"touch_jump", ""},
+    {"touch_bash", ""},
+    {"touch_bash_up", ""},
+    {"touch_look", ""},
+    {"touch_pause", ""},
+    {"touch_menu", ""},
+    {"touch_stick", ""},
     PRE2_KEY("key_left"),
     PRE2_KEY("key_right"),
     PRE2_KEY("key_down"),
@@ -88,29 +91,16 @@ constexpr Field kFields[kSettingCount] = {
     PRE2_KEY("key_strike_up"),
     PRE2_KEY("key_look"),
     PRE2_KEY("key_pause"),
-    PRE2_BUTTON("button_jump"),
-    PRE2_BUTTON("button_strike"),
-    PRE2_BUTTON("button_strike_up"),
-    PRE2_BUTTON("button_look"),
-    PRE2_BUTTON("button_pause"),
-    PRE2_BUTTON("button_menu"),
+    PRE2_KEY("button_jump"),
+    PRE2_KEY("button_strike"),
+    PRE2_KEY("button_strike_up"),
+    PRE2_KEY("button_look"),
+    PRE2_KEY("button_pause"),
+    PRE2_KEY("button_menu"),
 };
-
-#undef PRE2_BUTTON
-#undef PRE2_SPOT
 #undef PRE2_KEY
-#undef PRE2_CHOICE
 
 const Field& field(SettingId id) { return kFields[static_cast<std::size_t>(id)]; }
-
-// The menu's stops for the settings with a wide range.
-constexpr int kCapStops[] = {0, 30, 60, 75, 120, 144, 165, 240};
-
-int hud_index(render::HudLayout h) {
-    for (int i = 0; i < static_cast<int>(std::size(kHudValues)); ++i)
-        if (kHudValues[i] == h) return i;
-    return 0;
-}
 
 // The place of `id` in the group of bindings that begins at `first` (huge when before it).
 std::size_t binding(SettingId id, SettingId first) { return static_cast<std::size_t>(id) - static_cast<std::size_t>(first); }
@@ -159,40 +149,7 @@ bool parse_spot(std::string_view text, TouchSpot& t) {
 // Every field as a number (choice index, 0/1, integer, real) and back: the one place that knows
 // which member a setting is.
 double get_value(const Settings& s, SettingId id) {
-    switch (id) {
-        case SettingId::Mode: return static_cast<double>(s.mode);
-        case SettingId::Aspect: return static_cast<double>(s.aspect);
-        case SettingId::Interpolate: return s.interpolate;
-        case SettingId::ModernCamera: return s.modern_camera;
-        case SettingId::SmoothTransitions: return s.smooth_transitions;
-        case SettingId::SmoothFades: return s.smooth_fades;
-        case SettingId::RunAhead: return s.run_ahead;
-        case SettingId::Hud: return hud_index(s.hud);
-        case SettingId::Backdrop: return static_cast<double>(s.backdrop);
-        case SettingId::Fullscreen: return s.fullscreen;
-        case SettingId::WindowScale: return s.window_scale;
-        case SettingId::Vsync: return s.vsync;
-        case SettingId::FrameCap: return s.frame_cap;
-        case SettingId::ScaleMode: return static_cast<double>(s.frame_scale);
-        case SettingId::Filter: return static_cast<double>(s.filter);
-        case SettingId::HdTiles: return s.hd_tiles;
-        case SettingId::PixelAspect: return static_cast<double>(s.pixel_aspect);
-        case SettingId::Volume: return s.volume;
-        case SettingId::Mute: return s.mute;
-        case SettingId::Audio: return static_cast<double>(s.audio);
-        case SettingId::MusicVolume: return s.music_volume;
-        case SettingId::EffectsVolume: return s.effects_volume;
-        case SettingId::SpatialEffects: return s.spatial_effects;
-        case SettingId::Simulation: return static_cast<double>(s.simulation);
-        case SettingId::ResponsiveControls: return s.responsive_controls;
-        case SettingId::SkipIntro: return s.skip_intro;
-        case SettingId::StickJumps: return s.stick_jumps;
-        case SettingId::TouchOpacity: return s.touch_opacity;
-        case SettingId::TouchLeftHanded: return s.touch.left_handed;
-        case SettingId::TouchLookAlways: return s.touch.look_always;
-        case SettingId::TouchFixedStick: return s.touch.fixed_stick;
-        default: break;
-    }
+    if (const auto get = field(id).get) return get(s);
     if (const std::size_t t = binding(id, SettingId::TouchFirst); t < kTouchParts) return spot_number(s.touch.spots[t]);
     if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
         return static_cast<double>(s.keys[k / kBindings][k % kBindings]);
@@ -202,52 +159,16 @@ double get_value(const Settings& s, SettingId id) {
 }
 
 void put_value(Settings& s, SettingId id, double v) {
-    const int i = binding(id, SettingId::TouchFirst) < kTouchParts ? 0 : static_cast<int>(v);
-    switch (id) {
-        case SettingId::Mode: s.mode = static_cast<Mode>(i); return;
-        case SettingId::Aspect: s.aspect = static_cast<Aspect>(i); return;
-        case SettingId::Interpolate: s.interpolate = i != 0; return;
-        case SettingId::ModernCamera: s.modern_camera = i != 0; return;
-        case SettingId::SmoothTransitions: s.smooth_transitions = i != 0; return;
-        case SettingId::SmoothFades: s.smooth_fades = i != 0; return;
-        case SettingId::RunAhead: s.run_ahead = i != 0; return;
-        case SettingId::Hud: s.hud = kHudValues[i]; return;
-        case SettingId::Backdrop: s.backdrop = static_cast<render::BackdropPolicy>(i); return;
-        case SettingId::Fullscreen: s.fullscreen = i != 0; return;
-        case SettingId::WindowScale: s.window_scale = i; return;
-        case SettingId::Vsync: s.vsync = i != 0; return;
-        case SettingId::FrameCap: s.frame_cap = i; return;
-        case SettingId::ScaleMode: s.frame_scale = static_cast<def::FrameScale>(i); return;
-        case SettingId::Filter: s.filter = static_cast<Filter>(i); return;
-        case SettingId::HdTiles: s.hd_tiles = i != 0; return;
-        case SettingId::PixelAspect: s.pixel_aspect = static_cast<PixelAspect>(i); return;
-        case SettingId::Volume: s.volume = i; return;
-        case SettingId::Mute: s.mute = i != 0; return;
-        case SettingId::Audio: s.audio = static_cast<AudioMode>(i); return;
-        case SettingId::MusicVolume: s.music_volume = i; return;
-        case SettingId::EffectsVolume: s.effects_volume = i; return;
-        case SettingId::SpatialEffects: s.spatial_effects = i != 0; return;
-        case SettingId::Simulation: s.simulation = static_cast<Simulation>(i); return;
-        case SettingId::ResponsiveControls: s.responsive_controls = i != 0; return;
-        case SettingId::SkipIntro: s.skip_intro = i != 0; return;
-        case SettingId::StickJumps: s.stick_jumps = i != 0; return;
-        case SettingId::TouchOpacity: s.touch_opacity = i; return;
-        case SettingId::TouchLeftHanded: s.touch.left_handed = i != 0; return;
-        case SettingId::TouchLookAlways: s.touch.look_always = i != 0; return;
-        case SettingId::TouchFixedStick: s.touch.fixed_stick = i != 0; return;
-        default: break;
+    if (const auto put = field(id).put) {
+        put(s, static_cast<int>(v));
+        return;
     }
+    const int i = binding(id, SettingId::TouchFirst) < kTouchParts ? 0 : static_cast<int>(v);
     if (const std::size_t t = binding(id, SettingId::TouchFirst); t < kTouchParts) s.touch.spots[t] = spot_of(v);
     else if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
         s.keys[k / kBindings][k % kBindings] = static_cast<Key>(i);
     else if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
         s.buttons[b / kBindings][b % kBindings] = static_cast<PadSlot>(i);
-}
-
-bool valid_number(SettingId id, double v) {
-    const Field& f = field(id);
-    if (!std::isfinite(v)) return false;
-    return v >= f.min && v <= f.max && v == std::floor(v);
 }
 
 }  // namespace
@@ -278,118 +199,40 @@ const char* setting_label(SettingId id) { return id < SettingId::Count ? field(i
 const char* setting_help(SettingId id) { return id < SettingId::Count ? field(id).help : ""; }
 
 bool find_setting(std::string_view key, SettingId& id) {
-    for (std::size_t i = 0; i < kSettingCount; ++i) {
-        const std::string_view k = kFields[i].key;
-        if (k.size() != key.size()) continue;
-        bool same = true;
-        for (std::size_t c = 0; c < k.size() && same; ++c) same = k[c] == key[c] || (k[c] == '_' && key[c] == '-');
-        if (same) {
-            id = static_cast<SettingId>(i);
-            return true;
-        }
-    }
-    return false;
+    return def::find_setting_field(kFields, key, id);
 }
 
 bool set_setting(Settings& s, SettingId id, std::string_view text) {
     if (id >= SettingId::Count) return false;
-    const Field& f = field(id);
-    switch (f.kind) {
-        case Kind::Choice:
-            for (int i = 0; i < f.count; ++i) {
-                if (text == f.choices[i]) {
-                    put_value(s, id, i);
-                    return true;
-                }
-            }
-            return false;
-        case Kind::Bool:
-            if (text == "true" || text == "on" || text == "1") put_value(s, id, 1);
-            else if (text == "false" || text == "off" || text == "0") put_value(s, id, 0);
-            else return false;
-            return true;
-        case Kind::Int: {
-            double v = 0;
-            if (!def::parse_setting_number(text, v) || !valid_number(id, v)) return false;
-            put_value(s, id, v);
-            return true;
-        }
-        case Kind::Key: {
-            Key k{};
-            if (!find_key(text, k) || (k != Key::None && !key_can_be_bound(k))) return false;
-            put_value(s, id, static_cast<double>(k));
-            return true;
-        }
-        case Kind::Spot: {
-            TouchSpot t;
-            if (!parse_spot(text, t) || (t.hidden && id == touch_setting(TouchPart::Menu))) return false;
-            put_value(s, id, spot_number(t));
-            return true;
-        }
-        case Kind::Button: {
-            PadSlot b{};
-            if (!find_button(text, b)) return false;
-            put_value(s, id, static_cast<double>(b));
-            return true;
-        }
+    if (field(id).put) return field(id).set(s, text);
+    if (id < SettingId::KeyFirst) {
+        TouchSpot spot;
+        if (!parse_spot(text, spot) || (spot.hidden && id == touch_setting(TouchPart::Menu))) return false;
+        put_value(s, id, spot_number(spot));
+    } else if (id < SettingId::ButtonFirst) {
+        Key key{};
+        if (!find_key(text, key) || (key != Key::None && !key_can_be_bound(key))) return false;
+        put_value(s, id, static_cast<double>(key));
+    } else {
+        PadSlot button{};
+        if (!find_button(text, button)) return false;
+        put_value(s, id, static_cast<double>(button));
     }
-    return false;
+    return true;
 }
 
 std::string setting_text(const Settings& s, SettingId id) {
     if (id >= SettingId::Count) return {};
-    const Field& f = field(id);
-    const double v = get_value(s, id);
-    switch (f.kind) {
-        case Kind::Choice: {
-            const int i = static_cast<int>(v);
-            return i >= 0 && i < f.count ? f.choices[i] : "";
-        }
-        case Kind::Bool: return v != 0 ? "true" : "false";
-        case Kind::Int: return std::to_string(static_cast<long>(v));
-        case Kind::Key: return key_name(static_cast<Key>(static_cast<int>(v)));
-        case Kind::Spot: return spot_text(spot_of(v));
-        case Kind::Button: return button_key(static_cast<PadSlot>(static_cast<int>(v)));
-    }
-    return {};
+    const double value = get_value(s, id);
+    if (field(id).get) return field(id).number.text(static_cast<int>(value));
+    if (id < SettingId::KeyFirst) return spot_text(spot_of(value));
+    if (id < SettingId::ButtonFirst) return key_name(static_cast<Key>(static_cast<int>(value)));
+    return button_key(static_cast<PadSlot>(static_cast<int>(value)));
 }
 
 void adjust_setting(Settings& s, SettingId id, int direction) {
-    if (id >= SettingId::Count || direction == 0) return;
-    const int d = direction < 0 ? -1 : 1;
-    const Field& f = field(id);
-    const double v = get_value(s, id);
-    switch (f.kind) {
-        case Kind::Choice: put_value(s, id, (static_cast<int>(v) + d + f.count) % f.count); return;
-        case Kind::Bool: put_value(s, id, v != 0 ? 0 : 1); return;
-        case Kind::Key:
-        case Kind::Button: return;   // chosen by pressing it (bind_key, bind_button)
-        case Kind::Spot: return;     // dragged (app/touch_editor.hpp)
-        case Kind::Int:
-            if (id == SettingId::FrameCap) {
-                const int n = static_cast<int>(std::size(kCapStops));
-                int i = 0;
-                if (d > 0) {
-                    while (i < n && kCapStops[i] <= v) ++i;
-                    put_value(s, id, kCapStops[i < n ? i : 0]);
-                } else {
-                    i = n - 1;
-                    while (i >= 0 && kCapStops[i] >= v) --i;
-                    put_value(s, id, kCapStops[i >= 0 ? i : n - 1]);
-                }
-                return;
-            }
-            {
-                const bool percent = id == SettingId::Volume || id == SettingId::MusicVolume || id == SettingId::EffectsVolume || id == SettingId::TouchOpacity;
-                const double step = percent ? 10 : 1;
-                double nv = v + d * step;
-                if (percent && d > 0) nv = std::floor(v / step) * step + step;   // back on the grid
-                if (nv > f.max) nv = f.min;
-                if (nv < f.min) nv = f.max;
-                put_value(s, id, nv);
-            }
-            return;
-    }
+    if (id < SettingId::Count && field(id).put)
+        field(id).put(s, field(id).number.next(field(id).get(s), direction));
 }
 
 void copy_setting(Settings& dst, const Settings& src, SettingId id) {
@@ -455,78 +298,24 @@ void read_version_1(SettingsDocument& doc, const Settings& defaults) {
 
 }  // namespace
 
-bool parse_settings(std::string_view json, const Settings& defaults, SettingsDocument& out, std::vector<std::string>& warnings) {
-    out = SettingsDocument{};
-    out.values = defaults;
-    auto parsed = def::parse_settings_json(json);
-    if (!parsed.warning.empty()) {
-        warnings.push_back(std::move(parsed.warning));
-        out.keep_file = true;
-        return false;
-    }
-    SettingsDocument doc;
-    doc.values = defaults;
-    std::vector<std::string> notes;
-    double version = 1;
-    for (const auto& member : parsed.members) {
-        const auto& key = member.key;
-        const auto type = member.kind;
-        const auto scalar = member.scalar();
-        SettingId id{};
-        if (key == "version") {
-            double v = 0;
-            if (type != def::JsonKind::number || !def::parse_setting_number(scalar, v) || v != std::floor(v) || v < 1) {
-                notes.push_back("settings: invalid version; ignored");
-            } else if (v > kSettingsVersion) {
-                notes.push_back("settings: the file was written by a newer version; changes apply to this run only");
-                doc.keep_file = true;
-            }
-            if (type == def::JsonKind::number && v >= 1) version = v;
-        } else if (key == "integer_scaling" && type == def::JsonKind::boolean) {
-            doc.values.frame_scale = scalar == "true" ? def::FrameScale::integer : def::FrameScale::fit;
+bool parse_settings(std::string_view text, const Settings& defaults, SettingsDocument& doc,
+                    std::vector<std::string>& warnings) {
+    return def::parse_settings_document<SettingsDocument, SettingId>(text, defaults, doc, warnings,
+        kSettingsVersion, kFields, [](auto& doc, const auto& member) {
+            if (member.key != "integer_scaling" || member.kind != def::JsonKind::boolean) return false;
+            doc.values.frame_scale = member.scalar() == "true" ? def::FrameScale::integer : def::FrameScale::fit;
             doc.stored[static_cast<std::size_t>(SettingId::ScaleMode)] = true;
-        } else if (find_setting(key, id) && key == setting_key(id)) {
-            const Kind kind = field(id).kind;
-            const bool type_ok = kind == Kind::Choice || kind == Kind::Key || kind == Kind::Button || kind == Kind::Spot ? type == def::JsonKind::string
-                               : kind == Kind::Bool   ? type == def::JsonKind::boolean
-                                                      : type == def::JsonKind::number;
-            if (!type_ok || !set_setting(doc.values, id, scalar)) {
-                copy_setting(doc.values, defaults, id);
-                notes.push_back("settings: invalid value for " + key + "; using the default");
-            } else {
-                doc.stored[static_cast<std::size_t>(id)] = true;
-            }
-        } else {
-            def::preserve_json_member(doc.unknown, member);
-        }
-    }
-    if (version < 2) read_version_1(doc, defaults);
-    warnings.insert(warnings.end(), notes.begin(), notes.end());
-    out = std::move(doc);
-    return true;
+            return true;
+        }, [](auto& doc, const auto& base, double version) { if (version < 2) read_version_1(doc, base); });
 }
 
 std::string serialize_settings(const SettingsDocument& doc) {
-    def::SettingsJsonWriter writer(kSettingsVersion);
-    for (std::size_t i = 0; i < kSettingCount; ++i) {
-        if (!doc.stored[i]) continue;
-        const auto id = static_cast<SettingId>(i);
-        const bool quote = kFields[i].kind != Kind::Bool && kFields[i].kind != Kind::Int;
-        writer.add(kFields[i].key, setting_text(doc.values, id), quote);
-    }
-    for (const auto& member : doc.unknown) writer.add_raw(member.raw_key, member.raw_value);
-    return std::move(writer).finish();
+    return def::serialize_settings_document<SettingId>(doc, kSettingsVersion, kFields);
 }
 
-LoadResult load_settings(const std::filesystem::path& path, const Settings& defaults, SettingsDocument& out,
+LoadResult load_settings(const std::filesystem::path& path, const Settings& defaults, SettingsDocument& doc,
                          std::vector<std::string>& warnings) {
-    out = SettingsDocument{};
-    out.values = defaults;
-    const auto status = def::SettingsFile(path, def::kSettingsMaxBytes).load(
-        [&](std::string_view text) { return parse_settings(text, defaults, out, warnings); }, warnings);
-    if (status == def::SettingsLoad::invalid || status == def::SettingsLoad::io_error)
-        out.keep_file = true;
-    return status;
+    return def::load_settings_document(path, defaults, doc, warnings);
 }
 
 bool save_settings(const std::filesystem::path& path, const SettingsDocument& doc, std::string& error) {

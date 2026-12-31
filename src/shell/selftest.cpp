@@ -133,17 +133,17 @@ void Script::touch_step(app::Host& h, double t, bool playing, float w, float hgt
     using Phase = app::PointerInput::Phase;
     const app::TouchLayout l = app::touch_layout(w, hgt);
     if (tap_down_ && t >= release_at_) {
-        finger(h, Phase::Up, kTap, tap_x_, tap_y_);
+        finger(h, Phase::up, kTap, tap_x_, tap_y_);
         tap_down_ = false;
     }
     // The stick: planted at the left and pushed right while a live game runs.
     if (playing != right_) {
         const float x = 0.2f * w, y = 0.7f * hgt;
         if (playing) {
-            finger(h, Phase::Down, kStick, x, y);
-            finger(h, Phase::Move, kStick, x + l.stick.r, y);
+            finger(h, Phase::down, kStick, x, y);
+            finger(h, Phase::move, kStick, x + l.stick.r, y);
         } else {
-            finger(h, Phase::Up, kStick, x + l.stick.r, y);
+            finger(h, Phase::up, kStick, x + l.stick.r, y);
         }
         right_ = playing;
     }
@@ -157,7 +157,7 @@ void Script::touch_step(app::Host& h, double t, bool playing, float w, float hgt
             tap_x_ = 0.6f * w;
             tap_y_ = 0.5f * hgt;
         }
-        finger(h, Phase::Down, kTap, tap_x_, tap_y_);
+        finger(h, Phase::down, kTap, tap_x_, tap_y_);
         tap_down_ = true;
         release_at_ = t + 0.15;
         next_tap_ = t + (playing ? 0.6 : 1.0);

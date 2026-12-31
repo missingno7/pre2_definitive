@@ -231,14 +231,7 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED: {
-            if (const auto p = def::sdl::normalized_pointer(window, e)) {
-                using Phase = PointerEvent::Phase;
-                using Device = PointerEvent::Device;
-                const auto phase = p->phase == def::sdl::Phase::down ? Phase::Down
-                                 : p->phase == def::sdl::Phase::move ? Phase::Move
-                                 : p->phase == def::sdl::Phase::up ? Phase::Up : Phase::Cancel;
-                sink->pointers.push_back({p->finger ? Device::Finger : Device::Mouse, phase, p->id, p->x, p->y});
-            }
+            if (const auto p = def::sdl::normalized_pointer(window, e)) sink->pointers.push_back(*p);
             break;
         }
         default:

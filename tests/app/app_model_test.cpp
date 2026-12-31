@@ -23,7 +23,7 @@
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
 #include "app/touch_editor.hpp"
-#include "app/ui_canvas.hpp"
+#include <definitive/ui_canvas.hpp>
 #include "game/tables/frontend.hpp"
 
 namespace {
@@ -414,12 +414,12 @@ void overlay_model(const std::filesystem::path& dir) {
     check(o.command(UiCommand::Clear, live, ctx).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::None, "clear");
     // By touch: a tap on a field, in the list and in the box that waits.
     ctx.touch = true;
-    UiCanvas canvas;
+    def::Canvas8 canvas{&def::font8};
     canvas.resize(780, 360);
     o.draw(canvas, live, ctx);
     const auto selected_y = [&] {
         for (int y = 0; y < canvas.height(); ++y)
-            if (canvas.at(195, y) == argb(0x3A4A70)) return y;
+            if (canvas.at(195, y) == def::argb(0x3A4A70)) return y;
         return -1;
     };
     const int y0 = selected_y();
@@ -456,7 +456,7 @@ void overlay_model(const std::filesystem::path& dir) {
     o.draw(canvas, store.active(), ctx);
 
     PauseMenu p;
-    p.open();
+    open_pause(p);
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::Resume, "pause: resume first");
     p.command(UiCommand::Down);
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: settings");
@@ -700,7 +700,7 @@ void touch_editor() {
     const int scale = ui_scale(2340, 1080, true);
     Settings s;
     TouchEditor e;
-    UiCanvas canvas;
+    def::Canvas8 canvas{&def::font8};
     canvas.resize(2340 / scale, 1080 / scale);
     using B = TouchEditor::Button;
     const auto spot = [&](TouchPart p) { return e.arrangement().spots[static_cast<std::size_t>(p)]; };
@@ -714,13 +714,13 @@ void touch_editor() {
     };
     const auto press = [&](B b) {
         e.draw(canvas, scale);
-        const Rect r = e.button_rect(b);
+        const def::Box r = e.button_rect(b);
         return tap(static_cast<float>((r.x + r.w / 2) * scale), static_cast<float>((r.y + r.h / 2) * scale));
     };
     e.open(s, w, h);
     e.draw(canvas, scale);
     for (std::size_t i = 0; i < static_cast<std::size_t>(B::Count); ++i) {
-        const Rect r = e.button_rect(static_cast<B>(i));
+        const def::Box r = e.button_rect(static_cast<B>(i));
         check(r.x >= 0 && r.y >= 0 && r.x + r.w <= canvas.width() && r.y + r.h <= canvas.height() && r.h * scale >= 54, "the panel's buttons are on the screen and big enough");
     }
     check(arrangement_sound(e), "the default is sound");
@@ -785,7 +785,7 @@ void touch_editor() {
         e.open(Settings{}, static_cast<float>(sw), static_cast<float>(sh));
         for (int i = 0; i < 600; ++i) {
             e.draw(canvas, k);
-            const Rect done = e.button_rect(B::Done), first = e.button_rect(B::Smaller);
+            const def::Box done = e.button_rect(B::Done), first = e.button_rect(B::Smaller);
             check(first.y >= 0 && done.y + done.h <= canvas.height() && done.x + done.w <= canvas.width(), "the panel fits");
             const auto x = static_cast<float>(random(sw)), y = static_cast<float>(random(sh));
             e.down(x, y, k);
@@ -903,12 +903,12 @@ void level_select_model() {
     // Layout and taps, for the canvases of a 960x720 touch window and of a small one.
     for (const auto& [cw, ch] : {std::pair{480, 360}, std::pair{320, 240}}) {
         for (const bool touch : {true, false}) {
-            UiCanvas canvas;
+            def::Canvas8 canvas{&def::font8};
             canvas.resize(cw, ch);
             ls.open(some);
             ls.draw(canvas, touch);
-            const Rect panel = ls.panel();
-            const auto inside = [&](const Rect& r) {
+            const def::Box panel = ls.panel();
+            const auto inside = [&](const def::Box& r) {
                 return r.w > 0 && r.h >= 10 && r.x >= panel.x && r.y >= panel.y && r.x + r.w <= panel.x + panel.w && r.y + r.h <= panel.y + panel.h;
             };
             check(panel.x >= 0 && panel.y >= 0 && panel.x + panel.w <= cw && panel.y + panel.h <= ch, "panel inside the canvas");
@@ -918,7 +918,7 @@ void level_select_model() {
             check(cells_inside, "cells and BACK inside the panel");
             check(ls.cell(9, true).y + ls.cell(9, true).h <= ls.back_button().y, "BACK below the cells");
             check(ls.cell(8, false).w == 0 && ls.cell(9, false).w == 0, "no beginner cells for levels 9 and 10");
-            const auto centre = [](const Rect& r) { return std::pair{r.x + r.w / 2, r.y + r.h / 2}; };
+            const auto centre = [](const def::Box& r) { return std::pair{r.x + r.w / 2, r.y + r.h / 2}; };
             auto [x, y] = centre(ls.cell(7, false));
             check(ls.tap(x, y).kind == UiAction::Kind::None && ls.is_open(), "tap on a locked cell: nothing");
             // Beside EXPERT LEVEL 9 and 10 the beginner column is empty.
@@ -940,21 +940,21 @@ void level_select_model() {
 
     // The pause dialog offers the level select only when asked to (on the game's menu).
     PauseMenu p;
-    p.open(true);
-    check(p.item_count() == 4 && p.item_at(1) == PauseMenu::Item::Levels, "pause: levels offered second");
+    open_pause(p, true);
+    check(p.item_count() == 4 && p.item_at(1).kind == UiAction::Kind::OpenLevelSelect, "pause: levels offered second");
     p.command(UiCommand::Down);
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenLevelSelect, "pause: opens the level select");
     p.command(UiCommand::Down);
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: then settings");
-    p.open(false);
+    open_pause(p, false);
     check(p.item_count() == 3, "pause: not offered elsewhere");
     p.close();
-    p.open(false, true);
-    check(p.item_count() == 5 && p.item_at(2) == PauseMenu::Item::LoseLife && p.item_at(3) == PauseMenu::Item::EndGame, "pause: a live game can be given up");
-    UiCanvas canvas;
+    open_pause(p, false, true);
+    check(p.item_count() == 5 && p.item_at(2).kind == UiAction::Kind::LoseLife && p.item_at(3).kind == UiAction::Kind::EndGame, "pause: a live game can be given up");
+    def::Canvas8 canvas{&def::font8};
     canvas.resize(320, 240);
-    p.open(true);
-    p.draw(canvas, true);
+    open_pause(p, true);
+    p.draw(canvas, 184, true);
 
     // The menu's two buttons: side by side, the same size, inside the window.
     for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {
@@ -983,6 +983,12 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(dir);
     settings_values();
     settings_json(dir);
+    const auto fixture = std::filesystem::path(__FILE__).parent_path() / "settings-before.json";
+    SettingsDocument saved;
+    std::vector<std::string> warnings;
+    check(load_settings(fixture, {}, saved, warnings) == LoadResult::loaded && warnings.empty() &&
+              saved.values.window_scale == 4 && serialize_settings(saved) == read_file(fixture),
+          "round-trip settings written by a479b74");
     settings_version_1(dir);
     controls_model();
     display_layout();

@@ -7,6 +7,7 @@
 //
 // Threading: all calls from the thread that created the Platform (the main thread).
 #pragma once
+#include <definitive/touch.hpp>
 
 #include <array>
 #include <definitive/scaler.hpp>
@@ -80,14 +81,7 @@ struct WindowEvent {
 // Mouse and touch. Positions are normalised window coordinates (0..1, origin top-left);
 // multiply by window_size() for window pixels. Mouse motion is reported with id 0, buttons with
 // their number (1 = left). Platform::window_to_frame converts positions to frame pixels.
-struct PointerEvent {
-    enum class Device : u8 { Mouse, Finger };
-    enum class Phase : u8 { Down, Move, Up, Cancel };
-    Device device = Device::Mouse;
-    Phase phase = Phase::Down;
-    u64 id = 0;         // finger id; mouse button number (1 = left) for Mouse
-    float x = 0, y = 0;
-};
+using PointerEvent = def::PointerSample;
 
 struct InputEvents {
     std::vector<KeyEvent> keys;           // in order
