@@ -12,6 +12,8 @@
 // The pause dialog (Android Back, gamepad Start and Guide, the touch pause corner) offers Resume,
 // Settings and Quit, and on the game's menu "Continue from a level" (app/level_select.hpp).
 #pragma once
+#include <definitive/binding_editor.hpp>
+#include <definitive/menu_input.hpp>
 
 #include <definitive/menu.hpp>
 #include <span>
@@ -40,7 +42,7 @@ struct OverlayContext {
     std::string save_problem;      // why edits are not saved ("" when they are)
 };
 
-enum class UiCommand : u8 { Up, Down, Left, Right, Activate, Clear, NextTab, PrevTab, Close };
+using UiCommand = def::MenuCommand;
 
 struct UiAction {
     enum class Kind : u8 { None, Changed, ControlsChanged, Close, Resume, OpenSettings, EditTouch, LoseLife, EndGame, Quit, OpenLevelSelect, PickLevel };
@@ -75,15 +77,15 @@ public:
     int row() const { return cursor_.row; }   // index into overlay_rows(tab())
     SettingId selected() const;        // Mode when the row is not a setting
     Action selected_action() const;    // Count when the row is not an action
-    std::size_t selected_binding() const { return which_; }   // 0 primary, 1 secondary
+    std::size_t selected_binding() const { return binding_.slot; }   // 0 primary, 1 secondary
 
     // An action waits for the key or button it shall have, for kCaptureTime at most.
     static constexpr LogicalDuration kCaptureTime = LogicalDuration::from_ns(6'000'000'000);
-    bool capturing() const { return capture_ != Action::Count; }
+    bool capturing() const { return binding_.waiting(); }
     UiAction capture_key(Key k, Settings& s);
     UiAction capture_button(PadSlot b, Settings& s);
     UiAction clear_binding(Settings& s);   // of the selected row
-    void cancel_capture() { capture_ = Action::Count; }
+    void cancel_capture() { binding_.cancel(); }
     void tick(LogicalDuration wall);   // time passes
 
     // Navigation and editing. Changes `s` for a Changed action.
@@ -101,15 +103,12 @@ private:
     void step_row(int d);
     UiAction change(Settings& s, const OverlayContext& ctx, int direction);
     std::string help(const OverlayContext& ctx, const Settings& settings) const;
-    void draw_capture(UiCanvas& c);
 
     bool open_ = false;
     OverlayTab tab_ = OverlayTab::Display;
     def::MenuCursor cursor_;
     int row_height_ = 12;
-    std::size_t which_ = 0;
-    Action capture_ = Action::Count;
-    LogicalDuration capture_left_{};
+    def::BindingEditor<Action> binding_;
     std::string note_;   // why the last key or button was not taken
     // Layout of the last draw, for tap().
     def::BitmapSettingsPanel panel_;

@@ -1,5 +1,5 @@
 #include "app/touch_editor.hpp"
-#include <definitive/touch_geometry.hpp>
+#include <definitive/bitmap_touch.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -30,11 +30,10 @@ void draw_touch_part(UiCanvas& c, TouchPart part, const TouchCircle& at, double 
     const u32 body = with_opacity(0x000000, 85, opacity), shadow = with_opacity(0x000000, 200, opacity), lit = with_opacity(0xFFE080, 140, opacity);
     const double cx = at.x * k, cy = at.y * k, r = at.r * k;
     const int x = static_cast<int>(cx), y = static_cast<int>(cy);
-    if (part != TouchPart::Stick) c.disc(cx, cy, r, look.held ? lit : body);
-    c.ring(cx, cy, r, look.chosen ? 3 : 2, line);
+    def::touch::paint_circle(c, cx, cy, r, look.chosen ? 3 : 2,
+                             part == TouchPart::Stick ? 0 : look.held ? lit : body, line);
     if (part == TouchPart::Stick) {
-        c.disc(cx, cy, 0.47 * r, look.held ? lit : body);
-        c.ring(cx, cy, 0.47 * r, 1, line);
+        def::touch::paint_circle(c, cx, cy, 0.47 * r, 1, look.held ? lit : body, line);
         return;
     }
     if (part == TouchPart::Menu) {

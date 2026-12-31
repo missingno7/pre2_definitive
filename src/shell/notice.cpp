@@ -48,7 +48,7 @@ unsigned show_notice(platform::Platform& platform, const std::string& text, unsi
     bool done = false;
     LoopHooks hooks;
     hooks.key = [&](const KeyEvent& k) { done = done || k.down; };
-    hooks.pad = [&](const platform::PadEvent& e) { done = done || (e.down && !e.is_direction); };
+    hooks.pad = [&](const platform::PadEvent& e) { done = done || (e.down && e.control >= def::PadControl::south); };
     hooks.pointer = [&](const platform::PointerEvent& e) { done = done || e.phase == platform::PointerEvent::Phase::Down; };
     hooks.back = [&] { done = true; };
     hooks.frame = [&] { return platform::VideoFrame{kWidth, kHeight, canvas.pixels(), 1.0}; };

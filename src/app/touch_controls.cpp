@@ -44,8 +44,8 @@ TouchLayout touch_layout(float w, float h, const TouchArrangement& a) {
         const TouchSpot& s = a.spots[static_cast<std::size_t>(p)];
         const float r = std::min(kPartRadius[static_cast<std::size_t>(p)] * l.unit * static_cast<float>(s.size) / 100.0f, 0.5f * l.unit);
         const float dx = static_cast<float>(s.x) * l.unit / 1000.0f, dy = static_cast<float>(s.y) * l.unit / 1000.0f;
-        const float x = std::clamp(s.right ? w - dx : dx, r, std::max(r, w - r));
-        return TouchCircle{a.left_handed ? w - x : x, std::clamp(s.bottom ? h - dy : dy, r, std::max(r, h - r)), r};
+        const auto at = def::touch::anchor({dx, dy, r}, w, h, s.right, s.bottom);
+        return TouchCircle{a.left_handed ? w - at.x : at.x, at.y, at.radius};
     };
     for (std::size_t i = 0; i < kTouchButtons; ++i) {
         l.buttons[i] = place(static_cast<TouchPart>(i));

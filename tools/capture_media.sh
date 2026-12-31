@@ -4,7 +4,7 @@
 #   tools/capture_media.sh <game-folder> [program]
 #
 # <game-folder> holds the original game files. [program] is the built
-# pre2_definitive (default: build/src/shell/pre2_definitive, with .exe on
+# pre2-client-probe (default: build/src/shell/pre2-client-probe, with .exe on
 # Windows). Needs ffmpeg on PATH. Writes docs/media/*.png and
 # docs/media/gameplay.gif.
 #
@@ -17,7 +17,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 game="$(cd "${1:?usage: tools/capture_media.sh <game-folder> [program]}" && pwd)"
-exe="${2:-$root/build/src/shell/pre2_definitive}"
+exe="${2:-$root/build/src/shell/pre2-client-probe}"
 [ -x "$exe" ] || exe="$exe.exe"
 [ -x "$exe" ] || { echo "capture_media: program not found: $exe" >&2; exit 1; }
 out="$root/docs/media"

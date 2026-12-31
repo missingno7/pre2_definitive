@@ -1,4 +1,5 @@
 #include "app/host.hpp"
+#include <definitive/key_names.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -174,35 +175,16 @@ void Host::menu_key(Key k, bool repeat) {
         return;
     }
     if (repeat && k == swallowed_) return;
-    switch (k) {
-        case Key::Up: menu_command(UiCommand::Up); break;
-        case Key::Down: menu_command(UiCommand::Down); break;
-        case Key::Left: menu_command(UiCommand::Left); break;
-        case Key::Right: menu_command(UiCommand::Right); break;
-        case Key::Enter:
-        case Key::Space:
-            if (!repeat || overlay_.is_open()) menu_command(UiCommand::Activate);
-            break;
-        case Key::Delete:
-        case Key::Backspace:
-            if (!repeat) menu_command(UiCommand::Clear);
-            break;
-        case Key::Tab: {
-            const bool shift = key_down_[key_index(Key::LeftShift)] || key_down_[key_index(Key::RightShift)];
-            menu_command(shift ? UiCommand::PrevTab : UiCommand::NextTab);
-            break;
-        }
-        case Key::PageUp: menu_command(UiCommand::PrevTab); break;
-        case Key::PageDown: menu_command(UiCommand::NextTab); break;
-        case Key::Esc:
-            if (!repeat) menu_command(UiCommand::Close);
-            break;
-        case Key::F10:
-            if (repeat) break;
-            if (overlay_.is_open()) menu_command(UiCommand::Close);
-            else open_overlay();
-            break;
-        default: break;
+    if (k == Key::F10 && !repeat) {
+        if (overlay_.is_open()) menu_command(UiCommand::Close);
+        else open_overlay();
+        return;
+    }
+    const bool shift = key_down_[key_index(Key::LeftShift)] || key_down_[key_index(Key::RightShift)];
+    const auto* key = def::keyboard::by_pc(key_index(k));
+    if (key) {
+        if (const auto command = def::menu_key(key->usage, repeat, shift, overlay_.is_open(), true))
+            menu_command(*command);
     }
 }
 
@@ -242,33 +224,15 @@ void Host::menu_pad(PadInput input) {
         else if (input == PadInput::Guide) overlay_.cancel_capture();
         return;
     }
-    const bool nintendo = pad_style_ == PadStyle::Nintendo;
-    const auto command = [&](UiCommand c) {
-        menu_command(c);
-        if (c == UiCommand::Up || c == UiCommand::Down || c == UiCommand::Left || c == UiCommand::Right) {
+    const auto command = def::menu_pad(pad_control(input), pad_style_ == PadStyle::Nintendo, false, true);
+    if (command) {
+        menu_command(*command);
+        if (input < PadInput::South) {
             pad_repeat_ = input;
             pad_repeat_in_ = kPadRepeatDelay;
         }
-    };
-    switch (input) {
-        case PadInput::Up:
-        case PadInput::StickUp: return command(UiCommand::Up);
-        case PadInput::Down:
-        case PadInput::StickDown: return command(UiCommand::Down);
-        case PadInput::Left:
-        case PadInput::StickLeft: return command(UiCommand::Left);
-        case PadInput::Right:
-        case PadInput::StickRight: return command(UiCommand::Right);
-        case PadInput::South: return command(nintendo ? UiCommand::Close : UiCommand::Activate);
-        case PadInput::East: return command(nintendo ? UiCommand::Activate : UiCommand::Close);
-        case PadInput::West: return command(UiCommand::Clear);
-        case PadInput::LeftShoulder: return command(UiCommand::PrevTab);
-        case PadInput::RightShoulder: return command(UiCommand::NextTab);
-        case PadInput::Start:
-        case PadInput::Guide: return command(UiCommand::Close);
-        default:
-            if (button_action(store_.active(), slot) == Action::Menu) command(UiCommand::Close);
-            return;
+    } else if (button_action(store_.active(), slot) == Action::Menu) {
+        menu_command(UiCommand::Close);
     }
 }
 

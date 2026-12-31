@@ -134,31 +134,6 @@ bool stops_the_game(const assets::FileReport& r) {
     return r.finding == assets::FileFinding::Missing || r.finding == assets::FileFinding::Unreadable || r.finding == assets::FileFinding::Damaged;
 }
 
-app::PadInput pad_input(const platform::PadEvent& e) {
-    using app::PadInput;
-    if (e.is_direction) {
-        static_assert(static_cast<int>(PadInput::StickUp) == 4 && static_cast<int>(PadInput::Right) == static_cast<int>(platform::PadDirection::Right));
-        return static_cast<PadInput>(static_cast<int>(e.direction) + (e.stick ? static_cast<int>(PadInput::StickUp) : 0));
-    }
-    switch (e.button) {
-        case platform::PadButton::South: return PadInput::South;
-        case platform::PadButton::East: return PadInput::East;
-        case platform::PadButton::West: return PadInput::West;
-        case platform::PadButton::North: return PadInput::North;
-        case platform::PadButton::Back: return PadInput::Back;
-        case platform::PadButton::Guide: return PadInput::Guide;
-        case platform::PadButton::Start: return PadInput::Start;
-        case platform::PadButton::LeftStick: return PadInput::LeftStick;
-        case platform::PadButton::RightStick: return PadInput::RightStick;
-        case platform::PadButton::LeftShoulder: return PadInput::LeftShoulder;
-        case platform::PadButton::RightShoulder: return PadInput::RightShoulder;
-        case platform::PadButton::LeftTrigger: return PadInput::LeftTrigger;
-        case platform::PadButton::RightTrigger: return PadInput::RightTrigger;
-        case platform::PadButton::Count: break;
-    }
-    return PadInput::Count;
-}
-
 app::PadStyle pad_style(platform::PadLabels l) {
     return l == platform::PadLabels::PlayStation ? app::PadStyle::PlayStation : l == platform::PadLabels::Nintendo ? app::PadStyle::Nintendo : app::PadStyle::Xbox;
 }
@@ -367,19 +342,20 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         host.set_window(w, h);
     }
 
+    std::vector<float> audio_buf;
+    shell::BlackWatch black_watch;
+    bool audio_paused = false;
+    bool mouse_down = false;
+    constexpr u64 kMouseFinger = ~u64{0};
+#ifdef PRE2_CLIENT_PROBE
     const bool selftest = o.selftest_seconds > 0.0;
     const LogicalDuration selftest_end = LogicalDuration::from_ns(static_cast<i64>(o.selftest_seconds * 1e9));
     shell::Script script(ho.touch);
-    std::vector<float> audio_buf;
     // Queue depth (frames, before each push) per 10 s window of logical time, for the report.
     struct Window { std::size_t min = ~std::size_t{0}, max = 0; u64 underruns = 0; int trim_min = 0, trim_max = 0; };
     std::vector<Window> windows;
     platform::VideoFrame last_presented;
     platform::UiLayer last_ui;
-    shell::BlackWatch black_watch;
-    bool audio_paused = false;
-    bool mouse_down = false;
-    constexpr u64 kMouseFinger = ~u64{0};
     // --selftest-menu: frames shown with the menu open, and the game time when it opened.
     int menu_frames = -1;
     LogicalTime menu_opened_at{};
@@ -401,9 +377,13 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         std::filesystem::create_directories(o.selftest_frames, ec);
     }
 
+#else
+    constexpr bool selftest = false;
+    constexpr bool capturing = false;
+#endif
     shell::LoopHooks hooks;
     hooks.key = [&](const KeyEvent& k) { host.key(k.key, k.down); };
-    hooks.pad = [&](const platform::PadEvent& e) { host.pad(pad_input(e), e.down, pad_style(e.labels), e.pad); };
+    hooks.pad = [&](const platform::PadEvent& e) { host.pad(app::pad_input(e.control), e.down, pad_style(e.labels), e.pad); };
     hooks.pad_removed = [&] { host.pad_removed(); };
     hooks.back = [&] { host.back(); };
     hooks.pointer = [&](const platform::PointerEvent& e) {
@@ -452,12 +432,15 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     };
     hooks.frame_cap = [&] { return store.active().frame_cap; };
     hooks.advance = [&](LogicalDuration dt) {
+#ifdef PRE2_CLIENT_PROBE
         if (selftest && !o.selftest_idle && !host.paused()) {
             int w = 0, h = 0;
             p->window_size(w, h);
             script.step(host, w, h);
         }
+#endif
         host.advance(dt);
+#ifdef PRE2_CLIENT_PROBE
         if (selftest && !o.selftest_menu.empty()) {
             if (menu_frames < 0 && session->game().now() >= selftest_end) {
                 if (o.selftest_menu == "overlay") host.open_overlay();
@@ -471,11 +454,13 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
                 if (session->game().now() != menu_opened_at) menu_time_kept = false;
             }
         }
+#endif
     };
     hooks.frame = [&] {
         const app::FrameView& f = host.frame();
-        last_presented = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
+        const auto picture = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
         black_watch.look(session->game().scene(), f, session->game().now(), host.paused());
+#ifdef PRE2_CLIENT_PROBE
         if (capturing && !capture_failed && session->game().now().seconds() >= o.selftest_from) {
             char name[32];
             std::snprintf(name, sizeof name, "frame-%05u.png", captured);
@@ -483,21 +468,33 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
             if (def::write_png(path, f.width, f.height, f.xrgb)) ++captured;
             else capture_failed = true;
         }
-        return last_presented;
+#endif
+#ifdef PRE2_CLIENT_PROBE
+        last_presented = picture;
+#endif
+        return picture;
     };
+#ifdef PRE2_CLIENT_PROBE
     if (capturing) hooks.fixed_step = [&] { return capture_step; };
     hooks.ui = [&] {
         last_ui = host.ui();
         return last_ui;
     };
+#else
+    hooks.ui = [&] { return host.ui(); };
+#endif
     hooks.fill_audio = [&](platform::AudioOutput& a) {
         if (!a.available() || host.paused()) return;
+#ifdef PRE2_CLIENT_PROBE
         const i64 pump_begin = audio_trace.is_open() ? p->now_ns() : 0;
         const i64 loop_gap = previous_audio_wall < 0 ? 0 : pump_begin - previous_audio_wall;
         previous_audio_wall = pump_begin;
+#endif
         const std::size_t queued = a.queued_frames();
+#ifdef PRE2_CLIENT_PROBE
         const std::optional<app::AudioStatus> before = session->audio_status();
         const u64 underruns_before = before ? before->stats->underruns : 0;
+#endif
         bool clear = false;
         session->pump_audio(queued, audio_buf, clear);
         if (clear) {
@@ -506,6 +503,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         }
         const bool push_ok = audio_buf.empty() || a.queue(std::span<const float>(audio_buf));
         if (!push_ok) platform::print_err("audio: output rejected a PCM block\n");
+#ifdef PRE2_CLIENT_PROBE
         if (audio_trace.is_open()) {
             const auto status = session->audio_status();
             const char* path = status ? (status->enhanced ? "enhanced" : "faithful") : "none";
@@ -527,24 +525,33 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
             win.trim_min = std::min(win.trim_min, ps.trim);
             win.trim_max = std::max(win.trim_max, ps.trim);
         }
+#endif
     };
     hooks.done = [&] {
         if (host.quit_requested()) return true;
+#ifdef PRE2_CLIENT_PROBE
         if (!selftest) return false;
         if (!o.selftest_menu.empty()) return menu_frames >= 30;
         return session->game().now() >= selftest_end;
+#else
+        return false;
+#endif
     };
 
     // The first console swap can take longer than the entire PCM queue.
     // Present the startup scene before the real-time loop starts producing sound.
     // Offline captures and frame-limited runs must present exactly the requested frames.
     if ((kConsole || o.handheld) && !capturing && o.frames <= 0 && p->audio().available()) {
+#ifdef PRE2_CLIENT_PROBE
         const i64 start = p->now_ns();
+#endif
         const auto initial = hooks.frame();
         const auto ui = hooks.ui();
         p->present(initial, ui.width > 0 ? &ui : nullptr);
+#ifdef PRE2_CLIENT_PROBE
         if (selftest) platform::print_out("selftest: initial presentation %.1f ms at %.6f s logical\n",
                                          static_cast<double>(p->now_ns() - start) * 1e-6, session->game().now().seconds());
+#endif
     }
     const i64 wall0 = p->now_ns();
     shell::LoopResult r;
@@ -557,6 +564,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     }
     const double wall = static_cast<double>(p->now_ns() - wall0) * 1e-9;
 
+#ifdef PRE2_CLIENT_PROBE
     const app::SessionStats& st = session->stats();
     const GameState& gs = session->game().state();
     if (selftest) {
@@ -682,7 +690,9 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
             platform::print_out("selftest: wrote %s (the screen, %dx%d); %u of %u pixels are not as they should be\n", o.selftest_screen.c_str(), ww, wh, static_cast<unsigned>(wrong), static_cast<unsigned>(screen.size()));
             if (wrong * 1000 > screen.size()) return kExitError;
         }
-    } else {
+    } else
+#endif
+    {
         platform::print_out("done: %u frames presented in %.1f s, %.1f s of game time, vsync %s\n", r.frames, wall,
                     session->game().now().seconds(), p->vsync_active() ? "on" : "off");
     }
@@ -719,7 +729,9 @@ int main(int argc, char** argv) {
     try {
         // On a console the log is the only place where a test can say something.
         if (kConsole) log.open(platform::pref_path());
+#ifdef PRE2_CLIENT_PROBE
         if (options.platform_selftest) return shell::platform_selftest();
+#endif
         // Elsewhere a scripted self-test writes no log file: the player's pre2.log (and the one before it)
         // stay those of real runs, where a diagnostic may be waiting to be read.
         if (!kConsole && options.selftest_seconds <= 0.0) log.open(platform::pref_path());

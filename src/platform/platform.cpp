@@ -25,27 +25,6 @@ unsigned int sceUserMainThreadStackSize = 2u << 20;
 
 namespace pre2::platform {
 
-namespace {
-
-void teardown(Platform::Impl& s) {
-    s.lifecycle.reset();
-    s.audio.reset();
-    s.gamepads.clear();
-    for (auto& pad : s.pads) pad = {};
-#ifdef PRE2_TTF
-    s.overlay.reset();
-#endif
-    s.presenter.reset();
-    s.display.reset();
-    SDL_Quit();
-}
-
-[[noreturn]] void fail(const char* what) {
-    throw std::runtime_error(std::string(what) + " failed: " + SDL_GetError());
-}
-
-}  // namespace
-
 Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>()) {
     Impl& s = *impl_;
     s.cfg = config;
@@ -54,73 +33,61 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
 #endif
     if (!config.video_driver.empty()) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, config.video_driver.c_str());
     if (!config.audio_driver.empty()) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, config.audio_driver.c_str());
-    SDL_SetHint(SDL_HINT_APP_NAME, "Prehistorik 2");
-    // Touches and mice are separate pointer sources here (see PointerEvent); SDL's synthetic
-    // mouse events from touches would act a second time.
-    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
-    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    def::sdl::separate_pointer_devices();
     // Android Back arrives as a key (the pause dialog) instead of ending the activity.
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     // The Vita's touch pad on the back is where the fingers hold it.
     SDL_SetHint(SDL_HINT_VITA_ENABLE_BACK_TOUCH, "0");
-    // Keep the pad working while the window is not focused? No: focus loss releases keys.
+    s.runtime.emplace(SDL_INIT_VIDEO | SDL_INIT_EVENTS, "Prehistorik 2");
 
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) fail("SDL_Init(video)");
-    try {
-        if (config.audio) {
-            s.audio_inited = SDL_InitSubSystem(SDL_INIT_AUDIO);
-            if (!s.audio_inited) {
-                SDL_Log("audio unavailable: %s", SDL_GetError());
-                SDL_ClearError();
-            }
+    if (config.audio) {
+        s.audio_inited = SDL_InitSubSystem(SDL_INIT_AUDIO);
+        if (!s.audio_inited) {
+            SDL_Log("audio unavailable: %s", SDL_GetError());
+            SDL_ClearError();
         }
-        s.gamepad_inited = config.gamepad && def::sdl::init_gamepads();
-
-        int width = config.window_width, height = config.window_height;
-        SDL_WindowFlags flags = 0;
-#if defined(__SWITCH__)
-        // SDL makes no window there unless OpenGL is asked for with it. It is the whole screen, and
-        // SDL gives it the new size when the console goes into its dock or out of it.
-        if (config.video_driver.empty()) flags |= SDL_WINDOW_OPENGL;   // but not in a test without a screen
-        if (const SDL_DisplayMode* screen = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
-            width = screen->w;
-            height = screen->h;
-        }
-#endif
-        s.display = std::make_unique<def::sdl::Display>(config.title.c_str(), width, height, 320, 200, config.vsync, flags);
-        s.window = s.display->window();
-        s.renderer = s.display->renderer();
-        s.presenter = std::make_unique<def::sdl::FramePresenter>(s.renderer, def::FrameAlignment::pixel, &s.stats);
-#if !defined(__ANDROID__)
-        // The window icon (title bar, taskbar); a failure only leaves the default one.
-        if (SDL_Surface* icon = SDL_CreateSurfaceFrom(kWindowIconSize, kWindowIconSize, SDL_PIXELFORMAT_RGBA32,
-                                                      const_cast<unsigned char*>(kWindowIconRgba.data()),
-                                                      kWindowIconSize * 4)) {
-            SDL_SetWindowIcon(s.window, icon);
-            SDL_DestroySurface(icon);
-        }
-        SDL_ClearError();
-#endif
-        if (config.fullscreen || def::sdl::fixed_display()) set_fullscreen(true);
-        s.audio = std::make_unique<AudioOutput>(def::sdl::AudioOutputConfig{0, 2, false, 500});
-        if (s.audio->available() && (s.stats.enabled || s.audio->stats().startup_timeout))
-            SDL_Log("Audio startup %.1f ms%s", static_cast<double>(s.audio->stats().startup_ns) / 1e6,
-                    s.audio->stats().startup_timeout ? " (timeout)" : "");
-        s.lifecycle = std::make_unique<def::sdl::Lifecycle>(*s.audio);
-
-        if (s.gamepad_inited)
-            def::sdl::enumerate_gamepads([&](SDL_JoystickID id) { s.open_pad(id); });
-    } catch (...) {
-        teardown(s);
-        throw;
     }
+    s.gamepad_inited = config.gamepad && def::sdl::init_gamepads();
+
+    int width = config.window_width, height = config.window_height;
+    SDL_WindowFlags flags = 0;
+#if defined(__SWITCH__)
+    // SDL makes no window there unless OpenGL is asked for with it. It is the whole screen, and
+    // SDL gives it the new size when the console goes into its dock or out of it.
+    if (config.video_driver.empty()) flags |= SDL_WINDOW_OPENGL;   // but not in a test without a screen
+    if (const SDL_DisplayMode* screen = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
+        width = screen->w;
+        height = screen->h;
+    }
+#endif
+    s.display = std::make_unique<def::sdl::Display>(config.title.c_str(), width, height, 320, 200, config.vsync, flags);
+    s.window = s.display->window();
+    s.renderer = s.display->renderer();
+    s.presenter = std::make_unique<def::sdl::FramePresenter>(s.renderer, def::FrameAlignment::pixel, &s.stats);
+#if !defined(__ANDROID__)
+    // The window icon (title bar, taskbar); a failure only leaves the default one.
+    if (SDL_Surface* icon = SDL_CreateSurfaceFrom(kWindowIconSize, kWindowIconSize, SDL_PIXELFORMAT_RGBA32,
+                                                  const_cast<unsigned char*>(kWindowIconRgba.data()),
+                                                  kWindowIconSize * 4)) {
+        SDL_SetWindowIcon(s.window, icon);
+        SDL_DestroySurface(icon);
+    }
+    SDL_ClearError();
+#endif
+    if (config.fullscreen || def::sdl::fixed_display()) set_fullscreen(true);
+    s.audio = std::make_unique<AudioOutput>(def::sdl::AudioOutputConfig{0, 2, false, 500});
+    if (s.audio->available() && (s.stats.enabled || s.audio->stats().startup_timeout))
+        SDL_Log("Audio startup %.1f ms%s", static_cast<double>(s.audio->stats().startup_ns) / 1e6,
+                s.audio->stats().startup_timeout ? " (timeout)" : "");
+    s.lifecycle = std::make_unique<def::sdl::Lifecycle>(*s.audio);
+
+    if (s.gamepad_inited)
+        def::sdl::enumerate_gamepads([&](SDL_JoystickID id) { s.open_pad(id); });
 }
 
 bool Platform::has_touchscreen() const { return def::sdl::has_touchscreen(); }
 
-Platform::~Platform() {
-    if (impl_) teardown(*impl_);
-}
+Platform::~Platform() = default;
 
 i64 Platform::now_ns() const { return static_cast<i64>(SDL_GetTicksNS()); }
 

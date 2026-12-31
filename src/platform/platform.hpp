@@ -10,6 +10,7 @@
 
 #include <array>
 #include <definitive/scaler.hpp>
+#include <definitive/pad.hpp>
 #include <definitive/diagnostics.hpp>
 #include <definitive/sdl_audio_output.hpp>
 #include <memory>
@@ -44,18 +45,6 @@ struct PlatformConfig {
     std::string audio_driver;
 };
 
-// Gamepad buttons (a layout-neutral subset of SDL's, named by position).
-enum class PadButton : u8 {
-    South, East, West, North,           // A B X Y on an Xbox pad
-    Back, Guide, Start,
-    LeftStick, RightStick,
-    LeftShoulder, RightShoulder,
-    LeftTrigger, RightTrigger,          // analogue triggers, pressed past half
-    Count
-};
-
-enum class PadDirection : u8 { Up, Down, Left, Right };
-
 // What is printed on the gamepad's buttons.
 enum class PadLabels : u8 { Xbox, PlayStation, Nintendo };
 
@@ -64,10 +53,7 @@ enum class PadLabels : u8 { Xbox, PlayStation, Nintendo };
 // the caller's business.
 struct PadEvent {
     u8 pad = 0;              // which gamepad, 0..3
-    bool is_direction = false;
-    bool stick = false;      // the direction is the left stick's
-    PadButton button = PadButton::Count;
-    PadDirection direction = PadDirection::Up;
+    def::PadControl control = def::PadControl::count;
     bool down = false;
     PadLabels labels = PadLabels::Xbox;
 };

@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 #include <definitive/sdl_pointer.hpp>
+#include <definitive/key_names.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -15,99 +16,8 @@ namespace pre2::platform {
 // Physical key -> identity. The values are the PC set-1 make codes; E0-prefixed keys take the
 // identity of their unprefixed twin (docs/specification/input.md section 2).
 Key key_from_scancode(SDL_Scancode sc) {
-    switch (sc) {
-        case SDL_SCANCODE_ESCAPE: return Key::Esc;
-        case SDL_SCANCODE_1: return Key::N1;
-        case SDL_SCANCODE_2: return Key::N2;
-        case SDL_SCANCODE_3: return Key::N3;
-        case SDL_SCANCODE_4: return Key::N4;
-        case SDL_SCANCODE_5: return Key::N5;
-        case SDL_SCANCODE_6: return Key::N6;
-        case SDL_SCANCODE_7: return Key::N7;
-        case SDL_SCANCODE_8: return Key::N8;
-        case SDL_SCANCODE_9: return Key::N9;
-        case SDL_SCANCODE_0: return Key::N0;
-        case SDL_SCANCODE_MINUS: return Key::Minus;
-        case SDL_SCANCODE_EQUALS: return Key::Equals;
-        case SDL_SCANCODE_BACKSPACE: return Key::Backspace;
-        case SDL_SCANCODE_TAB: return Key::Tab;
-        case SDL_SCANCODE_Q: return Key::Q;
-        case SDL_SCANCODE_W: return Key::W;
-        case SDL_SCANCODE_E: return Key::E;
-        case SDL_SCANCODE_R: return Key::R;
-        case SDL_SCANCODE_T: return Key::T;
-        case SDL_SCANCODE_Y: return Key::Y;
-        case SDL_SCANCODE_U: return Key::U;
-        case SDL_SCANCODE_I: return Key::I;
-        case SDL_SCANCODE_O: return Key::O;
-        case SDL_SCANCODE_P: return Key::P;
-        case SDL_SCANCODE_LEFTBRACKET: return Key::LeftBracket;
-        case SDL_SCANCODE_RIGHTBRACKET: return Key::RightBracket;
-        case SDL_SCANCODE_RETURN: return Key::Enter;
-        case SDL_SCANCODE_KP_ENTER: return Key::Enter;
-        case SDL_SCANCODE_LCTRL: return Key::Ctrl;
-        case SDL_SCANCODE_RCTRL: return Key::Ctrl;
-        case SDL_SCANCODE_A: return Key::A;
-        case SDL_SCANCODE_S: return Key::S;
-        case SDL_SCANCODE_D: return Key::D;
-        case SDL_SCANCODE_F: return Key::F;
-        case SDL_SCANCODE_G: return Key::G;
-        case SDL_SCANCODE_H: return Key::H;
-        case SDL_SCANCODE_J: return Key::J;
-        case SDL_SCANCODE_K: return Key::K;
-        case SDL_SCANCODE_L: return Key::L;
-        case SDL_SCANCODE_SEMICOLON: return Key::Semicolon;
-        case SDL_SCANCODE_APOSTROPHE: return Key::Apostrophe;
-        case SDL_SCANCODE_GRAVE: return Key::Grave;
-        case SDL_SCANCODE_LSHIFT: return Key::LeftShift;
-        case SDL_SCANCODE_BACKSLASH: return Key::Backslash;
-        case SDL_SCANCODE_Z: return Key::Z;
-        case SDL_SCANCODE_X: return Key::X;
-        case SDL_SCANCODE_C: return Key::C;
-        case SDL_SCANCODE_V: return Key::V;
-        case SDL_SCANCODE_B: return Key::B;
-        case SDL_SCANCODE_N: return Key::N;
-        case SDL_SCANCODE_M: return Key::M;
-        case SDL_SCANCODE_COMMA: return Key::Comma;
-        case SDL_SCANCODE_PERIOD: return Key::Period;
-        case SDL_SCANCODE_SLASH: return Key::Slash;
-        case SDL_SCANCODE_KP_DIVIDE: return Key::Slash;   // grey "/" is E0 35
-        case SDL_SCANCODE_RSHIFT: return Key::RightShift;
-        case SDL_SCANCODE_KP_MULTIPLY: return Key::PadMultiply;
-        case SDL_SCANCODE_LALT: return Key::Alt;
-        case SDL_SCANCODE_RALT: return Key::Alt;
-        case SDL_SCANCODE_SPACE: return Key::Space;
-        case SDL_SCANCODE_CAPSLOCK: return Key::CapsLock;
-        case SDL_SCANCODE_F1: return Key::F1;
-        case SDL_SCANCODE_F2: return Key::F2;
-        case SDL_SCANCODE_F3: return Key::F3;
-        case SDL_SCANCODE_F4: return Key::F4;
-        case SDL_SCANCODE_F5: return Key::F5;
-        case SDL_SCANCODE_F6: return Key::F6;
-        case SDL_SCANCODE_F7: return Key::F7;
-        case SDL_SCANCODE_F8: return Key::F8;
-        case SDL_SCANCODE_F9: return Key::F9;
-        case SDL_SCANCODE_F10: return Key::F10;
-        case SDL_SCANCODE_NUMLOCKCLEAR: return Key::NumLock;
-        case SDL_SCANCODE_SCROLLLOCK: return Key::ScrollLock;
-        case SDL_SCANCODE_KP_7: case SDL_SCANCODE_HOME: return Key::Home;
-        case SDL_SCANCODE_KP_8: case SDL_SCANCODE_UP: return Key::Up;
-        case SDL_SCANCODE_KP_9: case SDL_SCANCODE_PAGEUP: return Key::PageUp;
-        case SDL_SCANCODE_KP_MINUS: return Key::PadMinus;
-        case SDL_SCANCODE_KP_4: case SDL_SCANCODE_LEFT: return Key::Left;
-        case SDL_SCANCODE_KP_5: return Key::Pad5;
-        case SDL_SCANCODE_KP_6: case SDL_SCANCODE_RIGHT: return Key::Right;
-        case SDL_SCANCODE_KP_PLUS: return Key::PadPlus;
-        case SDL_SCANCODE_KP_1: case SDL_SCANCODE_END: return Key::End;
-        case SDL_SCANCODE_KP_2: case SDL_SCANCODE_DOWN: return Key::Down;
-        case SDL_SCANCODE_KP_3: case SDL_SCANCODE_PAGEDOWN: return Key::PageDown;
-        case SDL_SCANCODE_KP_0: case SDL_SCANCODE_INSERT: return Key::Insert;
-        case SDL_SCANCODE_KP_PERIOD: case SDL_SCANCODE_DELETE: return Key::Delete;
-        case SDL_SCANCODE_NONUSBACKSLASH: return Key::IsoBackslash;
-        case SDL_SCANCODE_F11: return Key::F11;
-        case SDL_SCANCODE_F12: return Key::F12;
-        default: return Key::None;
-    }
+    const auto* row = def::keyboard::by_usage(static_cast<int>(sc));
+    return row ? static_cast<Key>(row->pc_make) : Key::None;
 }
 
 namespace {
@@ -220,21 +130,7 @@ void Platform::Impl::close_pad(SDL_JoystickID id) {
 void Platform::Impl::pad_control(int slot, def::PadControl which, bool down) {
     if (sink == nullptr) return;
     const auto& p = pads[static_cast<std::size_t>(slot)];
-    const int control = static_cast<int>(which);
-    constexpr int kButtonBase = static_cast<int>(def::PadControl::south);
-    static_assert(kButtonBase + static_cast<int>(PadButton::Count) == static_cast<int>(def::PadControl::count));
-    PadEvent ev;
-    ev.pad = static_cast<u8>(slot);
-    ev.down = down;
-    ev.labels = p.labels;
-    if (control < kButtonBase) {
-        ev.is_direction = true;
-        ev.stick = control >= static_cast<int>(def::PadControl::stick_up);
-        ev.direction = static_cast<PadDirection>(control % 4);   // up, down, left, right
-    } else {
-        ev.button = static_cast<PadButton>(control - kButtonBase);
-    }
-    sink->pads.push_back(ev);
+    sink->pads.push_back({static_cast<u8>(slot), which, down, p.labels});
 }
 
 void Platform::Impl::release_pad(int slot) {
@@ -459,11 +355,13 @@ bool Platform::self_test_input(std::string& why) {
     s.sink = nullptr;
     std::string got;
     for (const PadEvent& e : ev.pads) {
-        got += e.is_direction ? (e.stick ? "stick" : "dpad") + std::to_string(static_cast<int>(e.direction)) : "button" + std::to_string(static_cast<int>(e.button));
+        const int c = static_cast<int>(e.control);
+        const int base = static_cast<int>(def::PadControl::south);
+        got += c < base ? (c < 4 ? "dpad" : "stick") + std::to_string(c % 4) : "button" + std::to_string(c - base);
         got += e.down ? "v " : "^ ";
     }
-    const std::string want = "dpad0v button0v stick0v dpad0^ stick0^ button" + std::to_string(static_cast<int>(PadButton::RightTrigger)) + "v button0^ button" +
-                             std::to_string(static_cast<int>(PadButton::RightTrigger)) + "^ ";
+    const std::string want = "dpad0v button0v stick0v dpad0^ stick0^ button" + std::to_string((static_cast<int>(def::PadControl::right_trigger) - 8)) + "v button0^ button" +
+                             std::to_string((static_cast<int>(def::PadControl::right_trigger) - 8)) + "^ ";
     if (got != want || !ev.keys.empty()) {
         why = "gamepad: got " + got + "wanted " + want;
         return false;
@@ -498,10 +396,10 @@ bool Platform::self_test_hotplug(std::string& why) {
     SDL_Joystick* joy = SDL_GetGamepadJoystick(s.gamepads.get(static_cast<std::size_t>(slot)));
     SDL_SetJoystickVirtualButton(joy, SDL_GAMEPAD_BUTTON_SOUTH, true);
     poll(ev);
-    const bool pressed = ev.pads.size() == 1 && ev.pads[0].button == PadButton::South && ev.pads[0].down;
+    const bool pressed = ev.pads.size() == 1 && ev.pads[0].control == def::PadControl::south && ev.pads[0].down;
     SDL_DetachVirtualJoystick(id);
     poll(ev);
-    const bool released = ev.pads.size() == 1 && ev.pads[0].button == PadButton::South && !ev.pads[0].down && ev.pad_removed;
+    const bool released = ev.pads.size() == 1 && ev.pads[0].control == def::PadControl::south && !ev.pads[0].down && ev.pad_removed;
     if (!pressed || !released || s.pad_slot(id) >= 0) {
         why = std::string("hot-plug: ") + (!pressed ? "button not reported" : !released ? "unplug did not release" : "pad kept open");
         return false;

@@ -15,6 +15,7 @@ namespace pre2::shell {
 
 // ---- the platform self-test (no game data needed) ---------------------------------------------
 
+#ifdef PRE2_CLIENT_PROBE
 static int fail_check(const char* what, const std::string& detail = {}) {
     platform::print_err("platform-selftest FAILED: %s%s%s\n", what, detail.empty() ? "" : ": ", detail.c_str());
     return 1;
@@ -164,6 +165,7 @@ void Script::touch_step(app::Host& h, double t, bool playing, float w, float hgt
     }
 }
 
+#endif
 void BlackWatch::look(const Scene& scene, const app::FrameView& f, LogicalTime now, bool paused) {
     const bool level_picture = !paused && scene.kind == SceneKind::Gameplay && scene.game.surface == Surface::World && !scene.blank &&
                                scene.transition.kind == TransitionKind::None && f.width > 0 && f.height > 0;
@@ -199,6 +201,7 @@ bool BlackWatch::black(const app::FrameView& f) {
     return true;
 }
 
+#ifdef PRE2_CLIENT_PROBE
 const char* scene_name(const Scene& s) {
     switch (s.kind) {
     case SceneKind::None: return "none";
@@ -268,4 +271,5 @@ std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, c
     return out;
 }
 
+#endif
 }  // namespace pre2::shell

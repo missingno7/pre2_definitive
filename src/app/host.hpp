@@ -53,6 +53,16 @@ enum class PadInput : u8 {
     South, East, West, North, Back, Start, LeftStick, RightStick, LeftShoulder, RightShoulder, LeftTrigger, RightTrigger,
     Guide, Count
 };
+constexpr def::PadControl pad_control(PadInput input) {
+    if (input == PadInput::Guide) return def::PadControl::guide;
+    if (input == PadInput::Count) return def::PadControl::count;
+    return static_cast<def::PadControl>(static_cast<int>(input) + (input >= PadInput::Start));
+}
+constexpr PadInput pad_input(def::PadControl control) {
+    if (control == def::PadControl::guide) return PadInput::Guide;
+    if (control == def::PadControl::count) return PadInput::Count;
+    return static_cast<PadInput>(static_cast<int>(control) - (control >= def::PadControl::start));
+}
 inline constexpr std::size_t kPadInputs = static_cast<std::size_t>(PadInput::Count);
 inline constexpr PadInput pad_input(PadSlot s) { return static_cast<PadInput>(static_cast<unsigned>(PadInput::South) + static_cast<unsigned>(s)); }
 // None (PadSlot::Count) for the directions and Guide.

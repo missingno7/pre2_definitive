@@ -46,6 +46,7 @@ else()
         set_target_properties(pre2 PROPERTIES INSTALL_RPATH "@executable_path")
     endif()
 endif()
+
 target_link_libraries(pre2 PRIVATE pre2-app pre2-platform pre2-build-info)
 if(COMMAND pre2_warnings)
     pre2_warnings(pre2)
@@ -67,4 +68,26 @@ elseif(WIN32 AND TARGET SDL3::SDL3-shared)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:SDL3::SDL3-shared> $<TARGET_FILE_DIR:pre2>
         VERBATIM)
+endif()
+
+if(PRE2_CONSOLE)
+    # Console verification uses the installed executable and options.txt.
+    target_compile_definitions(pre2 PRIVATE PRE2_CLIENT_PROBE)
+elseif(NOT CMAKE_CROSSCOMPILING AND (PRE2_BUILD_TESTS OR PRE2_BUILD_TOOLS OR PRE2_BUILD_VERIFICATION))
+    add_executable(pre2-client-probe ${PRE2_SHELL_SOURCES})
+    add_dependencies(pre2-client-probe pre2)
+    target_link_libraries(pre2-client-probe PRIVATE pre2-app pre2-platform pre2-build-info)
+    target_compile_definitions(pre2-client-probe PRIVATE PRE2_CLIENT_PROBE)
+    pre2_warnings(pre2-client-probe)
+    if(MINGW)
+        target_link_options(pre2-client-probe PRIVATE -static)
+    endif()
+    if(PRE2_TTF)
+        def_overlay(pre2-client-probe)
+    elseif(WIN32 AND TARGET SDL3::SDL3-shared)
+        add_custom_command(TARGET pre2-client-probe POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:SDL3::SDL3-shared> $<TARGET_FILE_DIR:pre2-client-probe>
+            VERBATIM)
+    endif()
 endif()

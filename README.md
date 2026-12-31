@@ -500,7 +500,7 @@ pre2_definitive --no-audio         no sound
 pre2_definitive --settings FILE    read and save the settings there
 pre2_definitive --no-settings-file use the defaults; read and save no settings
 pre2_definitive --level N          testing: start at level N (0..15); --expert
-pre2_definitive --selftest SECONDS testing: play the real game from a script and report
+pre2-client-probe --selftest SECONDS  play the real game from a script and report
 pre2_definitive --help | --version
 ```
 
@@ -524,7 +524,7 @@ Tests that need the original files are skipped, or not registered, when
 A skipped test has checked nothing.
 
 ```text
-pre2_definitive --selftest 3             three seconds of the real game through the whole
+pre2-client-probe --selftest 3           three seconds of the real game through the whole
                                          program; exit code 0 on success
 python tools/headless/run_all.py         the comparison with the reconstruction: 35 scenarios
                                          (needs a checkout of pre2_recon; docs/VERIFICATION.md)

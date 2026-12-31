@@ -10,6 +10,7 @@
 #include <array>
 #include <definitive/sdl_host.hpp>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "platform/platform.hpp"
@@ -21,19 +22,19 @@ inline constexpr int kMaxPads = 4;
 Key key_from_scancode(SDL_Scancode sc);
 
 struct Platform::Impl {
+    std::optional<def::sdl::Runtime> runtime;
     PlatformConfig cfg;
 
     // window and drawing
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
+    std::unique_ptr<def::sdl::Display> display;
     std::unique_ptr<def::sdl::FramePresenter> presenter;
 #ifdef PRE2_TTF
     std::unique_ptr<def::sdl::Overlay> overlay;
 #endif
-    std::unique_ptr<def::sdl::Display> display;
     def::Diagnostics stats = def::Diagnostics::environment();
     bool fullscreen = false;
-    std::unique_ptr<def::sdl::Lifecycle> lifecycle;
     static constexpr def::PauseReasons background = 1;
     def::PauseReasons pause_reasons{};
     u64 presented = 0;
@@ -41,7 +42,6 @@ struct Platform::Impl {
     // subsystems
     bool audio_inited = false;
     bool gamepad_inited = false;
-    std::unique_ptr<AudioOutput> audio;
 
     // input
     def::HeldKeys<Key, SDL_SCANCODE_COUNT, kKeyCount> keyboard;
@@ -54,6 +54,8 @@ struct Platform::Impl {
     };
     std::array<Pad, kMaxPads> pads{};
     InputEvents* sink = nullptr;         // where press/release deliver during poll()
+    std::unique_ptr<AudioOutput> audio;
+    std::unique_ptr<def::sdl::Lifecycle> lifecycle;
 
     // input.cpp
     void press(int source, Key key, bool repeat = false);

@@ -1,6 +1,7 @@
 #include "app/controls.hpp"
 
 #include <definitive/bindings.hpp>
+#include <definitive/key_names.hpp>
 #include <definitive/pad.hpp>
 #include <algorithm>
 #include <iterator>
@@ -33,41 +34,6 @@ static_assert(std::size(kActionInfo) == static_cast<std::size_t>(Action::Count))
 static_assert(static_cast<std::size_t>(Action::Menu) == kKeyActions);
 
 const ActionInfo& info(Action a) { return kActionInfo[static_cast<std::size_t>(a)]; }
-
-struct KeyName {
-    Key key;
-    const char* name;    // in the settings file
-    const char* label;   // on the screen
-};
-
-constexpr KeyName kKeyNames[] = {
-    {Key::None, "none", "-"},
-    {Key::Esc, "esc", "Esc"},
-    {Key::N1, "1", "1"}, {Key::N2, "2", "2"}, {Key::N3, "3", "3"}, {Key::N4, "4", "4"}, {Key::N5, "5", "5"},
-    {Key::N6, "6", "6"}, {Key::N7, "7", "7"}, {Key::N8, "8", "8"}, {Key::N9, "9", "9"}, {Key::N0, "0", "0"},
-    {Key::Minus, "minus", "-"}, {Key::Equals, "equals", "="}, {Key::Backspace, "backspace", "Backspace"}, {Key::Tab, "tab", "Tab"},
-    {Key::Q, "q", "Q"}, {Key::W, "w", "W"}, {Key::E, "e", "E"}, {Key::R, "r", "R"}, {Key::T, "t", "T"},
-    {Key::Y, "y", "Y"}, {Key::U, "u", "U"}, {Key::I, "i", "I"}, {Key::O, "o", "O"}, {Key::P, "p", "P"},
-    {Key::LeftBracket, "left_bracket", "["}, {Key::RightBracket, "right_bracket", "]"},
-    {Key::Enter, "enter", "Enter"}, {Key::Ctrl, "ctrl", "Ctrl"},
-    {Key::A, "a", "A"}, {Key::S, "s", "S"}, {Key::D, "d", "D"}, {Key::F, "f", "F"}, {Key::G, "g", "G"},
-    {Key::H, "h", "H"}, {Key::J, "j", "J"}, {Key::K, "k", "K"}, {Key::L, "l", "L"},
-    {Key::Semicolon, "semicolon", ";"}, {Key::Apostrophe, "apostrophe", "'"}, {Key::Grave, "grave", "`"},
-    {Key::LeftShift, "left_shift", "Left Shift"}, {Key::Backslash, "backslash", "\\"},
-    {Key::Z, "z", "Z"}, {Key::X, "x", "X"}, {Key::C, "c", "C"}, {Key::V, "v", "V"}, {Key::B, "b", "B"},
-    {Key::N, "n", "N"}, {Key::M, "m", "M"},
-    {Key::Comma, "comma", ","}, {Key::Period, "period", "."}, {Key::Slash, "slash", "/"},
-    {Key::RightShift, "right_shift", "Right Shift"}, {Key::PadMultiply, "keypad_multiply", "Keypad *"},
-    {Key::Alt, "alt", "Alt"}, {Key::Space, "space", "Space"}, {Key::CapsLock, "caps_lock", "Caps Lock"},
-    {Key::F1, "f1", "F1"}, {Key::F2, "f2", "F2"}, {Key::F3, "f3", "F3"}, {Key::F4, "f4", "F4"}, {Key::F5, "f5", "F5"},
-    {Key::F6, "f6", "F6"}, {Key::F7, "f7", "F7"}, {Key::F8, "f8", "F8"}, {Key::F9, "f9", "F9"}, {Key::F10, "f10", "F10"},
-    {Key::NumLock, "num_lock", "Num Lock"}, {Key::ScrollLock, "scroll_lock", "Scroll Lock"},
-    {Key::Home, "home", "Home"}, {Key::Up, "up", "Up"}, {Key::PageUp, "page_up", "Page Up"},
-    {Key::PadMinus, "keypad_minus", "Keypad -"}, {Key::Left, "left", "Left"}, {Key::Pad5, "keypad_5", "Keypad 5"},
-    {Key::Right, "right", "Right"}, {Key::PadPlus, "keypad_plus", "Keypad +"}, {Key::End, "end", "End"},
-    {Key::Down, "down", "Down"}, {Key::PageDown, "page_down", "Page Down"}, {Key::Insert, "insert", "Insert"},
-    {Key::Delete, "delete", "Delete"}, {Key::IsoBackslash, "iso_backslash", "<"}, {Key::F11, "f11", "F11"}, {Key::F12, "f12", "F12"},
-};
 
 struct ButtonName {
     def::PadControl control;
@@ -110,25 +76,28 @@ std::array<Key, kBindings> default_keys(Action a) { return info(a).keys; }
 std::array<PadSlot, kBindings> default_buttons(Action a) { return info(a).buttons; }
 
 const char* key_name(Key k) {
-    for (const KeyName& n : kKeyNames)
-        if (n.key == k) return n.name;
-    return "none";
+    const auto* row = def::keyboard::by_pc(key_index(k));
+    return row ? row->legacy : "none";
 }
 
 bool find_key(std::string_view name, Key& k) {
-    for (const KeyName& n : kKeyNames) {
-        if (name != n.name) continue;
-        k = n.key;
+    if (name == "none") {
+        k = Key::None;
         return true;
+    }
+    for (const auto& row : def::keyboard::names) {
+        if (*row.legacy && name == row.legacy) {
+            k = static_cast<Key>(row.pc_make);
+            return true;
+        }
     }
     return false;
 }
 
 std::string key_label(Key k, const KeyChars& chars) {
     if (const char c = chars[key_index(k)]; c > ' ' && c < 0x7F) return std::string(1, c);
-    for (const KeyName& n : kKeyNames)
-        if (n.key == k) return n.label;
-    return "?";
+    const auto* row = def::keyboard::by_pc(key_index(k));
+    return row ? row->label : k == Key::None ? "-" : "?";
 }
 
 const char* button_name(PadSlot s, PadStyle style) { return kButtonNames[static_cast<std::size_t>(s)].label[static_cast<std::size_t>(style)]; }

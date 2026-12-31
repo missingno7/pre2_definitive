@@ -135,7 +135,10 @@ def application(build, mode):
             options.extend(["--modern-camera", "--smooth-transitions", "--smooth-fades", "--interpolate"])
         if mode == "widescreen":
             options.extend(["--simulation", "widescreen"])
-        run(build / "src/shell" / ("pre2_definitive" + suffix), *options, env=env)
+        program = build / "src/shell" / ("pre2-client-probe" + suffix)
+        if not program.is_file():
+            program = program.with_name("pre2_definitive" + suffix)
+        run(program, *options, env=env)
         frames = {p.name: sha256(p.read_bytes()).digest() for p in (folder / "frames").iterdir()}
         if len(frames) != 601:
             raise ValueError(f"{mode}: expected 601 frames, got {len(frames)}")

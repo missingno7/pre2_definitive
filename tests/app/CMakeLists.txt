@@ -54,9 +54,9 @@ endif()
 
 # Exercise the packaged CLI, overlays and both logical and output resolutions.
 # Keep the game and progress files out of the user's profile.
-if(PRE2_GAME_DATA AND TARGET pre2 AND NOT CMAKE_CROSSCOMPILING)
+if(PRE2_GAME_DATA AND TARGET pre2-client-probe)
   function(pre2_screen menu mode filter)
-    add_test(NAME screen_${menu} COMMAND pre2
+    add_test(NAME screen_${menu} COMMAND pre2-client-probe
       --data "${PRE2_GAME_DATA}" --no-settings-file --touch --level 0
       --mode ${mode} --filter ${filter} ${ARGN} --selftest 2 --selftest-menu ${menu}
       --selftest-screen "${CMAKE_CURRENT_BINARY_DIR}/${menu}.png")

@@ -5,6 +5,7 @@
 
 namespace pre2::shell {
 
+#ifdef PRE2_CLIENT_PROBE
 int platform_selftest();
 const char* scene_name(const Scene& scene);
 std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui,
@@ -37,6 +38,7 @@ private:
     unsigned count_ = 0, taps_ = 0;
 };
 
+#endif
 // A play field that stays black for a second while the game shows a level with a picture is
 // written to the log once, with the state that decides the picture (level, camera, region,
 // widths). Such a picture was reported from play and could not be reproduced; this is the

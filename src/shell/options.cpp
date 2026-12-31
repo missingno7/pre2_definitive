@@ -1,4 +1,5 @@
 #include "shell/options.hpp"
+#include <definitive/command_line.hpp>
 
 #include <cstdlib>
 #include <string>
@@ -48,6 +49,7 @@ const char* usage() {
            "Testing:\n"
            "  --level N            start a game at level N (0..15), skipping the start-up\n"
            "  --expert             with --level, in expert mode\n"
+#ifdef PRE2_CLIENT_PROBE
            "  --selftest SECONDS   run the real game for SECONDS of logical time with a scripted\n"
            "                       input schedule (touch input with --touch), print statistics,\n"
            "                       exit 0 on success\n"
@@ -65,103 +67,106 @@ const char* usage() {
            "  --selftest-fps N     with --selftest-frames: pictures per second of game time (50)\n"
            "  --selftest-from SECONDS  with --selftest-frames: only from this game time on\n"
            "  --platform-selftest  headless check of the platform layer; exit code 0 on success\n"
+#endif
            "  --camera-debug       draw the camera's windows, the modern camera's zone,\n"
            "                       band and lead, and sprite boxes over gameplay pictures\n"
            "                       (developer aid)\n"
            "  --version            print the version\n";
 }
 
-namespace {
-bool is_bool_word(const std::string& s) {
-    return s == "on" || s == "off" || s == "true" || s == "false" || s == "1" || s == "0";
-}
-}  // namespace
-
 Options parse_options(int argc, char** argv) {
+    using namespace def::cli;
+    using O = Options;
+    const auto legacy_scale = [](O& o, Arguments& args) {
+        const std::string_view value = args.boolean();
+        o.settings.emplace_back("scaling", value == "true" || value == "on" || value == "1" ? "integer" : "fit");
+    };
+    const Option<O> table[] = {
+#ifdef PRE2_CLIENT_PROBE
+        {"--platform-selftest", flag<&O::platform_selftest>},
+#endif
+        {"--handheld", flag<&O::handheld>},
+        {"--no-audio", flag<&O::no_audio>},
+        {"--f11-fire", flag<&O::f11_fire>},
+        {"--touch", flag<&O::touch>},
+        {"--no-settings-file", flag<&O::no_settings_file>},
+        {"--expert", flag<&O::expert>},
+        {"--camera-debug", flag<&O::camera_debug>},
+        {"--help", flag<&O::help>},
+        {"--version", flag<&O::version>},
+#ifdef PRE2_CLIENT_PROBE
+        {"--selftest-idle", flag<&O::selftest_idle>},
+        {"-h", flag<&O::help>},
+#endif
+        {"--data", assign<&O::data>},
+        {"--settings", assign<&O::settings_file>},
+#ifdef PRE2_CLIENT_PROBE
+        {"--selftest-shot", assign<&O::selftest_shot>},
+        {"--selftest-window-shot", assign<&O::selftest_window_shot>},
+        {"--selftest-screen", assign<&O::selftest_screen>},
+#endif
+        {"--frames", convert<&O::frames, std::atoi>},
+#ifdef PRE2_CLIENT_PROBE
+        {"--selftest-from", convert<&O::selftest_from, std::atof>},
+#endif
+        {"--fullscreen", [](O& o, Arguments&) { o.settings.emplace_back("fullscreen", "true"); }},
+        {"--integer", [](O& o, Arguments&) { o.settings.emplace_back("scaling", "integer"); }},
+        {"--integer-scaling", legacy_scale}, {"--integer_scaling", legacy_scale},
+        {"--linear", [](O& o, Arguments&) { o.settings.emplace_back("filter", "linear"); }},
+        {"--no-vsync", [](O& o, Arguments&) { o.settings.emplace_back("vsync", "false"); }},
+        {"--year", [](O& o, Arguments& a) {
+            o.year = std::atoi(a.value());
+            if (o.year < 1980 || o.year > 9999) throw std::invalid_argument("--year: 1980..9999");
+        }},
+        {"--level", [](O& o, Arguments& a) {
+            o.level = std::atoi(a.value());
+            if (o.level < 0 || o.level > 15) throw std::invalid_argument("--level: 0..15");
+        }},
+#ifdef PRE2_CLIENT_PROBE
+        {"--selftest", [](O& o, Arguments& a) {
+            o.selftest_seconds = std::atof(a.value());
+            if (!(o.selftest_seconds > 0.0)) throw std::invalid_argument("--selftest: a positive number of seconds");
+        }},
+        {"--selftest-menu", [](O& o, Arguments& a) {
+            o.selftest_menu = a.value();
+            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause" &&
+                o.selftest_menu != "levels" && o.selftest_menu != "touch")
+                throw std::invalid_argument("--selftest-menu: overlay, pause, levels or touch");
+        }},
+        {"--selftest-frames", [](O& o, Arguments& a) { o.selftest_frames = a.value(); o.no_audio = true; }},
+        {"--selftest-fps", [](O& o, Arguments& a) {
+            o.selftest_fps = std::atof(a.value());
+            if (!(o.selftest_fps >= 10.0 && o.selftest_fps <= 1000.0))
+                throw std::invalid_argument("--selftest-fps: 10..1000");
+        }},
+#endif
+    };
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        const std::string a = argv[i];
-        const bool has_value = i + 1 < argc;
-        if (a == "--platform-selftest") o.platform_selftest = true;
-        else if (a == "--fullscreen") o.settings.emplace_back("fullscreen", "true");
-        else if (a == "--handheld") o.handheld = true;
-        else if (a == "--integer") o.settings.emplace_back("scaling", "integer");
-        else if (a == "--integer-scaling" || a == "--integer_scaling") {
-            const std::string value = has_value && is_bool_word(argv[i + 1]) ? argv[++i] : "true";
-            o.settings.emplace_back("scaling", value == "true" || value == "on" || value == "1" ? "integer" : "fit");
-        } else if (a == "--linear") o.settings.emplace_back("filter", "linear");
-        else if (a == "--no-vsync") o.settings.emplace_back("vsync", "false");
-        else if (a == "--no-audio") o.no_audio = true;
-        else if (a == "--f11-fire") o.f11_fire = true;
-        else if (a == "--touch") o.touch = true;
-        else if (a == "--no-settings-file") o.no_settings_file = true;
-        else if (a == "--expert") o.expert = true;
-        else if (a == "--camera-debug") o.camera_debug = true;
-        else if (a == "--help" || a == "-h") o.help = true;
-        else if (a == "--version") o.version = true;
-        else if (a == "--frames" && has_value) o.frames = std::atoi(argv[++i]);
-        else if (a == "--data" && has_value) o.data = argv[++i];
-        else if (a == "--settings" && has_value) o.settings_file = argv[++i];
-        else if (a == "--year" && has_value) {
-            o.year = std::atoi(argv[++i]);
-            if (o.year < 1980 || o.year > 9999) {
-                o.error = "--year: 1980..9999";
-                break;
+    Arguments args(argc, argv, "unknown or incomplete option: ");
+    try {
+        while (args.more()) {
+            const auto arg = args.next();
+            if (def::cli::apply(table, arg, o, args)) continue;
+            app::SettingId id{};
+            if (arg.starts_with("--") && app::find_setting(arg.substr(2), id)) {
+                app::Settings probe;
+                const bool boolean = app::set_setting(probe, id, "true") && app::set_setting(probe, id, "false");
+                if (!boolean && !args.more()) throw std::invalid_argument(std::string(arg) + " needs a value");
+                o.settings.emplace_back(app::setting_key(id), boolean ? args.boolean() : args.value());
+            } else {
+                throw std::invalid_argument("unknown or incomplete option: " + std::string(arg));
             }
-        } else if (a == "--level" && has_value) {
-            o.level = std::atoi(argv[++i]);
-            if (o.level < 0 || o.level > 15) {
-                o.error = "--level: 0..15";
-                break;
-            }
-        } else if (a == "--selftest" && has_value) {
-            o.selftest_seconds = std::atof(argv[++i]);
-            if (!(o.selftest_seconds > 0.0)) {
-                o.error = "--selftest: a positive number of seconds";
-                break;
-            }
-        } else if (a == "--selftest-shot" && has_value) o.selftest_shot = argv[++i];
-        else if (a == "--selftest-window-shot" && has_value) o.selftest_window_shot = argv[++i];
-        else if (a == "--selftest-screen" && has_value) o.selftest_screen = argv[++i];
-        else if (a == "--selftest-menu" && has_value) {
-            o.selftest_menu = argv[++i];
-            if (o.selftest_menu != "overlay" && o.selftest_menu != "pause" && o.selftest_menu != "levels" && o.selftest_menu != "touch") {
-                o.error = "--selftest-menu: overlay, pause, levels or touch";
-                break;
-            }
-        } else if (a == "--selftest-idle") o.selftest_idle = true;
-        else if (a == "--selftest-frames" && has_value) {
-            o.selftest_frames = argv[++i];
-            o.no_audio = true;   // the run is not paced by the clock
-        } else if (a == "--selftest-fps" && has_value) {
-            o.selftest_fps = std::atof(argv[++i]);
-            if (!(o.selftest_fps >= 10.0 && o.selftest_fps <= 1000.0)) {   // a step is at most 100 ms
-                o.error = "--selftest-fps: 10..1000";
-                break;
-            }
-        } else if (a == "--selftest-from" && has_value) o.selftest_from = std::atof(argv[++i]);
-        else if (app::SettingId id{}; a.size() > 2 && a.compare(0, 2, "--") == 0 && app::find_setting(a.substr(2), id)) {
-            // A setting: booleans may stand alone.
-            app::Settings probe;
-            const bool boolean = app::set_setting(probe, id, "true") && app::set_setting(probe, id, "false");
-            std::string value;
-            if (boolean && !(has_value && is_bool_word(argv[i + 1]))) value = "true";
-            else if (has_value) value = argv[++i];
-            else {
-                o.error = a + " needs a value";
-                break;
-            }
-            o.settings.emplace_back(app::setting_key(id), value);
-        } else {
-            o.error = "unknown or incomplete option: " + a;
-            break;
         }
+    } catch (const std::invalid_argument& error) {
+        o.error = error.what();
     }
     if (o.error.empty() && o.expert && o.level < 0) o.error = "--expert needs --level";
+#ifdef PRE2_CLIENT_PROBE
     if (o.error.empty() && (!o.selftest_window_shot.empty() || !o.selftest_screen.empty() || !o.selftest_menu.empty()) && o.selftest_seconds <= 0.0)
         o.error = "--selftest-window-shot, --selftest-screen and --selftest-menu need --selftest";
     if (o.error.empty() && (o.selftest_idle || !o.selftest_frames.empty()) && o.selftest_seconds <= 0.0)
         o.error = "--selftest-idle and --selftest-frames need --selftest";
+#endif
     return o;
 }
 
