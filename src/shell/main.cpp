@@ -43,6 +43,7 @@
 #include "shell/notice.hpp"
 #include "shell/options.hpp"
 #include <definitive/png.hpp>
+#include <definitive/sdl_paths.hpp>
 
 using namespace pre2;
 
@@ -87,8 +88,8 @@ DataFolder find_game_data(const shell::Options& o) {
         r.searched.push_back(r.dir);
         return r;
     }
-    const std::filesystem::path exe_folder = platform::base_path();
-    for (const std::filesystem::path& base : {exe_folder, platform::pref_path(), platform::external_storage_path()}) {
+    const std::filesystem::path exe_folder = def::sdl::base_path();
+    for (const std::filesystem::path& base : {exe_folder, platform::pref_path(), def::sdl::external_storage_path()}) {
         if (base.empty()) continue;
         const std::filesystem::path p = base / "gamedata";
         r.searched.push_back(p);

@@ -24,20 +24,4 @@ std::filesystem::path pref_path() {
 #endif
 }
 
-std::filesystem::path base_path() {
-#if defined(__ANDROID__) || defined(__vita__) || defined(__SWITCH__)
-    return {};
-#else
-    return def::sdl::directory(SDL_GetBasePath());
-#endif
-}
-
-std::filesystem::path external_storage_path() {
-#if defined(__ANDROID__)
-    return def::sdl::directory(SDL_GetAndroidExternalStoragePath());
-#else
-    return {};
-#endif
-}
-
 }  // namespace pre2::platform
