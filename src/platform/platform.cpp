@@ -175,7 +175,7 @@ void Platform::window_size(int& width, int& height) const {
 }
 
 bool Platform::vsync_active() const { return impl_->display->vsync(); }
-bool Platform::suspended() const { return impl_->lifecycle->suspended(); }
+bool Platform::suspended() const { return impl_->pause_reasons || impl_->lifecycle->suspended(); }
 bool Platform::take_resume() { return impl_->lifecycle->take_resume(); }
 def::Diagnostics& Platform::diagnostics() { return impl_->stats; }
 u64 Platform::frames_presented() const { return impl_->presented; }

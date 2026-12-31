@@ -189,9 +189,7 @@ Action Overlay::selected_action() const {
 
 void Overlay::select_first() {
     const auto rows = overlay_rows(tab_);
-    cursor_.row = 0;
-    cursor_.first = 0;
-    while (cursor_.row < static_cast<int>(rows.size()) && !rows[static_cast<std::size_t>(cursor_.row)].editable()) ++cursor_.row;
+    cursor_.home(static_cast<int>(rows.size()), [&](int i) { return rows[i].editable(); });
 }
 
 void Overlay::step_row(int d) {
@@ -289,7 +287,7 @@ UiAction Overlay::command(UiCommand c, Settings& s, const OverlayContext& ctx) {
             const int d = c == UiCommand::NextTab ? 1 : -1;
             note_.clear();
             const int n = tab_count(ctx);
-            tab_ = static_cast<OverlayTab>((static_cast<int>(tab_) + d + n) % n);
+            tab_ = static_cast<OverlayTab>(def::step_tab(static_cast<int>(tab_), n, d));
             select_first();
             return {};
         }
@@ -436,13 +434,10 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
             continue;
         }
         const std::string why = row_unavailable(row.id, s, ctx);
-        const std::string value = why.empty() ? std::string("\x11 ") + row_value(row.id, s) + " \x10" : why;
-        const int vw = UiCanvas::text_width(value);
-        const int label_chars = std::max(0, chars - static_cast<int>(value.size()) - 1);
-        c.text(r.x + 4, r.y + ty, fit(setting_label(row.id), label_chars), why.empty() ? kText : kMuted, 1, def::UiDraw::Align::left);
-        const int vx = r.x + r.w - 4 - vw;
-        c.text(vx, r.y + ty, value, why.empty() ? kValue : kMuted, 1, def::UiDraw::Align::right);
-        rows_.push_back({i, r, vx + vw / 2});
+        const def::SettingRow item{setting_label(row.id),
+            why.empty() ? std::string("\x11 ") + row_value(row.id, s) + " \x10" : why, why.empty()};
+        const int value_x = c.setting_row(r, item, item.enabled ? kText : kMuted, item.enabled ? kValue : kMuted);
+        rows_.push_back({i, r, value_x});
     }
     if (cursor_.first > 0) c.text(px + pw - 14, top - 9, "\x1E", kMuted);
     if (cursor_.first + visible < static_cast<int>(rows.size())) c.text(px + pw - 14, top + visible * rh, "\x1F", kMuted);

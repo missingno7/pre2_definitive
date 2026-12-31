@@ -268,11 +268,12 @@ void Platform::Impl::push_window(WindowEvent::Kind k, int w, int h, bool fs) {
 void Platform::Impl::dispatch(const SDL_Event& e) {
     using def::sdl::AppEvent;
     const auto event = def::sdl::app_event(e.type);
+    const auto transition = def::sdl::Lifecycle::transition(event, pause_reasons, 0, background);
+    if (transition.release_input) release_all();
     switch (event) {
         case AppEvent::quit: sink->quit = true; return;
         case AppEvent::focus_lost:
         case AppEvent::suspended:
-            release_all();
             push_window(event == AppEvent::suspended ? WindowEvent::Kind::Suspended : WindowEvent::Kind::FocusLost);
             return;
         case AppEvent::focus_gained: push_window(WindowEvent::Kind::FocusGained); return;

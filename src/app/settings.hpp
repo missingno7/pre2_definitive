@@ -164,7 +164,7 @@ struct SettingsDocument {
 bool parse_settings(std::string_view json, const Settings& defaults, SettingsDocument& out, std::vector<std::string>& warnings);
 std::string serialize_settings(const SettingsDocument& doc);
 
-enum class LoadResult { Loaded, Missing, Failed };
+using LoadResult = def::SettingsLoad;
 LoadResult load_settings(const std::filesystem::path& path, const Settings& defaults, SettingsDocument& out,
                          std::vector<std::string>& warnings);
 // Atomic: a sibling temporary file, then a rename over the old one. False (and `error`) on

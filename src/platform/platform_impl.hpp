@@ -34,6 +34,8 @@ struct Platform::Impl {
     def::Diagnostics stats = def::Diagnostics::environment();
     bool fullscreen = false;
     std::unique_ptr<def::sdl::Lifecycle> lifecycle;
+    static constexpr def::PauseReasons background = 1;
+    def::PauseReasons pause_reasons{};
     u64 presented = 0;
 
     // subsystems

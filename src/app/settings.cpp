@@ -522,17 +522,16 @@ LoadResult load_settings(const std::filesystem::path& path, const Settings& defa
                          std::vector<std::string>& warnings) {
     out = SettingsDocument{};
     out.values = defaults;
-    const auto file = def::read_settings_text(path, warnings);
-    if (file.status == def::TextReadStatus::Missing) return LoadResult::Missing;
-    if (file.status != def::TextReadStatus::Loaded) {
+    const auto status = def::SettingsFile(path, def::kSettingsMaxBytes).load(
+        [&](std::string_view text) { return parse_settings(text, defaults, out, warnings); }, warnings);
+    if (status == def::SettingsLoad::invalid || status == def::SettingsLoad::io_error)
         out.keep_file = true;
-        return LoadResult::Failed;
-    }
-    return parse_settings(file.text, defaults, out, warnings) ? LoadResult::Loaded : LoadResult::Failed;
+    return status;
 }
 
 bool save_settings(const std::filesystem::path& path, const SettingsDocument& doc, std::string& error) {
-    return def::write_settings_text(path, serialize_settings(doc), error);
+    return def::SettingsFile(path, def::kSettingsMaxBytes).save(
+        [&] { return serialize_settings(doc); }, error) == def::SettingsSave::saved;
 }
 
 // ---- the store ----------------------------------------------------------------------------------
@@ -550,7 +549,7 @@ void SettingsStore::load() {
     }
     const LoadResult r = load_settings(path_, defaults_, saved_, warnings_);
     if (saved_.keep_file) {
-        save_problem_ = r == LoadResult::Failed ? "settings file unreadable: not saved" : "settings file is newer: not saved";
+        save_problem_ = r == LoadResult::invalid || r == LoadResult::io_error ? "settings file unreadable: not saved" : "settings file is newer: not saved";
     }
     active_ = saved_.values;
 }

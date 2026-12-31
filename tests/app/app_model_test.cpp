@@ -172,7 +172,7 @@ void settings_json(const std::filesystem::path& dir) {
     upgrade.active().mute = true;
     check(upgrade.commit(SettingId::Mute), "save upgraded profile");
     SettingsDocument upgraded;
-    check(load_settings(path, defaults, upgraded, warnings) == LoadResult::Loaded &&
+    check(load_settings(path, defaults, upgraded, warnings) == LoadResult::loaded &&
               upgraded.unknown.empty() && upgraded.values.mute, "read upgraded profile");
     upgraded.values.mute = old.mute;
     const auto profile = serialize_settings(upgraded);
@@ -190,12 +190,12 @@ void settings_json(const std::filesystem::path& dir) {
     store.active().mute = true;
     check(store.commit(SettingId::Mute), "commit");
     SettingsDocument saved;
-    check(load_settings(path, defaults, saved, warnings) == LoadResult::Loaded, "reload");
+    check(load_settings(path, defaults, saved, warnings) == LoadResult::loaded, "reload");
     check(saved.values.mute && saved.values.volume == 70 && saved.values.mode == Mode::Enhanced, "only the edited field saved");
     check(saved.unknown.size() == 1 && saved.unknown[0].raw_value == "[true]", "unknown key written back");
     store.active().filter = Filter::Linear;
     check(store.commit(SettingId::Filter), "second commit replaces the file");
-    check(load_settings(path, defaults, saved, warnings) == LoadResult::Loaded && saved.values.filter == Filter::Linear && saved.values.mute,
+    check(load_settings(path, defaults, saved, warnings) == LoadResult::loaded && saved.values.filter == Filter::Linear && saved.values.mute,
           "replaced");
     check(!std::filesystem::exists(dir / "settings.json.tmp"), "no temporary left");
     // A broken file is never overwritten.
