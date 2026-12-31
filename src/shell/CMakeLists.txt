@@ -18,7 +18,7 @@ if(ANDROID)
 else()
     if(WIN32)
         # Windows subsystem: no console window when started from the desktop (the program
-        # attaches to the parent console when there is one: platform::connect_terminal).
+        # attaches to the parent console when there is one: def::sdl::connect_terminal).
         # The resource file carries the version info and, when cmake/pre2.ico exists, the icon.
         set(PRE2_RC_VERSION "${PROJECT_VERSION}")
         string(REPLACE "." "," PRE2_RC_VERSION_COMMAS "${PROJECT_VERSION},0")

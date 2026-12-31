@@ -29,7 +29,7 @@ foreach(_t SDL3::SDL3 SDL3::SDL3-shared SDL3::Headers)
 endforeach()
 
 add_library(pre2-platform STATIC
-    app_log.cpp
+    messages.cpp
     platform.cpp
     platform_input.cpp
     platform_present.cpp
@@ -37,6 +37,7 @@ add_library(pre2-platform STATIC
 )
 target_include_directories(pre2-platform PUBLIC ${PRE2_SRC})
 def_audio(pre2-platform)
+def_run_log(pre2-platform)
 target_link_libraries(pre2-platform PUBLIC def::engine pre2-core ${PRE2_SDL3_TARGET})
 if(COMMAND pre2_warnings)
     pre2_warnings(pre2-platform)

@@ -6,7 +6,7 @@
 
 #include "app/display_layout.hpp"
 #include "game/scene.hpp"
-#include "platform/app_log.hpp"
+#include "platform/messages.hpp"
 #include "render/regions.hpp"
 #include "shell/app_loop.hpp"
 #include "shell/notice.hpp"

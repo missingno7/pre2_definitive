@@ -33,7 +33,7 @@
 #include "assets/source.hpp"
 #include "core/trap.hpp"
 #include "game/scene.hpp"
-#include "platform/app_log.hpp"
+#include "platform/messages.hpp"
 #include "platform/entry.hpp"
 #include "platform/platform.hpp"
 #include "platform/user_folders.hpp"
@@ -206,14 +206,14 @@ constexpr bool kTouchDevice = true, kConsole = false;
 constexpr const char* kDataHint = "Choose the original game files again.";
 
 // The app's entry screen (android/ Pre2Activity) shows this and asks for the files again.
-void show_data_problem(const platform::AppLog&, const std::string&, const std::string& what) {
+void show_data_problem(const def::sdl::RunLog&, const std::string&, const std::string& what) {
     std::ofstream(platform::pref_path() / "gamedata_problem.txt", std::ios::binary) << what;
 }
 #elif defined(__vita__) || defined(__SWITCH__)
 constexpr bool kTouchDevice = true, kConsole = true;
 constexpr const char* kDataHint = "Copy all files of the original game into that folder.";
 
-void show_data_problem(const platform::AppLog&, const std::string& message, const std::string&) {
+void show_data_problem(const def::sdl::RunLog&, const std::string& message, const std::string&) {
     platform::PlatformConfig cfg;
     cfg.audio = false;
     cfg.fullscreen = true;
@@ -224,7 +224,7 @@ void show_data_problem(const platform::AppLog&, const std::string& message, cons
 constexpr bool kTouchDevice = false, kConsole = false;
 constexpr const char* kDataHint = "Copy the original game files there (again, if they are damaged), or use --data DIR or the environment variable PRE2_GAME_DATA.";
 
-void show_data_problem(const platform::AppLog& log, const std::string& message, const std::string&) { platform::show_fatal_error(log, message); }
+void show_data_problem(const def::sdl::RunLog& log, const std::string& message, const std::string&) { platform::show_fatal_error(log, message); }
 #endif
 
 // The beginning of a long list, for a screen that cannot be scrolled. The log has all of it.
@@ -237,7 +237,7 @@ void show_data_problem(const platform::AppLog& log, const std::string& message, 
     return text.substr(0, at) + "  and " + std::to_string(std::count(text.begin() + static_cast<std::ptrdiff_t>(at), text.end(), '\n')) + " more\n";
 }
 
-int run_program(const shell::Options& o, const platform::AppLog& log) {
+int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     const bool small_device = kTouchDevice || o.handheld;
     const DataFolder data = find_game_data(o);
     // A console's folder is there from the first start on, empty.
@@ -705,7 +705,7 @@ shell::Options read_options(int argc, char** argv) {
 int main(int argc, char** argv) {
     const shell::Options options = read_options(argc, argv);
     // Before any output: a Windows-subsystem program has no console of its own.
-    platform::AppLog log(platform::connect_terminal());
+    def::sdl::RunLog log(def::sdl::connect_terminal(), "pre2", "Prehistorik 2 Definitive");
     if (!options.error.empty() || options.help) {
         if (options.error.empty()) platform::print_out("%s", shell::usage());
         else platform::print_err("%s\n%s", options.error.c_str(), shell::usage());
