@@ -9,7 +9,7 @@
 #pragma once
 
 #include <array>
-#include <definitive/tiles.hpp>
+#include <definitive/pack.hpp>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -146,10 +146,9 @@ public:
     // The picture for the current logical time. Renders again only when something it depends
     // on changed (a new publication, the settings, or the time when an enhancement uses it).
     const FrameView& frame();
-    using TileLoader = std::function<std::vector<u8>(int level, int& side)>;
-    void set_tile_source(unsigned candidates, TileLoader load);
-    bool has_tiles() const { return (available_tiles_ | candidates_) != 0; }
-    bool set_tiles(int level, int side, std::vector<u8> indices);
+    def::PackCatalog pack_catalog() const;
+    void use_pack(std::vector<def::PackLayer> layers);
+    bool has_tiles() const { return available_tiles_ != 0; }
     // Audio for the device: see AudioPipe::pump. Nothing when audio is off.
     void pump_audio(std::size_t device_queued_frames, std::vector<float>& out, bool& clear_device);
 
@@ -204,14 +203,11 @@ private:
     std::vector<float> faithful_out_, enhanced_out_;   // scratch
 
     std::unique_ptr<render::Presenter> presenter_;
-    std::array<def::TileArt, 16> sheets_;
+    std::vector<def::PackLayer> packs_;
+    def::ScenePack pack_;
     std::vector<u32> enlarged_;
     unsigned available_tiles_ = 0;
-    unsigned candidates_ = 0;
-    TileLoader load_tiles_;
-    int cached_level_ = -1;
-    void evict_tiles();
-    bool resolve_tiles(int level);
+    int resolve_pack(render::RgbFrame& image, const render::GameplayLayers& layer, LogicalTime now);
     render::PresenterSettings present_;
     LookAhead ahead_;
     bool ahead_known_ = false;              // the presenter has the next picture

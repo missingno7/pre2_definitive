@@ -10,11 +10,15 @@
 #include <cstdlib>
 #include <unordered_map>
 
+#include "game/boss_internal.hpp"
+#include "game/effects_internal.hpp"
+#include "game/levels.hpp"
 #include "game/objects.hpp"
 #include "game/original_layout.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
+#include "game/tables/boss.hpp"
 #include "game/tables/sprites.hpp"
 
 namespace pre2 {
@@ -42,6 +46,21 @@ u32 slot_object(const GameState& s, unsigned slot) {
     }
     case SlotRole::Terrain: return world_object(WorldObjectKind::Terrain, terrain_at(s, i).link.index);
     default: return 0;
+    }
+}
+
+void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
+    const auto place = role_of(slot);
+    if (place.role == SlotRole::Particle) {
+        const auto& particle = particle_at(s, place.index);
+        sp.burst_pickup = particle.life <= effects_detail::kParticleTouchableLife &&
+                          effects_detail::can_be_taken(sp.frame);
+    }
+    if (place.role == SlotRole::BossPart &&
+        (s.level.loaded_level == kLevelGorilla || s.level.loaded_level == kLevelCastleGorilla)) {
+        const auto op = s.boss.boss_op_byte & ~boss_detail::kLoweredPose;
+        if (unsigned(op) < tables::kBossOpTable.size())
+            sp.gorilla_part = tables::kBossOpTable[op].slot_part[place.index];
     }
 }
 
@@ -110,6 +129,7 @@ void draw_object(Sim& g, unsigned slot) {
     sp.effect_step = s.present.sim_step;
     sp.screen_space = frame == kFrameGauge;
     sp.attached = slot == kSlotOverlay;
+    describe_actor(s, slot, sp);
     if (frame_scene.surface == Surface::World) sp.object = slot_object(s, slot);
     sp.world_x = h.x;
     sp.world_y = h.y;
@@ -241,6 +261,7 @@ struct MarginCapture {
         sp.blink_remaining = h.blink;
         sp.effect_step = s.present.sim_step;
         sp.object = slot_object(s, slot);
+        describe_actor(s, slot, sp);
         push(sp, slot);
     }
 

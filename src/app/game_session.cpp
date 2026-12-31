@@ -7,6 +7,7 @@
 #include "game/scene.hpp"
 #include "game/sim.hpp"
 #include "render/camera_debug.hpp"
+#include "render/pack.hpp"
 
 namespace pre2::app {
 
@@ -173,50 +174,89 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
     ahead_known_ = false;
 }
 
-void GameSession::evict_tiles() {
-    if (cached_level_ < 0) return;
-    sheets_[cached_level_] = {};
-    cached_level_ = -1;
+def::PackCatalog GameSession::pack_catalog() const {
+    return render::level_pack(levels_);
 }
 
-void GameSession::set_tile_source(unsigned candidates, TileLoader load) {
-    evict_tiles();
-    load_tiles_ = std::move(load);
-    candidates_ = load_tiles_ ? (candidates & 0xffffu) : 0;
-    rendered_ = false;
-}
-
-// Use the delayed picture's level, which can differ from the live game.
-// Explicit sheets survive eviction and take precedence over files.
-bool GameSession::resolve_tiles(int level) {
-    if (level != cached_level_) evict_tiles();
-    if (level < 0 || level >= 16) return false;
-    const unsigned bit = 1u << level;
-    if (cached_level_ == level || (available_tiles_ & bit)) return true;
-    if (!(candidates_ & bit)) return false;
-    int side = 0;
-    auto indices = load_tiles_(level, side);
-    if (!sheets_[level].load_indexed({16, 16, 16}, 4, side, side, std::move(indices), 16)) {
-        candidates_ &= ~bit;
-        return false;
+void GameSession::use_pack(std::vector<def::PackLayer> layers) {
+    packs_ = std::move(layers);
+    pack_.use(nullptr, packs_);
+    available_tiles_ = 0;
+    for (unsigned level = 0; level < levels_.size(); ++level) {
+        bool replaces = pack_.replacement(render::level_backdrop_key(level)) != nullptr;
+        for (unsigned tile = 0; !replaces && tile < assets::kTileIdCount; ++tile)
+            replaces = pack_.replacement(render::level_tile_key(level, tile)) != nullptr;
+        if (replaces) available_tiles_ |= 1u << level;
     }
-    cached_level_ = level;
-    return true;
+    rendered_ = false;
 }
 
-bool GameSession::set_tiles(int level, int side, std::vector<u8> indices) {
-    if (level < 0 || level >= 16 ||
-        !sheets_[level].load_indexed({16, 16, 16}, 4, side, side, std::move(indices), 16)) return false;
-    if (level == cached_level_) cached_level_ = -1;
-    available_tiles_ |= 1u << level;
-    rendered_ = false;
-    return true;
+int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLayers& layer, LogicalTime now) {
+    if (layer.mapped_level < 0) return 1;
+    constexpr int backdrop = assets::kTileIdCount;
+    std::array<const def::Image*, backdrop + 1> images{};
+    std::array<bool, backdrop + 1> sampled{};
+    const auto index_of = [&](int address) { return address < -1 ? backdrop : address / 256; };
+    int density = 1;
+    for (const int address : layer.addresses) {
+        if (address == -1) continue;
+        const int index = index_of(address);
+        if (sampled[index]) continue;
+        sampled[index] = true;
+        const auto key = index == backdrop ? render::level_backdrop_key(layer.mapped_level) :
+                                              render::level_tile_key(layer.mapped_level, index);
+        const int width = index == backdrop ? kScreenWidth : 16;
+        const int height = index == backdrop ? kScreenHeight : 16;
+        const auto* art = pack_.frame(key, width, height, {}, now.seconds(), 0);
+        images[index] = art;
+        if (art) {
+            density = std::max(density, art->width() / width);
+            def::PackUsage::record(key, def::PackUse::drawn);
+        }
+    }
+    if (std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
+    std::array<def::Color, 256> palette;
+    std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
+        return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
+    });
+    const auto stride = image.width * density;
+    enlarged_.resize(std::size_t(stride) * image.height * density);
+    for (int y = 0; y < image.height * density; ++y)
+        for (int x = 0; x < stride; ++x) {
+            const auto offset = (y / density) * image.width + x / density;
+            const auto original = image.xrgb[offset];
+            u32& out = enlarged_[y * stride + x];
+            out = original;
+            const int address = layer.addresses[offset];
+            if (address == -1) continue;
+            const bool background = address < -1;
+            const auto* art = images[index_of(address)];
+            if (!art) continue;
+            const int width = background ? kScreenWidth : 16;
+            const int height = background ? kScreenHeight : 16;
+            const int texel = background ? -2 - address : address % 256;
+            const int sx = ((texel % width) * density + x % density) * art->width() / (width * density);
+            const int sy = ((texel / width) * density + y % density) * art->height() / (height * density);
+            const auto color = art->pixel(sx, sy, palette);
+            if (color.a == 255) {
+                out = def::xrgb(color);
+            } else if (color.a) {
+                const auto mix = [&](unsigned fg, unsigned shift) {
+                    return u8((fg * color.a + ((original >> shift) & 255) * (255 - color.a) + 127) / 255);
+                };
+                out = def::xrgb({mix(color.r, 16), mix(color.g, 8), mix(color.b, 0)});
+            }
+        }
+    image.width *= density;
+    image.height *= density;
+    image.xrgb.swap(enlarged_);
+    return density;
 }
 
 const FrameView& GameSession::frame() {
     const LogicalTime now = game_->now();
     if (rendered_ && rendered_pushes_ == stats_.pushes && same_settings(rendered_settings_, present_) &&
-        (rendered_at_ == now || !time_dependent(present_)))
+        (rendered_at_ == now || (!time_dependent(present_) && !(present_.tile_levels & available_tiles_))))
         return view_;
     look_ahead();
     def::Measure timing(diagnostics_, def::Phase::render);
@@ -225,23 +265,12 @@ const FrameView& GameSession::frame() {
     rendered_at_ = now;
     rendered_settings_ = present_;
     auto settings = present_;
-    settings.tile_levels &= (available_tiles_ | candidates_);
+    settings.tile_levels &= available_tiles_;
     if (options_.camera_debug) settings.tile_levels = 0;
     presenter_->render(now, settings, pictures_[1]);
     const auto& layer = presenter_->layers();
-    int density = 1;
     if (!settings.tile_levels && !enlarged_.empty()) std::vector<u32>().swap(enlarged_);
-    if (resolve_tiles(layer.mapped_level)) {
-        auto& image = pictures_[1];
-        const auto& sheet = sheets_.at(layer.mapped_level);
-        density = sheet.scale();
-        sheet.render<u32>(image.width, image.height, image.xrgb,
-            [&](int x, int y) { return layer.addresses[y * image.width + x]; },
-            layer.colours, enlarged_);
-        image.width *= density;
-        image.height *= density;
-        image.xrgb.swap(enlarged_);
-    }
+    const int density = resolve_pack(pictures_[1], layer, now);
     if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1]);
     ++stats_.renders;
     const render::RgbFrame& old = pictures_[0];

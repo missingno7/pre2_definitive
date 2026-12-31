@@ -33,7 +33,7 @@
 // A presenter interpolates only between sprites of equal id (gen included).
 #pragma once
 
-#include <definitive/sprite_effect.hpp>
+#include <definitive/scene_text.hpp>
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -178,6 +178,8 @@ struct SceneSprite {
     i16 world_y = 0;
     i16 screen_x = 0;       // left column and top row as the pass placed them (SpriteScreenX,
     i16 screen_y = 0;       // SpriteTopRow): camera, FineScroll and ShakeRows already applied
+    u8 gorilla_part = 0xFF; // authored part, independent of the slot's painter order
+    bool burst_pickup = false;
 };
 
 // A normal pass between black passes still belongs to the same hurt interval.
@@ -535,6 +537,11 @@ struct Scene {
     Transition transition;
     GameplayScene game;     // kind == Gameplay
     ScreenScene screen;     // kind == Screen
+
+    // The planar publication stays authoritative for pixels and its interleaved draw passes.
+    // Build the portable view only for consumers that need it.
+    def::SceneSnapshot objects() const;
+    std::vector<def::SceneText> text() const;
 };
 
 }  // namespace pre2

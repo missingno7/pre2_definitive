@@ -285,7 +285,7 @@ std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) c
         if (ctx.pad) return name(ctx.pad_style == PadStyle::Nintendo ? PadSlot::East : PadSlot::South) + ": change, " + name(PadSlot::West) + ": clear";
         return ctx.touch ? "Tap a field to change it" : "Enter: change, Del: clear";
     }
-    if (r->id == SettingId::HdTiles && !ctx.hd_tiles) return "Level 0 needs gamedata/tiles-00.bmp.";
+    if (r->id == SettingId::HdTiles && !ctx.hd_tiles) return "Load a named level art pack with --pack.";
     if (r->id == SettingId::Filter) {
         if (settings.hd_tiles && ctx.hd_tiles) return "HD tiles skip pixel enlargement.";
         return std::string(def::scaler(settings.filter).description);

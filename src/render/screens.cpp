@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-#include "game/tables/frontend.hpp"
+#include "game/captions.hpp"
 #include "render/blit.hpp"
 
 namespace pre2::render {
@@ -204,14 +204,9 @@ void draw_scroll(const ScrollView& v, const assets::GameAssets& art, ScrollLayer
     if (layers == ScrollLayers::Background || !v.caption_visible) return;
     const CaptionSeam seam = caption_seam(v);
     const int align = repeat(v.x, 8);
-    if (v.screen == ScrollScreen::ModeSelect) {
-        draw_caption(art, seam, align, tables::kTextMode, 96, 80, 32, left, out);
-        draw_caption(art, seam, align, v.caption_expert ? tables::kTextExpert : tables::kTextBeginner, 64, 114, 24, left, out);
-    } else {
-        draw_caption(art, seam, align, tables::kTextEnterCode, 40, 72, 24, left, out);
-        const char* boxes = reinterpret_cast<const char*>(v.caption_boxes.data());
-        draw_caption(art, seam, align, std::string_view(boxes, v.caption_boxes.size()), 104, 122, 32, left, out);
-    }
+    scroll_captions(v, [&](std::string_view text, int x, int y, int advance, std::string_view) {
+        draw_caption(art, seam, align, text, x, y, advance, left, out);
+    });
 }
 
 }  // namespace

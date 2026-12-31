@@ -1,3 +1,5 @@
+#include <definitive/sdl_pack.hpp>
+#include <iostream>
 // Prehistorik 2 Definitive: the program.
 //
 // Finds the game files, reads the settings, starts the platform (window, audio, input) and runs
@@ -295,24 +297,43 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         platform::print_err("simulation trap (UnreachableQuirk) at start-up: %s\n", e.what());
         return kExitTrap;
     }
+    const auto pack_commands = unsigned(!o.export_pack.empty()) + !o.check_pack.empty() + !o.test_pack.empty();
+    try {
+        if (pack_commands > 1) throw std::invalid_argument("Choose one pack command");
+        if (pack_commands || !o.packs.empty()) {
+            const auto catalog = session->pack_catalog();
+            if (!o.export_pack.empty()) {
+                def::export_pack(catalog, o.export_pack);
+                return 0;
+            }
+            if (!o.test_pack.empty()) {
+                def::export_test_packs(catalog, o.test_pack);
+                return 0;
+            }
+            if (!o.check_pack.empty()) {
+                const auto layer = def::load_pack(catalog, o.check_pack, def::sdl::read_pack_png);
+                def::report_pack(std::cout, layer);
+                return std::ranges::any_of(layer.checks, [](const auto& entry) {
+                    return entry.status == def::PackStatus::unknown || entry.status == def::PackStatus::invalid;
+                }) ? 2 : 0;
+            }
+            std::vector<def::PackLayer> layers;
+            for (const auto& pack : o.packs) {
+                layers.push_back(def::load_pack(catalog, pack, def::sdl::read_pack_png));
+                for (const auto& entry : layers.back().checks)
+                    if (entry.status == def::PackStatus::unknown || entry.status == def::PackStatus::invalid)
+                        platform::print_err("Pack item %s: %s\n", entry.name.c_str(), entry.detail.c_str());
+            }
+            session->use_pack(std::move(layers));
+        }
+    } catch (const std::exception& e) {
+        platform::print_err("%s\n", e.what());
+        return 2;
+    }
     platform::print_out("game data: %s\n", data.dir.string().c_str());
 
     auto p = std::make_unique<platform::Platform>(cfg);
     if (p->diagnostics().enabled) session->set_diagnostics(&p->diagnostics());
-    std::array<std::filesystem::path, 16> files;
-    unsigned candidates = 0;
-    for (int level = 0; level < 16; ++level) {
-        char file[24];
-        std::snprintf(file, sizeof file, "tiles-%02d.bmp", level);
-        files[level] = data.dir / file;
-        std::error_code ec;
-        if (std::filesystem::is_regular_file(files[level], ec)) candidates |= 1u << level;
-    }
-    if (candidates) session->set_tile_source(candidates, [files](int level, int& side) {
-        auto pixels = platform::load_tiles(files.at(level), side);
-        platform::print_out("Tiles %02d: %s\n", level, pixels.empty() ? "unreadable" : "decoded");
-        return pixels;
-    });
     session->open_audio(p->audio().available() ? static_cast<u32>(p->audio().sample_rate()) : 0, p->audio().channels());
     platform::print_out("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
     if (p->audio().available()) platform::print_out(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);

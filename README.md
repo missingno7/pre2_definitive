@@ -328,7 +328,7 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 | `frame_cap` | presents per second, 0 = no cap | `0` |
 | `scaling` | `fit` preserves proportions, `integer` uses whole steps when possible, `stretch` fills the window | `fit` |
 | `filter` | `nearest`, `linear`, `pixel-art`, `contour` | `nearest` |
-| `hd_tiles` | use optional indexed tile sheets for levels that have one | off |
+| `hd_tiles` | use a named pack's level tiles and backdrops | off |
 | `audio` | `enhanced`, `original` | `enhanced` |
 | `volume`, `music_volume`, `effects_volume` | 0..100 (the last two with `enhanced` audio) | `100` |
 | `mute` | Boolean | off |
@@ -355,17 +355,10 @@ The game reads existing `integer_scaling` preferences and still accepts
 
 ### Optional HD tiles
 
-Place `tiles-00.bmp` through `tiles-15.bmp` in your selected game data folder,
-using the level's zero-based decimal number. Each sheet is an 8-bit indexed BMP,
-512, 768 or 1024 pixels square. Lay out 256 tiles in a 16 by 16 grid, left to right
-in tile ID order with no gaps. Use indices 0 through 15. The live game palette
-supplies the colours, including during fades.
-
-Enable **HD tiles** or use `--hd-tiles on`. Missing sheets leave the original level
-art in place. The game decodes a sheet only when it displays that level with HD
-enabled. It retains one file at a time. Restart after correcting a malformed sheet.
-Sprites, the background and the HUD keep their original art.
-No replacement graphics are included.
+Load a pack with `--pack DIR` and enable **HD tiles** or use `--hd-tiles on`.
+Packs can replace each level's tiles and backdrop. Missing entries retain the
+original art. Export, validation and generated test packs are documented in
+[Named level art](docs/pack-presentation.md).
 
 ## How accurate is it?
 

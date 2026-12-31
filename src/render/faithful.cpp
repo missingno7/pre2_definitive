@@ -48,10 +48,10 @@ constexpr bool kSeamlessBackdrop[assets::kLevelCount] = {true, true, true, false
 
 // ---- backdrop, tiles, foreground --------------------------------------------------------------
 
-u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, int left, BackdropPolicy mode) {
+int backdrop_address(const assets::LevelAssets& level, int x, int y, int w, int left, BackdropPolicy mode) {
     constexpr int kWidth = kScreenWidth, kHeight = kScreenHeight;   // the BACKn picture
     const assets::IndexedImage& b = level.backdrop;
-    if (y < 0 || y >= kHeight || b.width != kWidth || b.height < kHeight) return 0;
+    if (y < 0 || y >= kHeight || b.width != kWidth || b.height < kHeight) return -1;
     int sx = x - left;
     const int id = level.info.id;
     if (id >= 0 && id < assets::kLevelCount && kSeamlessBackdrop[id]) {
@@ -64,8 +64,13 @@ u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, int left, Bac
         if (sx < 0) sx += 2 * kWidth;
         if (sx >= kWidth) sx = 2 * kWidth - 1 - sx;
     }
-    if (sx < 0 || sx >= kWidth) return 0;
-    return b.at(sx, y);
+    if (sx < 0 || sx >= kWidth) return -1;
+    return y * kWidth + sx;
+}
+
+u8 backdrop(const assets::LevelAssets& level, int x, int y, int w, int left, BackdropPolicy mode) {
+    const auto address = backdrop_address(level, x, y, w, left, mode);
+    return address < 0 ? 0 : level.backdrop.pixels[address];
 }
 
 // BACKn is already decoded at 320 columns. For wider windows expand it once
@@ -273,6 +278,10 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int
         const int first = std::max(top, shake - raster_y);
         const int end = std::min({ph, kScreenHeight + shake, map_rows * 16 + shake - raster_y});
         if (first < end && left < right) {
+            if (layers && layers->mapped_level >= 0)
+                for (int y = first; y < end; ++y)
+                    for (int x = left; x < right; ++x)
+                        layers->addresses[y * w + x] = -2 - backdrop_address(level, x, y - shake, w, backdrop_left, policy);
             if (right - left == w) {
                 std::memcpy(&im.at(0, first), background + (first - shake) * w, static_cast<std::size_t>(end - first) * w);
             } else {
@@ -328,6 +337,11 @@ void draw_tiles(const GameplayScene& g, const RenderAssets& a, int raster_x, int
                 }
                 if (patch) {
                     const int sy = by + y - oy;
+                    if (layers && layers->mapped_level >= 0)
+                        for (int i = 0; i < count; ++i)
+                            if (cls == assets::kTileTransparent || !src[i])
+                                layers->addresses[y * w + x0 + i] =
+                                    -2 - backdrop_address(level, bx + i, sy, w, backdrop_left, policy);
                     if (background && bx >= 0 && bx + count <= w && sy >= 0 && sy < kScreenHeight) {
                         std::memcpy(dst, background + sy * w + bx, static_cast<std::size_t>(count));
                     } else {

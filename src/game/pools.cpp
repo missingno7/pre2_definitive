@@ -101,6 +101,7 @@ RopeDot& point_at(GameState& s, unsigned n) {
 }
 
 const CreatureSlot& creature_at(const GameState& s, unsigned c) { return creature_at(const_cast<GameState&>(s), c); }
+const PoolSlot& particle_at(const GameState& s, unsigned n) { return particle_at(const_cast<GameState&>(s), n); }
 const PoolSlot& draw_list_at(const GameState& s, unsigned n) { return draw_list_at(const_cast<GameState&>(s), n); }
 const TerrainSlot& terrain_at(const GameState& s, unsigned n) { return terrain_at(const_cast<GameState&>(s), n); }
 

@@ -47,6 +47,10 @@ inline constexpr bool is_rubble_frame(u16 frame_number) {
 // they fall through the scenery and cannot be taken.
 inline constexpr u16 kExtraSignFrame = 0xE5;
 
+inline constexpr bool can_be_taken(u16 frame) {
+    return frame != kExtraSignFrame && !is_rubble_frame(frame);
+}
+
 // A particle accepts the player's touch only once its life is at most BCh: ten frames after its
 // spawn (the burst starts at C6h).
 inline constexpr u16 kParticleLife = 0xC6;

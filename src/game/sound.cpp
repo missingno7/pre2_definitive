@@ -45,6 +45,11 @@ void start_song(Sim& g, u8 slot) {
 // Original: StartSoundEffect. The effect voice is the audio engine's; the command carries the
 // effect number and the source position the reconstruction tags it with.
 void start_sound_effect(Sim& g, Sfx id, AudioSource source) {
+    const unsigned slot = source.kind == AudioSourceKind::Player ? kSlotPlayer : source.slot;
+    if (slot != 0xff && slot < g.st.present.slot_generation.size()) {
+        source.visual = def::VisualId{slot, g.st.present.slot_generation[slot]};
+        source.epoch = g.st.present.level_epoch;
+    }
     g.out.audio.push_back(AudioCommand{AudioCommandKind::SoundEffect, static_cast<u16>(id), source});
 }
 

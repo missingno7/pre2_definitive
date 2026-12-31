@@ -38,6 +38,8 @@ struct AudioSource {
     i16 y = 0;
     u8 slot = 0xFF;              // the render slot of a Record / Boss source (the reconstruction's
                                  // src_ref); FFh none. Observation only.
+    std::optional<def::VisualId> visual{};
+    u32 epoch{};
 };
 
 struct AudioCommand {

@@ -44,6 +44,7 @@ RopeDot& point_at(GameState& s, unsigned n);
 inline assets::Spawner& spawner_of(GameState& s, unsigned c) { return s.live.spawners.records[creature_at(s, c).owner.index]; }
 // Read-only views of the same records (presentation readers such as the margin capture).
 const CreatureSlot& creature_at(const GameState& s, unsigned c);
+const PoolSlot& particle_at(const GameState& s, unsigned n);
 const PoolSlot& draw_list_at(const GameState& s, unsigned n);
 const TerrainSlot& terrain_at(const GameState& s, unsigned n);
 

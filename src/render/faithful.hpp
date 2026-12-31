@@ -104,7 +104,7 @@ void gameplay_placements(const Scene& scene, const RenderAssets& assets, const G
 // One presenter's reusable palette indices. The backdrop depends on the level, layout and
 // aperture origin. Palette and animation changes can reuse it.
 struct GameplayLayers {
-    // Optional source address per visible pixel. -1 leaves the original intact.
+    // Visible source: tile*256 + offset, -1 for native pixels, -2 - offset in the backdrop.
     int mapped_level = -1;
     std::vector<int> addresses;
     std::vector<u8> coverage;

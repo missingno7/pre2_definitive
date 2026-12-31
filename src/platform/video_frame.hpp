@@ -25,7 +25,6 @@ using VideoFrame = def::XrgbFrame;
 // or commands for the output-resolution renderer. Version guards bitmap uploads.
 using UiLayer = def::UiLayer;
 
-std::vector<u8> load_tiles(const std::filesystem::path& file, int& side);
 void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui);
 
 inline constexpr double kPixelAspect320x200On4x3 = (4.0 / 3.0) * 200.0 / 320.0;   // 5/6

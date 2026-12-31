@@ -12,6 +12,8 @@ const char* usage() {
     return "pre2_definitive [options]\n"
            "  --data DIR           the folder with the original game files (else $PRE2_GAME_DATA,\n"
            "                       <exe folder>/gamedata, <user data folder>/gamedata)\n"
+           "  --pack DIR           layer a named asset pack over the original level art\n"
+           "  --export-pack DIR | --check-pack DIR | --test-pack DIR\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
            "  --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle\n"
            "  --integer            integer scaling (= --integer-scaling on)\n"
@@ -99,6 +101,10 @@ Options parse_options(int argc, char** argv) {
         {"-h", flag<&O::help>},
 #endif
         {"--data", assign<&O::data>},
+        {"--export-pack", assign<&O::export_pack>},
+        {"--check-pack", assign<&O::check_pack>},
+        {"--test-pack", assign<&O::test_pack>},
+        {"--pack", [](O& o, Arguments& a) { o.packs.emplace_back(a.value()); }},
         {"--settings", assign<&O::settings_file>},
 #ifdef PRE2_CLIENT_PROBE
         {"--selftest-shot", assign<&O::selftest_shot>},

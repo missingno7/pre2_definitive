@@ -1,5 +1,4 @@
 #include <SDL3/SDL.h>
-#include <definitive/sdl_bitmap.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -15,18 +14,6 @@ PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel
     if (out_w <= 0 || out_h <= 0 || frame_w <= 0 || frame_h <= 0) return {};
     return def::fit_frame({0, 0, out_w, out_h}, frame_w, frame_h,
                           pixel_aspect > 0.0 ? pixel_aspect : 1.0, mode);
-}
-
-std::vector<u8> load_tiles(const std::filesystem::path& file, int& side) {
-    side = 0;
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(file, ec) || std::filesystem::file_size(file, ec) > 2 * 1024 * 1024) return {};
-    auto bytes = file.u8string();
-    auto path = reinterpret_cast<const char*>(bytes.c_str());
-    auto image = def::sdl::indexed_sheet(path, {16, 16, 16}, 4);
-    if (!image.width) SDL_Log("Ignoring invalid tile sheet %s", path);
-    side = image.width;
-    return std::move(image.pixels);
 }
 
 #ifdef PRE2_TTF
