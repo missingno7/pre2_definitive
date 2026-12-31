@@ -141,7 +141,7 @@ void Platform::Impl::set_fullscreen(bool on) {
     return;
 #endif
     if (def::sdl::fixed_display()) on = true;
-    if (!def::sdl::Display::fullscreen(window, on)) {
+    if (!display->set_fullscreen(on)) {
         SDL_Log("fullscreen: %s", SDL_GetError());
         SDL_ClearError();
         return;

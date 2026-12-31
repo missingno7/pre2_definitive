@@ -81,18 +81,12 @@ constexpr const char* kTabNames[kOverlayTabs] = {"Display", "Window", "Game", "A
 
 // Colours.
 using namespace dialog_colour;
-constexpr u32 kTabOn = argb(0x4A5A88);
 constexpr u32 kField = argb(0x465270);   // the frame of a key or button that can be chosen
-constexpr u32 kWarn = argb(0xFF9070);
 
 // The Touch tab is the last one, and only there with touch controls.
 int tab_count(const OverlayContext& ctx) { return ctx.touch ? kOverlayTabs : kOverlayTabs - 1; }
 
-// `s` cut to `max_chars` characters.
-std::string fit(const std::string& s, int max_chars) {
-    if (max_chars <= 0) return {};
-    return static_cast<int>(s.size()) <= max_chars ? s : s.substr(0, static_cast<std::size_t>(max_chars));
-}
+using def::fit_menu_text;
 
 }  // namespace
 
@@ -312,16 +306,14 @@ UiAction Overlay::tap(int x, int y, Settings& s, const OverlayContext& ctx) {
         cancel_capture();
         return {};
     }
-    if (!panel_.contains(x, y) || close_.contains(x, y)) return {UiAction::Kind::Close};
-    for (int t = 0; t < tab_count(ctx); ++t) {
-        if (tabs_[t].contains(x, y)) {
-            note_.clear();
-            if (static_cast<int>(tab_) != t) {
-                tab_ = static_cast<OverlayTab>(t);
-                select_first();
-            }
-            return {};
+    if (!panel_.bounds.contains(x, y) || panel_.close.contains(x, y)) return {UiAction::Kind::Close};
+    if (const auto tab = panel_.tab_at(x, y, tab_count(ctx))) {
+        note_.clear();
+        if (static_cast<int>(tab_) != *tab) {
+            tab_ = static_cast<OverlayTab>(*tab);
+            select_first();
         }
+        return {};
     }
     if (auto hit = def::first_hit(rows_.size(), x, y, [&](auto i) { return rows_[i].r; })) {
         const auto& r = rows_[*hit];
@@ -381,49 +373,26 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
     const int ty = (rh - 8) / 2;          // text offset in a row
     std::size_t most = 0;
     for (int t = 0; t < kOverlayTabs; ++t) most = std::max(most, overlay_rows(static_cast<OverlayTab>(t)).size());
-    const int header = 2 * rh + 6, footer = (ctx.touch ? 2 : 3) * rh + 4;
-    const int pw = std::min(c.width() - 4, ctx.touch ? 464 : 400);
-    const int ph = std::min(c.height() - 4, header + static_cast<int>(most) * rh + footer);
-    panel_ = {(c.width() - pw) / 2, (c.height() - ph) / 2, pw, ph};
-    const int px = panel_.x, py = panel_.y;
-    c.fill(panel_, kPanel);
-    c.frame(panel_, kBorder);
-
-    // Title and the close button.
-    c.text(px + 8, py + ty + 2, "SETTINGS", kTitle, 1, def::UiDraw::Align::left);
-    close_ = {px + pw - 8 * 7 - 6, py + 2, 8 * 7, rh};
-    c.frame(close_, kBorder);
-    c.text(close_.x + 4, close_.y + ty, "Close", kText);
-    // Tabs.
-    const int tw = (pw - 8) / tab_count(ctx);
-    for (int t = 0; t < tab_count(ctx); ++t) {
-        tabs_[t] = {px + 4 + t * tw, py + rh + 4, tw - 2, rh};
-        const bool on = t == static_cast<int>(tab_);
-        if (on) c.fill(tabs_[t], kTabOn);
-        c.frame(tabs_[t], kBorder);
-        const std::string name = fit(kTabNames[t], (tw - 4) / 8);
-        c.text(tabs_[t].x + (tabs_[t].w - UiCanvas::text_width(name)) / 2, tabs_[t].y + ty, name, on ? kTitle : kText);
-    }
-
-    // Rows, scrolled so the selection is visible.
-    const int top = py + header, visible = std::max(1, (ph - header - footer) / rh);
+    panel_.draw(c, std::span(kTabNames, tab_count(ctx)), static_cast<int>(tab_), int(most),
+                rh, ctx.touch ? 464 : 400, ctx.touch ? 2 : 3, def::UiDraw::Align::left);
+    const int px = panel_.bounds.x;
+    const int visible = panel_.visible, chars = panel_.chars;
     cursor_.reveal(static_cast<int>(rows.size()), visible);
-    const int chars = (pw - 16) / 8;
     for (int i = cursor_.first; i < static_cast<int>(rows.size()) && i < cursor_.first + visible; ++i) {
         const OverlayRow& row = rows[static_cast<std::size_t>(i)];
-        const Rect r{px + 4, top + (i - cursor_.first) * rh, pw - 8, rh};
+        const Rect r = panel_.row(i - cursor_.first);
         if (i == 0 && (tab_ == OverlayTab::Keys || tab_ == OverlayTab::Gamepad)) {
             c.text(r.x + 4 + 8 * kPrimaryColumn, r.y + ty, "Primary", kMuted, 1, def::UiDraw::Align::left);
             c.text(r.x + 4 + 8 * kSecondaryColumn, r.y + ty, "Secondary", kMuted, 1, def::UiDraw::Align::left);
         }
         if (!row.editable()) {
-            c.text(r.x + 4, r.y + ty, fit(row.text, chars), kMuted, 1, def::UiDraw::Align::left);
+            c.text(r.x + 4, r.y + ty, fit_menu_text(row.text, chars), kMuted, 1, def::UiDraw::Align::left);
             rows_.push_back({i, r, r.x + r.w});
             continue;
         }
         if (i == cursor_.row) c.fill(r, kSelected);
         if (row.kind == OverlayRow::Kind::Reset || row.kind == OverlayRow::Kind::EditTouch) {
-            c.text(r.x + 4, r.y + ty, fit(row.text, chars), kValue, 1, def::UiDraw::Align::left);
+            c.text(r.x + 4, r.y + ty, fit_menu_text(row.text, chars), kValue, 1, def::UiDraw::Align::left);
             rows_.push_back({i, r, r.x});
             continue;
         }
@@ -437,7 +406,7 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
                 const Rect cell{at - 4, r.y + 1, std::min(w, r.x + r.w - at), rh - 2};
                 if (i == cursor_.row && which == which_) c.fill(cell, kTabOn);
                 c.frame(cell, i == cursor_.row && which == which_ ? kTitle : kField);
-                c.text(at, r.y + ty, fit(name, (cell.w - 6) / 8), name == "-" ? kMuted : kValue);
+                c.text(at, r.y + ty, fit_menu_text(name, (cell.w - 6) / 8), name == "-" ? kMuted : kValue);
             }
             rows_.push_back({i, r, second});
             continue;
@@ -448,13 +417,12 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
         const int value_x = c.setting_row(r, item, item.enabled ? kText : kMuted, item.enabled ? kValue : kMuted);
         rows_.push_back({i, r, value_x});
     }
-    if (cursor_.first > 0) c.text(px + pw - 14, top - 9, "\x1E", kMuted);
-    if (cursor_.first + visible < static_cast<int>(rows.size())) c.text(px + pw - 14, top + visible * rh, "\x1F", kMuted);
+    panel_.scroll_indicators(c, cursor_.first, int(rows.size()));
 
     // Footer: about the selected row, how to go on, and why edits are not saved.
-    const int fy = py + ph - footer + 2;
+    const int fy = panel_.footer;
     const std::string about = help(ctx, s);
-    c.text(px + 8, fy + ty, fit(about, chars), note_.empty() ? kText : kTitle, 1, def::UiDraw::Align::left);
+    c.text(px + 8, fy + ty, fit_menu_text(about, chars), note_.empty() ? kText : kTitle, 1, def::UiDraw::Align::left);
     std::string keys = "Arrows: choose and change", more = "Tab: next page, Esc: close";
     if (ctx.pad) {
         const bool swapped = ctx.pad_style == PadStyle::Nintendo;
@@ -464,18 +432,17 @@ void Overlay::draw(UiCanvas& c, const Settings& s, const OverlayContext& ctx) {
     } else if (ctx.touch) {
         keys = more = "Tap to change. Drag to scroll.";
     }
-    if (footer > 2 * rh + 4) c.text(px + 8, fy + rh + ty, fit(keys, chars), kMuted, 1, def::UiDraw::Align::left);
-    const int last = fy + footer - 4 - rh + ty;
-    if (!ctx.save_problem.empty()) c.text(px + 8, last, fit(ctx.save_problem, chars), kWarn);
-    else c.text(px + 8, last, fit(more, chars), kMuted, 1, def::UiDraw::Align::left);
+    if (!ctx.touch) c.text(px + 8, fy + rh + ty, fit_menu_text(keys, chars), kMuted, 1, def::UiDraw::Align::left);
+    const int last = fy + (ctx.touch ? 1 : 2) * rh + ty;
+    if (!ctx.save_problem.empty()) c.text(px + 8, last, fit_menu_text(ctx.save_problem, chars), kWarn);
+    else c.text(px + 8, last, fit_menu_text(more, chars), kMuted, 1, def::UiDraw::Align::left);
     if (capturing()) draw_capture(c);
 }
 
 // ---- the pause dialog ---------------------------------------------------------------------------
 
 void PauseMenu::open(bool offer_levels, bool in_game, bool touch) {
-    open_ = true;
-    cursor_.row = 0;
+    menu_.open();
     count_ = 0;
     for (int i = 0; i < kMaxItems; ++i) {
         const auto it = static_cast<Item>(i);
@@ -499,45 +466,28 @@ UiAction PauseMenu::activate(int item) {
 }
 
 UiAction PauseMenu::command(UiCommand c) {
-    if (!open_) return {};
+    if (!is_open()) return {};
     const int n = count_;
     switch (c) {
-        case UiCommand::Up: cursor_.step(n, -1); return {};
-        case UiCommand::Down: cursor_.step(n, 1); return {};
-        case UiCommand::Activate: return activate(cursor_.row);
+        case UiCommand::Up: menu_.step(n, -1); return {};
+        case UiCommand::Down: menu_.step(n, 1); return {};
+        case UiCommand::Activate: return activate(menu_.item());
         case UiCommand::Close: return {UiAction::Kind::Resume};
         default: return {};
     }
 }
 
 UiAction PauseMenu::tap(int x, int y) {
-    if (!open_) return {};
-    if (auto hit = def::first_hit(count_, x, y, [&](auto i) { return items_[i]; })) {
-        cursor_.select(static_cast<int>(*hit), count_);
-        return activate(cursor_.row);
-    }
-    return {};   // a tap beside the buttons keeps the dialog open
+    if (const auto hit = menu_.tap(x, y)) return activate(*hit);
+    return {};
 }
 
 void PauseMenu::draw(UiCanvas& c, bool touch) {
-    c.fill({0, 0, c.width(), c.height()}, kDim);
-    if (!open_) return;
-    static constexpr const char* kNames[kMaxItems] = {"Resume", "Select level", "Settings", "Edit touch layout", "Lose a life", "End game", "Quit"};
-    int bw = 8 * 12;
-    for (int i = 0; i < count_; ++i) bw = std::max(bw, UiCanvas::text_width(kNames[static_cast<int>(shown_[i])]) + 16);
-    const int button_h = touch ? 26 : 16, gap = touch ? 8 : 4;
-    const int ph = 20 + count_ * (button_h + gap) + 6, pw = bw + 32;
-    const Rect panel{(c.width() - pw) / 2, (c.height() - ph) / 2, pw, ph};
-    c.fill(panel, kPanel);
-    c.frame(panel, kBorder);
-    c.text(panel.x + (pw - UiCanvas::text_width("PAUSED")) / 2, panel.y + 6, "PAUSED", kTitle);
-    for (int i = 0; i < count_; ++i) {
-        const char* name = kNames[static_cast<int>(shown_[i])];
-        items_[i] = {panel.x + 16, panel.y + 20 + i * (button_h + gap), bw, button_h};
-        if (i == cursor_.row) c.fill(items_[i], kSelected);
-        c.frame(items_[i], kBorder);
-        c.text(items_[i].x + (bw - UiCanvas::text_width(name)) / 2, items_[i].y + (button_h - 8) / 2, name, kText);
-    }
+    constexpr std::string_view names[]{"Resume", "Select level", "Settings", "Edit touch layout",
+                                       "Lose a life", "End game", "Quit"};
+    std::array<std::string_view, kMaxItems> shown;
+    for (int i = 0; i < count_; ++i) shown[i] = names[static_cast<int>(shown_[i])];
+    menu_.draw(c, std::span(shown.data(), count_), touch);
 }
 
 }  // namespace pre2::app

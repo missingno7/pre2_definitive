@@ -112,8 +112,7 @@ private:
     LogicalDuration capture_left_{};
     std::string note_;   // why the last key or button was not taken
     // Layout of the last draw, for tap().
-    Rect panel_{}, close_{};
-    Rect tabs_[kOverlayTabs]{};
+    def::BitmapSettingsPanel panel_;
     struct RowRect {
         int row;
         Rect r;
@@ -130,9 +129,9 @@ public:
     enum class Item : u8 { Resume, Levels, Settings, TouchButtons, LoseLife, EndGame, Quit, Count };
 
     void open(bool offer_levels = false, bool in_game = false, bool touch = false);
-    void close() { open_ = false; }
-    bool is_open() const { return open_; }
-    int item() const { return cursor_.row; }            // index into the items shown
+    void close() { menu_.close(); }
+    bool is_open() const { return menu_.is_open(); }
+    int item() const { return menu_.item(); }            // index into the items shown
     int item_count() const { return count_; }
     Item item_at(int i) const { return shown_[i]; }
 
@@ -144,11 +143,9 @@ private:
     static constexpr int kMaxItems = static_cast<int>(Item::Count);
     UiAction activate(int item);
 
-    bool open_ = false;
-    def::MenuCursor cursor_;
+    def::BitmapPauseMenu menu_;
     int count_ = 0;
     Item shown_[kMaxItems]{};
-    Rect items_[kMaxItems]{};
 };
 
 }  // namespace pre2::app

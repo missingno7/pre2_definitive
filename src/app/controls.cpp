@@ -1,6 +1,7 @@
 #include "app/controls.hpp"
 
 #include <definitive/bindings.hpp>
+#include <definitive/pad.hpp>
 #include <algorithm>
 #include <iterator>
 
@@ -69,23 +70,24 @@ constexpr KeyName kKeyNames[] = {
 };
 
 struct ButtonName {
-    const char* key;
+    def::PadControl control;
     const char* label[3];   // by PadStyle
 };
+using def::PadControl;
 constexpr ButtonName kButtonNames[] = {   // by PadSlot
-    {"south", {"A", "Cross", "B"}},
-    {"east", {"B", "Circle", "A"}},
-    {"west", {"X", "Square", "Y"}},
-    {"north", {"Y", "Triangle", "X"}},
-    {"back", {"Back", "Select", "Minus"}},
-    {"start", {"Start", "Start", "Plus"}},
-    {"left_stick", {"L stick", "L3", "L stick"}},
-    {"right_stick", {"R stick", "R3", "R stick"}},
-    {"left_shoulder", {"LB", "L1", "L"}},
-    {"right_shoulder", {"RB", "R1", "R"}},
-    {"left_trigger", {"LT", "L2", "ZL"}},
-    {"right_trigger", {"RT", "R2", "ZR"}},
-    {"none", {"-", "-", "-"}},
+    {PadControl::south, {"A", "Cross", "B"}},
+    {PadControl::east, {"B", "Circle", "A"}},
+    {PadControl::west, {"X", "Square", "Y"}},
+    {PadControl::north, {"Y", "Triangle", "X"}},
+    {PadControl::back, {"Back", "Select", "Minus"}},
+    {PadControl::start, {"Start", "Start", "Plus"}},
+    {PadControl::left_stick, {"L stick", "L3", "L stick"}},
+    {PadControl::right_stick, {"R stick", "R3", "R stick"}},
+    {PadControl::left_shoulder, {"LB", "L1", "L"}},
+    {PadControl::right_shoulder, {"RB", "R1", "R"}},
+    {PadControl::left_trigger, {"LT", "L2", "ZL"}},
+    {PadControl::right_trigger, {"RT", "R2", "ZR"}},
+    {PadControl::count, {"-", "-", "-"}},
 };
 static_assert(std::size(kButtonNames) == kPadSlots + 1);
 
@@ -130,11 +132,13 @@ std::string key_label(Key k, const KeyChars& chars) {
 }
 
 const char* button_name(PadSlot s, PadStyle style) { return kButtonNames[static_cast<std::size_t>(s)].label[static_cast<std::size_t>(style)]; }
-const char* button_key(PadSlot s) { return kButtonNames[static_cast<std::size_t>(s)].key; }
+const char* button_key(PadSlot s) {
+    return s == kNoButton ? "none" : def::pad_control_name(kButtonNames[static_cast<std::size_t>(s)].control);
+}
 
 bool find_button(std::string_view name, PadSlot& s) {
     for (std::size_t i = 0; i < std::size(kButtonNames); ++i) {
-        if (name != kButtonNames[i].key) continue;
+        if (name != button_key(static_cast<PadSlot>(i))) continue;
         s = static_cast<PadSlot>(i);
         return true;
     }

@@ -16,6 +16,7 @@
 #pragma once
 
 #include <definitive/settings_json.hpp>
+#include <definitive/settings_store.hpp>
 #include <array>
 #include <definitive/overlay.hpp>
 #include <definitive/scaler.hpp>
@@ -171,35 +172,6 @@ LoadResult load_settings(const std::filesystem::path& path, const Settings& defa
 // failure; the old file is then intact.
 bool save_settings(const std::filesystem::path& path, const SettingsDocument& doc, std::string& error);
 
-// The saved record and the run's active record (saved + command-line overrides).
-class SettingsStore {
-public:
-    SettingsStore(std::filesystem::path path, const Settings& defaults);
-    // Reads the file (if a path is set). Problems go to warnings().
-    void load();
-    // A command-line override, for this run only. False: unknown key or invalid value.
-    bool override_setting(std::string_view key, std::string_view value, std::string& error);
-    // The active fields `ids` changed (the overlay): copy them into the saved record and write the
-    // file. False when it could not be saved (the change still applies to the run).
-    bool commit(std::span<const SettingId> ids);
-    bool commit(SettingId id) { return commit(std::span(&id, 1)); }
-
-    const Settings& active() const { return active_; }
-    Settings& active() { return active_; }
-    const SettingsDocument& saved() const { return saved_; }
-    const std::filesystem::path& path() const { return path_; }
-    const Settings& defaults() const { return defaults_; }
-    const std::vector<std::string>& warnings() const { return warnings_; }
-    // Why edits are not saved ("" when they are).
-    const std::string& save_problem() const { return save_problem_; }
-
-private:
-    std::filesystem::path path_;
-    Settings defaults_;
-    SettingsDocument saved_;
-    Settings active_;
-    std::vector<std::string> warnings_;
-    std::string save_problem_;
-};
+using SettingsStore = def::SettingsStore<SettingsDocument, SettingId>;
 
 }  // namespace pre2::app

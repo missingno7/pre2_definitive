@@ -76,24 +76,17 @@ bool Platform::present_and_read(const VideoFrame& frame, const UiLayer* ui, std:
     }
 #endif
     if (!impl_->draw(frame, ui)) return false;
-    SDL_Surface* read = SDL_RenderReadPixels(impl_->renderer, nullptr);
-    SDL_Surface* made = read != nullptr ? SDL_ConvertSurface(read, SDL_PIXELFORMAT_XRGB8888) : nullptr;
-    if (made != nullptr) {
-        width = made->w;
-        height = made->h;
-        xrgb.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-        for (int y = 0; y < height; ++y)
-            std::memcpy(xrgb.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width),
-                        static_cast<const u8*>(made->pixels) + static_cast<std::ptrdiff_t>(y) * made->pitch, static_cast<std::size_t>(width) * 4);
+    const auto captured = def::sdl::read_frame(impl_->renderer, xrgb);
+    if (captured.width > 0) {
+        width = captured.width;
+        height = captured.height;
     } else {
         SDL_Log("reading the picture back: %s", SDL_GetError());
         SDL_ClearError();
     }
-    SDL_DestroySurface(made);
-    SDL_DestroySurface(read);
     impl_->display->present();
     ++impl_->presented;
-    return made != nullptr;
+    return captured.width > 0;
 }
 
 // Everything but showing it. False: nothing was drawn.

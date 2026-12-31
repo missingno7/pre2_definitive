@@ -5,11 +5,7 @@
 
 namespace pre2::app {
 
-namespace {
-bool in_circle(const TouchCircle& c, float x, float y, float reach) { return std::hypot(x - c.x, y - c.y) <= reach * c.r; }
-}  // namespace
-
-bool touch_hits(const TouchCircle& c, float x, float y) { return in_circle(c, x, y, 1.33f); }
+bool touch_hits(const TouchCircle& c, float x, float y) { return def::touch::contains({c.x, c.y, c.r}, x, y); }
 
 namespace {
 // Radius at 100%, in units of the shorter side of the screen.
@@ -65,7 +61,7 @@ TouchLayout touch_layout(float w, float h, const TouchArrangement& a) {
 }
 
 bool TouchLayout::takes_stick(float x, float y) const {
-    if (fixed_stick) return std::hypot(x - stick.x, y - stick.y) <= 1.5f * stick.r;
+    if (fixed_stick) return def::touch::contains({stick.x, stick.y, stick.r}, x, y, 1.5f);
     return x >= zone_from && x <= zone_to && y >= top_band;
 }
 
