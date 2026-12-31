@@ -55,7 +55,6 @@ struct TouchLayout {
     std::array<bool, kTouchButtons> hidden{};
     TouchCircle menu;                      // the button that opens and closes the pause dialog
     TouchCircle stick;                     // its place when it is fixed; its size always
-    float knob_radius = 0;
     bool fixed_stick = false, left_handed = false;
     float zone_from = 0, zone_to = 0;      // a finger between these x may take a stick that is not fixed
     float top_band = 0;                    // y < this does not (the menu corner lives here)
@@ -86,8 +85,8 @@ struct TouchKeys {
 
 class TouchControls {
 public:
-    static constexpr float kDeadZone = 0.28f;    // of the stick radius
-    static constexpr float kThreshold = 0.34f;   // per axis, of the stick radius
+    static constexpr float kDeadZone = def::touch::Stick::default_dead_zone;
+    static constexpr float kThreshold = def::touch::Stick::default_threshold;
 
     TouchControls();
     void set_size(float w, float h);
@@ -105,6 +104,11 @@ public:
     // Render model.
     const TouchLayout& layout() const { return layout_; }
     bool stick_active() const { return pad_.stick_active(); }
+    def::touch::StickView stick_view() const {
+        auto view = pad_.stick_view();
+        view.show_home |= layout_.fixed_stick;
+        return view;
+    }
     float base_x() const { return pad_.base_x(); }
     float base_y() const { return pad_.base_y(); }
     float knob_x() const { return pad_.knob_x(); }

@@ -260,8 +260,7 @@ private:
         Key pulse;
         TouchOffer offer;
         std::array<bool, kTouchButtons> held;
-        bool stick;
-        float base_x, base_y, knob_x, knob_y;
+        def::touch::StickView stick;
         bool operator==(const TouchPicture&) const = default;
     };
     std::optional<TouchPicture> shown_touch_;

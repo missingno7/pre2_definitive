@@ -46,7 +46,6 @@ TouchLayout touch_layout(float w, float h, const TouchArrangement& a) {
     }
     l.menu = place(TouchPart::Menu);
     l.stick = place(TouchPart::Stick);
-    l.knob_radius = 0.47f * l.stick.r;
     l.zone_from = a.left_handed ? 0.52f * w : 0;
     l.zone_to = a.left_handed ? w : 0.48f * w;
     l.top_band = 0.16f * h;

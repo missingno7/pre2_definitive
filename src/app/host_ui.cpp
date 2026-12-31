@@ -5,6 +5,7 @@
 #include <string>
 
 #include "app/display_layout.hpp"
+#include <definitive/touch_stick_draw.hpp>
 
 namespace pre2::app {
 
@@ -59,12 +60,7 @@ void Host::draw_touch(UiCanvas& c, int scale) {
     }
     if (!gameplay_ || by_pad) return;
     const int opacity = store_.active().touch_opacity;
-    if (l.fixed_stick && !touch_.stick_active()) {
-        draw_touch_part(c, TouchPart::Stick, l.stick, k, {false, false, false, false, opacity});
-    } else if (touch_.stick_active()) {
-        c.ring(touch_.base_x() * k, touch_.base_y() * k, l.stick.r * k, 2, line);
-        c.disc(touch_.knob_x() * k, touch_.knob_y() * k, l.knob_radius * k, held);
-    }
+    c.paint(def::touch::stick_drawing(touch_.stick_view(), float(k), opacity));
     for (std::size_t i = 0; i < kTouchButtons; ++i) {
         const auto b = static_cast<TouchButton>(i);
         if (touch_.shown(b)) draw_touch_part(c, static_cast<TouchPart>(i), l.button(b), k, {touch_.held(b), touch_.offer().flying, false, false, opacity});
@@ -90,8 +86,7 @@ UiLayer Host::ui() {
         for (std::size_t b = 0; b < kTouchButtons; ++b) buttons_held[b] = touch_.held(static_cast<TouchButton>(b));
         const TouchPicture touch{window_w_, window_h_, code_macro_active() ? macro_level_ : -1,
                                  menu_picture_, code_entry_, gameplay_, pad_in_use(), keypad_at_, pad_style_, pulse_key_,
-                                 touch_.offer(), buttons_held, touch_.stick_active(),
-                                 touch_.base_x(), touch_.base_y(), touch_.knob_x(), touch_.knob_y()};
+                                 touch_.offer(), buttons_held, touch_.stick_view()};
         if (shown_touch_ == touch) return canvas_.layer();
         shown_touch_ = touch;
     }
