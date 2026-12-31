@@ -297,33 +297,16 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         platform::print_err("simulation trap (UnreachableQuirk) at start-up: %s\n", e.what());
         return kExitTrap;
     }
-    const auto pack_commands = unsigned(!o.export_pack.empty()) + !o.check_pack.empty() + !o.test_pack.empty();
     try {
-        if (pack_commands > 1) throw std::invalid_argument("Choose one pack command");
-        if (pack_commands || !o.packs.empty()) {
+        const auto command = def::select_pack_command(o.export_pack, o.check_pack, o.test_pack);
+        if (command || !o.packs.empty()) {
             const auto catalog = session->pack_catalog();
-            if (!o.export_pack.empty()) {
-                def::export_pack(catalog, o.export_pack);
-                return 0;
-            }
-            if (!o.test_pack.empty()) {
-                def::export_test_packs(catalog, o.test_pack);
-                return 0;
-            }
-            if (!o.check_pack.empty()) {
-                const auto layer = def::load_pack(catalog, o.check_pack, def::sdl::read_pack_png);
-                def::report_pack(std::cout, layer);
-                return std::ranges::any_of(layer.checks, [](const auto& entry) {
-                    return entry.status == def::PackStatus::unknown || entry.status == def::PackStatus::invalid;
-                }) ? 2 : 0;
-            }
+            if (command) return def::run_pack_command(*command, catalog, def::sdl::read_pack_png);
+            const std::vector<std::filesystem::path> paths(o.packs.begin(), o.packs.end());
             std::vector<def::PackLayer> layers;
-            for (const auto& pack : o.packs) {
-                layers.push_back(def::load_pack(catalog, pack, def::sdl::read_pack_png));
-                for (const auto& entry : layers.back().checks)
-                    if (entry.status == def::PackStatus::unknown || entry.status == def::PackStatus::invalid)
-                        platform::print_err("Pack item %s: %s\n", entry.name.c_str(), entry.detail.c_str());
-            }
+            def::append_pack_layers(layers, catalog, paths, def::sdl::read_pack_png, [](const auto& entry) {
+                platform::print_err("Pack item %s: %s\n", entry.name.c_str(), entry.detail.c_str());
+            });
             session->use_pack(std::move(layers));
         }
     } catch (const std::exception& e) {
