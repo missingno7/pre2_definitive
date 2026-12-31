@@ -47,3 +47,15 @@ The `engine_tiles` test checks a 2× copy pixel for pixel in the faithful and
 wider views. It then changes every other subpixel and checks that the HUD
 stays intact. It also checks a backdrop-only pack, removal of the pack, a
 2× whole gorilla and pixel-exact fallback when a dot interrupts the parts.
+## Music
+
+The pack catalog names each original tracker module under `music/`. Exports
+use the game's enhanced stereo mixer at 48 kHz through the first repeated
+tracker row, with the return frame in `loopStart`. The score still runs on
+the original tracker clock during replacement playback.
+
+A replacement follows the song change and the normal volume, fade and
+pause controls. The original faithful mixer combines music and effects into
+one 8-bit block. A song with replacement music uses the enhanced effects
+mixer during playback so the original music is absent from the mix. The
+saved mixer choice applies again with the next unmodified tune.

@@ -194,6 +194,8 @@ private:
     std::optional<EnhancedPipe> enhanced_;
     std::string enhanced_error_;
     std::vector<AudioEvent> early_events_;
+    audio::MusicReplacements music_packs_{};
+    std::optional<unsigned> last_song_;
     AudioSettings audio_settings_;
     int channels_ = 2;
     bool audio_pumped_ = false;

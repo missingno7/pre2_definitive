@@ -1,4 +1,5 @@
 #include "app/game_session.hpp"
+#include "app/music_pack.hpp"
 
 #include <algorithm>
 #include <definitive/diagnostics.hpp>
@@ -70,6 +71,7 @@ void GameSession::open_audio(u32 rate, int channels) {
         ec.spatial = audio_settings_.spatial;
         try {
             enhanced_.emplace(engine_assets(store_), ec);
+            enhanced_->use_music(music_packs_);
             for (const AudioEvent& e : early_events_) enhanced_->add_event(e);
         } catch (const std::exception& e) {
             enhanced_.reset();
@@ -164,6 +166,11 @@ void GameSession::drain_audio() {
         else if (!audio_decided_) early_audio_.push_back(b);
     }
     for (const AudioEvent& e : game_->take_audio_events()) {
+        if (e.command.kind == AudioCommandKind::SongEnd && e.command.id < music_packs_.size() &&
+            audio::kSongFiles[e.command.id]) {
+            last_song_ = e.command.id;
+            def::PackUsage::record(audio::music_binding(*last_song_), def::PackUse::requested);
+        }
         if (enhanced_) enhanced_->add_event(e);
         else if (!audio_decided_) early_events_.push_back(e);
     }
@@ -175,16 +182,25 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
 }
 
 def::PackCatalog GameSession::pack_catalog() const {
-    return render::level_pack(levels_, {&store_.assets(), nullptr, &sprites_});
+    auto catalog = render::level_pack(levels_, {&store_.assets(), nullptr, &sprites_});
+    declare_music(catalog, engine_assets(store_));
+    return catalog;
 }
 
 void GameSession::use_pack(std::vector<def::PackLayer> layers) {
+    if (enhanced_) enhanced_->use_music({});
     packs_ = std::move(layers);
     pack_.use(nullptr, packs_);
+    music_packs_.fill(nullptr);
+    for (unsigned slot = 0; slot < music_packs_.size(); ++slot) {
+        if (const auto* item = pack_.replacement(audio::music_binding(slot)))
+            music_packs_[slot] = &item->sound;
+    }
+    if (enhanced_) enhanced_->use_music(music_packs_);
     has_sprite_pack_ = std::ranges::any_of(packs_, [&](const def::PackLayer& layer) {
         return std::ranges::any_of(layer.replacements, [&](const auto& entry) {
             const auto bank = entry.first >> 32;
-            return bank != 3 && bank != 4 && pack_.replacement(entry.first);
+            return bank != 3 && bank != 4 && entry.second.kind != def::PackKind::music && pack_.replacement(entry.first);
         });
     });
     available_tiles_ = 0;
@@ -303,7 +319,8 @@ void GameSession::pump_audio(std::size_t device_queued_frames, std::vector<float
     if (!audio_) return;
     const LogicalTime now = game_->now();
     bool clear_faithful = false, clear_enhanced = false;
-    const bool want_enhanced = audio_settings_.enhanced && enhanced_.has_value();
+    const bool packed_song = last_song_ && music_packs_[*last_song_];
+    const bool want_enhanced = (audio_settings_.enhanced || packed_song) && enhanced_.has_value();
     const bool need_original = !want_enhanced || !using_enhanced_ || fade_left_ > 0;
     audio_->pump(now, device_queued_frames, faithful_out_, clear_faithful, need_original);
     if (enhanced_) enhanced_->pump(now, device_queued_frames, enhanced_out_, clear_enhanced);

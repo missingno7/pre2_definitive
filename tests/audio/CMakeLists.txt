@@ -18,7 +18,7 @@ pre2_warnings(audio_test_util)
 
 # The enhanced engine on synthetic assets: needs no game files.
 add_executable(audio_enhanced_render_test enhanced_render_test.cpp)
-target_link_libraries(audio_enhanced_render_test PRIVATE audio_test_util)
+target_link_libraries(audio_enhanced_render_test PRIVATE audio_test_util def::engine)
 pre2_warnings(audio_enhanced_render_test)
 add_test(NAME audio_enhanced_render COMMAND audio_enhanced_render_test)
 

@@ -1,4 +1,6 @@
 #include "audio/enhanced_engine.hpp"
+#include <definitive/music_stream.hpp>
+#include <definitive/pack.hpp>
 
 #include <algorithm>
 #include <array>
@@ -132,6 +134,15 @@ struct EnhancedEngine::Impl {
     std::array<std::optional<Module>, kSongSlots> modules;
     std::optional<Sequencer> sequencer;
     bool song_loaded = false;
+    MusicReplacements replacements{};
+    unsigned song_slot{};
+    struct Recording {
+        def::MusicStream stream;
+        def::GainRamp gain{0};
+        double frame{};
+        bool started{};
+    };
+    Recording recording, outgoing;
 
     // the original's gating of sound
     bool device = false, enabled = false, ready = false, music_path = false, armed = false;
@@ -289,7 +300,17 @@ struct EnhancedEngine::Impl {
             break;
         case CommandKind::SongEnd:
             if (c.id < kSongSlots && modules[c.id]) {
-                for (Voice& v : music) ghost(v);
+                if (recording.stream) {
+                    for (auto& voice : music) voice.active = false;
+                    outgoing = std::move(recording);
+                    outgoing.gain.set(0, frames_of(kGhostRampMs));
+                    recording = {};
+                } else {
+                    for (Voice& v : music) ghost(v);
+                }
+                song_slot = c.id;
+                if (const auto* track = replacements[c.id])
+                    recording.stream = def::MusicStream(*track);
                 sequencer.emplace(*modules[c.id]);
                 song_loaded = true;
             }
@@ -322,6 +343,11 @@ struct EnhancedEngine::Impl {
             sequencer->tick();
             ++stats.ticks;
             apply_tracker();
+            if (recording.stream && !recording.started) {
+                recording.started = true;
+                recording.gain.set(1, frames_of(kStartRampMs));
+                def::PackUsage::record(music_binding(song_slot), def::PackUse::played);
+            }
         }
         next_boundary = next_boundary + kAudioBlock;
     }
@@ -360,8 +386,10 @@ struct EnhancedEngine::Impl {
                 }
                 const float l = v.left.next() * s, r = v.right.next() * s;
                 if (v.music) {
-                    ml += l;
-                    mr += r;
+                    if (!recording.stream || v.dying) {
+                        ml += l;
+                        mr += r;
+                    }
                 } else {
                     el += l;
                     er += r;
@@ -378,6 +406,18 @@ struct EnhancedEngine::Impl {
                 }
                 if (v.dying && v.left.settled() && v.right.settled() && v.left.value() == 0.0f && v.right.value() == 0.0f) v.active = false;
             }
+            const auto add_recording = [&](Recording& voice) {
+                if (!voice.stream || !voice.started) return;
+                const auto at = static_cast<std::uint64_t>(voice.frame);
+                const auto sample = voice.stream.sample(at, true, static_cast<float>(voice.frame - double(at)));
+                voice.frame += voice.stream.track().rate * dt;
+                const float gain = voice.gain.next();
+                ml += sample.left * gain;
+                mr += sample.right * gain;
+            };
+            add_recording(recording);
+            add_recording(outgoing);
+            if (outgoing.stream && outgoing.gain.stable(0)) outgoing = {};
             const float mg = music_bus.next(), eg = effects_bus.next(), g = gate.next();
             bool limited = false;
             const float in[2] = {(ml * mg + el * eg) * g, (mr * mg + er * eg) * g};
@@ -460,6 +500,11 @@ void EnhancedEngine::render(std::span<float> out, LogicalDuration covered) {
 
 LogicalTime EnhancedEngine::time() const { return impl_->cursor; }
 
+void EnhancedEngine::use_music(MusicReplacements tracks) {
+    impl_->recording = {};
+    impl_->outgoing = {};
+    impl_->replacements = tracks;
+}
 void EnhancedEngine::set_music_gain(float gain) { impl_->music_bus.set(std::clamp(gain, 0.0f, 1.0f), impl_->frames_of(kBusRampMs)); }
 void EnhancedEngine::set_effects_gain(float gain) { impl_->effects_bus.set(std::clamp(gain, 0.0f, 1.0f), impl_->frames_of(kBusRampMs)); }
 void EnhancedEngine::set_spatial(bool on) { impl_->spatial = on; }

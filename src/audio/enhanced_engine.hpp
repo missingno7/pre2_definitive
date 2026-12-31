@@ -19,6 +19,7 @@
 // Audio never influences the game: the engine only reads copies of the commands.
 #pragma once
 
+#include <array>
 #include <memory>
 #include <span>
 
@@ -27,11 +28,16 @@
 #include "core/int.hpp"
 #include "core/logical_time.hpp"
 
+namespace def { struct PackSound; }
+
 namespace pre2::audio {
 
 // Constants of the mix (see enhanced_engine.cpp for what each does).
 inline constexpr int kEffectVoices = 8;            // simultaneous sound effects
 inline constexpr float kStereoCrossfeed = 0.30f;   // a music channel's gain in the far ear
+
+constexpr std::uint64_t music_binding(unsigned slot) { return (std::uint64_t{9} << 32) | slot; }
+using MusicReplacements = std::array<const def::PackSound*, kSongSlots>;
 
 struct EnhancedStats {
     u64 frames = 0;               // device frames rendered
@@ -79,6 +85,7 @@ public:
 
     // Gains 0..1, applied with a short ramp (no zipper noise). Defaults 1.
     void set_music_gain(float gain);
+    void use_music(MusicReplacements tracks);
     void set_effects_gain(float gain);
     // Off: effects are centred (applies to effects triggered from now on). Default on.
     void set_spatial(bool on);

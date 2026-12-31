@@ -53,6 +53,8 @@ public:
     // An audio event of the game, in time order.
     void add_event(const AudioEvent& event);
 
+    void use_music(audio::MusicReplacements tracks) { engine_.use_music(tracks); }
+
     void set_gains(float music, float effects, bool spatial);
 
     // Renders up to logical time `now` and returns the interleaved frames to queue.

@@ -10,6 +10,7 @@ add_library(pre2-app STATIC
     host.cpp
     host_ui.cpp
     level_select.cpp
+    music_pack.cpp
     overlay.cpp
     progress.cpp
     settings.cpp

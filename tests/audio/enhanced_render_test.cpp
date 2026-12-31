@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <numbers>
 #include <vector>
+#include <definitive/music_stream.hpp>
 
 #include "audio/enhanced_engine.hpp"
 #include "test_util.hpp"
@@ -174,6 +175,34 @@ void test_gating() {
         render_frames(e, kRate / 2);
         CHECK(e.tracker_view().song_loaded, "song lost");
     }
+}
+
+void test_music_replacement() {
+    Rig rig;
+    def::PackSound track(kRate, std::vector<std::int16_t>(kRate));
+    track.channels = 2;
+    track.loop_start = kRate / 4;
+    for (std::size_t frame = 0; frame < track.frames(); ++frame) {
+        track.pcm[2 * frame] = frame % 100 < 50 ? 8192 : -8192;
+        if (frame >= *track.loop_start) track.pcm[2 * frame + 1] = -track.pcm[2 * frame];
+    }
+
+    EnhancedEngine e(rig.assets, kRate);
+    MusicReplacements packs{};
+    packs[1] = &track;
+    e.use_music(packs);
+    submit_start(e, at_us(0));
+    e.submit(at_us(800'000), Command::output_toggle(false));
+    e.submit(at_us(1'500'000), Command::output_toggle(true));
+    e.submit(at_us(1'500'000), Command::output_start());
+    for (const auto& command : start_song(1)) e.submit(at_us(2'000'000), command);
+    const auto out = render_frames(e, 3 * kRate);
+    CHECK(first_nonzero(out) == 960, "pack music missed the first tracker boundary");
+    CHECK(rms_of(out, 1, 2000, 10000) == 0, "native music leaked into the pack intro");
+    CHECK(rms_of(out, 1, 30000, 36000) > 0.1, "pack did not loop past the intro");
+    CHECK(all_zero(out, kRate, kRate * 3 / 2), "pack audible with F3 off");
+    CHECK(rms_of(out, 1, 74000, 78000) > 0.1, "pack restarted at the intro after F3");
+    CHECK(rms_of(out, 1, 100000, 104000) < 0.001, "song activation skipped the pack intro");
 }
 
 // Commands and tracker ticks land on the frame their instant falls in, however the time is chunked.
@@ -432,6 +461,7 @@ int main() {
     test_determinism_and_chunking();
     std::printf("gating\n");
     test_gating();
+    test_music_replacement();
     std::printf("timing\n");
     test_timing();
     std::printf("pan and gains\n");
