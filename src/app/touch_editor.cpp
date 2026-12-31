@@ -81,7 +81,6 @@ void TouchEditor::open(const Settings& s, float w, float h) {
     look_always_ = s.touch.look_always;
     chosen_ = TouchPart::Count;
     note_ = nullptr;
-    drag_ = Drag::None;
     panel_.reset();
     set_size(w, h);
 }
@@ -192,14 +191,7 @@ TouchEditor::Result TouchEditor::press(Button b) {
 }
 
 void TouchEditor::down(float x, float y, int scale) {
-    scale_ = std::max(1, scale);
-    down_x_ = x;
-    down_y_ = y;
-    moved_ = false;
-    if (panel_.down(x / scale_, y / scale_)) {
-        drag_ = Drag::Panel;
-        return;
-    }
+    if (panel_.down(x, y, static_cast<float>(std::max(1, scale)), 0.02f * layout_.unit)) return;
     // The nearest control under the finger.
     note_ = nullptr;
     chosen_ = TouchPart::Count;
@@ -214,28 +206,18 @@ void TouchEditor::down(float x, float y, int scale) {
         grip_x_ = at.x - x;
         grip_y_ = at.y - y;
     }
-    drag_ = chosen_ != TouchPart::Count ? Drag::Part : Drag::None;
 }
 
 void TouchEditor::move(float x, float y) {
-    // A tap that trembles moves nothing.
-    if (!moved_ && std::hypot(x - down_x_, y - down_y_) < 0.02f * layout_.unit) return;
-    moved_ = true;
-    if (drag_ == Drag::Part) {
-        drag_part(x + grip_x_, y + grip_y_);
-    } else if (drag_ == Drag::Panel) {
-        panel_.move(x / scale_, y / scale_);
-    }
+    if (panel_.move(x, y) && chosen_ != TouchPart::Count) drag_part(x + grip_x_, y + grip_y_);
 }
 
 TouchEditor::Result TouchEditor::up(float x, float y) {
-    const auto button = panel_.up(x / scale_, y / scale_);
-    drag_ = Drag::None;
+    const auto button = panel_.up(x, y);
     return button ? press(static_cast<Button>(*button)) : Result::Open;
 }
 
 void TouchEditor::lost() {
-    drag_ = Drag::None;
     panel_.lost();
 }
 
@@ -244,9 +226,9 @@ void TouchEditor::draw(def::Canvas8& c, int scale) {
     for (std::size_t i = 0; i < kTouchParts; ++i) {
         const auto p = static_cast<TouchPart>(i);
         if (!on_screen(p)) continue;
-        draw_touch_part(c, p, layout_.part(p), k, {drag_ == Drag::Part && p == chosen_, false, spot(p).hidden, p == chosen_, draft_->opacity()});
+        draw_touch_part(c, p, layout_.part(p), k, {panel_.holding_control() && p == chosen_, false, spot(p).hidden, p == chosen_, draft_->opacity()});
     }
-    if (drag_ == Drag::Part && moved_) return;   // the panel makes way for what is dragged
+    if (panel_.dragging_control() && chosen_ != TouchPart::Count) return;
 
     constexpr int width = 216, row_height = 24, header = 34, height = header + 5 * row_height + 10;
     const def::Box output{0, 0, c.width(), c.height()};

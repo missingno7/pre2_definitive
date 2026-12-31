@@ -48,11 +48,7 @@ struct Platform::Impl {
     std::array<bool, SDL_SCANCODE_COUNT> kb_down{};
     std::array<bool, SDL_SCANCODE_COUNT> kb_consumed{};   // taken by a platform hotkey
     def::sdl::Gamepads<kMaxPads> gamepads;
-    struct Pad {
-        PadLabels labels = PadLabels::Xbox;
-        def::sdl::DigitalPad digital;
-    };
-    std::array<Pad, kMaxPads> pads{};
+    std::array<PadLabels, kMaxPads> pad_labels{};
     InputEvents* sink = nullptr;         // where press/release deliver during poll()
     std::unique_ptr<AudioOutput> audio;
     std::unique_ptr<def::sdl::Lifecycle> lifecycle;
@@ -64,11 +60,8 @@ struct Platform::Impl {
     void handle_key(const SDL_KeyboardEvent& e);
     void release_pad(int slot);
     void pad_control(int slot, def::PadControl control, bool down);
-    void pad_button(int slot, SDL_GamepadButton b, bool down);
-    void pad_axis(int slot, SDL_GamepadAxis a, Sint16 value);
     void open_pad(SDL_JoystickID id);
     void close_pad(SDL_JoystickID id);
-    int pad_slot(SDL_JoystickID id) const;
     void dispatch(const SDL_Event& e);
     void set_fullscreen(bool on);
     bool draw(const VideoFrame& frame, const UiLayer* ui);

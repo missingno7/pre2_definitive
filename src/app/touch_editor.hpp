@@ -52,8 +52,6 @@ public:
     def::Box button_rect(Button b) const { return panel_.bounds(static_cast<int>(b)); }   // canvas pixels, of the last draw()
 
 private:
-    enum class Drag : u8 { None, Part, Panel };
-
     const TouchSpot& spot(TouchPart p) const { return draft_->anchors()[static_cast<std::size_t>(p)]; }
     bool on_screen(TouchPart p) const { return p != TouchPart::Stick || fixed_stick_; }
     void refresh() { layout_ = touch_layout(layout_.w, layout_.h, arrangement()); }
@@ -68,11 +66,7 @@ private:
     TouchPart chosen_ = TouchPart::Count;
     const char* note_ = nullptr;
 
-    Drag drag_ = Drag::None;
-    bool moved_ = false;                    // far enough to be meant
-    float down_x_ = 0, down_y_ = 0;
     float grip_x_ = 0, grip_y_ = 0;         // from the finger to the centre of what it drags
-    int scale_ = 1;
     def::TouchPanel panel_;
 };
 

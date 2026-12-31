@@ -46,6 +46,7 @@
 #include "shell/options.hpp"
 #include <definitive/png.hpp>
 #include <definitive/sdl_paths.hpp>
+#include <definitive/sdl_data_folder.hpp>
 
 using namespace pre2;
 
@@ -217,15 +218,27 @@ void show_data_problem(const def::sdl::RunLog& log, const std::string& message, 
 
 int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     const bool small_device = kTouchDevice || o.handheld;
-    const DataFolder data = find_game_data(o);
+    DataFolder data = find_game_data(o);
     // A console's folder is there from the first start on, empty.
     if (data.dir.empty() || (kConsole && !holds_game_files(data.dir))) {
         std::string msg = "Prehistorik 2: no game data folder found. Searched:\n";
         for (const auto& p : data.searched) msg += "  " + p.string() + "\n";
         msg += kDataHint;
-        platform::print_err("%s\n", msg.c_str());
-        if (o.selftest_seconds <= 0.0 && !log.terminal()) show_data_problem(log, msg, "No game files were found.");
-        return kExitGameData;
+        const char* configured = std::getenv("PRE2_GAME_DATA");
+        if (!small_device && !log.terminal() && o.data.empty() && (!configured || !*configured) &&
+            o.selftest_seconds <= 0.0 && o.frames <= 0 && o.export_pack.empty() && o.check_pack.empty() && o.test_pack.empty()) {
+            data.dir = def::sdl::recover_data_folder("Prehistorik 2 game data", msg, platform::pref_path(),
+                [](const auto& folder) {
+                    const auto reports = assets::check_game_files(assets::FolderSource(folder));
+                    if (std::ranges::any_of(reports, stops_the_game)) throw std::runtime_error(describe_game_files(reports));
+                    return folder;
+                });
+        }
+        if (data.dir.empty() || (kConsole && !holds_game_files(data.dir))) {
+            platform::print_err("%s\n", msg.c_str());
+            if (o.selftest_seconds <= 0.0 && !log.terminal()) show_data_problem(log, msg, "No game files were found.");
+            return kExitGameData;
+        }
     }
 
     // Settings: defaults < file < command line (the command line is never saved).

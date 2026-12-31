@@ -98,57 +98,34 @@ void Platform::Impl::handle_key(const SDL_KeyboardEvent& e) {
 
 // ---------------------------------------------------------------------------- gamepads
 
-int Platform::Impl::pad_slot(SDL_JoystickID id) const {
-    return gamepads.slot(id);
-}
-
 void Platform::Impl::open_pad(SDL_JoystickID id) {
-    if (!gamepad_inited || pad_slot(id) >= 0) return;
+    if (!gamepad_inited || gamepads.slot(id) >= 0) return;
     const int slot = gamepads.connect(id);
     if (slot < 0) {
         SDL_Log("gamepad %u: %s", static_cast<unsigned>(id), SDL_GetError());
         SDL_ClearError();
         return;
     }
-    Pad& p = pads[static_cast<std::size_t>(slot)];
-    p = {};
-    p.labels = labels_of(gamepads.get(static_cast<std::size_t>(slot)));
-    const char* name = SDL_GetGamepadName(gamepads.get(static_cast<std::size_t>(slot)));
-    SDL_Log("gamepad %d: %s", slot, name != nullptr ? name : "?");
+    const auto index = static_cast<std::size_t>(slot);
+    pad_labels[index] = labels_of(gamepads.get(index));
+    SDL_Log("gamepad %d: %s", slot, gamepads.name(index));
 }
 
 void Platform::Impl::close_pad(SDL_JoystickID id) {
-    const int slot = pad_slot(id);
-    if (slot < 0) return;
-    release_pad(slot);
-    if (sink != nullptr) sink->pad_removed = true;
-    Pad& p = pads[static_cast<std::size_t>(slot)];
-    gamepads.disconnect(id);
-    p = {};
+    const int slot = gamepads.disconnect(id, [&](int i, def::PadControl c, bool down) { pad_control(i, c, down); });
+    if (slot >= 0 && sink) sink->pad_removed = true;
 }
 
 void Platform::Impl::pad_control(int slot, def::PadControl which, bool down) {
     if (sink == nullptr) return;
-    const auto& p = pads[static_cast<std::size_t>(slot)];
-    sink->pads.push_back({static_cast<u8>(slot), which, down, p.labels});
+    sink->pads.push_back({static_cast<u8>(slot), which, down, pad_labels[static_cast<std::size_t>(slot)]});
 }
 
 void Platform::Impl::release_pad(int slot) {
-    pads[static_cast<std::size_t>(slot)].digital.release(
+    gamepads.controls(static_cast<std::size_t>(slot)).release(
         [&](def::PadControl c, bool down) { pad_control(slot, c, down); });
 }
 
-void Platform::Impl::pad_button(int slot, SDL_GamepadButton b, bool down) {
-    if (slot < 0 || slot >= kMaxPads) return;
-    pads[static_cast<std::size_t>(slot)].digital.button(b, down,
-        [&](def::PadControl c, bool pressed) { pad_control(slot, c, pressed); });
-}
-
-void Platform::Impl::pad_axis(int slot, SDL_GamepadAxis axis, Sint16 value) {
-    if (slot < 0 || slot >= kMaxPads) return;
-    pads[static_cast<std::size_t>(slot)].digital.axis(axis, value,
-        [&](def::PadControl c, bool down) { pad_control(slot, c, down); });
-}
 
 // ------------------------------------------------------------------------------ events
 
@@ -200,10 +177,8 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
-            pad_button(pad_slot(e.gbutton.which), static_cast<SDL_GamepadButton>(e.gbutton.button), e.gbutton.down);
-            break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-            pad_axis(pad_slot(e.gaxis.which), static_cast<SDL_GamepadAxis>(e.gaxis.axis), e.gaxis.value);
+            gamepads.digital_event(e, [&](int slot, def::PadControl c, bool down) { pad_control(slot, c, down); });
             break;
 
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
@@ -336,14 +311,16 @@ bool Platform::self_test_input(std::string& why) {
     // thresholds, and focus loss releases what is held.
     s.sink = &ev;
     ev.clear();
-    s.pad_button(0, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
-    s.pad_button(0, SDL_GAMEPAD_BUTTON_SOUTH, true);
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -30000);
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -31000);   // still up: no second press
-    s.pad_button(0, SDL_GAMEPAD_BUTTON_DPAD_UP, false);
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, -13000);   // between the thresholds: held
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_LEFTY, 0);
-    s.pad_axis(0, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 20000);
+    auto& pad = s.gamepads.controls(0);
+    const auto emit = [&](def::PadControl c, bool down) { s.pad_control(0, c, down); };
+    pad.button(SDL_GAMEPAD_BUTTON_DPAD_UP, true, emit);
+    pad.button(SDL_GAMEPAD_BUTTON_SOUTH, true, emit);
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, -30000, emit);
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, -31000, emit);   // still up: no second press
+    pad.button(SDL_GAMEPAD_BUTTON_DPAD_UP, false, emit);
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, -13000, emit);   // between the thresholds: held
+    pad.axis(SDL_GAMEPAD_AXIS_LEFTY, 0, emit);
+    pad.axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 20000, emit);
     s.release_all();
     s.sink = nullptr;
     std::string got;
@@ -380,7 +357,7 @@ bool Platform::self_test_hotplug(std::string& why) {
         return false;
     }
     poll(ev);
-    const int slot = s.pad_slot(id);
+    const int slot = s.gamepads.slot(id);
     if (slot < 0) {
         SDL_DetachVirtualJoystick(id);
         why = "a plugged gamepad was not opened";
@@ -393,7 +370,7 @@ bool Platform::self_test_hotplug(std::string& why) {
     SDL_DetachVirtualJoystick(id);
     poll(ev);
     const bool released = ev.pads.size() == 1 && ev.pads[0].control == def::PadControl::south && !ev.pads[0].down && ev.pad_removed;
-    if (!pressed || !released || s.pad_slot(id) >= 0) {
+    if (!pressed || !released || s.gamepads.slot(id) >= 0) {
         why = std::string("hot-plug: ") + (!pressed ? "button not reported" : !released ? "unplug did not release" : "pad kept open");
         return false;
     }
