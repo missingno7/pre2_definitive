@@ -23,7 +23,7 @@ constexpr LogicalDuration kPadRepeat = LogicalDuration::from_ns(90'000'000);
 
 namespace {
 
-constexpr u8 kCodeStateWrong = 1;   // RingView::code_state
+constexpr u8 kCodeStateWrong = 1;   // ScrollView::code_state
 
 // The hidden cheat (passwords.md 6): three rejected codes after which the code screen takes the
 // next code as a code index + 1.
@@ -41,7 +41,7 @@ std::array<u16, 19> accepted_codes(const GameConfig& cfg) {
     return codes;
 }
 
-bool boxes_empty(const RingView& r) {
+bool boxes_empty(const ScrollView& r) {
     return std::all_of(r.code_box.begin(), r.code_box.end(), [](u8 c) { return c == '['; });
 }
 
@@ -593,9 +593,9 @@ void Host::update_context() {
     const ControlContext was = control_context();
     const Scene& s = session_.game().scene();
     const bool gameplay = s.kind == SceneKind::Gameplay && session_.game().state().input_log.demo_playback == 0;
-    const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring;
-    gestures_.set_swipe(ring && s.screen.ring.screen == RingScreen::ModeSelect);
-    code_entry_ = ring && s.screen.ring.screen == RingScreen::CodeEntry;
+    const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll;
+    gestures_.set_swipe(ring && s.screen.scroll.screen == ScrollScreen::ModeSelect);
+    code_entry_ = ring && s.screen.scroll.screen == ScrollScreen::CodeEntry;
     menu_picture_ = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Picture && s.screen.picture == ScreenPicture::Menu;
     if (gameplay) update_offer();
     if (gameplay != gameplay_ || was != control_context()) {
@@ -684,7 +684,7 @@ void Host::advance(LogicalDuration wall) {
     session_.advance(wall);
     record_progress();
     update_context();   // current before the next input arrives
-    if (code_entry_ && pulse_key_ == Key::Space && session_.game().scene().screen.ring.code_state == kCodeStateWrong)
+    if (code_entry_ && pulse_key_ == Key::Space && session_.game().scene().screen.scroll.code_state == kCodeStateWrong)
         pulse_end_ = session_.game().now() + kPulse;
     if (pulse_key_ != Key::None && session_.game().now() >= pulse_end_) {
         const Key k = pulse_key_;
@@ -793,8 +793,8 @@ void Host::step_macro() {
         macro_key_ = Key::None;
         macro_next_ = now + kMacroKeyGap;
     }
-    const RingView& ring = s.screen.ring;
-    const bool code_screen = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring && ring.screen == RingScreen::CodeEntry;
+    const ScrollView& ring = s.screen.scroll;
+    const bool code_screen = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll && ring.screen == ScrollScreen::CodeEntry;
     if (macro_ != MacroPhase::Open && !code_screen) return stop_macro();   // left the screen (accepted, or cancelled)
     switch (macro_) {
         case MacroPhase::Open:

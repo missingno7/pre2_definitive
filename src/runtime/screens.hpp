@@ -113,8 +113,8 @@ enum class VideoMode : u8 {
 };
 // A mode set: the mode's default palette, display memory cleared, video output on, pel pan 0.
 void bios_mode_set(Sim& g, VideoMode mode);
-// SetLevelVideoMode plus the screens' own view of it (display black, video on, pel pan 0).
-void level_video_mode(Sim& g);
+// Reset to a black screen in the level palette.
+void reset_level_screen(Sim& g);
 
 // Original: ShowMode13PictureFadeIn. The 256-colour mode, a black palette, the picture, then the
 // palette fades in over its first `entry_count` entries (FadeEntryCount, which later fades reuse).

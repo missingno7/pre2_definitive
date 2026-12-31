@@ -30,16 +30,15 @@ class GorillaCoverage {
     unsigned full_flash_{}, partial_flash_{}, hero_black_{}, hero_normal_{};
 
 public:
-    void record(const GameState& s) {
+    void record(const GameState& s, const GameplayScene& shown) {
         const auto& w = s.boss;
         if (s.live.boss.boss_state == assets::kBossInactive || w.boss_head_slot == kBossPartUnset)
             return;
         // A restart clears the slot pool while retaining the last workspace.
         if (std::ranges::all_of(s.slots.boss_parts, [](const auto& p) { return p.is_free(); }))
             return;
-        // Inspect the shown page separately. Its slots can still describe the
+        // The published scene can still describe the
         // previous pose even after the simulation has consumed a flash request.
-        const auto& shown = s.present.images[s.present.composing ^ 1u].game;
         if (shown.world_valid()) {
             unsigned flash = 0;
             for (const auto& sprite : shown.sprites) {

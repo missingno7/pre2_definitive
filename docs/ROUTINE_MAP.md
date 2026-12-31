@@ -84,7 +84,7 @@ or a callee waits for a frame, a key or a timer.
 | BlitHudGlyph | level.c | private to present.hpp | no |
 | BlitHudSpriteGlyph | level.c | private to present.hpp | no |
 | ClearBonusLetterRow | level.c | private to present.hpp | no |
-| ClearDrawPage | level.c | present.hpp: clear_draw_page | no |
+| ClearDrawPage | level.c | present.hpp: reset_frame | no |
 | DrawHudText | level.c | private to present.hpp | no |
 | DrawStatusBarBackground | level.c | present.hpp: draw_status_bar_background | no |
 | EnterLevelView | level.c | present.hpp: enter_level_view (body between its two waits) | contains wait: split runtime ClearStaggeredBlocks -> enter_level_view -> runtime RevealLevelColumns |
@@ -277,7 +277,7 @@ or a callee waits for a frame, a key or a timer.
 | ClearStaggeredBlocks | render.c | runtime play flow | contains wait |
 | ComputeRingTileOffset | render.c | private to present.hpp | no |
 | CopyColumnStrip | render.c | renderer only: no state effect | no |
-| CopyRingWindowToPage | render.c | present.hpp: copy_ring_window_to_page | no |
+| CopyRingWindowToPage | render.c | present.hpp: build_world_scene | no |
 | DeadVgaReturn | render.c | machine: dropped | no |
 | DisableVideoOutput | render.c | renderer only: no state effect | no |
 | DrawForegroundOverSprites | render.c | present.hpp: draw_foreground_over_sprites | no |
@@ -285,7 +285,7 @@ or a callee waits for a frame, a key or a timer.
 | DrawTileColumn | render.c | private to present.hpp | no |
 | DrawTileRow | render.c | private to present.hpp | no |
 | EnableVideoOutput | render.c | renderer only: no state effect | no |
-| FlipDisplayPage | render.c | present.hpp: flip_display_page | no |
+| FlipDisplayPage | render.c | present.hpp: publish_frame | no |
 | LoadLevel | render.c | level.hpp: load_level | no |
 | LoadLevelTileSet | render.c | private to level.hpp | no |
 | NextWindRandom | render.c | random.hpp: next_wind_random | no |

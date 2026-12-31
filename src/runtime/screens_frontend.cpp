@@ -48,14 +48,9 @@ void step_sprite_animation(Sim& g, unsigned slot) {
     body.script.index = static_cast<u16>(step.index + 1);
 }
 
-// One frame of the scene: the MENU2 picture restored over the whole draw page, the sprites over
-// rows 0..175, the page flip, then the frame wait (the caller's next phase runs it through
-// play::wait_sound_ticks until it releases).
-// quirk: the original leaves its data segment pointing at video memory here, so the frame wait's
-// first test reads video memory; both of its branches are identical, so nothing follows from it.
+// Draw the sprites over MENU2 and wait for the next frame.
 Pace present_attract_frame(Sim& g) {
     draw_sprite_objects(g);
-    flip_display_page(g);
     g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
@@ -196,7 +191,7 @@ void start_game(Sim& g) {
 }
 
 void open_map_screen(Sim& g, MapScreenCallback screen) {
-    level_video_mode(g);
+    reset_level_screen(g);
     begin_run_callback_map_screen(g, screen);
 }
 
@@ -235,7 +230,7 @@ Pace step_run_front_end(Sim& g) {
             }
             if (key_down(g, Key::N2)) {
                 s.game.current_level = 0;
-                level_video_mode(g);
+                reset_level_screen(g);
                 s.game.current_level = kNoLevelChosen;
                 begin_run_callback_map_screen(g, MapScreenCallback::CodeEntry);
                 m.phase = FrontEndPhase::CodeScreen;

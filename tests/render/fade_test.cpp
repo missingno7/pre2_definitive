@@ -750,7 +750,7 @@ void run_scenario(const Scenario& sc, Run& r) {
             F.render(now, transitions_only, outF);
             const Located l = model.locate(now, true);
             const TransitionKind tk = l.a ? l.a->scene.transition.kind : TransitionKind::None;
-            if (l.a && (tk == TransitionKind::None || tk == TransitionKind::PaletteFade) && !(l.a->scene.kind == SceneKind::Screen && l.a->scene.screen.kind == ScreenKind::Ring)) {
+            if (l.a && (tk == TransitionKind::None || tk == TransitionKind::PaletteFade) && !(l.a->scene.kind == SceneKind::Screen && l.a->scene.screen.kind == ScreenKind::Scroll)) {
                 ++r.st.off_samples;
                 model.expected(l, false, exp, ew, eh);
                 if (outF.width != ew || outF.xrgb != exp) fail("smooth_fades off: not the stepped picture", now);
@@ -814,7 +814,7 @@ bool menu_up(const Scene& s) {
     return s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Picture && s.screen.picture == ScreenPicture::Menu &&
            s.transition.kind == TransitionKind::None && !s.blank && lit;
 }
-bool ring(const Scene& s, RingScreen which) { return s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring && s.screen.ring.screen == which; }
+bool ring(const Scene& s, ScrollScreen which) { return s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll && s.screen.scroll.screen == which; }
 
 Policy nothing() { return [](Game&, LogicalTime, Keys&) {}; }
 
@@ -847,7 +847,7 @@ Policy menu_to_game() {
             s->menu = true;
             k.tap(Key::Space);
         }
-        if (s->menu && ring(sc, RingScreen::ModeSelect)) {
+        if (s->menu && ring(sc, ScrollScreen::ModeSelect)) {
             if (!s->ring_seen_set) {
                 s->ring_seen_set = true;
                 s->ring_seen = now;

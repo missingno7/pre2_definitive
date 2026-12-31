@@ -9,7 +9,7 @@ checked.
 
 - **The simulation does not change.** The margin capture (`record_margin_sources`,
   `src/game/present_sprites.cpp`) runs at the end of DrawSpriteObjects. It reads `GameState`
-  through a const reference and writes only the composing image's sprite list. Nothing in the
+  through a const reference and writes only the scene's sprite list. Nothing in the
   simulation reads that list back. It writes no game state, uses no gameplay RNG and steps no
   timers. Margin dots (`record_margin_dot`, `present_effects.cpp`) follow the same rule.
 - **The 320 picture is bit-exact.** Margin sprites have `margin_only` set. The renderer draws
@@ -151,20 +151,20 @@ faithful pictures and audio.
 
 ## The world map and the mode and code screens
 
-These three screens are also drawn as wide as the picture (`render/screens.hpp`
-`render_ring_wide`); the original's 312 columns are shown exactly as the original shows them.
+The world map and the two menu screens publish the scroll in pixels. The renderer draws
+the picture at that position. The classic aperture is 312 pixels wide. Its last eight
+columns are the border colour, palette entry 0.
 
-- World map: the original scrolls the map in from the right, so its window's right edge is the
-  column being revealed. The wide picture keeps that edge at its own right edge and shows more of
-  MAP.SQZ to the left, with the stage marker stamped where the original stamps it.
-- MODE and ENTER CODE: the original scrolls the MOTIF picture and feeds what leaves the window
-  on one side back in on the other, so the background is MOTIF.SQZ repeated every 320 columns and
-  every 199 rows. The scene publishes the phase of that pattern (`RingView::motif_x`,
-  `motif_y`) and the wide picture continues it on both sides of the window. The original's own
-  display memory beyond its window is not used: it holds stale bytes there. Inside the window the
-  original's last row is one scroll step stale, and is shown so.
-- With smooth transitions the scroll of all three is drawn between the original's steps.
+- The world map arrives from the right and shows the map one row up. The wide picture
+  keeps the same right edge and shows more of the map on the left. The stage marker
+  is part of the map art in both views.
+- MODE and ENTER CODE repeat MOTIF.SQZ every 320 columns and every 199 rows. The classic
+  window keeps the art's final row before the wave starts, and the displaced final row
+  at each crest. A moving seam sometimes clips the tail of a caption glyph. The wide
+  renderer keeps the classic centre and extends the repeating motif to either side.
+- Smooth transitions place the motif between scroll steps and keep the wide captions
+  in place.
 
-`tests/render/wide_screens_test.cpp` checks, at three widths, that the window equals the
-original picture, that the MODE window is the MOTIF pattern the margins continue (all rows but
-the last), and that consecutive world-map pictures are translations of each other.
+`render_wide_screens` checks the classic aperture at three wide sizes, translation of the
+map and the motif pattern above its final row. Its frozen visits also check the border
+colour, a clipped glyph and the displaced crest row.

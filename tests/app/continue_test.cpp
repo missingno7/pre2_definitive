@@ -102,8 +102,8 @@ Outcome play_until_gameplay(Run& r) {
     for (int i = 0; i < 3750 && !r.playing(); ++i) {
         r.host->advance(kFrame);
         const Scene& s = r.game().scene();
-        const bool code_screen = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring && s.screen.ring.screen == RingScreen::CodeEntry;
-        if (code_screen && s.screen.ring.code_state == 1) o.wrong_seen = true;
+        const bool code_screen = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll && s.screen.scroll.screen == ScrollScreen::CodeEntry;
+        if (code_screen && s.screen.scroll.code_state == 1) o.wrong_seen = true;
         if (code_screen) code_screen_seen = true;
         else if (code_screen_seen && o.code_done < 0) o.code_done = (r.game().now() - t0).seconds();
     }

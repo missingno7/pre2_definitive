@@ -228,7 +228,7 @@ void view_stage(Sim& g) {
         v.modern.state = follow::FollowState{};
         v.modern.view = ModernCameraView{};
     }
-    if (!v.variant && fine != 0) present_detail::reframe_composing_image(g, -fine);
+    if (!v.variant && fine != 0) present_detail::reframe_scene(g, -fine);
     if (v.variant) {
         for (unsigned n = 2; n < render_count(s); ++n) {
             const unsigned slot = render_slot(s, n);
@@ -251,7 +251,7 @@ void view_stage(Sim& g) {
             delta = static_cast<u16>(col - s.camera.camera_col);
             s.camera.camera_col = col;
         }
-        present_detail::reframe_composing_image(g, static_cast<int>(delta) * 16 - fine);
+        present_detail::reframe_scene(g, static_cast<int>(delta) * 16 - fine);
     }
     v.variant = false;
     v.geo = view_geometry(kClassicViewWidth);

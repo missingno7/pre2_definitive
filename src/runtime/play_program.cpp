@@ -101,7 +101,7 @@ void begin_level_start(Sim& g) {
     // c/game.c LevelStart: the widescreen simulation's request is latched here, once per level.
     begin_level_view(g);
     activate_resource_slot(g, tables::kLevelMusicSlot[s.game.current_level]);
-    if (on_world_map(s.game.current_level)) set_level_video_mode(g);
+    if (on_world_map(s.game.current_level)) reset_level_picture(g);
     s.flow.level_start = LevelStartPhase::Head;
 }
 
@@ -127,7 +127,7 @@ Pace step_level_start(Sim& g, const FlowHooks& hooks) {
             const Pace p = step_enter_view(g);
             if (p != Pace::Done) return p;
             draw_status_bar_background(g);
-            copy_ring_window_to_page(g);
+            build_world_scene(g);
             present_frame_begin(g);
             f.level_start = LevelStartPhase::Present;
             break;
@@ -155,7 +155,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
             // The command-line switches, the clock year and the CPU class are configuration
             // (GameConfig); the joystick calibration finds none (game/input.cpp); the VGA is
             // always there, and its check sets the video mode.
-            set_level_video_mode(g);
+            reset_level_picture(g);
             seed_input_log(g);
             if (f.direct_start) {
                 // Verification direct start: no start-up screens.
@@ -224,7 +224,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         case ProgramPhase::FadeOut: {
             const Pace p = step_fade_out_palette_to_black(g);
             if (p != Pace::Done) return p;
-            set_level_video_mode(g);
+            reset_level_picture(g);
             new_game_reset(s);
             activate_resource_slot(g, kMusicTitle);
             if (f.direct_start) {
@@ -261,7 +261,7 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
                 break;
             }
             if (on_world_map(level)) {
-                set_level_video_mode(g);
+                reset_level_picture(g);
                 begin_show_world_map_scroll_in(g);
                 f.program = ProgramPhase::WorldMap;
                 break;

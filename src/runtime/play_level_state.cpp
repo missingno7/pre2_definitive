@@ -269,7 +269,7 @@ Pace step_death_bounce(Sim& g, const FlowHooks& hooks) {
             tick_score_popups(g);
             animate_tiles(g);
             redraw_overlay_tiles(g);
-            copy_ring_window_to_page(g);
+            build_world_scene(g);
             plot_rope_dots(g);
             nested_sprite_pass(g, hooks);
             draw_foreground_over_sprites(g);

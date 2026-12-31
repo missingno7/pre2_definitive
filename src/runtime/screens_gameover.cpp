@@ -136,11 +136,9 @@ void update_game_over_sprites(Sim& g) {
     }
 }
 
-// One frame: 176 rows of the scrolled picture into the draw page (rows 176..199 keep what that
-// page held), the sprites, the page flip, then the frame wait.
+// Scroll the backdrop behind the sprites and keep the HUD below the play field.
 Pace present_game_over_frame(Sim& g) {
     draw_sprite_objects(g);
-    flip_display_page(g);
     g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};

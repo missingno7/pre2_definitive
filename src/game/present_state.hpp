@@ -1,15 +1,4 @@
-// PresentState: presentation bookkeeping kept by the simulation side: the displayed
-// tile grid model (tile ring, ring rows/columns, the camera the ring was drawn for, redraw
-// counters), HUD displayed values, display/draw page roles, the composing and
-// shown Scene image records and the render-slot generations (game/scene.hpp recording contract).
-//
-// Two kinds of fields:
-//   * original variables (STATE_MAP.md rows "owned by PresentState"): later game behaviour
-//     depends on them (the overlay redraw and the HUD redraw decisions, the backdrop origin of a
-//     restored cell, the ring position of an edge load). They keep the original's widths.
-//   * bookkeeping that only shapes the Scene: the ring paint grid, the two image records, the
-//     pending camera cuts, the slot generations, the counters of the Scene header and the
-//     newest map snapshot. Gameplay never reads them.
+// Presentation state for the next scene, camera cuts and the closing iris.
 #pragma once
 
 #include <array>
@@ -20,13 +9,6 @@
 #include "game/scene.hpp"
 
 namespace pre2 {
-
-// One of the two video pages as the Scene describes it: the picture composed into it and the
-// transition edits applied to it since (game/scene.hpp "The two images").
-struct PresentImage {
-    GameplayScene game;
-    Transition transition;
-};
 
 inline constexpr std::size_t kRingColumns = kPaintColumns;   // 20
 inline constexpr std::size_t kRingRows = kPaintRows;         // 12
@@ -62,12 +44,12 @@ struct PresentState {
     // ---- bookkeeping for the Scene ------------------------------------------------------------
     // The tile ring as painted, indexed [ring_row * 20 + ring_col] like the original's VRAM ring.
     std::array<TilePaint, kRingColumns * kRingRows> ring{};
-    // The two pages. composing = the DrawPage record; the other one is on screen (DisplayPage).
-    // SetLevelVideoMode makes image 1 (page 0x2000) the composing one.
-    std::array<PresentImage, 2> images{};
-    u8 composing = 1;
-    // The camera cut each image carries into its next World image (CopyRingWindowToPage).
-    std::array<CameraCut, 2> pending_cut{{CameraCut::None, CameraCut::None}};
+    GameplayScene frame;
+    Transition iris;
+    StaticList<IrisPass, kMaxIrisPasses> iris_history;
+    // Keep interpolation cut across the first two views after a discontinuity.
+    CameraCut view_cut = CameraCut::None;
+    CameraCut following_view_cut = CameraCut::None;
     // Render-slot generations (scene.hpp "Identity of sprites"), the widescreen simulation's
     // extension slots 116.. included.
     std::array<u32, kWideSlotCount> slot_generation{};

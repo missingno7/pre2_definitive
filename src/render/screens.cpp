@@ -1,19 +1,11 @@
-// The screen renderer (render/screens.hpp). Each kind of game/scene_screens.hpp is drawn the way
-// the original builds that picture in video memory:
-//   Picture       the decoded 320x200 picture (+ PRESENT's 320x93 logo strip over rows 0..92);
-//   TextPage      DrawFontChar cells (ALLFONTS bytes, 4 planes x 12 rows, MSB left) over colour 0,
-//                 with ALLFONTS bytes 3Dh..3Eh replaced by the font segment word (assets.md 8.1);
-//   Ring          the CRTC window over the 8 KiB ring (start, pel pan, 312 visible columns);
-//   IntroScene    MENU2 over 200 rows + the sprite pass (rows 0..175);
-//   GameOver      the strip of FineScroll (200 black rows above the GAMEOVER picture), the
-//                 sprite pass (rows 0..175), the page's HUD (rows 176..199);
-//   IntroPicture  the 640x415 picture on a 640x480 cleared screen.
-// The sprite blitter and the HUD art are the gameplay renderer's (render/blit.hpp).
+// Draw each screen from its picture, text, sprites and scroll position.
 #include "render/screens.hpp"
 
 #include <algorithm>
+#include <string_view>
 #include <vector>
 
+#include "game/tables/frontend.hpp"
 #include "render/blit.hpp"
 
 namespace pre2::render {
@@ -110,20 +102,12 @@ void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16
     }
 }
 
-void draw_ring(const RingView& v, Canvas& im) {
-    if (!v.pixels) return;
-    const DisplayRingPixels& ring = *v.pixels;
-    const int visible = std::min<int>(v.visible_width, kWidth);
-    for (int y = 0; y < kHeight; ++y) {
-        const u32 base = static_cast<u32>(v.start) * 8u + static_cast<u32>(y) * 320u + v.pel;
-        for (int x = 0; x < visible; ++x) im.at(x, y) = ring[(base + static_cast<u32>(x)) % kDisplayRingPixels];
-        // columns past the display end show the overscan register (0: DAC entry 0)
-    }
+int repeat(i32 n, int period) {
+    const int r = n % period;
+    return r < 0 ? r + period : r;
 }
 
-// The world map as the front end keeps it: MAP.SQZ with the stage marker stamped (a non-zero
-// marker pixel replaces the map's; the stamp is width >> 3 bytes wide). 0 outside the map.
-u8 world_map_pixel(const RingView& v, const assets::GameAssets& a, int x, int row) {
+u8 world_map_pixel(const ScrollView& v, const assets::GameAssets& a, int x, int row) {
     const assets::IndexedImage& map = a.world_map.image;
     if (x < 0 || row < 0 || x >= map.width || row >= map.height) return 0;
     if (v.marker_frame < a.sprites.size()) {
@@ -137,54 +121,109 @@ u8 world_map_pixel(const RingView& v, const assets::GameAssets& a, int x, int ro
     return map.at(x, row);
 }
 
-}  // namespace
+struct CaptionSeam {
+    int x = 0;
+    int y = -1;
+};
 
-bool render_ring_wide(const Scene& scene, const RenderAssets& assets, int width, RingLayers layers, IndexedFrame& out) {
-    if (scene.kind != SceneKind::Screen || scene.screen.kind != ScreenKind::Ring || !scene.screen.ring.pixels || !assets.game ||
-        width <= kWidth)
-        return false;
-    const RingView& v = scene.screen.ring;
-    const DisplayRingPixels& ring = *v.pixels;
-    const int visible = std::min<int>(v.visible_width, kWidth);
-    out.resize(width, kHeight);
-    out.palette = scene.palette;
-    out.blank = scene.blank;
-    // The ring pixel shown at the window's top-left.
-    const u32 origin = static_cast<u32>(v.start) * 8u + v.pel;
-    if (v.screen == RingScreen::WorldMap) {
-        // A map column is copied to ring pixel address x + 320 * row, so window pixel (x, y),
-        // ring address origin + x + 320 * y, is map pixel (origin - 320 + x, y + 1): the copy of
-        // the columns 320 further right has not happened yet when the window gets there.
-        const int left = static_cast<int>(origin) - kWidth + visible - width;   // map column of output x = 0
-        for (int y = 0; y < kHeight; ++y)
-            for (int x = 0; x < width; ++x) {
-                // Inside the original window: the ring itself (it starts black and shows what
-                // was copied so far); beyond it: the map.
-                const int wx = x - (width - visible);
-                out.at(x, y) = wx >= 0 ? ring[(origin + static_cast<u32>(y) * 320u + static_cast<u32>(wx)) % kDisplayRingPixels]
-                                       : world_map_pixel(v, *assets.game, left + x, y + 1);
-            }
-        return true;
+// One row of a glyph may lose its right-hand pixels as the seam crosses it.
+// The seam changes horizontal position five times in its vertical cycle.
+CaptionSeam caption_seam(const ScrollView& view) {
+    constexpr CaptionSeam seams[] = {{0, 0}, {256, 204}, {192, 409}, {128, 614}, {64, 819}};
+    const int left = repeat(view.x, kMotifPeriodX);
+    const i32 top = view.y + (view.x - left) / kMotifPeriodX;
+    for (const CaptionSeam seam : seams) {
+        const int x = seam.x - left;
+        const int y = repeat(seam.y - top - (x < 0 ? 1 : 0), 1024);
+        if (y < kHeight) return {repeat(x, kMotifPeriodX), y};
     }
-    // MODE / ENTER CODE. The window shows the ring; beyond it the background is MOTIF.SQZ
-    // repeated, in step with the window (RingView::motif_x / motif_y). The ring's own bytes
-    // beyond the window are not used: the original leaves stale ones there.
-    const assets::IndexedImage& motif = assets.game->motif.image;
-    const bool tiles = motif.width >= kMotifPeriodX && motif.height >= kMotifPeriodY;
-    const int pad = (width - visible) / 2;
-    for (int y = 0; y < kHeight; ++y) {
-        const int my = (v.motif_y + y) % kMotifPeriodY;
-        for (int x = 0; x < width; ++x) {
-            const int wx = x - pad;
-            if (wx >= 0 && wx < visible) {
-                const u8 c = ring[(origin + static_cast<u32>(y) * 320u + static_cast<u32>(wx)) % kDisplayRingPixels];
-                out.at(x, y) = layers == RingLayers::All ? c : static_cast<u8>(c & 3);
-            } else {
-                const int mx = ((v.motif_x + wx) % kMotifPeriodX + kMotifPeriodX) % kMotifPeriodX;
-                out.at(x, y) = tiles ? static_cast<u8>(motif.at(mx, my) & 3) : u8{0};
+    return {};
+}
+
+void draw_caption(const assets::GameAssets& art, CaptionSeam seam, int align, std::string_view text,
+                  int x, int y, int spacing, int left, Canvas& out) {
+    constexpr unsigned kFontOrigin = 0x1FE0;
+    constexpr unsigned kGlyphSize = 64;
+    constexpr unsigned kSecondColour = 32;
+    for (const char c : text) {
+        if (c != ' ') {
+            const unsigned glyph = c <= '9' ? c - '0' : c - 'A' + 10;
+            const auto ink = [&](unsigned at) -> u8 { return at < art.font.raw.size() ? art.font.raw[at] : 0; };
+            for (int row = 0; row < 12; ++row) {
+                const unsigned line = kFontOrigin + glyph * kGlyphSize + (row + 2) * 2;
+                const int glyph_left = x - (x + align) % 8;
+                const int end = row + y == seam.y && glyph_left < seam.x ? std::min(16, seam.x - x) : 16;
+                for (int pixel = 0; pixel < end && x + pixel < kClassicScrollWidth; ++pixel) {
+                    const unsigned at = line + pixel / 8;
+                    const unsigned bit = 7 - pixel % 8;
+                    const u8 color = static_cast<u8>(((ink(at) >> bit) & 1) * 4 + ((ink(at + kSecondColour) >> bit) & 1) * 8);
+                    out.at(left + x + pixel, y + row) |= color;
+                }
+            }
+        }
+        x += spacing;
+    }
+}
+
+u8 motif_bottom_pixel(const ScrollView& v, const assets::IndexedImage& motif, int x) {
+    if (v.bottom == MotifBottom::OriginalRow) return motif.at(x, kMotifPeriodY);
+    if (v.bottom == MotifBottom::WaveCrest) {
+        const int across_crest = repeat(x - v.crest_x, kMotifPeriodX);
+        if (across_crest >= 8) {
+            const int displaced_row = v.y - (across_crest < 272 ? 6 : 5);
+            return motif.at((x + 64) % kMotifPeriodX, repeat(displaced_row, kMotifPeriodY));
+        }
+    }
+    return motif.at(x, repeat(v.y, kMotifPeriodY));
+}
+
+void draw_scroll(const ScrollView& v, const assets::GameAssets& art, ScrollLayers layers, Canvas& out) {
+    const bool wide = out.width > kWidth;
+    if (v.screen == ScrollScreen::WorldMap) {
+        const int width = wide ? out.width : kClassicScrollWidth;
+        const int map_left = v.x - kWidth + kClassicScrollWidth - width;
+        // The map enters from the right, one row higher than the source picture.
+        for (int y = 0; y < kHeight; ++y)
+            for (int x = 0; x < width; ++x) out.at(x, y) = world_map_pixel(v, art, map_left + x, y + 1);
+        return;
+    }
+    const assets::IndexedImage& motif = art.motif.image;
+    const int left = wide ? (out.width - kClassicScrollWidth) / 2 : 0;
+    const int width = wide ? out.width : kClassicScrollWidth;
+    if (motif.width >= kMotifPeriodX && motif.height > kMotifPeriodY) {
+        for (int y = 0; y < kHeight; ++y) {
+            const int my = repeat(v.y + y, kMotifPeriodY);
+            int mx = repeat(v.x - left, kMotifPeriodX);
+            for (int x = 0; x < width; ++x) {
+                const bool bottom = y == kHeight - 1 && x >= left && x < left + kClassicScrollWidth;
+                out.at(x, y) = static_cast<u8>((bottom ? motif_bottom_pixel(v, motif, mx) : motif.at(mx, my)) & 3);
+                if (++mx == kMotifPeriodX) mx = 0;
             }
         }
     }
+    if (layers == ScrollLayers::Background || !v.caption_visible) return;
+    const CaptionSeam seam = caption_seam(v);
+    const int align = repeat(v.x, 8);
+    if (v.screen == ScrollScreen::ModeSelect) {
+        draw_caption(art, seam, align, tables::kTextMode, 96, 80, 32, left, out);
+        draw_caption(art, seam, align, v.caption_expert ? tables::kTextExpert : tables::kTextBeginner, 64, 114, 24, left, out);
+    } else {
+        draw_caption(art, seam, align, tables::kTextEnterCode, 40, 72, 24, left, out);
+        const char* boxes = reinterpret_cast<const char*>(v.caption_boxes.data());
+        draw_caption(art, seam, align, std::string_view(boxes, v.caption_boxes.size()), 104, 122, 32, left, out);
+    }
+}
+
+}  // namespace
+
+bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers, IndexedFrame& out) {
+    if (scene.kind != SceneKind::Screen || scene.screen.kind != ScreenKind::Scroll || !assets.game || width <= kWidth)
+        return false;
+    out.resize(width, kHeight);
+    out.palette = scene.palette;
+    out.blank = scene.blank;
+    Canvas canvas{out.pixels.data(), out.width, out.height};
+    draw_scroll(scene.screen.scroll, *assets.game, layers, canvas);
     return true;
 }
 
@@ -206,7 +245,7 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
     case ScreenKind::TextPage:
         for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i) draw_text_cell(sc.text[i], a.font.raw, sc.font_segment_word, im);
         break;
-    case ScreenKind::Ring: draw_ring(sc.ring, im); break;
+    case ScreenKind::Scroll: draw_scroll(sc.scroll, a, ScrollLayers::All, im); break;
     case ScreenKind::IntroScene:
         copy_picture(picture_image(a, sc.picture), kHeight, out);
         draw_sprite_pass(scene, assets, im);

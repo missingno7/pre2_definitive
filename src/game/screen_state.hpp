@@ -10,7 +10,7 @@
 //     parent and its child never share a phase field. The machines are strictly nested (the
 //     original program runs one routine chain at a time), so one struct per routine suffices.
 // Presentation: `display` is the ScreenScene the screens last built (what VRAM shows, in
-// ScreenScene terms) and `ring` the scroll ring of the map screens, so every step can publish the
+// ScreenScene terms), so every step can publish the
 // picture from GameState alone (runtime/screens.hpp: each step publishes g.out.scene).
 #pragma once
 
@@ -135,9 +135,6 @@ struct MapScreenMachine {
 struct WorldMapMachine {
     WorldMapPhase phase = WorldMapPhase::Idle;
     u8 hold = 0;                // retraces left in the hold (from 46h down)
-    i16 marker_x = 0;           // the stamped marker's top-left in map pixels ((x >> 3) * 8,
-    i16 marker_y = 0;           // (y - 20h) & FFh)
-    u8 marker_level = 0;        // CurrentLevel at the stamp
 };
 
 // RunLevelIntroScene.
@@ -170,18 +167,11 @@ struct IntroPictureMachine {
 struct FrontendState {
     // ---- original variables ----------------------------------------------------------------
     u8 expert_flag = 0;                 // ExpertFlag, image 0, persists between visits
-    u16 prev_map_scroll_x = 0;          // PrevMapScrollX
-    u16 prev_map_scroll_y = 0;          // PrevMapScrollY
-    u16 map_scroll_x = 0;               // MapScrollX
-    u16 map_scroll_y = 0;               // MapScrollY
-    u16 screen_start_offset = 0;        // ScreenStartOffset: CRTC start in the ring
-    u16 prev_screen_start_offset = 0;   // PrevScreenStartOffset
-    u8 wave_phase = 0;                  // WavePhase
-    u16 text_cursor_offset = 0;         // TextCursorOffset
-    u16 code_input_count = 0;           // CodeInputCount
-    u8 code_entry_state = 0;            // CodeEntryState: 0 input, 1 wrong, 2 done
-    u8 text_advance = 0;                // TextAdvance
-    u16 text_font_bank = 0;             // TextFontBank: (old MapScrollX & 7) * 0x1080
+    i32 map_scroll_x = 0;              // next scroll position in pixels
+    i32 map_scroll_y = 0;
+    u8 wave_phase = 0;
+    u16 code_input_count = 0;
+    u8 code_entry_state = 0;           // 0 typing, 1 wrong, 2 done
     MapScreenCallback frame_callback = MapScreenCallback::ModeSelect;   // FrameCallback
     u16 code_error_timer = 0;           // CodeErrorTimer
     u8 screen_exit_requested = 0;       // ScreenExitRequested
@@ -196,17 +186,11 @@ struct FrontendState {
     u8 fade_entry_count = 0;            // FadeEntryCount, image 0
     u8 fade_entry_index = 0;            // FadeEntryIndex
 
-    // ---- what the screens show (the display's blanking and pel pan: VideoState) ----------------
-    // MODE / ENTER CODE: the MOTIF pixel that MapScrollX / MapScrollY put at the window's
-    // top-left (bookkeeping for RingView::motif_x / motif_y; nothing reads it back).
-    u16 motif_x = 0;
-    u16 motif_y = 0;
     // The fade in progress, for Scene::transition (0 none, else TransitionKind values).
     u8 transition_kind = 0;
     u8 transition_phase = 0;
     u16 transition_step = 0;
-    ScreenScene display;                // what the screens last put on screen (ring pointer unused)
-    DisplayRingPixels ring{};           // the map screens' 8 KiB display ring, one byte per pixel
+    ScreenScene display;
 
     // ---- machines --------------------------------------------------------------------------
     FadeOutMachine fade_out;

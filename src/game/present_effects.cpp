@@ -2,7 +2,7 @@
 // snow (recon c/level.c UpdateEffectParticles, UpdateFireflies; c/render.c UpdateWindAndFlakes,
 // after the wind's step, which is game/wind.cpp). Their motion, their random draws and the
 // freeing of rope dots are simulation; each plotted pixel is recorded as a SceneDot of the
-// composing image at the moment it is plotted.
+// scene at the moment it is plotted.
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -52,7 +52,7 @@ SceneDot make_dot(const GameplayScene& gs, int x, int y, u8 colour, DotKind kind
 }
 
 void record_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
-    GameplayScene& gs = composing(g).game;
+    GameplayScene& gs = g.st.present.frame;
     push_or_trap(gs.dots, make_dot(gs, x, y, colour, kind), "point plot: more dots than Scene capacity");
 }
 
@@ -66,11 +66,11 @@ void record_margin_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
     if (inside_window(s, x, y)) return;
     const int w = s.view.geo.width_px, h = s.view.geo.height_px;
     if (x < -kMarginReach || x >= w + kMarginReach || y < -kMarginReachY || y >= h + kMarginReachY) return;
-    PresentImage& img = composing(g);
-    if (img.game.surface != Surface::World || img.transition.kind == TransitionKind::Iris) return;
-    SceneDot d = make_dot(img.game, x, y, colour, kind);
+    GameplayScene& frame = g.st.present.frame;
+    if (frame.surface != Surface::World || g.st.present.iris.kind == TransitionKind::Iris) return;
+    SceneDot d = make_dot(frame, x, y, colour, kind);
     d.margin_only = true;
-    img.game.dots.push_back(d);   // presentation extra: dropped when the list is full
+    frame.dots.push_back(d);   // presentation extra: dropped when the list is full
 }
 
 // A point plotted when inside the window, else offered as a margin point.

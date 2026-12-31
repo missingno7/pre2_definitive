@@ -35,7 +35,7 @@ void redraw_overlay_tiles(Sim& g);
 
 // The play field of the frame's picture: the painted tiles of the view, scrolled by the fine
 // scroll and shifted down by the screen shake. Original: CopyRingWindowToPage.
-void copy_ring_window_to_page(Sim& g);
+void build_world_scene(Sim& g);
 
 // The rope dots: each steps along its angle, is drawn where it lands (XOR) and is freed: a dot
 // lives for one frame. Original: UpdateEffectParticles.
@@ -105,7 +105,7 @@ void blit_tile_to_ring(Sim& g, u8 tile, u16 cell);
 // picture after it. Original: EnterLevelView.
 void enter_level_view(Sim& g);
 
-// The HUD strip's background on both pictures; every field is redrawn by the next update_hud.
+// Draw the HUD background. The next update redraws every field.
 // Original: DrawStatusBarBackground.
 void draw_status_bar_background(Sim& g);
 
@@ -117,26 +117,24 @@ void set_level_palette(Sim& g);
 void render_tally_panel(Sim& g);
 void render_tally_percent(Sim& g);
 
-// The picture being composed is cleared (the tally's frames). Original: ClearDrawPage.
-void clear_draw_page(Sim& g);
+// Start with a black field, as in the tally.
+void reset_frame(Sim& g);
 
-// The composed picture is shown and the shown one becomes the next to compose (two pictures in
-// turn); the shown one is published (game/scene.hpp). Original: FlipDisplayPage.
-void flip_display_page(Sim& g);
+// Publish the completed frame.
+void publish_frame(Sim& g);
 
 // Colours 0..15 from a 16-colour table, at once: the screens' palettes and the startup palette.
 // Original: SetDacBlock0To15IfFlag (made on a VGA only; the reference machine has one).
 void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block);
 
-// The level's video mode: the BIOS's default palette (colours 0..63 the CGA-compatible set, the
-// rest black), both pictures empty and cleared (no HUD, no transition), the picture unblanked and
-// unpanned, the second picture composing; then the level palette. Does not publish. Original:
-// SetLevelVideoMode.
-void set_level_video_mode(Sim& g);
+// Reset the picture and restore the level colours.
+void reset_level_picture(Sim& g);
 
-// The shown picture becomes empty and cleared (no HUD, no transition). Does not publish (only the
-// credits screens use it). Original: ClearDisplayPage.
-void clear_display_page(Sim& g);
+// Clear the gameplay picture behind the credits or a new level.
+void clear_gameplay_picture(Sim& g);
+
+// Describe a cinematic sprite pass in the screen being published.
+void describe_sprite_screen(Sim& g);
 
 // ---- Scene bookkeeping (game/scene.hpp recording contract) ------------------------------------
 
@@ -181,7 +179,7 @@ void set_slot_identity_check(bool on);
 // Identity rule (d): every render slot gets a new generation (a level load, a slot reset).
 void bump_all_slot_generations(Sim& g);
 
-// A writer changed map cell `cell` (row * 256 + column). Optional: copy_ring_window_to_page
+// A writer changed map cell `cell` (row * 256 + column). Optional: build_world_scene
 // compares the live map with the snapshot anyway; a marked row is copied without the comparison.
 void note_map_cell_changed(Sim& g, u16 cell);
 
@@ -203,30 +201,17 @@ void note_main_frame(Sim& g);
 // cells. Original: DrawLevel9Panel.
 void record_level9_panel(Sim& g, u8 glyph);
 
-// Publish the shown picture into g.out.scene (kind Gameplay, the header fields, the palette).
+// Publish changes to the current gameplay picture.
 void publish_gameplay_scene(Sim& g);
 
-// ---- transition records for the runtime's wipe loops ------------------------------------------
-
-// The iris closing on the hero, its start (after the picture is copied): the shown record is a copy
-// of the composing record (HUD included); both records get the Iris transition (centre, bottom row,
-// radius E6h, no passes, no sprites). Publishes. Original: RunIrisClose.
+// Freeze the current scene and close the iris over it.
 void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row);
-
-// One frame of the closing iris, after its black spans and before its sprite pass: appends
-// {radius, stale_row} to the composing record's passes; step = frames done (230 - radius).
-// draw_sprite_objects then records into Transition::iris_sprites while the composing record's
-// transition is Iris; flip_display_page publishes.
 void record_iris_frame(Sim& g, u16 radius, u16 stale_row, u16 step);
 
-// The screen clearing in staggered blocks, after band step `step` (1..9): the shown record's
-// transition becomes StaggeredBlocks (step = the larger of the stored and the new step when it
-// already is one). Publishes. Original: ClearStaggeredBlocks.
+// Publish another band of the closing wipe.
 void record_staggered_blocks_step(Sim& g, u16 step);
 
-// The level's picture revealed column by column, after step `step` (1..10): the shown record =
-// the composing record's picture with the shown record's HUD; transition ColumnReveal. Publishes.
-// Original: RevealLevelColumns.
+// Open another pair of columns while keeping the current HUD.
 void record_column_reveal_step(Sim& g, u16 step);
 
 }  // namespace pre2

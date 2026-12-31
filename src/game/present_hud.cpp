@@ -1,14 +1,4 @@
-// Present: the HUD strip and the end-of-level tally panel (recon c/level.c: DrawStatusBarBackground,
-// UpdateHud, RenderTallyPercent, RenderTallyPanel and their glyph helpers).
-//
-// The original addresses a glyph by its byte offset into the 320x200 page: 40 bytes per line, one
-// byte per 8 pixels (page_offset). Glyphs advance by 2 bytes (16 pixels) and a run of them wraps
-// into the next pixel line at the right edge, so positions are kept as page offsets, the
-// original's placement rule. No run reaches the edge in play (the longest would be the empty
-// hearts of an energy above 3, which no pickup gives), but the rule stays defined for any state;
-// the places of the BONUS letters (kBonusLetterPositions) are page offsets too. Lines 176..199 are
-// the HUD strip of the composing image (strip y = line - 176); lines above are tally-panel glyphs
-// of a cleared image (PanelGlyph). Showing the HUD is a copy into the shown image.
+// The status strip, its score and bonus letters, and the exit tally.
 #include <array>
 #include <string_view>
 
@@ -24,20 +14,20 @@ using namespace present_detail;
 
 namespace {
 
-constexpr int kPageBytesPerLine = 40;
-constexpr u16 kGlyphAdvance = 2;          // page bytes of one 16-pixel glyph
+constexpr int kTextCellsPerRow = kScreenWidth / 8;
+constexpr u16 kGlyphAdvance = 2;          // eight-pixel cells per glyph
 
-// The page offset of pixel (x, y); x is a multiple of 8.
-constexpr u16 page_offset(int x, int y) { return static_cast<u16>(y * kPageBytesPerLine + x / 8); }
+// The text cell at pixel (x, y).
+constexpr u16 text_cell(int x, int y) { return static_cast<u16>(y * kTextCellsPerRow + x / 8); }
 
-constexpr u16 kLivesAt = page_offset(40, 185);
-constexpr u16 kScoreAt = page_offset(72, 185);
-constexpr u16 kHeartsAt = page_offset(200, 185);
+constexpr u16 kLivesAt = text_cell(40, 185);
+constexpr u16 kScoreAt = text_cell(72, 185);
+constexpr u16 kHeartsAt = text_cell(200, 185);
 constexpr int kBonusBoxX = 264;
-constexpr u16 kTallyScoreTextAt = page_offset(0, 14);
-constexpr u16 kTallyScoreAt = page_offset(96, 14);
-constexpr u16 kTallyCompletedTextAt = page_offset(0, 26);
-constexpr u16 kTallyPercentAt = page_offset(256, 26);
+constexpr u16 kTallyScoreTextAt = text_cell(0, 14);
+constexpr u16 kTallyScoreAt = text_cell(96, 14);
+constexpr u16 kTallyCompletedTextAt = text_cell(0, 26);
+constexpr u16 kTallyPercentAt = text_cell(256, 26);
 constexpr int kHudCopyRows = 23;          // the strip, 23 lines of 40 bytes
 // Cache values the fields do not hold in play: the next update_hud redraws the field.
 constexpr u32 kHudCacheInvalidHigh = 0xFFFF0000;   // the original invalidates the high word only
@@ -56,20 +46,20 @@ constexpr std::size_t kThreeLowDigits = 7;
 
 u8 digit_value(u8 ascii_digit) { return static_cast<u8>(ascii_digit - '0'); }
 
-// One opaque HUD-sheet / font / sprite-glyph draw at page offset `at`.
+// One opaque HUD-sheet / font / sprite-glyph draw at text cell `at`.
 void record_glyph(Sim& g, HudArt art, u8 index, u16 at) {
-    const int x = (at % kPageBytesPerLine) * 8;
-    const int y = at / kPageBytesPerLine;
-    PresentImage& img = composing(g);
+    const int x = (at % kTextCellsPerRow) * 8;
+    const int y = at / kTextCellsPerRow;
+    GameplayScene& frame = g.st.present.frame;
     if (y >= kHudTop) {
-        if (!img.game.hud.draw(art, index, x, y - kHudTop)) unreachable_quirk("HUD: more elements than Scene capacity");
+        if (!frame.hud.draw(art, index, x, y - kHudTop)) unreachable_quirk("HUD: more elements than Scene capacity");
     } else {
         PanelGlyph p;
         p.art = art;
         p.index = index;
         p.x = static_cast<i16>(x);
         p.y = static_cast<i16>(y);
-        push_or_trap(img.game.panel, p, "tally panel: more glyphs than Scene capacity");
+        push_or_trap(frame.panel, p, "tally panel: more glyphs than Scene capacity");
     }
 }
 
@@ -79,7 +69,7 @@ void record_glyph(Sim& g, HudArt art, u8 index, u16 at) {
 
 // Original: ClearBonusLetterRow. The empty BONUS box art at strip (264, 0).
 void clear_bonus_letter_row(Sim& g) {
-    if (!composing(g).game.hud.draw(HudArt::BonusBox, 0, kBonusBoxX, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
+    if (!g.st.present.frame.hud.draw(HudArt::BonusBox, 0, kBonusBoxX, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
 }
 
 // Original: BlitHudGlyph. A 16x12 HUD glyph.
@@ -126,8 +116,8 @@ u16 draw_digits(Sim& g, const Digits& digits, std::size_t first, u16 at, Blit bl
     return at;
 }
 
-void copy_hud_to_shown(Sim& g) {
-    if (!shown(g).game.hud.copy(composing(g).game.hud, 0, 0, kScreenWidth, kHudCopyRows))
+void show_hud_update(Sim& g) {
+    if (!g.out.scene.game.hud.copy(g.st.present.frame.hud, 0, 0, kScreenWidth, kHudCopyRows))
         unreachable_quirk("HUD: more elements than Scene capacity");
 }
 
@@ -141,8 +131,8 @@ void draw_status_bar_background(Sim& g) {
     ps.hud_cache_lives = kHudCacheInvalidByte;
     ps.hud_cache_hearts = kHudCacheInvalidByte;
     ps.hud_cache_bonus = kHudCacheInvalidByte;
-    if (!composing(g).game.hud.draw(HudArt::Background, 0, 0, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
-    copy_hud_to_shown(g);
+    if (!g.st.present.frame.hud.draw(HudArt::Background, 0, 0, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
+    show_hud_update(g);
     publish_gameplay_scene(g);
 }
 
@@ -209,7 +199,7 @@ void update_hud(Sim& g) {
     }
 
     if (hud_dirty_count != 0) {
-        copy_hud_to_shown(g);
+        show_hud_update(g);
         publish_gameplay_scene(g);
     }
 }

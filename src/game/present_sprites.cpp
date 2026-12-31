@@ -97,7 +97,8 @@ void draw_object(Sim& g, unsigned slot) {
 
     h.mark_drawn();
 
-    PresentImage& img = composing(g);
+    GameplayScene& frame_scene = s.present.frame;
+    Transition& iris = s.present.iris;
     SceneSprite sp;
     sp.slot = static_cast<u16>(slot);
     sp.gen = s.present.slot_generation[slot];
@@ -109,15 +110,15 @@ void draw_object(Sim& g, unsigned slot) {
     sp.effect_step = s.present.sim_step;
     sp.screen_space = frame == kFrameGauge;
     sp.attached = slot == kSlotOverlay;
-    if (img.game.surface == Surface::World) sp.object = slot_object(s, slot);
+    if (frame_scene.surface == Surface::World) sp.object = slot_object(s, slot);
     sp.world_x = h.x;
     sp.world_y = h.y;
     sp.screen_x = left;
     sp.screen_y = top;
-    if (img.transition.kind == TransitionKind::Iris) {
-        push_or_trap(img.transition.iris_sprites, sp, "DrawSpriteObjects: more iris sprites than Scene capacity");
+    if (iris.kind == TransitionKind::Iris) {
+        push_or_trap(iris.iris_sprites, sp, "DrawSpriteObjects: more iris sprites than Scene capacity");
     } else {
-        push_or_trap(img.game.sprites, sp, "DrawSpriteObjects: more sprites than Scene capacity");
+        push_or_trap(frame_scene.sprites, sp, "DrawSpriteObjects: more sprites than Scene capacity");
     }
 }
 
@@ -126,7 +127,7 @@ void draw_object(Sim& g, unsigned slot) {
 // After the regular sprites, DrawSpriteObjects appends margin_only sprites: world content that
 // the simulation's window (320x176, or the widescreen simulation's width_px x 176) does not show
 // and a wider or taller picture does, drawn by the renderer behind the regular sprites and
-// only outside that window. The capture reads the state (const) and writes only the composing
+// only outside that window. The capture reads the state (const) and writes only the scene
 // image's sprite list; nothing in the simulation reads it back.
 //
 // Coverage: every sprite of the classes below whose rectangle (as the pass would place it, with
@@ -332,9 +333,10 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
 void draw_sprite_objects(Sim& g) {
     GameState& s = g.st;
     ++s.present.sim_step;
-    PresentImage& img = composing(g);
-    if (img.transition.kind == TransitionKind::Iris) img.transition.iris_sprites.clear();
-    else img.game.sprites.clear();
+    GameplayScene& frame_scene = s.present.frame;
+    Transition& iris = s.present.iris;
+    if (iris.kind == TransitionKind::Iris) iris.iris_sprites.clear();
+    else frame_scene.sprites.clear();
     s.per_life.clock.sprite_pass_counter = static_cast<u16>(s.per_life.clock.sprite_pass_counter + 1);
     check_slot_identities(s);
     // Identity of the player's overlay (scene.hpp rule (e)).
@@ -350,7 +352,7 @@ void draw_sprite_objects(Sim& g) {
     }
     // Presentation bookkeeping (scene.hpp): the margin capture of a World image that is not
     // frozen.
-    if (img.transition.kind != TransitionKind::Iris) record_margin_sources(g.st, g.cfg, img.game);
+    if (iris.kind != TransitionKind::Iris) record_margin_sources(g.st, g.cfg, frame_scene);
 }
 
 void bump_slot_generation(Sim& g, unsigned slot) {

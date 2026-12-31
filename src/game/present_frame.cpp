@@ -1,7 +1,4 @@
-// Present: pages, palette and the Scene bookkeeping (recon c/render.c FlipDisplayPage,
-// SetLevelVideoMode, ClearDisplayPage; c/level.c ClearDrawPage; c/system.c SetLevelPalette,
-// SetDacBlock0To15IfFlag; c/player.c StepPaletteFade), the publication of the shown image record
-// and the transition records of the runtime's wipe loops (game/scene.hpp).
+// Scene publication, level colours and the closing and opening effects.
 #include <algorithm>
 #include <cstdlib>
 
@@ -54,13 +51,8 @@ u8& component(assets::Rgb6& c, unsigned k) { return k % 3 == 0 ? c.r : k % 3 == 
 
 namespace present_detail {
 
-void start_cleared_image(PresentImage& img) {
-    img.game = GameplayScene{};      // Cleared, every list empty, hud.reset()
-    img.transition = Transition{};
-}
-
-void reframe_composing_image(Sim& g, int offset_x) {
-    GameplayScene& gs = composing(g).game;
+void reframe_scene(Sim& g, int offset_x) {
+    GameplayScene& gs = g.st.present.frame;
     gs.view_width = kViewWidth;
     if (!gs.world_valid()) return;
     gs.camera_x += offset_x;
@@ -101,37 +93,52 @@ void reframe_composing_image(Sim& g, int offset_x) {
 
 }  // namespace present_detail
 
-void publish_gameplay_scene(Sim& g) {
+static void describe_frame(Sim& g) {
+    g.out.scene.game = g.st.present.frame;
+    g.out.scene.transition = g.st.present.iris;
+}
+
+static void describe_gameplay(Sim& g) {
     const GameState& s = g.st;
-    Scene& sc = g.out.scene;
+    Scene& scene = g.out.scene;
+    scene.sim_frame = s.present.sim_frame;
+    scene.sim_step = s.present.sim_step;
+    scene.level = s.level.loaded_level < kLevelCount ? s.level.loaded_level : s.game.current_level;
+    scene.level_epoch = s.present.level_epoch;
+}
+
+void publish_gameplay_scene(Sim& g) {
+    describe_gameplay(g);
+    Scene& scene = g.out.scene;
     ++g.out.scene_serial;
-    sc.kind = SceneKind::Gameplay;
-    sc.sim_frame = s.present.sim_frame;
-    sc.sim_step = s.present.sim_step;
-    // The level whose assets the images were drawn with: CurrentLevel moves ahead of it before
-    // the exit, warp and warp-return sequences still show the old level (UpdateLevelState sets
-    // it before the wipe / exit frames).
-    sc.level = s.level.loaded_level < kLevelCount ? s.level.loaded_level : s.game.current_level;
-    sc.level_epoch = s.present.level_epoch;
-    sc.blank = s.video.display_blanked;
-    sc.palette = s.video.dac;
-    const PresentImage& img = shown(g);
-    sc.transition = img.transition;
-    sc.game = img.game;
+    scene.kind = SceneKind::Gameplay;
+    scene.blank = g.st.video.display_blanked;
+    scene.palette = g.st.video.dac;
 }
 
-// Original: FlipDisplayPage. The composing and the shown image swap; the newly shown one is
-// published.
-void flip_display_page(Sim& g) {
-    g.st.present.composing = static_cast<u8>(g.st.present.composing ^ 1u);
+void publish_frame(Sim& g) {
+    describe_frame(g);
     publish_gameplay_scene(g);
+    PresentState& present = g.st.present;
+    present.view_cut = present.following_view_cut;
+    present.following_view_cut = CameraCut::None;
 }
 
-// Original: ClearDrawPage.
-void clear_draw_page(Sim& g) { start_cleared_image(composing(g)); }
+void reset_frame(Sim& g) {
+    g.st.present.frame = GameplayScene{};
+    g.st.present.iris = Transition{};
+    g.st.present.iris_history.clear();
+}
 
-// Original: ClearDisplayPage.
-void clear_display_page(Sim& g) { start_cleared_image(shown(g)); }
+void clear_gameplay_picture(Sim& g) {
+    g.out.scene.game = GameplayScene{};
+    g.out.scene.transition = Transition{};
+}
+
+void describe_sprite_screen(Sim& g) {
+    describe_frame(g);
+    describe_gameplay(g);
+}
 
 // Original: SetLevelPalette. Colours 0..15 from the level's palette.
 void set_level_palette(Sim& g) { set_dac_block_0_15(g, level_palette(g.st)); }
@@ -141,17 +148,14 @@ void set_dac_block_0_15(Sim& g, const std::array<tables::Rgb6, 16>& block) {
     g.out.palette_cut = true;
 }
 
-// Original: SetLevelVideoMode. The 16-colour mode with the BIOS default palette, both images
-// cleared and unpanned, video on, image 1 composing; then the level palette.
-void set_level_video_mode(Sim& g) {
+// Reset the scene and restore the level colours.
+void reset_level_picture(Sim& g) {
     GameState& s = g.st;
-    PresentState& ps = s.present;
     for (unsigned i = 0; i < s.video.dac.size(); ++i) s.video.dac[i] = i < kCgaDacEntries ? bios_cga_dac(i) : assets::Rgb6{};
     g.out.palette_cut = true;
-    for (PresentImage& img : ps.images) start_cleared_image(img);
+    reset_frame(g);
+    clear_gameplay_picture(g);
     s.video.display_blanked = false;
-    s.video.ring_pixel_pan = 0;
-    ps.composing = 1;
     set_level_palette(g);
 }
 
@@ -200,8 +204,9 @@ void step_palette_fade(Sim& g) {
 // ---- Scene bookkeeping ------------------------------------------------------------------------
 
 void note_camera_cut(Sim& g, CameraCut cut) {
-    for (CameraCut& c : g.st.present.pending_cut)
-        if (static_cast<u8>(cut) > static_cast<u8>(c)) c = cut;
+    PresentState& present = g.st.present;
+    present.view_cut = std::max(present.view_cut, cut);
+    present.following_view_cut = std::max(present.following_view_cut, cut);
 }
 
 void note_level_loaded(Sim& g) {
@@ -216,35 +221,37 @@ void note_level_loaded(Sim& g) {
 void note_main_frame(Sim& g) { ++g.st.present.sim_frame; }
 
 void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row) {
-    // The frozen picture of the iris: its lists stay those of the last pass, but the later passes
-    // (iris_sprites) do not renew them.
-    shown(g) = composing(g);
-    Transition t;
-    t.kind = TransitionKind::Iris;
-    t.phase = TransitionPhase::Closing;
-    t.step = 0;
-    t.steps = 48;
-    t.centre_x = centre_x;
-    t.centre_y = centre_y;
-    t.radius = kIrisStartRadius;
-    t.iris_bottom_row = bottom_row;
-    for (PresentImage& img : g.st.present.images) img.transition = t;
+    PresentState& present = g.st.present;
+    present.iris_history.clear();
+    Transition& iris = present.iris;
+    iris = Transition{};
+    iris.kind = TransitionKind::Iris;
+    iris.phase = TransitionPhase::Closing;
+    iris.steps = 48;
+    iris.centre_x = centre_x;
+    iris.centre_y = centre_y;
+    iris.radius = kIrisStartRadius;
+    iris.iris_bottom_row = bottom_row;
+    describe_frame(g);
     publish_gameplay_scene(g);
 }
 
 void record_iris_frame(Sim& g, u16 radius, u16 stale_row, u16 step) {
-    Transition& t = composing(g).transition;
-    if (t.kind != TransitionKind::Iris) unreachable_quirk("record_iris_frame without record_iris_start");
-    IrisPass p;
-    p.radius = radius;
-    p.stale_row = stale_row;
-    push_or_trap(t.iris_passes, p, "RunIrisClose: more iris passes than Scene capacity");
-    t.radius = static_cast<i16>(radius);
-    t.step = step;
+    PresentState& present = g.st.present;
+    Transition& iris = present.iris;
+    if (iris.kind != TransitionKind::Iris) unreachable_quirk("iris cut outside the closing sequence");
+    push_or_trap(present.iris_history, IrisPass{radius, stale_row}, "iris: too many passes");
+    iris.iris_passes.clear();
+    // The mask keeps the cuts from every second picture. The sprites are drawn afresh.
+    const std::size_t parity = (present.iris_history.size() - 1) % 2;
+    for (std::size_t i = parity; i < present.iris_history.size(); i += 2)
+        iris.iris_passes.push_back(present.iris_history[i]);
+    iris.radius = static_cast<i16>(radius);
+    iris.step = step;
 }
 
 void record_staggered_blocks_step(Sim& g, u16 step) {
-    Transition& t = shown(g).transition;
+    Transition& t = g.out.scene.transition;
     if (t.kind == TransitionKind::StaggeredBlocks) {
         t.step = std::max(t.step, step);
     } else {
@@ -258,16 +265,15 @@ void record_staggered_blocks_step(Sim& g, u16 step) {
 }
 
 void record_column_reveal_step(Sim& g, u16 step) {
-    PresentImage& dst = shown(g);
-    const PresentImage& src = composing(g);
-    HudStrip hud = dst.game.hud;
-    dst.game = src.game;
-    dst.game.hud = hud;
-    dst.transition = Transition{};
-    dst.transition.kind = TransitionKind::ColumnReveal;
-    dst.transition.phase = TransitionPhase::Opening;
-    dst.transition.step = step;
-    dst.transition.steps = 10;
+    Scene& scene = g.out.scene;
+    const HudStrip hud = scene.game.hud;
+    scene.game = g.st.present.frame;
+    scene.game.hud = hud;
+    scene.transition = Transition{};
+    scene.transition.kind = TransitionKind::ColumnReveal;
+    scene.transition.phase = TransitionPhase::Opening;
+    scene.transition.step = step;
+    scene.transition.steps = 10;
     publish_gameplay_scene(g);
 }
 

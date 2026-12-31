@@ -81,7 +81,7 @@ void from_the_start(const std::filesystem::path& data) {
     for (int i = 0; i < 100 && !r.host->touch_code_entry(); ++i) r.frames(15);
     check(r.host->touch_code_entry(), "X: the code screen");
     r.frames(120);
-    const auto& box = r.session->game().scene().screen.ring.code_box;
+    const auto& box = r.session->game().scene().screen.scroll.code_box;
     // From 0 to B: once down, three to the right (8 9 A B); then to 5: up and two to the right.
     r.press(PadInput::Down, 15);
     for (int i = 0; i < 3; ++i) r.press(PadInput::StickRight, 15);

@@ -210,7 +210,7 @@ void scenario(Probe& p, const std::string& name) {
         });
     } else if (name == "worldmap") {
         p.st->game.current_level = 4;
-        set_level_video_mode(g);
+        reset_level_picture(g);
         begin_show_world_map_scroll_in(g);
         p.run(step_show_world_map_scroll_in, [&](int i) {
             if (i == 2) p.shot("worldmap_0_start");
@@ -245,7 +245,7 @@ void scenario(Probe& p, const std::string& name) {
             p.shot("credits_2_after");
         }
     } else if (name == "gameover") {
-        set_level_video_mode(g);
+        reset_level_picture(g);
         p.st->game.current_level = 2;
         begin_run_game_over_screen(g);
         p.run(step_run_game_over_screen, [&](int i) {

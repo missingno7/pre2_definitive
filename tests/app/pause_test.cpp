@@ -346,7 +346,7 @@ int main(int argc, char** argv) {
         };
         press(0xA);
         press(6);
-        const auto& box = c.session->game().scene().screen.ring.code_box;
+        const auto& box = c.session->game().scene().screen.scroll.code_box;
         // The menu's "2" is not typed (GameConfig::load_outlasts_key): the boxes start empty.
         const bool typed = box[0] == 'A' && box[1] == '6' && box[2] == '[' && box[3] == '[';
         check(typed, "the keypad types into the boxes");
@@ -355,7 +355,7 @@ int main(int argc, char** argv) {
 
         // The other two digits make a wrong code. It is shown for two seconds, then the boxes are
         // empty again on the same screen; taps beside the keypad change nothing.
-        const auto& ring = c.session->game().scene().screen.ring;
+        const auto& ring = c.session->game().scene().screen.scroll;
         const auto active = [&](std::size_t slot) { return (c.session->game().state().audio.resource_flags[slot] & 1) != 0; };
         constexpr std::size_t kCodeMusic = 1, kTitleMusic = 3;
         press(0);

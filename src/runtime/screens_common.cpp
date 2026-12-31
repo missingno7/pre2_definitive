@@ -280,6 +280,8 @@ bool step_morph_component(u8 target, u8& value) {
 
 void publish_screen(Sim& g) {
     const FrontendState& f = g.st.frontend;
+    if (f.display.kind == ScreenKind::IntroScene || f.display.kind == ScreenKind::GameOver)
+        describe_sprite_screen(g);
     Scene& s = g.out.scene;
     ++g.out.scene_serial;
     g.out.palette_ahead = fade_ahead(g);
@@ -288,11 +290,10 @@ void publish_screen(Sim& g) {
     s.palette = g.st.video.dac;
     s.blank = g.st.video.display_blanked;
     s.transition = Transition{};
-    if (f.display.kind == ScreenKind::Ring) {
-        s.screen.ring.pixels = std::make_shared<const DisplayRingPixels>(f.ring);
+    if (f.display.kind == ScreenKind::Scroll) {
         s.transition.kind = TransitionKind::MapScroll;
-        s.transition.centre_x = f.display.ring.scroll_x;
-        s.transition.centre_y = f.display.ring.scroll_y;
+        s.transition.centre_x = static_cast<i16>(f.map_scroll_x);
+        s.transition.centre_y = static_cast<i16>(f.map_scroll_y);
     }
     if (f.transition_kind != 0) {
         s.transition.kind = static_cast<TransitionKind>(f.transition_kind);
@@ -319,7 +320,6 @@ void bios_mode_set(Sim& g, VideoMode mode) {
     }
     g.out.palette_cut = true;
     g.st.video.display_blanked = false;   // a mode set turns the video output on
-    g.st.video.ring_pixel_pan = 0;
     f.display = ScreenScene{};
     if (mode == VideoMode::HighRes16) {
         f.display.width = 640;
@@ -328,10 +328,9 @@ void bios_mode_set(Sim& g, VideoMode mode) {
     f.transition_kind = 0;
 }
 
-// set_level_video_mode sets the palette, the image records, video on and pel pan 0; the screen
-// shows the black page of the 16-colour mode.
-void level_video_mode(Sim& g) {
-    set_level_video_mode(g);
+// Show a black screen in the level palette.
+void reset_level_screen(Sim& g) {
+    reset_level_picture(g);
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.transition_kind = 0;
@@ -391,7 +390,7 @@ u8 mode13_picture_last_green(const Sim& g) { return g.st.frontend.mode13.fade_la
 
 
 void begin_show_planar_picture(Sim& g) {
-    level_video_mode(g);
+    reset_level_screen(g);
     g.st.frontend.planar.phase = PlanarPicturePhase::ModeSet;
 }
 

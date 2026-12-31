@@ -1,6 +1,6 @@
 // Presentation checks on scenes published by a real Game:
 //
-//   (a) Ring screens drawn wide (render/screens.hpp render_ring_wide), at 356, 428 and 640
+//   (a) Scroll screens drawn wide (render/screens.hpp render_scroll_wide), at 356, 428 and 640
 //       columns, for every published picture of the MODE screen and the world map:
 //        - the original window's 312 columns are exactly the original picture's;
 //        - consecutive world-map pictures are exact translations of each other, so what the
@@ -45,6 +45,7 @@
 #include "render/regions.hpp"
 #include "render/screens.hpp"
 #include "runtime/game.hpp"
+#include "scroll_visits.hpp"
 
 namespace {
 
@@ -76,17 +77,18 @@ void step(Game& game) {
     game.take_audio();
 }
 
-int ring_origin(const Scene& s) { return static_cast<int>(s.screen.ring.start) * 8 + s.screen.ring.pel; }
-bool same_ring_origin(const Scene& a, const Scene& b) { return ring_origin(a) == ring_origin(b); }
+bool same_scroll_position(const Scene& a, const Scene& b) {
+    return a.screen.scroll.x == b.screen.scroll.x && a.screen.scroll.y == b.screen.scroll.y;
+}
 
 // ---- (a) ------------------------------------------------------------------------------------------
 
-struct RingCounts {
+struct ScrollCounts {
     long mode = 0, map = 0, windows = 0, translations = 0, smooth = 0, pattern = 0, off_pattern = 0;
     long off_rows[200] = {};
 };
 
-void ring_screens(const assets::AssetStore& store, const render::PresenterAssets& pa, RingCounts& c) {
+void scroll_screens(const assets::AssetStore& store, const render::PresenterAssets& pa, ScrollCounts& c) {
     Game::Options options;
     options.collect_scenes = true;
     GameConfig config;
@@ -114,8 +116,8 @@ void ring_screens(const assets::AssetStore& store, const render::PresenterAssets
         const LogicalTime now = game.now();
         // Space once the menu is up; on the MODE screen only after 150 of its pictures; never on
         // the world map (it would cut the scroll short).
-        const bool on_ring = game.scene().kind == SceneKind::Screen && game.scene().screen.kind == ScreenKind::Ring;
-        const bool on_mode = on_ring && game.scene().screen.ring.screen == RingScreen::ModeSelect;
+        const bool on_ring = game.scene().kind == SceneKind::Screen && game.scene().screen.kind == ScreenKind::Scroll;
+        const bool on_mode = on_ring && game.scene().screen.scroll.screen == ScrollScreen::ModeSelect;
         if (!space && now >= next_tap && !(on_mode && c.mode < 150) && !(on_ring && !on_mode)) {
             game.key_event(Key::Space, true);
             space = true;
@@ -131,21 +133,21 @@ void ring_screens(const assets::AssetStore& store, const render::PresenterAssets
             presenter.push(p.scene, p.at);
             const Scene& s = p.scene;
             const double secs = p.at.seconds();
-            const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring && s.screen.ring.pixels;
+            const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll;
             if (!ring) {
                 have_prev = false;
                 continue;
             }
-            const bool map = s.screen.ring.screen == RingScreen::WorldMap;
+            const bool map = s.screen.scroll.screen == ScrollScreen::WorldMap;
             ++(map ? c.map : c.mode);
-            const render::RingLayers layers = map ? render::RingLayers::All : render::RingLayers::Background;
-            const bool pair = have_prev && prev.screen.ring.screen == s.screen.ring.screen && !same_ring_origin(prev, s);
+            const render::ScrollLayers layers = map ? render::ScrollLayers::All : render::ScrollLayers::Background;
+            const bool pair = have_prev && prev.screen.scroll.screen == s.screen.scroll.screen && !same_scroll_position(prev, s);
             render::render_screen(s, ra, original);
-            const int visible = s.screen.ring.visible_width;
+            const int visible = kClassicScrollWidth;
             for (int wi = 0; wi < 3; ++wi) {
                 const int w = widths[wi];
-                if (!render::render_ring_wide(s, ra, w, render::RingLayers::All, wide)) {
-                    fail("(a) render_ring_wide refused a Ring scene", secs);
+                if (!render::render_scroll_wide(s, ra, w, render::ScrollLayers::All, wide)) {
+                    fail("(a) render_scroll_wide refused a scroll scene", secs);
                     continue;
                 }
                 const int ox = map ? w - visible : (w - visible) / 2;
@@ -155,14 +157,11 @@ void ring_screens(const assets::AssetStore& store, const render::PresenterAssets
                 ++c.windows;
                 if (!same) fail(map ? "(a) world map window differs from the original" : "(a) MODE window differs from the original", secs);
 
-                // Translation along the ring from the previous picture of the same screen.
-                render::render_ring_wide(s, ra, w, layers, layer);
+                // Compare the shared area of consecutive map pictures.
+                render::render_scroll_wide(s, ra, w, layers, layer);
                 if (pair && map) {
-                    const int span = static_cast<int>(kDisplayRingPixels);
-                    int d = (ring_origin(s) - ring_origin(prev)) % span;
-                    if (d < -span / 2) d += span;
-                    if (d >= span / 2) d -= span;
-                    const int dy = (d >= 0 ? d + 160 : d - 160) / 320, dx = d - 320 * dy;
+                    const int dx = s.screen.scroll.x - prev.screen.scroll.x;
+                    const int dy = s.screen.scroll.y - prev.screen.scroll.y;
                     const render::IndexedFrame& old = prev_layer[wi];
                     bool moved = true;
                     for (int y = 0; y < layer.height && moved; ++y)
@@ -181,7 +180,7 @@ void ring_screens(const assets::AssetStore& store, const render::PresenterAssets
                 const assets::IndexedImage& motif = pa.game->motif.image;
                 for (int y = 0; y < original.height; ++y)
                     for (int x = 0; x < visible; ++x) {
-                        const u8 tile = motif.at((s.screen.ring.motif_x + x) % kMotifPeriodX, (s.screen.ring.motif_y + y) % kMotifPeriodY) & 3;
+                        const u8 tile = motif.at(((s.screen.scroll.x + x) % kMotifPeriodX + kMotifPeriodX) % kMotifPeriodX, ((s.screen.scroll.y + y) % kMotifPeriodY + kMotifPeriodY) % kMotifPeriodY) & 3;
                         ++c.pattern;
                         if ((original.at(x, y) & 3) != tile) {
                             ++c.off_pattern;
@@ -311,6 +310,7 @@ long exit_interpolation(const assets::AssetStore& store, const render::Presenter
     interp.interpolation = true;
 
     long between = 0;
+    std::vector<IrisPass> iris;
     bool poked = false, have_prev = false, shot = false;
     Scene prev;
     LogicalTime prev_at{};
@@ -324,6 +324,17 @@ long exit_interpolation(const assets::AssetStore& store, const render::Presenter
         for (const ScenePublication& p : game.take_scenes()) {
             presenter.push(p.scene, p.at);
             const Scene& s = p.scene;
+            if (s.transition.kind == TransitionKind::Iris && !s.transition.iris_passes.empty()) {
+                const auto& passes = s.transition.iris_passes;
+                iris.push_back(passes[passes.size() - 1]);
+                std::size_t sample = 0;
+                for (std::size_t j = (iris.size() - 1) % 2; j < iris.size(); j += 2, ++sample) {
+                    if (sample >= passes.size() || passes[sample].radius != iris[j].radius ||
+                        passes[sample].stale_row != iris[j].stale_row)
+                        fail("(c) iris mask missed an alternate-frame cut", p.at.seconds());
+                }
+                if (passes.size() != sample) fail("(c) iris mask kept an extra cut", p.at.seconds());
+            }
             const bool cleared = s.kind == SceneKind::Gameplay && s.game.surface == Surface::Cleared && s.transition.kind == TransitionKind::None;
             if (!cleared) {
                 have_prev = false;
@@ -357,6 +368,7 @@ long exit_interpolation(const assets::AssetStore& store, const render::Presenter
         }
     }
     if (between < 20) fail("(c) no interpolated exit-sequence pictures", game.now().seconds());
+    if (iris.size() != 48) fail("(c) wrong number of iris pictures", game.now().seconds());
     return between;
 }
 
@@ -372,9 +384,9 @@ void code_screen_key(const assets::AssetStore& store) {
     Game game(store, config, options);
     auto on_code = [&] {
         const Scene& s = game.scene();
-        return s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Ring && s.screen.ring.screen == RingScreen::CodeEntry;
+        return s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll && s.screen.scroll.screen == ScrollScreen::CodeEntry;
     };
-    auto box0 = [&] { return static_cast<char>(game.scene().screen.ring.code_box[0]); };
+    auto box0 = [&] { return static_cast<char>(game.scene().screen.scroll.code_box[0]); };
     // "2" once a second until the menu takes it.
     LogicalTime next_tap = ms(2'000);
     while (game.now() < ms(40'000) && !on_code()) {
@@ -405,14 +417,14 @@ void code_screen_key(const assets::AssetStore& store) {
 
 // ---- (f) ------------------------------------------------------------------------------------------
 
-// Every level's map is entered with the display start the map before it ended with, and the first
-// one with that of the MODE screen, which waves: `start` stands for all of them.
-void map_begins_black(const assets::AssetStore& store, const render::PresenterAssets& pa, unsigned start) {
+// Starting the map discards the previous screen's scroll position.
+void map_begins_black(const assets::AssetStore& store, const render::PresenterAssets& pa, int previous_x) {
     Game::Options options;
     options.collect_scenes = true;
     options.direct_start = Game::DirectStart{1, false};
     Game game(store, GameConfig{}, options);
-    game.debug_state().frontend.screen_start_offset = static_cast<u16>(start);
+    game.debug_state().frontend.map_scroll_x = previous_x;
+    game.debug_state().frontend.display.scroll.x = previous_x;
     render::RenderAssets ra;
     ra.game = pa.game;
     ra.sprites = pa.sprites;
@@ -422,15 +434,15 @@ void map_begins_black(const assets::AssetStore& store, const render::PresenterAs
         step(game);
         for (const ScenePublication& p : game.take_scenes()) {
             const Scene& s = p.scene;
-            if (s.kind != SceneKind::Screen || s.screen.kind != ScreenKind::Ring || s.screen.ring.screen != RingScreen::WorldMap || seen >= 4) continue;
+            if (s.kind != SceneKind::Screen || s.screen.kind != ScreenKind::Scroll || s.screen.scroll.screen != ScrollScreen::WorldMap || seen >= 4) continue;
             ++seen;
             for (const int w : {356, 428, 640}) {
-                if (!render::render_ring_wide(s, ra, w, render::RingLayers::All, wide)) continue;
+                if (!render::render_scroll_wide(s, ra, w, render::ScrollLayers::All, wide)) continue;
                 long lit = 0;
                 for (int y = 0; y < wide.height; ++y)
                     for (int x = 0; x < w - 16; ++x) lit += wide.at(x, y) != 0;   // the map comes in at the right edge
                 if (lit != 0) {
-                    std::printf("  start %u, picture %d, width %d: %ld pixels of the map\n", start, seen, w, lit);
+                    std::printf("  previous scroll %d, picture %d, width %d: %ld pixels of the map\n", previous_x, seen, w, lit);
                     fail("(f) the world map does not begin black", p.at.seconds());
                 }
             }
@@ -522,8 +534,14 @@ int main(int argc, char** argv) {
     const render::SpriteSource sprites(store.assets().sprites);
     const render::PresenterAssets pa{&store.assets(), levels, &sprites};
 
-    RingCounts rc;
-    ring_screens(store, pa, rc);
+    unsigned compared = 0;
+    for (const Visit& visit : kVisits) {
+        if (!compare_scroll_visit(store.assets(), visit)) ++failures;
+        compared += visit.pictures;
+    }
+    std::printf("Frozen scroll visits: %u pictures\n", compared);
+    ScrollCounts rc;
+    scroll_screens(store, pa, rc);
     std::printf("(a) %ld MODE and %ld world-map pictures: %ld windows, %ld translations, %ld smoothed scroll pictures\n", rc.mode, rc.map,
                 rc.windows, rc.translations, rc.smooth);
     std::printf("    MODE window pixels off the MOTIF pattern: %ld of %ld\n", rc.off_pattern, rc.pattern);
@@ -535,7 +553,7 @@ int main(int argc, char** argv) {
     std::printf("(b) overlay kept its identity over %ld attack and %ld flying pass pairs\n", oc.attack_pairs, oc.flying_pairs);
     const long between = exit_interpolation(store, pa);
     std::printf("(c) %ld exit-sequence pictures between two views\n", between);
-    for (const unsigned start : {0u, 8u, 40u, 80u, 0x1FE0u}) map_begins_black(store, pa, start);
+    for (const int x : {0, 64, 320, 640, -450}) map_begins_black(store, pa, x);
     std::printf("(f) the world map begins black after any screen\n");
     code_screen_key(store);
     std::printf("(d) the key that opens ENTER CODE is not typed into the code\n");

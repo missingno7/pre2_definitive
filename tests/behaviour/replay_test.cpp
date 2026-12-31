@@ -405,7 +405,7 @@ private:
         flow_.clear(), sounds_.clear(), frames_.clear();
         if (!in_case()) return;
         const bool over = frames.contains("gameover");   // it lasts until a key: no length to compare
-        if (!over) gorilla.record(game_->state());
+        if (!over) gorilla.record(game_->state(), game_->scene().game);
         if (inspect_) inspect_page();
         const Tick t = facts(game_->state(), over, std::find(flow.begin(), flow.end(), "!ending") != flow.end());
         last_key_ = key();

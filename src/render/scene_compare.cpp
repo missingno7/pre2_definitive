@@ -49,24 +49,13 @@ bool eq_game(const GameplayScene& a, const GameplayScene& b) {
            same_hud(a.hud, b.hud);
 }
 
-bool eq_ring(const RingView& a, const RingView& b) {
-    if (a.start != b.start || a.pel != b.pel || a.visible_width != b.visible_width || a.screen != b.screen || a.scroll_x != b.scroll_x ||
-        a.scroll_y != b.scroll_y || a.wave_phase != b.wave_phase || a.expert_flag != b.expert_flag || a.code_box != b.code_box ||
-        a.code_state != b.code_state || a.marker_level != b.marker_level || a.marker_x != b.marker_x || a.marker_y != b.marker_y ||
-        a.marker_frame != b.marker_frame || a.motif_x != b.motif_x || a.motif_y != b.motif_y)
-        return false;
-    if (a.pixels == b.pixels) return true;
-    if (!a.pixels || !b.pixels) return false;
-    return std::memcmp(a.pixels->data(), b.pixels->data(), a.pixels->size()) == 0;
-}
-
 bool eq_screen(const ScreenScene& a, const ScreenScene& b) {
     if (a.kind != b.kind || a.width != b.width || a.height != b.height || a.picture != b.picture || a.present_logo != b.present_logo ||
         a.text_count != b.text_count || a.font_segment_word != b.font_segment_word || a.fine_scroll != b.fine_scroll)
         return false;
     for (std::size_t i = 0; i < a.text_count && i < a.text.size(); ++i)
         if (!eq(a.text[i], b.text[i])) return false;
-    return eq_ring(a.ring, b.ring);
+    return a.scroll == b.scroll;
 }
 
 bool compare(const Scene& a, const Scene& b, bool palette_and_progress) {

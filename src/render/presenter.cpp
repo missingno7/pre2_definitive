@@ -15,7 +15,7 @@ namespace {
 
 constexpr u32 kBlack = 0xFF000000u;
 // The MODE / ENTER CODE text is drawn in colour bits 2-3 over the background's bits 0-1.
-constexpr u8 kRingTextBits = 0x0C;
+constexpr u8 kCaptionColours = 0x0C;
 static_assert(kMaxPresentWidth <= kMaxSceneWidth, "margin sources are recorded for presentations up to kMaxSceneWidth");
 
 // presenter.c fraction: the position of t in [a, b], 0 when the interval is empty.
@@ -393,9 +393,6 @@ void Presenter::fill_debug(const Scene& view, const GameplayRenderOptions& o, co
     }
 }
 
-// The ring pixel a Ring screen shows at its window's top-left.
-static int ring_origin(const Scene& s) { return static_cast<int>(s.screen.ring.start) * 8 + s.screen.ring.pel; }
-
 bool Presenter::fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const {
     const Record& r = record(at);
     const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
@@ -426,7 +423,7 @@ bool Presenter::fade_lut_at(std::size_t at, std::size_t available, LogicalTime t
 
 // Screens and every picture that is not a gameplay world: the original picture centred with
 // literal black sides (pictures taller than 200 rows keep their size); the world map and the
-// MODE / ENTER CODE screens fill a wider output (screens.hpp render_ring_wide); palette fades
+// MODE / ENTER CODE screens fill a wider output (screens.hpp render_scroll_wide); palette fades
 // and map scrolls smoothed between published steps.
 void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
     const Record& r = record(at);
@@ -435,8 +432,8 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
     const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
 
-    const bool wide_ring = render_ring_wide(f, assets_for(f), s.width, RingLayers::All, frame_);
-    if (!wide_ring) render_faithful(f, assets_for(f), frame_);
+    const bool wide_scroll = render_scroll_wide(f, assets_for(f), s.width, ScrollLayers::All, frame_);
+    if (!wide_scroll) render_faithful(f, assets_for(f), frame_);
     const int ow = std::max(s.width, frame_.width), oh = frame_.height, ox = (ow - frame_.width) / 2;
     out.width = ow;
     out.height = oh;
@@ -451,32 +448,27 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
         for (int x = 0; x < frame_.width; ++x)
             out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];
 
-    if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll && wide_ring) {
-        // The window moved along the ring by shift_x + 320 * shift_y pixels (shift_x is a few
-        // pixels, so the split is unique). The world map is one layer and moves as a whole; on the MODE and
-        // ENTER CODE screens only the background moves and the text stays where it is.
-        const bool map = f.screen.ring.screen == RingScreen::WorldMap;
-        const RingLayers layers = map ? RingLayers::All : RingLayers::Background;
-        if (!render_ring_wide(next->scene, assets_for(next->scene), s.width, layers, next_frame_)) return;
-        const int span = static_cast<int>(kDisplayRingPixels);
-        int d = (ring_origin(next->scene) - ring_origin(f)) % span;
-        if (d < -span / 2) d += span;
-        if (d >= span / 2) d -= span;
-        const int shift_y = static_cast<int>(std::lround(d / 320.0)), shift_x = d - 320 * shift_y;
+    if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll && wide_scroll) {
+        // The map moves as one layer. The captions stay in place over the moving motif.
+        const bool map = f.screen.scroll.screen == ScrollScreen::WorldMap;
+        const ScrollLayers layers = map ? ScrollLayers::All : ScrollLayers::Background;
+        if (!render_scroll_wide(next->scene, assets_for(next->scene), s.width, layers, next_frame_)) return;
+        const int shift_x = next->scene.screen.scroll.x - f.screen.scroll.x;
+        const int shift_y = next->scene.screen.scroll.y - f.screen.scroll.y;
         if (map) {
             scroll_steps(frame_, next_frame_, shift_x, shift_y, step_t, frame_.width, 0, out);
-        } else if (render_ring_wide(f, assets_for(f), s.width, layers, layer_) &&
+        } else if (render_scroll_wide(f, assets_for(f), s.width, layers, layer_) &&
                    scroll_steps(layer_, next_frame_, shift_x, shift_y, step_t, layer_.width, 0, out)) {
             for (int y = 0; y < frame_.height; ++y)
                 for (int x = 0; x < frame_.width; ++x)
-                    if (const u8 c = frame_.at(x, y); (c & kRingTextBits) != 0)
+                    if (const u8 c = frame_.at(x, y); (c & kCaptionColours) != 0)
                         out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)] = lut[c];
         }
     } else if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
         render_faithful(next->scene, assets_for(next->scene), next_frame_);
         const int shift_x = next->scene.transition.centre_x - f.transition.centre_x;
         const int shift_y = next->scene.transition.centre_y - f.transition.centre_y;
-        const int vw = f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Ring ? f.screen.ring.visible_width : frame_.width;
+        const int vw = f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Scroll ? kClassicScrollWidth : frame_.width;
         scroll_steps(frame_, next_frame_, shift_x, shift_y, step_t, vw, ox, out);
     }
 }

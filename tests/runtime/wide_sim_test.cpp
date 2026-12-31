@@ -466,7 +466,7 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     update_burst_particles(g);
     tick_score_popups(g);
     draw_sprite_objects(g);
-    const GameplayScene& gs = present_detail::composing(g).game;
+    const GameplayScene& gs = g.st.present.frame;
     std::set<u32> ids;
     for (const SceneSprite& sp : gs.sprites) check(ids.insert(sp.id).second, "%s: duplicate id in the full pass", tag);
     plot_rope_dots(g);

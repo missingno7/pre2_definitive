@@ -476,6 +476,21 @@ each; level0B ends early with a game over, level0E finishes the level and runs t
   fades the bus-timed tracer's clock falls one frame behind. Its keyed exit from the second MODE
   screen therefore lands a frame apart, and that screen is checked by the other fe_ scenarios.
 
+### Scroll and iris regression checks
+
+`render_wide_screens` compares 3,617 pictures and their waits with eight visits recorded
+at `30838a3`. The visits include both difficulty labels, all four arrows, both confirms,
+all sixteen digits, ignored keys, wrong codes and their resets, acceptance and both
+cancel keys. They also cover the full map scroll and both skip points. The same test
+checks the 48 iris cuts. Each mask keeps the cuts from every second picture over a
+frozen scene, and the sprites are drawn again on top.
+
+`runtime_startup` and the app input tests check the paths into and out of the menus.
+`tools/headless/run_all.py --frames` compares tick state and gameplay pictures with
+the reconstruction, including the nested frames of `exit_tally` and `gameover`.
+`--pictures` compares displayed pictures, including the iris, the map and the two
+menu screens. It uses the original comparison rules documented above.
+
 ### Sound
 
 - The audio commands (song and effect starts, with their source) are compared in every record of

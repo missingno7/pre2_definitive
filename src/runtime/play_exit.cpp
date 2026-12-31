@@ -72,11 +72,11 @@ i16 walk_axis(i16 v, i16 target, u8& moving) {
     return wrap16(offset < 0 ? v + kWalkStep : v - kWalkStep);
 }
 
-// The common body of the frames after the walk: the hero's animation, the cleared page, the
+// The common body of the frames after the walk: the hero's animation, a black field, the
 // flame, the "LEVEL COMPLETED" panel, the sprites.
 void tally_scene_frame(Sim& g, const FlowHooks& hooks) {
     advance_player_anim(g);
-    clear_draw_page(g);
+    reset_frame(g);
     animate_tally_pot_flame(g);
     render_tally_panel(g);
     nested_sprite_pass(g, hooks);
@@ -205,7 +205,7 @@ Step exit_walk_in(Sim& g, const FlowHooks& hooks) {
         hero.x = walk_axis(hero.x, kHeroTargetX, moving);
         hero.y = walk_axis(hero.y, kHeroTargetY, moving);
         f.exit_moving = moving;
-        clear_draw_page(g);
+        reset_frame(g);
         render_tally_panel(g);
         nested_sprite_pass(g, hooks);
         present_frame_begin(g);
@@ -288,13 +288,13 @@ Step exit_slide(Sim& g, const FlowHooks& hooks) {
     return std::nullopt;
 }
 
-// The tally, at the display rate (frame, page flip, retrace): the items fly into the pot one
+// The tally, at the display rate (frame, publish, retrace): the items fly into the pot one
 // after another until all are counted and landed.
 Step exit_tally(Sim& g, const FlowHooks& hooks) {
     PlayFlowState& f = g.st.flow;
     if (f.exit == ExitPhase::Tally) {
         tally_scene_frame(g, hooks);
-        flip_display_page(g);
+        publish_frame(g);
         f.exit = ExitPhase::TallyRetrace;
         return Pace::Retrace;
     }

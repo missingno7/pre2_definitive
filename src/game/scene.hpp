@@ -7,21 +7,10 @@
 // records (pre2_recon 314aa21: native/frame.h, native/draw_game.c, native/enh_capture.c); here the
 // simulation records them natively at the original call sites.
 //
-// ---- The two images ------------------------------------------------------------------------
-// The original composes each frame into an image that is not on screen and shows it at the next
-// FlipDisplayPage (from PresentFrame, RunIrisClose, the tally loops). Several routines edit the
-// image that IS on screen (ClearStaggeredBlocks, RevealLevelColumns, the HUD strip copies), and
-// the HUD strip is only redrawn when a field changed, so each of the two images keeps its own
-// HUD. The simulation therefore keeps two image records as presentation state (each a
-// GameplayScene plus the Transition edits applied to that image), called here the COMPOSING
-// image and the SHOWN image, records each drawing routine into the record of the image the
-// original draws into, swaps the roles at every FlipDisplayPage, and publishes Scene::game and
-// Scene::transition = the SHOWN record (with the header fields of the step) whenever the picture on
-// screen may have changed: after each PresentFrame / FlipDisplayPage, after each step of a
-// transition loop (iris frame, wipe step, reveal step) and after a HUD copy to the shown image.
-// The renderer never needs the other record: whatever the original reads back from a previous
-// image (iris, wipe, reveal) is described inside the published record and Scene::transition.
-//
+// A frame records the current play field, sprites, effects and HUD. The presenter can draw
+// that scene again at any time. Wipes update the published view, and the closing iris keeps
+// its own history of cuts over a frozen scene.
+
 // ---- Identity of sprites (docs/REUSE.md section 2) -------------------------------------------
 // Every render slot (and later every pool record of the true-widescreen variant) carries a u32
 // generation in the simulation. SceneSprite::id = (gen << 11) | slot. The generation of a slot is
@@ -260,19 +249,8 @@ struct HudElement {
 // keep it bounded by dropping elements that a later draw covers entirely (pixel-exact, because
 // every HUD draw is opaque).
 //
-// Recording (into the record of the image the original writes; a destination offset d of the
-// original, relative to its image, is strip x = (d % 40) * 8, y = d / 40 - 176):
-//   DrawStatusBarBackground: composing.hud.draw(Background, 0, 0, 0), then the copy of its 23
-//       rows: shown.hud.copy(composing.hud, 0, 0, 320, 23).
-//   ClearBonusLetterRow: draw(BonusBox, 0, 264, 0). BlitHudGlyph / BlitHudDigit /
-//       BlitHudSpriteGlyph with a destination in rows 176..199: draw(Glyph / Digit / SpriteGlyph,
-//       index, x, y). UpdateHud's final copy when HudDirtyCount != 0: shown.hud.copy(composing.hud,
-//       0, 0, 320, 23) (23 rows: row 23 keeps its own content).
-//   ClearDrawPage / a full clear of an image / SetLevelVideoMode (both images): hud.reset().
-//   Any whole-image copy (RunIrisClose's copy of the composing image to the shown one): the whole
-//       record is copied, HUD included.
-// Ordinary level entry resets both images (mode 0Dh); bonus levels skip that, so their HUD
-// survives the load (LevelStart).
+// The background and field art cover the first 23 rows. An early HUD update shows those
+// rows over the previous play field. Bonus rooms keep the HUD while the new level loads.
 struct HudStrip {
     StaticList<HudElement, kMaxHudElements> elements;
 
@@ -363,8 +341,7 @@ struct PanelGlyph {
 
 enum class Surface : u8 {
     World,     // the play field composed from the level (CopyRingWindowToPage and what follows)
-    Cleared,   // an image cleared to colour 0 (ClearDrawPage, SetLevelVideoMode) with whatever was
-               // drawn on it since: the exit sequence's tally panel, its sprites, nothing at all
+    Cleared,   // a black field for the tally panel, its sprites or an empty picture
 };
 
 enum class CameraCut : u8 {
@@ -389,9 +366,7 @@ struct ModernCameraView {
 };
 
 struct GameplayScene {
-    // What the image is. Recorded when the image is started: CopyRingWindowToPage starts a World
-    // image (all world lists below emptied, camera fields set); ClearDrawPage and
-    // SetLevelVideoMode start a Cleared one (lists emptied, hud.reset()).
+    // A view of the level or a black field for the tally.
     Surface surface = Surface::Cleared;
     bool world_valid() const { return surface == Surface::World; }
 
@@ -403,7 +378,7 @@ struct GameplayScene {
                                 // UpdateCameraShake): world and sprites moved down, top rows black
     u16 view_width = kViewWidth;
     u16 view_height = kViewHeight;
-    // Set on the first World image composed into EACH of the two images after the cut
+    // Marks the first two views after a camera cut
     // (TryCaveTrigger: Room; EnterLevelView: Respawn; LoadLevel: Level). Suppresses interpolation.
     CameraCut camera_cut = CameraCut::None;
     assets::LevelFlags level_flags{};   // LevelFlags as is
@@ -493,38 +468,15 @@ enum class TransitionKind : u8 {
 };
 enum class TransitionPhase : u8 { Closing = 0, Covered = 1, Opening = 2 };
 
-// One iris frame as applied to the image it drew into.
+// A cut made by the closing iris. A stale outline point can end the cut early.
 struct IrisPass {
-    u16 radius = 0;       // IrisRadius of the frame (its low byte is the multiplier)
-    u16 stale_row = 0;    // the word the scan compares after the frame's last point
-                          // (IrisPointY[count]): a stale point of an earlier frame or of
-                          // BuildDecorList's list, which can end the scan early (effects.md 7)
+    u16 radius = 0;
+    u16 stale_row = 0;
 };
 
-// The transition in progress for the published image. The destructive ones edit an image that
-// is described by Scene::game; the renderer regenerates the edits from the fields below:
-//
-// Iris: Scene::game = the image RunIrisClose copied to both images at its start (the composing
-//   image of the tick that reached the exit: its world, sprites, dots, foreground and HUD),
-//   frozen for the whole iris. iris_passes = the frames applied to the published image, oldest
-//   first (the two images alternate, so each holds every other frame; RunIrisClose appends one
-//   entry per loop iteration to the composing image's list before its DrawSpriteObjects).
-//   Each pass blacks out, over all 200 rows, everything outside the quarter-circle walk of its
-//   radius around (centre_x, centre_y) down from iris_bottom_row, with BlackoutSpan's byte
-//   arithmetic. iris_sprites = that image's latest post-blackout sprite pass (slots 0 and 1).
-//   step = frames done (230 - radius in the reconstruction's numbering), centre_x/y =
-//   IrisCenterX/Y, radius = IrisRadius, iris_bottom_row = IrisBottomRow.
-// StaggeredBlocks: Scene::game = the image on screen when ClearStaggeredBlocks started (the
-//   shown record, untouched); step = completed band steps 1..9: step k blacks rows 10k..10k+9
-//   and 166-10k..175-10k across the play field. The HUD rows are not touched.
-// ColumnReveal: Scene::game = the composing record (the newly drawn world being copied in) BUT
-//   with hud = the shown record's HUD (the reveal copies play-field columns only); step =
-//   completed steps 1..10: step k copied the 16-pixel columns 10-k and 10+k (column 0 is never
-//   copied). The rest of the play field is colour 0: every RevealLevelColumns call follows a
-//   completed ClearStaggeredBlocks of the same shown image (EnterLevelView, TryCaveTrigger).
-// The simulation sets kind/step at each step of those loops, then publishes; it clears the
-// transition when the shown image is replaced by a flip (after the iris the shown images stay
-// blackened: kind stays Iris with the final passes until the next image is shown).
+// The iris draws cuts from this picture and every second picture before it over a frozen scene.
+// The current sprite pass is drawn over the cut. The closing bands black out pairs of rows.
+// The opening wipe reveals the new view in pairs of columns and keeps the HUD below it.
 struct Transition {
     TransitionKind kind = TransitionKind::None;
     TransitionPhase phase = TransitionPhase::Closing;

@@ -34,10 +34,9 @@ bool frame_wait_over(const GameState& s) { return frame_tick_distance(s) >= kFra
 
 namespace play {
 
-// Original: PresentFrame. The page flip (it publishes the picture), then the start of the frame
-// wait.
+// Publish the frame and start its wait.
 void present_frame_begin(Sim& g) {
-    flip_display_page(g);
+    publish_frame(g);
     g.st.per_life.clock.frame_kept_pace = 0;
 }
 
@@ -172,7 +171,7 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             update_camera_follow(g);
             animate_tiles(g);
             redraw_overlay_tiles(g);
-            copy_ring_window_to_page(g);
+            build_world_scene(g);
             {
                 FlowEvent e;
                 e.kind = FlowEventKind::EffectParticles;

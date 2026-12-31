@@ -106,7 +106,7 @@ DECLARED = {
     # present.hpp
     'AnimateTiles': 'present.hpp: animate_tiles',
     'RedrawOverlayTiles': 'present.hpp: redraw_overlay_tiles',
-    'CopyRingWindowToPage': 'present.hpp: copy_ring_window_to_page',
+    'CopyRingWindowToPage': 'present.hpp: build_world_scene',
     'UpdateEffectParticles': 'present.hpp: plot_rope_dots',
     'DrawSpriteObjects': 'present.hpp: draw_sprite_objects',
     'DrawForegroundOverSprites': 'present.hpp: draw_foreground_over_sprites',
@@ -125,8 +125,8 @@ DECLARED = {
     'SetLevelPalette': 'present.hpp: set_level_palette',
     'RenderTallyPanel': 'present.hpp: render_tally_panel',
     'RenderTallyPercent': 'present.hpp: render_tally_percent',
-    'ClearDrawPage': 'present.hpp: clear_draw_page',
-    'FlipDisplayPage': 'present.hpp: flip_display_page',
+    'ClearDrawPage': 'present.hpp: reset_frame',
+    'FlipDisplayPage': 'present.hpp: publish_frame',
     # sound.hpp / input.hpp
     'StartSoundEffect': 'sound.hpp: start_sound_effect',
     'ActivateResourceSlot': 'sound.hpp: activate_resource_slot',

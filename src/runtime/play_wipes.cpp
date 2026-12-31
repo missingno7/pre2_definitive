@@ -122,7 +122,7 @@ void begin_staggered_blocks(Sim& g) {
     g.st.per_life.follow.fine_scroll = 0;
     f.wipe = WipeKind::StaggeredBlocks;
     f.wipe_phase = WipePhase::Step;
-    f.wipe_column_base = 0;   // relative to the page shown
+    f.wipe_column_base = 0;
     f.wipe_column_offset = kBandsFirstOffset;
 }
 
@@ -185,9 +185,7 @@ Pace step_enter_view(Sim& g) {
 
 // ---- the iris --------------------------------------------------------------------------------------
 
-// Original: RunIrisClose, up to its first frame: the picture shown is copied to the draw page
-// (record_iris_start), every render slot from 2 on is emptied, and the circle is centred on the
-// hero (screen coordinates, 16 pixels above the hero's position).
+// Freeze the scene and centre the iris 16 pixels above the hero.
 void begin_iris_close(Sim& g) {
     GameState& s = g.st;
     PlayFlowState& f = s.flow;
@@ -207,9 +205,7 @@ void begin_iris_close(Sim& g) {
     record_iris_start(g, f.iris_center_x, f.iris_center_y, f.iris_bottom_row);
 }
 
-// A frame per step: the outline, the scan, the speed-up, the sprites, the page flip, a retrace
-// wait (timing.md 7: 48 frames), the palette fade step, then the smaller radius. The iris ends
-// when the radius was at most the speed (a signed compare).
+// Each of the 48 pictures cuts the mask, draws the sprites and waits before shrinking.
 Pace step_iris_close(Sim& g, const FlowHooks& hooks) {
     PlayFlowState& f = g.st.flow;
     for (;;) {
@@ -227,7 +223,7 @@ Pace step_iris_close(Sim& g, const FlowHooks& hooks) {
             }
             record_iris_frame(g, f.iris_radius, stale_row, static_cast<u16>(kIrisStartRadius - f.iris_radius));
             nested_sprite_pass(g, hooks);
-            flip_display_page(g);
+            publish_frame(g);
             f.iris = IrisPhase::Retrace;
             return Pace::Retrace;
         }

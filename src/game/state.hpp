@@ -506,14 +506,7 @@ struct RespawnSnapshot {
 
 struct VideoState {                   // S: the display as the game last programmed it
     std::array<assets::Rgb6, 256> dac{};   // the VGA DAC (the fades read it back)
-    // The picture is black while the original has the video output off (DisableVideoOutput, the
-    // attribute controller's PAS bit clear) until a mode set or a pel panning write turns it on
-    // (ScreenScene::blank).
     bool display_blanked = false;
-    // The pixels (0..7) the map screens' ring view is shifted left beyond its byte start: the
-    // attribute controller's pel panning register as last written (RingView::pel). Its first frame
-    // keeps the previous value.
-    u8 ring_pixel_pan = 0;
 };
 
 // ---- S: audio device state the game logic reads (audio.md 5) ---------------------------------

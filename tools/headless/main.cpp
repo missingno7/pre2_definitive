@@ -551,14 +551,14 @@ void Runner::picture_lines() {
         }
         if (h == last_vhash_) continue;
         last_vhash_ = h;
-        const bool ring = p.scene.kind == SceneKind::Screen && p.scene.screen.kind == ScreenKind::Ring;
+        const bool ring = p.scene.kind == SceneKind::Screen && p.scene.screen.kind == ScreenKind::Scroll;
         std::fprintf(out_, "V %d:%d pic n=%u hash=%016llX in=%d t=%.1f phase=-", seg_, tick_, vcount_++, static_cast<unsigned long long>(h),
                      in_tick_ ? 1 : 0, static_cast<double>(p.at.to_ns()) / 1e6);
         if (ring) {
             // retrace-start loops (RunCallbackMapScreen) are marked: pictures.py --skip-ring
-            const RingScreen rs = p.scene.screen.ring.screen;
-            std::fprintf(out_, " start=%04X pel=%d ring=%s", p.scene.screen.ring.start, p.scene.screen.ring.pel,
-                         rs == RingScreen::WorldMap ? "map" : rs == RingScreen::ModeSelect ? "mode" : "code");
+            const ScrollScreen rs = p.scene.screen.scroll.screen;
+            std::fprintf(out_, " ring=%s",
+                         rs == ScrollScreen::WorldMap ? "map" : rs == ScrollScreen::ModeSelect ? "mode" : "code");
         }
         std::fprintf(out_, "\n");
         if (!opt_.picture_dir.empty()) {

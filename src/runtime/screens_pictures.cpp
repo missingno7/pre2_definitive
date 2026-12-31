@@ -186,7 +186,7 @@ Pace step_show_intro_body(Sim& g) {
     if (m.phase != IntroPicturePhase::Wait) return Pace::Done;
     const Pace p = step_wait_for_button_press_release(g);
     if (p != Pace::Done) return p;
-    level_video_mode(g);
+    reset_level_screen(g);
     publish_screen(g);
     m.phase = IntroPicturePhase::Idle;
     return Pace::Done;
@@ -233,7 +233,7 @@ Pace step_show_intro_picture(Sim& g) { return step_show_intro_body(g); }
 // Original: ShowEndingPicture. THEEND fades in, waits for a button, fades out; then the intro
 // picture (from 1994 on).
 void begin_show_ending_picture(Sim& g) {
-    level_video_mode(g);
+    reset_level_screen(g);
     begin_show_mode13_picture_fade_in(g, kFadeEntries16, ScreenPicture::TheEnd);
     g.st.frontend.ending.phase = PictureWaitPhase::FadeIn;
 }

@@ -124,7 +124,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     if (cave.gate == 0) seed_modern_camera(g);
     // One frame of the arrival, drawn before the reveal.
     redraw_overlay_tiles(g);
-    copy_ring_window_to_page(g);
+    build_world_scene(g);
     update_platforms(g);
     show_pickups_in_view(g);
     update_objects(g);

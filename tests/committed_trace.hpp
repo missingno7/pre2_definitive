@@ -30,7 +30,8 @@ inline u64 scene_digest(const Scene& scene) {
         scene.transition.kind, scene.transition.phase, scene.transition.step, scene.transition.radius);
     const auto& g = scene.game;
     add(g.surface, g.camera_x, g.camera_y, g.fine_scroll, g.shake_rows, g.view_width, g.view_height, g.camera_cut,
-        g.room, g.anim_phase, scene.screen.kind, scene.screen.ring.start, scene.screen.ring.pel);
+        g.room, g.anim_phase, scene.screen.kind, scene.screen.scroll.x, scene.screen.scroll.y,
+        scene.screen.scroll.bottom, scene.screen.scroll.crest_x, scene.screen.scroll.caption_visible);
     for (const auto& rgb : scene.palette) add(rgb.r, rgb.g, rgb.b);
     for (const auto& tile : g.paints) add(tile.valid, tile.tile, tile.tile_class, tile.backdrop_x, tile.backdrop_y);
     add(g.sprites.size());

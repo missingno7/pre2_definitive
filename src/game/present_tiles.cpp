@@ -151,7 +151,7 @@ void draw_foreground_tile(Sim& g, u16 cell, u8 tile) {
     f.column = cell_column(cell);
     f.row = cell_row(cell);
     f.tile = tile;
-    push_or_trap(composing(g).game.foreground, f, "DrawForegroundTile: more foreground tiles than Scene capacity");
+    push_or_trap(g.st.present.frame.foreground, f, "DrawForegroundTile: more foreground tiles than Scene capacity");
 }
 
 // Whether the camera's tile moved since the last call (PrevCameraCol / PrevCameraRow). The row is
@@ -403,13 +403,11 @@ void animate_tiles(Sim& g) {
     }
 }
 
-// Original: CopyRingWindowToPage. The composing image becomes a World image of the ring window.
-void copy_ring_window_to_page(Sim& g) {
+// Start a complete scene of the current level view.
+void build_world_scene(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    PresentImage& img = composing(g);
-    img.transition = Transition{};
-    GameplayScene& gs = img.game;
+    GameplayScene& gs = ps.frame;
     gs.surface = Surface::World;
     gs.sprites.clear();
     gs.dots.clear();
@@ -421,8 +419,8 @@ void copy_ring_window_to_page(Sim& g) {
     gs.shake_rows = s.per_life.shake.rows;
     gs.view_width = s.view.geo.width_px;
     gs.view_height = kViewHeight;
-    gs.camera_cut = ps.pending_cut[ps.composing];
-    ps.pending_cut[ps.composing] = CameraCut::None;
+    gs.camera_cut = ps.view_cut;
+    ps.view_cut = CameraCut::None;
     gs.level_flags = s.live.header.level_flags;
     gs.room = s.per_life.follow.scroll_follow_gate;
     gs.camera_limit_column = s.live.header.camera_right_limit_col;
@@ -512,7 +510,7 @@ void enter_level_view(Sim& g) {
     s.present.overlay_tiles_in_view = 1;
     ps.request_full_redraw();
     redraw_overlay_tiles(g);
-    copy_ring_window_to_page(g);
+    build_world_scene(g);
 }
 
 // Original: DrawForegroundOverSprites. The foreground tiles (tile flag 40h) drawn over the sprites,
@@ -532,7 +530,7 @@ void draw_foreground_over_sprites(Sim& g) {
             f.column = static_cast<u8>(x);
             f.row = static_cast<u8>(y);
             f.tile = t;
-            push_or_trap(composing(g).game.foreground, f, "DrawForegroundOverSprites: more foreground tiles than Scene capacity");
+            push_or_trap(g.st.present.frame.foreground, f, "DrawForegroundOverSprites: more foreground tiles than Scene capacity");
         });
         return;
     }

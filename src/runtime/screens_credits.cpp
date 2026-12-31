@@ -73,9 +73,9 @@ void print_number(Sim& g, TextCursor& c, u16 value) {
     }
 }
 
-// A cleared page in the start-up palette: the start of both pages.
+// Begin a blank text screen in the startup palette.
 void start_text_page(Sim& g) {
-    clear_display_page(g);
+    clear_gameplay_picture(g);
     set_dac_block_0_15(g, tables::kStartupDacTable);
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
@@ -84,9 +84,9 @@ void start_text_page(Sim& g) {
     f.transition_kind = 0;
 }
 
-// The page cleared again at the end.
+// Clear the text at the end.
 void clear_text_page(Sim& g) {
-    clear_display_page(g);
+    clear_gameplay_picture(g);
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.transition_kind = 0;
