@@ -153,6 +153,7 @@ void bump_slot_generation(Sim& g, unsigned slot);
 
 // Writes the frame word of render slot `slot`: a write that frees a live slot or fills a free
 // one bumps its generation (rules (a), (b)). The frame word's other changes keep the identity.
+u32 slot_world_object(const GameState&, unsigned slot);
 void set_slot_frame(Sim& g, unsigned slot, u16 frame);
 
 // Frees render slot `slot`; its generation moves when it held a sprite (rule (b)).
@@ -199,7 +200,7 @@ void note_main_frame(Sim& g);
 // show the map's tile at row r, column 20 + 6 * glyph + c (no backdrop). The original copies the
 // tiles straight into the view's ring, so the panel stays until a later tile paint covers those
 // cells. Original: DrawLevel9Panel.
-void record_level9_panel(Sim& g, u8 glyph, std::optional<u16> script_site = {});
+void record_level9_panel(Sim& g, u8 glyph, bool defeated = false);
 
 // Publish changes to the current gameplay picture.
 void publish_gameplay_scene(Sim& g);

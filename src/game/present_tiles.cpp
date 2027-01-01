@@ -463,8 +463,8 @@ void blit_tile_to_ring(Sim& g, u8 tile, u16 cell) {
 // DrawLevel9Panel (objects.c), the picture half: the minotaur's pose `pose` (bosses.md 4.5; 2 is
 // the defeated picture), the map block at columns 20 + 6 * pose on, rows 0..6, copied into ring
 // rows 0..6, columns 12..17. Only the ring changes: the map and the game state do not.
-void record_level9_panel(Sim& g, u8 pose, std::optional<u16> script_site) {
-    g.st.present.minotaur_panel = MinotaurPanel{pose, script_site};
+void record_level9_panel(Sim& g, u8 pose, bool defeated) {
+    g.st.present.minotaur_panel = MinotaurPanel{pose, defeated};
     const unsigned first = MinotaurPanel::source_column + MinotaurPanel::columns * pose;
     for (unsigned r = 0; r < MinotaurPanel::rows; ++r) {
         for (unsigned c = 0; c < MinotaurPanel::columns; ++c) {

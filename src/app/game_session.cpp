@@ -169,7 +169,6 @@ void GameSession::drain_audio() {
         if (e.command.kind == AudioCommandKind::SongEnd && e.command.id < music_packs_.size() &&
             audio::kSongFiles[e.command.id]) {
             last_song_ = e.command.id;
-            def::PackUsage::record(audio::music_binding(*last_song_), def::PackUse::requested);
         }
         if (enhanced_) enhanced_->add_event(e);
         else if (!audio_decided_) early_events_.push_back(e);
@@ -233,7 +232,6 @@ int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLay
         images[index] = art;
         if (art) {
             density = std::max(density, art->width() / width);
-            def::PackUsage::record(key, def::PackUse::drawn);
         }
     }
     if (!sprites && std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;

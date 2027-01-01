@@ -31,7 +31,7 @@
 #include <utility>
 #include <vector>
 
-#include <definitive/sound_emitter.hpp>
+#include <definitive/catalog_audit.hpp>
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
@@ -40,6 +40,8 @@
 #include "game/catalog_content.hpp"
 #include "game/levels.hpp"
 #include "game/present.hpp"
+#include "game/records.hpp"
+#include "game/tables/sprites.hpp"
 #include "gorilla_coverage.hpp"
 #include "render/assets.hpp"
 #include "render/pack.hpp"
@@ -60,23 +62,85 @@ struct CatalogRoutes {
         const auto snapshot = def::catalog_scene(
             def::SceneSnapshot{(route << 32) | objects.epoch(), objects.camera(),
                 {objects.objects().begin(), objects.objects().end()}, objects.discontinuity()}, text);
-        audit.observe(snapshot, cues);
+        std::vector<def::CatalogInstance> instances;
         bool hero_blink = false;
         bool panel = false;
-        unsigned gorilla_parts = 0;
-        for (const auto& visual : snapshot.objects()) {
-            if (visual.content && visual.content->object == content::player && visual.animation &&
-                visual.effect_phase && visual.effect_phase->kind == def::EffectKind::Blink) {
-                hero_blink = visual.effect_phase->progress > 0 && visual.effect_phase->progress < 1;
+        unsigned gorilla_parts = 0, gorilla_drawn = 0;
+        const SceneSprite* gorilla_sample = nullptr;
+        for (const auto& sprite : scene.game.sprites) {
+            if (sprite.gorilla_part != 0xff) {
+                if (!gorilla_sample) gorilla_sample = &sprite;
+                ++gorilla_parts;
+                if (!sprite.margin_only) ++gorilla_drawn;
+                continue;
             }
-            if (visual.owner && visual.owner->slot == content::gorilla_root_slot && !visual.margin_only) ++gorilla_parts;
-            if (visual.content && visual.content->object == content::minotaur && !visual.content->partial_pose)
-                panel = true;
+            const auto* visual = snapshot.find(sprite.visual_id());
+            if (!visual) continue;
+            def::CatalogInstance instance{visual->id, 0, visual->asset, {}, {}, sprite.mirror ? "left" : "right"};
+            const auto role = role_of(sprite.slot).role;
+            if (sprite.slot == kSlotPlayer) {
+                instance.object = content::player;
+                if (visual->animation) {
+                    instance.look = content::player_look(sprite.player_clip_start, sprite.mirror);
+                    const auto clip = std::ranges::find_if(player_clips, [&](const auto& candidate) {
+                        return tables::kAnimSeqPtrTable[index_of(candidate.action)].index == sprite.player_clip_start;
+                    });
+                    if (clip != player_clips.end()) instance.state = clip->name;
+                    if (visual->effect_phase && visual->effect_phase->kind == def::EffectKind::Blink)
+                        hero_blink |= visual->effect_phase->progress > 0 && visual->effect_phase->progress < 1;
+                } else if (visual->size.width == 0) {
+                    instance.look = content::player_null_look;
+                    instance.state = "null script";
+                } else instance.state = "direct pose";
+            } else if (sprite.creature_handler < std::size(content::creatures)) {
+                instance.object = content::creature + sprite.creature_handler;
+                const unsigned state = sprite.slot >= kMarginSlotBase ? 3 :
+                    sprite.actor_state == kCreatureDying ? 2 : sprite.actor_state >= kCreatureCommitted ? 1 : 0;
+                instance.state = content::creature_states[state];
+            } else if (role == SlotRole::BossPart && scene.level == kLevelTower) {
+                instance.object = content::tree;
+                instance.state = content::tree_states[sprite.actor_state];
+            } else if (role == SlotRole::Particle) {
+                instance.object = content::sprite_role + unsigned(role);
+                instance.state = content::particle_states[sprite.burst_pickup];
+            } else {
+                const auto found = std::ranges::find(content::roles, visual->role);
+                if (found != std::end(content::roles)) instance.object = content::sprite_role + (found - content::roles);
+            }
+            if (instance.object && (visual->size.width > 0 || instance.object == content::player))
+                instances.push_back(std::move(instance));
         }
-        const unsigned rank = hero_blink + 2 * panel + 4 * (gorilla_parts == kBossPartSlots);
+        if (gorilla_sample) {
+            const auto& sprite = *gorilla_sample;
+            const def::VisualId id{content::gorilla_root_slot, sprite.gorilla_generation};
+            if (const auto* visual = snapshot.find(id)) {
+                const bool mirror = sprite.gorilla_mirrored;
+                def::CatalogInstance instance{id, content::gorilla, content::gorilla_pose_key(sprite.gorilla_pose, mirror),
+                    "unlatched pose", {}, mirror ? "right" : "left"};
+                if (visual->animation) {
+                    instance.look = visual->animation->clip;
+                    const auto script = std::ranges::find_if(content::gorilla_scripts, [&](const auto& declared) {
+                        return declared.start.index == sprite.gorilla_script;
+                    });
+                    if (script != std::end(content::gorilla_scripts)) instance.state = script->name;
+                }
+                if (gorilla_parts != kBossPartSlots) instance.check = def::CatalogInstance::Check::partial;
+                instances.push_back(std::move(instance));
+            }
+        }
+        if (const def::VisualId id{content::minotaur_slot, 0}; snapshot.find(id)) {
+            const auto& record = *scene.game.minotaur_panel;
+            const auto parts = std::ranges::count(snapshot.objects(), id, &def::VisualObject::visual_owner);
+            panel = parts == 1 + MinotaurPanel::columns * MinotaurPanel::rows;
+            instances.push_back({id, content::minotaur, content::minotaur_look(record.pose),
+                record.defeated ? "defeated" : "fighting", {}, {},
+                panel ? def::CatalogInstance::Check::whole : def::CatalogInstance::Check::partial});
+        }
+        audit.observe(snapshot, instances, cues);
+        const unsigned rank = hero_blink + 2 * panel + 4 * (gorilla_drawn == kBossPartSlots);
         audit.capture(snapshot, 320, 200, 1 + rank);
         blink |= hero_blink;
-        gorilla |= gorilla_parts == kBossPartSlots;
+        gorilla |= gorilla_drawn == kBossPartSlots;
     }
 
     def::PackCatalog catalog;

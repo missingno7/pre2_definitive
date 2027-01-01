@@ -8,6 +8,7 @@
 #include "game/catalog_content.hpp"
 #include "game/levels.hpp"
 #include "game/pools.hpp"
+#include "game/present.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
@@ -36,7 +37,7 @@ std::uint64_t definition(const GameState& state, unsigned slot) {
     if (role == SlotRole::Creature) {
         const auto owner = creature_at(state, i).owner.index;
         if (owner < std::size(state.live.spawners.records)) {
-            const auto kind = state.live.spawners.records[owner].kind & assets::kSpawnerKindMask;
+            const unsigned kind = state.live.spawners.records[owner].kind & assets::kSpawnerKindMask;
             if (kind < tables::kCreatureHandlers.size())
                 return content::creature + unsigned(tables::kCreatureHandlers[kind]);
         }
@@ -68,10 +69,14 @@ void start_song(Sim& g, u8 slot) {
 void start_sound_effect(Sim& g, Sfx id, AudioSource source) {
     if (source.kind != AudioSourceKind::None) {
         const unsigned slot = source.kind == AudioSourceKind::Player ? kSlotPlayer : source.origin.slot;
-        source.origin.slot = slot;
-        source.origin.generation = g.st.present.slot_generation.at(slot);
+        const auto type = definition(g.st, slot);
+        const auto identity = type == content::gorilla
+            ? def::VisualId{content::gorilla_root_slot, g.st.present.slot_generation[kSlotBossPart0]}
+            : visual_id(slot, g.st.present.slot_generation.at(slot), slot_world_object(g.st, slot));
+        source.origin.slot = identity.slot;
+        source.origin.generation = identity.generation;
         source.origin.epoch = g.st.present.level_epoch;
-        source.origin.definition = definition(g.st, slot);
+        source.origin.definition = type;
     }
     g.out.audio.push_back(AudioCommand{AudioCommandKind::SoundEffect, static_cast<u16>(id), source});
 }

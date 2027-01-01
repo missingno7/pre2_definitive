@@ -27,18 +27,10 @@ namespace pre2 {
 
 using namespace present_detail;
 
-namespace {
-
-constexpr u16 kFrameGauge = 309;          // the boss gauge: placed in screen space
-constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
-// The pass looks the metrics up by the frame number with the drawn bit (bit 13): a frame word
-// that still carries the drawn bit lies past the tables. (draw_object clears the bit first.)
-constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
-
 // The authored record a render slot shows (SceneSprite::object): a creature's spawner, a draw
 // list record's pickup (effect source), a terrain slot's platform (the widescreen simulation's
 // extension records of those roles included).
-u32 slot_object(const GameState& s, unsigned slot) {
+u32 slot_world_object(const GameState& s, unsigned slot) {
     const auto [role, i] = role_of(slot);
     switch (role) {
     case SlotRole::Creature: return world_object(WorldObjectKind::Spawner, creature_at(s, i).owner.index);
@@ -51,10 +43,17 @@ u32 slot_object(const GameState& s, unsigned slot) {
     }
 }
 
+namespace {
+
+constexpr u16 kFrameGauge = 309;          // the boss gauge: placed in screen space
+constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
+// The pass looks the metrics up by the frame number with the drawn bit (bit 13): a frame word
+// that still carries the drawn bit lies past the tables. (draw_object clears the bit first.)
+constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
+
 void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
     if (slot == kSlotPlayer) {
         const auto cursor = s.slots.player.anim_cursor.index;
-        sp.script_site = cursor;
         for (const auto& clip : player_clips) {
             const auto start = static_cast<u8>(tables::kAnimSeqPtrTable[index_of(clip.action)].index);
             const auto frames = player_clip_frames(start);
@@ -74,7 +73,6 @@ void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
             const unsigned kind = s.live.spawners.records[creature.owner.index].kind & assets::kSpawnerKindMask;
             if (kind < tables::kCreatureHandlers.size()) {
                 sp.creature_handler = static_cast<u8>(tables::kCreatureHandlers[kind]);
-                sp.script_site = creature.script.index;
                 sp.actor_state = creature.state;
             }
         }
@@ -94,7 +92,7 @@ void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
             sp.gorilla_pose = s.boss.boss_op_byte;
             sp.gorilla_mirrored = s.boss.boss_mirrored;
             sp.gorilla_script = s.boss.fight.anim_latch.index;
-            sp.script_site = static_cast<u16>(s.boss.boss_anim_cursor.index - 1);
+            sp.gorilla_frame = static_cast<u16>(s.boss.boss_anim_cursor.index - 1 - sp.gorilla_script);
             sp.gorilla_root_x = s.boss.boss_pose[0].x;
             sp.gorilla_root_y = s.boss.boss_pose[0].y;
             sp.gorilla_generation = s.present.slot_generation[kSlotBossPart0];
@@ -168,7 +166,7 @@ void draw_object(Sim& g, unsigned slot) {
     sp.screen_space = frame == kFrameGauge;
     sp.attached = slot == kSlotOverlay;
     describe_actor(s, slot, sp);
-    if (frame_scene.surface == Surface::World) sp.object = slot_object(s, slot);
+    if (frame_scene.surface == Surface::World) sp.object = slot_world_object(s, slot);
     sp.world_x = h.x;
     sp.world_y = h.y;
     sp.screen_x = left;
@@ -299,7 +297,7 @@ struct MarginCapture {
         sp.pass = h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
         sp.blink_remaining = h.blink;
         sp.effect_step = s.present.sim_step;
-        sp.object = slot_object(s, slot);
+        sp.object = slot_world_object(s, slot);
         describe_actor(s, slot, sp);
         push(sp, slot);
     }

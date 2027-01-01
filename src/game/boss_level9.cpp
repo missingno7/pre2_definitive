@@ -112,7 +112,7 @@ void run_script(Sim& g) {
         }
         if (!(op & kJumpBit)) {
             ++l9.level9_script.index;
-            record_level9_panel(g, op, cursor);
+            record_level9_panel(g, op);
             return;
         }
         // A jump back (bytes 80h..FCh: -128..-4), one repeat used up (not below 0).
@@ -136,7 +136,7 @@ void run_level9_script(Sim& g) {
     }
     boss_detail::set_gauge_sprites(g, l9.level9_boss_energy / 4u);   // 6 sprites at full energy
     if (l9.level9_boss_energy == 0) {
-        record_level9_panel(g, MinotaurPanel::defeated_pose);
+        record_level9_panel(g, MinotaurPanel::defeated_pose, true);
         return;
     }
     if (l9.level9_repeats_left == 0) start_next_scheduled_script(l9);

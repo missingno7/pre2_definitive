@@ -113,10 +113,7 @@ void Canvas::fill_rows(int y0, int y1, int x0, int x1) {
 const def::Image* Canvas::replacement(std::uint64_t key, int w, int h, std::uint64_t place,
                                       std::optional<def::AnimationPhase> phase) const {
     if (!pack) return nullptr;
-    std::uint64_t selected{};
-    const auto* art = pack->pack->frame(key, w, h, phase, pack->seconds, place, &selected);
-    if (art) def::PackUsage::record(selected, def::PackUse::drawn);
-    return art;
+    return pack->pack->frame(key, w, h, phase, pack->seconds, place);
 }
 
 void Canvas::paint(const def::Image& art, int x, int y, int w, int h, int bottom, bool mirror,

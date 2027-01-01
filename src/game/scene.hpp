@@ -91,6 +91,10 @@ constexpr u32 world_object(WorldObjectKind kind, u32 index) {
 constexpr WorldObjectKind world_object_kind(u32 key) { return static_cast<WorldObjectKind>(key >> kWorldObjectKindShift); }
 constexpr u32 world_object_index(u32 key) { return key & ((1u << kWorldObjectKindShift) - 1u); }
 
+constexpr def::VisualId visual_id(unsigned slot, u32 generation, u32 record) {
+    return record ? def::VisualId{record, 0} : def::VisualId{slot, generation};
+}
+
 // A margin sprite that shows an authored record not held by any render slot (effect source,
 // platform, spawner: present_sprites.cpp) has slot kMarginSlotBase + ordinal and id
 // kMarginIdBit | ordinal, gen = level_epoch. A margin sprite of a render slot keeps the slot's
@@ -184,7 +188,11 @@ struct SceneSprite {
     bool gorilla_mirrored{};
     u8 player_clip_start{0xff}, player_clip_frame{};
     bool burst_pickup = false;
-    u16 script_site = 0xffff;
+    u16 gorilla_frame = 0xffff;
+    def::VisualId visual_id() const {
+        // The margin and the draw list show the same recorded object.
+        return pre2::visual_id(slot, gen, object);
+    }
     u16 gorilla_script = 0xffff;
     i16 gorilla_root_x{}, gorilla_root_y{};
     u32 gorilla_generation{};
@@ -381,7 +389,7 @@ struct MinotaurPanel {
     static constexpr unsigned rows = 7, columns = 6, view_column = 12, source_column = 20;
     static constexpr u8 defeated_pose = 2;
     u8 pose;
-    std::optional<u16> script_site;
+    bool defeated;
     unsigned row{}, column{};
 };
 

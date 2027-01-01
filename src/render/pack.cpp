@@ -13,55 +13,43 @@
 namespace pre2::render {
 namespace {
 void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets) {
-    using Source = def::ContentSource;
     for (unsigned i = 0; i < std::size(content::roles); ++i) {
         auto& actor = catalog.objects[content::sprite_role + i];
         actor.name = "actors/" + std::string(content::roles[i]);
-        actor.source = Source::rule;
+        if (i == unsigned(SlotRole::Particle)) def::catalog_states(actor, content::particle_states);
     }
     for (unsigned i = 0; i < std::size(content::creatures); ++i) {
         auto& actor = catalog.objects[content::creature + i];
         actor.name = "creatures/" + std::string(content::creatures[i]);
-        actor.source = Source::table;
         def::catalog_states(actor, content::creature_states);
     }
     auto& tree = catalog.objects[content::tree];
     tree.name = "bosses/tree";
-    tree.source = Source::rule;
     def::catalog_states(tree, content::tree_states);
 
     auto& player = catalog.objects[content::player];
     player.name = "actors/hero";
-    player.source = Source::rule;
-    player.effects.push_back({"hurt blink", def::EffectKind::Blink});
-    player.effects.push_back({"hit flash", def::EffectKind::Hit});
-    player.states.push_back({"direct pose", Source::rule, {}});
-    player.states.push_back({"null script", Source::rule, content::player_null_look});
+    player.states.push_back({"direct pose", {}});
+    player.states.push_back({"null script", content::player_null_look});
     def::catalog_generated(player, content::player_null_look, "null script");
     for (const auto& clip : player_clips) {
         const auto start = static_cast<u8>(tables::kAnimSeqPtrTable[index_of(clip.action)].index);
         const auto words = player_clip_frames(start);
         if (words.empty()) continue;
-        const auto key = content::player_facing_key(start);
-        if (player.looks.contains(key)) continue;
-        player.states.push_back({std::string(clip.name), Source::rule, key, {}, {{"cursor start", start}}});
-        player.looks.emplace(key, def::CatalogLook{std::string(clip.name), Source::rule,
-            def::CatalogDriver{"mirror", 0, 1, {}, {{0, content::player_look(start, false)}, {1, content::player_look(start, true)}}}});
+        if (player.looks.contains(content::player_look(start, false))) continue;
+        player.states.push_back({std::string(clip.name)});
         for (const bool mirror : {false, true}) {
             def::CatalogClip look{def::Playback::Hold, {}};
             for (const auto word : words)
                 look.frames.push_back({1, {{frame_number(word), 0, 0, mirror}}});
             player.looks.try_emplace(content::player_look(start, mirror),
-                def::CatalogLook{std::string(clip.name) + (mirror ? " left" : " right"), Source::script, std::move(look)});
+                def::CatalogLook{std::string(clip.name) + (mirror ? " left" : " right"), std::move(look)});
         }
     }
 
     auto& gorilla = catalog.objects[content::gorilla];
     gorilla.name = "bosses/gorilla";
-    gorilla.source = Source::script;
-    gorilla.anchors.emplace("feet", def::Point2{});
-    gorilla.effects.push_back({"hit flash", def::EffectKind::Hit});
-    gorilla.states.push_back({"unlatched pose", Source::rule, {}});
+    gorilla.states.push_back({"unlatched pose", {}});
     const auto frame = [&](u8 byte, bool mirror) {
         const unsigned op = byte & ~boss_detail::kLoweredPose;
         const auto pose = boss_detail::compute_gorilla_pose(static_cast<u8>(op), 0, 0, mirror,
@@ -80,17 +68,13 @@ void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets
     };
     for (const auto& script : content::gorilla_scripts) {
         const unsigned start = script.start.index;
-        const auto parent = content::gorilla_facing_key(start);
-        gorilla.states.push_back({std::string(script.name), Source::rule, parent, {}, {{"cursor start", int(start)}}});
-        gorilla.looks.emplace(parent, def::CatalogLook{std::string(script.name), Source::rule,
-            def::CatalogDriver{"mirror", 0, 1, {},
-                {{0, content::gorilla_script_key(start, false)}, {1, content::gorilla_script_key(start, true)}}}});
+        gorilla.states.push_back({std::string(script.name)});
         for (const bool mirror : {false, true}) {
             def::CatalogClip clip{def::Playback::Loop, {}};
             for (auto op : content::gorilla_script(start)) clip.frames.push_back(frame(op, mirror));
             const auto key = content::gorilla_script_key(start, mirror);
             gorilla.looks.emplace(key,
-                def::CatalogLook{std::string(script.name) + (mirror ? " right" : " left"), Source::script, std::move(clip)});
+                def::CatalogLook{std::string(script.name) + (mirror ? " right" : " left"), std::move(clip)});
         }
     }
     for (unsigned op = 0; op < tables::kBossOpTable.size(); ++op) {
@@ -99,18 +83,16 @@ void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets
                 const auto byte = static_cast<u8>(op | (lowered ? boss_detail::kLoweredPose : 0));
                 gorilla.looks.emplace(content::gorilla_pose_key(byte, mirror),
                     def::CatalogLook{"pose " + std::to_string(op) + (lowered ? " lowered" : "") +
-                        (mirror ? " right" : " left"), Source::table, def::CatalogClip{def::Playback::Hold, {frame(byte, mirror)}}});
+                        (mirror ? " right" : " left"), def::CatalogClip{def::Playback::Hold, {frame(byte, mirror)}}});
             }
     }
 }
 
 void declare_minotaur(def::PackCatalog& catalog, const assets::LevelAssets& level) {
-    using Source = def::ContentSource;
     auto& boss = catalog.objects[content::minotaur];
     boss.name = "bosses/minotaur";
-    boss.source = Source::script;
-    boss.states = {{"fighting", Source::rule, {}},
-        {"defeated", Source::rule, content::minotaur_look(MinotaurPanel::defeated_pose)}};
+    boss.states = {{"fighting", {}},
+        {"defeated", content::minotaur_look(MinotaurPanel::defeated_pose)}};
     const auto declare = [&](u8 pose) {
         const auto key = content::minotaur_look(pose);
         if (boss.looks.contains(key)) return;
@@ -120,7 +102,7 @@ void declare_minotaur(def::PackCatalog& catalog, const assets::LevelAssets& leve
             for (unsigned x = 0; x < MinotaurPanel::columns; ++x)
                 frame.parts.push_back({level_tile_key(kLevelMinotaur, level.file.map[y * assets::kMapColumns + start + x]),
                     double(x * 16), double(y * 16)});
-        boss.looks.emplace(key, def::CatalogLook{"panel " + std::to_string(pose), Source::table,
+        boss.looks.emplace(key, def::CatalogLook{"panel " + std::to_string(pose),
             def::CatalogClip{def::Playback::Hold, {std::move(frame)}}});
     };
     for (const auto byte : tables::kLevel9Scripts)

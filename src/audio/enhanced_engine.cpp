@@ -346,7 +346,6 @@ struct EnhancedEngine::Impl {
             if (recording.stream && !recording.started) {
                 recording.started = true;
                 recording.gain.set(1, frames_of(kStartRampMs));
-                def::PackUsage::record(music_binding(song_slot), def::PackUse::played);
             }
         }
         next_boundary = next_boundary + kAudioBlock;

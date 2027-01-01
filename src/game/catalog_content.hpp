@@ -15,8 +15,9 @@ inline constexpr std::string_view creatures[]{"dropper", "passive", "rope-bob", 
     "pendulum", "pouncer", "wanderer", "diver", "hopper", "patroller", "charger", "ambusher", "roller"};
 static_assert(std::size(creatures) == std::size(tables::kCreatureHandlers));
 inline constexpr std::string_view roles[]{"player-overlay", "player", "projectile", "dust", "creature",
-    "debris", "pickup", "points", "platform", "leaf", "boss-part", "boss-gauge", "burst-pickup"};
+    "debris", "pickup", "points", "platform", "leaf", "boss-part", "boss-gauge"};
 inline constexpr std::string_view creature_states[]{"active", "committed", "dying", "waiting to spawn"};
+inline constexpr std::string_view particle_states[]{"flying", "touchable"};
 inline constexpr std::string_view tree_states[]{"foliage", "branch B", "branch A", "defeated"};
 constexpr std::uint64_t minotaur_look(u8 glyph) { return 1 + glyph; }
 
@@ -38,12 +39,10 @@ inline std::span<const u8> gorilla_script(unsigned start) {
 }
 
 constexpr std::uint64_t gorilla_script_key(unsigned start, bool mirror) { return 1 + start * 2 + mirror; }
-constexpr std::uint64_t gorilla_facing_key(unsigned start) { return 512 + start; }
 constexpr std::uint64_t gorilla_pose_key(unsigned op, bool mirror) { return 256 + op * 2 + mirror; }
 constexpr std::uint64_t player_look(unsigned start, bool mirror) {
     return player_clip_key(static_cast<u8>(start)) | (std::uint64_t(mirror) << 16);
 }
-constexpr std::uint64_t player_facing_key(unsigned start) { return player_look(start, false) | (1ull << 17); }
 inline constexpr std::uint64_t player_null_look = 1ull << 24;
 
 } // namespace pre2::content

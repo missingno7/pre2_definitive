@@ -453,7 +453,6 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
             if (rear && whole) {
                 const auto action = whole->run.draws.draw(i, true);
                 if (action == def::CompositeDraw::replacement) {
-                    def::PackUsage::record(whole->run.extent.key, def::PackUse::drawn);
                     im.paint(*whole->image, int(whole->origin.x), int(whole->origin.y),
                              int(whole->run.extent.size.width), int(whole->run.extent.size.height), ph, whole->mirror_x);
                 }
