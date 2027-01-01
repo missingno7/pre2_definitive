@@ -113,8 +113,9 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         v.camera_max_col = max_col;
         s.tile_view.request_full_redraw();
         s.tile_view.overlay_tiles_in_view = 1;
+    } else {
+        pan_camera(g, target_col, target_row, false);
     }
-    pan_camera(g, target_col, target_row, false);   // the variant has arrived: nothing to do
     s.live.header.camera_right_limit_col = saved_limit;
     s.per_life.follow.scroll_follow_gate = cave.gate;
     s.per_life.player.landing_block_timer = 0;

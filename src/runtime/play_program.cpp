@@ -117,7 +117,6 @@ Pace step_level_start(Sim& g, const FlowHooks& hooks) {
             e.kind = FlowEventKind::LevelStart;
             hooks.fire(e);
             load_level(g, s.game.current_level);
-            set_level_palette(g);
             reset_level_state(g);
             reset_render_slots(g);
             begin_enter_view(g);
