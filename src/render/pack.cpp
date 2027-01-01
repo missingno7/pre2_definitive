@@ -23,12 +23,12 @@ void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets
         auto& actor = catalog.objects[content::creature + i];
         actor.name = "creatures/" + std::string(content::creatures[i]);
         actor.source = Source::table;
-        for (const auto state : content::creature_states) actor.states.push_back({std::string(state), Source::rule, {}});
+        def::catalog_states(actor, content::creature_states);
     }
     auto& tree = catalog.objects[content::tree];
     tree.name = "bosses/tree";
     tree.source = Source::rule;
-    for (const auto state : content::tree_states) tree.states.push_back({std::string(state), Source::rule, {}});
+    def::catalog_states(tree, content::tree_states);
 
     auto& player = catalog.objects[content::player];
     player.name = "actors/hero";
@@ -37,7 +37,7 @@ void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets
     player.effects.push_back({"hit flash", def::EffectKind::Hit});
     player.states.push_back({"direct pose", Source::rule, {}});
     player.states.push_back({"null script", Source::rule, content::player_null_look});
-    player.looks.emplace(content::player_null_look, def::CatalogLook{"null script", Source::rule, def::CatalogGenerated{}});
+    def::catalog_generated(player, content::player_null_look, "null script");
     for (const auto& clip : player_clips) {
         const auto start = static_cast<u8>(tables::kAnimSeqPtrTable[index_of(clip.action)].index);
         const auto words = player_clip_frames(start);

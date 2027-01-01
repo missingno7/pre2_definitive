@@ -83,6 +83,7 @@ struct CatalogRoutes {
     }
 
     std::filesystem::path directory;
+    std::filesystem::path report;
     def::PackCatalog catalog;
     def::CatalogAudit audit;
     bool blink{}, gorilla{}, minotaur{};
@@ -95,15 +96,7 @@ private:
     }
 
     void capture(const def::SceneSnapshot& scene, std::string name) const {
-        constexpr int width = 320, height = 200;
-        std::vector<def::Color> rgba;
-        def::stand_in(catalog, scene, width, height, rgba, true);
-        std::vector<std::uint32_t> xrgb;
-        std::ranges::transform(rgba, std::back_inserter(xrgb), [](def::Color p) {
-            return (std::uint32_t(p.r) << 16) | (std::uint32_t(p.g) << 8) | p.b;
-        });
-        if (!def::write_png(directory / (name + ".png"), width, int(xrgb.size() / width), xrgb))
-            throw std::runtime_error("Cannot write stand-in " + name);
+        audit.capture_file(catalog, scene, 320, 200, directory / (name + ".png"));
     }
 };
 
@@ -677,9 +670,15 @@ int main(int argc, char** argv) {
         const assets::FolderSource source{std::filesystem::path(data)};
         const assets::AssetStore store(source);
         std::unique_ptr<CatalogRoutes> catalog;
+        const auto report = def::catalog_report_path();
+        if (catalog_path.empty() && !report.empty())
+            catalog_path = (report.parent_path().empty() ? std::filesystem::path{"."} : report.parent_path()).string();
         if (catalog_path.empty() && !coverage.empty())
             catalog_path = (std::filesystem::path(coverage).parent_path() / "catalog-boss").string();
-        if (!catalog_path.empty()) catalog = std::make_unique<CatalogRoutes>(store, catalog_path);
+        if (!catalog_path.empty()) {
+            catalog = std::make_unique<CatalogRoutes>(store, catalog_path);
+            catalog->report = report.empty() ? catalog->directory / "catalog-report.json" : report;
+        }
         int ran = 0, bad = 0, skipped = 0;
         for (const std::string& path : paths) {
             const Corpus corpus = read_corpus(path);
@@ -708,7 +707,7 @@ int main(int argc, char** argv) {
         if (!coverage.empty() && ran && !bad) gorilla.write(coverage, only.empty() && !skipped);
         int audit_result = 0;
         if (catalog && ran && !bad) {
-            audit_result = catalog->audit.report(std::cout, catalog->directory / "catalog-report.json");
+            audit_result = catalog->audit.finish(catalog->report);
             if (!coverage.empty() && only.empty() && !skipped && !(catalog->blink && catalog->gorilla))
                 throw std::runtime_error("Catalogue routes did not show a complete gorilla and an independently blinking hero");
         }
