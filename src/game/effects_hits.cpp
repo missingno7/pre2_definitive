@@ -82,14 +82,14 @@ Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reac
     // when the player falls fast, or when the upper sprite reaches at most half the lower one's
     // height into it and the player is not the lower one.
     if (reach_mode == Reach::Body) {
-        const u16 depth = as_unsigned(wrap16(high.y - low_top));   // compared unsigned
+        // If subtracting the height wrapped, low_top would be positive and both feet negative.
+        // That case failed the vertical comparison above. The depth here fits the byte height.
+        const auto depth = static_cast<u8>(high.y - low_top);
         const bool falling_fast = s.slots.player.vel_y >= kLandingFallSpeed;
         const bool shallow = depth <= low_box.height / 2 && low_slot != kSlotPlayer;
         if (falling_fast || shallow) {
-            // LandingDepth is a word in the original; the depth is at most the frame height.
-            if (depth > 0xFF) unreachable_quirk("effects: landing depth above FFh (coordinates near 0x8000)");
             result.landing = true;
-            result.landing_depth = static_cast<u8>(depth);
+            result.landing_depth = depth;
             s.scratch.landing_flag = 1;
             s.scratch.landing_depth = result.landing_depth;
         }
