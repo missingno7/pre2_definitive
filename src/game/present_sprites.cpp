@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "game/boss_internal.hpp"
+#include "game/level_internal.hpp"
 #include "game/levels.hpp"
 #include "game/objects.hpp"
 #include "game/original_layout.hpp"
@@ -315,10 +316,8 @@ struct MarginCapture {
             const assets::Platform& t = s.live.platforms[k];
             if (t.is_free() || projected(k, sleeping_only)) continue;
             if (sleeping_only) {
-                // native/enh_margin.c: the early return of the directional update.
-                if (t.falling()) continue;
-                const assets::MovingPlatform& m = std::get<assets::MovingPlatform>(t.motion);
-                if (m.cur_speed != 0 || static_cast<i8>(m.target_speed()) < 0 || (t.flags & (assets::kPlatformRidden | assets::kPlatformAlways)) != 0) continue;
+                const auto* motion = std::get_if<assets::MovingPlatform>(&t.motion);
+                if (!motion || !level_detail::moving_platform_waits(t, *motion)) continue;
             }
             push_record(t.sprite, t.x, wrap16(t.y - 2), kMarginTerrainOrdinal + k, world_object(WorldObjectKind::Terrain, k));
         }
@@ -328,7 +327,7 @@ struct MarginCapture {
         const assets::SpawnerList& list = s.live.spawners;
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Spawner& e = list.records[i];
-            if (!spawner_active(s, e) || !spawns_from_camera_window(e.kind & assets::kSpawnerKindMask)) continue;
+            if (!spawner_active(s, e) || !spawns_from_camera_window(e.kind())) continue;
             push_record(e.sprite, e.x, e.y, kMarginSpawnerOrdinal + i, world_object(WorldObjectKind::Spawner, i));
         }
     }

@@ -104,8 +104,8 @@ inline constexpr u16 kProximityFired = 0xFFFE;
 // ---- the spawners (the entity list), 2048-byte variable-stride arena (entities.md 3, enemies.md)
 //
 // Parsed in list order; the stride byte >= 32h that ends the list is not a record. Every kind
-// has one stride in the shipped data; the loader rejects a record whose stride does not match
-// its kind (EntityKindStride) or whose kind & 7Fh is above 12. Per-kind parameter bytes
+// has one stride in the shipped data. The loader rejects a record shorter than its kind
+// requires or a kind above 12. Per-kind parameter bytes
 // (+0Dh..) are typed per kind; every handler reads only its own kind's parameters (audited).
 // Byte fields keep their raw pattern; handlers apply cbw where the original does.
 
@@ -170,7 +170,7 @@ using SpawnerParams = std::variant<KindDropper, KindPassive, KindRopeBob, KindRo
                                   KindWanderer, KindDiver, KindHopper, KindPatroller, KindCharger,
                                   KindAmbusher, KindRoller>;
 
-inline constexpr std::size_t kSpawnerKindCount = 13;
+inline constexpr std::size_t kSpawnerKindCount = std::variant_size_v<SpawnerParams>;
 // Stride per kind in the shipped data (entities.md 3).
 inline constexpr std::array<u8, kSpawnerKindCount> kSpawnerKindStride = {
     0x0D, 0x0D, 0x0F, 0x0E, 0x11, 0x10, 0x15, 0x0F, 0x11, 0x13, 0x0E, 0x10, 0x0F};
@@ -191,8 +191,8 @@ inline constexpr u8 kSpawnerClimber = 0x40;
 inline constexpr u8 kSpawnerClimbing = 0x80;
 
 struct Spawner {
-    u8 stride = 0;         // +0
-    u8 kind = 0;           // +1: kind | 80h expert only (raw; handlers mask)
+    u8 stride = 0;         // record size for the reference image, including extra bytes in the file
+    bool expert_only = false;
     u16 sprite = 0;        // +2: the creature's frame and script key; 0xFFFF = retired
     u8 flags = 0;          // +4: ENTF_*
     u8 hp = 0;             // +5: copied to the creature's hit points
@@ -203,6 +203,8 @@ struct Spawner {
     i16 y = 0;             // +0Bh: Y pixels; kinds 0, 10: tile box bytes (box_cols, box_rows)
     SpawnerParams params{};  // +0Dh..: alternative = kind & 7Fh
 
+    constexpr unsigned kind() const { return static_cast<unsigned>(params.index()); }
+    constexpr u8 raw_kind() const { return static_cast<u8>(kind() | (expert_only ? kSpawnerExpertOnly : 0)); }
     constexpr bool is_retired() const { return sprite == kSpawnerRetired; }
 
     // Tile box of kinds 0 and 10: bytes +9 x, +0Ah y, +0Bh w, +0Ch h.
@@ -283,6 +285,8 @@ using PlatformMotion = std::variant<FallingPlatform, MovingPlatform>;
 
 inline constexpr std::size_t kPlatformCount = 16;
 inline constexpr u16 kPlatformFree = 0xFFFF;   // the sprite word of an unused platform record
+inline constexpr u8 kPlatformMotionMask = 0x0F;
+inline constexpr u8 kPlatformFalling = 8;
 
 struct Platform {
     i16 x = 0;            // +0
@@ -291,7 +295,7 @@ struct Platform {
     u8 flags = 0;         // +6: low nibble 8 falling, else direction = flags & 7; 40h ridden; 80h always
     PlatformMotion motion{};
 
-    constexpr bool falling() const { return (flags & 0x0F) == 8; }
+    constexpr bool falling() const { return std::holds_alternative<FallingPlatform>(motion); }
     constexpr bool is_free() const { return sprite == kPlatformFree; }
 };
 inline constexpr u8 kPlatformRidden = 0x40;

@@ -78,7 +78,7 @@ Render slot (RS_SIZE 12h; `s.slots`, generic header `s.slots.header(slot)`):
 | +9 | terrain (91..97), L5 mirrors (98..102) | `TerrainSlot::link` (written, never read) |
 | none | attack (0), trail (6..10), boss parts (103..107), gauge (108..115) | header only |
 
-Entity (`assets::Spawner`, `s.live.spawners.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND `kind`,
+Entity (`assets::Spawner`, `s.live.spawners.records[i]`): +0 ENT_STRIDE `stride`, +1 ENT_KIND from `params` and `expert_only`,
 +2 ENT_SPRITE `sprite`, +4 ENT_FLAGS `flags` (ENTF_* = `assets::kEnt*`), +5 ENT_HP `hp`,
 +6 ENT_PERIOD `period`, +7 ENT_TIMER `timer`, +8 ENT_SCORE `score_class`, +9 ENT_X / ENT_BOX `x`
 (`box_col()`, `box_row()`), +0Bh ENT_Y `y` (`box_cols()`, `box_rows()`), +0Dh.. ENT_PARAM

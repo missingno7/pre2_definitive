@@ -138,7 +138,7 @@ Platform parse_platform(const Reader& r) {
     t.y = r.i16_at(2);
     t.sprite = r.u16_at(4);
     t.flags = r.u8_at(6);
-    if (t.falling()) {
+    if ((t.flags & kPlatformMotionMask) == kPlatformFalling) {
         t.motion = parse_terrain_falling(r);
     } else {
         t.motion = parse_terrain_directional(r);
@@ -182,10 +182,10 @@ SpawnerParams parse_spawner_params(u8 kind, const Reader& r) {
     }
 }
 
-Spawner parse_spawner(const Reader& r) {
+Spawner parse_spawner(const Reader& r, u8 kind) {
     Spawner e;
     e.stride = r.u8_at(0);
-    e.kind = r.u8_at(1);
+    e.expert_only = (r.u8_at(1) & kSpawnerExpertOnly) != 0;
     e.sprite = r.u16_at(2);
     e.flags = r.u8_at(4);
     e.hp = r.u8_at(5);
@@ -194,7 +194,7 @@ Spawner parse_spawner(const Reader& r) {
     e.score_class = r.i8_at(8);
     e.x = r.i16_at(9);
     e.y = r.i16_at(0x0B);
-    e.params = parse_spawner_params(static_cast<u8>(e.kind & kSpawnerKindMask), r);
+    e.params = parse_spawner_params(kind, r);
     return e;
 }
 
@@ -232,7 +232,7 @@ SpawnerList parse_spawner_list(const LevelFile& level) {
                             " needs (" + hex(kSpawnerKindStride[kind]) + ")");
         }
         // A stride longer than the kind's still fits the types: the extra bytes are not kept.
-        list.records[list.count] = parse_spawner(arena.sub(pos, stride));
+        list.records[list.count] = parse_spawner(arena.sub(pos, stride), kind);
         ++list.count;
         pos += stride;
     }

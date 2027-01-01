@@ -36,11 +36,8 @@ std::uint64_t definition(const GameState& state, unsigned slot) {
         return state.level.loaded_level == kLevelTower ? content::tree : content::gorilla;
     if (role == SlotRole::Creature) {
         const auto owner = creature_at(state, i).owner.index;
-        if (owner < std::size(state.live.spawners.records)) {
-            const unsigned kind = state.live.spawners.records[owner].kind & assets::kSpawnerKindMask;
-            if (kind < tables::kCreatureHandlers.size())
-                return content::creature + unsigned(tables::kCreatureHandlers[kind]);
-        }
+        if (owner < std::size(state.live.spawners.records))
+            return content::creature + unsigned(tables::kCreatureHandlers[state.live.spawners.records[owner].kind()]);
     }
     return content::sprite_role + unsigned(role);
 }

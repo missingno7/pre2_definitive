@@ -640,7 +640,7 @@ std::size_t sec(StateSection s) { return state_section_info(s).offset; }
 // +0Eh, entity bytes beyond the kind's stride, the end stride) are left as they are in `out`.
 void serialize_entity(std::span<u8> o, std::size_t at, const Spawner& e) {
     put8(o, at + 0, e.stride);
-    put8(o, at + 1, e.kind);
+    put8(o, at + 1, e.raw_kind());
     put16(o, at + 2, e.sprite);
     put8(o, at + 4, e.flags);
     put8(o, at + 5, e.hp);
@@ -794,11 +794,12 @@ void test_level_state(const AssetStore& store) {
         for (std::size_t i = 0; i < n; ++i) {
             const Spawner& e = st.block.spawners.records[i];
             CHECK_EQ(e.stride, raw[ent0 + p2]);
-            CHECK_EQ(e.kind, raw[ent0 + p2 + 1]);
+            CHECK_EQ(e.raw_kind(), raw[ent0 + p2 + 1]);
             CHECK_EQ(e.sprite, raw16(raw, ent0 + p2 + 2));
             CHECK_EQ(as_unsigned(e.x), raw16(raw, ent0 + p2 + 9));
             CHECK_EQ(as_unsigned(e.y), raw16(raw, ent0 + p2 + 0x0B));
-            CHECK_EQ(e.params.index(), e.kind & 0x7F);
+            CHECK_EQ(e.kind(), static_cast<unsigned>(raw[ent0 + p2 + 1] & kSpawnerKindMask));
+            CHECK_EQ(e.expert_only, (raw[ent0 + p2 + 1] & kSpawnerExpertOnly) != 0);
             p2 += e.stride;
         }
 

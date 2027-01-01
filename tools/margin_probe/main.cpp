@@ -124,7 +124,7 @@ public:
         game_ = std::make_unique<Game>(store, cfg_, std::move(o));
         expert_entity_.assign(assets::kSpawnerCapacity, false);
         const assets::SpawnerList& list = store.load_level(level).state.block.spawners;
-        for (u16 i = 0; i < list.count; ++i) expert_entity_[i] = (list.records[i].kind & assets::kSpawnerExpertOnly) != 0;
+        for (u16 i = 0; i < list.count; ++i) expert_entity_[i] = list.records[i].expert_only;
     }
 
     std::array<Stats, kWidths.size()> stats{};
@@ -220,7 +220,7 @@ private:
         if (sp.object) {
             const WorldObjectKind k = world_object_kind(sp.object);
             if (k != WorldObjectKind::Spawner) return true;
-            const unsigned kind = game_->state().live.spawners.records[world_object_index(sp.object)].kind & assets::kSpawnerKindMask;
+            const unsigned kind = game_->state().live.spawners.records[world_object_index(sp.object)].kind();
             if (kind >= 1 && kind <= 9) return true;
         }
         const auto it = generations_.find(pv.sim_frame);
@@ -290,7 +290,7 @@ private:
         char line[300];
         int kind = -1;
         if (sp.object && world_object_kind(sp.object) == WorldObjectKind::Spawner)
-            kind = game_->state().live.spawners.records[world_object_index(sp.object)].kind;
+            kind = game_->state().live.spawners.records[world_object_index(sp.object)].raw_kind();
         std::snprintf(line, sizeof line, "  %-12s w=%d frame=%u slot=%u object=%08X kind=%02X sprite=%u at (%d,%d) cam (%d,%d)%s", what, w,
                       s.sim_frame, sp.slot, sp.object, kind & 0xFF, sp.frame, sp.world_x, sp.world_y, s.game.camera_x, s.game.camera_y, extra);
         log.push_back(line);
@@ -424,8 +424,8 @@ void inventory(const assets::AssetStore& store) {
         std::array<int, assets::kSpawnerKindCount> kinds{}, expert{};
         for (u16 i = 0; i < b.spawners.count; ++i) {
             const assets::Spawner& e = b.spawners.records[i];
-            ++kinds[e.kind & assets::kSpawnerKindMask];
-            if (e.kind & assets::kSpawnerExpertOnly) ++expert[e.kind & assets::kSpawnerKindMask];
+            ++kinds[e.kind()];
+            if (e.expert_only) ++expert[e.kind()];
         }
         int sources = 0, falling = 0, directional = 0, caves = 0, prox = 0, cells = 0;
         for (const assets::Pickup& s : b.pickups) sources += s.frame != assets::kPickupUnused;
@@ -445,7 +445,7 @@ void inventory(const assets::AssetStore& store) {
 bool has_expert_entities(const assets::AssetStore& store, int level) {
     const assets::SpawnerList& list = store.load_level(level).state.block.spawners;
     for (u16 i = 0; i < list.count; ++i)
-        if (list.records[i].kind & assets::kSpawnerExpertOnly) return true;
+        if (list.records[i].expert_only) return true;
     return false;
 }
 

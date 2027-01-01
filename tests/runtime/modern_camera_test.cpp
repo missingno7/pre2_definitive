@@ -340,7 +340,7 @@ struct Run {
                 // and 11: the spawn-when-visible kinds and the fixed child), not moved since.
                 const CreatureSlot& ch = s.slots.creatures[slot - kSlotCreature0];
                 const assets::Spawner& e = s.live.spawners.records[ch.owner.index];
-                const int kind = e.kind & 0x7F;
+                const unsigned kind = e.kind();
                 if (ch.x == e.x && ((kind >= 1 && kind <= 9) || kind == 11)) {
                     const int x = static_cast<i16>(h.x);
                     const int out = std::max(cam_x - x, x - (cam_x + vw));

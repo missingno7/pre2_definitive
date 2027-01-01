@@ -124,7 +124,7 @@ void update_moving_platform(Sim& g, assets::Platform& e, assets::MovingPlatform&
     s.per_life.player.platform_delta_x = 0;
     s.per_life.player.platform_delta_y = 0;
     const i8 target = static_cast<i8>(d.target_speed());   // the low byte, signed
-    if (d.cur_speed == 0 && target >= 0 && (e.flags & (assets::kPlatformRidden | assets::kPlatformAlways)) == 0) return;
+    if (moving_platform_waits(e, d)) return;
     i8 speed = d.cur_speed;
     if (target != speed) {
         speed += target >= speed ? 1 : -1;
@@ -200,14 +200,10 @@ void update_platforms(Sim& g) {
     for (u16 k = 0; k < assets::kPlatformCount; ++k) {
         assets::Platform& e = s.live.platforms[k];
         if (e.is_free()) continue;
-        if (e.falling()) {
-            auto* f = std::get_if<assets::FallingPlatform>(&e.motion);
-            if (f == nullptr) unreachable_quirk("UpdateTerrainEntities: falling record without falling parameters");
+        if (auto* f = std::get_if<assets::FallingPlatform>(&e.motion)) {
             update_falling_platform(g, e, *f);
         } else {
-            auto* d = std::get_if<assets::MovingPlatform>(&e.motion);
-            if (d == nullptr) unreachable_quirk("UpdateTerrainEntities: directional record without its parameters");
-            update_moving_platform(g, e, *d);
+            update_moving_platform(g, e, std::get<assets::MovingPlatform>(e.motion));
         }
         // The position on screen in pixels (the modern camera's fine X included).
         const i16 screen_x = e.x - camera_px_x(s);

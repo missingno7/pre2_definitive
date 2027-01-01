@@ -18,7 +18,7 @@ struct Sim;
 // margin capture shows only these.
 inline bool spawner_active(const GameState& s, const assets::Spawner& spawner) {
     return !spawner.is_retired() && !(spawner.flags & assets::kSpawnerBusy) &&
-           (s.game.expert_mode == 1 || !(spawner.kind & assets::kSpawnerExpertOnly));
+           (s.game.expert_mode == 1 || !spawner.expert_only);
 }
 
 // The kinds whose spawner places its creature at the spawner point as soon as the point is in the

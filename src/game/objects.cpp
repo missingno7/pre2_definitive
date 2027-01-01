@@ -412,11 +412,8 @@ void update_creature(Sim& g, unsigned c) {
     // The speed's sign bit is the mirror bit: the sprite faces the way it moves.
     creature.frame = with_pose(creature.frame, step.frame, creature.vel_x < 0);
 
-    // The original indexes its handler table with the kind byte doubled in 8 bits, so kinds
-    // 0x80..0xFF behave as kind & 0x7F.
-    const unsigned kind = spawner_of(g.st, c).kind & assets::kSpawnerKindMask;
-    if (kind >= tables::kCreatureHandlers.size())
-        unreachable_quirk("objects: a creature of a spawner kind above 12 (past the creature handler table, entities.md 5)");
+    static_assert(tables::kCreatureHandlers.size() == assets::kSpawnerKindCount);
+    const unsigned kind = spawner_of(g.st, c).kind();
     run_creature_handler(g, tables::kCreatureHandlers[kind], c, step.events);
 }
 
@@ -428,7 +425,7 @@ void update_creature(Sim& g, unsigned c) {
 // runaway status): trapped by creature_script_word.
 void set_spawned_creature_script(Sim& g, unsigned c, const assets::Spawner& e) {
     const u16 key = static_cast<u16>(e.sprite - kScriptFrameBase);
-    const u16 kind = e.kind & assets::kSpawnerKindMask;
+    const unsigned kind = e.kind();
     int index = tables::kCreatureScriptSearchStart.index;
     while (!(creature_script_word(index) == kScriptSectionMarker && creature_script_word(index + 1) == kind)) ++index;
     index += 2;
@@ -457,19 +454,12 @@ void update_objects(Sim& g) {
     }
 
     assets::SpawnerList& list = s.live.spawners;
+    static_assert(tables::kSpawnerHandlers.size() == assets::kSpawnerKindCount);
     for (u16 i = 0; i < list.count; ++i) {
         assets::Spawner& spawner = list.records[i];
-        const u8 stride = spawner.stride;
-        if (stride >= assets::kSpawnerEndStride) break;   // the loader ends the list here already
-        if (spawner_active(s, spawner)) {
-            const unsigned kind = spawner.kind & assets::kSpawnerKindMask;
-            if (kind >= tables::kSpawnerHandlers.size())
-                unreachable_quirk("objects: entity kind above 12 (EntityHandlerTable overrun, entities.md 5)");
-            if (const std::optional<unsigned> placed = run_spawner_handler(g, tables::kSpawnerHandlers[kind], SpawnerRef{i}))
-                set_spawned_creature_script(g, *placed, spawner);
-        }
-        // quirk: a stride of 0 makes the original process this record forever (entities.md 3).
-        if (stride == 0) unreachable_quirk("objects: entity stride 0 (endless entity walk, entities.md 3)");
+        if (!spawner_active(s, spawner)) continue;
+        if (const auto placed = run_spawner_handler(g, tables::kSpawnerHandlers[spawner.kind()], SpawnerRef{i}))
+            set_spawned_creature_script(g, *placed, spawner);
     }
 }
 

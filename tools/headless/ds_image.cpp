@@ -417,7 +417,7 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
             const assets::Spawner& e = b.spawners.records[i];
             const u16 r = static_cast<u16>(a);
             d.w8(r, e.stride);
-            d.w8(static_cast<u16>(r + 1), e.kind);
+            d.w8(static_cast<u16>(r + 1), e.raw_kind());
             d.w16(static_cast<u16>(r + 2), e.sprite);
             d.w8(static_cast<u16>(r + 4), e.flags);
             d.w8(static_cast<u16>(r + 5), e.hp);
