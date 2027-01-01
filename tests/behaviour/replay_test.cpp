@@ -93,6 +93,12 @@ std::vector<def::SceneText> caption_runs(const Scene& scene) {
                 append(cell.index, cell.index == 26 ? U'%' : char32_t('A' + cell.index),
                        cell.x, cell.y, 16, "tally", "pre2/tally");
     }
+    for (auto& line : lines) {
+        const bool caption = line.font == "pre2/caption";
+        line.bounds = def::LogicalSize{double(line.advance) * (line.glyphs.size() - 1) +
+                                          (caption ? 16 : line.advance),
+                                       caption || line.font == "pre2/credits" ? 12. : 16.};
+    }
     return lines;
 }
 
@@ -297,12 +303,10 @@ struct CatalogRoutes {
                 const auto& cell = scene.screen.text[i];
                 add({0x22000 + i, 0}, render::credits_key(cell.character), {8, 12}, cell.x, cell.y, "credits");
             }
-        const auto snapshot = def::catalog_scene(
-            {epoch, camera, std::move(objects), game.camera_cut != CameraCut::None},
-            caption_runs(scene));
+        const def::SceneSnapshot snapshot{epoch, camera, std::move(objects), game.camera_cut != CameraCut::None};
         audit.observe(snapshot, instances, cues);
         const unsigned rank = hero_blink + 2 * panel + 4 * (gorilla_drawn == kBossPartSlots);
-        audit.capture(snapshot, 320, 200, 1 + rank);
+        audit.capture(snapshot, 320, 200, 1 + rank, caption_runs(scene));
         blink |= hero_blink;
         gorilla |= gorilla_drawn == kBossPartSlots;
     }

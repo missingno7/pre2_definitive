@@ -29,7 +29,7 @@
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "audio/enhanced_engine.hpp"
-#include <definitive/resampler.hpp>
+#include "audio/resampler.hpp"
 
 using namespace pre2;
 
@@ -120,7 +120,7 @@ bool parse(int argc, char** argv, Options& o) {
 
 std::vector<float> render_original(const audio::EngineAssets& assets, const Options& o) {
     audio::Engine e(assets);
-    def::Resampler stage({kAudioSampleRateNumerator, kAudioSampleRateDenominator, o.rate, 0, 5, -1});
+    pre2::audio::Resampler stage(o.rate);
     const auto push = [&](const audio::PcmBlock& block) {
         std::array<float, kAudioBlockSamples> normalized;
         std::transform(block.begin(), block.end(), normalized.begin(),

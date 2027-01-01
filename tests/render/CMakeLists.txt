@@ -37,3 +37,7 @@ if(PRE2_GAME_DATA)
   add_test(NAME render_fades COMMAND pre2-fade-test "${PRE2_GAME_DATA}")
 endif()
 
+
+add_executable(pre2-frame-history-test frame_history_test.cpp)
+target_link_libraries(pre2-frame-history-test PRIVATE pre2-render)
+add_test(NAME render_frame_history COMMAND pre2-frame-history-test)

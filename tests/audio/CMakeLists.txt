@@ -7,6 +7,10 @@ target_link_libraries(audio_output_stage_test PRIVATE pre2-audio def::engine)
 pre2_warnings(audio_output_stage_test)
 add_test(NAME audio_output_stage COMMAND audio_output_stage_test)
 
+add_executable(pre2-resampler-test resampler_test.cpp)
+target_link_libraries(pre2-resampler-test PRIVATE pre2-audio def::engine)
+add_test(NAME audio_resampler COMMAND pre2-resampler-test)
+
 # Private copy of the SQZ decoder (the asset layer is not a dependency).
 add_library(audio_test_sqz STATIC sqz.c)
 target_include_directories(audio_test_sqz PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

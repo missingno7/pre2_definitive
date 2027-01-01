@@ -24,7 +24,7 @@
 //  - a queue beyond one second is dropped (counted as a clear).
 #pragma once
 #include <definitive/audio_queue.hpp>
-#include <definitive/resampler.hpp>
+#include "audio/resampler.hpp"
 
 #include <cstddef>
 #include <span>
@@ -73,13 +73,13 @@ private:
     std::size_t release(LogicalTime until, std::size_t skip_budget);
 
     AudioPipeConfig config_;
-    def::Resampler stage_;
+    audio::Resampler stage_;
     def::AudioQueue queue_{config_.device_rate, static_cast<std::size_t>(config_.target_ms * 1e-3 * config_.device_rate),
                            config_.device_rate / 50};
 
     LogicalTime cursor_{};          // logical time of tl_[0]
     std::vector<u8> tl_;            // samples from cursor_ on (shorter: silence follows)
-    std::vector<float> released_;   // normalized input for the shared resampler
+    std::vector<float> released_;   // normalized input for the resampler
     std::vector<float> mono_;       // scratch
 
     AudioPipeStats stats_;

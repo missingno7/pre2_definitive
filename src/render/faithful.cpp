@@ -415,27 +415,29 @@ std::optional<def::ScenePack::PoseRun> gorilla_run(const GameplayScene& g, const
     const auto key = gorilla_key(anchor->gorilla_pose);
     const auto* item = im.pack->pack->replacement(key);
     if (!item) return {};
-    constexpr std::array<std::size_t, 5> roles{0, 1, 2, 3, 4};
-    std::vector<def::CompositePart> parts;
+    std::array<def::CompositePart, kBossPartSlots> pose_parts;
+    std::size_t count = 0;
     for (std::size_t i = 0; i < g.sprites.size(); ++i) {
         const auto& s = g.sprites[i];
         if (s.gorilla_part == 0xff) continue;
-        parts.push_back({s.gorilla_part, i, {}, i < regular && s.pass == SpritePass::Normal &&
-                        s.gorilla_pose == anchor->gorilla_pose});
+        if (count == pose_parts.size()) return {};
+        pose_parts[count++] = {s.gorilla_part, i, {}, i < regular && s.pass == SpritePass::Normal &&
+                               s.gorilla_pose == anchor->gorilla_pose};
     }
+    const auto parts = std::span(pose_parts).first(count);
     if (!parts.empty() && std::ranges::any_of(g.dots, [&](const SceneDot& dot) {
             return dot.before_sprite > parts.front().order && dot.before_sprite <= parts.back().order;
         })) return {};
-    const std::array slices{def::CompositeSlice{{key, {double(item->width), double(item->height)}}, roles}};
-    const auto plan = def::plan_composite(roles.size(), parts, slices);
+    const def::VisualExtent extent{key, {double(item->width), double(item->height)}};
+    const auto run = def::plan_composite(kBossPartSlots, parts, extent);
+    if (!run) return {};
     const auto root = place(g, *anchor, view, positions);
     const auto& cel = assets.game->sprites[anchor->frame];
     const auto& op = tables::kBossOpTable[anchor->gorilla_pose & ~boss_detail::kLoweredPose];
     const bool mirrored = anchor->mirror != frame_mirrored(op.frames[anchor->gorilla_part]);
-    auto runs = im.pack->pack->pose(plan, {double(root.x + cel.hot_x_for(anchor->mirror)),
-                                          double(root.y + cel.height - cel.hot_y)},
-                                   mirrored, false);
-    return runs.empty() ? std::nullopt : std::optional(runs.front());
+    return im.pack->pack->pose(*run, {double(root.x + cel.hot_x_for(anchor->mirror)),
+                                      double(root.y + cel.height - cel.hot_y)},
+                               mirrored, false);
 }
 
 // Sprites with their dots, foreground, trailing dots: enh_render's passes after the raster.

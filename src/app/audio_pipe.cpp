@@ -20,8 +20,7 @@ i64 samples_in(LogicalDuration d, bool round) {
 }  // namespace
 
 AudioPipe::AudioPipe(const AudioPipeConfig& config)
-    : config_(config), stage_({kAudioSampleRateNumerator, kAudioSampleRateDenominator,
-                              config.device_rate, 0, 5, -1}) {
+    : config_(config), stage_(config.device_rate) {
     config_.channels = std::max(config_.channels, 1);
     config_.volume = std::clamp(config_.volume, 0.f, 4.f);
 }

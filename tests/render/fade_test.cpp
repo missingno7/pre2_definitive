@@ -38,7 +38,6 @@
 // Exit 0 = pass, 1 = failure, 2 = no data.
 #include <definitive/png.hpp>
 #include <algorithm>
-#include <definitive/tiles.hpp>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -389,17 +388,19 @@ void run_scenario(const Scenario& sc, Run& r) {
     fades.smooth_fades = true;
     render::PresenterSettings fades_original = fades;
     const bool check_hd_palette = std::string_view(sc.name) == "level_fades";
-    if (check_hd_palette) fades.tile_levels = 1u;
-    def::TileArt hd_tiles;
+    std::vector<def::Image> hd_tiles;
     if (check_hd_palette) {
+        fades.tile_levels = 1u;
         const auto& graphics = r.pa.levels[0].tiles.graphic;
-        std::vector<std::uint8_t> sheet(512 * 512);
-        for (int y = 0; y < 512; ++y)
-            for (int x = 0; x < 512; ++x)
-                sheet[static_cast<std::size_t>(y * 512 + x)] =
-                    graphics[static_cast<std::size_t>(y / 32 * 16 + x / 32)].pixels[static_cast<std::size_t>(y / 2 % 16 * 16 + x / 2 % 16)];
-        if (!hd_tiles.load_indexed({16, 16, 16}, 4, 512, 512, std::move(sheet), 16))
-            throw std::runtime_error("could not load synthetic level-zero indexed art");
+        const std::vector<def::Color> opaque(16);
+        hd_tiles.reserve(graphics.size());
+        for (const auto& graphic : graphics) {
+            std::vector<std::uint8_t> indices(32 * 32);
+            for (int y = 0; y < 32; ++y)
+                for (int x = 0; x < 32; ++x)
+                    indices[y * 32 + x] = graphic.pixels[y / 2 * 16 + x / 2];
+            hd_tiles.emplace_back(32, 32, std::move(indices), opaque);
+        }
     }
     render::PresenterSettings transitions_only;
     transitions_only.smooth_transitions = true;
@@ -411,7 +412,7 @@ void run_scenario(const Scenario& sc, Run& r) {
     combo_off.smooth_fades = false;
 
     render::RgbFrame outA, outB, outF, outC, outD;
-    std::vector<u32> exp, hd_pixels;
+    std::vector<u32> exp;
     std::optional<std::array<assets::Rgb6, 256>> first_level_palette;
     bool saw_level_palette_change = false;
     int hd_palette_samples = 0;
@@ -713,23 +714,23 @@ void run_scenario(const Scenario& sc, Run& r) {
                 const bool changed = last_hd_palette && *last_hd_palette != palette;
                 last_hd_palette = palette;
                 if (changed) {
-                    hd_tiles.render<u32>(outA.width, outA.height, outA.xrgb,
-                        [&](int x, int y) { return layers.addresses[static_cast<std::size_t>(y * outA.width + x)]; },
-                        layers.colours, hd_pixels);
-                    const int scale = hd_tiles.scale();
+                    std::array<def::Color, 16> live{};
+                    for (std::size_t i = 0; i < live.size(); ++i)
+                        live[i] = {u8(palette[i] >> 16), u8(palette[i] >> 8), u8(palette[i])};
                     bool equal = outA.width == 320 && outA.height == 200 &&
-                        hd_pixels.size() == static_cast<std::size_t>(outA.width * outA.height * scale * scale);
-                    for (int y = 0; equal && y < outA.height; ++y) {
-                        for (int x = 0; equal && x < outA.width; ++x) {
-                            for (int dy = 0; equal && dy < scale; ++dy) {
-                                for (int dx = 0; equal && dx < scale; ++dx) {
-                                    if (hd_pixels[static_cast<std::size_t>((y * scale + dy) * outA.width * scale + x * scale + dx)] !=
-                                        outA.xrgb[static_cast<std::size_t>(y * outA.width + x)])
-                                        equal = false;
-                                }
-                            }
-                        }
+                                 layers.addresses.size() == outA.xrgb.size();
+                    std::size_t replaced = 0;
+                    for (std::size_t p = 0; equal && p < outA.xrgb.size(); ++p) {
+                        const int address = layers.addresses[p];
+                        if (address < 0) continue;
+                        const auto& tile = hd_tiles.at(address / 256);
+                        const int x = 2 * (address % 16), y = 2 * ((address / 16) % 16);
+                        for (int dy = 0; dy < 2; ++dy)
+                            for (int dx = 0; dx < 2; ++dx)
+                                equal &= def::xrgb(tile.pixel(x + dx, y + dy, live)) == outA.xrgb[p];
+                        ++replaced;
                     }
+                    equal &= replaced > 0;
                     if (!equal) fail("HD indexed tiles do not follow the live fading palette", now);
                     ++hd_palette_samples;
                 }

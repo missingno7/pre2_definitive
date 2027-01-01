@@ -66,8 +66,8 @@ const assets::IndexedImage* picture_image(const assets::GameAssets& a, ScreenPic
 void copy_picture(const assets::IndexedImage* img, int rows, IndexedFrame& out, int top = 0) {
     if (!img || !img->width || !img->height || !rows) return;
     const int height = std::min(out.height, rows);
-    def::copy_indexed(std::span(out.pixels).first(std::size_t(height) * out.width), out.width, height,
-                      0, top, img->pixels, img->width, img->height, img->width);
+    def::stamp({std::span(out.pixels).first(std::size_t(height) * out.width), out.width, height},
+                      0, top, {img->pixels, img->width, img->height});
 }
 
 // DrawFontChar of one cell. The glyph number is the character code minus '0', two less again

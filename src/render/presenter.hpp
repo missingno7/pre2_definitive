@@ -27,7 +27,7 @@
 #pragma once
 
 #include <array>
-#include <definitive/frame_history.hpp>
+#include "render/frame_history.hpp"
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -48,7 +48,6 @@ namespace pre2::render {
 // One gameplay frame: three timer ticks (presenter.h PRESENTER_DELAY_NS).
 inline constexpr LogicalDuration kPresentationDelay = kTimerTick + kTimerTick + kTimerTick;
 inline constexpr int kMaxPresentWidth = 2048;
-inline constexpr std::size_t kPresenterHistory = 32;   // distinct pictures kept
 
 struct PresenterSettings {
     bool interpolation = false;       // sprite and camera interpolation between published views
@@ -143,7 +142,7 @@ public:
     const CameraDebug& camera_debug() const { return debug_; }
 
 private:
-    using History = def::FrameHistory<Scene, LogicalTime>;
+    using History = FrameHistory;
     using Record = History::Record;
     const Record& record(std::size_t i) const { return history_.at(i); }
     // The time a simulation view was first shown when `scene` is shown at `at` after the newest record.

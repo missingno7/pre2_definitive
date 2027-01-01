@@ -228,11 +228,11 @@ bool draw_indexed(const SceneSprite& sprite, const Cel& cel, const assets::Sprit
     if (sprite.mirror) x += 8 * cel.row - cel.w;
     if (const auto& clip = canvas.sprite_exclusion; clip &&
         x < (*clip)[2] && x + cel.w > (*clip)[0] && y < (*clip)[3] && y + cel.h > (*clip)[1]) return false;
-    def::SpriteInk ink{0, sprite.mirror, {}, kAllPlanes};
+    def::StampInk ink{0, sprite.mirror, {}, kAllPlanes};
     if (sprite.pass == SpritePass::Black) ink.silhouette = 0;
     if (sprite.pass == SpritePass::Flash) ink.silhouette = kAllPlanes;
     const auto count = static_cast<std::size_t>(canvas.width) * static_cast<std::size_t>(height);
-    def::stamp_sprite({{canvas.px, count}, canvas.width, height}, x, y, {art.pixels, cel.w, cel.h}, ink);
+    def::stamp({{canvas.px, count}, canvas.width, height}, x, y, {art.pixels, cel.w, cel.h}, ink);
     return true;
 }
 

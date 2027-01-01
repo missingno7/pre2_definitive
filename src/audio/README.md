@@ -10,7 +10,7 @@ gain ramps, DC blocking and limiting.
   SDL, no DOS/Sound Blaster/DMA/PIC concepts in the API. Two engines never share state.
 - `app/audio_pipe.hpp` assembles committed PCM blocks with one block of lookahead. It
   rounds block starts to the nearest source sample and handles early restarts and gaps.
-  Definitive Engine's resampler converts the result to device PCM with rational rate trim
+  Prehistorik 2's resampler converts the result to device PCM with rational rate trim
   and a DC blocker initialized to the unsigned DAC's silence level.
 - `core/`: the faithful tracker, mixer and module loader, C++ on typed state. It began as
   `pre2_recon` (commit `314aa21`) `native/audio*.c` and was rebuilt from it with the same

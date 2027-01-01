@@ -148,7 +148,7 @@ bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int shift_x, int
 
 }  // namespace
 
-Presenter::Presenter(const PresenterAssets& assets) : assets_(assets), history_(kPresenterHistory) {}
+Presenter::Presenter(const PresenterAssets& assets) : assets_(assets) {}
 
 Presenter::~Presenter() = default;
 
@@ -183,13 +183,7 @@ RenderAssets Presenter::assets_for(const Scene& scene) const {
 // first shown across the publications of that view (palette steps, HUD copies).
 void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     if (history_.latest() && shown_at < newest_time()) debug_ = CameraDebug{};
-    history_.publish(scene, shown_at, view_time(scene, shown_at), [](Scene& last, const Scene& next) {
-        if (!same_picture(last, next)) return false;
-        const PaletteChange change = last.palette_change;
-        last = next;
-        last.palette_change = change;
-        return true;
-    });
+    history_.publish(scene, shown_at, view_time(scene, shown_at));
 }
 
 void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out, const def::ScenePack* pack) {

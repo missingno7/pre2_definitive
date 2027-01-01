@@ -1,6 +1,7 @@
 # pre2-audio: the original tracker and mixer driven by semantic commands.
 add_library(pre2-audio STATIC
     engine.cpp
+    resampler.cpp
     module.cpp
     sequencer.cpp
     enhanced_engine.cpp
