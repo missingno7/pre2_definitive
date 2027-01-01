@@ -87,8 +87,7 @@ constexpr Field key_field(const char* key) {
 }
 template<Action A, std::size_t Slot>
 constexpr Field pad_field(const char* key) {
-    constexpr auto row = unsigned(A) - unsigned(Action::Jump);
-    return Field::text_member<[](auto& s) -> auto& { return s.buttons[row][Slot]; }, button_key, find_button>(key, "");
+    return Field::text_member<[](auto& s) -> auto& { return s.buttons[unsigned(A) - unsigned(Action::Jump)][Slot]; }, button_key, find_button>(key, "");
 }
 template<TouchPart P>
 constexpr Field spot_field(const char* key) {
