@@ -7,7 +7,7 @@ from your local data. Use `--test-pack OUT` for generated replacements at 1×,
 The original numbered BMP sheets have been removed.
 
 The catalog declares each level's background tiles and backdrop, sprite cels,
-the gorilla's five roles and whole poses, HUD art, and HUD, credits and menu glyphs.
+the world map, the gorilla's five roles and whole poses, HUD art, and credits and menu glyphs.
 The named player clips follow the original script cursor, including its
 repeated frames. Their shared canvas is anchored on the player's native pivot.
 Other actors still publish the individual cels their rules select.
@@ -21,8 +21,24 @@ replacement should blend into the faithful picture.
 
 The gorilla replaces as one draw only when all five parts share an uninterrupted
 native draw pass. An intervening dot, missing part, rear-margin clip or special
-planar pass falls back to the parts. The original flash and blink effects and
-the world-map marker remain in the indexed compositor.
+planar pass falls back to the parts. Original flash and blink use the indexed
+passes so their masks keep the VGA effects.
+
+`world-map` replaces the background. The stage marker uses its regular actor
+cel binding. The renderer samples this map at its logical scroll position,
+composites both layers with the live palette, then filters the fractional
+offset at the active pack density. The narrow map keeps its eight-column
+right margin. Smooth transitions governs these screen scrolls. MODE and
+ENTER CODE captions stay anchored over the moving motif.
+
+Faithful mode keeps the authored viewport, HUD and stepped timing. It accepts
+packs and interpolates a requested modern camera so its fine steps remain
+visible. Higher-density pack art bypasses the pixel-art enlarger because it
+already supplies the additional pixels. Hidden HUD expands the gameplay
+view and suppresses the strip on the fixed game-over picture.
+Blanked frames suppress all art through the original display gate. Gameplay
+interpolation stops at cuts and wipes because those views have no continuous
+sprite motion between them.
 
 `Scene::objects()` exposes the render slot and generation, the authored level
 record, the gorilla's part roles, owner and painter order, overlay attachment,
@@ -47,6 +63,11 @@ The `engine_tiles` test checks a 2× copy pixel for pixel in the faithful and
 wider views. It then changes every other subpixel and checks that the HUD
 stays intact. It also checks a backdrop-only pack, removal of the pack, a
 2× whole gorilla and pixel-exact fallback when a dot interrupts the parts.
+The test checks fractional map translations at densities 1× through 4× in narrow and
+wide views, and requires exact equality for a native-density pack of the
+original map and marker. It also checks camera debug with a pack in faithful
+and interpolated wide views.
+
 ## Music
 
 The pack catalog names each original tracker module under `music/`. Exports

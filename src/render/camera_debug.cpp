@@ -12,19 +12,22 @@ constexpr u32 kRed = 0xFFFF2020u, kOrange = 0xFFFF9000u, kLime = 0xFFA0FF40u, kP
 // Lines clipped to the play field's rows.
 struct Plot {
     RgbFrame& f;
+    int density;
+    int width;
     int rows;
     void px(int x, int y, u32 c) const {
-        if (x < 0 || x >= f.width || y < 0 || y >= rows) return;
-        f.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(f.width) + static_cast<std::size_t>(x)] = c;
+        if (x < 0 || x >= width || y < 0 || y >= rows) return;
+        for (int dy = 0; dy < density; ++dy)
+            std::fill_n(f.xrgb.data() + std::size_t(y * density + dy) * f.width + x * density, density, c);
     }
     // Every `dash`-th pixel pair left out when dash > 0.
     void hline(int x0, int x1, int y, u32 c, int dash = 0) const {
         if (y < 0 || y >= rows) return;
-        for (int x = std::max(x0, 0); x < std::min(x1, f.width); ++x)
+        for (int x = std::max(x0, 0); x < std::min(x1, width); ++x)
             if (dash == 0 || (x / dash) % 2 == 0) px(x, y, c);
     }
     void vline(int x, int y0, int y1, u32 c, int dash = 0) const {
-        if (x < 0 || x >= f.width) return;
+        if (x < 0 || x >= width) return;
         for (int y = std::max(y0, 0); y < std::min(y1, rows); ++y)
             if (dash == 0 || (y / dash) % 2 == 0) px(x, y, c);
     }
@@ -43,10 +46,10 @@ int screen(i64 world, int origin) { return static_cast<int>(std::clamp<i64>(worl
 
 }  // namespace
 
-void draw_camera_debug(const CameraDebug& d, RgbFrame& frame) {
-    if (!d.gameplay || frame.width != d.view_w || frame.xrgb.size() < static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height))
+void draw_camera_debug(const CameraDebug& d, RgbFrame& frame, int density) {
+    if (!d.gameplay || frame.width != d.view_w * density || frame.xrgb.size() < static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height))
         return;
-    const Plot p{frame, std::min(d.view_h, frame.height)};
+    const Plot p{frame, density, d.view_w, std::min(d.view_h, frame.height / density)};
     const auto world_rect = [&](const WorldRect& r, u32 c, int dash) {
         p.rect(screen(r.x0, d.raster_x), screen(r.y0, d.raster_y), screen(r.x1, d.raster_x), screen(r.y1, d.raster_y), c, dash);
     };
@@ -61,8 +64,8 @@ void draw_camera_debug(const CameraDebug& d, RgbFrame& frame) {
         const int x0 = screen(d.sim.x0, d.raster_x), y0 = screen(d.sim.y0, d.raster_y);
         p.vline(x0 + m.zone_left, 0, p.rows, kYellow, 3);
         p.vline(x0 + m.zone_right, 0, p.rows, kYellow, 3);
-        p.hline(0, frame.width, y0 + m.band_top, kGreen);
-        p.hline(0, frame.width, y0 + m.band_bottom, kGreen);
+        p.hline(0, p.width, y0 + m.band_top, kGreen);
+        p.hline(0, p.width, y0 + m.band_bottom, kGreen);
         const int x = screen(m.anchor_x, d.raster_x), y = screen(m.anchor_y, d.raster_y);
         const u32 c = m.held ? kMagenta : kWhite;
         for (int k = -3; k <= 3; ++k) {

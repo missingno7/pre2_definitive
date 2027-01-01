@@ -2,10 +2,133 @@
 #include "game/boss_internal.hpp"
 #include "game/levels.hpp"
 #include "game/tables/boss.hpp"
+#include "game/tables/palettes.hpp"
+#include "game/tables/sprites.hpp"
 #include <algorithm>
 #include <cstdio>
 
 using namespace pre2;
+
+bool map_pack(const char* directory, const def::PackCatalog& catalog) {
+    const auto* map = catalog.find(render::kWorldMapKey);
+    const auto* marker = catalog.find(tables::kMapMarkerFrame);
+    if (!map || !marker || map->name != "world-map") return false;
+    assets::FolderSource source(directory);
+    assets::AssetStore store(source);
+    auto presenter = std::make_unique<render::Presenter>(render::PresenterAssets{&store.assets(), {}, nullptr});
+    auto scene = std::make_unique<Scene>();
+    scene->kind = SceneKind::Screen;
+    scene->blank = false;
+    scene->screen.kind = ScreenKind::Scroll;
+    scene->transition.kind = TransitionKind::MapScroll;
+    auto& view = scene->screen.scroll;
+    view.screen = ScrollScreen::WorldMap;
+    view.marker_x = 425;
+    view.marker_y = 70;
+    view.marker_frame = tables::kMapMarkerFrame;
+    for (std::size_t i = 0; i < tables::kWorldMapPalette.size(); ++i) {
+        const auto c = tables::kWorldMapPalette[i];
+        scene->palette[i] = {c.r, c.g, c.b};
+    }
+
+    constexpr auto start = LogicalDuration::from_ns(100'000'000);
+    constexpr auto tick = LogicalDuration::from_ns(16'000'000);
+    const auto at = [=](unsigned eighths) {
+        return start + render::kPresentationDelay + LogicalDuration::from_ns(tick.to_ns() * eighths / 8);
+    };
+    const auto blend = [](u32 a, u32 b, unsigned eighths) {
+        u32 rgb = 0xFF000000;
+        for (int channel : {0, 8, 16})
+            rgb |= (((a >> channel & 255) * (8 - eighths) + (b >> channel & 255) * eighths + 4) / 8) << channel;
+        return rgb;
+    };
+
+    def::PackLayer originals;
+    originals.replacements.emplace(map->binding, *map);
+    originals.replacements.emplace(marker->binding, *marker);
+    def::ScenePack pack;
+    render::PresenterSettings settings;
+    settings.smooth_transitions = true;
+    render::RgbFrame plain, identity, earlier, later, between;
+    int pictures = 0;
+    for (int x : {9, 500}) {
+        presenter->reset();
+        view.x = x;
+        presenter->push(*scene, start);
+        ++view.x;
+        presenter->push(*scene, start + tick);
+        for (int width : {320, 428}) {
+            settings.width = width;
+            const int columns = width == 320 ? kClassicScrollWidth : width;
+            pack.use(&catalog, std::span(&originals, 1));
+            for (unsigned eighths : {0u, 1u, 2u, 4u, 6u, 7u, 8u}) {
+                presenter->render(at(eighths), settings, plain);
+                if (presenter->render(at(eighths), settings, identity, &pack) != 1 || plain.xrgb != identity.xrgb) {
+                    std::printf("Original map pack differs at x=%d width=%d fraction=%u/8\n", x, width, eighths);
+                    return false;
+                }
+                ++pictures;
+            }
+            for (int density : {1, 2, 3, 4}) {
+                def::PackLayer generated = originals;
+                auto& background = generated.replacements.at(map->binding);
+                const int w = map->width * density, h = map->height * density;
+                std::vector<def::Color> pixels;
+                pixels.reserve(std::size_t(w) * h);
+                for (int row = 0; row < h; ++row)
+                    for (int col = 0; col < w; ++col)
+                        pixels.push_back({u8(col * 17), u8(row * 13 + col * 3), u8(col * 53)});
+                background.frames = {std::make_shared<def::Image>(w, h, std::move(pixels))};
+                auto& stage = generated.replacements.at(marker->binding);
+                const int mw = stage.width * density, mh = stage.height * density;
+                const def::Color ink{246, 17, 81};
+                pixels.assign(std::size_t(mw) * mh, ink);
+                for (std::size_t i = 1; i < pixels.size(); i += 2) pixels[i].a = 0;
+                stage.frames = {std::make_shared<def::Image>(mw, mh, std::move(pixels))};
+                pack.use(&catalog, std::span(&generated, 1));
+                if (presenter->render(at(0), settings, earlier, &pack) != density ||
+                    presenter->render(at(8), settings, later, &pack) != density ||
+                    earlier.width != width * density || earlier.xrgb == later.xrgb) {
+                    std::printf("Packed map endpoints did not render at x=%d width=%d density=%d\n", x, width, density);
+                    return false;
+                }
+                if (x == 500) {
+                    const int marker_x = (view.marker_x - (x - kScreenWidth + kClassicScrollWidth - columns)) * density;
+                    const int marker_row = (view.marker_y - 1) * density * earlier.width;
+                    if (earlier.xrgb[marker_row + marker_x] != def::xrgb(ink)) return false;
+                }
+                for (unsigned eighths : {1u, 2u, 4u, 6u, 7u}) {
+                    if (presenter->render(at(eighths), settings, between, &pack) != density ||
+                        between.width != earlier.width || between.height != earlier.height ||
+                        between.xrgb == earlier.xrgb || between.xrgb == later.xrgb) {
+                        std::printf("Packed map did not move at x=%d width=%d density=%d fraction=%u/8\n", x, width, density, eighths);
+                        return false;
+                    }
+                    const unsigned shift = eighths * static_cast<unsigned>(density);
+                    for (int y = 0; y < between.height; ++y) {
+                        const int row = y * between.width;
+                        const auto pixel = [&](int px) {
+                            return px < columns * density ? earlier.xrgb[row + px] : later.xrgb[row + px - density];
+                        };
+                        for (int col = 0; col < between.width; ++col) {
+                            const int p = col + static_cast<int>(shift / 8);
+                            const u32 want = col < columns * density ? blend(pixel(p), pixel(p + 1), shift % 8) :
+                                                                        earlier.xrgb[row + col];
+                            if (between.xrgb[row + col] != want) {
+                                std::printf("Packed map did not translate at x=%d width=%d density=%d fraction=%u/8 pixel=%d,%d\n",
+                                            x, width, density, eighths, col, y);
+                                return false;
+                            }
+                        }
+                    }
+                    ++pictures;
+                }
+            }
+        }
+    }
+    std::printf("%d exact map pictures at widths 320 and 428, densities 1 to 4\n", pictures);
+    return true;
+}
 
 bool gorilla_pack(const char* directory, const def::PackCatalog& catalog) {
     assets::FolderSource source(directory);
@@ -71,6 +194,7 @@ int main(int argc, char** argv) {
     auto session = std::make_unique<app::GameSession>(argv[1], app::program_config(), options);
     const auto catalog = session->pack_catalog();
     if (!gorilla_pack(argv[1], catalog)) return 16;
+    if (!map_pack(argv[1], catalog)) return 17;
     const auto make_layer = [&](bool changed, bool backdrop_only = false) {
         def::PackLayer layer;
         for (const auto& [key, original] : catalog.items()) {
@@ -142,5 +266,25 @@ int main(int argc, char** argv) {
     if (session->frame().density != 2) return 12;
     session->use_pack({});
     if (session->frame().density != 1 || session->has_tiles()) return 13;
+
+    options.camera_debug = true;
+    auto debug = std::make_unique<app::GameSession>(argv[1], app::program_config(), options);
+    debug->use_pack({make_layer(true, true)});
+    for (int i = 0; i < 1000 && debug->game().scene().sim_frame < 5; ++i)
+        debug->advance(LogicalDuration::from_ns(50'000'000));
+    render::PresenterSettings settings;
+    settings.tile_levels = 1;
+    for (int width : {320, 428}) {
+        settings.width = width;
+        settings.interpolation = width > 320;
+        settings.hud = width == 320 ? render::HudLayout::Anchored : render::HudLayout::None;
+        debug->set_presentation(settings);
+        const auto& picture = debug->frame();
+        if (picture.density != 2 || picture.width != width * 2 ||
+            std::ranges::find(picture.xrgb, 0xFFFF2020u) == picture.xrgb.end()) {
+            std::printf("Camera debug or pack missing at width %d\n", width);
+            return 18;
+        }
+    }
     return 0;
 }

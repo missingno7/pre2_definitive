@@ -143,11 +143,13 @@ void GameSession::advance(LogicalDuration dt) {
 }
 
 void GameSession::publish() {
-    for (const ScenePublication& p : game_->take_scenes()) {
+    const auto scenes = game_->pending_scenes();
+    if (scenes.empty()) return;
+    for (const ScenePublication& p : scenes)
         presenter_->push(p.scene, p.at);
-        ++stats_.pushes;
-        ahead_known_ = false;
-    }
+    stats_.pushes += scenes.size();
+    ahead_known_ = false;
+    game_->clear_scenes();
 }
 
 void GameSession::look_ahead() {
@@ -196,7 +198,7 @@ void GameSession::use_pack(std::vector<def::PackLayer> layers) {
             music_packs_[slot] = &item->sound;
     }
     if (enhanced_) enhanced_->use_music(music_packs_);
-    has_sprite_pack_ = std::ranges::any_of(packs_, [&](const def::PackLayer& layer) {
+    has_image_pack_ = std::ranges::any_of(packs_, [&](const def::PackLayer& layer) {
         return std::ranges::any_of(layer.replacements, [&](const auto& entry) {
             const auto bank = entry.first >> 32;
             return bank != 3 && bank != 4 && entry.second.kind != def::PackKind::music && pack_.replacement(entry.first);
@@ -212,72 +214,11 @@ void GameSession::use_pack(std::vector<def::PackLayer> layers) {
     rendered_ = false;
 }
 
-int GameSession::resolve_pack(render::RgbFrame& image, const render::GameplayLayers& layer, LogicalTime now) {
-    constexpr int backdrop = assets::kTileIdCount;
-    std::array<const def::Image*, backdrop + 1> images{};
-    std::array<bool, backdrop + 1> sampled{};
-    const auto index_of = [&](int address) { return address < -1 ? backdrop : address / 256; };
-    const bool sprites = !layer.pack.samples.empty();
-    int density = layer.pack.density;
-    for (const int address : layer.addresses) {
-        if (address == -1) continue;
-        const int index = index_of(address);
-        if (sampled[index]) continue;
-        sampled[index] = true;
-        const auto key = index == backdrop ? render::level_backdrop_key(layer.mapped_level) :
-                                              render::level_tile_key(layer.mapped_level, index);
-        const int width = index == backdrop ? kScreenWidth : 16;
-        const int height = index == backdrop ? kScreenHeight : 16;
-        const auto* art = pack_.frame(key, width, height, {}, now.seconds(), 0);
-        images[index] = art;
-        if (art) {
-            density = std::max(density, art->width() / width);
-        }
-    }
-    if (!sprites && std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
-    std::array<def::Color, 256> palette;
-    std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
-        return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
-    });
-    const auto stride = image.width * density;
-    enlarged_.resize(std::size_t(stride) * image.height * density);
-    for (int y = 0; y < image.height * density; ++y)
-        for (int x = 0; x < stride; ++x) {
-            const auto offset = (y / density) * image.width + x / density;
-            const auto original = image.xrgb[offset];
-            u32& out = enlarged_[y * stride + x];
-            out = original;
-            const int address = layer.addresses.empty() ? -1 : layer.addresses[offset];
-            const auto* art = address == -1 ? nullptr : images[index_of(address)];
-            if (art) {
-                const bool background = address < -1;
-                const int width = background ? kScreenWidth : 16;
-                const int height = background ? kScreenHeight : 16;
-                const int texel = background ? -2 - address : address % 256;
-                const int sx = ((texel % width) * density + x % density) * art->width() / (width * density);
-                const int sy = ((texel / width) * density + y % density) * art->height() / (height * density);
-                const auto color = art->pixel(sx, sy, palette);
-                const auto mix = [&](unsigned fg, unsigned shift) {
-                    return u8((fg * color.a + ((original >> shift) & 255) * (255 - color.a) + 127) / 255);
-                };
-                out = def::xrgb({mix(color.r, 16), mix(color.g, 8), mix(color.b, 0)});
-            }
-            if (sprites && layer.pack.heads[offset] >= 0) {
-                const def::Color base{u8(out >> 16), u8(out >> 8), u8(out)};
-                out = def::xrgb(layer.pack.color(offset, x % density, y % density, density, base, palette));
-            }
-        }
-    image.width *= density;
-    image.height *= density;
-    image.xrgb.swap(enlarged_);
-    return density;
-}
-
 const FrameView& GameSession::frame() {
     const LogicalTime now = game_->now();
     if (rendered_ && rendered_pushes_ == stats_.pushes && same_settings(rendered_settings_, present_) &&
         (rendered_at_ == now || (!time_dependent(present_) && !(present_.tile_levels & available_tiles_) &&
-                                  !(present_.tile_levels && has_sprite_pack_))))
+                                  !(present_.tile_levels && has_image_pack_))))
         return view_;
     look_ahead();
     def::Measure timing(diagnostics_, def::Phase::render);
@@ -287,13 +228,9 @@ const FrameView& GameSession::frame() {
     rendered_settings_ = present_;
     auto settings = present_;
     settings.tile_levels &= available_tiles_;
-    if (options_.camera_debug) settings.tile_levels = 0;
-    const bool packed_sprites = !options_.camera_debug && present_.tile_levels && has_sprite_pack_;
-    presenter_->render(now, settings, pictures_[1], packed_sprites ? &pack_ : nullptr);
-    const auto& layer = presenter_->layers();
-    if (!settings.tile_levels && !packed_sprites && !enlarged_.empty()) std::vector<u32>().swap(enlarged_);
-    const int density = resolve_pack(pictures_[1], layer, now);
-    if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1]);
+    const bool packed = settings.tile_levels || (present_.tile_levels && has_image_pack_);
+    const int density = presenter_->render(now, settings, pictures_[1], packed ? &pack_ : nullptr, options_.camera_debug);
+    if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1], density);
     ++stats_.renders;
     const render::RgbFrame& old = pictures_[0];
     const render::RgbFrame& f = pictures_[1];

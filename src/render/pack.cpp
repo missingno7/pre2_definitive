@@ -8,6 +8,7 @@
 #include "game/captions.hpp"
 #include "game/sprite_animation.hpp"
 #include "game/tables/boss.hpp"
+#include "game/tables/palettes.hpp"
 #include <definitive/indexed.hpp>
 
 namespace pre2::render {
@@ -139,6 +140,21 @@ def::PackCatalog level_pack(std::span<const assets::LevelAssets> levels, const R
         item.width = backdrop.width;
         item.height = backdrop.height;
         item.frames = {std::make_shared<def::Image>(item.width, item.height, backdrop.pixels, palette)};
+        catalog.add(std::move(item));
+    }
+    const auto& map = assets.game->world_map.image;
+    if (!map.pixels.empty()) {
+        std::vector<def::Color> palette;
+        std::ranges::transform(tables::kWorldMapPalette, std::back_inserter(palette),
+            [](const auto& c) { return def::rgb6(c.r, c.g, c.b, def::Expansion::RepeatBits); });
+        def::PackItem item;
+        item.binding = kWorldMapKey;
+        item.name = "world-map";
+        item.kind = def::PackKind::layer;
+        item.where = "World map behind the stage marker, sampled at the current scroll position";
+        item.width = map.width;
+        item.height = map.height;
+        item.frames = {std::make_shared<def::Image>(map.width, map.height, map.pixels, std::move(palette))};
         catalog.add(std::move(item));
     }
     const auto palette_view = def::ega_palette();

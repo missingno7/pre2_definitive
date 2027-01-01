@@ -131,7 +131,9 @@ public:
     bool shows(const Scene& scene) const;
     // The picture for logical time `now` (now >= every pushed time; later pushes are ignored by
     // this call). With nothing pushed the picture is black.
-    void render(LogicalTime now, const PresenterSettings& settings, RgbFrame& out, const def::ScenePack* pack = nullptr);
+    // Returns the integer density of the composed picture.
+    int render(LogicalTime now, const PresenterSettings& settings, RgbFrame& out,
+               const def::ScenePack* pack = nullptr, bool camera_debug = false);
     // Drops the history (and with it every camera state).
     void reset();
 
@@ -150,7 +152,7 @@ private:
     RenderAssets assets_for(const Scene& scene) const;
     void render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
     void fill_debug(const Scene& view, const GameplayRenderOptions& o, const RasterOrigin& raster, const WorldRect& visible);
-    void render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
+    double render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
     // The colours of the picture at `at` while a palette fade moves them (smooth_fades); false: the faithful ones.
     bool fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const;
 
@@ -163,6 +165,8 @@ private:
     Scene live_;                    // the picture between a view and the one set ahead
     IndexedFrame frame_, next_frame_, layer_;
     std::vector<SpritePlacement> placements_;
+    std::vector<u32> enlarged_;
+    int resolve_pack(RgbFrame& image);
 };
 
 }  // namespace pre2::render

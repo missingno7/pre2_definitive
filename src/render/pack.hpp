@@ -7,6 +7,7 @@
 
 namespace pre2::render {
 using pre2::level_tile_key;
+inline constexpr std::uint64_t kWorldMapKey = std::uint64_t{11} << 32;
 constexpr std::uint64_t level_backdrop_key(unsigned level) {
     return (std::uint64_t{4} << 32) | level;
 }

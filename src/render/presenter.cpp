@@ -103,13 +103,12 @@ void black_frame(int w, int h, RgbFrame& out) {
     out.pixel_aspect = pixel_aspect(kScreenWidth, kScreenHeight);
 }
 
-// presenter.c scroll_steps: a map scroll between two endpoint images (`b` is `a` moved by
-// (-shift_x, -shift_y)), sampled bilinearly in RGB, only when the whole overlap of the displayed
-// columns [0, vw) is an exact translation and the palettes agree; new edge pixels come from the
-// newer endpoint. False: keep the endpoint.
-bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int shift_x, int shift_y, double t, int vw, int ox, RgbFrame& out) {
-    const int w = std::min(vw, a.width), h = a.height;
-    if (a.width != b.width || a.height != b.height || (!shift_x && !shift_y) || std::abs(shift_x) >= w || std::abs(shift_y) >= h || a.palette != b.palette ||
+// The motif's wrapped and stale rows can break a translation, so blend only a matching overlap.
+// The sampled palette also applies to the pixels entering from the newer endpoint.
+bool scroll_motif(const IndexedFrame& a, const IndexedFrame& b, int shift_x, int shift_y, double t, int w,
+                  const std::array<u32, 256>& lut, RgbFrame& out) {
+    const int h = a.height;
+    if (a.width != b.width || a.height != b.height || (!shift_x && !shift_y) || std::abs(shift_x) >= w || std::abs(shift_y) >= h ||
         a.blank || b.blank)
         return false;
     for (int y = 0; y < h; ++y)
@@ -134,16 +133,45 @@ bool scroll_steps(const IndexedFrame& a, const IndexedFrame& b, int shift_x, int
                     }
                     px = std::clamp(px, 0, w - 1);
                     py = std::clamp(py, 0, h - 1);
-                    const assets::Rgb6 c = f->palette[f->at(px, py)];
+                    const u32 c = lut[f->at(px, py)];
                     const double k = (xx ? fx : 1 - fx) * (yy ? fy : 1 - fy);
-                    sum[0] += expand6(c.r) * k;
-                    sum[1] += expand6(c.g) * k;
-                    sum[2] += expand6(c.b) * k;
+                    sum[0] += ((c >> 16) & 255) * k;
+                    sum[1] += ((c >> 8) & 255) * k;
+                    sum[2] += (c & 255) * k;
                 }
-            out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width) + static_cast<std::size_t>(x + ox)] =
+            out.xrgb[static_cast<std::size_t>(y) * out.width + x] =
                 kBlack | static_cast<u32>(sum[0] + 0.5) << 16 | static_cast<u32>(sum[1] + 0.5) << 8 | static_cast<u32>(sum[2] + 0.5);
         }
     return true;
+}
+
+// Scroll the authored map strip, after its indexed and packed layers have been composed.
+// The spare source column provides the entering pixels even on the first frame of the scroll.
+void sample_map_scroll(RgbFrame& out, double fraction, int density) {
+    const int pitch = out.width;
+    const int width = pitch - density;
+    const int columns = width == kScreenWidth * density ? kClassicScrollWidth * density : width;
+    const double shift = fraction * density;
+    const int whole = std::min(density - 1, static_cast<int>(shift));
+    const double blend = shift - whole;
+    for (int y = 0; y < out.height; ++y) {
+        const u32* source = out.xrgb.data() + std::size_t(y) * pitch + whole;
+        u32* row = out.xrgb.data() + std::size_t(y) * width;
+        for (int x = 0; x < columns; ++x) {
+            const u32 a = source[x], b = source[x + 1];
+            u32 rgb = kBlack;
+            for (int channel : {0, 8, 16}) {
+                const double c = ((a >> channel) & 255) * (1 - blend) + ((b >> channel) & 255) * blend;
+                rgb |= static_cast<u32>(c + 0.5) << channel;
+            }
+            row[x] = rgb;
+        }
+        // The narrow map's rightmost VGA byte is outside the scroll.
+        for (int x = columns; x < width; ++x)
+            row[x] = out.xrgb[std::size_t(y) * pitch + x + density];
+    }
+    out.width = width;
+    out.xrgb.resize(std::size_t(width) * out.height);
 }
 
 }  // namespace
@@ -186,7 +214,74 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     history_.publish(scene, shown_at, view_time(scene, shown_at));
 }
 
-void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out, const def::ScenePack* pack) {
+int Presenter::resolve_pack(RgbFrame& image) {
+    const GameplayLayers& layer = layers_;
+    const auto* pack = layer.pack.pack;
+    if (!pack) {
+        if (!enlarged_.empty()) std::vector<u32>().swap(enlarged_);
+        return 1;
+    }
+    constexpr int backdrop = assets::kTileIdCount;
+    std::array<const def::Image*, backdrop + 1> images{};
+    std::array<bool, backdrop + 1> sampled{};
+    const auto index_of = [&](int address) { return address < -1 ? backdrop : address / 256; };
+    const bool samples = !layer.pack.samples.empty();
+    int density = layer.pack.density;
+    for (const int address : layer.addresses) {
+        if (address == -1) continue;
+        const int index = index_of(address);
+        if (sampled[index]) continue;
+        sampled[index] = true;
+        const auto key = index == backdrop ? render::level_backdrop_key(layer.mapped_level) :
+                                              render::level_tile_key(layer.mapped_level, index);
+        const int width = index == backdrop ? kScreenWidth : 16;
+        const int height = index == backdrop ? kScreenHeight : 16;
+        const auto* art = pack->frame(key, width, height, {}, layer.pack.seconds, 0);
+        images[index] = art;
+        if (art) {
+            density = std::max(density, art->width() / width);
+        }
+    }
+    if (!samples && std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
+    std::array<def::Color, 256> palette;
+    std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
+        return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
+    });
+    const auto stride = image.width * density;
+    enlarged_.resize(std::size_t(stride) * image.height * density);
+    for (int y = 0; y < image.height * density; ++y)
+        for (int x = 0; x < stride; ++x) {
+            const auto offset = (y / density) * image.width + x / density;
+            const auto original = image.xrgb[offset];
+            u32& out = enlarged_[y * stride + x];
+            out = original;
+            const int address = layer.addresses.empty() ? -1 : layer.addresses[offset];
+            const auto* art = address == -1 ? nullptr : images[index_of(address)];
+            if (art) {
+                const bool background = address < -1;
+                const int width = background ? kScreenWidth : 16;
+                const int height = background ? kScreenHeight : 16;
+                const int texel = background ? -2 - address : address % 256;
+                const int sx = ((texel % width) * density + x % density) * art->width() / (width * density);
+                const int sy = ((texel / width) * density + y % density) * art->height() / (height * density);
+                const auto color = art->pixel(sx, sy, palette);
+                const auto mix = [&](unsigned fg, unsigned shift) {
+                    return u8((fg * color.a + ((original >> shift) & 255) * (255 - color.a) + 127) / 255);
+                };
+                out = def::xrgb({mix(color.r, 16), mix(color.g, 8), mix(color.b, 0)});
+            }
+            if (samples && layer.pack.heads[offset] >= 0) {
+                const def::Color base{u8(out >> 16), u8(out >> 8), u8(out)};
+                out = def::xrgb(layer.pack.color(offset, x % density, y % density, density, base, palette));
+            }
+        }
+    image.width *= density;
+    image.height *= density;
+    image.xrgb.swap(enlarged_);
+    return density;
+}
+
+int Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& out, const def::ScenePack* pack, bool camera_debug) {
     PresenterSettings s = in;
     s.width = std::clamp(s.width & ~1, kScreenWidth, kMaxPresentWidth);
     debug_.gameplay = false;
@@ -194,7 +289,7 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
     layers_.addresses.clear();
     layers_.pack.reset(0);
     layers_.pack.pack = pack;
-    layers_.pack.seconds = now.seconds();
+    layers_.pack.seconds = pack ? now.seconds() : 0;
 
     const bool smooth = s.interpolation || s.smooth_transitions || s.smooth_fades;
     LogicalTime target = now;
@@ -202,7 +297,7 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
     const auto window = history_.select(now, target, smooth && s.run_ahead);
     if (!window) {
         black_frame(s.width, kScreenHeight, out);
-        return;
+        return 1;
     }
     const auto [at, available, t] = *window;
     const Scene& f = record(at).scene;
@@ -215,19 +310,28 @@ void Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& o
     if (pack || layers_.mapped_level >= 0) layers_.colours = fade_lut(f, nullptr, 0);
     if (!smooth && s.width == kScreenWidth && s.hud != HudLayout::None) {
         // The faithful picture, unchanged.
-        if (f.kind == SceneKind::Gameplay) render_gameplay(f, assets_for(f), {}, frame_, &layers_);
-        else render_faithful(f, assets_for(f), frame_, &layers_);
+        render_faithful(f, assets_for(f), frame_, &layers_);
+        if (camera_debug && f.kind == SceneKind::Gameplay && f.game.world_valid()) {
+            const RasterOrigin raster = gameplay_raster(f.game, {});
+            pose_.interpolated = debug_.camera_interpolated = false;
+            pose_.alpha = 1;
+            fill_debug(f, {}, raster, {raster.x, raster.x + kScreenWidth, raster.y, raster.y + kViewHeight});
+        }
         out.width = frame_.width;
         out.height = frame_.height;
         out.xrgb.resize(frame_.pixels.size());
         to_xrgb(frame_, out.xrgb);
         out.pixel_aspect = pixel_aspect(frame_.width, frame_.height);
-        return;
+        return resolve_pack(out);
     }
+    double map_fraction = 0;
     if (f.kind == SceneKind::Gameplay && assets_for(f).level)
         render_gameplay_view(at, available, t, s, out);
     else
-        render_other(at, available, t, s, out);
+        map_fraction = render_other(at, available, t, s, out);
+    const int density = resolve_pack(out);
+    if (map_fraction > 0) sample_map_scroll(out, map_fraction, density);
+    return density;
 }
 
 void Presenter::render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
@@ -427,27 +531,39 @@ bool Presenter::fade_lut_at(std::size_t at, std::size_t available, LogicalTime t
     return true;
 }
 
-// Screens and every picture that is not a gameplay world: the original picture centred with
-// literal black sides (pictures taller than 200 rows keep their size); the world map and the
-// MODE / ENTER CODE screens fill a wider output (screens.hpp render_scroll_wide); palette fades
-// and map scrolls smoothed between published steps.
-void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
+// Scroll scenes fill the selected width. Other screens retain their authored aspect.
+double Presenter::render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
     const Record& r = record(at);
     const Scene& f = r.scene;
     const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
     const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
-    const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
-
-    const bool wide_scroll = render_scroll_wide(f, assets_for(f), s.width, ScrollLayers::All, frame_, &layers_.pack);
-    if (!wide_scroll) render_faithful(f, assets_for(f), frame_, &layers_);
+    const bool same_scroll = s.smooth_transitions && next && step_t > 0 && same_transition(f, &next->scene) &&
+        f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Scroll &&
+        next->scene.screen.kind == ScreenKind::Scroll && f.transition.kind == TransitionKind::MapScroll &&
+        f.screen.scroll.screen == next->scene.screen.scroll.screen;
+    const ScrollView& view = f.screen.scroll;
+    const bool map = f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Scroll && view.screen == ScrollScreen::WorldMap;
+    double offset = 0;
+    if (map && same_scroll && !f.blank) {
+        const ScrollView& to = next->scene.screen.scroll;
+        const double delta = static_cast<double>(to.x) - view.x;
+        const int columns = s.width == kScreenWidth ? kClassicScrollWidth : s.width;
+        if (std::abs(delta) < columns && view.marker_frame == to.marker_frame &&
+            view.marker_x == to.marker_x && view.marker_y == to.marker_y)
+            offset = delta * step_t;
+    }
+    const int whole = static_cast<int>(std::floor(offset));
+    const double subpixel = offset - whole;
+    const auto assets = assets_for(f);
+    const bool scroll = render_scroll(f, assets, s.width, ScrollLayers::All, frame_, &layers_.pack, whole, subpixel > 0);
+    if (!scroll) render_screen(f, assets, frame_, &layers_.pack, s.hud != HudLayout::None);
     const int ow = std::max(s.width, frame_.width), oh = frame_.height, ox = (ow - frame_.width) / 2;
     out.width = ow;
     out.height = oh;
-    out.pixel_aspect = pixel_aspect(frame_.width, frame_.height);
-    out.xrgb.assign(static_cast<std::size_t>(ow) * static_cast<std::size_t>(oh), kBlack);
-    if (frame_.blank) return;
+    out.pixel_aspect = pixel_aspect(frame_.width - (scroll && subpixel > 0), frame_.height);
+    out.xrgb.assign(static_cast<std::size_t>(ow) * oh, kBlack);
+    if (frame_.blank) return 0;
 
-    // Palette fade: every changing entry blended between the two published palettes.
     std::array<u32, 256> lut;
     if (!fade_lut_at(at, available, t, s, lut)) lut = fade_lut(f, nullptr, 0);
     if (layers_.pack.pack) layers_.colours = lut;
@@ -459,32 +575,24 @@ void Presenter::render_other(std::size_t at, std::size_t available, LogicalTime 
     }
     for (int y = 0; y < frame_.height; ++y)
         for (int x = 0; x < frame_.width; ++x)
-            out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x + ox)] = lut[frame_.at(x, y)];
+            out.xrgb[static_cast<std::size_t>(y) * ow + x + ox] = lut[frame_.at(x, y)];
 
-    if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll && wide_scroll) {
-        // The map moves as one layer. The captions stay in place over the moving motif.
-        const bool map = f.screen.scroll.screen == ScrollScreen::WorldMap;
-        const ScrollLayers layers = map ? ScrollLayers::All : ScrollLayers::Background;
-        if (!render_scroll_wide(next->scene, assets_for(next->scene), s.width, layers, next_frame_)) return;
-        const int shift_x = next->scene.screen.scroll.x - f.screen.scroll.x;
-        const int shift_y = next->scene.screen.scroll.y - f.screen.scroll.y;
-        if (map) {
-            scroll_steps(frame_, next_frame_, shift_x, shift_y, step_t, frame_.width, 0, out);
-        } else if (render_scroll_wide(f, assets_for(f), s.width, layers, layer_) &&
-                   scroll_steps(layer_, next_frame_, shift_x, shift_y, step_t, layer_.width, 0, out)) {
+    if (map) return scroll ? subpixel : 0;
+    if (scroll && same_scroll &&
+        render_scroll(next->scene, assets_for(next->scene), s.width, ScrollLayers::Background, next_frame_) &&
+        render_scroll(f, assets, s.width, ScrollLayers::Background, layer_)) {
+        // The captions stay in place over the moving motif, including when a pack supplies them.
+        const int shift_x = next->scene.screen.scroll.x - view.x;
+        const int shift_y = next->scene.screen.scroll.y - view.y;
+        const int width = s.width == kScreenWidth ? kClassicScrollWidth : s.width;
+        if (scroll_motif(layer_, next_frame_, shift_x, shift_y, step_t, width, lut, out)) {
             for (int y = 0; y < frame_.height; ++y)
-                for (int x = 0; x < frame_.width; ++x)
+                for (int x = 0; x < width; ++x)
                     if (const u8 c = frame_.at(x, y); (c & kCaptionColours) != 0)
-                        out.xrgb[static_cast<std::size_t>(y) * static_cast<std::size_t>(ow) + static_cast<std::size_t>(x)] = lut[c];
+                        out.xrgb[static_cast<std::size_t>(y) * ow + x] = lut[c];
         }
-    } else if (pair && step_t > 0 && f.transition.kind == TransitionKind::MapScroll) {
-        if (f.screen.scroll.screen == ScrollScreen::WorldMap) layers_.pack.reset(0);
-        render_faithful(next->scene, assets_for(next->scene), next_frame_);
-        const int shift_x = next->scene.transition.centre_x - f.transition.centre_x;
-        const int shift_y = next->scene.transition.centre_y - f.transition.centre_y;
-        const int vw = f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Scroll ? kClassicScrollWidth : frame_.width;
-        scroll_steps(frame_, next_frame_, shift_x, shift_y, step_t, vw, ox, out);
     }
+    return 0;
 }
 
 }  // namespace pre2::render

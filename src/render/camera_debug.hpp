@@ -13,6 +13,6 @@
 
 namespace pre2::render {
 
-void draw_camera_debug(const CameraDebug& debug, RgbFrame& frame);
+void draw_camera_debug(const CameraDebug& debug, RgbFrame& frame, int density = 1);
 
 }  // namespace pre2::render

@@ -111,18 +111,34 @@ int repeat(i32 n, int period) {
     return r < 0 ? r + period : r;
 }
 
-u8 world_map_pixel(const ScrollView& v, const assets::GameAssets& a, int x, int row) {
+void draw_world_map(const ScrollView& v, const assets::GameAssets& a, int left, int width, Canvas& out) {
     const assets::IndexedImage& map = a.world_map.image;
-    if (x < 0 || row < 0 || x >= map.width || row >= map.height) return 0;
-    if (v.marker_frame < a.sprites.size()) {
-        const assets::SpriteFrame& marker = a.sprites[v.marker_frame];
-        const int mx = x - v.marker_x, my = row - v.marker_y;
-        if (mx >= 0 && mx < (marker.width >> 3) * 8 && my >= 0 && my < marker.height) {
-            const u8 s = marker.pixels[static_cast<std::size_t>(my) * marker.width + static_cast<std::size_t>(mx)];
-            if (s != 0) return s;
+    const int first = std::max(0, -left), last = std::min(width, map.width - left);
+    if (last <= first) return;
+    // The map's first displayed row is row 1 of the source.
+    const int rows = std::min(out.height, map.height - 1);
+    const auto* art = out.replacement(kWorldMapKey, map.width, map.height);
+    for (int y = 0; y < rows; ++y) {
+        const int row = y * out.width;
+        const int source = (y + 1) * map.width + left + first;
+        std::copy_n(map.pixels.data() + source, last - first, out.px + row + first);
+        if (art) {
+            for (int x = first; x < last; ++x)
+                out.pack->put(row + x, *art, x + left, y + 1, map.width, map.height);
         }
     }
-    return map.at(x, row);
+    if (v.marker_frame >= a.sprites.size()) return;
+    const auto& marker = a.sprites[v.marker_frame];
+    const auto* replacement = out.replacement(v.marker_frame, marker.width, marker.height);
+    const int mx = v.marker_x - left, my = v.marker_y - 1;
+    for (int y = std::max(0, my); y < std::min(rows, my + marker.height); ++y)
+        for (int x = std::max(first, mx); x < std::min(last, mx + (marker.width & ~7)); ++x) {
+            if (replacement) {
+                out.pack->put(y * out.width + x, *replacement, x - mx, y - my, marker.width, marker.height);
+            } else if (const u8 ink = marker.pixels[(y - my) * marker.width + x - mx]) {
+                out.at(x, y) = ink;
+            }
+        }
 }
 
 struct CaptionSeam {
@@ -175,24 +191,23 @@ u8 motif_bottom_pixel(const ScrollView& v, const assets::IndexedImage& motif, in
     return motif.at(x, repeat(v.y, kMotifPeriodY));
 }
 
-void draw_scroll(const ScrollView& v, const assets::GameAssets& art, ScrollLayers layers, Canvas& out) {
-    const bool wide = out.width > kWidth;
+void draw_scroll(const ScrollView& v, const assets::GameAssets& art, ScrollLayers layers, Canvas& out,
+                 int width, int map_offset = 0) {
+    const bool wide = width > kWidth;
     if (v.screen == ScrollScreen::WorldMap) {
-        const int width = wide ? out.width : kClassicScrollWidth;
-        const int map_left = v.x - kWidth + kClassicScrollWidth - width;
-        // The map enters from the right, one row higher than the source picture.
-        for (int y = 0; y < kHeight; ++y)
-            for (int x = 0; x < width; ++x) out.at(x, y) = world_map_pixel(v, art, map_left + x, y + 1);
+        const int columns = wide ? width : kClassicScrollWidth;
+        draw_world_map(v, art, v.x - kWidth + kClassicScrollWidth - columns + map_offset,
+                       columns + out.width - width, out);
         return;
     }
     const assets::IndexedImage& motif = art.motif.image;
     const int left = wide ? (out.width - kClassicScrollWidth) / 2 : 0;
-    const int width = wide ? out.width : kClassicScrollWidth;
+    const int columns = wide ? width : kClassicScrollWidth;
     if (motif.width >= kMotifPeriodX && motif.height > kMotifPeriodY) {
         for (int y = 0; y < kHeight; ++y) {
             const int my = repeat(v.y + y, kMotifPeriodY);
             int mx = repeat(v.x - left, kMotifPeriodX);
-            for (int x = 0; x < width; ++x) {
+            for (int x = 0; x < columns; ++x) {
                 const bool bottom = y == kHeight - 1 && x >= left && x < left + kClassicScrollWidth;
                 out.at(x, y) = static_cast<u8>((bottom ? motif_bottom_pixel(v, motif, mx) : motif.at(mx, my)) & 3);
                 if (++mx == kMotifPeriodX) mx = 0;
@@ -225,11 +240,11 @@ void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 f
         im.paint(*art, cell.x, cell.y, 8, kFontGlyphRows, im.height);
 }
 
-bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers,
-                        IndexedFrame& out, PackRaster* pack) {
-    if (scene.kind != SceneKind::Screen || scene.screen.kind != ScreenKind::Scroll || !assets.game || width <= kWidth)
+bool render_scroll(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers,
+                   IndexedFrame& out, PackRaster* pack, int map_offset, bool map_extra_column) {
+    if (scene.kind != SceneKind::Screen || scene.screen.kind != ScreenKind::Scroll || !assets.game)
         return false;
-    out.resize(width, kHeight);
+    out.resize(width + map_extra_column, kHeight);
     out.palette = scene.palette;
     out.blank = scene.blank;
     Canvas canvas{out.pixels.data(), out.width, out.height};
@@ -237,11 +252,11 @@ bool render_scroll_wide(const Scene& scene, const RenderAssets& assets, int widt
         pack->reset(out.pixels.size());
         canvas.pack = pack;
     }
-    draw_scroll(scene.screen.scroll, *assets.game, layers, canvas);
+    draw_scroll(scene.screen.scroll, *assets.game, layers, canvas, width, map_offset);
     return true;
 }
 
-void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame& out, PackRaster* pack) {
+void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame& out, PackRaster* pack, bool hud) {
     const ScreenScene& sc = scene.screen;
     const bool screen = scene.kind == SceneKind::Screen;
     out.resize(screen ? sc.width : kWidth, screen ? sc.height : kHeight);
@@ -263,7 +278,7 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
     case ScreenKind::TextPage:
         for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i) credits_cell(sc.text[i], a.font.raw, sc.font_segment_word, im);
         break;
-    case ScreenKind::Scroll: draw_scroll(sc.scroll, a, ScrollLayers::All, im); break;
+    case ScreenKind::Scroll: draw_scroll(sc.scroll, a, ScrollLayers::All, im, im.width); break;
     case ScreenKind::IntroScene:
         copy_picture(picture_image(a, sc.picture), kHeight, out);
         draw_sprite_pass(scene, assets, im);
@@ -271,7 +286,7 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
     case ScreenKind::GameOver:
         copy_picture(&a.game_over.image, kPlayRows, out, 200 - sc.fine_scroll);
         draw_sprite_pass(scene, assets, im);
-        draw_hud(scene.game.hud, assets, im);
+        if (hud) draw_hud(scene.game.hud, assets, im);
         break;
     case ScreenKind::IntroPicture: copy_picture(picture_image(a, sc.picture), sc.height, out); break;
     }

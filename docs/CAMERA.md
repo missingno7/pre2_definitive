@@ -137,6 +137,8 @@ still in the picture to the pixel while the world scrolls, at any refresh rate.
 `--camera-debug` draws the camera's state over the gameplay picture: the horizontal zone with its
 shift, the bands and the fall line, the body anchor, the simulation's window and the region, and a
 box for every sprite (drawn by the simulation's pass, or a margin sprite).
+It uses the active pack density and works in the faithful and smoothed views.
+The overlay is limited to gameplay world pictures, where the camera and its bounds apply.
 
 ## Foreground tiles
 

@@ -45,8 +45,8 @@ render::PresenterSettings presenter_settings(const Settings& s, int window_w, in
     render::PresenterSettings p;
     p.tile_levels = s.hd_tiles ? 0xFFFFu : 0u;
     p.run_ahead = s.run_ahead;   // matters only with a smooth setting on
-    // The modern camera (a simulation option, available in every mode) implies interpolation:
-    // its pixel steps are shown between the views.
+    // Faithful keeps the authored viewport, HUD and timing. A requested modern camera
+    // interpolates its fine steps in every mode.
     if (s.mode == Mode::Faithful) {
         p.interpolation = s.modern_camera;
         return p;

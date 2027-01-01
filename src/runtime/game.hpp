@@ -150,6 +150,9 @@ public:
     // is published when the program puts it on screen (page flip, transition step, HUD copy,
     // palette change); several publications of one instant give one entry, the last.
     std::vector<ScenePublication> take_scenes();
+    // The session consumes these in place to reuse the publication buffer on the next step.
+    std::span<const ScenePublication> pending_scenes() const { return scenes_out_; }
+    void clear_scenes() { scenes_out_.clear(); }
 
     // The TRUE WIDESCREEN SIMULATION request: 320 (classic) or 336..640 in steps of 16. A run
     // input like a key event: it is latched at the next LevelStart (never inside a level; demos

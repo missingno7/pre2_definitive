@@ -1,6 +1,6 @@
 // Presentation checks on scenes published by a real Game:
 //
-//   (a) Scroll screens drawn wide (render/screens.hpp render_scroll_wide), at 356, 428 and 640
+//   (a) Scroll screens drawn wide (render/screens.hpp render_scroll), at 356, 428 and 640
 //       columns, for every published picture of the MODE screen and the world map:
 //        - the original window's 312 columns are exactly the original picture's;
 //        - consecutive world-map pictures are exact translations of each other, so what the
@@ -146,8 +146,8 @@ void scroll_screens(const assets::AssetStore& store, const render::PresenterAsse
             const int visible = kClassicScrollWidth;
             for (int wi = 0; wi < 3; ++wi) {
                 const int w = widths[wi];
-                if (!render::render_scroll_wide(s, ra, w, render::ScrollLayers::All, wide)) {
-                    fail("(a) render_scroll_wide refused a scroll scene", secs);
+                if (!render::render_scroll(s, ra, w, render::ScrollLayers::All, wide)) {
+                    fail("(a) render_scroll refused a scroll scene", secs);
                     continue;
                 }
                 const int ox = map ? w - visible : (w - visible) / 2;
@@ -158,7 +158,7 @@ void scroll_screens(const assets::AssetStore& store, const render::PresenterAsse
                 if (!same) fail(map ? "(a) world map window differs from the original" : "(a) MODE window differs from the original", secs);
 
                 // Compare the shared area of consecutive map pictures.
-                render::render_scroll_wide(s, ra, w, layers, layer);
+                render::render_scroll(s, ra, w, layers, layer);
                 if (pair && map) {
                     const int dx = s.screen.scroll.x - prev.screen.scroll.x;
                     const int dy = s.screen.scroll.y - prev.screen.scroll.y;
@@ -437,7 +437,7 @@ void map_begins_black(const assets::AssetStore& store, const render::PresenterAs
             if (s.kind != SceneKind::Screen || s.screen.kind != ScreenKind::Scroll || s.screen.scroll.screen != ScrollScreen::WorldMap || seen >= 4) continue;
             ++seen;
             for (const int w : {356, 428, 640}) {
-                if (!render::render_scroll_wide(s, ra, w, render::ScrollLayers::All, wide)) continue;
+                if (!render::render_scroll(s, ra, w, render::ScrollLayers::All, wide)) continue;
                 long lit = 0;
                 for (int y = 0; y < wide.height; ++y)
                     for (int x = 0; x < w - 16; ++x) lit += wide.at(x, y) != 0;   // the map comes in at the right edge
