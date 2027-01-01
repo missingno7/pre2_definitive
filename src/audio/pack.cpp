@@ -1,4 +1,4 @@
-#include "app/music_pack.hpp"
+#include "audio/pack.hpp"
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 
 #include "audio/enhanced_engine.hpp"
 
-namespace pre2::app {
+namespace pre2::audio {
 namespace {
 
 constexpr int rate = 48000;
@@ -70,7 +70,26 @@ def::PackMusicCapture capture(std::span<const u8> bank, std::span<const u8> byte
 
 }
 
-void declare_music(def::PackCatalog& catalog, const audio::EngineAssets& assets) {
+void declare_audio(def::PackCatalog& catalog, const EngineAssets& assets) {
+    constexpr std::array effects{"bomb", "hurt", "kill", "bounce", "bonus", "club-swing",
+                                "empty", "death-bounce", "pickup", "creature-hurts", "throw"};
+    std::size_t offset = 0;
+    for (unsigned id = 0; id < effects.size(); ++id) {
+        const auto length = kSfxLengths[id];
+        if (!length) continue;
+        if (offset + length > assets.sample_bank.size()) throw std::runtime_error("Incomplete effect bank");
+        def::PackItem item;
+        item.kind = def::PackKind::sound;
+        item.name = std::string("sound/") + effects[id];
+        item.binding = effect_binding(id);
+        item.original_number = static_cast<int>(id);
+        item.where = "SAMPLE.SQZ";
+        item.sound.rate = (kAudioSampleRateNumerator + kAudioSampleRateDenominator / 2) / kAudioSampleRateDenominator;
+        for (auto sample : assets.sample_bank.subspan(offset, length))
+            item.sound.pcm.push_back(static_cast<i16>(static_cast<i8>(sample) * 256));
+        offset += length;
+        catalog.add(std::move(item));
+    }
     const auto bank = std::make_shared<const std::vector<u8>>(assets.sample_bank.begin(), assets.sample_bank.end());
     for (unsigned slot = 0; slot < names.size(); ++slot) {
         const auto module = assets.songs[slot].decoded;

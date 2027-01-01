@@ -1,5 +1,5 @@
 #include "app/game_session.hpp"
-#include "app/music_pack.hpp"
+#include "audio/pack.hpp"
 
 #include <algorithm>
 #include <definitive/diagnostics.hpp>
@@ -183,7 +183,7 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
 
 def::PackCatalog GameSession::pack_catalog() const {
     auto catalog = render::level_pack(levels_, {&store_.assets(), nullptr, &sprites_});
-    declare_music(catalog, engine_assets(store_));
+    audio::declare_audio(catalog, engine_assets(store_));
     return catalog;
 }
 

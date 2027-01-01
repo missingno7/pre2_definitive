@@ -10,6 +10,7 @@
 
 #include "core/trap.hpp"
 #include "game/boss_internal.hpp"
+#include "game/catalog_content.hpp"
 #include "game/effects.hpp"
 #include "game/objects.hpp"
 #include "game/sim.hpp"
@@ -102,7 +103,10 @@ void run_script(Sim& g) {
             continue;
         }
         if (op == kOpSound) {
-            start_sound_effect(g, Sfx::Kill);
+            AudioSource panel;
+            panel.origin = def_sound_object(content::minotaur_slot, 0, g.st.present.level_epoch, content::minotaur,
+                                            kWindowLeft + kWindowSize / 2, kWindowTop + kWindowSize / 2);
+            start_sound_effect(g, Sfx::Kill, panel);
             ++cursor;
             continue;
         }

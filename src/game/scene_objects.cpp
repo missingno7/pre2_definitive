@@ -12,7 +12,6 @@ namespace {
 constexpr unsigned hud_slot = 0x20000;
 constexpr unsigned panel_slot = 0x21000;
 constexpr unsigned text_slot = 0x22000;
-constexpr unsigned minotaur_slot = 0x24000;
 constexpr std::array hud_roles{"hud-lives", "hud-score", "hud-energy", "hud-bonus", "hud-strip"};
 
 std::string_view sprite_role(const SceneSprite& sprite) {
@@ -172,7 +171,7 @@ def::SceneSnapshot Scene::objects() const {
         const auto panel = *game.minotaur_panel;
         const def::Point2 top{camera.x + panel.column * 16,
                               camera.y + panel.row * 16 - game.fine_scroll + game.shake_rows};
-        const def::VisualId id{minotaur_slot, 0};
+        const def::VisualId id{content::minotaur_slot, 0};
         unsigned parts = 0;
         for (unsigned y = 0; y < MinotaurPanel::rows; ++y)
             for (unsigned x = 0; x < MinotaurPanel::columns; ++x) {

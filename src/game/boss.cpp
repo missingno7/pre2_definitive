@@ -128,12 +128,7 @@ unsigned boss_part_slot(u8 slot) {
 
 AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
     const SlotHeader& h = g.st.slots.header(slot);
-    AudioSource src;
-    src.kind = kind;
-    src.x = h.x;
-    src.y = h.y;
-    src.slot = static_cast<u8>(slot);
-    return src;
+    return {kind, false, h.x, h.y, slot};
 }
 
 // The gorilla's aggression (BossCounter) grows by one, up to 255 (Original: IncrementBossCounter).

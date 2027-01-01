@@ -9,6 +9,7 @@ namespace pre2::content {
 inline constexpr std::uint64_t player = 1ull << 40, gorilla = player + 1,
     tree = player + 2, minotaur = player + 3, creature = player + 4, sprite_role = player + 32;
 inline constexpr std::uint32_t gorilla_root_slot = 0x23000;
+inline constexpr std::uint32_t minotaur_slot = 0x24000;
 inline constexpr std::string_view gorilla_roles[]{"anchor", "body", "head", "guard-arm", "strike-arm"};
 inline constexpr std::string_view creatures[]{"dropper", "passive", "rope-bob", "rope-walker",
     "pendulum", "pouncer", "wanderer", "diver", "hopper", "patroller", "charger", "ambusher", "roller"};

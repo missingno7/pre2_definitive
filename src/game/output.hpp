@@ -4,6 +4,7 @@
 #pragma once
 
 #include <vector>
+#include <definitive/sound_origin.h>
 
 #include "core/int.hpp"
 #include "game/scene.hpp"
@@ -34,12 +35,14 @@ enum class AudioSourceKind : u8 {
 struct AudioSource {
     AudioSourceKind kind = AudioSourceKind::None;
     bool screen_space = false;   // true: x, y are screen pixels (the exit tally's flight records)
-    i16 x = 0;                   // the source's position in pixels at the trigger
-    i16 y = 0;
     u8 slot = 0xFF;              // the render slot of a Record / Boss source (the reconstruction's
                                  // src_ref); FFh none. Observation only.
-    std::optional<def::VisualId> visual{};
-    u32 epoch{};
+    DefSoundOrigin origin{};
+
+    AudioSource() = default;
+    AudioSource(AudioSourceKind kind, bool screen_space, i16 x, i16 y, unsigned slot = 0xff)
+        : kind(kind), screen_space(screen_space), slot(static_cast<u8>(slot < 0xff ? slot : 0xff)),
+          origin(def_sound_object(slot, 0, 0, 0, x, y)) {}
 };
 
 struct AudioCommand {

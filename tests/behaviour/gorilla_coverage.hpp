@@ -5,8 +5,6 @@
 #include "game/tables/boss.hpp"
 #include <algorithm>
 #include <array>
-#include <cstdio>
-#include <fstream>
 #include <stdexcept>
 #include <string>
 
@@ -16,7 +14,7 @@ namespace pre2::inspection {
 class GorillaCoverage {
     static constexpr auto& actions = content::gorilla_scripts;
     static constexpr auto& ops = tables::kBossAnimScripts;
-    unsigned full_flash_{}, partial_flash_{}, hero_black_{}, hero_normal_{};
+    unsigned full_flash_{}, hero_black_{}, hero_normal_{};
 
 public:
     void record(const GameState& s, const GameplayScene& shown) {
@@ -44,8 +42,6 @@ public:
             }
             if (flash == (1u << kBossPartSlots) - 1)
                 ++full_flash_;
-            else if (flash)
-                ++partial_flash_;
         }
         const auto op = unsigned(w.boss_op_byte & ~boss_detail::kLoweredPose);
         const auto& entry = tables::kBossOpTable.at(op);
@@ -76,16 +72,9 @@ public:
                                      std::to_string(pos) + ", op " + std::to_string(w.boss_op_byte));
     }
 
-    void write(const std::string& path, bool require_effects) const {
-        std::printf("Shown-page observations during gorilla ticks: full flash %u, partial flash %u, "
-                    "hero blink black %u, normal %u\n", full_flash_, partial_flash_, hero_black_, hero_normal_);
+    void verify(bool require_effects) const {
         if (require_effects && (!full_flash_ || !hero_black_ || !hero_normal_))
             throw std::runtime_error("Missing full boss flash or player blink coverage");
-        std::ofstream out(path);
-        if (!out)
-            throw std::runtime_error("Cannot create gorilla coverage file");
-        out << "full_flash\tpartial_flash\thero_blink_black\thero_blink_normal\n"
-            << full_flash_ << '\t' << partial_flash_ << '\t' << hero_black_ << '\t' << hero_normal_ << '\n';
         unsigned pos = 0;
         for (auto action : actions) {
             if (pos != action.start.index)
@@ -96,7 +85,7 @@ public:
                 throw std::runtime_error("Unknown gorilla script loop");
             ++pos;
         }
-        if (pos != ops.size() || !out.flush())
+        if (pos != ops.size())
             throw std::runtime_error("Incomplete gorilla coverage");
     }
 };

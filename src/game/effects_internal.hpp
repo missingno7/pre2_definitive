@@ -62,8 +62,7 @@ inline constexpr i16 kParticleTouchableLife = 0xBC;
 // above FEh are reported as FFh (the slot byte is only an observation; the mixer uses the
 // position).
 inline AudioSource slot_sound_source(const SlotHeader& h, unsigned slot) {
-    return AudioSource{AudioSourceKind::Record, false, h.x, h.y,
-                       static_cast<u8>(slot < 0xFF ? slot : 0xFF)};
+    return AudioSource{AudioSourceKind::Record, false, h.x, h.y, slot};
 }
 
 // The level's pickup behind a draw-list record is collected for the rest of the level (a

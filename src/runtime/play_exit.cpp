@@ -99,9 +99,9 @@ unsigned step_tally_flights(Sim& g) {
         const u8 item_class = tables::kBonusItemClass[item];
         if (item_class >= tables::kBonusPointTable.size()) unreachable_quirk("ItemTallyPath: hazard item class read past BonusPointTable");
         s.game.add_score(tables::kBonusPointTable[item_class]);
-        set_slot_frame(g, kSlotDrawList0 + k, kSlotFree);
         start_sound_effect(g, Sfx::Pickup,
                            AudioSource{AudioSourceKind::Record, true, flight.x, flight.y, static_cast<u8>(kSlotDrawList0 + k)});
+        set_slot_frame(g, kSlotDrawList0 + k, kSlotFree);
     }
     return falling;
 }

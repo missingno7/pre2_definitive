@@ -5,6 +5,9 @@
 #include "game/sound.hpp"
 
 #include "core/trap.hpp"
+#include "game/catalog_content.hpp"
+#include "game/levels.hpp"
+#include "game/pools.hpp"
 #include "game/sim.hpp"
 
 namespace pre2 {
@@ -20,7 +23,25 @@ constexpr u8 kOutputOn = 0x01;      // the player's sound switch (F3)
 constexpr u8 kSongStarted = 0x02;   // a song is loaded and its output may run
 
 void emit(Sim& g, AudioCommandKind kind, u16 id) {
-    g.out.audio.push_back(AudioCommand{kind, id, AudioSource{}});
+    AudioSource source;
+    if (kind == AudioCommandKind::SongBegin) source.origin = def_sound_origin(DEF_SOUND_MUSIC);
+    g.out.audio.push_back(AudioCommand{kind, id, source});
+}
+
+std::uint64_t definition(const GameState& state, unsigned slot) {
+    const auto [role, i] = role_of(slot);
+    if (role == SlotRole::Player) return content::player;
+    if (role == SlotRole::BossPart)
+        return state.level.loaded_level == kLevelTower ? content::tree : content::gorilla;
+    if (role == SlotRole::Creature) {
+        const auto owner = creature_at(state, i).owner.index;
+        if (owner < std::size(state.live.spawners.records)) {
+            const auto kind = state.live.spawners.records[owner].kind & assets::kSpawnerKindMask;
+            if (kind < tables::kCreatureHandlers.size())
+                return content::creature + unsigned(tables::kCreatureHandlers[kind]);
+        }
+    }
+    return content::sprite_role + unsigned(role);
 }
 
 // The song in `slot` becomes the active one and starts from its beginning: loading and
@@ -45,10 +66,12 @@ void start_song(Sim& g, u8 slot) {
 // Original: StartSoundEffect. The effect voice is the audio engine's; the command carries the
 // effect number and the source position the reconstruction tags it with.
 void start_sound_effect(Sim& g, Sfx id, AudioSource source) {
-    const unsigned slot = source.kind == AudioSourceKind::Player ? kSlotPlayer : source.slot;
-    if (slot != 0xff && slot < g.st.present.slot_generation.size()) {
-        source.visual = def::VisualId{slot, g.st.present.slot_generation[slot]};
-        source.epoch = g.st.present.level_epoch;
+    if (source.kind != AudioSourceKind::None) {
+        const unsigned slot = source.kind == AudioSourceKind::Player ? kSlotPlayer : source.origin.slot;
+        source.origin.slot = slot;
+        source.origin.generation = g.st.present.slot_generation.at(slot);
+        source.origin.epoch = g.st.present.level_epoch;
+        source.origin.definition = definition(g.st, slot);
     }
     g.out.audio.push_back(AudioCommand{AudioCommandKind::SoundEffect, static_cast<u16>(id), source});
 }

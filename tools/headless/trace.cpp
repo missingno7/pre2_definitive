@@ -454,8 +454,8 @@ void TraceWriter::record(char tag, const std::string& key, const TraceInput& in,
         if (a.source.kind != AudioSourceKind::None) {
             std::string s = a.source.kind == AudioSourceKind::Player ? std::string("player")
                                                                      : sym(a.source.slot == 0xFF ? u16{0} : static_cast<u16>(kRenderSlots + 0x12 * a.source.slot));
-            addf("@%s%s,%04X,%04X", s.c_str(), a.source.screen_space ? "/screen" : "", static_cast<u16>(a.source.x),
-                 static_cast<u16>(a.source.y));
+            addf("@%s%s,%04X,%04X", s.c_str(), a.source.screen_space ? "/screen" : "",
+                 static_cast<u16>(i16(a.source.origin.x)), static_cast<u16>(i16(a.source.origin.y)));
         }
     }
     line_end();

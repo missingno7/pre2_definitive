@@ -8,7 +8,7 @@
 //
 // Usage: replay_test <game-data> <corpus file>... [--case <id>] [--print | --facts] [--quick]
 //        --quick: stop at the first difference.
-//        --catalog-report DIR: audit every published pose and cue and write stand-in pictures.
+//        --catalog-report FILE: audit published poses and cues and write a stand-in picture.
 // Exit 0 = all equal, 1 = differences, 2 = usage, 77 = nothing to run (other game data).
 #include <algorithm>
 #include <array>
@@ -31,11 +31,12 @@
 #include <utility>
 #include <vector>
 
-#include <definitive/png.hpp>
 #include <definitive/sound_emitter.hpp>
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
+#include "audio/pack.hpp"
+#include "audio/enhanced_engine.hpp"
 #include "game/catalog_content.hpp"
 #include "game/levels.hpp"
 #include "game/present.hpp"
@@ -50,10 +51,8 @@ using namespace pre2;
 using Facts = std::map<std::string, std::string>;
 
 struct CatalogRoutes {
-    CatalogRoutes(const assets::AssetStore& store, std::filesystem::path directory)
-        : directory(std::move(directory)), catalog(make_catalog(store)), audit(catalog) {
-        std::filesystem::create_directories(this->directory);
-    }
+    explicit CatalogRoutes(const assets::AssetStore& store)
+        : catalog(make_catalog(store)), audit(catalog) {}
 
     void observe(const Scene& scene, std::uint64_t route, std::span<const def::SoundEmission> cues) {
         auto objects = scene.objects();
@@ -74,30 +73,25 @@ struct CatalogRoutes {
             if (visual.content && visual.content->object == content::minotaur && !visual.content->partial_pose)
                 panel = true;
         }
-        if (hero_blink && !blink) capture(snapshot, "hero-blink");
-        if (gorilla_parts == kBossPartSlots && !gorilla) capture(snapshot, "gorilla");
-        if (panel && !minotaur) capture(snapshot, "minotaur");
+        const unsigned rank = hero_blink + 2 * panel + 4 * (gorilla_parts == kBossPartSlots);
+        audit.capture(snapshot, 320, 200, 1 + rank);
         blink |= hero_blink;
         gorilla |= gorilla_parts == kBossPartSlots;
-        minotaur |= panel;
     }
 
-    std::filesystem::path directory;
-    std::filesystem::path report;
     def::PackCatalog catalog;
     def::CatalogAudit audit;
-    bool blink{}, gorilla{}, minotaur{};
+    bool blink{}, gorilla{};
 
 private:
     static def::PackCatalog make_catalog(const assets::AssetStore& store) {
         const render::SpriteSource sprites(store.assets().sprites);
         const auto level = store.load_level(kLevelMinotaur);
-        return render::level_pack({&level, 1}, {&store.assets(), nullptr, &sprites});
+        auto catalog = render::level_pack({&level, 1}, {&store.assets(), nullptr, &sprites});
+        audio::declare_audio(catalog, engine_assets(store));
+        return catalog;
     }
 
-    void capture(const def::SceneSnapshot& scene, std::string name) const {
-        audit.capture_file(catalog, scene, 320, 200, directory / (name + ".png"));
-    }
 };
 
 inspection::GorillaCoverage gorilla;
@@ -371,8 +365,8 @@ private:
             std::vector<def::SoundEmission> cues;
             for (; next != pending_cues_.end() && next->at <= publication.at; ++next) {
                 const auto& a = next->command;
-                const auto bank = a.kind == AudioCommandKind::SoundEffect ? 10ull : 9ull;
-                cues.push_back({(bank << 32) | a.id, a.source.visual, (std::uint64_t(route_) << 32) | a.source.epoch});
+                cues.push_back({a.kind == AudioCommandKind::SoundEffect ? audio::effect_binding(a.id) : audio::music_binding(a.id),
+                                a.source.origin});
             }
             catalog_->observe(publication.scene, route_, cues);
         }
@@ -649,16 +643,17 @@ std::string fnv64(const std::vector<u8>& d) {
 
 int main(int argc, char** argv) {
     pre2::set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
-    std::string data, only, coverage, catalog_path;
+    std::string data, only;
+    auto report = def::catalog_report_path();
     std::vector<std::string> paths;
-    bool print = false, quick = false;
+    bool print = false, quick = false, check_gorilla = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--case" && i + 1 < argc) only = argv[++i];
         else if (a == "--print") print = true;
         else if (a == "--quick") quick = true;
-        else if (a == "--gorilla-coverage" && i + 1 < argc) coverage = argv[++i];
-        else if (a == "--catalog-report" && i + 1 < argc) catalog_path = argv[++i];
+        else if (a == "--check-gorilla") check_gorilla = true;
+        else if (a == "--catalog-report" && i + 1 < argc) report = argv[++i];
         else if (a == "--facts") print = g_facts = true;
         else if (data.empty()) data = a;
         else paths.push_back(a);
@@ -671,15 +666,7 @@ int main(int argc, char** argv) {
         const assets::FolderSource source{std::filesystem::path(data)};
         const assets::AssetStore store(source);
         std::unique_ptr<CatalogRoutes> catalog;
-        const auto report = def::catalog_report_path();
-        if (catalog_path.empty() && !report.empty())
-            catalog_path = (report.parent_path().empty() ? std::filesystem::path{"."} : report.parent_path()).string();
-        if (catalog_path.empty() && !coverage.empty())
-            catalog_path = (std::filesystem::path(coverage).parent_path() / "catalog-boss").string();
-        if (!catalog_path.empty()) {
-            catalog = std::make_unique<CatalogRoutes>(store, catalog_path);
-            catalog->report = report.empty() ? catalog->directory / "catalog-report.json" : report;
-        }
+        if (!report.empty()) catalog = std::make_unique<CatalogRoutes>(store);
         int ran = 0, bad = 0, skipped = 0;
         for (const std::string& path : paths) {
             const Corpus corpus = read_corpus(path);
@@ -705,11 +692,11 @@ int main(int argc, char** argv) {
                 if (quick) return 1;
             }
         }
-        if (!coverage.empty() && ran && !bad) gorilla.write(coverage, only.empty() && !skipped);
+        if (check_gorilla && ran && !bad) gorilla.verify(only.empty() && !skipped);
         int audit_result = 0;
         if (catalog && ran && !bad) {
-            audit_result = catalog->audit.finish(catalog->report);
-            if (!coverage.empty() && only.empty() && !skipped && !(catalog->blink && catalog->gorilla))
+            audit_result = catalog->audit.finish(report);
+            if (check_gorilla && only.empty() && !skipped && !(catalog->blink && catalog->gorilla))
                 throw std::runtime_error("Catalogue routes did not show a complete gorilla and an independently blinking hero");
         }
         std::printf("%d cases, %d differ, %d skipped (other level data)\n", ran, bad, skipped);

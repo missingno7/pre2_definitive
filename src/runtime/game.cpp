@@ -40,7 +40,7 @@ AudioEvent audio_event(const AudioCommand& c, LogicalTime at, const GameState& s
     if (c.kind != AudioCommandKind::SoundEffect || c.source.kind == AudioSourceKind::None) return e;
     const auto left = c.source.screen_space ? 0 : camera_px_x(st);
     const auto width = c.source.screen_space ? kViewWidth : std::max<int>(st.view.geo.width_px, kViewWidth);
-    e.pan = def::screen_pan(c.source.x, left, width);
+    e.pan = def::screen_pan(c.source.origin.x, left, width);
     e.positioned = true;
     return e;
 }
