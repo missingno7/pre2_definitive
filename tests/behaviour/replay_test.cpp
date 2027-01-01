@@ -181,7 +181,7 @@ struct CatalogRoutes {
                 } else instance.state = "direct pose";
             } else if (kind == WorldObjectKind::Spawner && record < std::size(state.live.spawners.records)) {
                 if (live) {
-                    const auto type = state.live.spawners.records[record].kind & assets::kSpawnerKindMask;
+                    const unsigned type = state.live.spawners.records[record].kind & assets::kSpawnerKindMask;
                     if (type < tables::kCreatureHandlers.size()) {
                         const auto phase = margin ? 3 : creature_at(state, slot).state;
                         actor_states[object.id] = {content::creature + unsigned(tables::kCreatureHandlers[type]),
