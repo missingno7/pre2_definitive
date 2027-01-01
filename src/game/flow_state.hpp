@@ -2,8 +2,7 @@
 // ProgramEntry / LevelRestart / LevelStart / MainFrameLoop / UpdateLevelState and the multi-frame
 // sequences they run (iris close, staggered-block wipe, column reveal, death bounce, exit walk and
 // tally, pause, in-game credits, checkpoint restart, game-over path). STATE_MAP.md rows
-// "PlayFlowState" list the original labels that live here (the Iris* workspace, the wipe cursors
-// CS WipeColumnBase / WipeColumnOffset).
+// "PlayFlowState" list the original labels represented here, including iris state and wipe steps.
 //
 // Every machine is a phase plus the locals the original keeps across a wait, so the whole program
 // is resumable from GameState alone (runtime/screens.hpp convention). Only one instance of each

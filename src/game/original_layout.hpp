@@ -47,7 +47,7 @@ struct ProjectileSlot;
 //
 // The original's data segment starts with the last two words of its code segment: 0x5651, 0x5756.
 // Two of its pointers are 0 until set, and they address those words: the player's animation
-// cursor before the first script of a life (STATE_MAP.md open question 1), and the ceiling push
+// cursor before the first script of a life (docs/open-questions.md), and the ceiling push
 // record (CeilingPushPtr), which is never set. An unset animation cursor reads 0x5651 as its frame
 // word (non-negative: not a jump); the ceiling push (CeilingPushPtr) reads 0x5651 as its X and
 // 0x5756 as its Y and can move the X by 16 px (physics-and-collision.md 9). The X is session state
@@ -90,11 +90,11 @@ u8 frame_height_as_read(const Sim& g, u16 frame);
 u8 player_anim_cursor_low_byte(const Sim& g);
 
 // The attack's release frame while falling: the Y offset the original reads for the hidden player
-// sprite, from a word it never meant to read (STATE_MAP.md open question 2).
+// sprite, from a word it never meant to read (docs/open-questions.md).
 i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed);
 
 // The throw: the Y offset of the hidden overlay, the word at the new projectile's record
-// plus its whole-pixel Y speed plus 6 (STATE_MAP.md open question 2).
+// plus its whole-pixel Y speed plus 6 (docs/open-questions.md).
 i16 throw_tail_y_offset(const ProjectileSlot& projectile, i16 rise_px);
 
 // ---- tile properties before the table ------------------------------------------------------------

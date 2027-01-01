@@ -32,7 +32,7 @@ if extra:
     print('rows without a DS_ label:', sorted(extra))
     bad += 1
 trace = open(os.path.join(ROOT, 'tools', 'headless', 'ds_image.cpp'), encoding='utf-8').read()
-fields = dict((row[1], row[4]) for row in rows)
+fields = dict((row[1], row[3]) for row in rows)
 for label, path in re.findall(r'RW(?:8|16|32)\("(\w+)", (s\.[\w.\[\]]+)\)', trace):
     documented = fields.get(label, '').strip('`')
     if documented == 'owned by PresentState' and path.startswith('s.present.'):

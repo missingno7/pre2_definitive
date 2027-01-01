@@ -225,9 +225,8 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
     if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
     // quirk: a standing player would be pushed along by a record the original never set up: its
     // pointer is 0, so the record is the first two words of its data (X 0x5651, Y 0x5756), cell
-    // 0x7565 in the shipped image (physics-and-collision.md 9, STATE_MAP.md CeilingPushPtr; the
-    // spec's 'KEYB.SQZ' reading of those words is superseded by open question 1). If that cell is
-    // solid, the record's X moves 16 px away from a solid cell on its left (else toward it), and
+    // 0x7565 in the shipped image (physics-and-collision.md 9, docs/open-questions.md). If that
+    // cell is solid, the record's X moves 16 px away from a solid cell on its left (else toward it), and
     // the scan height becomes the push's high byte (00h / FFh).
     const u16 cell = cell_at(static_cast<i16>(null_record_x(g)), static_cast<i16>(kNullRecordY));
     if (!is_solid_side(g, cell)) return;

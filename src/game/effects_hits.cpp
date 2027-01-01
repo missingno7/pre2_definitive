@@ -131,7 +131,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
         const std::optional<unsigned> popup = spawn_score_popup(g, popup_frame, creature_slot_number(c));
         // quirk: with the pool full the original shortens the popup LastDebrisSlot still names,
         // the one spawned last, of this kill or an earlier one (entities.md 9). Unset and full
-        // would write an unused word of the original's data: no effect (STATE_MAP open question 7,
+        // would write an unused word of the original's data: no effect (docs/open-questions.md,
         // unreachable). The widescreen simulation's exhausted popup pool leaves it unset
         // (c/effects.c DestroyObjectWithDebris: no stale reference).
         const std::optional<unsigned> shortened = popup ? popup : stale_popup(s);

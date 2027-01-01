@@ -27,7 +27,7 @@ struct Sim;
 //   session.glider_pitch  the glider's tilt (0..6, 3 is level flight); never reset
 
 // The animation cursor after one step from kNoPlayerAnim (no script loaded): the original
-// pointer to the second word of its data (STATE_MAP.md open question 1). Its low byte (02h) is
+// pointer to the second word of its data (docs/open-questions.md). Its low byte (02h) is
 // what the attack tail reads for weapon 1; a further step from it is not reachable and traps.
 inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 
@@ -65,7 +65,7 @@ void update_player_projectiles(Sim& g);
 // Original: AdvancePlayerAnim. One step of the player's animation script: sets the body frame
 // (mirrored when facing left) and the script flags (per_life.player.frame_flags_raw), and moves the
 // cursor past the frame. A negative script word jumps back once. With no script loaded
-// (kNoPlayerAnim) it reads the original's null data word (STATE_MAP.md open question 1).
+// (kNoPlayerAnim) it reads the original's null data word (docs/open-questions.md).
 void advance_player_anim(Sim& g);
 
 // Original: ApplyPlayerFriction. The X speed shrinks toward 0 by 12 >> motion_shift, keeping its

@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <vector>
 
 #include "assets/level.hpp"
 #include "core/trap.hpp"
@@ -45,8 +44,7 @@ u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half)
 // the decoded level file (level-format.md 7 step 6): the map (MapRows x 256), TileIndexTable (256
 // little-endian words), the file graphics (128 planar bytes each: plane 0..3, 16 rows x 2 bytes)
 // and the level's state block. The backdrop load then overwrites it from row MapRows on
-// (overlay_backdrop): unguarded map reads past MapRows read backdrop bytes (STATE_MAP open
-// question 3). In every shipped level the backdrop's 32000 bytes cover TileIndexTable and the
+// (overlay_backdrop). In every shipped level the backdrop's 32000 bytes cover TileIndexTable and the
 // file graphics (level 7 comes closest: its graphics end 256 bytes before the backdrop does), so
 // only the state block's tail outlasts it (level 7: its last 4773 bytes); a level with more
 // graphics would leave the planar bytes of its last ones readable, and they are written.
@@ -54,9 +52,8 @@ u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half)
 // loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
 // the allocation; before and beyond it, memory of earlier screens): not part of the decoded
 // assets. Value 0 here. The player dies below row MapRows + 1, but everything that goes above the
-// map's top (loose pieces, creatures, thrown weapons, the player) asks for a cell of row -1 and
-// below, and the 16-bit offset wraps to the segment end: the original reads these leftovers, here
-// the sky is empty (docs/DEVIATIONS.md, "Cells above the map").
+// map's top (loose pieces, creatures, thrown weapons, the player) uses row -1 and below. Those
+// offsets wrap to the segment end and can still land in the level data or backdrop.
 void fill_map_memory(LevelState& level, const assets::LevelFile& file) {
     std::array<u8, kMapBytes>& seg = level.map;
     seg.fill(0);

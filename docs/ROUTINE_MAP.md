@@ -268,10 +268,10 @@ or a callee waits for a frame, a key or a timer.
 | BlitTileCell | render.c | private to present.hpp | no |
 | BlitTileToRing | render.c | present.hpp: blit_tile_to_ring | no |
 | BlitTileToVram | render.c | private to present.hpp | no |
-| BuildAnimatedTileTables | render.c | private to level.hpp | no |
+| BuildAnimatedTileTables | render.c | assets::build_level_tiles | no |
 | BuildDecorList | render.c | private to level.hpp | no |
 | CheckVgaAdapter | render.c | machine: dropped | no |
-| ClassifyTileCache | render.c | private to level.hpp | no |
+| ClassifyTileCache | render.c | assets::build_level_tiles | no |
 | ClearBlock16x10 | render.c | runtime play flow | no |
 | ClearDisplayPage | render.c | present.hpp | no |
 | ClearStaggeredBlocks | render.c | runtime play flow | contains wait |

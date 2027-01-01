@@ -174,7 +174,7 @@ OVERRIDE = {
     'ShowEndingPicture': 'runtime frontend', 'AnimateTallyPotFlame': 'runtime play flow',
     # render.c
     'LoadLevelTileSet': 'private to level.hpp', 'UploadSpriteTiles': 'renderer only: no state effect',
-    'ClassifyTileCache': 'private to level.hpp', 'BuildAnimatedTileTables': 'private to level.hpp',
+    'ClassifyTileCache': 'assets::build_level_tiles', 'BuildAnimatedTileTables': 'assets::build_level_tiles',
     'ApplySecretTilePatches': 'private to level.hpp', 'RebaseEntitySpriteRefs': 'private to level.hpp',
     'ScrollEffectSources': 'private to level.hpp', 'SavePristineTriggerRows': 'private to level.hpp',
     'BuildDecorList': 'private to level.hpp', 'copy_words': 'private to level.hpp',

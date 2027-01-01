@@ -318,12 +318,12 @@ for n, o in syms:
         expr = '`' + expr + '`'
     if typ:
         typ = '`' + typ + '`'
-    rows.append('| %s | %04X | %s | %s | %s | %s |' % (n, o, cls, expr, typ, notes.replace('|', '/')))
+    rows.append('| %s | %s | %s | %s | %s |' % (n, cls, expr, typ, notes.replace('|', '/')))
 if missing:
     raise SystemExit('unmapped: ' + ' '.join(missing))
 
 body = open(os.path.join(HERE, 'state_map_body.md'), encoding='utf-8').read()
 head, tail = body.split('<!-- LABELS -->')
-out = head + '| Label | ds | Class | C++ expression | Type | Notes |\n|---|---|---|---|---|---|\n' + '\n'.join(rows) + '\n' + tail
+out = head + '| Label | Class | C++ expression | Type | Notes |\n|---|---|---|---|---|\n' + '\n'.join(rows) + '\n' + tail
 open(os.path.join(ROOT, 'docs', 'STATE_MAP.md'), 'w', encoding='utf-8', newline='\n').write(out)
 print('rows', len(rows))

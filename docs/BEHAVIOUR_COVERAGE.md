@@ -121,7 +121,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | The tables in the program equal those in the GOG PRE2.EXE | table generation, `game_tables_agree` | yes |
 | The floppy release has the same data format and tables | byte comparison of both programs and all level files | yes, apart from moved addresses and the four level files |
 | The floppy release's levels play correctly | 462 generated scenarios on levels 3, 4, 7, 0Dh with those files | equal to the reference with the same files |
-| Level data never asks for what the program does not model | the 90 `unreachable_quirk` stops in the code | no state that play can reach hit one; shown by running, not proven |
+| Level data stays inside the model | bounds checks and comparisons | No recorded route hit a stop. See the [limits and open bounds](open-questions.md#bounds-still-worth-checking). |
 
 ## Findings
 
@@ -133,8 +133,8 @@ found were wrong beliefs about the tests, faults of the tools, and unexplained p
 2. **What lies above the map is not defined by the game.** A cell above row 0 wraps to the end of a
    memory segment: rest of a file, saved blocks, or the music, if there is a Sound Blaster. It
    decides gameplay (where loose food lands, how a dropped creature falls). This was the unexplained
-   failure of the level 9 random run. Here such cells are empty; the reference has an option for the
-   same, and then both are equal everywhere. DEVIATIONS.md, "Cells above the map".
+   failure of the level 9 random run. The tracer can clear the post-backdrop read window to match
+   the game on the generated routes. [Cells above the map](DEVIATIONS.md#cells-above-the-map)
 3. **GOG and floppy are two revisions of the program**, not one program with two wrappers. Four
    gameplay places differ (exit item at the top, the map's right edge, the club at the tally, sprite
    9Ch). The floppy program tests itself inside gameplay code, so a cracked copy can misbehave in

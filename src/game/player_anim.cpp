@@ -43,7 +43,7 @@ void advance_player_anim(Sim& g) {
         // quirk: no script loaded in this life (the reset leaves none; a first SetPlayerAnim with
         // key 0 keeps it). The original reads the word at the start of its data (0x5651,
         // non-negative: no jump) as the frame word and moves on to the next word
-        // (STATE_MAP.md open question 1).
+        // (docs/open-questions.md).
         word = null_record_x(g);
         if (static_cast<i16>(word) < 0) unreachable_quirk("AdvancePlayerAnim: jump word in the null data word");
         next = kPlayerAnimPastNullRecord;

@@ -35,6 +35,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | what the hero is doing, and the animation that shows it: idle, run, jump, attack, crouch walk, crouch, jump attack, crouch attack, hurt (00h..08h), and the handlers' own 10h..13h | `PlayerAnim` (`sub_anim_key`; `index_of` for the table index) | player state, animation id | |
 | the key the running animation script runs under: a state, an animation id, or (the crouched walk, the hurt state) a speed | `AnimKey` (`current_anim_id`; `AnimKey::speed`) | CurrentAnimId | |
 | the sprite drawn over the hero: the weapon in his hand, the glider's upper half | `overlay` (`PlayerOverlaySlot`, `slots.overlay`, `set_player_overlay`) | PlayerSprite, render slot 0 | |
+| a slot accepted by the game's sprite window | `view_eligible()` | drawn flag, set even on a black blink pass | |
 | club: weapon 0, the one the hero starts with (frames 41h, 42h) | `club`, the weapon sprite | overlay sprite, slot 0 | `club_anim_t` |
 | the four weapons, by their pickup sprite: club (42h), hammer (EBh, swung: EBh..F0h), axe (61h, thrown: 43h..45h, 5Bh), double axe (115h, thrown: 112h..115h) | `weapon` 0..3 | weapon index | |
 | a thrown axe or double axe | `projectile` | followers, slots 2..5 | axe, `club_projectile_t` |

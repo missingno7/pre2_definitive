@@ -1,9 +1,6 @@
-// Traps for paths the original cannot survive or that no shipped data reaches.
-//
-// A few routines of the original fault, hang or read memory the game does not own when given
-// inputs the specification shows to be unreachable in play. Those paths are not given invented
-// behaviour: they stop the program with a message naming the path, so a wrong assumption about
-// reachability is found instead of hidden.
+// Stops for states outside the compatibility model and for broken native invariants.
+// The message identifies the boundary reached. See docs/open-questions.md for the evidence
+// behind the bounds.
 #pragma once
 
 #include <stdexcept>

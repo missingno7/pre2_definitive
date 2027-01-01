@@ -105,17 +105,17 @@ The map has no row above row 0, and the original does not check for one: a row o
   Sound Blaster and the music is loaded.
 
 So the original reads a "solid" or "empty" cell there by accident, and the same level behaves
-differently on a machine with another sound card. Here every cell above the map is empty
-(`fill_map_memory`, `game/level_load.cpp`).
+differently on a machine with another sound card. The native map keeps its decoded level and
+backdrop bytes wherever the address wraps into them. Other bytes are zero
+(`fill_map_memory` and `overlay_backdrop`, `game/level_load.cpp`).
 
 Four routines look at such cells: the creatures' and the loose pieces' wall and floor tests, the
 thrown weapon's, and the hero's when a jump takes him above the top row. It is gameplay, not only
 a picture: food pieces thrown out of the map's top bounce back from accidental walls and land
 elsewhere (they can be collected), and in level 3 a walking creature (kind 0) that appears above
-the map can "stand" on nothing for a few steps before it drops. With the reference tracer's
-`--empty-above-map`, which gives the original empty cells for these four routines and leaves the
-rest of its memory alone, both programs agree in every scenario (VERIFICATION.md, "Generated
-scenarios").
+the map can "stand" on nothing for a few steps before it drops. The reference tracer's
+`--empty-above-map` clears the post-backdrop read window during these four routines. Both programs
+agree in the generated scenarios using that setting. [Verification](VERIFICATION.md#generated-scenarios)
 
 ### The floppy release's program
 
@@ -171,9 +171,9 @@ differences are kept, since they are data:
 
 ## Stops
 
-Paths on which the original faults, hangs or reads memory it does not own, and which no shipped
-data reaches, stop the program with a message naming the path (`core/trap.hpp`,
-`unreachable_quirk`). They are not given invented behaviour.
+A stop names a state outside the model or a broken native invariant (`core/trap.hpp`,
+`unreachable_quirk`). Some corresponding DOS paths fault, hang or read neighbouring data.
+The [audit notes](open-questions.md#bounds-still-worth-checking) give the evidence and remaining bounds.
 
 The stops of the player, effects, level, objects and boss modules were each reviewed for
 reachability against the shipped data. Four were found reachable or possibly reachable, and
@@ -186,8 +186,8 @@ UpdateVerticalCamera's step index (unresolved.md R7) is modelled in both directi
 distance, which the level 8 boss fight produces in expert mode, wraps the 16-bit offset to the
 bytes before VScrollStepTable: VScrollDirtyStepPtr, a zero word and the sprite hot-spot table.
 These are reproduced (`vertical_scroll_step_as_read`, `game/original_layout.cpp`). A forward index past the constant
-bytes after the table would read game state. That case still stops the program. It is known to
-be reachable only by an edit of the state (moving the player a long way in one step).
+bytes after the table would read game state. That case still stops the program. Only edited
+states have reached it in the checks so far.
 
 ## Options that change behaviour
 

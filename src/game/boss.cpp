@@ -120,7 +120,7 @@ constexpr int kHitCooldownFrames = 22;
 constexpr int kStaggeringDamage = 20;
 
 // A part slot remembered by the last pose (PlaceBossParts), as a render slot number. The value
-// the original starts with is never read in play (STATE_MAP open question 5).
+// the original starts with is never read in play (docs/open-questions.md).
 unsigned boss_part_slot(u8 slot) {
     if (slot == kBossPartUnset) unreachable_quirk("Boss*PartSlot read before the first PlaceBossParts");
     return slot;
