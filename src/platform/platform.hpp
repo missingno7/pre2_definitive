@@ -15,6 +15,9 @@
 #include <definitive/diagnostics.hpp>
 #include <definitive/sdl_audio_output.hpp>
 #include <memory>
+#include <functional>
+
+union SDL_Event;
 #include <string>
 #include <vector>
 
@@ -118,7 +121,9 @@ public:
     // identity (grey and keypad arrows, left and right Ctrl/Alt, Enter and keypad Enter) share
     // it: `down` is reported when the first is pressed, `up` when the last is released.
     // Gamepads give PadEvents. Focus loss and gamepad removal release everything held.
-    void poll(InputEvents& out);
+    using MenuInput = std::function<bool(const SDL_Event&, std::optional<PointerEvent>, PadLabels)>;
+    void poll(InputEvents& out, const MenuInput& menu = {}, const std::function<void()>& deliver = {});
+    def::Box safe_area() const;
     bool has_touchscreen() const;
 
     // Shows a picture (letterboxed, aspect-correct) and, when given, a user-interface layer

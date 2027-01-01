@@ -226,12 +226,36 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
     }
 }
 
-void Platform::poll(InputEvents& out) {
+void Platform::poll(InputEvents& out, const MenuInput& menu, const std::function<void()>& deliver) {
     out.clear();
     Impl& s = *impl_;
     s.sink = &out;
-    def::sdl::poll(s.stats, [&](const SDL_Event& event) { s.dispatch(event); });
+    def::sdl::poll(s.stats, [&](const SDL_Event& event) {
+        if (out.quit) return;
+        PadLabels labels = PadLabels::Xbox;
+        if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
+            event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+            const auto instance = event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION ? event.gaxis.which : event.gbutton.which;
+            if (const int slot = s.gamepads.slot(instance); slot >= 0) labels = s.pad_labels[std::size_t(slot)];
+        }
+        if (!menu || !menu(event, def::sdl::normalized_pointer(s.window, event), labels)) s.dispatch(event);
+        if (deliver) {
+            deliver();
+            const bool quit = out.quit;
+            out.clear();
+            out.quit = quit;
+        }
+    });
     s.sink = nullptr;
+}
+
+def::Box Platform::safe_area() const {
+    SDL_Rect safe{};
+    int w = 0, h = 0, pixels_w = 0, pixels_h = 0;
+    SDL_GetWindowSize(impl_->window, &w, &h);
+    window_size(pixels_w, pixels_h);
+    if (w <= 0 || h <= 0 || !SDL_GetWindowSafeArea(impl_->window, &safe)) return {};
+    return {safe.x * pixels_w / w, safe.y * pixels_h / h, safe.w * pixels_w / w, safe.h * pixels_h / h};
 }
 
 char Platform::key_char(Key key) const {

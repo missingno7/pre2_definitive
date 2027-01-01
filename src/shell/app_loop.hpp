@@ -15,6 +15,7 @@
 namespace pre2::shell {
 
 struct LoopHooks {
+    platform::Platform::MenuInput menu;
     std::function<void(const KeyEvent&)> key;                       // input, in arrival order
     std::function<void(LogicalDuration)> advance;                   // run the game for dt
     std::function<platform::VideoFrame()> frame;                    // the newest picture

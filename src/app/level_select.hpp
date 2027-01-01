@@ -8,14 +8,22 @@
 // between the columns); a tap acts where it lands. Locked cells are drawn dim and do nothing.
 #pragma once
 
-#include "app/overlay.hpp"
+#include <definitive/settings_menu.hpp>
 #include "app/progress.hpp"
+#include "core/int.hpp"
 #include <definitive/ui_canvas.hpp>
 
 namespace pre2::app {
 
 inline constexpr int kLevelRows = kExpertLevels;   // the longer column
 bool level_unlocked(const Progress& p, int level, bool expert);
+
+struct LevelResult {
+    enum class Kind : u8 { None, Close, PickLevel };
+    Kind kind = Kind::None;
+    int level = 0;
+    bool expert = false;
+};
 
 class LevelSelect {
 public:
@@ -33,9 +41,9 @@ public:
     const Progress& progress() const { return progress_; }
     Focus focus() const { return focus_; }
 
-    UiAction command(UiCommand c);
+    LevelResult command(def::MenuCommand c);
     // A tap outside the panel closes it. Locked cells and space between controls have no action.
-    UiAction tap(int x, int y);
+    LevelResult tap(int x, int y);
     void layout(def::Box output, bool touch);
     void draw(def::Canvas8& canvas, bool touch) const;
 
@@ -44,7 +52,7 @@ public:
     def::Box back_button() const { return back_; }
 
 private:
-    UiAction activate() const;
+    LevelResult activate() const;
     bool unlocked(int level, bool expert) const { return level_unlocked(progress_, level, expert); }
     void step_column(int d);
     void switch_column(bool expert);

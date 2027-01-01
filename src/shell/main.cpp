@@ -151,23 +151,16 @@ app::KeyChars key_chars(const platform::Platform& p) {
 }
 
 // The settings that live in the platform: window, display, audio gain.
-void apply_setting(platform::Platform& p, const app::Settings& s, app::SettingId id) {
-    using app::SettingId;
-    switch (id) {
-        case SettingId::Fullscreen: p.set_fullscreen(s.fullscreen); return;
-        case SettingId::WindowScale: {
-            int w = 0, h = 0;
-            app::window_size_for(s, w, h);
-            p.set_window_size(w, h);
-            return;
-        }
-        case SettingId::Vsync: p.set_vsync(s.vsync); return;
-        case SettingId::ScaleMode: p.set_frame_scale(s.frame_scale); return;
-        case SettingId::Filter: p.set_filter(s.filter); return;
-        case SettingId::Volume:
-        case SettingId::Mute: p.audio().set_gain(s.mute ? 0.0f : static_cast<float>(s.volume) / 100.0f); return;
-        default: break;
-    }
+void apply_setting(platform::Platform& p, const app::Settings& s, std::string_view id) {
+    if (id == "fullscreen") p.set_fullscreen(s.fullscreen);
+    else if (id == "window_scale") {
+        int w = 0, h = 0;
+        app::window_size_for(s, w, h);
+        p.set_window_size(w, h);
+    } else if (id == "vsync") p.set_vsync(s.vsync);
+    else if (id == "scale") p.set_frame_scale(s.frame_scale);
+    else if (id == "filter") p.set_filter(s.filter);
+    else if (id == "volume" || id == "mute") p.audio().set_gain(s.mute ? 0.f : float(s.volume) / 100.f);
 }
 
 // ---- a diagnostic ------------------------------------------------------------------------------
@@ -243,7 +236,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         if (!o.settings_file.empty()) settings_path = o.settings_file;
         else if (const std::filesystem::path pref = platform::pref_path(); !pref.empty()) settings_path = pref / "settings.json";
     }
-    app::SettingsStore store(settings_path, app::default_settings(small_device));
+    auto store = app::configuration(settings_path, app::default_settings(small_device));
     if (!o.no_settings_file) store.load();
     for (const std::string& w : store.warnings()) platform::print_err("%s\n", w.c_str());
     for (const auto& [key, value] : o.settings) {
@@ -335,10 +328,9 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     platform::print_out("audio: %s", p->audio().available() ? "on" : (o.no_audio ? "off (--no-audio)" : "unavailable"));
     if (p->audio().available()) platform::print_out(" (%d Hz, %d ch, target queue %.0f ms)", p->audio().sample_rate(), p->audio().channels(), so.audio_target_ms);
     platform::print_out("\n");
-    for (std::size_t i = 0; i < app::kSettingCount; ++i) {
-        const auto id = static_cast<app::SettingId>(i);
-        if (id != app::SettingId::Fullscreen && id != app::SettingId::WindowScale) apply_setting(*p, s0, id);
-    }
+    for (const auto& entry : app::settings_items())
+        if (std::string_view(entry.field.key) != "fullscreen" && std::string_view(entry.field.key) != "window_scale")
+            apply_setting(*p, s0, entry.field.key);
 
     app::HostOptions ho;
     // Keep scripted runs independent of hardware connected to the build machine.
@@ -357,7 +349,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     {
         int w = 0, h = 0;
         p->window_size(w, h);
-        host.set_window(w, h, p->touch_pixels_per_mm());
+        host.set_window(w, h, p->touch_pixels_per_mm(), p->safe_area());
     }
 
     std::vector<float> audio_buf;
@@ -399,6 +391,14 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     constexpr bool capturing = false;
 #endif
     shell::LoopHooks hooks;
+    hooks.menu = [&](const SDL_Event& e, std::optional<platform::PointerEvent> position, platform::PadLabels labels) {
+        if (e.type == SDL_EVENT_WINDOW_SAFE_AREA_CHANGED || e.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
+            int w = 0, h = 0;
+            p->window_size(w, h);
+            host.set_window(w, h, p->touch_pixels_per_mm(), p->safe_area());
+        }
+        return host.menu_event(e, position, pad_style(labels));
+    };
     hooks.key = [&](const KeyEvent& k) { host.key(k.key, k.down); };
     hooks.pad = [&](const platform::PadEvent& e) { host.pad(app::pad_input(e.control), e.down, pad_style(e.labels), e.pad); };
     hooks.pad_removed = [&] { host.pad_removed(); };
@@ -424,7 +424,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     hooks.window = [&](const platform::WindowEvent& w) {
         switch (w.kind) {
             case platform::WindowEvent::Kind::Resized:
-                host.set_window(w.width, w.height, p->touch_pixels_per_mm());
+                host.set_window(w.width, w.height, p->touch_pixels_per_mm(), p->safe_area());
                 break;
             case platform::WindowEvent::Kind::FullscreenChanged: host.note_fullscreen(w.fullscreen); break;
             case platform::WindowEvent::Kind::FocusLost:
@@ -433,7 +433,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         }
     };
     hooks.after_input = [&] {
-        for (const app::SettingId id : host.take_changes()) apply_setting(*p, store.active(), id);
+        for (const auto& id : host.take_changes()) apply_setting(*p, store.active(), id);
         if (host.paused() != audio_paused) {
             audio_paused = host.paused();
             if (audio_paused) host.set_key_chars(key_chars(*p));   // the layout may have changed
@@ -449,7 +449,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
             script.step(host, w, h);
         }
 #endif
-        host.advance(dt);
+        host.advance(dt, Uint64(p->now_ns()));
 #ifdef PRE2_CLIENT_PROBE
         if (selftest && !o.selftest_menu.empty()) {
             if (menu_frames < 0 && session->game().now() >= selftest_end) {
@@ -583,11 +583,11 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         const app::Settings& sa = store.active();
         const render::PresenterSettings& ps = session->presentation();
         platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, modern camera %s, smooth transitions %s, smooth fades %s, run-ahead %s, responsive controls %s\n",
-                    app::setting_text(sa, app::SettingId::Mode).c_str(), last_presented.width, last_presented.height,
+                    app::Configuration::item(app::settings_items(), "mode")->text(sa).c_str(), last_presented.width, last_presented.height,
                     last_presented.pixel_aspect, ps.interpolation ? "on" : "off", sa.modern_camera ? "on" : "off",
                     ps.smooth_transitions ? "on" : "off", ps.smooth_fades ? "on" : "off", ps.run_ahead ? "on" : "off",
                     sa.responsive_controls ? "on" : "off");
-        platform::print_out("selftest: simulation %s, simulation view width %u\n", app::setting_text(sa, app::SettingId::Simulation).c_str(),
+        platform::print_out("selftest: simulation %s, simulation view width %u\n", app::Configuration::item(app::settings_items(), "simulation")->text(sa).c_str(),
                     static_cast<unsigned>(session->game().view_width()));
         platform::print_out("selftest: audio blocks produced %llu (%.2f s of PCM)\n", static_cast<unsigned long long>(st.audio_blocks),
                     static_cast<double>(st.audio_blocks) * kAudioBlock.seconds());
@@ -595,7 +595,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
             const app::AudioPipeStats& as = *pipe->stats;
             const double ms = 1000.0 / pipe->device_rate;
             platform::print_out("selftest: audio mode %s (setting %s)%s\n", pipe->enhanced ? "enhanced" : "original",
-                        app::setting_text(sa, app::SettingId::Audio).c_str(),
+                        app::Configuration::item(app::settings_items(), "audio")->text(sa).c_str(),
                         session->enhanced_audio_error().empty() ? "" : (" - enhanced engine unavailable: " + session->enhanced_audio_error()).c_str());
             if (const app::EnhancedPipe* ep = session->enhanced_audio()) {
                 const audio::EnhancedStats& es = ep->engine_stats();

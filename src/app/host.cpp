@@ -18,11 +18,6 @@
 namespace pre2::app {
 
 namespace {
-constexpr LogicalDuration kPadRepeatDelay = LogicalDuration::from_ns(400'000'000);   // a direction held in a menu
-constexpr LogicalDuration kPadRepeat = LogicalDuration::from_ns(90'000'000);
-}  // namespace
-
-namespace {
 
 constexpr u8 kCodeStateWrong = 1;   // ScrollView::code_state
 
@@ -54,35 +49,77 @@ int hex_value(u8 c) {
 
 }  // namespace
 
-Host::Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress, bool command_ui)
+namespace {
+constexpr std::array pause_items{def::sdl::PauseItem{"select_level", "Select level"},
+    def::sdl::PauseItem{"lose_life", "Lose a life"}, def::sdl::PauseItem{"end_game", "End game"}};
+}
+
+Host::Host(GameSession& session, Configuration& settings, const HostOptions& options, ProgressStore* progress, bool command_ui)
     : session_(session), store_(settings), options_(options), progress_(progress ? progress : &own_progress_),
-      canvas_(command_ui ? nullptr : &def::font8) {
+      menu_(*this, store_, pause_items), canvas_(command_ui ? nullptr : &def::font8) {
     if (options.pad_first) last_device_ = Device::Pad;
     update_presentation();
     update_context();
 }
 
-void Host::set_window(int width, int height, double pixels_per_mm) {
+void Host::set_window(int width, int height, double pixels_per_mm, def::Box safe) {
     if (width <= 0 || height <= 0) return;
     window_w_ = width;
     window_h_ = height;
+    safe_ = safe;
     touch_pixels_per_mm_ = pixels_per_mm;
     touch_.set_size(static_cast<float>(width), static_cast<float>(height));
-    editor_.set_size(static_cast<float>(width), static_cast<float>(height));
     update_presentation();
 }
 
 void Host::set_key_chars(const KeyChars& chars) {
-    key_chars_ = chars;
-    if (overlay_.is_open()) layout_menus();
+    store_.bindings().key_chars = chars;
 }
 
 void Host::layout_menus() {
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     const def::Box output{0, 0, std::max(1, window_w_ / scale), std::max(1, window_h_ / scale)};
-    if (overlay_.is_open()) overlay_.layout(output, store_.active(), overlay_context());
-    else if (pause_.is_open()) pause_.layout(output, 184, options_.touch, touch_pixels_per_mm_ / scale);
-    else if (levels_.is_open()) levels_.layout(output, options_.touch);
+    const def::Box safe = safe_.w > 0 && safe_.h > 0
+        ? def::Box{safe_.x / scale, safe_.y / scale, std::max(1, safe_.w / scale), std::max(1, safe_.h / scale)}
+        : output;
+    if (levels_.is_open()) levels_.layout(output, options_.touch);
+    menu_.layout(output, safe, options_.touch && !pad_in_use(), touch_pixels_per_mm_ / scale);
+    TouchArrangement arrangement;
+    const auto& layout = *store_.layout();
+    std::ranges::copy(layout.anchors(), arrangement.spots.begin());
+    arrangement.fixed_stick = layout.fixed_stick();
+    arrangement.left_handed = layout.mirrored();
+    arrangement.look_always = settings().look_always;
+    touch_.set_arrangement(arrangement);
+    touch_.project(layout, scale);
+}
+
+bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> position, PadStyle style) {
+    if (levels_.is_open()) return false;
+    const bool gamepad = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
+    if (gamepad) {
+        store_.bindings().pad_style = style;
+        menu_.pad_style(style == PadStyle::Nintendo);
+    }
+    const bool was_paused = paused();
+    std::optional<def::sdl::Pointer> pointer;
+    if (position) {
+        const auto& p = *position;
+        const int scale = ui_scale(window_w_, window_h_, options_.touch);
+        if (!p.finger && p.phase != def::PointerPhase::move && p.id != SDL_BUTTON_LEFT) return false;
+        pointer = def::sdl::Pointer{p.phase, p.finger ? p.id : 0,
+            int(p.x * window_w_ / scale), int(p.y * window_h_ / scale), p.finger};
+    }
+    const bool used = menu_.event(event, pointer);
+    if (used && gamepad) { last_device_ = Device::Pad; pad_style_ = style; }
+    if (used && position) last_device_ = Device::Touch;
+    if (used && event.type == SDL_EVENT_KEY_DOWN) last_device_ = Device::Keyboard;
+    if (was_paused != paused()) {
+        if (paused()) { touch_.reset(); gestures_.reset(); apply_touch(); }
+        else resume();
+        layout_menus();
+    }
+    return used;
 }
 
 // The presentation, the audio mode, and the widescreen simulation's request for the game's next
@@ -92,7 +129,7 @@ void Host::update_presentation() {
     session_.set_wide_simulation(static_cast<u16>(simulation_width(store_.active(), window_w_, window_h_)));
     session_.set_modern_camera(store_.active().modern_camera);
     session_.set_responsive_controls(store_.active().responsive_controls);
-    touch_.set_arrangement(store_.active().touch);
+
     const Settings& s = store_.active();
     AudioSettings a;
     a.enhanced = s.audio == AudioMode::Enhanced;
@@ -100,21 +137,34 @@ void Host::update_presentation() {
     a.effects_gain = static_cast<float>(s.effects_volume) / 100.0f;
     a.spatial = s.spatial_effects;
     session_.set_audio(a);
-    if (paused()) layout_menus();
+    shown_touch_.reset();
+    layout_menus();
 }
 
-OverlayContext Host::overlay_context() const {
-    OverlayContext c;
-    c.hd_tiles = session_.has_tiles();
-    c.audio_available = options_.audio_available;
-    c.windowed = options_.windowed;
-    c.vsync_supported = options_.vsync_supported;
-    c.touch = options_.touch;
-    c.pad = last_device_ == Device::Pad;
-    c.pad_style = pad_style_;
-    c.key_chars = key_chars_;
-    c.save_problem = store_.save_problem();
-    return c;
+std::optional<std::string_view> Host::available(std::string_view name) const {
+    if (name == "select_level" && (!menu_picture_ || macro_ != MacroPhase::Idle)) return {};
+    if ((name == "lose_life" || name == "end_game") && !gameplay_) return {};
+    if (name == "touch_layout" && !options_.touch) return {};
+    const auto& s = settings();
+    if (name == "aspect" || name == "backdrop" || name == "simulation")
+        return s.mode == Mode::Widescreen ? "" : "Widescreen only";
+    if (name == "interpolation" || name == "smooth_transitions" || name == "smooth_fades" || name == "hud")
+        return s.mode == Mode::Faithful ? "Enhanced or widescreen only" : "";
+    if (name == "run_ahead") {
+        const auto p = presenter_settings(s, window_w_, window_h_);
+        return p.interpolation || p.smooth_transitions || p.smooth_fades ? "" : "Smoothing is off";
+    }
+    if (name == "fullscreen") return options_.windowed ? "" : "Always fullscreen here";
+    if (name == "pack_artwork") return session_.has_tiles() ? "" : "No artwork pack installed";
+    if (name == "window_scale") return !options_.windowed ? "No window here" : s.fullscreen ? "Windowed only" : "";
+    if (name == "vsync") return options_.vsync_supported ? "" : "Unsupported";
+    if (name == "volume" || name == "mute" || name == "audio")
+        return options_.audio_available ? "" : "No audio device";
+    if (name == "music" || name == "effects" || name == "directional_sound") {
+        if (!options_.audio_available) return "No audio device";
+        return s.audio == AudioMode::Enhanced ? "" : "Enhanced audio only";
+    }
+    return "";
 }
 
 // ---- keys ---------------------------------------------------------------------------------------
@@ -155,52 +205,28 @@ void Host::key(Key k, bool down) {
     const bool repeat = down && key_down_[i];
     key_down_[i] = down;
     if (!down) {
-        if (swallowed_ == k) swallowed_ = Key::None;
         key_gives_.release(i, [&](Key g) { set_source(g, kDevice, false); });
         return;
     }
-    if (paused()) {
-        if (!repeat) last_device_ = Device::Keyboard;
-        menu_key(k, repeat);
+    if (levels_.is_open()) {
+        const bool shift = key_down_[key_index(Key::LeftShift)] || key_down_[key_index(Key::RightShift)];
+        if (const auto* key = def::keyboard::by_pc(key_index(k)))
+            if (const auto command = def::menu_key(key->usage, repeat, shift, false, true)) handle(levels_.command(*command));
         return;
     }
-    if (k == Key::F10) {   // the overlay's key: never the game's
-        if (!repeat) {
-            last_device_ = Device::Keyboard;
-            open_overlay();
-        }
-        return;
-    }
+    if (menu_.paused()) return;
     if (repeat) {
         for (const Key g : key_gives_[i])
             if (g != Key::None && game_down_[key_index(g)]) session_.key(g, true);   // typematic repeat, as the PC delivers it
         return;
     }
-    last_device_ = Device::Keyboard;
+    if (last_device_ != Device::Keyboard) {
+        last_device_ = Device::Keyboard;
+        layout_menus();
+    }
     update_context();
     key_gives_.press(i, keyboard_keys(store_.active(), k, control_context()),
                      [&](Key g) { set_source(g, kDevice, true); });
-}
-
-void Host::menu_key(Key k, bool repeat) {
-    if (overlay_.is_open() && overlay_.capturing()) {
-        if (repeat) return;
-        swallowed_ = k;
-        handle(overlay_.capture_key(k, store_.active()));
-        return;
-    }
-    if (repeat && k == swallowed_) return;
-    if (k == Key::F10 && !repeat) {
-        if (overlay_.is_open()) menu_command(UiCommand::Close);
-        else open_overlay();
-        return;
-    }
-    const bool shift = key_down_[key_index(Key::LeftShift)] || key_down_[key_index(Key::RightShift)];
-    const auto* key = def::keyboard::by_pc(key_index(k));
-    if (key) {
-        if (const auto command = def::menu_key(key->usage, repeat, shift, overlay_.is_open(), true))
-            menu_command(*command);
-    }
 }
 
 // ---- gamepads -----------------------------------------------------------------------------------
@@ -210,61 +236,29 @@ void Host::pad(PadInput input, bool down, PadStyle style, unsigned pad) {
     u8& held = pad_held_[static_cast<std::size_t>(input)];
     const auto bit = static_cast<u8>(1u << pad);
     if (!down) {
-        if (pad_repeat_ == input) pad_repeat_ = PadInput::Count;
         held = static_cast<u8>(held & ~bit);
         apply_pad();
         return;
     }
-    const bool labels_changed = pad_style_ != style;
-    last_device_ = Device::Pad;
     pad_style_ = style;
-    if (paused()) {
-        if (labels_changed && overlay_.is_open()) layout_menus();
-        menu_pad(input);
+    if (last_device_ != Device::Pad) {
+        last_device_ = Device::Pad;
+        layout_menus();
+    }
+    if (levels_.is_open()) {
+        if (const auto command = def::menu_pad(pad_control(input), style == PadStyle::Nintendo, false, true))
+            handle(levels_.command(*command));
         return;
     }
+    if (menu_.paused()) return;
     update_context();
-    if (input == PadInput::Guide || (pad_slot(input) != PadSlot::Count && button_action(store_.active(), pad_slot(input)) == Action::Menu)) {
+    if (input == PadInput::Guide) {
         open_pause();
         return;
     }
     if (macro_ != MacroPhase::Idle || screen_pad(input)) return;   // the macro owns the input while it types
     held = static_cast<u8>(held | bit);
     apply_pad();
-}
-
-// A press in the menus. The confirming button is where the player's own console has it.
-void Host::menu_pad(PadInput input) {
-    const PadSlot slot = pad_slot(input);
-    if (overlay_.is_open() && overlay_.capturing()) {
-        if (slot != PadSlot::Count) handle(overlay_.capture_button(slot, store_.active()));
-        else if (input == PadInput::Guide) overlay_.cancel_capture();
-        return;
-    }
-    const auto command = def::menu_pad(pad_control(input), pad_style_ == PadStyle::Nintendo, false, true);
-    if (command) {
-        menu_command(*command);
-        if (input < PadInput::South) {
-            pad_repeat_ = input;
-            pad_repeat_in_ = kPadRepeatDelay;
-        }
-    } else if (button_action(store_.active(), slot) == Action::Menu) {
-        menu_command(UiCommand::Close);
-    }
-}
-
-void Host::repeat_pad(LogicalDuration wall) {
-    if (pad_repeat_ == PadInput::Count) return;
-    if (!paused()) {
-        pad_repeat_ = PadInput::Count;
-        return;
-    }
-    if (pad_repeat_in_ > wall) {
-        pad_repeat_in_ = pad_repeat_in_ - wall;
-        return;
-    }
-    menu_pad(pad_repeat_);
-    pad_repeat_in_ = kPadRepeat;
 }
 
 bool Host::screen_pad(PadInput input) {
@@ -335,7 +329,7 @@ void Host::pad_removed() {
 }
 
 void Host::back() {
-    if (paused()) menu_command(UiCommand::Close);
+    if (levels_.is_open()) handle(levels_.command(def::MenuCommand::Close));
     else if (code_entry_ && macro_ == MacroPhase::Idle) leave_code_screen();
     else open_pause();
 }
@@ -343,144 +337,84 @@ void Host::back() {
 void Host::focus_lost() {
     touch_.reset();
     gestures_.reset();
-    ui_pointer_.cancel();
-    editor_.lost();
+    level_pointer_.cancel();
+    menu_.lost();
     apply_touch();
 }
 
 void Host::note_fullscreen(bool on) {
     store_.active().fullscreen = on;
-    if (overlay_.is_open()) layout_menus();
+    layout_menus();
 }
 
-// ---- menus --------------------------------------------------------------------------------------
-
 void Host::open_overlay() {
-    if (overlay_.is_open()) return;
-    overlay_from_pause_ = pause_.is_open();
-    pause_.close();
     levels_.close();
-    overlay_.open();
-    layout_menus();
+    menu_.open(Menu::Sheet::settings);
     focus_lost();
 }
 
 void Host::open_pause() {
     if (paused()) return;
-    open_pause_menu();
+    menu_.open();
     focus_lost();
-}
-
-void Host::open_pause_menu() {
-    app::open_pause(pause_, menu_picture_ && macro_ == MacroPhase::Idle, gameplay_, options_.touch);
-    layout_menus();
 }
 
 void Host::open_touch_editor() {
-    if (editor_.is_open() || !options_.touch) return;
-    editor_from_overlay_ = overlay_.is_open();
-    overlay_.close();
-    pause_.close();
+    if (!options_.touch) return;
     levels_.close();
-    editor_.open(store_.active(), static_cast<float>(window_w_), static_cast<float>(window_h_));
+    menu_.open(Menu::Sheet::touch);
     focus_lost();
 }
 
-void Host::close_touch_editor(bool keep) {
-    if (editor_.finish(keep, store_.active())) {
-        commit_changed(SettingId::TouchOpacity, SettingId::KeyFirst);
-        update_presentation();
-    }
-    if (editor_from_overlay_) {
-        overlay_.open();
-        layout_menus();
-    } else open_pause_menu();
-}
-
 void Host::open_level_select() {
-    if (overlay_.is_open() || levels_.is_open()) return;
-    levels_from_pause_ = pause_.is_open();
-    pause_.close();
+    if (levels_.is_open()) return;
+    levels_from_pause_ = menu_.paused();
+    menu_.open(Menu::Sheet::closed);
     levels_.open(progress_->progress());
     layout_menus();
     focus_lost();
 }
 
 void Host::close_menus() {
-    overlay_.close();
-    pause_.close();
+    menu_.open(Menu::Sheet::closed);
     levels_.close();
-    if (editor_.is_open()) editor_.finish(false, store_.active());
     resume();
 }
 
 void Host::resume() {
-    ui_pointer_.cancel();
+    level_pointer_.cancel();
     for (unsigned i = 0; i < kKeyCount; ++i) forward(static_cast<Key>(i));
 }
 
-void Host::menu_command(UiCommand c) {
-    if (editor_.is_open()) {   // it needs a finger; whatever else means yes or back keeps what was done
-        if (c == UiCommand::Close || c == UiCommand::Activate) close_touch_editor(true);
-    } else if (overlay_.is_open()) handle(overlay_.command(c, store_.active()));
-    else if (levels_.is_open()) handle(levels_.command(c));
-    else if (pause_.is_open()) handle(pause_.command(c));
-}
-
-void Host::handle(const UiAction& a) {
-    switch (a.kind) {
-        case UiAction::Kind::None: return;
-        case UiAction::Kind::Changed: changed(a.id); return;
-        case UiAction::Kind::ControlsChanged:
-            commit_changed(SettingId::TouchOpacity, SettingId::Count);
-            update_presentation();
-            return;
-        case UiAction::Kind::EditTouch: open_touch_editor(); return;
-        case UiAction::Kind::Close:
-            if (levels_.is_open()) {
-                levels_.close();
-                if (levels_from_pause_) open_pause_menu();
-                else resume();
-                return;
-            }
-            overlay_.close();
-            if (overlay_from_pause_) open_pause_menu();   // back where the settings were opened from
-            else resume();
-            return;
-        case UiAction::Kind::Resume: close_menus(); return;
-        case UiAction::Kind::OpenSettings: open_overlay(); return;
-        case UiAction::Kind::LoseLife:
-        case UiAction::Kind::EndGame:
-            close_menus();
-            pulse(a.kind == UiAction::Kind::LoseLife ? Key::F1 : Key::F2);   // life_keys_end_frame
-            return;
-        case UiAction::Kind::Quit:
-            quit_ = true;
-            close_menus();
-            return;
-        case UiAction::Kind::OpenLevelSelect: open_level_select(); return;
-        case UiAction::Kind::PickLevel:
-            close_menus();
-            start_macro(a.level, a.expert);
-            return;
+void Host::handle(LevelResult result) {
+    switch (result.kind) {
+    case LevelResult::Kind::None: return;
+    case LevelResult::Kind::Close:
+        levels_.close();
+        if (levels_from_pause_) menu_.open();
+        else resume();
+        return;
+    case LevelResult::Kind::PickLevel:
+        close_menus();
+        start_macro(result.level, result.expert);
+        return;
     }
 }
 
-void Host::changed(SettingId id) {
-    store_.commit(id);
-    changes_.push_back(id);
+void Host::changed(std::string_view id) {
+    if (id == "quit") { quit_ = true; return; }
+    if (id == "select_level") { open_level_select(); levels_from_pause_ = true; return; }
+    if (id == "lose_life" || id == "end_game") {
+        resume();
+        pulse(id == "lose_life" ? Key::F1 : Key::F2);
+        return;
+    }
+    if (Configuration::item(store_.items(), id)) changes_.emplace_back(id);
     update_presentation();
 }
 
-void Host::commit_changed(SettingId from, SettingId to) {
-    std::vector<SettingId> ids;
-    for (auto i = static_cast<std::size_t>(from); i < static_cast<std::size_t>(to); ++i)
-        if (const auto id = static_cast<SettingId>(i); !same_setting(store_.active(), store_.saved().values, id)) ids.push_back(id);
-    if (!ids.empty()) store_.commit(ids);
-}
-
-std::vector<SettingId> Host::take_changes() {
-    std::vector<SettingId> out;
+std::vector<std::string> Host::take_changes() {
+    std::vector<std::string> out;
     out.swap(changes_);
     return out;
 }
@@ -493,62 +427,24 @@ void Host::pointer(const PointerInput& p) {
         options_.touch |= p.finger;
         const bool hidden = discovered || (options_.touch && pad_in_use() && !paused());
         last_device_ = Device::Touch;
-        if (discovered && paused()) layout_menus();
+        layout_menus();
         if (hidden) return;   // the first finger only brings the touch controls back
     }
-    const int scale = ui_scale(window_w_, window_h_, options_.touch);
-    if (editor_.is_open()) {
-        // One finger at a time.
-        if (p.phase == PointerInput::Phase::down && ui_pointer_.acquire(p.id)) {
-            editor_.down(p.x, p.y);
-        } else if (ui_pointer_.owns(p.id)) {
-            if (p.phase == PointerInput::Phase::move) {
-                editor_.move(p.x, p.y);
-                return;
-            }
-            ui_pointer_.release(p.id);
-            if (p.phase == PointerInput::Phase::cancel) editor_.lost();
-            else if (const TouchEditor::Result r = editor_.up(p.x, p.y); r != TouchEditor::Result::Open) close_touch_editor(r == TouchEditor::Result::Done);
-        }
+    if (levels_.is_open()) {
+        const int scale = ui_scale(window_w_, window_h_, options_.touch);
+        if (p.phase == PointerInput::Phase::down && level_pointer_.acquire(p.id)) {
+            level_x_ = int(p.x) / scale;
+            level_y_ = int(p.y) / scale;
+        } else if (p.phase == PointerInput::Phase::up && level_pointer_.release(p.id)) {
+            handle(levels_.tap(level_x_, level_y_));
+        } else if (p.phase == PointerInput::Phase::cancel) level_pointer_.release(p.id);
         return;
     }
-    if (paused()) {
-        // Menus: a tap is a press and a release of one pointer; it acts where it went down.
-        if (p.phase == PointerInput::Phase::down && ui_pointer_.acquire(p.id)) {
-            ui_down_x_ = p.x;
-            ui_down_y_ = p.y;
-            ui_dragged_ = false;
-        } else if (p.phase == PointerInput::Phase::move && ui_pointer_.owns(p.id) &&
-                   ((overlay_.is_open() && !overlay_.capturing()) || pause_.is_open())) {
-            // Dragged by a row or more: the list moves, and letting go chooses nothing.
-            const float row = static_cast<float>((pause_.is_open() ? pause_.row_stride() : overlay_.row_height()) * scale);
-            if (const int by = static_cast<int>((p.y - ui_down_y_) / row); by != 0) {
-                if (pause_.is_open()) pause_.scroll(by);
-                else overlay_.scroll(by);
-                ui_down_y_ += static_cast<float>(by) * row;
-                ui_dragged_ = true;
-            }
-        } else if (p.phase == PointerInput::Phase::up && ui_pointer_.release(p.id)) {
-            if (ui_dragged_) return;
-            const int x = static_cast<int>(ui_down_x_) / scale, y = static_cast<int>(ui_down_y_) / scale;
-            // The button that opened the pause dialog closes it, too.
-            if (options_.touch && pause_.is_open() && touch_hits(touch_.layout().menu, ui_down_x_, ui_down_y_)) back();
-            else if (overlay_.is_open()) handle(overlay_.tap(x, y, store_.active()));
-            else if (levels_.is_open()) handle(levels_.tap(x, y));
-            else if (pause_.is_open()) handle(pause_.tap(x, y));
-        } else if (p.phase == PointerInput::Phase::cancel) {
-            ui_pointer_.release(p.id);
-        }
-        return;
-    }
+    if (menu_.paused()) return;
     if (!options_.touch || macro_ != MacroPhase::Idle) return;   // the macro owns the input while it types
     update_context();
     switch (p.phase) {
         case PointerInput::Phase::down: {
-            if (touch_hits(touch_.layout().menu, p.x, p.y)) {
-                open_pause();
-                return;
-            }
             if (menu_picture_ && menu_code_button(static_cast<float>(window_w_), static_cast<float>(window_h_)).contains(p.x, p.y)) {
                 pulse(Key::N2);   // the menu's "2": ENTER CODE
                 return;
@@ -670,9 +566,12 @@ void Host::apply_touch() {
 
 // ---- time ---------------------------------------------------------------------------------------
 
-void Host::advance(LogicalDuration wall) {
-    overlay_.tick(wall);
-    repeat_pad(wall);
+void Host::advance(LogicalDuration wall, Uint64 now) {
+    menu_now_ = now ? now : menu_now_ + Uint64(wall.to_ns());
+    menu_.tick_capture(wall.to_ns());
+    const bool was_paused = paused();
+    menu_.repeat(menu_now_);
+    if (was_paused && !paused()) resume();
     if (paused()) return;   // the wall time of a pause is dropped: no catch-up afterwards
     apply_touch();
     apply_pad();   // the stick upwards depends on what the hero does

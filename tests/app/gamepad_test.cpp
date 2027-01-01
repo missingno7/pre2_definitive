@@ -11,6 +11,7 @@
 #include "app/controls.hpp"
 #include "app/game_session.hpp"
 #include "app/host.hpp"
+#include "sdl_host_input.hpp"
 #include "app/settings.hpp"
 
 namespace {
@@ -29,22 +30,22 @@ void check(bool ok, const char* what) {
 
 struct Run {
     std::unique_ptr<GameSession> session;
-    std::unique_ptr<SettingsStore> store;
+    std::unique_ptr<Configuration> store;
     std::unique_ptr<Host> host;
     PadStyle style = PadStyle::Xbox;
     explicit Run(const std::filesystem::path& data, bool level, HostOptions ho = {}) {
         SessionOptions so;
         if (level) so.direct_start = Game::DirectStart{0, false};
         session = std::make_unique<GameSession>(data, program_config(), so);
-        store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(false));
+        store = std::unique_ptr<Configuration>(new Configuration(configuration({}, default_settings(false))));
         host = std::make_unique<Host>(*session, *store, ho);
         host->set_window(960, 600);
     }
     void frames(int n) {
         for (int i = 0; i < n; ++i) host->advance(kFrame);
     }
-    void down(PadInput p) { host->pad(p, true, style); }
-    void up(PadInput p) { host->pad(p, false, style); }
+    void down(PadInput p) { test::pad(*host, p, true, style); }
+    void up(PadInput p) { test::pad(*host, p, false, style); }
     void press(PadInput p, int hold = 6) {
         down(p);
         frames(hold);
@@ -70,8 +71,8 @@ void from_the_start(const std::filesystem::path& data) {
     check(r.host->touch_menu(), "A leads through the title screens to the menu");
     r.frames(150);
     check(r.host->touch_menu() && r.host->ui().width > 0, "which shows the gamepad's hints");
-    r.host->key(Key::ScrollLock, true);
-    r.host->key(Key::ScrollLock, false);
+    test::key(*r.host, Key::ScrollLock, true);
+    test::key(*r.host, Key::ScrollLock, false);
     check(r.host->ui().width == 0, "but not to a player at the keyboard");
     r.press(PadInput::North);
     check(r.host->level_select().is_open(), "Y: continue from a level");
@@ -136,32 +137,32 @@ void in_a_level(const std::filesystem::path& data) {
     r.press(PadInput::East, 10);
     check(r.y() == ground, "B strikes upwards, too");
     // Two gamepads: a button is let go when the last one lets go.
-    r.host->pad(PadInput::Right, true, PadStyle::Xbox, 0);
-    r.host->pad(PadInput::Right, true, PadStyle::PlayStation, 1);
-    r.host->pad(PadInput::Right, false, PadStyle::Xbox, 0);
+    test::pad(*r.host, PadInput::Right, true, PadStyle::Xbox, 0);
+    test::pad(*r.host, PadInput::Right, true, PadStyle::PlayStation, 1);
+    test::pad(*r.host, PadInput::Right, false, PadStyle::Xbox, 0);
     check(r.key(Key::Right), "the other one still holds it");
-    r.host->pad(PadInput::Right, false, PadStyle::PlayStation, 1);
+    test::pad(*r.host, PadInput::Right, false, PadStyle::PlayStation, 1);
     check(!r.key(Key::Right), "now nobody");
 
     // Start opens the dialog, and nothing pressed there reaches the game.
     r.down(PadInput::Right);
     r.press(PadInput::Start);
-    check(r.host->pause_menu().is_open(), "Start opens the dialog");
+    check(test::sheet(*r.host, Host::Menu::Sheet::pause), "Start opens the dialog");
     r.up(PadInput::Right);
     r.press(PadInput::Down);
-    check(r.host->pause_menu().item() == 1, "one press, one step");
+    check(r.host->system_menu().selected() == "settings", "one press, one step");
     r.press(PadInput::Down, 60);   // held for a second
-    check(r.host->pause_menu().item() != 2, "held: it goes on");
-    while (r.host->pause_menu().item_at(r.host->pause_menu().item()).kind != UiAction::Kind::OpenSettings) r.press(PadInput::Down);
+    check(r.host->system_menu().selected() != "touch_layout", "held: it goes on");
+    while (r.host->system_menu().selected() != "settings") r.press(PadInput::Down);
     r.press(PadInput::South);
-    check(r.host->overlay().is_open(), "to the settings");
+    check(test::sheet(*r.host, Host::Menu::Sheet::settings), "to the settings");
     // A new button for the jump: choose the row, press A, press the button.
     r.press(PadInput::LeftShoulder);
-    check(r.host->overlay().tab() == OverlayTab::Gamepad && r.host->overlay().selected_action() == Action::Jump, "LB: the gamepad's page");
+    check(r.host->system_menu().page() == "gamepad" && r.host->system_menu().selected() == "jump", "LB: the gamepad's page");
     r.press(PadInput::South);
-    check(r.host->overlay().capturing(), "it waits for a button");
+    check(r.host->system_menu().capturing(), "it waits for a button");
     r.press(PadInput::RightTrigger);
-    check(!r.host->overlay().capturing() && button_action(r.host->settings(), PadSlot::RightTrigger) == Action::Jump &&
+    check(!r.host->system_menu().capturing() && button_action(r.host->settings(), PadSlot::RightTrigger) == Action::Jump &&
               button_action(r.host->settings(), PadSlot::South) == Action::Strike,
           "RT jumps, A has what RT had");
     r.press(PadInput::East);
@@ -181,10 +182,10 @@ void in_a_level(const std::filesystem::path& data) {
     r.frames(90);
     // Unplugged: the game waits. Not when the player is at the keyboard.
     r.host->pad_removed();
-    check(r.host->pause_menu().is_open(), "an unplugged gamepad pauses");
-    r.host->back();
-    r.host->key(Key::Left, true);
-    r.host->key(Key::Left, false);
+    check(test::sheet(*r.host, Host::Menu::Sheet::pause), "an unplugged gamepad pauses");
+    test::key(*r.host, Key::Esc, true); test::key(*r.host, Key::Esc, false);
+    test::key(*r.host, Key::Left, true);
+    test::key(*r.host, Key::Left, false);
     r.host->pad_removed();
     check(!r.host->paused(), "not when it was not in use");
 }
@@ -196,7 +197,7 @@ void nintendo(const std::filesystem::path& data) {
     r.press(PadInput::Start);
     r.press(PadInput::Down);
     r.press(PadInput::East);
-    check(r.host->overlay().is_open(), "A, on the right, chooses");
+    check(test::sheet(*r.host, Host::Menu::Sheet::settings), "A, on the right, chooses");
     r.press(PadInput::South);
     r.press(PadInput::South);
     check(!r.host->paused(), "B goes back");
@@ -206,34 +207,37 @@ void keyboard(const std::filesystem::path& data) {
     Run r(data, true);
     r.to_play();
     const auto tap = [&](Key k) {
-        r.host->key(k, true);
-        r.host->key(k, false);
+        test::key(*r.host, k, true);
+        test::key(*r.host, k, false);
     };
     tap(Key::F10);
-    while (r.host->overlay().tab() != OverlayTab::Keys) tap(Key::Tab);
-    while (r.host->overlay().selected_action() != Action::Jump) tap(Key::Down);
-    r.host->key(Key::Enter, true);
-    check(r.host->overlay().capturing(), "waits for a key");
-    r.host->key(Key::Enter, true);   // Enter still held: its repeats are no answer
-    check(r.host->overlay().capturing(), "still");
-    r.host->key(Key::Enter, false);
-    r.host->key(Key::Left, true);
+    tap(Key::Down);
+    tap(Key::Enter);
+    while (r.host->system_menu().page() != "keys") tap(Key::Tab);
+    while (r.host->system_menu().selected() != "jump") tap(Key::Down);
+    test::key(*r.host, Key::Enter, true);
+    check(r.host->system_menu().capturing(), "waits for a key");
+    test::key(*r.host, Key::Enter, true, true);   // Enter still held: its repeats are no answer
+    check(r.host->system_menu().capturing(), "still");
+    test::key(*r.host, Key::Enter, false);
+    test::key(*r.host, Key::Left, true);
     check(bound_key(r.host->settings(), Action::Jump, 0) == Key::Left && bound_key(r.host->settings(), Action::Left, 0) == Key::Up, "jump with Left, left with Up");
-    r.host->key(Key::Left, true);   // held: does not move in the menu
-    check(r.host->overlay().selected_action() == Action::Jump, "the new key does nothing else");
-    r.host->key(Key::Left, false);
+    test::key(*r.host, Key::Left, true, true);   // held: does not move in the menu
+    check(r.host->system_menu().selected() == "jump", "the new key does nothing else");
+    test::key(*r.host, Key::Left, false);
+    tap(Key::Esc);
     tap(Key::Esc);
     check(!r.host->paused(), "closed");
-    r.host->key(Key::Left, true);
+    test::key(*r.host, Key::Left, true);
     check(r.key(Key::Up) && !r.key(Key::Left), "in play it jumps");
-    r.host->key(Key::Left, false);
+    test::key(*r.host, Key::Left, false);
     check(!r.key(Key::Up), "and lets go");
     // A key held while its binding changes is still let go.
-    r.host->key(Key::Space, true);
+    test::key(*r.host, Key::Space, true);
     tap(Key::F10);
     bind_key(r.store->active(), Action::Strike, 0, Key::X);
     tap(Key::Esc);
-    r.host->key(Key::Space, false);
+    test::key(*r.host, Key::Space, false);
     check(!r.key(Key::Space), "no key stays down");
 }
 

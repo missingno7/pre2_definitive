@@ -152,7 +152,7 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     auto& audio = platform.audio();
     if (mode.sound) require(audio.available() && audio.pause(true), "could not stall the dummy audio device");
     session->open_audio(mode.sound ? static_cast<u32>(audio.sample_rate()) : 0, audio.channels());
-    SettingsStore settings({}, default_settings(false));
+    auto settings = configuration({}, default_settings(false));
     settings.active().mode = mode.wide ? app::Mode::Widescreen : app::Mode::Enhanced;
     settings.active().simulation = Simulation::Classic;
     settings.active().interpolate = mode.smooth;

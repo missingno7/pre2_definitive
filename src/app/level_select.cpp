@@ -65,32 +65,32 @@ void LevelSelect::switch_column(bool expert) {
     focus_ = Focus{false, expert, std::min(focus_.level, f)};
 }
 
-UiAction LevelSelect::activate() const {
-    if (focus_.back) return {UiAction::Kind::Close};
+LevelResult LevelSelect::activate() const {
+    if (focus_.back) return {LevelResult::Kind::Close};
     if (!unlocked(focus_.level, focus_.expert)) return {};
-    UiAction a{UiAction::Kind::PickLevel};
+    LevelResult a{LevelResult::Kind::PickLevel};
     a.level = focus_.level;
     a.expert = focus_.expert;
     return a;
 }
 
-UiAction LevelSelect::command(UiCommand c) {
+LevelResult LevelSelect::command(def::MenuCommand c) {
     if (!open_) return {};
     switch (c) {
-        case UiCommand::Up: step_column(-1); return {};
-        case UiCommand::Down: step_column(1); return {};
-        case UiCommand::Left: switch_column(false); return {};
-        case UiCommand::Right: switch_column(true); return {};
-        case UiCommand::Activate: return activate();
-        case UiCommand::Close: return {UiAction::Kind::Close};
+        case def::MenuCommand::Up: step_column(-1); return {};
+        case def::MenuCommand::Down: step_column(1); return {};
+        case def::MenuCommand::Left: switch_column(false); return {};
+        case def::MenuCommand::Right: switch_column(true); return {};
+        case def::MenuCommand::Activate: return activate();
+        case def::MenuCommand::Close: return {LevelResult::Kind::Close};
         default: return {};
     }
 }
 
-UiAction LevelSelect::tap(int x, int y) {
+LevelResult LevelSelect::tap(int x, int y) {
     if (!open_) return {};
-    if (!panel_.contains(x, y)) return {UiAction::Kind::Close};
-    if (back_.contains(x, y)) return {UiAction::Kind::Close};
+    if (!panel_.contains(x, y)) return {LevelResult::Kind::Close};
+    if (back_.contains(x, y)) return {LevelResult::Kind::Close};
     for (const bool expert : {false, true}) {
         for (int i = 0; i < level_count(expert); ++i) {
             if (!cell(i, expert).contains(x, y)) continue;

@@ -18,11 +18,10 @@
 #include "app/controls.hpp"
 #include "app/display_layout.hpp"
 #include "app/level_select.hpp"
-#include "app/overlay.hpp"
+#include "app/menu_settings.hpp"
 #include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
-#include "app/touch_editor.hpp"
 #include <definitive/ui_canvas.hpp>
 #include "game/tables/frontend.hpp"
 
@@ -46,210 +45,13 @@ void write_file(const std::filesystem::path& p, const std::string& s) {
 }
 
 void settings_values() {
-    Settings s;
-    check(set_setting(s, SettingId::Mode, "widescreen") && s.mode == Mode::Widescreen, "mode by name");
-    check(!set_setting(s, SettingId::Mode, "wide") && s.mode == Mode::Widescreen, "bad mode leaves field");
-    check(set_setting(s, SettingId::Mute, "on") && s.mute, "bool on");
-    check(set_setting(s, SettingId::Mute, "0") && !s.mute, "bool 0");
-    check(!set_setting(s, SettingId::WindowScale, "7") && !set_setting(s, SettingId::WindowScale, "2.5"), "window_scale range/integer");
-    check(set_setting(s, SettingId::Hud, "none") && s.hud == render::HudLayout::None, "hud none");
-    check(set_setting(s, button_setting(Action::Look, 1), "left_trigger") && bound_button(s, Action::Look, 1) == PadSlot::LeftTrigger, "a button by name");
-    check(set_setting(s, key_setting(Action::Jump, 0), "w") && bound_key(s, Action::Jump, 0) == Key::W, "a key by name");
-    check(!set_setting(s, key_setting(Action::Jump, 0), "f10") && !set_setting(s, key_setting(Action::Jump, 0), "esc") && bound_key(s, Action::Jump, 0) == Key::W,
-          "the keys of the menus are not to be had");
-    SettingId id{};
-    check(find_setting("frame-cap", id) && id == SettingId::FrameCap, "option name");
-    // The audio settings: defaults, names, ranges and the overlay rows.
-    {
-        const Settings d;
-        check(d.audio == AudioMode::Enhanced && d.music_volume == 100 && d.effects_volume == 100 && d.spatial_effects, "audio defaults");
-        Settings a;
-        check(set_setting(a, SettingId::Audio, "original") && a.audio == AudioMode::Original, "audio original");
-        check(!set_setting(a, SettingId::Audio, "stereo") && a.audio == AudioMode::Original, "bad audio mode");
-        check(find_setting("music-volume", id) && id == SettingId::MusicVolume, "music-volume option");
-        check(find_setting("effects-volume", id) && id == SettingId::EffectsVolume, "effects-volume option");
-        check(find_setting("spatial-effects", id) && id == SettingId::SpatialEffects, "spatial-effects option");
-        check(set_setting(a, SettingId::MusicVolume, "40") && a.music_volume == 40 && !set_setting(a, SettingId::MusicVolume, "101"), "music range");
-        check(set_setting(a, SettingId::EffectsVolume, "0") && a.effects_volume == 0 && !set_setting(a, SettingId::EffectsVolume, "-1"), "effects range");
-        adjust_setting(a, SettingId::MusicVolume, 1);
-        check(a.music_volume == 50, "music steps by ten");
-        const auto rows = overlay_rows(OverlayTab::Audio);
-        auto has = [&](SettingId want, const char* label) {
-            for (const OverlayRow& r : rows)
-                if (r.editable() && r.id == want) return std::string(setting_label(want)) == label;
-            return false;
-        };
-        check(has(SettingId::Audio, "Audio") && has(SettingId::MusicVolume, "Music volume") && has(SettingId::EffectsVolume, "Effects volume") &&
-                  has(SettingId::SpatialEffects, "Spatial effects"),
-              "overlay audio rows");
-        OverlayContext ctx;
-        Settings e;
-        check(row_unavailable(SettingId::MusicVolume, e, ctx).empty() && row_unavailable(SettingId::SpatialEffects, e, ctx).empty(), "rows available in enhanced");
-        e.audio = AudioMode::Original;
-        check(row_unavailable(SettingId::MusicVolume, e, ctx) == "enhanced only" && row_unavailable(SettingId::EffectsVolume, e, ctx) == "enhanced only" &&
-                  row_unavailable(SettingId::SpatialEffects, e, ctx) == "enhanced only" && row_unavailable(SettingId::Audio, e, ctx).empty(),
-              "rows unavailable in original");
-        ctx.audio_available = false;
-        check(row_unavailable(SettingId::Audio, e, ctx) == "no audio device", "audio unavailable without a device");
-    }
-    // Every setting cycles back to itself and survives text.
-    for (std::size_t i = 0; i < kSettingCount; ++i) {
-        const auto sid = static_cast<SettingId>(i);
-        Settings a;
-        Settings b = a;
-        set_setting(b, sid, setting_text(a, sid));
-        check(a == b, "text round trip");
-        adjust_setting(b, sid, 1);
-        adjust_setting(b, sid, -1);
-        check(same_setting(a, b, sid), "adjust +1 -1");
-    }
-}
-
-void settings_json(const std::filesystem::path& dir) {
-    const Settings defaults = default_settings(false);
-    std::vector<std::string> warnings;
-    // Round trip with every field changed, and unknown members (compound too) kept verbatim.
-    SettingsDocument doc;
-    doc.values = defaults;
-    doc.values.mode = Mode::Enhanced;
-    doc.values.frame_cap = 60;
-    doc.values.volume = 40;
-    const std::string with_unknown = R"({"future": {"a": [1, 2, {"b": null}]}, "mode": "enhanced", "frame_cap": 60,
-        "volume": 40, "button_look": "west", "note": "caf\u00e9"})";
-    check(parse_settings(with_unknown, defaults, doc, warnings), "parse with unknown");
-    check(doc.unknown.size() == 2 && doc.unknown[0].raw_value == R"({"a": [1, 2, {"b": null}]})" && doc.unknown[1].key == "note",
-          "unknown members kept");
-    SettingsDocument again;
-    check(parse_settings(serialize_settings(doc), defaults, again, warnings), "reparse");
-    check(again.values == doc.values && again.unknown.size() == 2 && again.unknown[0].raw_value == doc.unknown[0].raw_value &&
-              again.unknown[1].raw_value == "\"caf\\u00e9\"",
-          "round trip");
-    check(defaults.frame_scale == def::FrameScale::fit, "fit by default");
-    check(parse_settings(R"({"integer_scaling":true})", defaults, doc, warnings) &&
-              doc.values.frame_scale == def::FrameScale::integer && doc.unknown.empty(), "legacy integer");
-    const auto migrated = serialize_settings(doc);
-    check(migrated.find("integer_scaling") == std::string::npos &&
-              parse_settings(migrated, defaults, again, warnings) && again.values == doc.values, "save migrated scale");
-    check(parse_settings(R"({"integer_scaling":false})", defaults, doc, warnings) &&
-              doc.values.frame_scale == def::FrameScale::fit, "legacy fit");
-    check(parse_settings(R"({"scaling":"stretch"})", defaults, doc, warnings) &&
-              doc.values.frame_scale == def::FrameScale::stretch &&
-              parse_settings(serialize_settings(doc), defaults, again, warnings) && again.values == doc.values, "stretch round trip");
-    // Invalid known values fall back per key; siblings survive.
-    warnings.clear();
-    check(parse_settings(R"({"mode": "bogus", "mute": "yes", "volume": 30, "window_scale": 2.5, "fullscreen": true})", defaults, doc, warnings),
-          "parse invalid values");
-    check(doc.values.mode == defaults.mode && doc.values.mute == defaults.mute && doc.values.window_scale == defaults.window_scale &&
-              doc.values.volume == 30 && doc.values.fullscreen,
-          "fallback per key");
-    check(warnings.size() == 3, "a warning per invalid key");
-    // Malformed: defaults, file kept.
-    check(!parse_settings(R"({"mode": "enhanced",})", defaults, doc, warnings) && doc.keep_file && doc.values == defaults, "trailing comma");
-    check(!parse_settings(R"({"mode": "enhanced"} x)", defaults, doc, warnings) && doc.keep_file, "junk after");
-    check(!parse_settings(R"({"x": [1, 2)", defaults, doc, warnings) && doc.keep_file, "unterminated unknown");
-    // Limits: depth 32 (the top object counts), 64 KiB.
-    std::string deep = "{\"x\": ";
-    for (int i = 0; i < 31; ++i) deep += "[";
-    for (int i = 0; i < 31; ++i) deep += "]";
-    check(parse_settings(deep + "}", defaults, doc, warnings), "depth 32 accepted");
-    check(!parse_settings("{\"x\": [" + deep.substr(6) + "]}", defaults, doc, warnings), "depth 33 rejected");
-    std::string big = "{\"pad\": \"" + std::string(kSettingsMaxBytes, 'a') + "\"}";
-    check(!parse_settings(big, defaults, doc, warnings) && doc.keep_file, "64 KiB limit");
-    // A newer version: values read, file kept.
-    check(parse_settings(R"({"version": 3, "mute": true})", defaults, doc, warnings) && doc.keep_file && doc.values.mute, "newer version");
-
-    // The store: defaults < file < command line; commit saves only the edited field; unknown
-    // keys survive a save; the save replaces the old file.
-    const std::filesystem::path path = dir / "settings.json";
-    // Upgrade a v2 profile, including secondary controls and the edited layout.
-    write_file(path, R"({"version":2,"integer_scaling":true,"filter":"linear","key_jump_2":"x",
-        "button_jump_2":"west","touch_jump":"bottom_right 210 230 130","touch_opacity":80})");
-    SettingsStore upgrade(path, defaults);
-    upgrade.load();
-    const auto old = upgrade.active();
-    check(old.frame_scale == def::FrameScale::integer && old.filter == Filter::Linear &&
-              old.touch_opacity == 80, "public display and touch settings");
-    upgrade.active().mute = true;
-    check(upgrade.commit(SettingId::Mute), "save upgraded profile");
-    SettingsDocument upgraded;
-    check(load_settings(path, defaults, upgraded, warnings) == LoadResult::loaded &&
-              upgraded.unknown.empty() && upgraded.values.mute, "read upgraded profile");
-    upgraded.values.mute = old.mute;
-    const auto profile = serialize_settings(upgraded);
-    check(upgraded.values == old && profile.find("bottom_right 210 230 130") != std::string::npos &&
-              profile.find("key_jump_2") != std::string::npos && profile.find("button_jump_2") != std::string::npos,
-          "bindings and layout survive a settings edit");
-    std::filesystem::remove(path);
-    write_file(path, R"({"version": 1, "mode": "enhanced", "volume": 70, "zzz_later": [true]})");
-    SettingsStore store(path, defaults);
-    store.load();
-    check(store.active().mode == Mode::Enhanced && store.active().volume == 70 && store.active().vsync, "file over defaults");
+    auto config = configuration({}, {});
     std::string error;
-    check(store.override_setting("volume", "20", error) && store.active().volume == 20, "cli over file");
-    check(!store.override_setting("volume", "200", error) && !store.override_setting("nope", "1", error), "cli rejects");
-    store.active().mute = true;
-    check(store.commit(SettingId::Mute), "commit");
-    SettingsDocument saved;
-    check(load_settings(path, defaults, saved, warnings) == LoadResult::loaded, "reload");
-    check(saved.values.mute && saved.values.volume == 70 && saved.values.mode == Mode::Enhanced, "only the edited field saved");
-    check(saved.unknown.size() == 1 && saved.unknown[0].raw_value == "[true]", "unknown key written back");
-    store.active().filter = Filter::Linear;
-    check(store.commit(SettingId::Filter), "second commit replaces the file");
-    check(load_settings(path, defaults, saved, warnings) == LoadResult::loaded && saved.values.filter == Filter::Linear && saved.values.mute,
-          "replaced");
-    check(!std::filesystem::exists(dir / "settings.json.tmp"), "no temporary left");
-    // A broken file is never overwritten.
-    write_file(path, "{broken");
-    SettingsStore broken(path, defaults);
-    broken.load();
-    broken.active().mute = true;
-    check(!broken.commit(SettingId::Mute) && read_file(path) == "{broken" && !broken.save_problem().empty(), "broken file kept");
-    // Missing file: defaults, created on the first commit.
-    std::filesystem::remove(path);
-    SettingsStore fresh(path, defaults);
-    fresh.load();
-    check(fresh.active() == defaults && fresh.save_problem().empty(), "missing = defaults");
-    fresh.active().volume = 50;
-    check(fresh.commit(SettingId::Volume) && std::filesystem::exists(path), "created");
+    check(config.override_setting("window-scale", "4", error) && config.active().window_scale == 4, "window scale");
+    check(!config.override_setting("window_scale", "7", error) && config.active().window_scale == 4, "range");
+    check(config.override_setting("music", "40", error) && config.active().music_volume == 40, "music");
+    check(config.override_setting("audio", "original", error) && config.active().audio == AudioMode::Original, "audio mode");
 }
-
-// Version 1 of the file held every setting: only what differs from its defaults is the player's.
-void settings_version_1(const std::filesystem::path& dir) {
-    const Settings defaults = default_settings(false);
-    SettingsDocument doc;
-    std::vector<std::string> warnings;
-    const std::string old = R"({"version": 1, "mode": "enhanced", "backdrop": "black", "pixel_aspect": "crt", "run_ahead": false,
-        "responsive_controls": false, "volume": 100, "hud": "left", "pad_south": "jump", "pad_east": "fire", "pad_west": "fire",
-        "pad_north": "look", "pad_back": "escape", "pad_start": "pause", "pad_left_stick": "none", "pad_right_stick": "none",
-        "pad_left_shoulder": "enter", "pad_right_shoulder": "look", "pad_left_trigger": "none", "pad_right_trigger": "fire", "later": 1})";
-    check(parse_settings(old, defaults, doc, warnings) && warnings.empty(), "a file of 0.1.1");
-    Settings want = defaults;
-    want.mode = Mode::Enhanced;
-    want.hud = render::HudLayout::Left;
-    check(doc.values == want, "the player's choices, and today's defaults for the rest");
-    const std::string now = serialize_settings(doc);
-    check(now.find("\"mode\"") != std::string::npos && now.find("\"later\"") != std::string::npos && now.find("volume") == std::string::npos &&
-              now.find("pad_") == std::string::npos && now.find("backdrop") == std::string::npos,
-          "written back: only what the player chose");
-    // His own buttons are kept: jump on B and the club on A.
-    std::string changed = old;
-    changed.replace(changed.find("\"pad_south\": \"jump\""), 19, "\"pad_south\": \"fire\"");
-    changed.replace(changed.find("\"pad_east\": \"fire\""), 18, "\"pad_east\": \"jump\"");
-    check(parse_settings(changed, defaults, doc, warnings), "with other buttons");
-    check(button_action(doc.values, PadSlot::South) == Action::Strike && button_action(doc.values, PadSlot::East) == Action::Jump &&
-              button_action(doc.values, PadSlot::Start) == Action::Menu,
-          "his buttons, and the menu on Start");
-    SettingsDocument again;
-    check(parse_settings(serialize_settings(doc), defaults, again, warnings) && again.values == doc.values, "and they are stored");
-    // A choice equal to the default stays a choice.
-    const std::filesystem::path path = dir / "version2.json";
-    std::filesystem::remove(path);
-    SettingsStore store(path, defaults);
-    store.load();
-    store.commit(SettingId::Backdrop);
-    check(read_file(path).find("\"backdrop\": \"mirror\"") != std::string::npos && read_file(path).find("volume") == std::string::npos, "one setting, one line");
-}
-
 void controls_model() {
     const Settings first;
     Settings s;
@@ -350,115 +152,11 @@ void display_layout() {
     }
     s = Settings{};
     s.run_ahead = true;
-    check(presenter_settings(s, 1920, 1080).run_ahead && !row_unavailable(SettingId::RunAhead, s, {}).empty(), "run-ahead alone has no delay to remove");
     s.modern_camera = true;
-    check(row_unavailable(SettingId::RunAhead, s, {}).empty(), "with the modern camera's interpolation it has");
     int w = 0, h = 0;
     window_size_for(Settings{}, w, h);
     check(w == 960 && h == 600, "default window 960x600");
     check(!default_settings(false).modern_camera && !default_settings(true).modern_camera, "the modern camera is off by default, touch included");
-}
-
-void overlay_model(const std::filesystem::path& dir) {
-    const std::filesystem::path path = dir / "overlay.json";
-    std::filesystem::remove(path);
-    SettingsStore store(path, default_settings(false));
-    store.load();
-    std::string error;
-    store.override_setting("mode", "widescreen", error);   // run-only
-    OverlayContext ctx;
-    Overlay o;
-    o.open();
-    o.layout({0, 0, 480, 300}, store.active(), ctx);
-    check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Mode, "opens on the first row");
-    o.command(UiCommand::Up, store.active());
-    check(o.selected() == SettingId::PixelAspect, "up wraps");
-    o.command(UiCommand::NextTab, store.active());
-    check(o.tab() == OverlayTab::Window && o.selected() == SettingId::Fullscreen, "next tab");
-    o.command(UiCommand::PrevTab, store.active());
-    check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Mode, "prev tab");
-    o.command(UiCommand::Down, store.active());
-    const UiAction a = o.command(UiCommand::Right, store.active());
-    check(a.kind == UiAction::Kind::Changed && a.id == SettingId::Aspect && store.active().aspect == Aspect::R16x10, "edit aspect");
-    store.commit(a.id);
-    SettingsDocument saved;
-    std::vector<std::string> warnings;
-    load_settings(path, default_settings(false), saved, warnings);
-    check(saved.values.aspect == Aspect::R16x10 && saved.values.mode == Mode::Faithful, "row edit saves only its field");
-    // Unavailable rows cannot be edited.
-    store.active().mode = Mode::Faithful;
-    o.layout({0, 0, 480, 300}, store.active(), ctx);
-    o.command(UiCommand::Down, store.active());   // interpolation
-    check(o.selected() == SettingId::Interpolate && o.command(UiCommand::Activate, store.active()).kind == UiAction::Kind::None,
-          "faithful blocks interpolation");
-    check(!row_unavailable(SettingId::Interpolate, store.active(), ctx).empty(), "with a reason");
-    ctx.audio_available = false;
-    check(!row_unavailable(SettingId::Volume, store.active(), ctx).empty(), "no audio reason");
-    // The controls: information rows are skipped, a row waits for the new key or button.
-    o.command(UiCommand::PrevTab, store.active());
-    check(o.tab() == OverlayTab::Gamepad && o.selected_action() == Action::Jump, "prev tab wraps to the gamepad");
-    o.command(UiCommand::PrevTab, store.active());
-    check(o.tab() == OverlayTab::Keys && o.selected_action() == Action::Left && o.selected_binding() == 0, "the keys, first action");
-    for (int i = 0; i < 3; ++i) o.command(UiCommand::Down, store.active());
-    o.command(UiCommand::Right, store.active());
-    check(o.selected_action() == Action::Jump && o.selected_binding() == 1, "jump, secondary");
-    Settings& live = store.active();
-    o.command(UiCommand::Activate, live);
-    check(o.capturing(), "waits");
-    check(o.capture_key(Key::Esc, live).kind == UiAction::Kind::None && !o.capturing() && live.keys == Settings{}.keys, "Esc leaves it as it is");
-    o.command(UiCommand::Activate, live);
-    check(o.capture_key(Key::W, live).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::W, "the key pressed is the key");
-    o.command(UiCommand::Activate, live);
-    check(o.capture_button(PadSlot::West, live).kind == UiAction::Kind::None && live.buttons == Settings{}.buttons, "no button on the page of the keys");
-    o.command(UiCommand::Activate, live);
-    o.tick(Overlay::kCaptureTime);
-    check(!o.capturing(), "it does not wait for ever");
-    check(o.command(UiCommand::Clear, live).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::None, "clear");
-    // By touch: a tap on a field, in the list and in the box that waits.
-    ctx.touch = true;
-    def::Canvas8 canvas{&def::font8};
-    o.layout({0, 0, 780, 360}, live, ctx);
-    const int y0 = o.row_bounds().y;
-    check(y0 > 0, "the selected row has a target before drawing");
-    o.tap(195 + 8 * 32, y0 + 5, live);
-    check(o.capturing() && o.selected_binding() == 1, "a tap on the secondary field");
-    o.capture_key(Key::B, live);
-    o.tap(195 + 8 * 16, y0 + 5, live);
-    check(o.capturing() && o.selected_binding() == 0, "and on the primary one");
-    o.tap(780 / 2, 360 / 2 + 86 / 2 - 15, live);
-    check(!o.capturing() && bound_key(live, Action::Jump, 0) == Key::None && bound_key(live, Action::Jump, 1) == Key::B, "Clear in the box");
-    // Reset is the last row that can be chosen.
-    while (o.selected_action() != Action::Pause) o.command(UiCommand::Down, live);
-    o.command(UiCommand::Down, live);
-    check(o.command(UiCommand::Activate, live).kind == UiAction::Kind::ControlsChanged && live.keys == Settings{}.keys, "reset");
-    // A small screen: dragging moves the list, the selection stays in sight.
-    o.layout({0, 0, 420, 150}, live, ctx);
-    o.command(UiCommand::NextTab, live);
-    check(o.selected_action() == Action::Jump, "the gamepad's first row");
-    o.scroll(-3);
-    check(o.selected_action() != Action::Jump, "dragged away");
-    o.scroll(20);
-    ctx.touch = false;
-    // Nothing on these pages is cut off in the default window.
-    o.layout({0, 0, 480, 300}, live, ctx);
-    check(o.tap(1, 1, store.active()).kind == UiAction::Kind::Close, "tap outside closes");
-    check(o.command(UiCommand::Close, store.active()).kind == UiAction::Kind::Close, "close");
-    // Small canvas: drawing stays inside.
-    canvas.resize(160, 100);
-    o.layout({0, 0, 160, 100}, live, ctx);
-    o.draw(canvas, store.active(), ctx);
-
-    PauseMenu p;
-    open_pause(p);
-    p.layout({0, 0, 480, 300}, 184, true);
-    const auto resume = p.row_bounds(0);
-    check(p.tap(resume.x + 1, resume.y + 1).kind == UiAction::Kind::Resume, "pause receives the first tap before drawing");
-    check(p.command(UiCommand::Activate).kind == UiAction::Kind::Resume, "pause: resume first");
-    p.command(UiCommand::Down);
-    check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: settings");
-    p.command(UiCommand::Down);
-    check(p.command(UiCommand::Activate).kind == UiAction::Kind::Quit, "pause: quit");
-    check(p.command(UiCommand::Close).kind == UiAction::Kind::Resume, "pause: back resumes");
 }
 
 void touch_math() {
@@ -658,148 +356,7 @@ void touch_arrangement() {
     t.set_arrangement({});
     check(!t.stick_active(), "another one drops the fingers");
 
-    // The settings file.
-    const Settings defaults = default_settings(false);
-    std::vector<std::string> warnings;
-    SettingsDocument doc, again;
-    check(parse_settings(R"({"version": 2, "touch_jump": "top_left 123 456 150", "touch_look": "bottom_right 160 760 100 hidden", "touch_menu": "top_right 90 90 80",
-        "touch_stick": "bottom_left 350 300 120", "touch_opacity": 40, "touch_left_handed": true, "touch_fixed_stick": true})", defaults, doc, warnings) && warnings.empty(),
-          "an arrangement is read");
-    check(doc.values.touch.spots[0] == TouchSpot{false, false, 123, 456, 150, false} && doc.values.touch.spots[3].hidden && doc.values.touch.left_handed &&
-              doc.values.touch.fixed_stick && !doc.values.touch.look_always && doc.values.touch_opacity == 40,
-          "with everything in it");
-    const std::string text = serialize_settings(doc);
-    check(parse_settings(text, defaults, again, warnings) && again.values == doc.values && text.find("touch_bash") == std::string::npos, "and written, only what is changed");
-    Settings s;
-    for (const char* bad : {"", "middle 1 2 100", "top_left 1 2", "top_left 1 2 30", "top_left -1 2 100", "top_left 1 9999 100", "top_left 1 2 100 gone", "top_left 1 2x 100", "top_left  1 2 100"})
-        check(!set_setting(s, touch_setting(TouchPart::Jump), bad) && s == Settings{}, "not a place");
-    check(!set_setting(s, touch_setting(TouchPart::Menu), "top_left 100 100 100 hidden"), "the menu button cannot be hidden");
-}
 
-bool arrangement_sound(const TouchEditor& e) {
-    const TouchLayout& l = e.layout();
-    for (std::size_t i = 0; i < kTouchParts; ++i) {
-        const auto p = static_cast<TouchPart>(i);
-        const auto there = [&](TouchPart q) { return !e.arrangement().spots[static_cast<std::size_t>(q)].hidden && (q != TouchPart::Stick || e.arrangement().fixed_stick); };
-        const TouchCircle& c = l.part(p);
-        if (c.x - c.r < -0.6f || c.y - c.r < -0.6f || c.x + c.r > l.w + 0.6f || c.y + c.r > l.h + 0.6f) return false;
-        for (std::size_t j = i + 1; j < kTouchParts; ++j) {
-            const TouchCircle& o = l.part(static_cast<TouchPart>(j));
-            if (there(p) && there(static_cast<TouchPart>(j)) && std::hypot(c.x - o.x, c.y - o.y) < c.r + o.r - 1.0f) return false;
-        }
-    }
-    return true;
-}
-
-void touch_editor() {
-    const float w = 2340, h = 1080;
-    const int scale = ui_scale(2340, 1080, true);
-    Settings s;
-    TouchEditor e;
-    using B = TouchEditor::Button;
-    const auto spot = [&](TouchPart p) { return e.arrangement().spots[static_cast<std::size_t>(p)]; };
-    const auto tap = [&](float x, float y) { e.down(x, y); return e.up(x, y); };
-    const auto tap_part = [&](TouchPart p) { tap(e.layout().part(p).x, e.layout().part(p).y); };
-    const auto drag = [&](TouchPart p, float x, float y) {
-        const TouchCircle at = e.layout().part(p);
-        e.down(at.x, at.y);
-        for (int i = 1; i <= 20; ++i) e.move(at.x + (x - at.x) * static_cast<float>(i) / 20, at.y + (y - at.y) * static_cast<float>(i) / 20);
-        e.up(x, y);
-    };
-    const auto press = [&](B b) {
-        const def::Box r = e.button_rect(b);
-        return tap(static_cast<float>((r.x + r.w / 2) * scale), static_cast<float>((r.y + r.h / 2) * scale));
-    };
-    e.open(s, w, h);
-    for (std::size_t i = 0; i < static_cast<std::size_t>(B::Count); ++i) {
-        const def::Box r = e.button_rect(static_cast<B>(i));
-        check(r.x >= 0 && r.y >= 0 && (r.x + r.w) * scale <= w && (r.y + r.h) * scale <= h && r.h * scale >= 54,
-              "the panel's buttons are on the screen and big enough");
-    }
-    check(arrangement_sound(e), "the default is sound");
-    const auto before_drag = e.button_rect(B::Stronger);
-    e.down(1170, 324);
-    e.move(1290, 354);
-    e.up(1290, 354);
-    const auto after_drag = e.button_rect(B::Stronger);
-    check(after_drag.x == before_drag.x + 120 / scale && after_drag.y == before_drag.y + 30 / scale,
-          "toolbar targets move during a drag without drawing");
-    press(B::Stronger);
-    Settings edited;
-    check(e.finish(true, edited) && edited.touch_opacity == 70, "tap after drag changes opacity before drawing");
-    e.open(s, w, h);
-    // A tap chooses, a trembling one too; a drag moves.
-    tap_part(TouchPart::Jump);
-    check(e.chosen() == TouchPart::Jump && e.arrangement() == TouchArrangement{}, "a tap chooses and moves nothing");
-    drag(TouchPart::Jump, 1500, 900);
-    check(std::hypot(e.layout().part(TouchPart::Jump).x - 1500, e.layout().part(TouchPart::Jump).y - 900) < 1.5f, "a drag moves");
-    // Onto another one, and off the screen.
-    const TouchCircle bash = e.layout().part(TouchPart::Bash);
-    drag(TouchPart::Jump, bash.x, bash.y);
-    check(arrangement_sound(e) && std::hypot(e.layout().part(TouchPart::Bash).x - bash.x, e.layout().part(TouchPart::Bash).y - bash.y) < 0.1f, "it stops at another one, which stays");
-    drag(TouchPart::Jump, w + 500, h + 500);
-    check(arrangement_sound(e), "it stays on the screen");
-    // Sizes: one, then all.
-    tap_part(TouchPart::Look);
-    for (int i = 0; i < 30; ++i) press(B::Larger);
-    check(spot(TouchPart::Look).size > 150 && spot(TouchPart::Jump).size == 100 && arrangement_sound(e), "larger, and the others make room");
-    tap(1170, 60);
-    check(e.chosen() == TouchPart::Count, "a tap beside them chooses none");
-    for (int i = 0; i < 30; ++i) press(B::Larger);
-    check(spot(TouchPart::Jump).size > 100 && arrangement_sound(e), "all larger, as far as there is room");
-    for (int i = 0; i < 30; ++i) press(B::Smaller);
-    check(spot(TouchPart::Look).size == TouchSpot::kMinSize && spot(TouchPart::Menu).size == TouchSpot::kMinSize && arrangement_sound(e), "all smaller, as far as it goes");
-    // Hide and show; never the menu.
-    tap_part(TouchPart::Bash);
-    press(B::Hide);
-    check(spot(TouchPart::Bash).hidden, "hidden");
-    const TouchCircle look = e.layout().part(TouchPart::Look);
-    drag(TouchPart::Bash, look.x, look.y);
-    check(spot(TouchPart::Bash).hidden && arrangement_sound(e), "a hidden one may lie anywhere");
-    press(B::Hide);
-    check(!spot(TouchPart::Bash).hidden && arrangement_sound(e), "shown again, and moved clear");
-    tap_part(TouchPart::Menu);
-    press(B::Hide);
-    check(!spot(TouchPart::Menu).hidden, "the menu button stays");
-    // The rest of the panel.
-    press(B::Stronger);
-    press(B::LeftHanded);
-    press(B::FixedStick);
-    press(B::LookAlways);
-    check(e.arrangement().left_handed && e.arrangement().fixed_stick && e.arrangement().look_always && arrangement_sound(e), "the switches");
-    drag(TouchPart::Stick, 1900, 700);
-    check(e.chosen() == TouchPart::Stick && arrangement_sound(e), "a fixed stick can be dragged");
-    // Cancel and Done.
-    check(press(B::Cancel) == TouchEditor::Result::Cancel && !e.finish(false, s) && s == Settings{} && !e.is_open(), "Cancel changes nothing");
-    e.open(s, w, h);
-    drag(TouchPart::Jump, 1500, 900);
-    press(B::Fainter);
-    check(press(B::Done) == TouchEditor::Result::Done && e.finish(true, s) && s.touch.spots[0] != TouchArrangement{}.spots[0] && s.touch_opacity == 50, "Done keeps it");
-    e.open(s, w, h);
-    press(B::Reset);
-    check(e.arrangement() == TouchArrangement{} && e.finish(true, s) && s == Settings{}, "Reset");
-    e.open(s, w, h);
-    check(!e.finish(true, s), "nothing done, nothing to save");
-    // Random work on every shape of screen leaves it sound, and every panel fits.
-    u32 seed = 12345;
-    const auto random = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return static_cast<int>((seed >> 8) % static_cast<u32>(n)); };
-    for (const auto& [sw, sh] : {std::pair{960, 544}, {960, 720}, {1280, 720}, {2340, 1080}, {2048, 1536}}) {
-        const int k = ui_scale(sw, sh, true);
-        e.open(Settings{}, static_cast<float>(sw), static_cast<float>(sh));
-        for (int i = 0; i < 600; ++i) {
-            const def::Box done = e.button_rect(B::Done), first = e.button_rect(B::Smaller);
-            check(first.y >= 0 && (done.y + done.h) * k <= sh && (done.x + done.w) * k <= sw, "the panel fits");
-            const auto x = static_cast<float>(random(sw)), y = static_cast<float>(random(sh));
-            e.down(x, y);
-            for (int m = random(6); m > 0; --m) e.move(static_cast<float>(random(sw + 200) - 100), static_cast<float>(random(sh + 200) - 100));
-            e.up(static_cast<float>(random(sw)), static_cast<float>(random(sh)));
-            if (i % 3 == 0) e.press(static_cast<B>(random(static_cast<int>(B::Reset))));
-            if (!arrangement_sound(e)) {
-                check(false, "random work leaves it sound");
-                break;
-            }
-        }
-    }
 }
 
 void progress_model(const std::filesystem::path& dir) {
@@ -873,34 +430,34 @@ void level_select_model() {
     ls.open(some);
     check(ls.is_open() && ls.focus() == LevelSelect::Focus{false, false, 5}, "opens on the furthest beginner level");
     // Navigation: Down past the furthest unlocked cell goes to BACK (locked cells skipped).
-    ls.command(UiCommand::Down);
+    ls.command(def::MenuCommand::Down);
     check(ls.focus().back, "down skips the locked cells to BACK");
-    ls.command(UiCommand::Up);
+    ls.command(def::MenuCommand::Up);
     check(ls.focus() == LevelSelect::Focus{false, false, 5}, "up from BACK: the column's last unlocked cell");
-    ls.command(UiCommand::Right);
+    ls.command(def::MenuCommand::Right);
     check(ls.focus() == LevelSelect::Focus{false, true, 2}, "right: the nearest unlocked expert cell");
-    ls.command(UiCommand::Up);
-    ls.command(UiCommand::Up);
+    ls.command(def::MenuCommand::Up);
+    ls.command(def::MenuCommand::Up);
     check(ls.focus() == LevelSelect::Focus{false, true, 0}, "up in a column");
-    ls.command(UiCommand::Up);
+    ls.command(def::MenuCommand::Up);
     check(ls.focus().back, "up past the top: BACK");
-    ls.command(UiCommand::Down);
+    ls.command(def::MenuCommand::Down);
     check(ls.focus() == LevelSelect::Focus{false, true, 0}, "down from BACK: the column's top");
-    ls.command(UiCommand::Left);
+    ls.command(def::MenuCommand::Left);
     check(ls.focus() == LevelSelect::Focus{false, false, 0}, "left: back to beginner");
-    UiAction a = ls.command(UiCommand::Activate);
-    check(a.kind == UiAction::Kind::PickLevel && a.level == 0 && !a.expert, "activate picks");
-    check(ls.command(UiCommand::Close).kind == UiAction::Kind::Close, "close");
+    LevelResult a = ls.command(def::MenuCommand::Activate);
+    check(a.kind == LevelResult::Kind::PickLevel && a.level == 0 && !a.expert, "activate picks");
+    check(ls.command(def::MenuCommand::Close).kind == LevelResult::Kind::Close, "close");
     // Only beginner unlocked: Right stays.
     ls.open(Progress{1, -1});
-    ls.command(UiCommand::Right);
+    ls.command(def::MenuCommand::Right);
     check(ls.focus() == LevelSelect::Focus{false, false, 1}, "right with no expert level: stays");
     // Nothing unlocked: BACK only.
     ls.open(none);
     check(ls.focus().back, "nothing unlocked: BACK");
-    ls.command(UiCommand::Up);
-    ls.command(UiCommand::Down);
-    check(ls.focus().back && ls.command(UiCommand::Activate).kind == UiAction::Kind::Close, "BACK only");
+    ls.command(def::MenuCommand::Up);
+    ls.command(def::MenuCommand::Down);
+    check(ls.focus().back && ls.command(def::MenuCommand::Activate).kind == LevelResult::Kind::Close, "BACK only");
 
     // Layout and taps, for the canvases of a 960x720 touch window and of a small one.
     for (const auto& [cw, ch] : {std::pair{480, 360}, std::pair{320, 240}}) {
@@ -920,42 +477,23 @@ void level_select_model() {
             check(ls.cell(8, false).w == 0 && ls.cell(9, false).w == 0, "no beginner cells for levels 9 and 10");
             const auto centre = [](const def::Box& r) { return std::pair{r.x + r.w / 2, r.y + r.h / 2}; };
             auto [x, y] = centre(ls.cell(7, false));
-            check(ls.tap(x, y).kind == UiAction::Kind::None && ls.is_open(), "tap on a locked cell: nothing");
+            check(ls.tap(x, y).kind == LevelResult::Kind::None && ls.is_open(), "tap on a locked cell: nothing");
             // Beside EXPERT LEVEL 9 and 10 the beginner column is empty.
-            check(ls.tap(x, centre(ls.cell(9, true)).second).kind == UiAction::Kind::None && ls.is_open(), "tap below the beginner column: nothing");
+            check(ls.tap(x, centre(ls.cell(9, true)).second).kind == LevelResult::Kind::None && ls.is_open(), "tap below the beginner column: nothing");
             std::tie(x, y) = centre(ls.cell(3, true));
-            check(ls.tap(x, y).kind == UiAction::Kind::None, "tap on a locked expert cell: nothing");
+            check(ls.tap(x, y).kind == LevelResult::Kind::None, "tap on a locked expert cell: nothing");
             std::tie(x, y) = centre(ls.cell(5, false));
             a = ls.tap(x, y);
-            check(a.kind == UiAction::Kind::PickLevel && a.level == 5 && !a.expert, "tap on BEGINNER LEVEL 6");
+            check(a.kind == LevelResult::Kind::PickLevel && a.level == 5 && !a.expert, "tap on BEGINNER LEVEL 6");
             std::tie(x, y) = centre(ls.cell(2, true));
             a = ls.tap(x, y);
-            check(a.kind == UiAction::Kind::PickLevel && a.level == 2 && a.expert, "tap on EXPERT LEVEL 3");
+            check(a.kind == LevelResult::Kind::PickLevel && a.level == 2 && a.expert, "tap on EXPERT LEVEL 3");
             std::tie(x, y) = centre(ls.back_button());
-            check(ls.tap(x, y).kind == UiAction::Kind::Close, "tap on BACK closes");
-            check(ls.tap(panel.x + 2, panel.y + panel.h / 2).kind == UiAction::Kind::None, "tap inside the panel between cells: nothing");
-            if (panel.x > 0) check(ls.tap(panel.x - 1, 0).kind == UiAction::Kind::Close, "tap outside closes");
+            check(ls.tap(x, y).kind == LevelResult::Kind::Close, "tap on BACK closes");
+            check(ls.tap(panel.x + 2, panel.y + panel.h / 2).kind == LevelResult::Kind::None, "tap inside the panel between cells: nothing");
+            if (panel.x > 0) check(ls.tap(panel.x - 1, 0).kind == LevelResult::Kind::Close, "tap outside closes");
         }
     }
-
-    // The pause dialog offers the level select only when asked to (on the game's menu).
-    PauseMenu p;
-    open_pause(p, true);
-    check(p.item_count() == 4 && p.item_at(1).kind == UiAction::Kind::OpenLevelSelect, "pause: levels offered second");
-    p.command(UiCommand::Down);
-    check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenLevelSelect, "pause: opens the level select");
-    p.command(UiCommand::Down);
-    check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: then settings");
-    open_pause(p, false);
-    check(p.item_count() == 3, "pause: not offered elsewhere");
-    p.close();
-    open_pause(p, false, true);
-    check(p.item_count() == 5 && p.item_at(2).kind == UiAction::Kind::LoseLife && p.item_at(3).kind == UiAction::Kind::EndGame, "pause: a live game can be given up");
-    def::Canvas8 canvas{&def::font8};
-    canvas.resize(320, 240);
-    open_pause(p, true);
-    p.layout({0, 0, 320, 240}, 184, true);
-    p.draw(canvas);
 
     // The menu's two buttons: side by side, the same size, inside the window.
     for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {
@@ -983,20 +521,10 @@ int main(int argc, char** argv) {
     const std::filesystem::path dir = argc > 1 ? argv[1] : std::filesystem::temp_directory_path() / "pre2_app_model_test";
     std::filesystem::create_directories(dir);
     settings_values();
-    settings_json(dir);
-    const auto fixture = std::filesystem::path(__FILE__).parent_path() / "settings-before.json";
-    SettingsDocument saved;
-    std::vector<std::string> warnings;
-    check(load_settings(fixture, {}, saved, warnings) == LoadResult::loaded && warnings.empty() &&
-              saved.values.window_scale == 4 && serialize_settings(saved) == read_file(fixture),
-          "round-trip settings written by a479b74");
-    settings_version_1(dir);
     controls_model();
     display_layout();
-    overlay_model(dir);
     touch_math();
     touch_arrangement();
-    touch_editor();
     progress_model(dir);
     level_select_model();
     if (failures) {

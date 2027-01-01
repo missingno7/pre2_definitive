@@ -131,6 +131,17 @@ void TouchControls::set_arrangement(const TouchArrangement& a) {
     pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
 }
 
+void TouchControls::project(const def::TouchLayout& layout, int scale) {
+    const auto circle = [&](std::size_t i) {
+        const auto b = layout.screen(i);
+        return TouchCircle{(b.x + b.w * .5f) * scale, (b.y + b.h * .5f) * scale, b.w * .5f * scale};
+    };
+    for (std::size_t i = 0; i < kTouchButtons; ++i) layout_.buttons[i] = circle(i);
+    layout_.menu = circle(unsigned(TouchPart::Menu));
+    layout_.stick = circle(unsigned(TouchPart::Stick));
+    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
+}
+
 bool TouchControls::offered(TouchButton b) const {
     if (layout_.hidden[static_cast<std::size_t>(b)]) return false;
     switch (b) {

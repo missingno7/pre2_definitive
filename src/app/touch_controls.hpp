@@ -91,6 +91,7 @@ public:
     TouchControls();
     void set_size(float w, float h);
     void set_arrangement(const TouchArrangement& a);   // drops every finger when it changes something
+    void project(const def::TouchLayout&, int scale);
     void set_offer(const TouchOffer& offer) { offer_ = offer; }
     void down(u64 id, float x, float y);
     void move(u64 id, float x, float y);

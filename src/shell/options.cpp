@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <string>
 
-#include "app/settings.hpp"
+#include "app/menu_settings.hpp"
 
 namespace pre2::shell {
 
@@ -15,8 +15,6 @@ const char* usage() {
            "  --export-pack DIR | --check-pack DIR | --test-pack DIR\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
            "  --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle\n"
-           "  --integer            integer scaling (= --integer-scaling on)\n"
-           "  --integer-scaling [B] legacy spelling for --scaling integer or fit\n"
            "  --linear             linear filtering (= --filter linear)\n"
            "  --no-vsync           do not wait for the display (= --vsync off)\n"
            "  --no-audio           no sound\n"
@@ -32,13 +30,13 @@ const char* usage() {
            "Settings for this run only (saved settings are not changed; booleans take on/off,\n"
            "true/false or 1/0, and alone mean on):\n"
            "  --mode faithful|enhanced|widescreen     --aspect 16:9|16:10|21:9|window\n"
-           "  --interpolate [B]    --modern-camera [B]\n"
+           "  --interpolation [B]    --modern-camera [B]\n"
            "  --smooth-transitions [B]    --hud anchored|left|centre|right|none\n"
            "  --backdrop black|mirror|stretch    --window-scale 1..6    --vsync [B]\n"
-           "  --frame-cap N (0 = none)    --scaling fit|integer|stretch    --filter nearest|linear|pixel-art|contour\n"
-           "  --hd-tiles [B]    --pixel-aspect square|crt    --volume 0..100    --mute [B]\n"
-           "  --audio original|enhanced    --music-volume 0..100    --effects-volume 0..100\n"
-           "  --spatial-effects [B]        (the last three apply to the enhanced audio only)\n"
+           "  --frame-cap N (0 = none)    --scale fit|integer|stretch    --filter nearest|linear|pixel-art|contour\n"
+           "  --pack-artwork [B]    --pixel-shape square|original    --volume 0..100    --mute [B]\n"
+           "  --audio original|enhanced    --music 0..100    --effects 0..100\n"
+           "  --directional-sound [B]        (the last three apply to the enhanced audio only)\n"
            "  --simulation classic|widescreen    --skip-intro [B] (fire ends the title screens)\n"
            "  --key-jump KEY, --key-jump-2 KEY    (primary and secondary; also --key-left, -right,\n"
            "                     -down, -strike, -strike-up, -look, -pause); KEY: a letter or digit,\n"
@@ -78,10 +76,7 @@ const char* usage() {
 Options parse_options(int argc, char** argv) {
     using namespace def::cli;
     using O = Options;
-    const auto legacy_scale = [](O& o, Arguments& args) {
-        const std::string_view value = args.boolean();
-        o.settings.emplace_back("scaling", value == "true" || value == "on" || value == "1" ? "integer" : "fit");
-    };
+
     const Option<O> table[] = {
 #ifdef PRE2_CLIENT_PROBE
         {"--platform-selftest", flag<&O::platform_selftest>},
@@ -115,8 +110,6 @@ Options parse_options(int argc, char** argv) {
         {"--selftest-from", convert<&O::selftest_from, std::atof>},
 #endif
         {"--fullscreen", [](O& o, Arguments&) { o.settings.emplace_back("fullscreen", "true"); }},
-        {"--integer", [](O& o, Arguments&) { o.settings.emplace_back("scaling", "integer"); }},
-        {"--integer-scaling", legacy_scale}, {"--integer_scaling", legacy_scale},
         {"--linear", [](O& o, Arguments&) { o.settings.emplace_back("filter", "linear"); }},
         {"--no-vsync", [](O& o, Arguments&) { o.settings.emplace_back("vsync", "false"); }},
         {"--year", [](O& o, Arguments& a) {
@@ -152,12 +145,11 @@ Options parse_options(int argc, char** argv) {
         while (args.more()) {
             const auto arg = args.next();
             if (def::cli::apply(table, arg, o, args)) continue;
-            app::SettingId id{};
-            if (arg.starts_with("--") && app::find_setting(arg.substr(2), id)) {
-                app::Settings probe;
-                const bool boolean = app::set_setting(probe, id, "true") && app::set_setting(probe, id, "false");
+            const auto* field = arg.starts_with("--") ? app::Configuration::item(app::settings_items(), arg.substr(2)) : nullptr;
+            if (field) {
+                const bool boolean = field->number.kind == def::SettingNumber::toggle;
                 if (!boolean && !args.more()) throw std::invalid_argument(std::string(arg) + " needs a value");
-                o.settings.emplace_back(app::setting_key(id), boolean ? args.boolean() : args.value());
+                o.settings.emplace_back(field->key, boolean ? args.boolean() : args.value());
             } else {
                 throw std::invalid_argument("unknown or incomplete option: " + std::string(arg));
             }

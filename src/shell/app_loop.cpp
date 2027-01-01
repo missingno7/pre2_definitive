@@ -11,9 +11,7 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
     auto& stats = platform.diagnostics();
     bool stepped = false;
     bool resumed = false;
-    auto poll = [&] {
-        platform.poll(events);
-        resumed = platform.take_resume();
+    auto deliver = [&] {
         for (const auto& k : events.keys) {
             if (hooks.key) hooks.key(k);
         }
@@ -28,6 +26,11 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
         }
         if (events.pad_removed && hooks.pad_removed) hooks.pad_removed();
         if (events.back && hooks.back) hooks.back();
+    };
+    auto poll = [&] {
+        platform.poll(events, hooks.menu, hooks.menu ? std::function<void()>(deliver) : std::function<void()>{});
+        resumed = platform.take_resume();
+        if (!hooks.menu) deliver();
         if (hooks.after_input) hooks.after_input();
         return !events.quit;
     };

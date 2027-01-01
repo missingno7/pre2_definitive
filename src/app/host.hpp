@@ -29,11 +29,11 @@
 #include "app/controls.hpp"
 #include "app/game_session.hpp"
 #include "app/level_select.hpp"
-#include "app/overlay.hpp"
+#include "app/menu_settings.hpp"
+#include <definitive/sdl_system_menu.hpp>
 #include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "app/touch_controls.hpp"
-#include "app/touch_editor.hpp"
 #include <definitive/ui_canvas.hpp>
 
 namespace pre2::app {
@@ -78,19 +78,21 @@ using UiLayer = def::UiLayer;
 
 class Host {
 public:
+    using Menu = def::sdl::SystemMenu<Host, Settings, MenuBindings>;
     static constexpr LogicalDuration kPulse = LogicalDuration::from_ns(100'000'000);   // one touch tap
     static constexpr LogicalDuration kLookDelay = LogicalDuration::from_ns(400'000'000);   // of rest before LOOK is offered
 
     // Without a progress store the host keeps one in memory.
-    Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress = nullptr,
+    Host(GameSession& session, Configuration& settings, const HostOptions& options, ProgressStore* progress = nullptr,
          bool command_ui = false);
 
-    void set_window(int width, int height, double pixels_per_mm = 0);
+    void set_window(int width, int height, double pixels_per_mm = 0, def::Box safe = {});
 
     // Input.
     void key(Key key, bool down);              // the keyboard, repeats as extra downs
     void pad(PadInput input, bool down, PadStyle style = PadStyle::Xbox, unsigned pad = 0);   // gamepad 0..7
     void pad_removed();                        // unplugged (or its battery empty): the game waits
+    bool menu_event(const SDL_Event&, std::optional<def::PointerSample> = {}, PadStyle = PadStyle::Xbox);
     void set_key_chars(const KeyChars& chars);
     void pointer(const PointerInput& p);       // mouse (as one finger with touch on) and fingers
     void back();                               // Android Back
@@ -98,20 +100,19 @@ public:
     void note_fullscreen(bool on);             // the platform toggled it (Alt+Enter): run-only
 
     // Runs the game for `wall` of real time unless paused.
-    void advance(LogicalDuration wall);
+    void advance(LogicalDuration wall, Uint64 now = 0);
 
     // Menus.
-    bool paused() const { return overlay_.is_open() || pause_.is_open() || levels_.is_open() || editor_.is_open(); }
+    bool paused() const { return menu_.paused() || levels_.is_open(); }
     void open_overlay();
     void open_pause();
     void open_level_select();
     void open_touch_editor();                  // from the settings or the pause dialog, where it leads back to
     void close_menus();
     bool quit_requested() const { return quit_ || session_.quit_requested(); }
-    const Overlay& overlay() const { return overlay_; }
-    const PauseMenu& pause_menu() const { return pause_; }
+    Menu& system_menu() { return menu_; }
+    const Menu& system_menu() const { return menu_; }
     const LevelSelect& level_select() const { return levels_; }
-    const TouchEditor& touch_editor() const { return editor_; }
     const ProgressStore& progress() const { return *progress_; }
 
     // Output: the game picture (pixel_aspect as the settings show it) and the UI layer (empty
@@ -119,9 +120,11 @@ public:
     FrameView frame();
     UiLayer ui();
     // Settings changed since the last call that the shell applies to the platform.
-    std::vector<SettingId> take_changes();
+    std::vector<std::string> take_changes();
     // Applies a change made in the overlay (also used by tests): commits that one field.
-    void changed(SettingId id);
+    void changed(std::string_view id);
+    std::optional<std::string_view> available(std::string_view id) const;
+    void paint_control(std::vector<def::UiDraw>&, std::size_t, const def::TouchLayout&) const;
 
     const Settings& settings() const { return store_.active(); }
     GameSession& session() { return session_; }
@@ -155,26 +158,17 @@ private:
     void set_source(Key k, Source src, bool down);
     void forward(Key k);                       // brings the game's view of k in line with its sources
     void resume();                             // after the menus close
-    void menu_command(UiCommand c);
-    void handle(const UiAction& a);
+    void handle(LevelResult);
     void update_presentation();
     void layout_menus();
     void update_context();
     ControlContext control_context() const;
-    void menu_key(Key k, bool repeat);
-    void menu_pad(PadInput input);
     bool screen_pad(PadInput input);           // the hints and the code keypad; true: the press is used up
     void apply_pad();                          // what the gamepads hold down -> the game's keys
-    void repeat_pad(LogicalDuration wall);     // a direction held in a menu
     void apply_touch();
     void pulse(Key k);
     void leave_code_screen();
-    OverlayContext overlay_context() const;
     void draw_touch(def::Canvas8& c, int scale) const;
-    void draw_menu_corner(def::Canvas8& c, int scale) const;
-    void close_touch_editor(bool keep);
-    void open_pause_menu();
-    void commit_changed(SettingId from, SettingId to);   // of the settings [from, to) those that differ from the saved ones
     void update_offer();                       // what the touch controls show, from the hero's state
     void start_macro(int level, bool expert);
     void load_macro_code();
@@ -185,7 +179,7 @@ private:
     void record_progress();
 
     GameSession& session_;
-    SettingsStore& store_;
+    Configuration& store_;
     HostOptions options_;
     ProgressStore own_progress_;
     ProgressStore* progress_;
@@ -195,24 +189,18 @@ private:
     std::array<bool, kKeyCount> game_down_{};  // what the game was last told
     std::array<bool, kKeyCount> key_down_{};   // the keyboard
     def::HeldKeys<Key, kKeyCount, kKeyCount, 2> key_gives_;
-    Key swallowed_ = Key::None;                // just bound: its repeats do nothing in the menu
-    KeyChars key_chars_{};
     std::array<u8, kPadInputs> pad_held_{};    // a bit for each gamepad; presses in menus are not here
     std::array<bool, kKeyCount> pad_gives_{};
     PadStyle pad_style_ = PadStyle::Xbox;
-    PadInput pad_repeat_ = PadInput::Count;
-    LogicalDuration pad_repeat_in_{};
     Device last_device_ = Device::Keyboard;
     int keypad_at_ = 0;                        // the code keypad's key a gamepad is on
-    Overlay overlay_;
-    PauseMenu pause_;
+    Menu menu_;
     LevelSelect levels_;
-    TouchEditor editor_;
-    bool editor_from_overlay_ = false;
-    bool overlay_from_pause_ = false;
+    Uint64 menu_now_{};
+    def::Box safe_{};
     bool levels_from_pause_ = false;
     bool quit_ = false;
-    std::vector<SettingId> changes_;
+    std::vector<std::string> changes_;
 
     TouchControls touch_;
     MenuGestures gestures_;
@@ -224,9 +212,8 @@ private:
     TouchKeys touch_keys_;
     Key pulse_key_ = Key::None;
     LogicalTime pulse_end_{};
-    def::PointerCapture ui_pointer_;
-    float ui_down_x_ = 0, ui_down_y_ = 0;
-    bool ui_dragged_ = false;
+    def::PointerCapture level_pointer_;
+    int level_x_ = 0, level_y_ = 0;
 
     MacroPhase macro_ = MacroPhase::Idle;
     bool macro_tab_ = true;

@@ -21,6 +21,7 @@
 #include "app/display_layout.hpp"
 #include "app/game_session.hpp"
 #include "app/host.hpp"
+#include "sdl_host_input.hpp"
 #include "app/progress.hpp"
 #include "app/settings.hpp"
 #include "game/scene.hpp"
@@ -40,14 +41,14 @@ constexpr int kW = 960, kH = 720;
 
 struct Run {
     std::unique_ptr<GameSession> session;
-    std::unique_ptr<SettingsStore> store;
+    std::unique_ptr<Configuration> store;
     ProgressStore progress;
     std::unique_ptr<Host> host;
     Run(const std::filesystem::path& data, const Progress& start, bool direct = false, const GameConfig& config = program_config()) {
         SessionOptions so;
         if (direct) so.direct_start = Game::DirectStart{0, false};
         session = std::make_unique<GameSession>(data, config, so);
-        store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(true));
+        store = std::unique_ptr<Configuration>(new Configuration(configuration({}, default_settings(true))));
         progress.set(start);
         HostOptions ho;
         ho.touch = true;
@@ -163,21 +164,24 @@ int main(int argc, char** argv) {
         Run r(data, Progress{5, 2}, false, GameConfig{});
         check(r.reach_menu(), "fallback: menu");
         r.host->set_code_macro_tab(false);
-        r.host->pad(PadInput::Guide, true);
-        check(r.host->pause_menu().is_open() && r.host->pause_menu().item_at(1).kind == UiAction::Kind::OpenLevelSelect, "the pause dialog offers the level select on the menu");
-        r.host->key(Key::Down, true);
-        r.host->key(Key::Down, false);
-        r.host->key(Key::Enter, true);
-        r.host->key(Key::Enter, false);
+        test::pad(*r.host, PadInput::Guide, true);
+        check(test::sheet(*r.host, Host::Menu::Sheet::pause) && r.host->system_menu().bounds("select_level").w > 0,
+              "the pause dialog offers the level select on the menu");
+        for (int i = 0; i < 8 && r.host->system_menu().selected() != "select_level"; ++i) {
+            test::key(*r.host, Key::Down, true);
+            test::key(*r.host, Key::Down, false);
+        }
+        test::key(*r.host, Key::Enter, true);
+        test::key(*r.host, Key::Enter, false);
         check(r.host->level_select().is_open(), "Continue from a level opens the level select");
         // Focus starts on BEGINNER LEVEL 6; Up twice: LEVEL 4.
-        r.host->key(Key::Up, true);
-        r.host->key(Key::Up, false);
-        r.host->key(Key::Up, true);
-        r.host->key(Key::Up, false);
-        r.host->key(Key::Enter, true);
+        test::key(*r.host, Key::Up, true);
+        test::key(*r.host, Key::Up, false);
+        test::key(*r.host, Key::Up, true);
+        test::key(*r.host, Key::Up, false);
+        test::key(*r.host, Key::Enter, true);
         check(!r.host->paused() && r.host->code_macro_active(), "Enter picks");
-        r.host->key(Key::Enter, false);
+        test::key(*r.host, Key::Enter, false);
         const Outcome o = play_until_gameplay(r);
         check(o.playing && r.game().state().game.current_level == 3 && r.game().state().game.expert_mode == 0, "fallback reaches the level");
         check(o.wrong_seen, "fallback went through a wrong code");
@@ -190,11 +194,12 @@ int main(int argc, char** argv) {
     {
         Run r(data, Progress{5, 2});
         check(r.reach_menu(true), "early: menu");
-        r.host->pad(PadInput::Guide, true);
-        r.host->pad(PadInput::Down, true);
-        r.host->pad(PadInput::South, true);
+        test::pad(*r.host, PadInput::Guide, true);
+        for (int i = 0; i < 8 && r.host->system_menu().selected() != "select_level"; ++i)
+            test::pad(*r.host, PadInput::Down, true);
+        test::pad(*r.host, PadInput::South, true);
         check(r.host->level_select().is_open(), "early: level select");
-        r.host->pad(PadInput::South, true);   // BEGINNER LEVEL 6
+        test::pad(*r.host, PadInput::South, true);   // BEGINNER LEVEL 6
         const Outcome o = play_until_gameplay(r);
         check(o.playing && !o.wrong_seen && r.game().state().game.current_level == 5, "early pick reaches the level");
     }
@@ -214,8 +219,8 @@ int main(int argc, char** argv) {
     {
         Run r(data, Progress{}, true);
         for (int i = 0; i < 600 && !r.playing(); ++i) {
-            if (i % 40 == 0) r.host->key(Key::Space, true);   // through the level's start screen
-            if (i % 40 == 10) r.host->key(Key::Space, false);
+            if (i % 40 == 0) test::key(*r.host, Key::Space, true);   // through the level's start screen
+            if (i % 40 == 10) test::key(*r.host, Key::Space, false);
             r.host->advance(kFrame);
         }
         r.run(100);

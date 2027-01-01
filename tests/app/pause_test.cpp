@@ -10,6 +10,7 @@
 //
 // Usage: pre2-app-pause-test [game-data-folder] (default: $PRE2_GAME_DATA). Exit 0 = pass, 2 = no data.
 #include <cstdio>
+#include <cerrno>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -17,7 +18,11 @@
 #include <vector>
 
 #include "app/game_session.hpp"
+#include "app/display_layout.hpp"
 #include "app/host.hpp"
+#include "sdl_host_input.hpp"
+#include "menu_shots.hpp"
+#include "platform/platform.hpp"
 #include "app/settings.hpp"
 
 namespace {
@@ -34,13 +39,13 @@ constexpr LogicalDuration kFrame = LogicalDuration::from_ns(16'000'000);
 
 struct Run {
     std::unique_ptr<GameSession> session;
-    std::unique_ptr<SettingsStore> store;
+    std::unique_ptr<Configuration> store;
     std::unique_ptr<Host> host;
     Run(const std::filesystem::path& data, bool touch, bool direct = true) {
         SessionOptions so;
         if (direct) so.direct_start = Game::DirectStart{0, false};
         session = std::make_unique<GameSession>(data, program_config(), so);
-        store = std::make_unique<SettingsStore>(std::filesystem::path{}, default_settings(false));
+        store = std::unique_ptr<Configuration>(new Configuration(configuration({}, default_settings(false))));
         HostOptions ho;
         ho.touch = touch;
         host = std::make_unique<Host>(*session, *store, ho);
@@ -65,6 +70,49 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+    {
+        Run sample(data, true);
+        const char* env = SDL_getenv("DEF_MENU_SHOTS");
+        const auto shots = env ? std::filesystem::path(env) : std::filesystem::path{};
+        if (!shots.empty()) {
+            std::filesystem::create_directories(shots);
+            for (int i = 0; i < 600 && !sample.host->touch_gameplay(); ++i) {
+                if (i % 40 == 0) test::key(*sample.host, Key::Space, true);
+                if (i % 40 == 10) test::key(*sample.host, Key::Space, false);
+                sample.host->advance(kFrame);
+            }
+            test::key(*sample.host, Key::Space, false);
+            for (int i = 0; i < 60; ++i) sample.host->advance(kFrame);
+        }
+        for (const auto& [output, safe, density] : menu_shots::screens) {
+            sample.host->set_window(output.w, output.h, density, safe);
+            auto& menu = sample.host->system_menu();
+            pre2::platform::PlatformConfig cfg;
+            cfg.window_width = output.w;
+            cfg.window_height = output.h;
+            cfg.video_driver = "dummy";
+            cfg.audio = cfg.gamepad = cfg.vsync = false;
+            std::optional<pre2::platform::Platform> window;
+            if (!shots.empty()) window.emplace(cfg);
+            menu_shots::sheets(menu, "jump", density > 0, {}, [&](auto sheet, auto) {
+                if (!window) return;
+                const auto name = "pre2-" + std::to_string(output.w) + "x" + std::to_string(output.h) + "-" + std::string(sheet) + ".png";
+                const auto layer = sample.host->ui();
+                const auto f = sample.host->frame();
+                const pre2::platform::VideoFrame picture{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
+                std::vector<u32> pixels;
+                int width = 0, height = 0;
+                if (!window->present_and_read(picture, &layer, pixels, width, height))
+                    throw std::runtime_error(name + ": could not read the renderer: " + SDL_GetError());
+                if (width != output.w || height != output.h)
+                    throw std::runtime_error(name + ": renderer returned " + std::to_string(width) + "x" + std::to_string(height));
+                if (pixels.size() != std::size_t(width) * height)
+                    throw std::runtime_error(name + ": incomplete renderer readback");
+                if (!def::write_png(shots / name, width, height, pixels))
+                    throw std::runtime_error(name + ": PNG write failed: " + std::generic_category().message(errno));
+            });
+        }
+    }
     // Run A: never paused. Right held from frame 30 to frame 90.
     Run a(data, false);
     // Run B: Right held from frame 30; at frame 90 the overlay opens, Right is released inside
@@ -73,38 +121,40 @@ int main(int argc, char** argv) {
     Run b(data, false);
     for (int i = 0; i < 250; ++i) {
         if (i == 30) {
-            a.host->key(Key::Right, true);
-            b.host->key(Key::Right, true);
+            test::key(*a.host, Key::Right, true);
+            test::key(*b.host, Key::Right, true);
         }
         if (i == 90) {
-            a.host->key(Key::Right, false);
+            test::key(*a.host, Key::Right, false);
 
             const LogicalTime t0 = b.now();
             const u64 clamped = b.session->stats().clamped;
-            b.host->key(Key::F10, true);
-            check(b.host->paused() && b.host->overlay().is_open(), "F10 opens the overlay");
-            b.host->key(Key::F10, false);
-            // To the Window tab: the keys below then act on its first row (fullscreen), which
-            // does not change the picture.
-            b.host->key(Key::Tab, true);
-            b.host->key(Key::Tab, false);
-            b.host->key(Key::Right, false);
-            b.host->key(Key::Space, true);
-            b.host->key(Key::Space, false);
-            b.host->key(Key::Enter, true);
+            test::key(*b.host, Key::F10, true);
+            check(test::sheet(*b.host, Host::Menu::Sheet::pause), "F10 opens pause");
+            test::key(*b.host, Key::F10, false);
+            test::key(*b.host, Key::Down, true);
+            test::key(*b.host, Key::Down, false);
+            test::key(*b.host, Key::Enter, true);
+            test::key(*b.host, Key::Enter, false);
+            test::key(*b.host, Key::Right, false);
+            test::key(*b.host, Key::Space, true);
+            test::key(*b.host, Key::Space, false);
+            test::key(*b.host, Key::Enter, true);
             const std::vector<u32> frozen = picture(*b.host);
             for (int k = 0; k < 300; ++k) b.host->advance(kFrame);   // 4.8 s of wall time
             check(b.now() == t0, "logical time frozen while paused");
             check(picture(*b.host) == frozen, "picture frozen while paused");
             // A presentation edit while paused shows at once, at the same instant.
             b.store->active().mode = Mode::Widescreen;
-            b.host->changed(SettingId::Mode);
+            b.host->changed("mode");
             check(b.host->frame().width > 320 && b.now() == t0, "edit applies to the frozen picture");
             b.store->active().mode = Mode::Faithful;
-            b.host->changed(SettingId::Mode);
+            b.host->changed("mode");
             check(picture(*b.host) == frozen, "and back");
-            b.host->key(Key::Esc, true);   // closes the overlay; never reaches the game
-            b.host->key(Key::Esc, false);
+            test::key(*b.host, Key::Esc, true);   // closes the overlay; never reaches the game
+            test::key(*b.host, Key::Esc, false);
+            test::key(*b.host, Key::Esc, true);
+            test::key(*b.host, Key::Esc, false);
             check(!b.host->paused() && !b.host->quit_requested(), "Esc closes the overlay");
             check(b.now() == t0, "closing takes no time");
             b.host->advance(kFrame);
@@ -112,7 +162,7 @@ int main(int argc, char** argv) {
             a.host->advance(kFrame);
             continue;
         }
-        if (i == 150) b.host->key(Key::Enter, false);   // pressed during the pause: never the game's
+        if (i == 150) test::key(*b.host, Key::Enter, false);   // pressed during the pause: never the game's
         a.host->advance(kFrame);
         b.host->advance(kFrame);
     }
@@ -122,20 +172,20 @@ int main(int argc, char** argv) {
     // The pause dialog: Back opens it, Back again resumes; Quit asks the program to end.
     const LogicalTime t1 = b.now();
     b.host->back();
-    check(b.host->pause_menu().is_open(), "Back opens the pause dialog");
+    check(test::sheet(*b.host, Host::Menu::Sheet::pause), "Back opens the pause dialog");
     b.host->advance(kFrame);
     check(b.now() == t1, "pause dialog freezes time");
-    b.host->pad(PadInput::Down, true);   // Settings
-    b.host->pad(PadInput::South, true);
-    check(b.host->overlay().is_open(), "Settings opens the overlay");
-    b.host->pad(PadInput::East, true);
-    check(b.host->pause_menu().is_open() && !b.host->overlay().is_open(), "closing the overlay returns to the dialog");
-    b.host->back();
+    test::pad(*b.host, PadInput::Down, true);   // Settings
+    test::pad(*b.host, PadInput::South, true);
+    check(test::sheet(*b.host, Host::Menu::Sheet::settings), "Settings opens the overlay");
+    test::pad(*b.host, PadInput::East, true);
+    check(test::sheet(*b.host, Host::Menu::Sheet::pause) && !test::sheet(*b.host, Host::Menu::Sheet::settings), "closing the overlay returns to the dialog");
+    test::key(*b.host, Key::Esc, true); test::key(*b.host, Key::Esc, false);
     check(!b.host->paused(), "Back resumes");
-    b.host->pad(PadInput::Guide, true);
-    check(b.host->pause_menu().is_open(), "Guide opens the pause dialog");
-    b.host->pad(PadInput::Up, true);   // Quit (wraps)
-    b.host->key(Key::Enter, true);
+    test::pad(*b.host, PadInput::Guide, true);
+    check(test::sheet(*b.host, Host::Menu::Sheet::pause), "Guide opens the pause dialog");
+    test::pad(*b.host, PadInput::Up, true);   // Quit (wraps)
+    test::key(*b.host, Key::Enter, true);
     check(b.host->quit_requested(), "Quit");
 
     // Touch, in a live game: the stick gives Right, a BASH tap gives one fire press.
@@ -145,20 +195,20 @@ int main(int argc, char** argv) {
         Run late(data, false);
         const auto corner = touch_layout(960, 720).menu;
         const auto tap = [&](bool finger) {
-            late.host->pointer({PointerInput::Phase::down, 7, corner.x, corner.y, finger});
-            late.host->pointer({PointerInput::Phase::up, 7, corner.x, corner.y, finger});
+            test::pointer(*late.host, {PointerInput::Phase::down, 7, corner.x, corner.y, finger});
+            test::pointer(*late.host, {PointerInput::Phase::up, 7, corner.x, corner.y, finger});
         };
         tap(false);
         check(late.host->ui().argb.empty(), "mouse does not enable touchscreen controls");
         tap(true);
         check(!late.host->paused() && !late.host->ui().argb.empty(), "first contact reveals touch controls");
         tap(true);
-        check(late.host->pause_menu().is_open(), "next contact activates the touch control");
+        check(test::sheet(*late.host, Host::Menu::Sheet::pause), "next contact activates the touch control");
     }
     Run t(data, true);
     for (int i = 0; i < 600 && !t.host->touch_gameplay(); ++i) {
-        if (i % 40 == 0) t.host->key(Key::Space, true);   // through the level's start screen
-        if (i % 40 == 10) t.host->key(Key::Space, false);
+        if (i % 40 == 0) test::key(*t.host, Key::Space, true);   // through the level's start screen
+        if (i % 40 == 10) test::key(*t.host, Key::Space, false);
         t.host->advance(kFrame);
     }
     check(t.host->touch_gameplay(), "touch in gameplay context");
@@ -166,9 +216,9 @@ int main(int argc, char** argv) {
     const u64 idle = t.host->ui().version;
     check(t.host->ui().version == idle, "idle controls reuse the same picture");
     const TouchCircle& jump = l.button(TouchButton::Jump);
-    t.host->pointer({PointerInput::Phase::down, 6, jump.x, jump.y});
+    test::pointer(*t.host, {PointerInput::Phase::down, 6, jump.x, jump.y});
     check(t.host->ui().version != idle, "JUMP lights up");
-    t.host->pointer({PointerInput::Phase::up, 6, jump.x, jump.y});
+    test::pointer(*t.host, {PointerInput::Phase::up, 6, jump.x, jump.y});
     t.host->advance(kFrame);
     const u64 released = t.host->ui().version;
     check(released == idle + 2, "JUMP returns to its idle picture");
@@ -176,18 +226,18 @@ int main(int argc, char** argv) {
     p.id = 7;
     p.x = 200;
     p.y = 500;
-    t.host->pointer(p);
+    test::pointer(*t.host, p);
     const u64 planted = t.host->ui().version;
     check(planted != released, "stick appears");
     p.phase = PointerInput::Phase::move;
     p.x += l.stick.r;
-    t.host->pointer(p);
+    test::pointer(*t.host, p);
     check(t.host->ui().version != planted, "stick knob moves");
     const LogicalTime before = t.now();
     for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
     check(t.now() > before, "touch run advances");
     p.phase = PointerInput::Phase::up;
-    t.host->pointer(p);
+    test::pointer(*t.host, p);
     const auto controls = t.host->ui().argb;
     const std::vector<u32> before_pause(controls.begin(), controls.end());
     // The pause corner pauses.
@@ -195,23 +245,27 @@ int main(int argc, char** argv) {
     corner.id = 8;
     corner.x = l.menu.x;
     corner.y = l.menu.y;
-    t.host->pointer(corner);
-    check(t.host->pause_menu().is_open(), "pause corner opens the dialog");
+    test::pointer(*t.host, corner);
+    corner.phase = PointerInput::Phase::up;
+    test::pointer(*t.host, corner);
+    check(test::sheet(*t.host, Host::Menu::Sheet::pause), "pause corner opens the dialog");
     const u64 paused = t.host->ui().version;
-    t.host->back();
+    test::key(*t.host, Key::Esc, true); test::key(*t.host, Key::Esc, false);
     const auto resumed = t.host->ui();
     check(resumed.version != paused && std::vector<u32>(resumed.argb.begin(), resumed.argb.end()) == before_pause,
           "resume restores the identical controls after the dialog used their canvas");
-    // The same corner closes the dialog again.
-    t.host->pointer(corner);
-    corner.phase = PointerInput::Phase::up;
-    t.host->pointer(corner);
-    check(t.host->pause_menu().is_open(), "the press that opened it does not close it");
+    // The released Menu target is hidden and inactive while the sheet is open.
     corner.phase = PointerInput::Phase::down;
-    t.host->pointer(corner);
+    test::pointer(*t.host, corner);
     corner.phase = PointerInput::Phase::up;
-    t.host->pointer(corner);
-    check(!t.host->paused(), "the menu corner closes the dialog");
+    test::pointer(*t.host, corner);
+    check(test::sheet(*t.host, Host::Menu::Sheet::pause), "the press that opened it does not close it");
+    corner.phase = PointerInput::Phase::down;
+    test::pointer(*t.host, corner);
+    corner.phase = PointerInput::Phase::up;
+    test::pointer(*t.host, corner);
+    check(t.host->paused(), "the hidden Menu corner cannot close the dialog");
+    test::key(*t.host, Key::Esc, true); test::key(*t.host, Key::Esc, false);
     // LOOK: offered to a hero at rest, and it moves the view; not offered while he runs.
     const auto look_shown = [&] { return t.host->touch_controls().shown(TouchButton::Look); };
     for (int i = 0; i < 240; ++i) t.host->advance(kFrame);
@@ -219,54 +273,55 @@ int main(int argc, char** argv) {
     const TouchCircle& look = l.button(TouchButton::Look);
     const auto view = [&] { return t.session->game().state().camera.camera_col; };
     const auto from = view();
-    t.host->pointer({PointerInput::Phase::down, 9, look.x, look.y});
+    test::pointer(*t.host, {PointerInput::Phase::down, 9, look.x, look.y});
     for (int i = 0; i < 90; ++i) t.host->advance(kFrame);
     check(view() != from, "LOOK moves the view");
-    t.host->pointer({PointerInput::Phase::up, 9, look.x, look.y});
-    t.host->pointer({PointerInput::Phase::down, 7, 200, 500});
-    t.host->pointer({PointerInput::Phase::move, 7, 200 + l.stick.r, 500});
+    test::pointer(*t.host, {PointerInput::Phase::up, 9, look.x, look.y});
+    test::pointer(*t.host, {PointerInput::Phase::down, 7, 200, 500});
+    test::pointer(*t.host, {PointerInput::Phase::move, 7, 200 + l.stick.r, 500});
     for (int i = 0; i < 60; ++i) t.host->advance(kFrame);
     check(!look_shown(), "no LOOK while he runs");
-    t.host->pointer({PointerInput::Phase::up, 7, 200, 500});
+    test::pointer(*t.host, {PointerInput::Phase::up, 7, 200, 500});
     // The editor of the buttons, from the dialog: JUMP to another place, which counts in play and is saved.
-    const auto finger = [&](PointerInput::Phase phase, float x, float y) { t.host->pointer({phase, 31, x, y}); };
-    const auto tap_editor = [&](TouchEditor::Button b) {
-        const UiLayer u = t.host->ui();   // drawn: the buttons have their places
-        const def::Box r = t.host->touch_editor().button_rect(b);
-        const float k = 960.0f / static_cast<float>(u.width), x = static_cast<float>(r.x + r.w / 2) * k, y = static_cast<float>(r.y + r.h / 2) * k;
+    const auto finger = [&](PointerInput::Phase phase, float x, float y) { test::pointer(*t.host, {phase, 31, x, y, true}); };
+    const auto tap_editor = [&](Host::Menu::Tool b) {
+        const def::Box r = t.host->system_menu().tool_bounds(b);
+        const float k = float(ui_scale(960, 720, true)), x = static_cast<float>(r.x + r.w / 2) * k, y = static_cast<float>(r.y + r.h / 2) * k;
         finger(PointerInput::Phase::down, x, y);
         finger(PointerInput::Phase::up, x, y);
     };
-    t.host->back();
-    check(t.host->pause_menu().is_open(), "the dialog again");
+    t.host->open_pause();
+    check(test::sheet(*t.host, Host::Menu::Sheet::pause), "the dialog again");
     t.host->open_touch_editor();
-    check(t.host->touch_editor().is_open() && t.host->paused() && !t.host->pause_menu().is_open(), "the editor instead of the dialog");
+    check(test::sheet(*t.host, Host::Menu::Sheet::touch) && t.host->paused() && !test::sheet(*t.host, Host::Menu::Sheet::pause), "the editor instead of the dialog");
     const LogicalTime frozen = t.now();
     finger(PointerInput::Phase::down, jump.x, jump.y);
-    t.host->pointer({PointerInput::Phase::up, 32, jump.x, jump.y});
-    check(t.host->touch_editor().is_open(), "a second finger cannot finish the captured drag");
+    test::pointer(*t.host, {PointerInput::Phase::up, 32, jump.x, jump.y, true});
+    check(test::sheet(*t.host, Host::Menu::Sheet::touch), "a second finger cannot finish the captured drag");
     finger(PointerInput::Phase::move, 500, 600);
     finger(PointerInput::Phase::up, 500, 600);
     t.host->advance(kFrame);
     check(t.now() == frozen, "the game stands still");
-    tap_editor(TouchEditor::Button::Done);
-    check(!t.host->touch_editor().is_open() && t.host->pause_menu().is_open(), "Done leads back to the dialog");
-    check(t.store->active().touch.spots[0] != default_touch_spot(TouchPart::Jump) && t.store->saved().values.touch == t.store->active().touch, "and saves");
-    t.host->back();
+    tap_editor(Host::Menu::Tool::apply);
+    check(!test::sheet(*t.host, Host::Menu::Sheet::touch) && test::sheet(*t.host, Host::Menu::Sheet::pause), "Done leads back to the dialog");
+    check(t.store->layout()->anchors()[0] != default_touch_spot(TouchPart::Jump), "and saves");
+    test::key(*t.host, Key::Esc, true); test::key(*t.host, Key::Esc, false);
     finger(PointerInput::Phase::down, 500, 600);
     check(t.host->touch_controls().held(TouchButton::Jump), "JUMP is where it was put");
     finger(PointerInput::Phase::up, 500, 600);
     // Cancel; and the keys of the pause: Back keeps what was done.
-    t.host->back();
+    t.host->open_pause();
     t.host->open_touch_editor();
-    const TouchArrangement kept = t.store->active().touch;
+    const auto kept = std::vector<TouchSpot>(t.store->layout()->anchors().begin(), t.store->layout()->anchors().end());
     t.host->ui();
-    tap_editor(TouchEditor::Button::LeftHanded);
-    tap_editor(TouchEditor::Button::Cancel);
-    check(t.host->pause_menu().is_open() && t.store->active().touch == kept, "Cancel");
+    tap_editor(Host::Menu::Tool::mirror);
+    tap_editor(Host::Menu::Tool::cancel);
+    check(test::sheet(*t.host, Host::Menu::Sheet::pause) && std::ranges::equal(t.store->layout()->anchors(), kept), "Cancel");
     // PAUSE is the game's own key P.
-    t.store->active().touch.spots[static_cast<std::size_t>(TouchPart::Pause)].hidden = false;
-    t.host->back();
+    t.store->layout()->begin();
+    t.store->layout()->toggle(unsigned(TouchPart::Pause));
+    t.store->layout()->finish(true);
+    test::key(*t.host, Key::Esc, true); test::key(*t.host, Key::Esc, false);
     t.host->set_window(960, 720);
     for (int i = 0; i < 120; ++i) t.host->advance(kFrame);
     const TouchCircle pause = t.host->touch_controls().layout().button(TouchButton::Pause);
@@ -279,33 +334,30 @@ int main(int argc, char** argv) {
         check(still() == stops && t.host->touch_gameplay(), stops ? "PAUSE stops the game" : "and lets it go on");
     }
     // Giving up the life costs one, ending the game leads to the menu; both from the dialog.
-    const auto choose = [&](UiAction::Kind item) {
-        t.host->back();
-        const PauseMenu& menu = t.host->pause_menu();
-        int at = 0;
-        while (at < menu.item_count() && menu.item_at(at).kind != item) ++at;
-        check(at < menu.item_count(), "the dialog offers it");
-        for (int i = 0; i < at; ++i) {
-            t.host->key(Key::Down, true);
-            t.host->key(Key::Down, false);
+    const auto choose = [&](std::string_view item) {
+        t.host->open_pause();
+        const auto& menu = t.host->system_menu();
+        check(menu.bounds(item).w > 0, "the dialog offers it");
+        for (int i = 0; i < 10 && menu.selected() != item; ++i) {
+            test::key(*t.host, Key::Down, true);
+            test::key(*t.host, Key::Down, false);
         }
-        t.host->key(Key::Enter, true);
-        t.host->key(Key::Enter, false);
+        check(menu.selected() == item, "select by stable ID");
+        test::key(*t.host, Key::Enter, true);
+        test::key(*t.host, Key::Enter, false);
         check(!t.host->paused(), "and the game goes on");
     };
     const auto lives = [&] { return static_cast<int>(t.session->game().state().game.lives); };
     const int had = lives();
-    choose(UiAction::Kind::LoseLife);
+    choose("lose_life");
     for (int i = 0; i < 400; ++i) t.host->advance(kFrame);
     check(lives() == had - 1 && t.host->touch_gameplay(), "one life less, and the level again");
-    choose(UiAction::Kind::EndGame);
+    choose("end_game");
     for (int i = 0; i < 3000 && t.host->touch_gameplay(); ++i) t.host->advance(kFrame);
     check(!t.host->touch_gameplay(), "the game is over");
-    t.host->back();
-    bool gives_up = false;
-    for (int i = 0; i < t.host->pause_menu().item_count(); ++i) gives_up = gives_up || t.host->pause_menu().item_at(i).kind == UiAction::Kind::LoseLife;
-    check(!gives_up, "nothing to give up outside a game");
-    t.host->back();
+    t.host->open_pause();
+    check(t.host->system_menu().bounds("lose_life").w == 0, "nothing to give up outside a game");
+    test::key(*t.host, Key::Esc, true); test::key(*t.host, Key::Esc, false);
     const int width = t.host->ui().width;
     t.host->set_window(1080, 720);
     check(t.host->ui().width != width, "touch picture follows window size");
@@ -319,9 +371,9 @@ int main(int argc, char** argv) {
             d.id = 21;
             d.x = x;
             d.y = y;
-            c.host->pointer(d);
+            test::pointer(*c.host, d);
             d.phase = PointerInput::Phase::up;
-            c.host->pointer(d);
+            test::pointer(*c.host, d);
         };
         const auto run = [&](int frames) {
             for (int i = 0; i < frames; ++i) c.host->advance(kFrame);
