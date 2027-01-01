@@ -1,7 +1,7 @@
 // Authored world regions for presentation-only widescreen: which world
 // rectangle a view may show beyond the simulation's 320x176 window, and where a wider window
 // rests. Port of pre2_recon native/level_regions.c (pre2_region_for_view, the presentation
-// tables, the cave records, the backing policy) and present_motion.c (pre2_present_window),
+// geometry) and present_motion.c (pre2_present_window),
 // commit 314aa21537ec5cef08722405405d7ef663025fdd. Pure functions of the Scene.
 //
 // present_window places the presentation window (the simulation's camera, centred) and gives the
@@ -22,7 +22,6 @@ struct AuthoredRegion {
     WorldRect bounds;
     u16 id = 0;                  // level number, cave ordinal (16..59), or 80..83 (see regions.cpp)
     bool fixed_screen = false;   // a locked room: the original moving 320 aperture, centred
-    bool proven_extent = false;  // false: only the published aperture is established
 };
 
 // The region the view of `scene` (a Gameplay scene with a World image) belongs to.
@@ -39,9 +38,5 @@ struct PresentWindow {
     AuthoredRegion region;
 };
 PresentWindow present_window(const Scene& scene, double x, double y, int w, int h);
-
-// The level-lifetime backing columns that are world scenery (pre2_region_backing_policy):
-// levels 9 and 14 end at column 20 (level 9 keeps its panel graphics in columns 20..49).
-int backing_end_column(int level);
 
 }  // namespace pre2::render

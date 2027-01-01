@@ -10,7 +10,7 @@ bool eq(const SceneSprite& a, const SceneSprite& b) {
     return a.slot == b.slot && a.id == b.id && a.gen == b.gen && a.frame == b.frame && a.mirror == b.mirror && a.pass == b.pass &&
            a.effect_phase() == b.effect_phase() &&
              a.player_clip_start == b.player_clip_start && a.player_clip_frame == b.player_clip_frame &&
-             a.gorilla_part == b.gorilla_part && a.gorilla_pose == b.gorilla_pose && a.gorilla_mirrored == b.gorilla_mirrored &&
+             a.gorilla_part == b.gorilla_part && a.gorilla_pose == b.gorilla_pose &&
            a.screen_space == b.screen_space && a.margin_only == b.margin_only && a.object == b.object && a.world_x == b.world_x &&
            a.world_y == b.world_y && a.screen_x == b.screen_x && a.screen_y == b.screen_y;
 }
@@ -42,7 +42,7 @@ bool eq_game(const GameplayScene& a, const GameplayScene& b) {
     if (a.surface != b.surface || a.camera_x != b.camera_x || a.camera_y != b.camera_y || a.fine_scroll != b.fine_scroll ||
         a.shake_rows != b.shake_rows || a.view_width != b.view_width || a.view_height != b.view_height || a.camera_cut != b.camera_cut ||
         a.level_flags != b.level_flags || a.room != b.room || a.camera_limit_column != b.camera_limit_column ||
-        a.camera_limit_row != b.camera_limit_row || a.foreground_enabled != b.foreground_enabled || a.map != b.map ||
+        a.authored_camera_limit_column != b.authored_camera_limit_column || a.locked_arrival != b.locked_arrival || a.foreground_enabled != b.foreground_enabled || a.map != b.map ||
         a.anim_phase != b.anim_phase || a.modern != b.modern)
         return false;
     for (std::size_t i = 0; i < a.paints.size(); ++i)
@@ -60,25 +60,23 @@ bool eq_screen(const ScreenScene& a, const ScreenScene& b) {
     return a.scroll == b.scroll;
 }
 
-bool compare(const Scene& a, const Scene& b, bool palette_and_progress) {
+}  // namespace
+
+bool same_picture(const Scene& a, const Scene& b) {
     if (a.kind != b.kind || a.sim_frame != b.sim_frame || a.sim_step != b.sim_step || a.level != b.level ||
         a.level_epoch != b.level_epoch || a.blank != b.blank)
         return false;
-    if (palette_and_progress && a.palette != b.palette) return false;
+    if (a.palette != b.palette) return false;
     const Transition& s = a.transition;
     const Transition& t = b.transition;
     if (s.kind != t.kind || s.phase != t.phase || s.steps != t.steps || s.centre_x != t.centre_x || s.centre_y != t.centre_y ||
         s.radius != t.radius || s.iris_bottom_row != t.iris_bottom_row || !eq_list(s.iris_passes, t.iris_passes) ||
         !eq_list(s.iris_sprites, t.iris_sprites))
         return false;
-    if (palette_and_progress && s.step != t.step) return false;
+    if (s.step != t.step) return false;
     return eq_game(a.game, b.game) && (a.kind != SceneKind::Screen || eq_screen(a.screen, b.screen));
 }
 
-}  // namespace
-
-bool same_picture(const Scene& a, const Scene& b) { return compare(a, b, true); }
 bool same_hud(const HudStrip& a, const HudStrip& b) { return eq_list(a.elements, b.elements); }
-bool same_image(const Scene& a, const Scene& b) { return compare(a, b, false); }
 
 }  // namespace pre2::render

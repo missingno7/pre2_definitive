@@ -21,6 +21,11 @@ inline constexpr u8 kLevelGorillaPart2 = 13;
 inline constexpr u8 kLevelFinalRun = 14;        // leaving the view here is the ending, not a death
 inline constexpr u8 kLevelSnowPart2 = 15;       // with wind and drifting snow
 
+// Only these levels have a 20-column world backing.
+constexpr int backing_end_column(unsigned level) {
+    return level == kLevelMinotaur || level == kLevelFinalRun ? 20 : 256;
+}
+
 // Levels 8 and 9 are played in expert mode only: a beginner sees the CASTLE picture instead.
 inline constexpr u8 kFirstExpertOnlyLevel = kLevelCastleGorilla;
 

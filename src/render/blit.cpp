@@ -34,6 +34,11 @@ u16 step_source(u16 offset, bool mirror, int bytes) { return static_cast<u16>(of
 // it is ORed in. Pixels outside the drawable area are left alone.
 void plot_byte(Canvas& canvas, int width, int height, int x, int y, u8 mask, u8 colour, bool clear) {
     if (y < 0 || y >= height) return;
+    if (const auto& clip = canvas.sprite_exclusion; clip && y >= (*clip)[1] && y < (*clip)[3]) {
+        const int from = std::clamp((*clip)[0] - x, 0, 8);
+        const int to = std::clamp((*clip)[2] - x, 0, 8);
+        mask &= static_cast<u8>((0xff << (8 - from)) | (0xff >> to));
+    }
     for (int i = 0; i < 8; ++i) {
         if (!(mask & (0x80 >> i)) || x + i < 0 || x + i >= width) continue;
         u8& p = canvas.at(x + i, y);
@@ -210,7 +215,7 @@ void draw_sprite(const SceneSprite& sprite, const Cel& cel, int x, int y, int wi
 
 bool draw_indexed(const SceneSprite& sprite, const Cel& cel, const assets::SpriteSheet& sheet,
                   int x, int y, int height, Canvas& canvas) {
-    if (!cel.source->linear(cel.frame) || cel.frame >= sheet.frames.size() ||
+    if (canvas.terrain_sources || !cel.source->linear(cel.frame) || cel.frame >= sheet.frames.size() ||
         !cel.w || !cel.h || height <= 0 || height > canvas.height || canvas.width > 8192) return false;
     const auto& art = sheet.frames[cel.frame];
     if (art.width != cel.w || art.height != cel.h) return false;
@@ -221,6 +226,8 @@ bool draw_indexed(const SceneSprite& sprite, const Cel& cel, const assets::Sprit
     if (x < -cel.w || x >= canvas.width) return true;
     // The mirrored row includes the transparent padding after its last pixel.
     if (sprite.mirror) x += 8 * cel.row - cel.w;
+    if (const auto& clip = canvas.sprite_exclusion; clip &&
+        x < (*clip)[2] && x + cel.w > (*clip)[0] && y < (*clip)[3] && y + cel.h > (*clip)[1]) return false;
     def::SpriteInk ink{0, sprite.mirror, {}, kAllPlanes};
     if (sprite.pass == SpritePass::Black) ink.silhouette = 0;
     if (sprite.pass == SpritePass::Flash) ink.silhouette = kAllPlanes;

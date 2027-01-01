@@ -22,6 +22,7 @@ struct Canvas {
     int height;
     PackRaster* pack{};
     int* terrain_sources{};
+    std::optional<std::array<int, 4>> sprite_exclusion{};
     u8& at(int x, int y) {
         const auto i = static_cast<std::size_t>(y) * width + x;
         if (pack) pack->heads[i] = -1;

@@ -185,19 +185,11 @@ struct SceneSprite {
     i16 screen_y = 0;       // SpriteTopRow): camera, FineScroll and ShakeRows already applied
     u8 gorilla_part = 0xFF; // authored part, independent of the slot's painter order
     u8 gorilla_pose{};
-    bool gorilla_mirrored{};
     u8 player_clip_start{0xff}, player_clip_frame{};
-    bool burst_pickup = false;
-    u16 gorilla_frame = 0xffff;
     def::VisualId visual_id() const {
         // The margin and the draw list show the same recorded object.
         return pre2::visual_id(slot, gen, object);
     }
-    u16 gorilla_script = 0xffff;
-    i16 gorilla_root_x{}, gorilla_root_y{};
-    u32 gorilla_generation{};
-    u8 creature_handler = 0xff;
-    u8 actor_state{};
 };
 
 // A normal pass between black passes still belongs to the same hurt interval.
@@ -412,7 +404,8 @@ struct GameplayScene {
     assets::LevelFlags level_flags{};   // LevelFlags as is
     u8 room = 0;                // ScrollFollowGate (set by TryCaveTrigger)
     u16 camera_limit_column = 0;    // CameraRightLimitCol (conditional, not a hard clamp: camera.md)
-    u16 camera_limit_row = 0;       // max(MapRows - 11, 0) (ScrollViewDown)
+    u16 authored_camera_limit_column = 236; // Immutable CameraRightLimitCol from the level header.
+    bool locked_arrival = false;   // A loaded locked cave record at this exact camera position.
     bool foreground_enabled = false;   // OptionBits bit 1 (FRONT.SQZ loaded)
     // The modern camera's controller at this image (CopyRingWindowToPage; developer overlay).
     ModernCameraView modern;
@@ -565,10 +558,7 @@ struct Scene {
     GameplayScene game;     // kind == Gameplay
     ScreenScene screen;     // kind == Screen
 
-    // The planar publication stays authoritative for pixels and its interleaved draw passes.
-    // Build the portable view only for consumers that need it.
-    def::SceneSnapshot objects() const;
-    std::vector<def::SceneText> text() const;
+
 };
 
 }  // namespace pre2

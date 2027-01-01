@@ -37,7 +37,7 @@
 #include "core/logical_time.hpp"
 #include "render/faithful.hpp"
 #include "render/presenter.hpp"
-#include "render/regions.hpp"
+#include "game/levels.hpp"
 #include "runtime/game.hpp"
 
 namespace {
@@ -204,7 +204,7 @@ void run_play(const assets::AssetStore& store, const render::PresenterAssets& pa
     // rule asks for is the front graphic's, else the first that is not.
     const auto evaluate = [&](const ViewInfo& v, const render::CameraDebug& d, LogicalTime at, Totals& t_out) -> std::string {
         const assets::LevelAssets& lv = pa.levels[v.level];
-        const int last_column = render::backing_end_column(lv.info.id);
+        const int last_column = backing_end_column(lv.info.id);
         // The cells the rule asks for: DrawForegroundOverSprites' neighbourhood of each sprite at
         // its place in this picture (a margin sprite's only outside the simulation's window).
         // value 1: required everywhere; 2: required outside the window only.

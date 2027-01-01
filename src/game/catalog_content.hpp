@@ -38,11 +38,8 @@ inline std::span<const u8> gorilla_script(unsigned start) {
     return {first, std::find_if(first, script.end(), [](u8 op) { return op >= 0x80; })};
 }
 
-constexpr std::uint64_t gorilla_script_key(unsigned start, bool mirror) { return 1 + start * 2 + mirror; }
-constexpr std::uint64_t gorilla_pose_key(unsigned op, bool mirror) { return 256 + op * 2 + mirror; }
-constexpr std::uint64_t player_look(unsigned start, bool mirror) {
-    return player_clip_key(static_cast<u8>(start)) | (std::uint64_t(mirror) << 16);
-}
+constexpr std::uint64_t gorilla_script_key(unsigned start) { return 1 + start; }
+constexpr std::uint64_t gorilla_pose_key(unsigned op) { return 256 + op; }
 inline constexpr std::uint64_t player_null_look = 1ull << 24;
 
 } // namespace pre2::content

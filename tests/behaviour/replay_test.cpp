@@ -28,6 +28,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -37,7 +38,11 @@
 #include "assets/store.hpp"
 #include "audio/pack.hpp"
 #include "audio/enhanced_engine.hpp"
+#include "game/boss_internal.hpp"
+#include "game/captions.hpp"
 #include "game/catalog_content.hpp"
+#include "game/effects_internal.hpp"
+#include "game/pools.hpp"
 #include "game/levels.hpp"
 #include "game/present.hpp"
 #include "game/records.hpp"
@@ -52,90 +57,249 @@ namespace {
 using namespace pre2;
 using Facts = std::map<std::string, std::string>;
 
+constexpr std::array hud_roles{"hud-lives", "hud-score", "hud-energy", "hud-bonus", "hud-strip"};
+
+std::vector<def::SceneText> caption_runs(const Scene& scene) {
+    const auto& [kind, game, screen] = std::tie(scene.kind, scene.game, scene.screen);
+    std::vector<def::SceneText> lines;
+    const auto append = [&](unsigned glyph, char32_t ch, int x, int y, int advance,
+                            std::string_view role, std::string_view font) {
+        def::append_scene_glyph(def::scene_text_run(lines, role, font, {double(x), double(y)}, advance), glyph, ch);
+    };
+    if (kind == SceneKind::Screen && screen.kind == ScreenKind::TextPage)
+        for (unsigned i = 0; i < screen.text_count; ++i) {
+            const auto& cell = screen.text[i];
+            append(cell.character, cell.character < 128 ? char32_t(cell.character) : U'\ufffd',
+                   cell.x, cell.y, 8, "credits", "pre2/credits");
+        }
+    if (kind == SceneKind::Screen && screen.kind == ScreenKind::Scroll)
+        scroll_captions(screen.scroll, [&](std::string_view text, int x, int y, int advance, std::string_view role) {
+            for (const unsigned char ch : text) {
+                append(ch == ' ' ? 0xff : caption_glyph(static_cast<char>(ch)),
+                       ch < 128 ? char32_t(ch) : U'\ufffd', x, y, advance, role, "pre2/caption");
+                x += advance;
+            }
+        });
+    if (kind == SceneKind::Gameplay) {
+        for (const auto& cell : game.hud.elements)
+            if ((cell.art == HudArt::Glyph || cell.art == HudArt::Digit) && cell.index < 10)
+                append(cell.index, char32_t('0' + cell.index), cell.x, cell.y + kHudTop, 16,
+                       hud_roles[static_cast<std::size_t>(cell.field)],
+                       cell.art == HudArt::Glyph ? "pre2/hud-glyph" : "pre2/hud-digit");
+        for (const auto& cell : game.panel)
+            if (cell.art == HudArt::Digit && cell.index < 10)
+                append(cell.index, char32_t('0' + cell.index), cell.x, cell.y, 16, "tally", "pre2/hud-digit");
+            else if (cell.art == HudArt::SpriteGlyph && cell.index <= 26)
+                append(cell.index, cell.index == 26 ? U'%' : char32_t('A' + cell.index),
+                       cell.x, cell.y, 16, "tally", "pre2/tally");
+    }
+    return lines;
+}
+
 struct CatalogRoutes {
     explicit CatalogRoutes(const assets::AssetStore& store)
         : catalog(make_catalog(store)), audit(catalog) {}
 
-    void observe(const Scene& scene, std::uint64_t route, std::span<const def::SoundEmission> cues) {
-        auto objects = scene.objects();
-        const auto text = scene.text();
-        const auto snapshot = def::catalog_scene(
-            def::SceneSnapshot{(route << 32) | objects.epoch(), objects.camera(),
-                {objects.objects().begin(), objects.objects().end()}, objects.discontinuity()}, text);
+    void observe(const Scene& scene, const GameState& state, std::uint64_t route,
+                 std::span<const def::SoundEmission> cues) {
+        const auto epoch = (route << 32) | scene.level_epoch;
+        if (epoch != observed_epoch) {
+            observed_epoch = epoch;
+            actor_states.clear();
+            gorilla_stamp = {};
+        }
+        const auto& game = scene.game;
+        const bool gameplay = scene.kind == SceneKind::Gameplay;
+        const bool sprite_screen = scene.kind == SceneKind::Screen &&
+            (scene.screen.kind == ScreenKind::IntroScene || scene.screen.kind == ScreenKind::GameOver);
+        const def::Point2 camera = gameplay ? def::Point2{double(game.camera_x), double(game.camera_y)} : def::Point2{};
+        std::vector<def::VisualObject> objects;
         std::vector<def::CatalogInstance> instances;
-        bool hero_blink = false;
-        bool panel = false;
-        unsigned gorilla_parts = 0, gorilla_drawn = 0;
-        const SceneSprite* gorilla_sample = nullptr;
-        for (const auto& sprite : scene.game.sprites) {
+        bool hero_blink = false, panel = false;
+        unsigned gorilla_drawn = 0;
+        std::array<const SceneSprite*, kBossPartSlots> gorilla_parts{};
+        const auto add = [&](def::VisualId id, std::uint64_t key, def::LogicalSize size, double x, double y,
+                             std::string_view role) -> def::VisualObject& {
+            auto& object = objects.emplace_back(def::VisualObject{id, key, size, {x + camera.x, y + camera.y}, {}});
+            object.role = role;
+            return object;
+        };
+        const auto sprite_object = [&](const SceneSprite& sprite, std::uint64_t key, std::string_view role) -> def::VisualObject& {
+            def::LogicalSize size;
+            if (sprite.frame < tables::kFrameMetrics.size()) {
+                const auto& cel = tables::kFrameMetrics[sprite.frame];
+                size = {double(cel.width), double(cel.height)};
+            }
+            auto& object = add(sprite.visual_id(), key, size, sprite.screen_x, sprite.screen_y, role);
+            object.effect = sprite.pass;
+            object.effect_phase = sprite.effect_phase();
+            object.mirrored = sprite.mirror;
+            return object;
+        };
+        const auto player = std::ranges::find(game.sprites, kSlotPlayer, &SceneSprite::slot);
+        for (const auto& sprite : game.sprites) {
+            if (!gameplay && !sprite_screen) break;
+            const bool valid = sprite.frame < tables::kFrameMetrics.size();
+            if (!valid && sprite.slot != kSlotPlayer) continue;
             if (sprite.gorilla_part != 0xff) {
-                if (!gorilla_sample) gorilla_sample = &sprite;
-                ++gorilla_parts;
+                gorilla_parts[sprite.slot - kSlotBossPart0] = &sprite;
                 if (!sprite.margin_only) ++gorilla_drawn;
                 continue;
             }
-            const auto* visual = snapshot.find(sprite.visual_id());
-            if (!visual) continue;
-            def::CatalogInstance instance{visual->id, 0, visual->asset, {}, {}, sprite.mirror ? "left" : "right"};
-            const auto role = role_of(sprite.slot).role;
+            const auto [role, slot] = role_of(sprite.slot);
+            const auto kind = world_object_kind(sprite.object);
+            const auto record = world_object_index(sprite.object);
+            const bool margin = sprite.slot >= kMarginSlotBase;
+            auto label = !margin ? content::roles[unsigned(role)] :
+                kind == WorldObjectKind::Spawner ? "creature" : kind == WorldObjectKind::Pickup ? "pickup" :
+                kind == WorldObjectKind::Terrain ? "platform" : "margin";
+            auto& object = sprite_object(sprite, valid ? sprite.frame : 0, label);
+            if (sprite.attached && player != game.sprites.end()) {
+                object.owner = object.parent = player->visual_id();
+                object.position = {double(sprite.screen_x - player->screen_x), double(sprite.screen_y - player->screen_y)};
+            }
+            def::CatalogInstance instance{object.id, content::sprite_role + unsigned(role), object.asset,
+                                          {}, {}, sprite.mirror ? "left" : "right"};
+            const bool live = scene.level_epoch == state.present.level_epoch &&
+                sprite.effect_step == state.present.sim_step &&
+                (margin || sprite.gen == state.present.slot_generation[sprite.slot]);
             if (sprite.slot == kSlotPlayer) {
                 instance.object = content::player;
-                if (visual->animation) {
-                    instance.look = content::player_look(sprite.player_clip_start, sprite.mirror);
+                object.animation = player_clip_phase(sprite.player_clip_start, sprite.player_clip_frame);
+                if (object.animation) {
+                    instance.look = object.animation->clip;
                     const auto clip = std::ranges::find_if(player_clips, [&](const auto& candidate) {
                         return tables::kAnimSeqPtrTable[index_of(candidate.action)].index == sprite.player_clip_start;
                     });
                     if (clip != player_clips.end()) instance.state = clip->name;
-                    if (visual->effect_phase && visual->effect_phase->kind == def::EffectKind::Blink)
-                        hero_blink |= visual->effect_phase->progress > 0 && visual->effect_phase->progress < 1;
-                } else if (visual->size.width == 0) {
+                    instance.parts.push_back({sprite.frame, 0, 0});
+                    if (object.effect_phase && object.effect_phase->kind == def::EffectKind::Blink)
+                        hero_blink |= object.effect_phase->progress > 0 && object.effect_phase->progress < 1;
+                } else if (!valid) {
                     instance.look = content::player_null_look;
                     instance.state = "null script";
                 } else instance.state = "direct pose";
-            } else if (sprite.creature_handler < std::size(content::creatures)) {
-                instance.object = content::creature + sprite.creature_handler;
-                const unsigned state = sprite.slot >= kMarginSlotBase ? 3 :
-                    sprite.actor_state == kCreatureDying ? 2 : sprite.actor_state >= kCreatureCommitted ? 1 : 0;
-                instance.state = content::creature_states[state];
-            } else if (role == SlotRole::BossPart && scene.level == kLevelTower) {
-                instance.object = content::tree;
-                instance.state = content::tree_states[sprite.actor_state];
-            } else if (role == SlotRole::Particle) {
-                instance.object = content::sprite_role + unsigned(role);
-                instance.state = content::particle_states[sprite.burst_pickup];
-            } else {
-                const auto found = std::ranges::find(content::roles, visual->role);
-                if (found != std::end(content::roles)) instance.object = content::sprite_role + (found - content::roles);
-            }
-            if (instance.object && (visual->size.width > 0 || instance.object == content::player))
-                instances.push_back(std::move(instance));
-        }
-        if (gorilla_sample) {
-            const auto& sprite = *gorilla_sample;
-            const def::VisualId id{content::gorilla_root_slot, sprite.gorilla_generation};
-            if (const auto* visual = snapshot.find(id)) {
-                const bool mirror = sprite.gorilla_mirrored;
-                def::CatalogInstance instance{id, content::gorilla, content::gorilla_pose_key(sprite.gorilla_pose, mirror),
-                    "unlatched pose", {}, mirror ? "right" : "left"};
-                if (visual->animation) {
-                    instance.look = visual->animation->clip;
-                    const auto script = std::ranges::find_if(content::gorilla_scripts, [&](const auto& declared) {
-                        return declared.start.index == sprite.gorilla_script;
-                    });
-                    if (script != std::end(content::gorilla_scripts)) instance.state = script->name;
+            } else if (kind == WorldObjectKind::Spawner && record < std::size(state.live.spawners.records)) {
+                if (live) {
+                    const auto type = state.live.spawners.records[record].kind & assets::kSpawnerKindMask;
+                    if (type < tables::kCreatureHandlers.size()) {
+                        const auto phase = margin ? 3 : creature_at(state, slot).state;
+                        actor_states[object.id] = {content::creature + unsigned(tables::kCreatureHandlers[type]),
+                            content::creature_states[margin ? 3 : phase == kCreatureDying ? 2 : phase >= kCreatureCommitted ? 1 : 0]};
+                    }
                 }
-                if (gorilla_parts != kBossPartSlots) instance.check = def::CatalogInstance::Check::partial;
+            } else if (role == SlotRole::BossPart && scene.level == kLevelTower) {
+                if (live) actor_states[object.id] = {content::tree, content::tree_states[index_of(state.level5.tree_phase)]};
+            } else if (role == SlotRole::Particle) {
+                if (live) {
+                    const bool touchable = particle_at(state, slot).life <= effects_detail::kParticleTouchableLife &&
+                        effects_detail::can_be_taken(sprite.frame);
+                    actor_states[object.id] = {instance.object, content::particle_states[touchable]};
+                }
+            }
+            if (const auto remembered = actor_states.find(object.id); remembered != actor_states.end()) {
+                std::tie(instance.object, instance.state) = remembered->second;
+                if (instance.state == "touchable") object.role = "burst-pickup";
+            } else if (margin) {
+                const auto found = std::ranges::find(content::roles, label);
+                instance.object = found == std::end(content::roles) ? 0 : content::sprite_role + (found - content::roles);
+            }
+            if (instance.object && (object.size.width > 0 || sprite.slot == kSlotPlayer))
+                instances.push_back(std::move(instance));
+        }
+        const auto first = std::ranges::find_if(gorilla_parts, [](auto part) { return part != nullptr; });
+        if (first != gorilla_parts.end()) {
+            const auto& sample = **first;
+            const auto op = sample.gorilla_pose & ~boss_detail::kLoweredPose;
+            const bool mirror = sample.mirror != frame_mirrored(tables::kBossOpTable[op].frames[sample.gorilla_part]);
+            const auto pose = boss_detail::compute_gorilla_pose(static_cast<u8>(op), 0, 0, mirror,
+                (sample.gorilla_pose & boss_detail::kLoweredPose) != 0);
+            const auto& cel = tables::kFrameMetrics[sample.frame];
+            const auto hot_x = static_cast<i8>(sample.mirror ? cel.width - cel.hot_x : cel.hot_x);
+            const int root_x = sample.screen_x + hot_x - pose[sample.gorilla_part].x;
+            const int root_y = sample.screen_y - static_cast<i8>(cel.hot_y) + cel.height - pose[sample.gorilla_part].y;
+            if (sample.effect_step == state.present.sim_step && state.present.level_epoch == scene.level_epoch)
+                gorilla_stamp = {state.present.slot_generation[kSlotBossPart0], state.boss.fight.anim_latch.index,
+                                 static_cast<unsigned>(state.boss.boss_anim_cursor.index - 1)};
+            const auto [generation, start, cursor] = gorilla_stamp;
+            const def::VisualId id{content::gorilla_root_slot, generation};
+            auto& root = add(id, 0, {}, root_x, root_y, "gorilla");
+            def::CatalogInstance instance{id, content::gorilla, content::gorilla_pose_key(sample.gorilla_pose),
+                                          "unlatched pose", {}, mirror ? "right" : "left"};
+            const auto script = content::gorilla_script(start);
+            if (cursor >= start && cursor - start < script.size() && script[cursor - start] == sample.gorilla_pose) {
+                instance.look = content::gorilla_script_key(start);
+                root.animation = def::AnimationPhase{instance.look, (cursor - start + 0.5) / double(script.size())};
+                const auto declared = std::ranges::find_if(content::gorilla_scripts, [&](const auto& candidate) {
+                    return candidate.start.index == start;
+                });
+                if (declared != std::end(content::gorilla_scripts)) instance.state = declared->name;
+            }
+            for (auto part = gorilla_parts.rbegin(); part != gorilla_parts.rend(); ++part) {
+                if (!*part) continue;
+                const auto& sprite = **part;
+                const auto key = gorilla_part_key(sprite.gorilla_part, sprite.frame);
+                auto& object = sprite_object(sprite, key, content::gorilla_roles[sprite.gorilla_part]);
+                object.parent = object.owner = id;
+                object.position = {double(sprite.screen_x - root_x), double(sprite.screen_y - root_y)};
+                const double x = mirror ? -object.position.x - object.size.width : object.position.x;
+                instance.parts.push_back({key, x, object.position.y, sprite.mirror != mirror, object.role});
+            }
+            if (instance.parts.size() != kBossPartSlots) instance.check = def::CatalogInstance::Check::partial;
+            instances.push_back(std::move(instance));
+        }
+        if (gameplay && game.world_valid() && scene.level == kLevelMinotaur && game.minotaur_panel) {
+            const auto& record = *game.minotaur_panel;
+            const def::VisualId id{content::minotaur_slot, 0};
+            const int left = record.column * 16;
+            const int top = record.row * 16 - game.fine_scroll + game.shake_rows;
+            def::CatalogInstance instance{id, content::minotaur, content::minotaur_look(record.pose),
+                                          record.defeated ? "defeated" : "fighting"};
+            for (unsigned y = 0; y < MinotaurPanel::rows; ++y)
+                for (unsigned x = 0; x < MinotaurPanel::columns; ++x) {
+                    if (record.row + y >= kPaintRows || record.column + x >= kPaintColumns) continue;
+                    const auto& cell = game.paints[(record.row + y) * kPaintColumns + record.column + x];
+                    if (!cell.minotaur_panel) continue;
+                    const auto key = level_tile_key(scene.level, cell.tile);
+                    add({id.slot + 1 + y * MinotaurPanel::columns + x, 0}, key, {16, 16},
+                        left + x * 16, top + int(y * 16), "panel tile").owner = id;
+                    instance.parts.push_back({key, double(x * 16), double(y * 16)});
+                }
+            if (!instance.parts.empty()) {
+                add(id, 0, {}, left, top, "minotaur");
+                panel = instance.parts.size() == MinotaurPanel::columns * MinotaurPanel::rows;
+                if (!panel) instance.check = def::CatalogInstance::Check::partial;
                 instances.push_back(std::move(instance));
             }
         }
-        if (const def::VisualId id{content::minotaur_slot, 0}; snapshot.find(id)) {
-            const auto& record = *scene.game.minotaur_panel;
-            const auto parts = std::ranges::count(snapshot.objects(), id, &def::VisualObject::visual_owner);
-            panel = parts == 1 + MinotaurPanel::columns * MinotaurPanel::rows;
-            instances.push_back({id, content::minotaur, content::minotaur_look(record.pose),
-                record.defeated ? "defeated" : "fighting", {}, {},
-                panel ? def::CatalogInstance::Check::whole : def::CatalogInstance::Check::partial});
+        if (gameplay || sprite_screen) {
+            unsigned slot = 0x20000;
+            for (const auto& item : game.hud.elements) {
+                if (item.art != HudArt::Clear)
+                    add({slot, 0}, render::hud_key(item.art, item.index),
+                        {double(HudStrip::art_width(item.art)), double(HudStrip::art_height(item.art))},
+                        item.x, kHudTop + item.y, hud_roles[unsigned(item.field)]);
+                ++slot;
+            }
         }
+        if (gameplay) {
+            unsigned slot = 0x21000;
+            for (const auto& item : game.panel) {
+                if (item.art != HudArt::Clear)
+                    add({slot, 0}, render::hud_key(item.art, item.index),
+                        {double(HudStrip::art_width(item.art)), double(HudStrip::art_height(item.art))},
+                        item.x, item.y, "tally");
+                ++slot;
+            }
+        }
+        if (scene.kind == SceneKind::Screen && scene.screen.kind == ScreenKind::TextPage)
+            for (unsigned i = 0; i < scene.screen.text_count; ++i) {
+                const auto& cell = scene.screen.text[i];
+                add({0x22000 + i, 0}, render::credits_key(cell.character), {8, 12}, cell.x, cell.y, "credits");
+            }
+        const auto snapshot = def::catalog_scene(
+            {epoch, camera, std::move(objects), game.camera_cut != CameraCut::None},
+            caption_runs(scene));
         audit.observe(snapshot, instances, cues);
         const unsigned rank = hero_blink + 2 * panel + 4 * (gorilla_drawn == kBossPartSlots);
         audit.capture(snapshot, 320, 200, 1 + rank);
@@ -148,6 +312,9 @@ struct CatalogRoutes {
     bool blink{}, gorilla{};
 
 private:
+    std::unordered_map<def::VisualId, std::pair<std::uint64_t, std::string_view>, def::VisualIdHash> actor_states;
+    std::array<unsigned, 3> gorilla_stamp{};
+    std::uint64_t observed_epoch{};
     static def::PackCatalog make_catalog(const assets::AssetStore& store) {
         const render::SpriteSource sprites(store.assets().sprites);
         const auto level = store.load_level(kLevelMinotaur);
@@ -432,7 +599,7 @@ private:
                 cues.push_back({a.kind == AudioCommandKind::SoundEffect ? audio::effect_binding(a.id) : audio::music_binding(a.id),
                                 a.source.origin});
             }
-            catalog_->observe(publication.scene, route_, cues);
+            catalog_->observe(publication.scene, game_->state(), route_, cues);
         }
         pending_cues_.erase(pending_cues_.begin(), next);
     }

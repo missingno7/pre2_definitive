@@ -108,7 +108,6 @@ struct GameplayLayers {
     // Visible source: tile*256 + offset, -1 for native pixels, -2 - offset in the backdrop.
     int mapped_level = -1;
     std::vector<int> addresses;
-    std::vector<u8> coverage;
     std::array<u32, 256> colours{};
     PackRaster pack;
     const assets::LevelAssets* level = nullptr;

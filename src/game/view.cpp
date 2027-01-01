@@ -18,18 +18,6 @@ constexpr u16 kTowerLowerCameraMax = 46;     // LEVEL6 CameraRightLimitCol
 constexpr u16 kTowerLowerWorldRight = 66;    // 46 + 20
 constexpr u16 kCaveColumnCap = 236;          // ScrollViewRight's limit while a cave trigger pans
 
-// The level-lifetime facts the policy needs besides the header (level_regions.c `levels`):
-// the backing columns that are world (levels 9 and 14 end at column 20) and the authored
-// fixed apertures (the tower level, level 9, level 14).
-struct LevelFacts {
-    u16 end_column;
-    bool fixed_aperture;
-};
-constexpr std::array<LevelFacts, 16> kLevelFacts = {{
-    {256, false}, {256, false}, {256, false}, {256, false}, {256, false}, {256, true}, {256, false}, {256, false},
-    {256, false}, {20, true},   {256, false}, {256, false}, {256, false}, {256, false}, {20, true},  {256, false},
-}};
-
 u16 header_right_camera(const Sim& g) {
     // The shipped header value: the live word is 236 while a cave trigger pans.
     return g.level_assets(g.st.game.current_level).file.header.camera_right_limit_col;
@@ -86,18 +74,16 @@ ViewGeometry view_geometry(u16 width) {
 // presentation region blacks out (level 1 ends at column 128); 140 would stop the player at
 // column 160 of levels 3 and 12, whose worlds (and exits) reach column 256.
 RegionPolicy region_policy(unsigned level, u16 header_right_camera, RegionKind kind, u16 requested_width, u16 camera_col) {
-    if (level >= kLevelFacts.size()) level = 0;
     if (!valid_wide_width(requested_width)) requested_width = kClassicViewWidth;
-    const LevelFacts& facts = kLevelFacts[level];
     // pre2_region_backing_policy.
     RegionPolicy p;
     p.effective_width_px = requested_width;
     p.first_column = 0;
-    p.end_column = facts.end_column;
+    p.end_column = backing_end_column(level);
     p.world_right_column = static_cast<u16>(header_right_camera + 20u);
     p.camera_min_col = 0;
     p.camera_max_col = header_right_camera;
-    p.fixed_aperture = facts.fixed_aperture;
+    p.fixed_aperture = level == kLevelTower || p.end_column == 20;
 
     // The tower's columns 0..19 are the climbing room. The lower encounter starts at camera
     // column 35 and keeps its authored moving 320 aperture.

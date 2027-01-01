@@ -36,23 +36,19 @@ void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets
         const auto start = static_cast<u8>(tables::kAnimSeqPtrTable[index_of(clip.action)].index);
         const auto words = player_clip_frames(start);
         if (words.empty()) continue;
-        if (player.looks.contains(content::player_look(start, false))) continue;
+        if (player.looks.contains(player_clip_key(start))) continue;
         player.states.push_back({std::string(clip.name)});
-        for (const bool mirror : {false, true}) {
-            def::CatalogClip look{def::Playback::Hold, {}};
-            for (const auto word : words)
-                look.frames.push_back({1, {{frame_number(word), 0, 0, mirror}}});
-            player.looks.try_emplace(content::player_look(start, mirror),
-                def::CatalogLook{std::string(clip.name) + (mirror ? " left" : " right"), std::move(look)});
-        }
+        def::CatalogClip look{def::Playback::Hold, {}};
+        for (const auto word : words) look.frames.push_back({1, {{frame_number(word), 0, 0}}});
+        player.looks.try_emplace(player_clip_key(start), def::CatalogLook{std::string(clip.name), std::move(look)});
     }
 
     auto& gorilla = catalog.objects[content::gorilla];
     gorilla.name = "bosses/gorilla";
     gorilla.states.push_back({"unlatched pose", {}});
-    const auto frame = [&](u8 byte, bool mirror) {
+    const auto frame = [&](u8 byte) {
         const unsigned op = byte & ~boss_detail::kLoweredPose;
-        const auto pose = boss_detail::compute_gorilla_pose(static_cast<u8>(op), 0, 0, mirror,
+        const auto pose = boss_detail::compute_gorilla_pose(static_cast<u8>(op), 0, 0, false,
                                                            (byte & boss_detail::kLoweredPose) != 0);
         const auto& order = tables::kBossOpTable[op].slot_part;
         def::CatalogFrame result;
@@ -69,22 +65,18 @@ void declare_objects(def::PackCatalog& catalog, const assets::GameAssets& assets
     for (const auto& script : content::gorilla_scripts) {
         const unsigned start = script.start.index;
         gorilla.states.push_back({std::string(script.name)});
-        for (const bool mirror : {false, true}) {
-            def::CatalogClip clip{def::Playback::Loop, {}};
-            for (auto op : content::gorilla_script(start)) clip.frames.push_back(frame(op, mirror));
-            const auto key = content::gorilla_script_key(start, mirror);
-            gorilla.looks.emplace(key,
-                def::CatalogLook{std::string(script.name) + (mirror ? " right" : " left"), std::move(clip)});
-        }
+        def::CatalogClip clip{def::Playback::Loop, {}};
+        for (auto op : content::gorilla_script(start)) clip.frames.push_back(frame(op));
+        gorilla.looks.emplace(content::gorilla_script_key(start),
+            def::CatalogLook{std::string(script.name), std::move(clip)});
     }
     for (unsigned op = 0; op < tables::kBossOpTable.size(); ++op) {
-        for (const bool lowered : {false, true})
-            for (const bool mirror : {false, true}) {
-                const auto byte = static_cast<u8>(op | (lowered ? boss_detail::kLoweredPose : 0));
-                gorilla.looks.emplace(content::gorilla_pose_key(byte, mirror),
-                    def::CatalogLook{"pose " + std::to_string(op) + (lowered ? " lowered" : "") +
-                        (mirror ? " right" : " left"), def::CatalogClip{def::Playback::Hold, {frame(byte, mirror)}}});
-            }
+        for (const bool lowered : {false, true}) {
+            const auto byte = static_cast<u8>(op | (lowered ? boss_detail::kLoweredPose : 0));
+            gorilla.looks.emplace(content::gorilla_pose_key(byte),
+                def::CatalogLook{"pose " + std::to_string(op) + (lowered ? " lowered" : ""),
+                                 def::CatalogClip{def::Playback::Hold, {frame(byte)}}});
+        }
     }
 }
 

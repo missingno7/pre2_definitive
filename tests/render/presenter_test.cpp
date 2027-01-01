@@ -247,6 +247,7 @@ void regions() {
     s.game.surface = Surface::World;
     // A locked cave of level 0 (record 21E4 -> camera 00DC, gate 1): a fixed 320 room.
     s.game.room = 1;
+    s.game.locked_arrival = true;
     s.game.camera_x = 0xDC * 16;
     s.game.camera_y = 0;
     const render::PresentWindow w = render::present_window(s, s.game.camera_x - 74, 0, 468, kViewHeight);
@@ -255,6 +256,7 @@ void regions() {
         fail("regions: locked cave centred", 0);
     // The ordinary main region: a wide window rests at the left edge.
     s.game.room = 0;
+    s.game.locked_arrival = false;
     s.game.camera_x = 0;
     s.game.camera_y = 32;
     s.game.camera_limit_column = 236;

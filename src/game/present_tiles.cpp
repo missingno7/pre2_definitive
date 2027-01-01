@@ -420,7 +420,12 @@ void build_world_scene(Sim& g) {
     gs.level_flags = s.live.header.level_flags;
     gs.room = s.per_life.follow.scroll_follow_gate;
     gs.camera_limit_column = s.live.header.camera_right_limit_col;
-    gs.camera_limit_row = s.level.map_rows > kViewRows ? static_cast<u16>(s.level.map_rows - kViewRows) : 0;
+    const auto& level = g.level_assets(s.level.loaded_level);
+    gs.authored_camera_limit_column = level.file.header.camera_right_limit_col;
+    gs.locked_arrival = gs.room && std::ranges::any_of(level.state.block.cave_triggers, [&](const auto& cave) {
+        return cave.source_tile != assets::kCaveTriggerUnused && cave.gate &&
+            gs.camera_x == lo8(cave.camera) * 16 && gs.camera_y == hi8(cave.camera) * 16;
+    });
     gs.modern = s.view.modern_camera() ? s.view.modern.view : ModernCameraView{};
     gs.foreground_enabled = g.cfg.foreground_tiles;
     gs.map = refresh_map_snapshot(g);

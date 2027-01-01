@@ -22,7 +22,7 @@ inline constexpr std::array player_clips{
     PlayerClip{glider_script(PlayerAnim::Run), "glider-run"},
 };
 
-inline std::span<const u16> player_clip_frames(u8 start) {
+inline constexpr std::span<const u16> player_clip_frames(u8 start) {
     const auto& script = tables::kPlayerAnimScripts;
     if (start >= script.size()) return {};
     const auto first = script.begin() + start;

@@ -98,16 +98,6 @@ int main(int argc, char** argv) {
         session->advance(LogicalDuration::from_ns(50'000'000));
         const auto& scene = session->game().scene();
         if (scene.kind != SceneKind::Gameplay || scene.sim_frame < 5) continue;
-        const auto objects = scene.objects();
-        const bool native_player = std::ranges::any_of(scene.game.sprites, [](const auto& sprite) {
-            return sprite.slot == kSlotPlayer;
-        });
-        const bool shared_player = std::ranges::any_of(objects.objects(), [](const auto& object) {
-            return object.role == "player";
-        });
-        if (objects.epoch() != scene.level_epoch || native_player != shared_player)
-            return 15;
-
         const auto now = session->game().now();
         render::PresenterSettings settings;
         if (samples % 2) {

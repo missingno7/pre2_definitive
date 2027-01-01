@@ -16,6 +16,9 @@
 #include <cstring>
 #include <vector>
 
+#include "game/boss_internal.hpp"
+#include "game/levels.hpp"
+#include "game/tables/boss.hpp"
 #include "render/blit.hpp"
 #include "render/regions.hpp"
 #include "render/scene_compare.hpp"
@@ -418,7 +421,7 @@ std::optional<def::ScenePack::PoseRun> gorilla_run(const GameplayScene& g, const
         const auto& s = g.sprites[i];
         if (s.gorilla_part == 0xff) continue;
         parts.push_back({s.gorilla_part, i, {}, i < regular && s.pass == SpritePass::Normal &&
-                        s.gorilla_pose == anchor->gorilla_pose && s.gorilla_mirrored == anchor->gorilla_mirrored});
+                        s.gorilla_pose == anchor->gorilla_pose});
     }
     if (!parts.empty() && std::ranges::any_of(g.dots, [&](const SceneDot& dot) {
             return dot.before_sprite > parts.front().order && dot.before_sprite <= parts.back().order;
@@ -427,9 +430,11 @@ std::optional<def::ScenePack::PoseRun> gorilla_run(const GameplayScene& g, const
     const auto plan = def::plan_composite(roles.size(), parts, slices);
     const auto root = place(g, *anchor, view, positions);
     const auto& cel = assets.game->sprites[anchor->frame];
+    const auto& op = tables::kBossOpTable[anchor->gorilla_pose & ~boss_detail::kLoweredPose];
+    const bool mirrored = anchor->mirror != frame_mirrored(op.frames[anchor->gorilla_part]);
     auto runs = im.pack->pack->pose(plan, {double(root.x + cel.hot_x_for(anchor->mirror)),
                                           double(root.y + cel.height - cel.hot_y)},
-                                   anchor->gorilla_mirrored, false);
+                                   mirrored, false);
     return runs.empty() ? std::nullopt : std::optional(runs.front());
 }
 
@@ -444,8 +449,6 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
     while (regular && g.sprites[regular - 1].margin_only) --regular;
     const auto whole = gorilla_run(g, a, im, v, regular, positions);
     // Appended margin sources are a rear pass; the original order and dot indices stay intact.
-    std::vector<u8> saved;
-    std::vector<int> saved_terrain;
     for (int rear = 0; rear < 2; ++rear) {
         const std::size_t begin = rear ? 0 : regular, end = rear ? regular : g.sprites.size();
         for (std::size_t i = begin; i < end; ++i) {
@@ -467,38 +470,10 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
             if (s.margin_only) exclude = std::array{image_x, image_y, image_x + g.view_width, image_y + g.view_height};
             if (paint_packed_sprite(a, s, cel, x, y, ph, im, exclude)) continue;
             if (x >= w || x + cel.w < 0 || y >= ph || y + cel.h <= 0) continue;
-            const auto draw = [&] {
-                if (!im.pack && options.decoded_sprites && draw_indexed(s, cel, a.game->sprites, x, y, ph, im)) return;
+            im.sprite_exclusion = exclude;
+            if (im.pack || !options.decoded_sprites || !draw_indexed(s, cel, a.game->sprites, x, y, ph, im))
                 draw_sprite(s, cel, x, y, w, ph, im);
-            };
-            if (!s.margin_only) {
-                draw();
-                continue;
-            }
-            // Keep the simulation window's pixels (including a byte-shift carry at its edges):
-            // only pixels beyond it belong to this rear pass.
-            const int x0 = std::max(image_x, 0), x1 = std::min(image_x + int{g.view_width}, w);
-            const int y0 = std::max(image_y, 0), y1 = std::min(image_y + int{g.view_height}, ph);
-            const bool window = x0 < x1 && y0 < y1;
-            if (window) {
-                const int width = x1 - x0;
-                saved.resize(std::size_t(width) * (y1 - y0));
-                if (im.terrain_sources) saved_terrain.resize(saved.size());
-                for (int r = y0; r < y1; ++r) {
-                    const int row = r * im.width + x0, save = (r - y0) * width;
-                    std::copy_n(im.px + row, width, saved.data() + save);
-                    if (im.terrain_sources) std::copy_n(im.terrain_sources + row, width, saved_terrain.data() + save);
-                }
-            }
-            draw();
-            if (window) {
-                const int width = x1 - x0;
-                for (int r = y0; r < y1; ++r) {
-                    const int row = r * im.width + x0, save = (r - y0) * width;
-                    std::copy_n(saved.data() + save, width, im.px + row);
-                    if (im.terrain_sources) std::copy_n(saved_terrain.data() + save, width, im.terrain_sources + row);
-                }
-            }
+            im.sprite_exclusion.reset();
         }
     }
     // Foreground requests are world cells. Outside the original window, regenerate the
@@ -781,21 +756,9 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     if (layers && layers->pack.pack && !scene.blank) {
         layers->pack.reset(out.pixels.size());
         im.pack = &layers->pack;
-        if (layers->mapped_level >= 0) im.terrain_sources = layers->addresses.data();
     }
+    if (layers && layers->mapped_level >= 0) im.terrain_sources = layers->addresses.data();
     if (!g.world_valid()) draw_panel(g, assets, image_x, image_y, im);
-    if (!im.pack && layers && layers->mapped_level >= 0) {
-        // Probe both bit patterns so a sprite of the same colour as the tile
-        // still masks it. OR dots and the original byte-mask blits are retained.
-        for (u8 seed : {u8{0}, u8{255}}) {
-            layers->coverage.assign(out.pixels.size(), seed);
-            Canvas mask{layers->coverage.data(), w, kScreenHeight};
-            draw_objects(g, assets, v, options, mask);
-            apply_transition(scene, assets, options, image_x, image_y, ph, mask);
-            for (std::size_t i = 0; i < layers->coverage.size(); ++i)
-                if (layers->coverage[i] != seed) layers->addresses[i] = -1;
-        }
-    }
     draw_objects(g, assets, v, options, im);
     if (options.hud != HudLayout::None) {
         u8* strip = &im.at(0, kHudTop);
