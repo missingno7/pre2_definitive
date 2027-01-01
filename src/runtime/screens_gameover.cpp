@@ -138,7 +138,7 @@ void update_game_over_sprites(Sim& g) {
 
 // Scroll the backdrop behind the sprites and keep the HUD below the play field.
 Pace present_game_over_frame(Sim& g) {
-    draw_sprite_objects(g);
+    advance_sprite_pass(g);
     g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};

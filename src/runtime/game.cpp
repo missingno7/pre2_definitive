@@ -201,6 +201,7 @@ void Game::advance(LogicalDuration dt) {
 }
 
 bool Game::look_ahead(LogicalDuration limit, LookAhead& ahead, const std::function<bool(const Scene&)>& on_screen) const {
+    // The exact low-latency mode needs the next cel even when a new key changes the next step.
     if (!ahead.st_) ahead.st_ = std::make_unique<GameState>();
     GameState& st = *ahead.st_;
     StepOutput& out = ahead.out_;

@@ -60,9 +60,9 @@ void restore_tile_backdrop(Sim& g, TilePaint& p) {
 // tile is visible, the tile flags seen (foreground), the overlay needs a redraw (its class).
 void or_tile_flags(Sim& g, u8 t) {
     GameState& s = g.st;
-    s.present.animated_tiles_in_view = static_cast<u8>(s.present.animated_tiles_in_view | s.level.anim_tile_flags[t]);
-    s.present.visible_tile_flags = static_cast<u8>(s.present.visible_tile_flags | s.level.tables.tile_flags_table[t]);
-    s.present.overlay_tiles_in_view = static_cast<u8>(s.present.overlay_tiles_in_view | s.level.tile_class_table[t]);
+    s.tile_view.animated_tiles_in_view = static_cast<u8>(s.tile_view.animated_tiles_in_view | s.level.anim_tile_flags[t]);
+    s.tile_view.visible_tile_flags = static_cast<u8>(s.tile_view.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+    s.tile_view.overlay_tiles_in_view = static_cast<u8>(s.tile_view.overlay_tiles_in_view | s.level.tile_class_table[t]);
 }
 
 // The tile summaries read from the map (ViewState::summaries_from_map; c/render.c,
@@ -152,12 +152,11 @@ void draw_foreground_tile(Sim& g, u16 cell, u8 tile) {
 // Whether the camera's tile moved since the last call (PrevCameraCol / PrevCameraRow). The row is
 // only compared, and remembered, when the column did not change.
 bool camera_tile_moved(GameState& s) {
-    PresentState& ps = s.present;
-    const u16 previous_col = ps.prev_camera_col;
-    ps.prev_camera_col = s.camera.camera_col;
+    const u16 previous_col = s.tile_view.prev_camera_col;
+    s.tile_view.prev_camera_col = s.camera.camera_col;
     if (previous_col != s.camera.camera_col) return true;
-    const u16 previous_row = ps.prev_camera_row;
-    ps.prev_camera_row = s.camera.camera_row;
+    const u16 previous_row = s.tile_view.prev_camera_row;
+    s.tile_view.prev_camera_row = s.camera.camera_row;
     return previous_row != s.camera.camera_row;
 }
 
@@ -222,7 +221,7 @@ bool scroll_view_up(Sim& g, u8 fine_step) {
     GameState& s = g.st;
     PresentState& ps = s.present;
     if (s.camera.camera_row == 0) return false;
-    ps.scroll_anim_counter = static_cast<u8>(ps.scroll_anim_counter + 1);
+    s.tile_view.scroll_anim_counter = static_cast<u8>(s.tile_view.scroll_anim_counter + 1);
     s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll - fine_step);
     if (static_cast<i8>(s.per_life.follow.fine_scroll) < 0) {
         s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll + 16);
@@ -262,7 +261,7 @@ bool scroll_view_down(Sim& g, u8 fine_step) {
     PresentState& ps = s.present;
     const u16 limit = scroll_down_limit_row(g);
     if (s.camera.camera_row >= limit) return false;
-    ps.scroll_anim_counter = static_cast<u8>(ps.scroll_anim_counter + 1);
+    s.tile_view.scroll_anim_counter = static_cast<u8>(s.tile_view.scroll_anim_counter + 1);
     s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll + fine_step);
     if (s.per_life.follow.fine_scroll < 16) return true;
     s.per_life.follow.fine_scroll = static_cast<u8>(s.per_life.follow.fine_scroll - 16);
@@ -313,43 +312,37 @@ bool scroll_view_right(Sim& g) {
 void redraw_overlay_tiles(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    if (ps.scroll_anim_counter == 0) {
+    if (s.tile_view.scroll_anim_counter == 0) {
         if (!camera_tile_moved(s)) return;
-        if (s.present.overlay_tiles_in_view == 0) return;
+        if (s.tile_view.overlay_tiles_in_view == 0) return;
     }
 
-    s.present.overlay_tiles_in_view = 0;
-    ps.scroll_anim_counter = 0;
-    ps.visible_tile_flags = 0;
+    s.tile_view.overlay_tiles_in_view = 0;
+    s.tile_view.scroll_anim_counter = 0;
+    s.tile_view.visible_tile_flags = 0;
     const bool wide = s.view.summaries_from_map();
     if (wide) {
         // c/render.c RedrawOverlayTiles (variant): the summaries over the whole view; the ring
         // below is repainted as presentation bookkeeping only.
         for_each_view_cell(g, s.view.geo.summary_rows, [&](unsigned, unsigned, u8 t) {
-            ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
-            if (s.level.tile_class_table[t] >= 1) s.present.overlay_tiles_in_view = 1;
+            s.tile_view.visible_tile_flags = static_cast<u8>(s.tile_view.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+            if (s.level.tile_class_table[t] >= 1) s.tile_view.overlay_tiles_in_view = 1;
         });
     }
-    const u8 wide_flags = ps.visible_tile_flags;
-    const u8 wide_dirty = s.present.overlay_tiles_in_view;
     const u16 top_left = camera_cell(s);
     for (unsigned row = 0; row < kRingRows; ++row) {
         ps.backdrop_cursor = static_cast<u16>(row * kRingRowBytes);
         for (unsigned col = 0; col < kRingColumns; ++col) {
             const u8 t = s.level.map[static_cast<u16>(top_left + row * kMapColumns + col)];
-            ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+            if (!wide) s.tile_view.visible_tile_flags |= s.level.tables.tile_flags_table[t];
             if (s.level.tile_class_table[t] >= 1) {
-                s.present.overlay_tiles_in_view = 1;
+                if (!wide) s.tile_view.overlay_tiles_in_view = 1;
                 blit_tile_cell(g, (ps.row_ring + row) % kRingRows, (ps.column_ring + col) % kRingColumns, t);
             }
             ps.backdrop_cursor = static_cast<u16>(ps.backdrop_cursor + kTileBytes);
         }
     }
     ps.backdrop_cursor = static_cast<u16>(kRingRows * kRingRowBytes);   // where the walk leaves it
-    if (wide) {
-        ps.visible_tile_flags = wide_flags;
-        s.present.overlay_tiles_in_view = wide_dirty;
-    }
 }
 
 // Original: AnimateTiles. While an animated tile is in view, every 4th frame (every 2nd from a wind
@@ -358,26 +351,24 @@ void redraw_overlay_tiles(Sim& g) {
 void animate_tiles(Sim& g) {
     GameState& s = g.st;
     PresentState& ps = s.present;
-    if (s.present.animated_tiles_in_view == 0) return;
+    if (s.tile_view.animated_tiles_in_view == 0) return;
     const unsigned frame_mask = s.per_life.world.snow_wind >= kStrongWind ? 1u : 3u;
     s.per_life.clock.anim_tick_counter = static_cast<u8>(s.per_life.clock.anim_tick_counter + 1);
     if (s.per_life.clock.anim_tick_counter & frame_mask) return;
     u8 phase = static_cast<u8>(s.session.tile_anim_phase.index + 1);
     if (phase == AnimPhaseRef::kPhaseCount) phase = 0;
     s.session.tile_anim_phase.index = phase;
-    ps.visible_tile_flags = 0;
-    s.present.animated_tiles_in_view = 0;
+    s.tile_view.visible_tile_flags = 0;
+    s.tile_view.animated_tiles_in_view = 0;
     const bool wide = s.view.summaries_from_map();
     if (wide) {
         // c/render.c AnimateTiles (variant): the summaries over the view's rows and columns; the
         // ring below is repainted as presentation bookkeeping only.
         for_each_view_cell(g, s.view.geo.rows, [&](unsigned, unsigned, u8 t) {
-            ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
-            if (s.level.anim_tile_flags[t] != 0) s.present.animated_tiles_in_view = 1;
+            s.tile_view.visible_tile_flags = static_cast<u8>(s.tile_view.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+            if (s.level.anim_tile_flags[t] != 0) s.tile_view.animated_tiles_in_view = 1;
         });
     }
-    const u8 wide_flags = ps.visible_tile_flags;
-    const u8 wide_anim = s.present.animated_tiles_in_view;
     const u16 top_left = camera_cell(s);
     // quirk: BackdropCursor is not set here: a class >= 1 animated tile restores the backdrop
     // from whatever the last row/column/overlay draw left in it (render.c AnimateTiles). Only 11
@@ -385,17 +376,13 @@ void animate_tiles(Sim& g) {
     for (unsigned row = 0; row < kViewRows; ++row) {
         for (unsigned col = 0; col < kRingColumns; ++col) {
             const u8 t = s.level.map[static_cast<u16>(top_left + row * kMapColumns + col)];
-            ps.visible_tile_flags = static_cast<u8>(ps.visible_tile_flags | s.level.tables.tile_flags_table[t]);
+            if (!wide) s.tile_view.visible_tile_flags |= s.level.tables.tile_flags_table[t];
             if (s.level.anim_tile_flags[t] != 0) {
-                s.present.animated_tiles_in_view = 1;
+                if (!wide) s.tile_view.animated_tiles_in_view = 1;
                 const u8 animated = s.level.anim_phase_tables[phase][t];
                 blit_tile_cell(g, (ps.row_ring + row) % kRingRows, (ps.column_ring + col) % kRingColumns, animated);
             }
         }
-    }
-    if (wide) {
-        ps.visible_tile_flags = wide_flags;
-        s.present.animated_tiles_in_view = wide_anim;
     }
 }
 
@@ -456,7 +443,7 @@ bool redraw_tile_if_visible(Sim& g, u8 tile, u16 cell) {
     // With the summaries read from the map the ring paints only its own window (presentation
     // bookkeeping).
     if (!s.view.summaries_from_map() || in_ring_window(s, cell)) blit_tile_to_ring(g, tile, cell);
-    s.present.animated_tiles_in_view = 1;
+    s.tile_view.animated_tiles_in_view = 1;
     return true;
 }
 
@@ -516,8 +503,8 @@ void enter_level_view(Sim& g) {
             for (unsigned k = 0; k < s.view.geo.entry_pan_tiles; ++k) scroll_view_right(g);
         }
     }
-    s.present.overlay_tiles_in_view = 1;
-    ps.request_full_redraw();
+    s.tile_view.overlay_tiles_in_view = 1;
+    s.tile_view.request_full_redraw();
     redraw_overlay_tiles(g);
     build_world_scene(g);
 }
@@ -527,7 +514,7 @@ void enter_level_view(Sim& g) {
 void draw_foreground_over_sprites(Sim& g) {
     GameState& s = g.st;
     if (!g.cfg.foreground_tiles) return;               // the original's FRONT.SQZ option
-    if (!(s.present.visible_tile_flags & assets::kTileFlagForeground)) return;
+    if (!(s.tile_view.visible_tile_flags & assets::kTileFlagForeground)) return;
     const auto& map = s.level.map;
     const auto& flags = s.level.tables.tile_flags_table;
     if (s.view.summaries_from_map()) {

@@ -29,6 +29,10 @@ void push_or_trap(List& list, const T& v, const char* what) {
 // over it.
 void blit_tile_cell(Sim& g, unsigned ring_row, unsigned ring_col, u8 tile);
 
+void record_effect_point(GameplayScene& scene, const GameState& s, const GameConfig& cfg,
+                         int world_x, int world_y, u8 colour, DotKind kind);
+void record_snow_flake(GameplayScene& scene, u16 cell_offset, unsigned phase, bool large);
+
 // The newest map snapshot, refreshed from the live map (build_world_scene).
 std::shared_ptr<const MapSnapshot> refresh_map_snapshot(Sim& g);
 

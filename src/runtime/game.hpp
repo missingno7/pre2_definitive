@@ -131,6 +131,7 @@ public:
     bool look_ahead(LogicalDuration limit, LookAhead& ahead, const std::function<bool(const Scene&)>& on_screen = {}) const;
 
     const GameState& state() const { return *st_; }
+    std::span<const assets::LevelAssets> levels() const { return levels_; }
     // Verification only (pokes at FlowEventKind::TickBegin).
     GameState& debug_state() { return *st_; }
     // Verification only: one keyboard byte at FlowEventKind::TickBegin (KeyboardIsr's effects,

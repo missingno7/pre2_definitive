@@ -245,7 +245,7 @@ Conventions:
 | CurrentObject | 2DEE | F/L | not state |  | DrawSpriteObjects local (slot being drawn) |
 | VisibleTileFlags | 2DF2 | F/L | owned by PresentState |  | overlay redraw flags |
 | MixedTileCount | 2DF3 | F/L | not state |  | ClassifyTileCache writes it; never read |
-| GridDirtyFlag | 2DF4 | T (tick-to-tick) | `s.present.overlay_tiles_in_view` | `u8` | read by the camera step choice |
+| GridDirtyFlag | 2DF4 | T (tick-to-tick) | `s.tile_view.overlay_tiles_in_view` | `u8` | read by the camera step choice |
 | ScrollAnimCounter | 2DF5 | F/L | owned by PresentState |  | scroll redraw counter |
 | BackdropCursor | 2DF6 | L | owned by PresentState |  | backdrop restore pointer |
 | TileClassTable | 4DF8 | L | `s.level.tile_class_table` | `u8[256]` | read by player.c (head bump) |
@@ -322,7 +322,7 @@ Conventions:
 | CheckpointX | 6BAD | L | `s.level.checkpoint_x` | `i16` |  |
 | CheckpointY | 6BAF | L | `s.level.checkpoint_y` | `i16` |  |
 | CeilingPushPtr | 6BB1 | U | not state |  | never written (0); the head-bump push branch reads a record at ds:0000 (constant bytes of the image, no-op with shipped data): the translator uses those constants |
-| AnimVisibleFlag | 6BBD | T | `s.present.animated_tiles_in_view` | `u8` |  |
+| AnimVisibleFlag | 6BBD | T | `s.tile_view.animated_tiles_in_view` | `u8` |  |
 | PopupRingHead | 6BBE | F | `s.life.dust_head` | `u8` | dust slot index 0..4; see Pointer-valued fields |
 | WanderStepX | 6BC0 | T | not state |  | scratch of UpdateFireflies / UpdateWanderingChild, written before read (game-state.md 6) |
 | WanderStepY | 6BC1 | T | not state |  | as WanderStepX |

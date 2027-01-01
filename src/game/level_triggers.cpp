@@ -111,8 +111,8 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         pan_camera(g, target_col, target_row, true);
         v.camera_min_col = min_col;
         v.camera_max_col = max_col;
-        s.present.request_full_redraw();
-        s.present.overlay_tiles_in_view = 1;
+        s.tile_view.request_full_redraw();
+        s.tile_view.overlay_tiles_in_view = 1;
     }
     pan_camera(g, target_col, target_row, false);   // the variant has arrived: nothing to do
     s.live.header.camera_right_limit_col = saved_limit;
@@ -128,7 +128,7 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
     update_platforms(g);
     show_pickups_in_view(g);
     update_objects(g);
-    draw_sprite_objects(g);
+    advance_sprite_pass(g);
 }
 
 // The rest of the cave frame after its DrawSpriteObjects (split for the observer's nested-frame

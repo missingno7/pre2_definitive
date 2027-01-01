@@ -1,9 +1,5 @@
-// Present: the drawing that is also gameplay, and the recording of the picture into the Scene.
-// The sprite pass (which sprites are inside the view, blinking or flashing, and the pass counter
-// the simulation reads), the tile view (the ring of painted tiles, its scrolls and edge loads, the
-// overlay and animated tiles, the copy into the picture), the foreground over the sprites, the
-// rope dots, the flies and the snow (they move, and draw on the random generators), the HUD, the
-// exit tally's panel and the palette.
+// The logical view steps and the recording of pictures at the original publication points.
+// The renderer consumes Scenes. It does not advance the sprite, tile or effect clocks.
 // Recon sources: c/render.c, c/sprites.c, c/level.c (HUD, particles, flies), c/player.c
 // (StepPaletteFade, RedrawTileIfVisible), c/system.c (SetLevelPalette).
 // Only the routines other modules or the runtime call are declared; docs/ROUTINE_MAP.md lists all.
@@ -37,36 +33,18 @@ void redraw_overlay_tiles(Sim& g);
 // scroll and shifted down by the screen shake. Original: CopyRingWindowToPage.
 void build_world_scene(Sim& g);
 
-// The rope dots: each steps along its angle, is drawn where it lands (XOR) and is freed: a dot
-// lives for one frame. Original: UpdateEffectParticles.
-void plot_rope_dots(Sim& g);
-
 // The sprite pass: every render slot, 115 (at the back) to 0. A sprite inside the view is drawn
 // and marked drawn (the gameplay reads the mark: only a drawn pickup can be taken); a flash request
 // is drawn white once; a blinking sprite is drawn black except on every 4th pass. Counts the passes
 // (the counter paces many gameplay timers). Original: DrawSpriteObjects.
-void draw_sprite_objects(Sim& g);
+void advance_sprite_pass(Sim& g);
 
 // The foreground tiles drawn over the sprites around each drawn sprite, when the foreground option
 // is on and the view holds foreground tiles. Original: DrawForegroundOverSprites.
 void draw_foreground_over_sprites(Sim& g);
 
-// The flies around the hero: each moves toward him (away while they flee from the water tap) and
-// is drawn. Original: UpdateFireflies.
-void update_flies(Sim& g);
-
-// The snow the wind blows: as many flakes as the wind's strength move and are drawn, and one is
-// put in a new random place. Called right after step_wind (wind.hpp). Original: UpdateWindAndFlakes
-// after its wind step.
-void update_snow(Sim& g);
-
-// The HUD: nothing while the player is dying; extra lives are awarded first; then each field that
-// changed (lives, score, hearts, BONUS letters) is redrawn. Original: UpdateHud.
+// Record the changed status fields after the step's extra-life rule. Original: UpdateHud.
 void update_hud(Sim& g);
-
-// One step of the fade between the level palette and the dark palette (colours 0..15), in either
-// direction; the fade ends at the first step where no colour moved. Original: StepPaletteFade.
-void step_palette_fade(Sim& g);
 
 // ---- the tile view, moved by the camera ----------------------------------------------------------
 

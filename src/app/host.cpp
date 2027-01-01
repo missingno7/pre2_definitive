@@ -42,8 +42,8 @@ std::array<u16, 19> accepted_codes(const GameConfig& cfg) {
     return codes;
 }
 
-bool boxes_empty(const ScrollView& r) {
-    return std::all_of(r.code_box.begin(), r.code_box.end(), [](u8 c) { return c == '['; });
+bool boxes_empty(const FrontendState& f) {
+    return std::all_of(f.code_box.begin(), f.code_box.end(), [](u8 c) { return c == '['; });
 }
 
 int hex_value(u8 c) {
@@ -557,12 +557,13 @@ void Host::pointer(const PointerInput& p) {
 
 void Host::update_context() {
     const ControlContext was = control_context();
-    const Scene& s = session_.game().scene();
-    const bool gameplay = s.kind == SceneKind::Gameplay && session_.game().state().input_log.demo_playback == 0;
-    const bool ring = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll;
-    gestures_.set_swipe(ring && s.screen.scroll.screen == ScrollScreen::ModeSelect);
-    code_entry_ = ring && s.screen.scroll.screen == ScrollScreen::CodeEntry;
-    menu_picture_ = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Picture && s.screen.picture == ScreenPicture::Menu;
+    const GameState& s = session_.game().state();
+    const ScreenScene& screen = s.frontend.display;
+    const bool gameplay = s.active_surface == SceneKind::Gameplay && s.input_log.demo_playback == 0;
+    const bool ring = s.active_surface == SceneKind::Screen && screen.kind == ScreenKind::Scroll;
+    gestures_.set_swipe(ring && screen.scroll.screen == ScrollScreen::ModeSelect);
+    code_entry_ = ring && screen.scroll.screen == ScrollScreen::CodeEntry;
+    menu_picture_ = s.active_surface == SceneKind::Screen && screen.kind == ScreenKind::Picture && screen.picture == ScreenPicture::Menu;
     if (gameplay) update_offer();
     if (gameplay != gameplay_ || was != control_context()) {
         // A gamepad button held across the switch means something else there; the directions do not.
@@ -650,7 +651,7 @@ void Host::advance(LogicalDuration wall) {
     session_.advance(wall);
     record_progress();
     update_context();   // current before the next input arrives
-    if (code_entry_ && pulse_key_ == Key::Space && session_.game().scene().screen.scroll.code_state == kCodeStateWrong)
+    if (code_entry_ && pulse_key_ == Key::Space && session_.game().state().frontend.code_entry_state == kCodeStateWrong)
         pulse_end_ = session_.game().now() + kPulse;
     if (pulse_key_ != Key::None && session_.game().now() >= pulse_end_) {
         const Key k = pulse_key_;
@@ -662,9 +663,9 @@ void Host::advance(LogicalDuration wall) {
 
 void Host::record_progress() {
     if (options_.direct_start) return;
-    const Game& g = session_.game();
-    if (g.scene().kind != SceneKind::Gameplay || g.state().input_log.demo_playback != 0) return;
-    progress_->record(g.state().game.current_level, g.state().game.expert_mode != 0);
+    const GameState& s = session_.game().state();
+    if (s.active_surface != SceneKind::Gameplay || s.input_log.demo_playback != 0) return;
+    progress_->record(s.game.current_level, s.game.expert_mode != 0);
 }
 
 // ---- the code macro -----------------------------------------------------------------------------
@@ -747,8 +748,8 @@ void Host::stop_macro() {
 void Host::step_macro() {
     if (macro_ == MacroPhase::Idle) return;
     const LogicalTime now = session_.game().now();
-    const Scene& s = session_.game().scene();
-    if (now - macro_start_ >= kMacroTimeout || s.kind == SceneKind::Gameplay) return stop_macro();
+    const GameState& s = session_.game().state();
+    if (now - macro_start_ >= kMacroTimeout || s.active_surface == SceneKind::Gameplay) return stop_macro();
     if (macro_open_held_ && now >= macro_open_up_) {
         set_source(Key::N2, kMacro, false);
         set_source(Key::Tab, kMacro, false);
@@ -759,8 +760,9 @@ void Host::step_macro() {
         macro_key_ = Key::None;
         macro_next_ = now + kMacroKeyGap;
     }
-    const ScrollView& ring = s.screen.scroll;
-    const bool code_screen = s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll && ring.screen == ScrollScreen::CodeEntry;
+    const FrontendState& code = s.frontend;
+    const bool code_screen = s.active_surface == SceneKind::Screen && code.display.kind == ScreenKind::Scroll &&
+                             code.display.scroll.screen == ScrollScreen::CodeEntry;
     if (macro_ != MacroPhase::Open && !code_screen) return stop_macro();   // left the screen (accepted, or cancelled)
     switch (macro_) {
         case MacroPhase::Open:
@@ -773,20 +775,20 @@ void Host::step_macro() {
             return;
         case MacroPhase::Settle: {
             if (macro_open_held_ || now < macro_next_) return;
-            if (ring.code_state == kCodeStateWrong) {
+            if (code.code_entry_state == kCodeStateWrong) {
                 macro_ = MacroPhase::WaitClear;
                 return;
             }
-            if (ring.code_state != 0) return stop_macro();
-            if (boxes_empty(ring)) {
+            if (code.code_entry_state != 0) return stop_macro();
+            if (boxes_empty(code)) {
                 macro_ = MacroPhase::Type;
                 return;
             }
             // Filler digits complete a wrong code; the digit is one that makes no accepted code.
             int typed = 0;
             u16 prefix = 0;
-            while (typed < 4 && ring.code_box[static_cast<std::size_t>(typed)] != '[') {
-                prefix = static_cast<u16>((prefix << 4) | hex_value(ring.code_box[static_cast<std::size_t>(typed)]));
+            while (typed < 4 && code.code_box[static_cast<std::size_t>(typed)] != '[') {
+                prefix = static_cast<u16>((prefix << 4) | hex_value(code.code_box[static_cast<std::size_t>(typed)]));
                 ++typed;
             }
             macro_fill_left_ = 4 - typed;
@@ -809,8 +811,8 @@ void Host::step_macro() {
             }
             return;
         case MacroPhase::WaitClear:
-            if (ring.code_state == 2) return stop_macro();
-            if (ring.code_state == 0 && boxes_empty(ring) && macro_key_ == Key::None && now >= macro_next_) macro_ = MacroPhase::Type;
+            if (code.code_entry_state == 2) return stop_macro();
+            if (code.code_entry_state == 0 && boxes_empty(code) && macro_key_ == Key::None && now >= macro_next_) macro_ = MacroPhase::Type;
             return;
         case MacroPhase::Type:
             if (macro_typed_ < 4) {
@@ -822,11 +824,11 @@ void Host::step_macro() {
         case MacroPhase::Typed:
             // Accepted: the game goes on to the map and the level by itself. Rejected: the next
             // code of the sequence after the wrong-code display, or done.
-            if (ring.code_state == kCodeStateWrong && macro_sequence_pos_ + 1 < macro_sequence_count_) {
+            if (code.code_entry_state == kCodeStateWrong && macro_sequence_pos_ + 1 < macro_sequence_count_) {
                 ++macro_sequence_pos_;
                 load_macro_code();
                 macro_ = MacroPhase::WaitClear;
-            } else if (ring.code_state != 0) {
+            } else if (code.code_entry_state != 0) {
                 stop_macro();
             }
             return;

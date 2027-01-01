@@ -73,9 +73,9 @@ void open_secret(Sim& g, CellChange& secret) {
     // The ring models the original 20x12 window: the widescreen simulation paints only its cells
     // (presentation bookkeeping; the wide view is drawn from the map).
     if (col - cam_col < kRingColumns && row - cam_row < kRingRows) blit_tile_to_ring(g, tile, cell);
-    s.present.animated_tiles_in_view = 1;
-    s.present.overlay_tiles_in_view = 1;
-    s.present.request_full_redraw();
+    s.tile_view.animated_tiles_in_view = 1;
+    s.tile_view.overlay_tiles_in_view = 1;
+    s.tile_view.request_full_redraw();
 }
 
 // The rubble of a breakable wall: brown chips in the night forest, grey chips in the snow level

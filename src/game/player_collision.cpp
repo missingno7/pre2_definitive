@@ -58,8 +58,8 @@ void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
     // below tile 0 through flags of the preceding table): no shipped tile set does this
     if (tile >= 0x100) unreachable_quirk("RefreshChangedTile: tile id outside 00h..FFh");
     if (g.st.level.tile_class_table[tile] >= 1) {
-        g.st.present.overlay_tiles_in_view = 1;
-        g.st.present.request_full_redraw();
+        g.st.tile_view.overlay_tiles_in_view = 1;
+        g.st.tile_view.request_full_redraw();
         return;
     }
     redraw_tile_if_visible(g, static_cast<u8>(tile), cell);

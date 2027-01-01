@@ -1,34 +1,11 @@
-// Present: the point effects drawn into the composed image: the rope dots, the flies and the
-// snow (recon c/level.c UpdateEffectParticles, UpdateFireflies; c/render.c UpdateWindAndFlakes,
-// after the wind's step, which is game/wind.cpp). Their motion, their random draws and the
-// freeing of rope dots are simulation; each plotted pixel is recorded as a SceneDot of the
-// scene at the moment it is plotted.
-#include <algorithm>
-#include <cstdlib>
-#include <limits>
-
-#include "game/pools.hpp"
-#include "game/present.hpp"
+// Record point effects at their layer in the original sprite order.
 #include "game/present_internal.hpp"
-#include "game/random.hpp"
-#include "game/tables/level.hpp"
-#include "game/tables/math.hpp"
 
-namespace pre2 {
-
-using namespace present_detail;
+namespace pre2::present_detail {
 
 namespace {
 
-// The snow field: 175 lines of 40 eight-pixel cells, addressed by a cell offset (line * 40 +
-// cell). Each flake falls one cell offset of kFlakeFall per frame: two lines down, one cell left.
 constexpr int kFlakeFieldCellsPerLine = 40;
-constexpr u16 kFlakeFieldCells = 7000;      // 175 lines x 40 cells
-constexpr u16 kFlakeOffsetMask = 0x1FFF;
-constexpr u16 kFlakeFall = 79;              // 2 * 40 - 1
-
-constexpr u8 kDotColour = 15;
-constexpr u8 kFlyEvenColour = 14;
 
 // Whether a point relative to the simulation's window (320x176, or the widescreen simulation's
 // width_px x height_px) lies inside it: the routines plot only those.
@@ -51,145 +28,40 @@ SceneDot make_dot(const GameplayScene& gs, int x, int y, u8 colour, DotKind kind
     return d;
 }
 
-void record_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
-    GameplayScene& gs = g.st.present.frame;
-    push_or_trap(gs.dots, make_dot(gs, x, y, colour, kind), "point plot: more dots than Scene capacity");
-}
-
-// A world point the routine does not plot because it lies outside the simulation's window:
-// recorded as a margin point (docs/WIDESCREEN.md) when it lies within the window grown by
-// kMarginReach left and right and kMarginReachY up and down. Reads the state only for the window
-// and the image.
-void record_margin_dot(Sim& g, int x, int y, u8 colour, DotKind kind) {
-    if (g.cfg.margin_sources != GameConfig::MarginSources::All) return;
-    const GameState& s = g.st;
-    if (inside_window(s, x, y)) return;
-    const int w = s.view.geo.width_px, h = s.view.geo.height_px;
-    if (x < -kMarginReach || x >= w + kMarginReach || y < -kMarginReachY || y >= h + kMarginReachY) return;
-    GameplayScene& frame = g.st.present.frame;
-    if (frame.surface != Surface::World || g.st.present.iris.kind == TransitionKind::Iris) return;
-    SceneDot d = make_dot(frame, x, y, colour, kind);
-    d.margin_only = true;
-    frame.dots.push_back(d);   // presentation extra: dropped when the list is full
-}
-
-// A point plotted when inside the window, else offered as a margin point.
-void plot_or_margin(Sim& g, int x, int y, u8 colour, DotKind kind) {
-    if (inside_window(g.st, x, y)) record_dot(g, x, y, colour, kind);
-    else record_margin_dot(g, x, y, colour, kind);
-}
-
-// A flake: one pixel, or for a large flake three (the pixel and the two below it, the second one
-// to the right). `phase` (0..3) places the pixel within its 8-pixel cell, right to left.
-void plot_flake(Sim& g, u16 cell_offset, unsigned phase, bool large) {
-    const int x = (cell_offset % kFlakeFieldCellsPerLine) * 8 + 6 - static_cast<int>(phase);
-    const int y = cell_offset / kFlakeFieldCellsPerLine;
-    record_dot(g, x, y, kDotColour, DotKind::Flake);
-    if (!large) return;
-    record_dot(g, x, y + 1, kDotColour, DotKind::Flake);
-    record_dot(g, x + 1, y + 1, kDotColour, DotKind::Flake);
+void record_dot(GameplayScene& scene, int x, int y, u8 colour, DotKind kind) {
+    push_or_trap(scene.dots, make_dot(scene, x, y, colour, kind), "point plot: more dots than Scene capacity");
 }
 
 }  // namespace
 
-// Original: UpdateEffectParticles. The rope dots: each live dot steps along its angle by its distance,
-// is plotted where it lands, and is freed: a dot lives for one frame.
-void plot_rope_dots(Sim& g) {
-    GameState& s = g.st;
-    // The widescreen simulation's point pool at its current capacity (20 dots in the original).
-    for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n) {
-        RopeDot& d = point_at(s, n);
-        if (d.is_free()) continue;
-        // The table entries are 64 * sin / cos; the step is (entry / 4) * distance / 16 pixels.
-        d.x = wrap16(d.x + (((tables::kSineTable[d.angle] >> 2) * d.distance) >> 4));
-        d.y = wrap16(d.y + (((tables::kCosineTable[d.angle] >> 2) * d.distance) >> 4));
-
-        // The fine scroll is read as a signed byte here (it is 0..15 between scroll steps).
-        const int fine_scroll = static_cast<i8>(s.per_life.follow.fine_scroll);
-        const i16 screen_x = wrap16(d.x - camera_px_x(s));
-        const i16 screen_y = wrap16(d.y - fine_scroll - s.camera.row_px());
-        plot_or_margin(g, screen_x, screen_y, kDotColour, DotKind::Particle);
-        // quirk: every processed dot is freed after its plot (level.c UpdateEffectParticles).
-        d.x = kRopeDotFree;
+void record_effect_point(GameplayScene& scene, const GameState& s, const GameConfig& cfg,
+                         int world_x, int world_y, u8 colour, DotKind kind) {
+    const i16 x = wrap16(world_x - camera_px_x(s));
+    // UpdateFireflies ignores the fine scroll. Rope dots subtract it as a signed byte.
+    const int fine = kind == DotKind::Fly ? 0 : static_cast<i8>(s.per_life.follow.fine_scroll);
+    const i16 y = wrap16(world_y - fine - s.camera.row_px());
+    if (inside_window(s, x, y)) {
+        record_dot(scene, x, y, colour, kind);
+        return;
     }
+    if (cfg.margin_sources != GameConfig::MarginSources::All) return;
+    const int w = s.view.geo.width_px, h = s.view.geo.height_px;
+    if (x < -kMarginReach || x >= w + kMarginReach || y < -kMarginReachY || y >= h + kMarginReachY) return;
+    if (scene.surface != Surface::World || s.present.iris.kind == TransitionKind::Iris) return;
+    SceneDot dot = make_dot(scene, x, y, colour, kind);
+    dot.margin_only = true;
+    scene.dots.push_back(dot);
 }
 
-// Original: UpdateFireflies. The flies around the hero. Positions are in 1/8 pixel. When its timer
-// runs out a fly picks a new random velocity towards the hero (away from him while it flees, the
-// flee count running down every 16th frame); then it moves and is plotted.
-void update_flies(Sim& g) {
-    GameState& s = g.st;
-    for (Fly& f : s.life.flies) {
-        if (f.is_free()) continue;
-        --f.timer;
-        if (f.timer < 0) {
-            f.timer = static_cast<i8>((step_random_seed(g) & 7) + 3);
-            const bool fleeing = (f.flee & 7) != 0;
-            // The wander steps (WanderStepX / WanderStepY), -15..15: towards the hero's side.
-            int wander_x = next_wind_random(g) & 0x0F;
-            if (s.slots.player.x < (f.x >> 3)) wander_x = -wander_x;
-            if (fleeing) wander_x = -wander_x;
-            int wander_y = next_wind_random(g) & 0x0F;
-            if (s.slots.player.y < (f.y >> 3) + 32) wander_y = -wander_y;
-            if (fleeing) wander_y = -wander_y;
-
-            int vel_x = step_random_seed(g) & 0x1F;
-            if (wander_x < 0) vel_x = -vel_x;
-            f.vel_x = static_cast<i8>(vel_x);
-            // The vertical speed follows the wander direction's slope, at most 32.
-            int vel_y = wander_x == 0 ? 2 : std::min(std::abs(wander_y) * 8 / std::abs(wander_x), 32);
-            if (wander_y < 0) vel_y = -vel_y;
-            f.vel_y = static_cast<i8>(vel_y);
-            if ((s.per_life.clock.sprite_pass_counter & 0x0F) == 0 && fleeing) --f.flee;
-        }
-        // quirk: a horizontal step that overflows the signed 16-bit X is dropped (the original's
-        // overflow branch keeps the old X); the vertical step wraps.
-        const int next_x = f.x + f.vel_x;
-        if (next_x >= std::numeric_limits<i16>::min() && next_x <= std::numeric_limits<i16>::max())
-            f.x = static_cast<i16>(next_x);
-        f.y = wrap16(f.y + f.vel_y);
-        // The plot XORs through the colour planes: an odd timer shows colour 15, an even one 14.
-        const u8 colour = (f.timer & 1) ? kDotColour : kFlyEvenColour;
-        const i16 screen_x = wrap16((f.x >> 3) - camera_px_x(s));
-        // quirk: a fly is placed against the camera's tile row without the fine scroll (the rope
-        // dots take it off, c/level.c UpdateFireflies does not): while the view is scrolled down
-        // by FineScroll pixels, the flies show that much lower than where they are.
-        const i16 screen_y = wrap16((f.y >> 3) - s.camera.row_px());
-        plot_or_margin(g, screen_x, screen_y, colour, DotKind::Fly);
-    }
+// A flake: one pixel, or for a large flake three (the pixel and the two below it, the second one
+// to the right). `phase` (0..3) places the pixel within its 8-pixel cell, right to left.
+void record_snow_flake(GameplayScene& scene, u16 cell_offset, unsigned phase, bool large) {
+    const int x = (cell_offset % kFlakeFieldCellsPerLine) * 8 + 6 - static_cast<int>(phase);
+    const int y = cell_offset / kFlakeFieldCellsPerLine;
+    record_dot(scene, x, y, 15, DotKind::Flake);
+    if (!large) return;
+    record_dot(scene, x, y + 1, 15, DotKind::Flake);
+    record_dot(scene, x + 1, y + 1, 15, DotKind::Flake);
 }
 
-// Original: UpdateWindAndFlakes, after the wind's step (step_wind, wind.cpp). The snow while there
-// is wind: the wind is the number of flakes.
-void update_snow(Sim& g) {
-    GameState& s = g.st;
-    const unsigned flakes = s.per_life.world.snow_wind;
-    if (flakes == 0) return;
-    // The wind scripts limit the wind to FFh; more than 256 flakes would walk past FlakeTable into
-    // the flies. (c/render.c clamps it to 256 in the widescreen simulation; the scripts never
-    // reach it, so the trap stands in both.) The snow field stays the original 320 x 176
-    // screen-space field; a wider view tiles it (render/faithful.cpp draw_dots).
-    if (flakes > kFlakeCount) unreachable_quirk("UpdateWindAndFlakes: SnowWind past FlakeTable");
-
-    // Each flake falls; the first half (rounded up) are large.
-    for (unsigned i = 0; i < flakes; ++i) {
-        u16& flake = s.life.flake_table[i];
-        flake = static_cast<u16>(flake + kFlakeFall);
-        // The pixel phase: bit 7 of the flake word's low byte, and bit 0 as the high bit.
-        const unsigned phase = ((flake >> 7) & 1) | ((flake & 1) << 1);
-        // The flake moves with the camera: one cell per camera column.
-        u16 cell_offset = static_cast<u16>((flake - s.camera.camera_col) & kFlakeOffsetMask);
-        if (cell_offset >= kFlakeFieldCells) {
-            cell_offset = static_cast<u16>(cell_offset - kFlakeFieldCells);
-            flake = cell_offset;   // quirk: the wrapped, camera-relative value is stored back
-        }
-        plot_flake(g, cell_offset, phase, flakes - i > flakes / 2);
-    }
-    // One random flake gets a new random place.
-    const u8 renewed = next_wind_random(g);
-    const u8 high = next_wind_random(g);
-    const u8 low = next_wind_random(g);
-    s.life.flake_table[renewed] = static_cast<u16>(high << 8 | low);
-}
-
-}  // namespace pre2
+}  // namespace pre2::present_detail

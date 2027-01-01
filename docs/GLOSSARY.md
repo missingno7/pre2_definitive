@@ -105,7 +105,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | how a life or the level ends: the game over, the ending, the respawn after a lost life | `GameEnd`, `LevelEnd`, `RespawnCountdown` (`LifeOutcome`) | EndSignal, LevelEndMode, RespawnState | |
 | what the hero's feet found: in the air, landed, above the map | `GroundContact` | AirborneFlag | |
 | lighter: the item that opens the level exit (frame 63h; the player needs it to leave a level) | `lighter` | key | lighter |
-| rope dots: the thread a spider hangs from | `rope_dots` (`plot_rope_dots`) | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
+| rope dots: the thread a spider hangs from | `rope_dots` (`step_rope_dots`) | chain dot, DebrisRecord | orbs, `orb_t` (its comment: spider webs) |
 | flies around the hero: one appears each time he touches a tile marked with bit 10h; the water tap drives them off (the owner first called them fireflies, as the reconstruction does) | `flies` | fireflies | flies, `fly_t` |
 | spider web (13Dh): the sprite of a kind-1 creature, which never moves; also in the attract scene | `web` | passive creature | |
 | snow, wind (only the snow level's second part has a wind script that blows) | `update_snow`; `step_wind`, `WindEntry`, `life.wind` (the script's entry and clock), `snow_wind` (its strength) (game/wind.hpp) | flakes, wind, ScriptPointer | |

@@ -191,22 +191,26 @@ immutable decoded data of the running game and level), `g.cfg` (the `GameConfig`
   routine is split at that point and the lifecycle (`runtime`) sequences the parts.
 - No floating point, no I/O, no time, no randomness other than the game's own generators.
 
-### Drawing routines that carry gameplay
+### Logical frame steps and scene recording
 
 The original draws in the middle of the tick and some drawing routines write state the rules
 read. Those effects stay in the simulation, at their original position, exactly once per
 original call: the frame counter (`SpritePassCounter`), the drawn bit and the 320x176 sprite
 window, blink and hurt countdowns, flash clearing, `UpdateHud`'s extra lives, `GridDirtyFlag`,
 particle motion and freeing, fly and flake motion and their random draws, the wind script,
-tile-animation phase, palette-fade stepping. The pixels are the renderer's.
+tile animation and level fades. The sprite step sets slot eligibility using the logical camera
+and original cel metrics before recording that sprite. The frame flow awards lives before
+recording the HUD. The tile summaries used by scrolling live in `GameState::tile_view`.
 
 At those same points the simulation records what was shown into the `Scene` (`game/scene.hpp`):
 the presentation output of the step. The scene is plain data (camera, shake, displayed tile
 grid, sprites in draw order with stable identities, plotted points, HUD fields, palette and
-fade state, transition state, or the state of a front-end screen). Rendering a scene any number
-of times changes nothing.
+fade state, transition state, or the state of a front-end screen). Input routing follows the
+simulation's page switches and code-entry state. Rendering consumes the scene and has no write
+access to the live rules. The optional exact run-ahead still forecasts on scratch state.
 
-The presenter reuses the decoded 320-column backdrop directly. For wider views it prepares
+The runtime and presenter share the decoded levels. The presenter reuses the 320-column backdrop
+directly. For wider views it prepares
 one screen-fixed image per level, width and backdrop policy. The image stores palette indices,
 so fades and palette cycling need no rebuild. The renderer copies the visible rows, then
 composites clipped 16×16 tiles, including any saved patches with a different sampling origin.

@@ -2,6 +2,8 @@
 // frame pacing (PresentFrame / WaitSoundTicks, c/render.c, c/sound.c), the hero's update split
 // around the credits page and the pause (c/player.c), and the cave entry split around its two
 // wipes (c/level.c). timing.md 4-5.
+#include <cstdlib>
+
 #include "core/keys.hpp"
 #include "game/effects.hpp"
 #include "game/input.hpp"
@@ -10,6 +12,8 @@
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
+#include "game/tables/level.hpp"
+#include "game/tables/palettes.hpp"
 #include "game/wind.hpp"
 #include "runtime/play.hpp"
 #include "runtime/screens.hpp"
@@ -17,6 +21,14 @@
 namespace pre2 {
 
 namespace {
+
+// Component k (0..47: colour k / 3, red, green, blue) of a 16-colour palette.
+u8 component(const std::array<tables::Rgb6, 16>& palette, unsigned k) {
+    const tables::Rgb6& c = palette[k / 3];
+    return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b;
+}
+
+u8& component(assets::Rgb6& c, unsigned k) { return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b; }
 
 constexpr u16 kFrameTicks = 3;   // a gameplay frame is three timer ticks
 
@@ -33,6 +45,49 @@ bool pause_key_down(const Sim& g) { return g.st.input.key_down_table[key_index(K
 bool frame_wait_over(const GameState& s) { return frame_tick_distance(s) >= kFrameTicks; }
 
 namespace play {
+
+// Original: StepPaletteFade (player.c). One step of the fade of colours 0..15 between the level
+// palette and the dark palette (out: level to dark; in: dark to level). After n steps every colour
+// component has moved n units from the source towards the target, and stays at the target once it
+// reaches it. The fade ends (both flags cleared) at the first step where no component moved.
+void step_palette_fade(Sim& g) {
+    GameState& s = g.st;
+    PerLifeBlock& pl = s.per_life;
+    if (!pl.lights.fading_out && !pl.lights.fading_in) return;
+    pl.lights.fade_step = static_cast<u8>(pl.lights.fade_step + 1);
+    const bool fading_in = pl.lights.fading_in;
+    const auto& light = tables::kLevelPaletteBank[tables::kLevelPaletteIndex[s.game.current_level]];
+    const auto& from = fading_in ? tables::kDarkPalette : light;
+    const auto& to = fading_in ? light : tables::kDarkPalette;
+    constexpr unsigned kComponents = 16 * 3;
+    // Component k after `steps` steps (the step counter is a byte: all arithmetic wraps at 256).
+    auto faded = [&](unsigned k, u8 steps, bool& moving) -> u8 {
+        const u8 source = component(from, k);
+        const u8 target = component(to, k);
+        const int difference = static_cast<i8>(static_cast<u8>(source - target));
+        if (std::abs(difference) <= steps) return target;
+        moving = true;
+        return static_cast<u8>(difference < 0 ? source + steps : source - steps);
+    };
+    const u8 step = pl.lights.fade_step;
+    // Presentation: this step continues the fade when the DAC held the previous step's state
+    // (the state before the first step is the fade's source palette). A fade requested while the
+    // DAC holds something else (the level palette under a fade-in's dark source) starts with a
+    // jump, which is a cut.
+    for (unsigned k = 0; k < kComponents; ++k) {
+        bool unused = false;
+        if (component(s.video.dac[k / 3], k) != faded(k, static_cast<u8>(step - 1), unused)) {
+            g.out.palette_cut = true;
+            break;
+        }
+    }
+    bool any_moved = false;
+    for (unsigned k = 0; k < kComponents; ++k) component(s.video.dac[k / 3], k) = faded(k, step, any_moved);
+    if (!any_moved) {
+        pl.lights.fading_out = false;
+        pl.lights.fading_in = false;
+    }
+}
 
 // Publish the frame and start its wait.
 void present_frame_begin(Sim& g) {
@@ -52,7 +107,7 @@ Pace wait_sound_ticks(Sim& g) {
 }
 
 void nested_sprite_pass(Sim& g, const FlowHooks& hooks) {
-    draw_sprite_objects(g);
+    advance_sprite_pass(g);
     FlowEvent e;
     e.kind = FlowEventKind::NestedFrameEnd;
     e.sequence = g.st.flow.nested;
@@ -177,8 +232,8 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
                 e.kind = FlowEventKind::EffectParticles;
                 hooks.fire(e);
             }
-            plot_rope_dots(g);
-            draw_sprite_objects(g);
+            step_rope_dots(g);
+            advance_sprite_pass(g);
             draw_foreground_over_sprites(g);
             update_flies(g);
             step_wind(g);
@@ -203,7 +258,10 @@ Pace step_main_frame(Sim& g, const FlowHooks& hooks) {
             break;
         }
         case FramePhase::Hud:
-            update_hud(g);
+            if (!s.per_life.outcome.respawn.running()) {
+                award_extra_lives(g);
+                update_hud(g);
+            }
             present_frame_begin(g);
             f.frame = FramePhase::Present;
             break;

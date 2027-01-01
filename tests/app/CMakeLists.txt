@@ -55,6 +55,15 @@ endif()
 # Exercise the packaged CLI, overlays and both logical and output resolutions.
 # Keep the game and progress files out of the user's profile.
 if(PRE2_GAME_DATA AND TARGET pre2-client-probe)
+  add_executable(pre2-presentation-independence-test presentation_independence_test.cpp
+    ../../tools/headless/ds_image.cpp ../../tools/headless/labels.cpp ../../tools/headless/scenario.cpp)
+  target_link_libraries(pre2-presentation-independence-test PRIVATE pre2-app pre2-platform)
+  pre2_warnings(pre2-presentation-independence-test)
+  add_test(NAME presentation_independence COMMAND pre2-presentation-independence-test "${PRE2_GAME_DATA}"
+    "${PROJECT_SOURCE_DIR}/verification/scenarios/level00.scn")
+  set_tests_properties(presentation_independence PROPERTIES TIMEOUT 55
+    ENVIRONMENT "SDL_RENDER_DRIVER=software")
+
   function(pre2_screen menu mode filter)
     add_test(NAME screen_${menu} COMMAND pre2-client-probe
       --data "${PRE2_GAME_DATA}" --no-settings-file --touch --level 0

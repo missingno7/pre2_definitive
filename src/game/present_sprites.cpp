@@ -1,13 +1,8 @@
-// Present: the sprite pass (recon c/sprites.c DrawSpriteObjects / draw_object) and
-// the render-slot generations of the Scene identity rules (game/scene.hpp).
-//
-// The pass keeps every state effect of the original: the drawn bit (cleared, then set for a slot
-// that passes the window tests), the flash request consumed at the same point, the blink
-// countdown and SpritePassCounter. The pixel work (clipping, mirrored or straight blits) is the
-// renderer's: a slot that passes the window tests is recorded as a SceneSprite.
+// The original sprite step updates slot timers and eligibility before recording the picture.
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <unordered_map>
 
 #include "game/boss_internal.hpp"
@@ -45,8 +40,7 @@ namespace {
 
 constexpr u16 kFrameGauge = 309;          // the boss gauge: placed in screen space
 constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
-// The pass looks the metrics up by the frame number with the drawn bit (bit 13): a frame word
-// that still carries the drawn bit lies past the tables. (draw_object clears the bit first.)
+// The margin pass excludes words with the eligibility bit still set.
 constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
 
 void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
@@ -83,24 +77,21 @@ void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
     }
 }
 
-// draw_object (sprites.c): one render slot of the pass. Clears the drawn bit and ticks the blink
-// countdown; a sprite that lies in the window (the simulation's width x height) is marked drawn,
-// its flash request is consumed, and it is recorded.
-void draw_object(Sim& g, unsigned slot) {
+struct SpritePlacement {
+    u16 frame;  // includes the flash request as it was before the slot consumed it
+    i16 left;
+    i16 top;
+};
+
+// Original: draw_object. Contacts and object updates use this pass's cel-window result.
+std::optional<SpritePlacement> update_sprite_slot(Sim& g, unsigned slot) {
     GameState& s = g.st;
     SlotHeader& h = s.slots.header(slot);
     h.clear_drawn();
     const u16 frame_word = h.frame;
     const bool mirror = frame_mirrored(frame_word);   // the older mirror bits are never read
 
-    // A blinking sprite is drawn black except on every 4th pass.
     h.blink = sat_dec8(h.blink);
-    SpritePass pass;
-    if (h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0) {
-        pass = frame_flashing(frame_word) ? SpritePass::Flash : SpritePass::Normal;
-    } else {
-        pass = SpritePass::Black;
-    }
     const u16 frame = static_cast<u16>(frame_word & kFrameMetricsIndexMask);
 
     // The hot spot is a signed byte: X from the left edge (from the right one when mirrored), Y
@@ -124,41 +115,45 @@ void draw_object(Sim& g, unsigned slot) {
         left = static_cast<i16>(left - camera_px_x(s));
         // c/sprites.c draw_object (variant): the view's width (320 classic) and, below, its
         // height (176) bound the window tests.
-        if (left >= s.view.geo.width_px) return;
+        if (left >= s.view.geo.width_px) return std::nullopt;
         if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
-        if (static_cast<i16>(left + m.width) < 0) return;
+        if (static_cast<i16>(left + m.width) < 0) return std::nullopt;
         bottom = wrap16(h.y + hot_y + s.per_life.shake.rows - camera_px_y(s));
-        if (bottom <= 0) return;
+        if (bottom <= 0) return std::nullopt;
     }
     const i16 top = static_cast<i16>(bottom - m.height);
-    if (top >= s.view.geo.height_px) return;
+    if (top >= s.view.geo.height_px) return std::nullopt;
 
     h.mark_drawn();
 
-    GameplayScene& frame_scene = s.present.frame;
-    Transition& iris = s.present.iris;
+    return SpritePlacement{frame_word, left, top};
+}
+
+void record_sprite(const GameState& s, unsigned slot, const SpritePlacement& placement,
+                   GameplayScene& frame_scene, Transition& iris) {
+    const SlotHeader& h = s.slots.header(slot);
     SceneSprite sp;
     sp.slot = static_cast<u16>(slot);
     sp.gen = s.present.slot_generation[slot];
     sp.id = sprite_id(sp.gen, slot);
-    sp.frame = frame_number(frame_word);
-    sp.mirror = mirror;
-    sp.pass = pass;
+    sp.frame = frame_number(placement.frame);
+    sp.mirror = frame_mirrored(placement.frame);
+    sp.pass = frame_flashing(placement.frame) ? SpritePass::Flash : SpritePass::Normal;
+    if (h.blink != 0 && (s.per_life.clock.sprite_pass_counter & 3) != 0) sp.pass = SpritePass::Black;
     sp.blink_remaining = h.blink;
     sp.effect_step = s.present.sim_step;
-    sp.screen_space = frame == kFrameGauge;
+    sp.screen_space = sp.frame == kFrameGauge;
     sp.attached = slot == kSlotOverlay;
     describe_actor(s, slot, sp);
     if (frame_scene.surface == Surface::World) sp.object = slot_world_object(s, slot);
     sp.world_x = h.x;
     sp.world_y = h.y;
-    sp.screen_x = left;
-    sp.screen_y = top;
-    if (iris.kind == TransitionKind::Iris) {
+    sp.screen_x = placement.left;
+    sp.screen_y = placement.top;
+    if (iris.kind == TransitionKind::Iris)
         push_or_trap(iris.iris_sprites, sp, "DrawSpriteObjects: more iris sprites than Scene capacity");
-    } else {
+    else
         push_or_trap(frame_scene.sprites, sp, "DrawSpriteObjects: more sprites than Scene capacity");
-    }
 }
 
 // ---- widescreen margin sources (docs/WIDESCREEN.md) --------------------------------------------
@@ -370,7 +365,7 @@ void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplaySc
 
 // Original: DrawSpriteObjects. The sprite pass, render slot 115 (drawn first, at the back) down to
 // 0.
-void draw_sprite_objects(Sim& g) {
+void advance_sprite_pass(Sim& g) {
     GameState& s = g.st;
     ++s.present.sim_step;
     GameplayScene& frame_scene = s.present.frame;
@@ -388,7 +383,9 @@ void draw_sprite_objects(Sim& g) {
     // identity in the classic simulation).
     for (unsigned n = render_count(s); n-- > 0;) {
         const unsigned slot = render_slot(s, n);
-        if (!s.slots.header(slot).is_free()) draw_object(g, slot);
+        if (s.slots.header(slot).is_free()) continue;
+        if (const auto placement = update_sprite_slot(g, slot))
+            record_sprite(s, slot, *placement, frame_scene, iris);
     }
     // Presentation bookkeeping (scene.hpp): the margin capture of a World image that is not
     // frozen.

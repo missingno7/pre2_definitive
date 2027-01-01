@@ -1,6 +1,6 @@
 // The wind (effects.md 5): a level's wind script raises and limits WorldLife::snow_wind, which
 // pushes the hero left (ApplyWindDrift), quickens the animated tiles and is the number of snow
-// flakes drawn (update_snow, present.hpp). Only the snow level's second part has a script that
+// flakes drawn (update_snow). Only the snow level's second part has a script that
 // blows; every other level's is empty.
 #pragma once
 
@@ -33,5 +33,10 @@ WindEntry wind_entry(tables::WindScriptRef at);
 // every 4th sprite pass the running entry adds its step, the script moves on when the next entry
 // is due, and the wind is limited. Original: the head of UpdateWindAndFlakes.
 void step_wind(Sim& g);
+
+// The snow the wind blows: as many flakes as the wind's strength move and are drawn, and one is
+// put in a new random place. Called right after step_wind. Original: UpdateWindAndFlakes
+// after its wind step.
+void update_snow(Sim& g);
 
 }  // namespace pre2

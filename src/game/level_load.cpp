@@ -181,14 +181,14 @@ void classify_tile_cache(Sim& g, const assets::LevelFile& file) {
             g.st.level.tile_class_table[t] = 0;
         } else if (transparent == static_cast<std::ptrdiff_t>(gfx.pixels.size())) {
             g.st.level.tile_class_table[t] = 1;
-            g.st.present.overlay_tiles_in_view = 1;
+            g.st.tile_view.overlay_tiles_in_view = 1;
         } else {
             ++masked_class;
             g.st.level.tile_class_table[t] = masked_class;
-            g.st.present.overlay_tiles_in_view = 1;
+            g.st.tile_view.overlay_tiles_in_view = 1;
         }
     }
-    g.st.present.prev_camera_col = kRedrawRequestAtLoad;   // the next frame redraws everything
+    g.st.tile_view.prev_camera_col = kRedrawRequestAtLoad;   // the next frame redraws everything
 }
 
 // BuildAnimatedTileTables: every tile is its own frame in the three phase tables, except an
@@ -213,7 +213,7 @@ void build_animated_tile_tables(Sim& g) {
         for (unsigned i = 0; i < 3; ++i) lv.anim_tile_flags[t + i] = 1;
         t += 2;
     }
-    g.st.present.animated_tiles_in_view = any_animated ? 1 : 0;
+    g.st.tile_view.animated_tiles_in_view = any_animated ? 1 : 0;
 }
 
 // ---- level fix-ups ---------------------------------------------------------------------------------

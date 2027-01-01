@@ -465,11 +465,11 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     // Everything full: the per-frame passes run without a trap and the sprite pass fits the Scene.
     update_burst_particles(g);
     tick_score_popups(g);
-    draw_sprite_objects(g);
+    advance_sprite_pass(g);
     const GameplayScene& gs = g.st.present.frame;
     std::set<u32> ids;
     for (const SceneSprite& sp : gs.sprites) check(ids.insert(sp.id).second, "%s: duplicate id in the full pass", tag);
-    plot_rope_dots(g);
+    step_rope_dots(g);
     std::printf("%s pools: %u children, %u points allocated; render count %u; %zu sprites drawn with every pool full\n", tag, got, points,
                 render_count(s), gs.sprites.size());
 }

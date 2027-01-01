@@ -46,6 +46,14 @@ void update_burst_particles(Sim& g);
 // at life 0.
 void tick_score_popups(Sim& g);
 
+// The rope dots: each steps along its angle, is drawn where it lands (XOR) and is freed: a dot
+// lives for one frame. Original: UpdateEffectParticles.
+void step_rope_dots(Sim& g);
+
+// The flies around the hero: each moves toward him (away while they flee from the water tap) and
+// is drawn. Original: UpdateFireflies.
+void update_flies(Sim& g);
+
 // How far a hitbox check reaches (the original's FollowerOverlapMode, 1 while the weapons are
 // checked): a body contact with half the width of the box further left, and it also tells whether
 // the upper sprite lands on the lower one; a weapon with the full width, and no landing.

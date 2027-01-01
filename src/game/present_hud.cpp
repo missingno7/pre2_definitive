@@ -2,7 +2,6 @@
 #include <array>
 #include <string_view>
 
-#include "game/level.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
 #include "game/tables/items.hpp"
@@ -136,13 +135,11 @@ void draw_status_bar_background(Sim& g) {
     publish_gameplay_scene(g);
 }
 
-// Original: UpdateHud. The extra lives, then each HUD field that differs from its cache: lives,
-// score, hearts, BONUS letters. The strip is shown when anything was drawn.
+// Record the changed fields from the original UpdateHud. The step has already awarded extra lives.
 void update_hud(Sim& g) {
-    GameState& s = g.st;
-    PresentState& ps = s.present;
-    if (s.per_life.outcome.respawn.running()) return;
-    award_extra_lives(g);
+    const GameProgress& progress = g.st.game;
+    const PerLifeBlock& life = g.st.per_life;
+    PresentState& ps = g.st.present;
     // HudDirtyCount: the glyphs and the BONUS box drawn below, a byte as in the original.
     u8 hud_dirty_count = 0;
     auto counted_glyph = [&hud_dirty_count](Sim& sim, u8 glyph, u16 at) {
@@ -150,21 +147,21 @@ void update_hud(Sim& g) {
         hud_dirty_count = static_cast<u8>(hud_dirty_count + 1);
     };
 
-    const u8 lives = s.game.lives;
+    const u8 lives = progress.lives;
     if (ps.hud_cache_lives != lives) {
         ps.hud_cache_lives = lives;
         // quirk: capped at 9 on the display (the cache holds the real count).
         counted_glyph(g, lives <= kLivesShownMax ? lives : kLivesShownMax, kLivesAt);
     }
 
-    if (ps.hud_cache_score != s.game.score) {
-        ps.hud_cache_score = s.game.score;
+    if (ps.hud_cache_score != progress.score) {
+        ps.hud_cache_score = progress.score;
         // The six low digits and a fixed trailing 0.
-        const u16 end = draw_digits(g, format_decimal32(s.game.score), kSixLowDigits, kScoreAt, counted_glyph);
+        const u16 end = draw_digits(g, format_decimal32(progress.score), kSixLowDigits, kScoreAt, counted_glyph);
         counted_glyph(g, 0, end);
     }
 
-    const u8 hearts = s.per_life.health.hearts;
+    const u8 hearts = life.health.hearts;
     if (ps.hud_cache_hearts != hearts) {
         ps.hud_cache_hearts = hearts;
         // A full pip per heart, then empty pips up to kFullHearts.
@@ -183,11 +180,11 @@ void update_hud(Sim& g) {
     // The BONUS letters: the collected ones, or all five blinking while the bonus flash runs.
     u8 letters;
     bool redraw_letters = true;
-    if (s.per_life.bonus.flash_timer != 0) {
+    if (life.bonus.flash_timer != 0) {
         ps.hud_cache_bonus = kHudCacheInvalidByte;
-        letters = (s.per_life.clock.sprite_pass_counter & 1) ? 0x1F : 0x00;
+        letters = (life.clock.sprite_pass_counter & 1) ? 0x1F : 0x00;
     } else {
-        letters = s.game.bonus_letter_mask;
+        letters = progress.bonus_letter_mask;
         if (ps.hud_cache_bonus == letters) redraw_letters = false;
         else ps.hud_cache_bonus = letters;
     }

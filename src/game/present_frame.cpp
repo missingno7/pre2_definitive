@@ -1,6 +1,5 @@
 // Scene publication, level colours and the closing and opening effects.
 #include <algorithm>
-#include <cstdlib>
 
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
@@ -38,14 +37,6 @@ assets::Rgb6 bios_cga_dac(unsigned i) {
     if ((i & 0x17) == 0x06) c.g = kCgaIntensityLevel;   // brown
     return c;
 }
-
-// Component k (0..47: colour k / 3, red, green, blue) of a 16-colour palette.
-u8 component(const std::array<tables::Rgb6, 16>& palette, unsigned k) {
-    const tables::Rgb6& c = palette[k / 3];
-    return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b;
-}
-
-u8& component(assets::Rgb6& c, unsigned k) { return k % 3 == 0 ? c.r : k % 3 == 1 ? c.g : c.b; }
 
 }  // namespace
 
@@ -108,10 +99,11 @@ static void describe_gameplay(Sim& g) {
 }
 
 void publish_gameplay_scene(Sim& g) {
+    g.st.active_surface = SceneKind::Gameplay;
     describe_gameplay(g);
     Scene& scene = g.out.scene;
     ++g.out.scene_serial;
-    scene.kind = SceneKind::Gameplay;
+    scene.kind = g.st.active_surface;
     scene.blank = g.st.video.display_blanked;
     scene.palette = g.st.video.dac;
 }
@@ -157,48 +149,6 @@ void reset_level_picture(Sim& g) {
     clear_gameplay_picture(g);
     s.video.display_blanked = false;
     set_level_palette(g);
-}
-
-// Original: StepPaletteFade (player.c). One step of the fade of colours 0..15 between the level
-// palette and the dark palette (out: level to dark; in: dark to level). After n steps every colour
-// component has moved n units from the source towards the target, and stays at the target once it
-// reaches it. The fade ends (both flags cleared) at the first step where no component moved.
-void step_palette_fade(Sim& g) {
-    GameState& s = g.st;
-    PerLifeBlock& pl = s.per_life;
-    if (!pl.lights.fading_out && !pl.lights.fading_in) return;
-    pl.lights.fade_step = static_cast<u8>(pl.lights.fade_step + 1);
-    const bool fading_in = pl.lights.fading_in;
-    const auto& from = fading_in ? tables::kDarkPalette : level_palette(s);
-    const auto& to = fading_in ? level_palette(s) : tables::kDarkPalette;
-    constexpr unsigned kComponents = 16 * 3;
-    // Component k after `steps` steps (the step counter is a byte: all arithmetic wraps at 256).
-    auto faded = [&](unsigned k, u8 steps, bool& moving) -> u8 {
-        const u8 source = component(from, k);
-        const u8 target = component(to, k);
-        const int difference = static_cast<i8>(static_cast<u8>(source - target));
-        if (std::abs(difference) <= steps) return target;
-        moving = true;
-        return static_cast<u8>(difference < 0 ? source + steps : source - steps);
-    };
-    const u8 step = pl.lights.fade_step;
-    // Presentation: this step continues the fade when the DAC held the previous step's state
-    // (the state before the first step is the fade's source palette). A fade requested while the
-    // DAC holds something else (the level palette under a fade-in's dark source) starts with a
-    // jump, which is a cut.
-    for (unsigned k = 0; k < kComponents; ++k) {
-        bool unused = false;
-        if (component(s.video.dac[k / 3], k) != faded(k, static_cast<u8>(step - 1), unused)) {
-            g.out.palette_cut = true;
-            break;
-        }
-    }
-    bool any_moved = false;
-    for (unsigned k = 0; k < kComponents; ++k) component(s.video.dac[k / 3], k) = faded(k, step, any_moved);
-    if (!any_moved) {
-        pl.lights.fading_out = false;
-        pl.lights.fading_in = false;
-    }
 }
 
 // ---- Scene bookkeeping ------------------------------------------------------------------------

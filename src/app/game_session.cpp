@@ -26,13 +26,6 @@ bool time_dependent(const render::PresenterSettings& s) { return s.interpolation
 
 GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig& config, const SessionOptions& options)
     : options_(options), config_(config), source_(data_dir), store_(source_), sprites_(store_.assets().sprites) {
-    levels_.reserve(kLevelCount);
-    for (unsigned i = 0; i < kLevelCount; ++i) levels_.push_back(store_.load_level(static_cast<int>(i)));
-    render::PresenterAssets pa;
-    pa.game = &store_.assets();
-    pa.levels = levels_;
-    pa.sprites = &sprites_;
-    presenter_ = std::make_unique<render::Presenter>(pa);
     Game::Options game_options;
     game_options.direct_start = options_.direct_start;
     game_options.collect_scenes = true;
@@ -40,7 +33,14 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     game_options.wide_simulation_width = options_.wide_simulation_width;
     game_options.modern_camera = options_.modern_camera;
     game_options.responsive_controls = options_.responsive_controls;
+    game_options.observer = options_.observer;
+    game_options.audio_observer = options_.audio_observer;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
+    render::PresenterAssets pa;
+    pa.game = &store_.assets();
+    pa.levels = game_->levels();
+    pa.sprites = &sprites_;
+    presenter_ = std::make_unique<render::Presenter>(pa);
     publish();
     if (stats_.pushes == 0) {   // the picture on screen at start-up, whether or not it was collected
         presenter_->push(game_->scene(), game_->now());
@@ -181,7 +181,7 @@ void GameSession::set_presentation(const render::PresenterSettings& settings) {
 }
 
 def::PackCatalog GameSession::pack_catalog() const {
-    auto catalog = render::level_pack(levels_, {&store_.assets(), nullptr, &sprites_});
+    auto catalog = render::level_pack(game_->levels(), {&store_.assets(), nullptr, &sprites_});
     audio::declare_audio(catalog, engine_assets(store_));
     return catalog;
 }
@@ -203,7 +203,7 @@ void GameSession::use_pack(std::vector<def::PackLayer> layers) {
         });
     });
     available_tiles_ = 0;
-    for (unsigned level = 0; level < levels_.size(); ++level) {
+    for (unsigned level = 0; level < game_->levels().size(); ++level) {
         bool replaces = pack_.replacement(render::level_backdrop_key(level)) != nullptr;
         for (unsigned tile = 0; !replaces && tile < assets::kTileIdCount; ++tile)
             replaces = pack_.replacement(render::level_tile_key(level, tile)) != nullptr;

@@ -8,13 +8,18 @@
 // every frame from the level's pickups inside the camera window) and score popups (slots 75..90).
 #include "game/effects.hpp"
 
+#include <algorithm>
+#include <cstdlib>
+#include <limits>
 #include <optional>
 
 #include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/present.hpp"
+#include "game/present_internal.hpp"
 #include "game/random.hpp"
 #include "game/tables/items.hpp"
+#include "game/tables/math.hpp"
 
 namespace pre2 {
 
@@ -360,6 +365,64 @@ void show_pickups_in_view(Sim& g) {
         if (++out == kDrawListSlots) return;
     }
     for (; out < kDrawListSlots; ++out) free_render_slot(g, kSlotDrawList0 + out);
+}
+
+// Original: UpdateEffectParticles. The rope dots: each live dot steps along its angle by its distance,
+// is plotted where it lands, and is freed: a dot lives for one frame.
+void step_rope_dots(Sim& g) {
+    GameState& s = g.st;
+    // The widescreen simulation's point pool at its current capacity (20 dots in the original).
+    for (unsigned n = 0; n < pool_count(s, PoolKind::Point); ++n) {
+        RopeDot& d = point_at(s, n);
+        if (d.is_free()) continue;
+        // The table entries are 64 * sin / cos; the step is (entry / 4) * distance / 16 pixels.
+        d.x = wrap16(d.x + (((tables::kSineTable[d.angle] >> 2) * d.distance) >> 4));
+        d.y = wrap16(d.y + (((tables::kCosineTable[d.angle] >> 2) * d.distance) >> 4));
+
+        present_detail::record_effect_point(s.present.frame, s, g.cfg, d.x, d.y, 15, DotKind::Particle);
+        // quirk: every processed dot is freed after its plot (level.c UpdateEffectParticles).
+        d.x = kRopeDotFree;
+    }
+}
+
+// Original: UpdateFireflies. The flies around the hero. Positions are in 1/8 pixel. When its timer
+// runs out a fly picks a new random velocity towards the hero (away from him while it flees, the
+// flee count running down every 16th frame); then it moves and is plotted.
+void update_flies(Sim& g) {
+    GameState& s = g.st;
+    for (Fly& f : s.life.flies) {
+        if (f.is_free()) continue;
+        --f.timer;
+        if (f.timer < 0) {
+            f.timer = static_cast<i8>((step_random_seed(g) & 7) + 3);
+            const bool fleeing = (f.flee & 7) != 0;
+            // The wander steps (WanderStepX / WanderStepY), -15..15: towards the hero's side.
+            int wander_x = next_wind_random(g) & 0x0F;
+            if (s.slots.player.x < (f.x >> 3)) wander_x = -wander_x;
+            if (fleeing) wander_x = -wander_x;
+            int wander_y = next_wind_random(g) & 0x0F;
+            if (s.slots.player.y < (f.y >> 3) + 32) wander_y = -wander_y;
+            if (fleeing) wander_y = -wander_y;
+
+            int vel_x = step_random_seed(g) & 0x1F;
+            if (wander_x < 0) vel_x = -vel_x;
+            f.vel_x = static_cast<i8>(vel_x);
+            // The vertical speed follows the wander direction's slope, at most 32.
+            int vel_y = wander_x == 0 ? 2 : std::min(std::abs(wander_y) * 8 / std::abs(wander_x), 32);
+            if (wander_y < 0) vel_y = -vel_y;
+            f.vel_y = static_cast<i8>(vel_y);
+            if ((s.per_life.clock.sprite_pass_counter & 0x0F) == 0 && fleeing) --f.flee;
+        }
+        // quirk: a horizontal step that overflows the signed 16-bit X is dropped (the original's
+        // overflow branch keeps the old X); the vertical step wraps.
+        const int next_x = f.x + f.vel_x;
+        if (next_x >= std::numeric_limits<i16>::min() && next_x <= std::numeric_limits<i16>::max())
+            f.x = static_cast<i16>(next_x);
+        f.y = wrap16(f.y + f.vel_y);
+        // The plot XORs through the colour planes: an odd timer shows colour 15, an even one 14.
+        const u8 colour = (f.timer & 1) ? 15 : 14;
+        present_detail::record_effect_point(s.present.frame, s, g.cfg, f.x >> 3, f.y >> 3, colour, DotKind::Fly);
+    }
 }
 
 }  // namespace pre2

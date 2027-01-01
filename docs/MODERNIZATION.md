@@ -694,7 +694,7 @@ The readability review's names and comments; the field names and state types are
   code; the gorilla's parts are batch 6b's.
 - **Routine names that say what they do** (3895dc4): `hit_with_weapons` (UpdateFollowerSlots),
   `update_dust`/`emit_dust` (UpdatePopupRing, EmitPlayerTrail: the dust puffs 35h..39h; `DustSlot`),
-  `plot_rope_dots` (UpdateEffectParticles), `show_pickups_in_view` (BuildEffectDrawList) with the
+  `step_rope_dots` (UpdateEffectParticles), `show_pickups_in_view` (BuildEffectDrawList) with the
   placed pickup `assets::Pickup` (EffectSource), `start_death_animation` (SkipScriptToMarker),
   `update_glider_pose` (UpdatePlayerRenderSlot), `rebase_pickup_and_platform_frames`
   (ScrollEffectSources); `kill_player` is TriggerPlayerRespawn and TriggerPlayerRespawnCore,

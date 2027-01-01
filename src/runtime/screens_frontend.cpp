@@ -50,7 +50,7 @@ void step_sprite_animation(Sim& g, unsigned slot) {
 
 // Draw the sprites over MENU2 and wait for the next frame.
 Pace present_attract_frame(Sim& g) {
-    draw_sprite_objects(g);
+    advance_sprite_pass(g);
     g.st.per_life.clock.frame_kept_pace = 0;   // the frame wait's first step
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};

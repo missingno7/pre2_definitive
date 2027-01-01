@@ -523,6 +523,20 @@ struct AudioState {
 
 // ---- the whole state -------------------------------------------------------------------------
 
+// Logical tile walks retain the original stale summaries that affect scrolling and animation.
+inline constexpr u16 kRedrawRequest = 0x55AA;
+inline constexpr u16 kRedrawRequestAtLoad = 0xAA55;
+
+struct TileViewState {
+    u16 prev_camera_col = 0;
+    u16 prev_camera_row = 0;
+    u8 visible_tile_flags = 0;
+    u8 overlay_tiles_in_view = 0;    // GridDirtyFlag: nonzero selects coarse vertical steps
+    u8 animated_tiles_in_view = 0;   // AnimVisibleFlag: gates the animation clock
+    u8 scroll_anim_counter = 0;
+    void request_full_redraw() { prev_camera_col = kRedrawRequest; }
+};
+
 struct GameState {
     // S
     Clocks clocks{};
@@ -560,6 +574,8 @@ struct GameState {
     // extension state of the runtime play flow, the screens and the presentation bookkeeping
     PlayFlowState flow{};
     FrontendState frontend{};
+    SceneKind active_surface = SceneKind::None;  // the logical screen at the last page switch
+    TileViewState tile_view{};
     PresentState present{};
     // the simulation's view geometry and the optional widescreen simulation (view.hpp)
     ViewState view{};

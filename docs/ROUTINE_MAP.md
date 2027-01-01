@@ -110,8 +110,8 @@ or a callee waits for a frame, a key or a timer.
 | UpdateCameraFollow | level.c | level.hpp: update_camera_follow | no |
 | UpdateCameraScroll | level.c | private to level.hpp | no |
 | UpdateCameraShake | level.c | level.hpp: update_camera_shake | no |
-| UpdateEffectParticles | level.c | present.hpp: plot_rope_dots | no |
-| UpdateFireflies | level.c | present.hpp: update_flies | no |
+| UpdateEffectParticles | level.c | effects.hpp: step_rope_dots | no |
+| UpdateFireflies | level.c | effects.hpp: update_flies | no |
 | UpdateHorizontalCamera | level.c | private to level.hpp | no |
 | UpdateHud | level.c | present.hpp: update_hud (head: level.hpp award_extra_lives) | no |
 | UpdateLevelState | level.c | runtime play flow | contains wait |
@@ -235,7 +235,7 @@ or a callee waits for a frame, a key or a timer.
 | SideTileWallImpactHandler | player.c | private to player.hpp | no |
 | SlopeHeightOffset | player.c | private to player.hpp | no |
 | SpawnFireflyAtPlayer | player.c | private to player.hpp | no |
-| StepPaletteFade | player.c | present.hpp: step_palette_fade | no |
+| StepPaletteFade | player.c | runtime/play.hpp: step_palette_fade | no |
 | TestHitboxOverlapInset | player.c | not kept: no caller in the original (player.c) | no |
 | TickDebrisSlots | player.c | effects.hpp: tick_score_popups | no |
 | TriggerPlayerRespawn | player.c | player.hpp: kill_player (it only calls TriggerPlayerRespawnCore) | no |
@@ -305,7 +305,7 @@ or a callee waits for a frame, a key or a timer.
 | SetCpuWriteMode | render.c | machine: dropped | no |
 | SetLatchCopyMode | render.c | machine: dropped | no |
 | SetLevelVideoMode | render.c | present.hpp | no |
-| UpdateWindAndFlakes | render.c | wind.hpp: step_wind, then present.hpp: update_snow | no |
+| UpdateWindAndFlakes | render.c | wind.hpp: step_wind, then wind.hpp: update_snow | no |
 | UploadSpriteTiles | render.c | renderer only: no state effect | no |
 | WaitVerticalRetrace | render.c | machine: dropped | contains wait |
 | copy_bytes | render.c | private to level.hpp | no |
@@ -368,7 +368,7 @@ or a callee waits for a frame, a key or a timer.
 | WaitSoundTicks | sound.c | runtime play flow | contains wait |
 | BuildFrameOffsets | sprites.c | machine: dropped (asset pipeline) | no |
 | DrawSpriteMirrored | sprites.c | renderer only: no state effect | no |
-| DrawSpriteObjects | sprites.c | present.hpp: draw_sprite_objects | no |
+| DrawSpriteObjects | sprites.c | present.hpp: advance_sprite_pass | no |
 | DrawSpriteStraight | sprites.c | renderer only: no state effect | no |
 | ExpandSpriteFrames | sprites.c | machine: dropped (asset pipeline) | no |
 | LoadSpriteSheet | sprites.c | machine: dropped (asset pipeline) | no |

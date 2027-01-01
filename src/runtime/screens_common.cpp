@@ -279,13 +279,14 @@ bool step_morph_component(u8 target, u8& value) {
 }
 
 void publish_screen(Sim& g) {
+    g.st.active_surface = SceneKind::Screen;
     const FrontendState& f = g.st.frontend;
     if (f.display.kind == ScreenKind::IntroScene || f.display.kind == ScreenKind::GameOver)
         describe_sprite_screen(g);
     Scene& s = g.out.scene;
     ++g.out.scene_serial;
     g.out.palette_ahead = fade_ahead(g);
-    s.kind = SceneKind::Screen;
+    s.kind = g.st.active_surface;
     s.screen = f.display;
     s.palette = g.st.video.dac;
     s.blank = g.st.video.display_blanked;
@@ -303,7 +304,7 @@ void publish_screen(Sim& g) {
 }
 
 void publish_palette(Sim& g) {
-    if (g.out.scene.kind == SceneKind::Screen) {
+    if (g.st.active_surface == SceneKind::Screen) {
         publish_screen(g);
         return;
     }

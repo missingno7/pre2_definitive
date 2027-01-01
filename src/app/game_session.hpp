@@ -54,6 +54,9 @@ struct SessionOptions {
     // Developer aid: the presentation camera's overlay (render/camera_debug.hpp) over every
     // gameplay picture.
     bool camera_debug = false;
+    // Verification observes the same flow and sound commands as the standalone runtime.
+    std::function<void(const FlowEvent&, const Game&)> observer;
+    std::function<void(const AudioCommand&)> audio_observer;
 };
 
 // The picture: 0xFFRRGGBB pixels. pixel_aspect is the presenter's (5:6 for the 200-row pictures,
@@ -185,7 +188,6 @@ private:
     GameConfig config_;
     assets::FolderSource source_;
     assets::AssetStore store_;
-    std::vector<assets::LevelAssets> levels_;   // the render's copy, all 16 levels
     render::SpriteSource sprites_;
     std::unique_ptr<Game> game_;
     std::optional<AudioPipe> audio_;
