@@ -27,6 +27,11 @@ target_link_libraries(pre2-sprite-pass-test PRIVATE pre2-game)
 pre2_warnings(pre2-sprite-pass-test)
 add_test(NAME game_sprite_pass COMMAND pre2-sprite-pass-test)
 
+add_executable(pre2-rising-block-test rising_block_test.cpp)
+target_link_libraries(pre2-rising-block-test PRIVATE pre2-game)
+pre2_warnings(pre2-rising-block-test)
+add_test(NAME game_rising_block COMMAND pre2-rising-block-test)
+
 # Every authored gorilla op, mirrored state and lowered variant through the production pose solver.
 add_executable(pre2-gorilla-pose-test gorilla_pose_manifest_test.cpp)
 target_link_libraries(pre2-gorilla-pose-test PRIVATE pre2-game def::engine)

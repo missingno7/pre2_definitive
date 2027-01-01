@@ -4,7 +4,7 @@
 // A cave is a hidden passage: crouching on its entry cell moves the player to its destination
 // and pans the camera there. A rising block (the reconstruction's proximity trigger) is a block
 // of map cells that slides up one row at a time once the player comes near its trigger cell.
-#include <array>
+#include <span>
 
 #include "core/trap.hpp"
 #include "game/boss.hpp"
@@ -147,26 +147,20 @@ namespace {
 inline constexpr u8 kRisingBlockShake = 7;   // ShakeMagnitude while a block rises
 inline constexpr u16 kTriggerReach = 8;      // cells right of the trigger cell that set it off
 
-// Byte j of the row a rising block leaves behind, read at pristine-bank offset cursor + j
-// (proximity-trap-residue.md 7.2, 7.3: decision D1, explicit fill tables). The cursor is always
-// 0xFFFF - (k - 1) * cols at step k (ResetLevelState restores the template's 0xFFFF after
-// SavePristineTriggerRows wrote the real one), so the step number is recovered from it.
-u8 trap_fill_byte(const Sim& g, u16 cursor, u8 cols, unsigned j) {
-    const unsigned back = 0xFFFFu - cursor;
+// The original fills the vacated row using the file's stale cursor. On the first rise it overlaps
+// the saved bank's header. Later rises read memory before the bank (proximity-trap-residue.md 7).
+std::span<const u8> trap_fill_row(u8 level, const assets::ProximityTrigger& block) {
+    const unsigned cols = block.cols;
+    const unsigned back = 0xFFFFu - block.bank_cursor;
     if (cols == 0 || back % cols != 0) {
         unreachable_quirk("UpdateProximityTriggers: bank cursor not 0xFFFF-derived (fill outside the D1 tables)");
     }
-    const unsigned step = back / cols + 1;   // k = 1..
-    switch (g.st.level.loaded_level) {
-    case 8:
-        if (cols == 2) return tables::kTrapFillLevel8Width2[step == 1 ? 0 : 1][j];
-        if (cols == 4) return tables::kTrapFillLevel8Width4[step == 1 ? 0 : 1][j];
-        break;
-    case 0x0D:
-        if (cols == 4 && step <= tables::kTrapFillLevel13Width4.size()) return tables::kTrapFillLevel13Width4[step - 1][j];
-        break;
-    default:
-        break;
+    const unsigned row = back / cols;
+    if (level == kLevelCastleGorilla && (cols == 2 || cols == 4)) {
+        return std::span<const u8>(tables::kTrapFillLevel8Width4[row != 0]).first(cols);
+    }
+    if (level == kLevelGorillaPart2 && cols == 4 && row < tables::kTrapFillLevel13Width4.size()) {
+        return tables::kTrapFillLevel13Width4[row];
     }
     unreachable_quirk("UpdateProximityTriggers: trap shape outside the shipped fill tables");
 }
@@ -183,7 +177,7 @@ void put_tile(Sim& g, u16 cell, u8 tile) {
 
 // A fired block rises one row every fourth frame: each cell from the row above the block down to
 // its second-lowest row takes the cell below it (top to bottom, left to right); the lowest row,
-// left behind, is filled from the pristine bank (or, with cfg.trap_fill_bugfix, keeps its tiles).
+// left behind, takes the reference residue (or, with cfg.trap_fill_bugfix, keeps its tiles).
 void raise_block(Sim& g, assets::ProximityTrigger& block) {
     GameState& s = g.st;
     s.per_life.shake.magnitude = kRisingBlockShake;
@@ -200,8 +194,8 @@ void raise_block(Sim& g, assets::ProximityTrigger& block) {
     block.map_offset -= 256;
     // `cell` is now the first cell of the row left behind.
     if (!g.cfg.trap_fill_bugfix) {
-        for (unsigned j = 0; j < byte_count(cols); ++j) {
-            put_tile(g, cell, trap_fill_byte(g, block.bank_cursor, cols, j));
+        for (u8 tile : trap_fill_row(s.level.loaded_level, block)) {
+            put_tile(g, cell, tile);
             ++cell;
         }
     }

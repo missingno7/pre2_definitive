@@ -961,6 +961,7 @@ def parse_trap_tables(rc):
 def b_trap_fill(g, spec):
     rc = g.rc
     w2, w4, t13 = parse_trap_tables(rc)
+    need(w2 == [row[:2] for row in w4], 'level 8 narrow fills must be prefixes of wide fills')
     # level 0Dh: bytes outside the bank header come from UNION.SQZ (kind B); check when the file is present
     union = None
     for d in (os.environ.get('PRE2_GAME_DATA'), os.path.join(rc.path, 'assets')):
@@ -983,13 +984,12 @@ def b_trap_fill(g, spec):
                       '3Ah 0Fh 0Ah are the bank header (kind A); the other level-0Dh bytes are UNION.SQZ file bytes '
                       '92FCh..9310h (kind B); level 8\'s zeros are the reference value of kind-C bytes. Not read from '
                       'the image.')
-    L.append('inline constexpr std::array<std::array<u8, 2>, 2> kTrapFillLevel8Width2 = {{%s}};' % fmt2(w2))
     L.append('inline constexpr std::array<std::array<u8, 4>, 2> kTrapFillLevel8Width4 = {{%s}};' % fmt2(w4))
     L.append('inline constexpr std::array<std::array<u8, 4>, 6> kTrapFillLevel13Width4 = {{')
     L += wrap_items(['{%s}' % ', '.join('0x%02X' % b for b in r) for r in t13], 3)
     L.append('}};')
     g.emit('level', '\n'.join(L))
-    g.row([], 'spec', 0, 'kTrapFillLevel8Width2, kTrapFillLevel8Width4, kTrapFillLevel13Width4',
+    g.row([], 'spec', 0, 'kTrapFillLevel8Width4, kTrapFillLevel13Width4',
           'std::array<std::array<u8, w>, n>', ['UpdateProximityTriggers'],
           'proximity-trap-residue.md 7.3 (transcribed; level 0Dh bytes checked against UNION.SQZ when present)')
 

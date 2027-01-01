@@ -349,7 +349,7 @@ add(kind='array', header='level', name='kBackFileChar', labels=['BackFileCharTab
     doc="level -> backdrop digit of BACK<c>.SQZ", readers=['LoadLevel'],
     notes="the label's 20-byte row ends with 'BACK', the start of the name template at 2DA6h")
 add(kind='custom', header='level', name='kLevelFileNames', builder='level_files', labels=[], readers=['LoadLevel'])
-add(kind='custom', header='level', name='kTrapFillLevel8Width2', builder='trap_fill', labels=[], readers=['UpdateProximityTriggers'])
+add(kind='custom', header='level', name='kTrapFillLevel8Width4', builder='trap_fill', labels=[], readers=['UpdateProximityTriggers'])
 add(kind='custom', header='level', name='kStrayTileGraphic', builder='stray_tile', labels=[], readers=['UploadSpriteTiles'])
 
 # ---- palettes -----------------------------------------------------------------------------------

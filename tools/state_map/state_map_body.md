@@ -134,7 +134,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh); see open question 5 |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
 | `input_log.input_log_cursor` | `u16` | byte offset into the log | kept as the byte offset (entry = cursor / 2) | the 7FCh bound compares the byte offset |
-| `ProximityTrigger::bank_cursor` | `u16` | pristine-bank byte offset | kept | FFFFh at run time (template quirk) |
+| `ProximityTrigger::bank_cursor` | `u16` | pristine-bank byte offset | kept | reset to the file value, FFFFh in shipped traps; steps back by the width |
 | map cells (`CaveTrigger`, `ProximityTrigger::map_offset`, `CellChange::cell`) | `u16` | row << 8 \| col | plain | FFFFh unused / consumed |
 | slot identity tests (`si >= 4F1Ch`, `s != 4F1Ch`, `si >= 50A8h`) | slot number | (p - 4F0Ah) / 12h | compare slot numbers: 1 = player, 23 = first pool slot | |
 

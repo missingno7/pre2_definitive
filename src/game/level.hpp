@@ -66,7 +66,7 @@ void update_platforms(Sim& g);
 
 // UpdateProximityTriggers: rising blocks; a block fires when the player's cell comes within 8 of
 // its trigger cell (ShakeMagnitude 7); a fired block rises one row every 4th frame, the row it
-// leaves filled from the pristine bank (cfg.trap_fill_bugfix applies here), and visible cells are
+// leaves filled with the reference residue (cfg.trap_fill_bugfix applies here), and visible cells are
 // redrawn (present redraw_tile_if_visible).
 void update_proximity_triggers(Sim& g);
 

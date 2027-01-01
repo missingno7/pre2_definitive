@@ -84,7 +84,7 @@ Other pointer conversions:
 | LevelScriptTable | ds:2D40 | 32 | `kLevelWindScript` | `std::array<WindScriptRef, 16>` | LoadLevel, ResetLevelState |  |
 | BackFileCharTable | ds:2D96 | 16 | `kBackFileChar` | `std::array<char, 16>` | LoadLevel | the label's 20-byte row ends with 'BACK', the start of the name template at 2DA6h |
 | (no label) | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | `std::array<std::string_view, 16> x2` | LoadLevel, LoadLevel | derived from the name templates and LoadLevel's character rule |
-| (no label) | spec | 0 | `kTrapFillLevel8Width2, kTrapFillLevel8Width4, kTrapFillLevel13Width4` | `std::array<std::array<u8, w>, n>` | UpdateProximityTriggers | proximity-trap-residue.md 7.3 (transcribed; level 0Dh bytes checked against UNION.SQZ when present) |
+| (no label) | spec | 0 | `kTrapFillLevel8Width4, kTrapFillLevel13Width4` | `std::array<std::array<u8, w>, n>` | UpdateProximityTriggers | proximity-trap-residue.md 7.3 (transcribed; level 0Dh bytes checked against UNION.SQZ when present) |
 | (no label) | spec | 128 | `kStrayTileGraphicSheetOffset (+ frame/block/byte)` | `u32 / u16 / u8 constants` | UploadSpriteTiles | proximity-trap-residue.md 7.4; location derived from kFrameMetrics, pixels come from SPRITES.SQZ |
 | StartupDacTable | ds:287E | 48 | `kStartupDacTable` | `std::array<Rgb6, 16>` | SetStartupPalette |  |
 | LevelPaletteBank | ds:2AAC | 576 | `kLevelPaletteBank` | `std::array<std::array<Rgb6, 16>, 12>` | LoadLzwStream, SetLevelPalette |  |

@@ -87,7 +87,6 @@ inline constexpr std::array<std::string_view, 16> kBackFileNames = {
 // 0Fh 0Ah are the bank header (kind A); the other level-0Dh bytes are UNION.SQZ file bytes
 // 92FCh..9310h (kind B); level 8's zeros are the reference value of kind-C bytes. Not read from the
 // image.
-inline constexpr std::array<std::array<u8, 2>, 2> kTrapFillLevel8Width2 = {{{0x00, 0x5B}, {0x00, 0x00}}};
 inline constexpr std::array<std::array<u8, 4>, 2> kTrapFillLevel8Width4 = {{{0x00, 0x5B, 0x07, 0x12}, {0x00, 0x00, 0x00, 0x00}}};
 inline constexpr std::array<std::array<u8, 4>, 6> kTrapFillLevel13Width4 = {{
     {0xB8, 0x3A, 0x0F, 0x0A}, {0xD3, 0x92, 0x6F, 0x70}, {0x66, 0x34, 0x36, 0x64},

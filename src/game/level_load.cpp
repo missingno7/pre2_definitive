@@ -301,16 +301,13 @@ void show_level_code_digits(Sim& g) {
     }
 }
 
-// SavePristineTriggerRows: for each rising block, the area it will rise through (its rows plus
-// `steps` rows above, `cols` wide) is saved to the pristine bank (one record: the top-left cell,
-// the size, then the cells row by row). The block's bank_cursor gets the bank offset of the saved
-// bottom row (each record counted with a 4-byte header). The template was copied before, so it
-// keeps 0xFFFF there (proximity-trap-residue.md 2).
+// Save the block and the rows it will rise into so respawn can restore them. The original also
+// writes a fill cursor here, but the next reset restores the level file's cursor before gameplay
+// can read the saved one (proximity-trap-residue.md, section 2).
 void save_rising_block_areas(Sim& g) {
     LevelState& lv = g.st.level;
     lv.pristine_block_count = 0;
-    u16 bank_offset = 0;   // the original bank's byte offset (NextFreeSegment:0)
-    for (assets::ProximityTrigger& block : g.st.live.proximity_triggers) {
+    for (const assets::ProximityTrigger& block : g.st.live.proximity_triggers) {
         if (block.map_offset == assets::kProximityUnused) continue;
         const u8 rows = block.rows + block.steps;
         const u8 cols = block.cols;
@@ -325,17 +322,14 @@ void save_rising_block_areas(Sim& g) {
         saved.map_offset = cell;
         saved.rows = rows;
         saved.cols = cols;
-        bank_offset += 4;
         unsigned n = 0;
         for (unsigned row = 0; row < rows; ++row) {
             for (unsigned col = 0; col < cols; ++col) {
                 saved.cells[n++] = lv.map[cell];
                 ++cell;
-                ++bank_offset;
             }
             cell += 256 - cols;
         }
-        block.bank_cursor = bank_offset - cols;
     }
 }
 
