@@ -59,7 +59,7 @@ class Level:
                 self.boss = {k: int(v, 16) for k, v in kv.items()}
 
 
-def load(ref_exe, data, work):
+def load(ref_exe, data, work, *, jobs=12):
     """Every (level, expert) -> Level."""
     os.makedirs(work, exist_ok=True)
 
@@ -76,5 +76,5 @@ def load(ref_exe, data, work):
             return key, Level(level, expert, f.read())
 
     keys = [(l, x) for l in range(16) for x in (False, True) if x or l not in EXPERT_ONLY]
-    with ThreadPoolExecutor(12) as ex:
+    with ThreadPoolExecutor(jobs) as ex:
         return dict(ex.map(one, keys))

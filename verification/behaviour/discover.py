@@ -14,7 +14,7 @@ import os
 import re
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catalog
@@ -36,7 +36,8 @@ def main():
     ap.add_argument("--family", nargs="*")
     ap.add_argument("--match")
     ap.add_argument("--sample", type=int, default=1, help="run every Nth scenario")
-    ap.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) * 5 // 8))
+    ap.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) * 5 // 8),
+                    help="maximum simultaneous runs, including catalogue setup")
     ap.add_argument("--work", default=os.path.join(engines.ROOT, "build", "behaviour"))
     ap.add_argument("--data", default=os.environ.get("PRE2_GAME_DATA"))
     ap.add_argument("--keep", action="store_true")
@@ -45,7 +46,7 @@ def main():
     a = ap.parse_args()
     if not a.data or not engines.ref_exe() or not engines.native_exe():
         sys.exit("needs PRE2_GAME_DATA, pre2-ref-trace and pre2-headless (verification/behaviour/README.md)")
-    cat = catalog.load(engines.ref_exe(), a.data, os.path.join(a.work, "catalog"))
+    cat = catalog.load(engines.ref_exe(), a.data, os.path.join(a.work, "catalog"), jobs=a.jobs)
     todo = [s for s in generate.scenarios(cat, a.family) if not a.match or re.search(a.match, s.id)][::a.sample]
     assert len({s.id for s in todo}) == len(todo), "duplicate scenario id"
     if a.list:
@@ -55,8 +56,9 @@ def main():
         return
     os.makedirs(a.work, exist_ok=True)
     t0, count, bad = time.time(), collections.Counter(), []
-    with ProcessPoolExecutor(a.jobs) as ex, open(os.path.join(a.work, "result.tsv"), "w") as out:
-        for sc, status, detail in ex.map(job, [(s, a.work, a.data, a.nested, a.keep) for s in todo], chunksize=4):
+    # Each worker waits for the reference and native executables in turn.
+    with ThreadPoolExecutor(a.jobs) as ex, open(os.path.join(a.work, "result.tsv"), "w") as out:
+        for sc, status, detail in ex.map(job, [(s, a.work, a.data, a.nested, a.keep) for s in todo]):
             count[sc.family, status] += 1
             out.write("%s\t%s\t%s\t%s\n" % (sc.id, sc.family, status, detail.replace("\n", " ")))
             if status not in ("equal", "known"):
