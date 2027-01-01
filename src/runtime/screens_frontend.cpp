@@ -68,9 +68,7 @@ namespace screens_detail {
 void begin_run_level_intro_scene(Sim& g) {
     GameState& s = g.st;
     // The MENU2 picture on screen is saved as the backdrop every frame restores.
-    s.per_life.lights.fading_out = false;
-    s.per_life.lights.fading_in = true;
-    s.per_life.lights.fade_step = 0;
+    s.per_life.lights.begin_fade(LightFade::Brighten);
     s.per_life.follow.fine_scroll = 0;
     s.camera.camera_col = 0;
     s.view.modern.fine_x = 0;

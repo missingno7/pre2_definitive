@@ -61,6 +61,29 @@ void check_wipe(void (*begin)(Sim&), TransitionKind kind, unsigned steps) {
           "the wipe finishes after the last two retraces");
 }
 
+void check_dark_exit() {
+    auto state = std::make_unique<GameState>();
+    auto output = std::make_unique<StepOutput>();
+    const SimAssets assets;
+    const GameConfig config;
+    Sim sim{*state, assets, config, *output};
+    reset_render_slots(*state);
+    state->slots.player.y = 100;
+    state->game.current_level = kLevelNightForest;
+    Lights& lights = state->per_life.lights;
+    lights.off = true;
+    lights.begin_fade(LightFade::Darken);
+    play::step_palette_fade(sim);
+    check(lights.fade_step == 1, "an active fade has one step recorded");
+
+    play::begin_level_exit(sim);
+    check(play::step_level_exit(sim, {}) == Pace::Retrace, "the exit starts with an iris picture");
+    check(lights.off && lights.fade == LightFade::Brighten && lights.fade_step == 0,
+          "the exit reverses the fade from step zero while the switch stays off");
+    check(play::step_level_exit(sim, {}) == Pace::Retrace && lights.off && lights.fade_step == 1,
+          "the exit advances its brightening fade during the retrace");
+}
+
 LogicalTime ms(std::int64_t v) { return LogicalDuration::from_ns(v * 1'000'000LL); }
 
 void step(Game& game) {
@@ -113,6 +136,7 @@ double menu_after_tap(const assets::AssetStore& store, bool skippable, GameState
 int main(int argc, char** argv) {
     check_wipe(play::begin_staggered_blocks, TransitionKind::StaggeredBlocks, 9);
     check_wipe(play::begin_reveal_columns, TransitionKind::ColumnReveal, 10);
+    check_dark_exit();
 
     const char* env = std::getenv("PRE2_GAME_DATA");
     const std::string dir = argc > 1 ? argv[1] : env ? env : "";

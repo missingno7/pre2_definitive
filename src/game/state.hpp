@@ -280,12 +280,19 @@ struct ScreenShake {
     i16 rows = 0;                     // ShakeRows: the picture's shift down this frame (byte reads take the low byte)
 };
 
-// The lights of a dark level and their palette fades (present_frame.cpp).
+enum class LightFade : u8 { Idle, Darken, Brighten };
+
+// The switch and the palette have separate lifetimes. Leaving a dark room brightens the
+// picture during the iris while the switch stays off until the next level reset.
 struct Lights {
-    bool fading_out = false;          // FadeOutActive
-    bool fading_in = false;           // FadeInActive
-    u8 fade_step = 0;                 // PaletteFadeStep
-    bool off = false;                 // LightsOffFlag: the light switch is off
+    LightFade fade = LightFade::Idle;
+    u8 fade_step = 0;
+    bool off = false;
+
+    void begin_fade(LightFade direction) {
+        fade = direction;
+        fade_step = 0;
+    }
 };
 
 // The BONUS letters' reward (level_rewards.cpp).

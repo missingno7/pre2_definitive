@@ -367,8 +367,8 @@ Conventions:
 | PlayerOnPlatform | 6BFE | F | `s.per_life.player.on_platform` | `bool` | per-life block; the game writes 0 and 1 only |
 | BonusCompleteFlag | 6BFF | F | `s.per_life.trace_only.bonus_complete` | `bool` | per-life block; the game writes 0 and 1 only |
 | BonusFlashTimer | 6C00 | F | `s.per_life.bonus.flash_timer` | `u8` | per-life block |
-| FadeOutActive | 6C01 | F | `s.per_life.lights.fading_out` | `bool` | per-life block; the game writes 0 and 1 only |
-| FadeInActive | 6C02 | F | `s.per_life.lights.fading_in` | `bool` | per-life block; the game writes 0 and 1 only |
+| FadeOutActive | 6C01 | F | `s.per_life.lights.fade` | `LightFade` | set during LightFade::Darken |
+| FadeInActive | 6C02 | F | `s.per_life.lights.fade` | `LightFade` | set during LightFade::Brighten |
 | PaletteFadeStep | 6C03 | F | `s.per_life.lights.fade_step` | `u8` | per-life block |
 | LightsOffFlag | 6C04 | F | `s.per_life.lights.off` | `bool` | per-life block; the game writes 0 and 1 only |
 | BossCounter | 6C05 | F | `s.boss.fight.aggression` | `u8` | per-life block |

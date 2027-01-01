@@ -49,13 +49,13 @@ namespace play {
 // Original: StepPaletteFade (player.c). One step of the fade of colours 0..15 between the level
 // palette and the dark palette (out: level to dark; in: dark to level). After n steps every colour
 // component has moved n units from the source towards the target, and stays at the target once it
-// reaches it. The fade ends (both flags cleared) at the first step where no component moved.
+// reaches it. The fade ends when every component has reached its target.
 void step_palette_fade(Sim& g) {
     GameState& s = g.st;
-    PerLifeBlock& pl = s.per_life;
-    if (!pl.lights.fading_out && !pl.lights.fading_in) return;
-    pl.lights.fade_step = static_cast<u8>(pl.lights.fade_step + 1);
-    const bool fading_in = pl.lights.fading_in;
+    Lights& lights = s.per_life.lights;
+    if (lights.fade == LightFade::Idle) return;
+    const u8 step = ++lights.fade_step;
+    const bool fading_in = lights.fade == LightFade::Brighten;
     const auto& light = tables::kLevelPaletteBank[tables::kLevelPaletteIndex[s.game.current_level]];
     const auto& from = fading_in ? tables::kDarkPalette : light;
     const auto& to = fading_in ? light : tables::kDarkPalette;
@@ -69,7 +69,6 @@ void step_palette_fade(Sim& g) {
         moving = true;
         return static_cast<u8>(difference < 0 ? source + steps : source - steps);
     };
-    const u8 step = pl.lights.fade_step;
     // Presentation: this step continues the fade when the DAC held the previous step's state
     // (the state before the first step is the fade's source palette). A fade requested while the
     // DAC holds something else (the level palette under a fade-in's dark source) starts with a
@@ -83,10 +82,7 @@ void step_palette_fade(Sim& g) {
     }
     bool any_moved = false;
     for (unsigned k = 0; k < kComponents; ++k) component(s.video.dac[k / 3], k) = faded(k, step, any_moved);
-    if (!any_moved) {
-        pl.lights.fading_out = false;
-        pl.lights.fading_in = false;
-    }
+    if (!any_moved) lights.fade = LightFade::Idle;
 }
 
 // Publish the frame and start its wait.

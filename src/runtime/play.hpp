@@ -92,7 +92,7 @@ void present_frame_begin(Sim& g);
 // when released, Pace::Frame while it goes on.
 Pace wait_sound_ticks(Sim& g);
 
-// Original: StepPaletteFade. The logical fade ends on the first step where no component moves.
+// Original: StepPaletteFade. The logical fade ends when all components reach their targets.
 void step_palette_fade(Sim& g);
 
 // The end of a level without the exit sequence: the level state reset (the caller restarts the

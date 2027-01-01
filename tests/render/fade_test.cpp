@@ -873,16 +873,12 @@ Policy menu_to_code() {
 
 void poke_lights_off(Game& g) {
     PerLifeBlock& pl = g.debug_state().per_life;
-    pl.lights.fading_in = false;
-    pl.lights.fading_out = true;
-    pl.lights.fade_step = 0;
+    pl.lights.begin_fade(LightFade::Darken);
     pl.lights.off = true;
 }
 void poke_lights_on(Game& g) {
     PerLifeBlock& pl = g.debug_state().per_life;
-    pl.lights.fading_out = false;
-    pl.lights.fading_in = true;
-    pl.lights.fade_step = 0;
+    pl.lights.begin_fade(LightFade::Brighten);
     pl.lights.off = false;
 }
 

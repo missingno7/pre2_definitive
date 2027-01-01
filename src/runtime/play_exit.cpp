@@ -161,11 +161,7 @@ using Step = std::optional<Pace>;
 Step exit_start(Sim& g) {
     GameState& s = g.st;
     view_stage(g);
-    if (s.per_life.lights.off) {
-        s.per_life.lights.fading_out = false;
-        s.per_life.lights.fading_in = true;
-        s.per_life.lights.fade_step = 0;
-    }
+    if (s.per_life.lights.off) s.per_life.lights.begin_fade(LightFade::Brighten);
     begin_iris_close(g);
     s.flow.exit = ExitPhase::Iris;
     return std::nullopt;

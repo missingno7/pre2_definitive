@@ -64,6 +64,16 @@ struct Scalar {
     void (*set)(GameState&, u32);   // null: not pokeable
 };
 
+template<LightFade direction>
+constexpr Scalar fade_flag(const char* label) {
+    return {label, 1, [](const GameState& s) -> u32 { return s.per_life.lights.fade == direction; },
+        [](GameState& s, u32 value) {
+            LightFade& fade = s.per_life.lights.fade;
+            if (static_cast<u8>(value) != 0) fade = direction;
+            else if (fade == direction) fade = LightFade::Idle;
+        }};
+}
+
 // A field's byte or word as the original stores it (a signed field reads as its bit pattern), and
 // the word written back into the field's own type.
 #define RW8(N, E) {N, 1, [](const GameState& s) -> u32 { return static_cast<u8>(E); }, [](GameState& s, u32 v) { (E) = static_cast<std::remove_cvref_t<decltype(E)>>(static_cast<u8>(v)); }}
@@ -191,8 +201,8 @@ const Scalar kScalars[] = {
     RW8("PlayerOnPlatform", s.per_life.player.on_platform),
     RW8("BonusCompleteFlag", s.per_life.trace_only.bonus_complete),
     RW8("BonusFlashTimer", s.per_life.bonus.flash_timer),
-    RW8("FadeOutActive", s.per_life.lights.fading_out),
-    RW8("FadeInActive", s.per_life.lights.fading_in),
+    fade_flag<LightFade::Darken>("FadeOutActive"),
+    fade_flag<LightFade::Brighten>("FadeInActive"),
     RW8("PaletteFadeStep", s.per_life.lights.fade_step),
     RW8("LightsOffFlag", s.per_life.lights.off),
     RW8("BossCounter", s.boss.fight.aggression),

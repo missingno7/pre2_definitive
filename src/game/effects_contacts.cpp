@@ -362,18 +362,14 @@ struct PickupContact {
         if (type == pickup::kLightSwitchOff) {
             if (!s.per_life.lights.off) {
                 sound(Sfx::Hurt);
-                s.per_life.lights.fading_in = false;
-                s.per_life.lights.fading_out = true;
-                s.per_life.lights.fade_step = 0;
+                s.per_life.lights.begin_fade(LightFade::Darken);
                 s.per_life.lights.off = true;
             }
             return retire_and_next();
         }
         if (type == pickup::kLightSwitchOn) {
             if (s.per_life.lights.off) {
-                s.per_life.lights.fading_out = false;
-                s.per_life.lights.fading_in = true;
-                s.per_life.lights.fade_step = 0;
+                s.per_life.lights.begin_fade(LightFade::Brighten);
                 s.per_life.lights.off = false;
             }
             return retire_and_next();

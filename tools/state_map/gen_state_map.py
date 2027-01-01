@@ -193,8 +193,8 @@ plb = [('FineScroll', 'follow.fine_scroll', 'u8'), ('PlayerAltModeFlag', 'player
        ('SnowWind', 'world.snow_wind', 'u16'), ('ShakeRows', 'shake.rows', 'i16'),
        ('PlatformDeltaX', 'player.platform_delta_x', 'i16'), ('PlatformDeltaY', 'player.platform_delta_y', 'i16'),
        ('PlayerOnPlatform', 'player.on_platform', 'bool'), ('BonusCompleteFlag', 'trace_only.bonus_complete', 'bool'),
-       ('BonusFlashTimer', 'bonus.flash_timer', 'u8'), ('FadeOutActive', 'lights.fading_out', 'bool'),
-       ('FadeInActive', 'lights.fading_in', 'bool'), ('PaletteFadeStep', 'lights.fade_step', 'u8'),
+       ('BonusFlashTimer', 'bonus.flash_timer', 'u8'), ('FadeOutActive', 'lights.fade', 'LightFade'),
+       ('FadeInActive', 'lights.fade', 'LightFade'), ('PaletteFadeStep', 'lights.fade_step', 'u8'),
        ('LightsOffFlag', 'lights.off', 'bool'), ('BossCounter', '@boss.fight.aggression', 'u8'),
        ('BossVelX', '@boss.fight.vel_x', 'i16'), ('BossVelY', '@boss.fight.vel_y', 'i16'),
        ('BossAnimLatch', '@boss.fight.anim_latch', 'BossAnimRef')]
@@ -212,6 +212,10 @@ for lab, f, t in plb:
         note += '; in a RespawnCountdown'
     if lab == 'HorizontalInputHeld':
         note += '; InputState::held_byte (FFh or 01h)'
+    if lab == 'FadeOutActive':
+        note = 'set during LightFade::Darken'
+    if lab == 'FadeInActive':
+        note = 'set during LightFade::Brighten'
     st(lab, S + (f[1:] if f.startswith('@') else 'per_life.' + f), t, note)
 st('ExtraLifeBlocks', S + 'game.extra_life_blocks', 'u16', '')
 st('ScoreLow', S + 'game.score', 'u32', 'low word')
