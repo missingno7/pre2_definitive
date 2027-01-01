@@ -39,7 +39,6 @@
 namespace pre2::app {
 
 struct HostOptions {
-    bool touch = false;            // show touch controls immediately on a touchscreen or with --touch
     bool pad_first = false;        // a console: its buttons are at hand, touch controls appear with the first touch
     bool windowed = true;          // the program has a window to size (false on Android)
     bool audio_available = true;
@@ -95,7 +94,6 @@ public:
     bool menu_event(const SDL_Event&, std::optional<def::PointerSample> = {}, PadStyle = PadStyle::Xbox);
     void set_key_chars(const KeyChars& chars);
     void pointer(const PointerInput& p);       // mouse (as one finger with touch on) and fingers
-    void back();                               // Android Back
     void focus_lost();                         // drops touches
     void note_fullscreen(bool on);             // the platform toggled it (Alt+Enter): run-only
 
@@ -123,6 +121,8 @@ public:
     std::vector<std::string> take_changes();
     // Applies a change made in the overlay (also used by tests): commits that one field.
     void changed(std::string_view id);
+    static bool reserved(SDL_Scancode key);
+    static bool reserved(SDL_GamepadButton button);
     std::optional<std::string_view> available(std::string_view id) const;
     void paint_control(std::vector<def::UiDraw>&, std::size_t, const def::TouchLayout&) const;
 
@@ -161,6 +161,7 @@ private:
     void handle(LevelResult);
     void update_presentation();
     void layout_menus();
+    int menu_scale() const;
     void update_context();
     ControlContext control_context() const;
     bool screen_pad(PadInput input);           // the hints and the code keypad; true: the press is used up
@@ -233,7 +234,7 @@ private:
     // Inputs to draw_touch. A dialog replaces the same canvas and invalidates this snapshot.
     struct TouchPicture {
         int width, height, level;
-        bool menu, keypad, gameplay, pad;
+        bool menu, keypad, gameplay, pad, engine_menu, game_controls;
         int keypad_at;
         PadStyle style;
         Key pulse;

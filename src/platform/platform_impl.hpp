@@ -45,8 +45,6 @@ struct Platform::Impl {
 
     // input
     def::HeldKeys<Key, SDL_SCANCODE_COUNT, kKeyCount> keyboard;
-    std::array<bool, SDL_SCANCODE_COUNT> kb_down{};
-    std::array<bool, SDL_SCANCODE_COUNT> kb_consumed{};   // taken by a platform hotkey
     def::sdl::Gamepads<kMaxPads> gamepads;
     std::array<PadLabels, kMaxPads> pad_labels{};
     InputEvents* sink = nullptr;         // where press/release deliver during poll()

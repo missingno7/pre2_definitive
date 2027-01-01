@@ -17,7 +17,7 @@
 #pragma once
 
 #include <array>
-#include <definitive/overlay.hpp>
+#include <definitive/touch_layout.hpp>
 #include <definitive/touch_pad.hpp>
 #include <cstddef>
 

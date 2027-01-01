@@ -237,8 +237,9 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         else if (const std::filesystem::path pref = platform::pref_path(); !pref.empty()) settings_path = pref / "settings.json";
     }
     auto store = app::configuration(settings_path, app::default_settings(small_device));
-    if (!o.no_settings_file) store.load();
+    if (!o.no_settings_file) store.load([](auto code) { return app::Host::reserved(code); });
     for (const std::string& w : store.warnings()) platform::print_err("%s\n", w.c_str());
+    if (o.touch) store.active().touch = def::sdl::TouchControls::on;
     for (const auto& [key, value] : o.settings) {
         std::string error;
         if (!store.override_setting(key, value, error)) {
@@ -260,7 +261,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     cfg.filter = s0.filter;
     cfg.vsync = s0.vsync;
     cfg.audio = !o.no_audio;
-    cfg.f11_fullscreen = !o.f11_fire;
 
     // Game data first: a missing or invalid file is reported before any window opens.
     app::SessionOptions so;
@@ -334,7 +334,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
 
     app::HostOptions ho;
     // Keep scripted runs independent of hardware connected to the build machine.
-    ho.touch = kTouchDevice || o.touch || (o.selftest_seconds <= 0 && p->has_touchscreen());
     ho.pad_first = kConsole || o.handheld;
     ho.windowed = !small_device;
     ho.audio_available = p->audio().available();
@@ -360,7 +359,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
 #ifdef PRE2_CLIENT_PROBE
     const bool selftest = o.selftest_seconds > 0.0;
     const LogicalDuration selftest_end = LogicalDuration::from_ns(static_cast<i64>(o.selftest_seconds * 1e9));
-    shell::Script script(ho.touch);
+    shell::Script script(o.touch);
     // Queue depth (frames, before each push) per 10 s window of logical time, for the report.
     struct Window { std::size_t min = ~std::size_t{0}, max = 0; u64 underruns = 0; int trim_min = 0, trim_max = 0; };
     std::vector<Window> windows;
@@ -402,7 +401,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     hooks.key = [&](const KeyEvent& k) { host.key(k.key, k.down); };
     hooks.pad = [&](const platform::PadEvent& e) { host.pad(app::pad_input(e.control), e.down, pad_style(e.labels), e.pad); };
     hooks.pad_removed = [&] { host.pad_removed(); };
-    hooks.back = [&] { host.back(); };
     hooks.pointer = [&](const platform::PointerEvent& e) {
         int w = 0, h = 0;
         p->window_size(w, h);
@@ -579,7 +577,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
                     "%u scripted %s\n",
                     static_cast<unsigned long long>(st.steps), static_cast<unsigned long long>(st.clamped),
                     static_cast<unsigned long long>(st.pushes), static_cast<unsigned long long>(st.renders),
-                    static_cast<unsigned long long>(st.images), script.taps(), ho.touch ? "touch taps" : "key taps");
+                    static_cast<unsigned long long>(st.images), script.taps(), o.touch ? "touch taps" : "key taps");
         const app::Settings& sa = store.active();
         const render::PresenterSettings& ps = session->presentation();
         platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, modern camera %s, smooth transitions %s, smooth fades %s, run-ahead %s, responsive controls %s\n",

@@ -65,8 +65,6 @@ void Platform::Impl::release_all() {
     for (int i = 0; i < SDL_SCANCODE_COUNT; ++i) release(i);
     for (int slot = 0; slot < kMaxPads; ++slot)
         release_pad(slot);
-    kb_down.fill(false);
-    kb_consumed.fill(false);
 }
 
 // ---------------------------------------------------------------------------- keyboard
@@ -74,25 +72,7 @@ void Platform::Impl::release_all() {
 void Platform::Impl::handle_key(const SDL_KeyboardEvent& e) {
     const auto sc = static_cast<int>(e.scancode);
     if (sc <= 0 || sc >= SDL_SCANCODE_COUNT) return;
-    const auto i = static_cast<std::size_t>(sc);
-    if (!e.down) {
-        kb_down[i] = false;
-        kb_consumed[i] = false;
-        release(sc);   // a no-op for keys the platform consumed
-        return;
-    }
-    const bool was_down = kb_down[i];
-    kb_down[i] = true;
-    if (kb_consumed[i]) return;   // typematic repeat of a key the platform took
-    if (cfg.fullscreen_hotkeys) {
-        const bool alt = kb_down[SDL_SCANCODE_LALT] || kb_down[SDL_SCANCODE_RALT];
-        const bool enter = e.scancode == SDL_SCANCODE_RETURN || e.scancode == SDL_SCANCODE_KP_ENTER;
-        if ((cfg.f11_fullscreen && e.scancode == SDL_SCANCODE_F11) || (alt && enter)) {
-            if (!was_down) set_fullscreen(!fullscreen);
-            kb_consumed[i] = true;   // neither the press nor its release reaches the game
-            return;
-        }
-    }
+    if (!e.down) { release(sc); return; }
     press(sc, key_from_scancode(e.scancode), e.repeat);
 }
 
@@ -172,10 +152,6 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
     switch (e.type) {
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
-            if (e.key.scancode == SDL_SCANCODE_AC_BACK) {
-                if (e.key.down && !e.key.repeat) sink->back = true;
-                break;
-            }
             handle_key(e.key);
             break;
         case SDL_EVENT_GAMEPAD_ADDED:

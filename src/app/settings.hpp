@@ -3,6 +3,7 @@
 
 #include <array>
 #include <definitive/scaler.hpp>
+#include <definitive/touch_layout.hpp>
 #include <cstddef>
 #include <filesystem>
 #include <span>
@@ -66,6 +67,7 @@ struct Settings {
     PixelAspect pixel_aspect = PixelAspect::Square;
     int volume = 100;                    // percent
     bool mute = false;
+    def::sdl::TouchControls touch{};
     AudioMode audio = AudioMode::Enhanced;
     int music_volume = 100;              // percent, enhanced audio only
     int effects_volume = 100;            // percent, enhanced audio only

@@ -47,7 +47,7 @@ struct Run {
         session = std::make_unique<GameSession>(data, program_config(), so);
         store = std::unique_ptr<Configuration>(new Configuration(configuration({}, default_settings(false))));
         HostOptions ho;
-        ho.touch = touch;
+        store->active().touch = touch ? def::sdl::TouchControls::on : def::sdl::TouchControls::off;
         host = std::make_unique<Host>(*session, *store, ho);
         host->set_window(960, 720);
     }
@@ -171,7 +171,16 @@ int main(int argc, char** argv) {
 
     // The pause dialog: Back opens it, Back again resumes; Quit asks the program to end.
     const LogicalTime t1 = b.now();
-    b.host->back();
+    const auto back = [](Host& host) {
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.scancode = SDL_SCANCODE_AC_BACK;
+        check(host.menu_event(event), "Android Back down is consumed");
+        event.type = SDL_EVENT_KEY_UP;
+        event.key.scancode = SDL_SCANCODE_AC_BACK;
+        host.menu_event(event);
+    };
+    back(*b.host);
     check(test::sheet(*b.host, Host::Menu::Sheet::pause), "Back opens the pause dialog");
     b.host->advance(kFrame);
     check(b.now() == t1, "pause dialog freezes time");
@@ -189,21 +198,27 @@ int main(int argc, char** argv) {
     check(b.host->quit_requested(), "Quit");
 
     // Touch, in a live game: the stick gives Right, a BASH tap gives one fire press.
-    // A hot-plugged screen may report its first contact after startup.
-    // The revealing tap must not also press the pause button.
+    // A hot-plugged screen can show Menu without changing the game's controls setting.
     {
         Run late(data, false);
-        const auto corner = touch_layout(960, 720).menu;
-        const auto tap = [&](bool finger) {
-            test::pointer(*late.host, {PointerInput::Phase::down, 7, corner.x, corner.y, finger});
-            test::pointer(*late.host, {PointerInput::Phase::up, 7, corner.x, corner.y, finger});
+        const auto tap = [&](float x, float y, bool finger) {
+            test::pointer(*late.host, {PointerInput::Phase::down, 7, x, y, finger});
+            test::pointer(*late.host, {PointerInput::Phase::up, 7, x, y, finger});
         };
-        tap(false);
+        tap(480, 360, false);
         check(late.host->ui().argb.empty(), "mouse does not enable touchscreen controls");
-        tap(true);
-        check(!late.host->paused() && !late.host->ui().argb.empty(), "first contact reveals touch controls");
-        tap(true);
-        check(test::sheet(*late.host, Host::Menu::Sheet::pause), "next contact activates the touch control");
+        tap(480, 360, true);
+        const auto& menu = late.host->system_menu();
+        const auto layer = late.host->ui();
+        const int scale = ui_scale(960, 720, false);
+        def::Canvas8 expected(&def::font8);
+        expected.resize(960 / scale, 720 / scale);
+        expected.paint(menu.draw());
+        check(!late.host->paused() && menu.menu_control_visible() &&
+              std::ranges::equal(layer.argb, expected.pixels()), "first contact reveals Menu alone");
+        const auto corner = menu.control_bounds(def::sdl::menu_control);
+        tap((corner.x + corner.w * .5f) * scale, (corner.y + corner.h * .5f) * scale, true);
+        check(test::sheet(*late.host, Host::Menu::Sheet::pause), "Menu opens the pause dialog with controls off");
     }
     Run t(data, true);
     for (int i = 0; i < 600 && !t.host->touch_gameplay(); ++i) {
@@ -213,17 +228,19 @@ int main(int argc, char** argv) {
     }
     check(t.host->touch_gameplay(), "touch in gameplay context");
     const TouchLayout l = touch_layout(960, 720);
+    test::pointer(*t.host, {PointerInput::Phase::move, 7, 480, 40, true});
     const u64 idle = t.host->ui().version;
     check(t.host->ui().version == idle, "idle controls reuse the same picture");
     const TouchCircle& jump = l.button(TouchButton::Jump);
-    test::pointer(*t.host, {PointerInput::Phase::down, 6, jump.x, jump.y});
+    test::pointer(*t.host, {PointerInput::Phase::down, 6, jump.x, jump.y, true});
     check(t.host->ui().version != idle, "JUMP lights up");
-    test::pointer(*t.host, {PointerInput::Phase::up, 6, jump.x, jump.y});
+    test::pointer(*t.host, {PointerInput::Phase::up, 6, jump.x, jump.y, true});
     t.host->advance(kFrame);
     const u64 released = t.host->ui().version;
     check(released == idle + 2, "JUMP returns to its idle picture");
     PointerInput p;
     p.id = 7;
+    p.finger = true;
     p.x = 200;
     p.y = 500;
     test::pointer(*t.host, p);
@@ -243,14 +260,18 @@ int main(int argc, char** argv) {
     // The pause corner pauses.
     PointerInput corner;
     corner.id = 8;
-    corner.x = l.menu.x;
-    corner.y = l.menu.y;
+    corner.finger = true;
+    const auto menu_bounds = t.host->system_menu().control_bounds(def::sdl::menu_control);
+    const int scale = ui_scale(960, 720, true);
+    corner.x = (menu_bounds.x + menu_bounds.w * .5f) * scale;
+    corner.y = (menu_bounds.y + menu_bounds.h * .5f) * scale;
     test::pointer(*t.host, corner);
     corner.phase = PointerInput::Phase::up;
     test::pointer(*t.host, corner);
     check(test::sheet(*t.host, Host::Menu::Sheet::pause), "pause corner opens the dialog");
     const u64 paused = t.host->ui().version;
     test::key(*t.host, Key::Esc, true); test::key(*t.host, Key::Esc, false);
+    test::pointer(*t.host, {PointerInput::Phase::move, 7, 480, 40, true});
     const auto resumed = t.host->ui();
     check(resumed.version != paused && std::vector<u32>(resumed.argb.begin(), resumed.argb.end()) == before_pause,
           "resume restores the identical controls after the dialog used their canvas");
@@ -440,7 +461,7 @@ int main(int argc, char** argv) {
 
         // The device's Back does the same.
         check(to_code_screen(), "the code screen again");
-        c.host->back();
+        back(*c.host);
         check(!c.host->paused(), "Back opens no dialog on the code screen");
         run(250);
         check(c.host->touch_menu(), "Back leads to the menu");

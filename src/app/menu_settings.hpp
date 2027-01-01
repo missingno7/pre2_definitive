@@ -21,6 +21,9 @@ struct MenuBindings {
     void reset_buttons() { settings->buttons = Settings{}.buttons; }
     bool load_bindings(std::span<const def::sdl::ActionBinding> rows);
     std::optional<SDL_GamepadButton> axis_button(const SDL_GamepadAxisEvent& e);
+    void release_pad(SDL_JoystickID device) {
+        std::ranges::replace(trigger_owners_, device, SDL_JoystickID{});
+    }
 private:
     std::array<SDL_JoystickID, 2> trigger_owners_{};
 };

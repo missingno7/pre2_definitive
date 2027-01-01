@@ -491,7 +491,6 @@ pre2_definitive --fullscreen       start fullscreen
 pre2_definitive --<setting> VALUE  any setting, for this run only
 pre2_definitive --touch            on-screen touch controls; the mouse is one finger
 pre2_definitive --year N           the calendar year the game sees
-pre2_definitive --f11-fire         F11 is the game's alternate fire key, not fullscreen
 pre2_definitive --no-audio         no sound
 pre2_definitive --settings FILE    read and save the settings there
 pre2_definitive --no-settings-file use the defaults; read and save no settings

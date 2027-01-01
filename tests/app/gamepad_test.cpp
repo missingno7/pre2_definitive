@@ -158,6 +158,8 @@ void in_a_level(const std::filesystem::path& data) {
     check(test::sheet(*r.host, Host::Menu::Sheet::settings), "to the settings");
     // A new button for the jump: choose the row, press A, press the button.
     r.press(PadInput::LeftShoulder);
+    check(r.host->system_menu().page() == "touch", "LB wraps to Touch");
+    r.press(PadInput::LeftShoulder);
     check(r.host->system_menu().page() == "gamepad" && r.host->system_menu().selected() == "jump", "LB: the gamepad's page");
     r.press(PadInput::South);
     check(r.host->system_menu().capturing(), "it waits for a button");
@@ -243,7 +245,6 @@ void keyboard(const std::filesystem::path& data) {
 
 void touch(const std::filesystem::path& data) {
     HostOptions ho;
-    ho.touch = true;
     Run r(data, true, ho);
     r.host->set_window(1280, 720);
     r.to_play();
@@ -253,7 +254,7 @@ void touch(const std::filesystem::path& data) {
         return n;
     };
     check(r.host->pad_in_use() && drawn() == 0, "no touch controls in a gamepad player's picture");
-    r.host->pointer({PointerInput::Phase::down, 1, 640, 300});
+    test::pointer(*r.host, {PointerInput::Phase::down, 1, 640, 300, true}, 1280, 720);
     check(drawn() > 0, "a touch brings them back");
     ho.pad_first = true;
     Run console(data, true, ho);

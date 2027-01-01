@@ -14,7 +14,6 @@ const char* usage() {
            "  --pack DIR           layer a named asset pack over the original game art\n"
            "  --export-pack DIR | --check-pack DIR | --test-pack DIR\n"
            "  --fullscreen         start fullscreen (Alt+Enter or F11 toggles)\n"
-           "  --f11-fire           F11 is the game's alternate fire key, not the fullscreen toggle\n"
            "  --linear             linear filtering (= --filter linear)\n"
            "  --no-vsync           do not wait for the display (= --vsync off)\n"
            "  --no-audio           no sound\n"
@@ -83,7 +82,6 @@ Options parse_options(int argc, char** argv) {
 #endif
         {"--handheld", flag<&O::handheld>},
         {"--no-audio", flag<&O::no_audio>},
-        {"--f11-fire", flag<&O::f11_fire>},
         {"--touch", flag<&O::touch>},
         {"--no-settings-file", flag<&O::no_settings_file>},
         {"--expert", flag<&O::expert>},

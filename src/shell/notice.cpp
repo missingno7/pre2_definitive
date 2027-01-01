@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <definitive/settings_menu.hpp>
+#include <SDL3/SDL_events.h>
 #include "shell/app_loop.hpp"
 
 namespace pre2::shell {
@@ -50,7 +51,11 @@ unsigned show_notice(platform::Platform& platform, const std::string& text, unsi
     hooks.key = [&](const KeyEvent& k) { done = done || k.down; };
     hooks.pad = [&](const platform::PadEvent& e) { done = done || (e.down && e.control >= def::PadControl::south); };
     hooks.pointer = [&](const platform::PointerEvent& e) { done = done || e.phase == platform::PointerEvent::Phase::down; };
-    hooks.back = [&] { done = true; };
+    hooks.menu = [&](const SDL_Event& e, auto, auto) {
+        if (e.type != SDL_EVENT_KEY_DOWN || e.key.scancode != SDL_SCANCODE_AC_BACK) return false;
+        done = true;
+        return true;
+    };
     hooks.frame = [&] { return platform::VideoFrame{kWidth, kHeight, canvas.pixels(), 1.0}; };
     hooks.done = [&] { return done; };
     return run(platform, hooks, max_frames).frames;

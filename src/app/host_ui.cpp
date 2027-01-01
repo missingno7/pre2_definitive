@@ -66,7 +66,7 @@ void Host::paint_control(std::vector<def::UiDraw>& out, std::size_t i, const def
     const TouchCircle circle{box.x + box.w * .5f, box.y + box.h * .5f, std::min(box.w, box.h) * .5f};
     const auto part = TouchPart(i);
     if (part == TouchPart::Stick) {
-        const float k = 1.f / ui_scale(window_w_, window_h_, options_.touch);
+        const float k = 1.f / menu_scale();
         const auto stick = layout.editing()
             ? def::touch::StickView{false, circle.x, circle.y, circle.x, circle.y, circle.r, true}
             : touch_.stick_view();
@@ -96,6 +96,10 @@ void Host::draw_touch(def::Canvas8& c, int scale) const {
         return;
     }
     const bool by_pad = pad_in_use();
+    if (!menu_.controls_shown() && !by_pad) {
+        c.paint(menu_.draw());
+        return;
+    }
     const auto menu_button = [&](const TouchButtonRect& b, bool on, const std::string& name) {
         def::Box r{static_cast<int>(b.x * k), static_cast<int>(b.y * k), static_cast<int>(b.w * k), static_cast<int>(b.h * k)};
         if (by_pad) {   // a hint, not something to touch: as big as its words
@@ -130,7 +134,7 @@ void Host::draw_touch(def::Canvas8& c, int scale) const {
             c.text(r.x + r.w / 2 - 4, r.y + r.h / 2 - 4, name, label);
         }
     }
-    if (!gameplay_ || by_pad) {
+    if (!gameplay_ || !menu_.controls_shown()) {
         c.paint(menu_.draw());
         return;
     }
@@ -146,8 +150,9 @@ void Host::draw_touch(def::Canvas8& c, int scale) const {
 UiLayer Host::ui() {
     const bool menus = paused();
     const bool pad_hints = pad_in_use() && (menu_picture_ || code_entry_ || code_macro_active());
-    if (!menus && !(options_.touch || pad_hints)) return {};
-    const int scale = ui_scale(window_w_, window_h_, options_.touch);
+    const bool engine_menu = menu_.menu_control_visible();
+    if (!menus && !(menu_.controls_shown() || pad_hints || engine_menu)) return {};
+    const int scale = menu_scale();
     const int w = std::max(1, window_w_ / scale), h = std::max(1, window_h_ / scale);
     if (menus) {
         shown_touch_.reset();
@@ -157,7 +162,7 @@ UiLayer Host::ui() {
         std::array<bool, kTouchButtons> buttons_held{};
         for (std::size_t b = 0; b < kTouchButtons; ++b) buttons_held[b] = touch_.held(static_cast<TouchButton>(b));
         const TouchPicture touch{window_w_, window_h_, code_macro_active() ? macro_level_ : -1,
-                                 menu_picture_, code_entry_, gameplay_, pad_in_use(), keypad_at_, pad_style_, pulse_key_,
+                                 menu_picture_, code_entry_, gameplay_, pad_in_use(), engine_menu, menu_.controls_shown(), keypad_at_, pad_style_, pulse_key_,
                                  touch_.offer(), buttons_held, touch_.stick_view()};
         if (shown_touch_ == touch) return canvas_.layer();
         shown_touch_ = touch;
@@ -165,7 +170,7 @@ UiLayer Host::ui() {
     if (canvas_.width() != w || canvas_.height() != h) canvas_.resize(w, h);
     else canvas_.clear();
     if (menu_.paused()) canvas_.paint(menu_.draw());
-    else if (levels_.is_open()) levels_.draw(canvas_, options_.touch);
+    else if (levels_.is_open()) levels_.draw(canvas_, menu_.controls_shown());
     else draw_touch(canvas_, scale);
     return canvas_.publish();
 }

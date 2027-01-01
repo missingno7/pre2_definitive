@@ -25,7 +25,6 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
             if (hooks.pad) hooks.pad(p);
         }
         if (events.pad_removed && hooks.pad_removed) hooks.pad_removed();
-        if (events.back && hooks.back) hooks.back();
     };
     auto poll = [&] {
         platform.poll(events, hooks.menu, hooks.menu ? std::function<void()>(deliver) : std::function<void()>{});

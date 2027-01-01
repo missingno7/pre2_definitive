@@ -162,7 +162,8 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     settings.active().hd_tiles = mode.packed;
     settings.active().hud = mode.hud ? render::HudLayout::Anchored : render::HudLayout::None;
     HostOptions host_options;
-    host_options.touch = host_options.direct_start = true;
+    settings.active().touch = def::sdl::TouchControls::on;
+    host_options.direct_start = true;
     auto host = std::make_unique<Host>(*session, settings, host_options);
     int w{}, h{};
     platform.window_size(w, h);

@@ -86,7 +86,6 @@ Platform::Platform(const PlatformConfig& config) : impl_(std::make_unique<Impl>(
         def::sdl::enumerate_gamepads([&](SDL_JoystickID id) { s.open_pad(id); });
 }
 
-bool Platform::has_touchscreen() const { return def::sdl::has_touchscreen(); }
 
 Platform::~Platform() = default;
 

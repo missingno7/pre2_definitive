@@ -32,8 +32,7 @@ Controls
   F2                     end the game
   Alt+Enter or F11       window / fullscreen
 Also read by the game, as in the original: Q A L ; (up, down, left, right),
-keypad + and -, and the backslash key. F11 is the game's alternate fire key
-with the option --f11-fire; then only Alt+Enter toggles fullscreen.
+keypad + and -, and the backslash key.
 
 A gamepad works too: D-pad or left stick move, A jumps, X and the right
 trigger strike, B and the left shoulder strike upwards, Y and the right
@@ -80,7 +79,6 @@ Options
 Start pre2_definitive.exe from a command prompt with:
   --data DIR           folder with the original game files
   --fullscreen         start fullscreen
-  --f11-fire           F11 is a game key, not the fullscreen toggle
   --integer            integer scaling
   --linear             linear filtering (default: nearest)
   --scaling MODE       fit (default), integer or stretch

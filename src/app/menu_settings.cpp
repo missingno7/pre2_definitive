@@ -1,4 +1,4 @@
-#include "app/menu_settings.hpp"
+#include "app/host.hpp"
 #include <definitive/key_names.hpp>
 
 namespace pre2::app {
@@ -64,7 +64,8 @@ constexpr std::array fields{
     standard_field<Standard::pixel_shape, &Settings::pixel_aspect, Settings>(),
     standard_field<Standard::volume, &Settings::volume, Settings>(),
     standard_field<Standard::mute, &Settings::mute, Settings>(),
-    MenuField<Settings>{Standard::custom, choice<&Settings::audio>("audio", "Audio", kAudioModes, "Enhanced unlocks separate volumes.")},
+    MenuField<Settings>{Standard::custom, choice<&Settings::audio>("audio", "Audio", kAudioModes, "Enhanced unlocks separate volumes."), def::sdl::SettingsPage::sound},
+    standard_field<Standard::touch_controls, &Settings::touch, Settings>(),
     standard_field<Standard::music, &Settings::music_volume, Settings>(),
     standard_field<Standard::effects, &Settings::effects_volume, Settings>(),
     standard_field<Standard::directional_sound, &Settings::spatial_effects, Settings>(),
@@ -95,6 +96,13 @@ PadSlot native_button(SDL_GamepadButton button) {
     return PadSlot(std::ranges::find(pad_codes, button) - pad_codes.begin());
 }
 } // namespace
+
+bool Host::reserved(SDL_Scancode key) {
+    return key == SDL_SCANCODE_AC_BACK || key == SDL_SCANCODE_F11 || !key_can_be_bound(native_key(key));
+}
+bool Host::reserved(SDL_GamepadButton button) {
+    return native_button(button) == PadSlot::Count;
+}
 
 std::span<const MenuField<Settings>> settings_items() { return fields; }
 
@@ -129,7 +137,6 @@ bool MenuBindings::load_bindings(std::span<const def::sdl::ActionBinding> rows) 
             const auto one = native_key(b.key), two = native_key(b.alternate);
             if ((b.key != SDL_SCANCODE_UNKNOWN && one == Key::None) ||
                 (b.alternate != SDL_SCANCODE_UNKNOWN && two == Key::None)) return false;
-            if ((one != Key::None && !key_can_be_bound(one)) || (two != Key::None && !key_can_be_bound(two))) return false;
             next.keys[i] = {one, two};
         }
         if (has_button(a)) {

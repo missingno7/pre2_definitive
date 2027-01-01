@@ -51,7 +51,7 @@ struct Run {
         store = std::unique_ptr<Configuration>(new Configuration(configuration({}, default_settings(true))));
         progress.set(start);
         HostOptions ho;
-        ho.touch = true;
+        store->active().touch = def::sdl::TouchControls::on;
         ho.direct_start = direct;
         host = std::make_unique<Host>(*session, *store, ho, &progress);
         host->set_window(kW, kH);

@@ -76,14 +76,19 @@ void Host::set_key_chars(const KeyChars& chars) {
     store_.bindings().key_chars = chars;
 }
 
+int Host::menu_scale() const {
+    return ui_scale(window_w_, window_h_, touch_pixels_per_mm_ > 0 ||
+                    settings().touch == def::sdl::TouchControls::on);
+}
+
 void Host::layout_menus() {
-    const int scale = ui_scale(window_w_, window_h_, options_.touch);
+    const int scale = menu_scale();
     const def::Box output{0, 0, std::max(1, window_w_ / scale), std::max(1, window_h_ / scale)};
     const def::Box safe = safe_.w > 0 && safe_.h > 0
         ? def::Box{safe_.x / scale, safe_.y / scale, std::max(1, safe_.w / scale), std::max(1, safe_.h / scale)}
         : output;
-    if (levels_.is_open()) levels_.layout(output, options_.touch);
-    menu_.layout(output, safe, options_.touch && !pad_in_use(), touch_pixels_per_mm_ / scale);
+    if (levels_.is_open()) levels_.layout(output, menu_.controls_shown());
+    menu_.layout(output, safe, touch_pixels_per_mm_ / scale);
     TouchArrangement arrangement;
     const auto& layout = *store_.layout();
     std::ranges::copy(layout.anchors(), arrangement.spots.begin());
@@ -95,6 +100,16 @@ void Host::layout_menus() {
 }
 
 bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> position, PadStyle style) {
+    if (event.type == SDL_EVENT_GAMEPAD_REMOVED) store_.bindings().release_pad(event.gdevice.which);
+    if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
+        event.key.scancode == SDL_SCANCODE_AC_BACK &&
+        (levels_.is_open() || (!menu_.paused() && code_entry_ && macro_ == MacroPhase::Idle))) {
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+            if (levels_.is_open()) handle(levels_.command(def::MenuCommand::Close));
+            else leave_code_screen();
+        }
+        return true;
+    }
     if (levels_.is_open()) return false;
     const bool gamepad = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION;
     if (gamepad) {
@@ -105,15 +120,22 @@ bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> 
     std::optional<def::sdl::Pointer> pointer;
     if (position) {
         const auto& p = *position;
-        const int scale = ui_scale(window_w_, window_h_, options_.touch);
-        if (!p.finger && p.phase != def::PointerPhase::move && p.id != SDL_BUTTON_LEFT) return false;
-        pointer = def::sdl::Pointer{p.phase, p.finger ? p.id : 0,
-            int(p.x * window_w_ / scale), int(p.y * window_h_ / scale), p.finger};
+        const int scale = menu_scale();
+        if (p.finger || p.phase == def::PointerPhase::move || p.id == SDL_BUTTON_LEFT)
+            pointer = def::sdl::Pointer{p.phase, p.finger ? p.id : 0,
+                int(p.x * window_w_ / scale), int(p.y * window_h_ / scale), p.finger};
     }
+    const bool showed_controls = menu_.controls_shown();
     const bool used = menu_.event(event, pointer);
+    if (showed_controls && !menu_.controls_shown()) {
+        touch_.reset();
+        gestures_.reset();
+        apply_touch();
+    }
     if (used && gamepad) { last_device_ = Device::Pad; pad_style_ = style; }
     if (used && position) last_device_ = Device::Touch;
-    if (used && event.type == SDL_EVENT_KEY_DOWN) last_device_ = Device::Keyboard;
+    if (used && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode != SDL_SCANCODE_AC_BACK)
+        last_device_ = Device::Keyboard;
     if (was_paused != paused()) {
         if (paused()) { touch_.reset(); gestures_.reset(); apply_touch(); }
         else resume();
@@ -144,7 +166,6 @@ void Host::update_presentation() {
 std::optional<std::string_view> Host::available(std::string_view name) const {
     if (name == "select_level" && (!menu_picture_ || macro_ != MacroPhase::Idle)) return {};
     if ((name == "lose_life" || name == "end_game") && !gameplay_) return {};
-    if (name == "touch_layout" && !options_.touch) return {};
     const auto& s = settings();
     if (name == "aspect" || name == "backdrop" || name == "simulation")
         return s.mode == Mode::Widescreen ? "" : "Widescreen only";
@@ -154,9 +175,11 @@ std::optional<std::string_view> Host::available(std::string_view name) const {
         const auto p = presenter_settings(s, window_w_, window_h_);
         return p.interpolation || p.smooth_transitions || p.smooth_fades ? "" : "Smoothing is off";
     }
-    if (name == "fullscreen") return options_.windowed ? "" : "Always fullscreen here";
     if (name == "pack_artwork") return session_.has_tiles() ? "" : "No artwork pack installed";
-    if (name == "window_scale") return !options_.windowed ? "No window here" : s.fullscreen ? "Windowed only" : "";
+    if (name == "window_scale") {
+        if (!options_.windowed || def::sdl::fixed_display()) return {};
+        return s.fullscreen ? "Windowed only" : "";
+    }
     if (name == "vsync") return options_.vsync_supported ? "" : "Unsupported";
     if (name == "volume" || name == "mute" || name == "audio")
         return options_.audio_available ? "" : "No audio device";
@@ -328,12 +351,6 @@ void Host::pad_removed() {
     if (last_device_ == Device::Pad && gameplay_ && !paused()) open_pause();
 }
 
-void Host::back() {
-    if (levels_.is_open()) handle(levels_.command(def::MenuCommand::Close));
-    else if (code_entry_ && macro_ == MacroPhase::Idle) leave_code_screen();
-    else open_pause();
-}
-
 void Host::focus_lost() {
     touch_.reset();
     gestures_.reset();
@@ -360,7 +377,6 @@ void Host::open_pause() {
 }
 
 void Host::open_touch_editor() {
-    if (!options_.touch) return;
     levels_.close();
     menu_.open(Menu::Sheet::touch);
     focus_lost();
@@ -423,15 +439,11 @@ std::vector<std::string> Host::take_changes() {
 
 void Host::pointer(const PointerInput& p) {
     if (p.phase == PointerInput::Phase::down) {
-        const bool discovered = p.finger && !options_.touch;
-        options_.touch |= p.finger;
-        const bool hidden = discovered || (options_.touch && pad_in_use() && !paused());
         last_device_ = Device::Touch;
         layout_menus();
-        if (hidden) return;   // the first finger only brings the touch controls back
     }
     if (levels_.is_open()) {
-        const int scale = ui_scale(window_w_, window_h_, options_.touch);
+        const int scale = menu_scale();
         if (p.phase == PointerInput::Phase::down && level_pointer_.acquire(p.id)) {
             level_x_ = int(p.x) / scale;
             level_y_ = int(p.y) / scale;
@@ -441,7 +453,7 @@ void Host::pointer(const PointerInput& p) {
         return;
     }
     if (menu_.paused()) return;
-    if (!options_.touch || macro_ != MacroPhase::Idle) return;   // the macro owns the input while it types
+    if (!menu_.controls_shown() || macro_ != MacroPhase::Idle) return;   // the macro owns the input while it types
     update_context();
     switch (p.phase) {
         case PointerInput::Phase::down: {
@@ -539,7 +551,7 @@ void Host::leave_code_screen() {
 
 void Host::apply_touch() {
     TouchKeys k;
-    if (options_.touch && !paused()) {
+    if (menu_.controls_shown() && !paused()) {
         if (gameplay_) {
             k = touch_.poll();
             gestures_.poll();

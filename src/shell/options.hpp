@@ -11,7 +11,6 @@ struct Options {
     bool platform_selftest = false; // --platform-selftest: headless, ~120 frames, exit code
     int frames = 0;                 // --frames N: leave after N presented frames (0: run until closed)
     bool no_audio = false;          // --no-audio
-    bool f11_fire = false;          // --f11-fire: F11 goes to the game (fire), not fullscreen
     bool touch = false;             // --touch: on-screen touch controls (the mouse is one finger)
     std::string data;               // --data DIR
     std::string export_pack, check_pack, test_pack;
