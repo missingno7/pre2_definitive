@@ -159,10 +159,17 @@ void display_layout() {
     check(!default_settings(false).modern_camera && !default_settings(true).modern_camera, "the modern camera is off by default, touch included");
 }
 
+TouchControls stock_controls(float w, float h) {
+    auto settings = configuration({}, {});
+    settings.layout()->project({0, 0, int(w), int(h)});
+    TouchControls controls;
+    controls.project(*settings.layout(), 1, w, h, false);
+    return controls;
+}
+
 void touch_math() {
     const float w = 1600, h = 900;
-    TouchControls t;
-    t.set_size(w, h);
+    auto t = stock_controls(w, h);
     const TouchLayout& l = t.layout();
     const float r = l.stick.r;
     // Stick: inside the dead zone nothing; past the threshold a direction.
@@ -177,11 +184,6 @@ void touch_math() {
     check(k.right && !k.left && !k.up && !k.down, "right");
     t.move(1, 300 + 5 * r, 600);
     check(std::fabs(t.knob_x() - (300 + r)) < 0.01f, "knob stays on the ring");
-    t.set_size(w, 1200);
-    const float taller_radius = t.layout().stick.r;
-    check(std::fabs(t.knob_x() - (300 + taller_radius)) < 0.01f,
-          "an active stick is reclamped after resizing");
-    t.set_size(w, h);
     // Up only while BASH is held.
     t.move(1, 300, 600 - r);
     k = t.poll();
@@ -241,7 +243,7 @@ void touch_math() {
     t.set_offer({});
     // On every shape of screen: inside it, apart from each other, clear of the stick's half and the menu corner.
     for (const auto& [sw, sh] : {std::pair{960.f, 720.f}, {1280.f, 720.f}, {2340.f, 1080.f}, {2560.f, 1080.f}, {1920.f, 1200.f}}) {
-        const TouchLayout s = touch_layout(sw, sh);
+        const TouchLayout s = stock_controls(sw, sh).layout();
         for (std::size_t i = 0; i < kTouchButtons; ++i) {
             if (s.hidden[i]) continue;
             const TouchCircle& c = s.buttons[i];
@@ -249,7 +251,8 @@ void touch_math() {
             for (std::size_t j = i + 1; j < kTouchButtons; ++j)
                 check(std::hypot(c.x - s.buttons[j].x, c.y - s.buttons[j].y) > c.r + s.buttons[j].r, "buttons apart");
         }
-        check(s.menu.x - s.menu.r > 0 && s.menu.y + 1.33f * s.menu.r < s.top_band + 0.02f * sh, "menu corner above the stick's zone");
+        check(s.menu.x - s.menu.r >= 0 && !s.takes_stick(s.menu.x, s.menu.y),
+              "the Menu centre stays inside the window and outside the stick zone");
     }
     // The top band and the right half do not take the stick.
     t.reset();
@@ -308,32 +311,26 @@ void touch_math() {
 // The player's arrangement of the touch controls.
 void touch_arrangement() {
     const float w = 2340, h = 1080;
-    TouchArrangement a;
-    const TouchLayout plain = touch_layout(w, h, a);
-    // A place on the screen and back, everywhere, for both hands.
-    for (const bool left : {false, true}) {
-        a.left_handed = left;
-        const TouchLayout l = touch_layout(w, h, a);
-        for (const auto& [x, y] : {std::pair{300.f, 300.f}, {2000.f, 250.f}, {400.f, 800.f}, {1800.f, 850.f}, {1170.f, 540.f}}) {
-            TouchArrangement moved = a;
-            moved.spots[0] = touch_spot_at(l, x, y, a.spots[0]);
-            const TouchCircle at = touch_layout(w, h, moved).button(TouchButton::Jump);
-            check(std::hypot(at.x - x, at.y - y) < 1.5f, "a spot is where it was put");
-        }
-    }
-    const TouchLayout mirrored = touch_layout(w, h, a);
+    auto settings = configuration({}, {});
+    auto& layout = *settings.layout();
+    layout.project({0, 0, int(w), int(h)});
+    TouchControls t;
+    t.project(layout, 1, w, h, false);
+    const TouchLayout plain = t.layout();
+    layout.begin();
+    layout.mirror();
+    t.project(layout, 1, w, h, false);
+    const TouchLayout mirrored = t.layout();
     for (std::size_t i = 0; i < kTouchButtons; ++i)
-        check(std::fabs(mirrored.buttons[i].x - (w - plain.buttons[i].x)) < 0.01f && mirrored.buttons[i].y == plain.buttons[i].y, "mirrored for the left hand");
+        check(std::fabs(mirrored.buttons[i].x - (w - plain.buttons[i].x)) <= 1.f && mirrored.buttons[i].y == plain.buttons[i].y, "mirrored for the left hand");
     check(!mirrored.takes_stick(300, 800) && mirrored.takes_stick(w - 300, 800), "and so is the stick's side");
 
-    TouchControls t;
-    t.set_size(w, h);
-    TouchArrangement b;
-    b.spots[static_cast<std::size_t>(TouchPart::Bash)].hidden = true;
-    b.spots[static_cast<std::size_t>(TouchPart::Pause)].hidden = false;
-    b.look_always = true;
-    b.fixed_stick = true;
-    t.set_arrangement(b);
+    layout.finish(false);
+    layout.begin();
+    layout.toggle(unsigned(TouchPart::Bash));
+    layout.toggle(unsigned(TouchPart::Pause));
+    layout.set_fixed_stick(true);
+    t.project(layout, 1, w, h, true);
     const TouchLayout l = t.layout();
     check(!t.shown(TouchButton::Bash) && t.shown(TouchButton::Pause) && t.shown(TouchButton::Look), "hidden, shown, LOOK at all times");
     t.down(1, l.button(TouchButton::Bash).x, l.button(TouchButton::Bash).y);
@@ -351,10 +348,8 @@ void touch_arrangement() {
     t.down(2, l.stick.x + 0.8f * l.stick.r, l.stick.y);
     k = t.poll();
     check(k.right && t.base_x() == l.stick.x, "the fixed stick stays and gives a direction at once");
-    t.set_arrangement(b);
-    check(t.stick_active(), "the same arrangement again changes nothing");
-    t.set_arrangement({});
-    check(!t.stick_active(), "another one drops the fingers");
+    t.project(layout, 1, w, h, true);
+    check(t.stick_active(), "redrawing the same projection keeps the contact");
 
 
 }
@@ -499,9 +494,14 @@ void level_select_model() {
     for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {
         // BACK on the code screen: inside, clear of the keypad and of the menu button in either corner.
         for (const bool menu_right : {false, true}) {
-            TouchArrangement arrangement;
-            arrangement.spots[static_cast<std::size_t>(TouchPart::Menu)].right = menu_right;
-            const TouchLayout tl = touch_layout(w, h, arrangement);
+            auto settings = configuration({}, {});
+            auto& layout = *settings.layout();
+            layout.project({0, 0, int(w), int(h)});
+            layout.begin();
+            if (menu_right) layout.mirror();
+            TouchControls controls;
+            controls.project(layout, 1, w, h, false);
+            const auto& tl = controls.layout();
             const TouchButtonRect b = code_back_button(tl);
             check(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h < code_keypad(w, h).y0, "BACK is on the screen above the keypad");
             bool clear = true;

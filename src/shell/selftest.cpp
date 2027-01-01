@@ -131,7 +131,7 @@ void Script::finger(app::Host& h, app::PointerInput::Phase phase, u64 id, float 
 
 void Script::touch_step(app::Host& h, double t, bool playing, float w, float hgt) {
     using Phase = app::PointerInput::Phase;
-    const app::TouchLayout l = app::touch_layout(w, hgt);
+    const app::TouchLayout l = h.touch_controls().layout();
     if (tap_down_ && t >= release_at_) {
         finger(h, Phase::up, kTap, tap_x_, tap_y_);
         tap_down_ = false;

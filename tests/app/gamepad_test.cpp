@@ -161,8 +161,13 @@ void in_a_level(const std::filesystem::path& data) {
     check(r.host->system_menu().page() == "touch", "LB wraps to Touch");
     r.press(PadInput::LeftShoulder);
     check(r.host->system_menu().page() == "gamepad" && r.host->system_menu().selected() == "jump", "LB: the gamepad's page");
+    r.down(PadInput::RightTrigger);
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    r.host->menu_event(lost);
+    // The device supplies no neutral on focus loss. A new capture still sees the next squeeze.
     r.press(PadInput::South);
-    check(r.host->system_menu().capturing(), "it waits for a button");
+    check(r.host->system_menu().capturing(), "it waits for a button after focus loss");
     r.press(PadInput::RightTrigger);
     check(!r.host->system_menu().capturing() && button_action(r.host->settings(), PadSlot::RightTrigger) == Action::Jump &&
               button_action(r.host->settings(), PadSlot::South) == Action::Strike,

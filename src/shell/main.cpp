@@ -339,6 +339,10 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     ho.audio_available = p->audio().available();
     ho.vsync_supported = !s0.vsync || p->vsync_active();
     ho.direct_start = so.direct_start.has_value();
+    ho.fullscreen = [&](bool requested) {
+        p->set_fullscreen(requested);
+        return p->fullscreen();
+    };
 #ifdef PRE2_TTF
     constexpr bool command_ui = true;
 #else
@@ -425,8 +429,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
                 host.set_window(w.width, w.height, p->touch_pixels_per_mm(), p->safe_area());
                 break;
             case platform::WindowEvent::Kind::FullscreenChanged: host.note_fullscreen(w.fullscreen); break;
-            case platform::WindowEvent::Kind::FocusLost:
-            case platform::WindowEvent::Kind::Suspended: host.focus_lost(); break;
             default: break;
         }
     };

@@ -68,7 +68,6 @@ void Host::set_window(int width, int height, double pixels_per_mm, def::Box safe
     window_h_ = height;
     safe_ = safe;
     touch_pixels_per_mm_ = pixels_per_mm;
-    touch_.set_size(static_cast<float>(width), static_cast<float>(height));
     update_presentation();
 }
 
@@ -89,18 +88,17 @@ void Host::layout_menus() {
         : output;
     if (levels_.is_open()) levels_.layout(output, menu_.controls_shown());
     menu_.layout(output, safe, touch_pixels_per_mm_ / scale);
-    TouchArrangement arrangement;
     const auto& layout = *store_.layout();
-    std::ranges::copy(layout.anchors(), arrangement.spots.begin());
-    arrangement.fixed_stick = layout.fixed_stick();
-    arrangement.left_handed = layout.mirrored();
-    arrangement.look_always = settings().look_always;
-    touch_.set_arrangement(arrangement);
-    touch_.project(layout, scale);
+    touch_.project(layout, scale, float(window_w_), float(window_h_), settings().look_always);
 }
 
 bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> position, PadStyle style) {
     if (event.type == SDL_EVENT_GAMEPAD_REMOVED) store_.bindings().release_pad(event.gdevice.which);
+    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WILL_ENTER_BACKGROUND ||
+        event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
+        store_.bindings().release_triggers();
+        return menu_.event(event);
+    }
     if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
         event.key.scancode == SDL_SCANCODE_AC_BACK &&
         (levels_.is_open() || (!menu_.paused() && code_entry_ && macro_ == MacroPhase::Idle))) {
@@ -116,7 +114,6 @@ bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> 
         store_.bindings().pad_style = style;
         menu_.pad_style(style == PadStyle::Nintendo);
     }
-    const bool was_paused = paused();
     std::optional<def::sdl::Pointer> pointer;
     if (position) {
         const auto& p = *position;
@@ -125,22 +122,11 @@ bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> 
             pointer = def::sdl::Pointer{p.phase, p.finger ? p.id : 0,
                 int(p.x * window_w_ / scale), int(p.y * window_h_ / scale), p.finger};
     }
-    const bool showed_controls = menu_.controls_shown();
     const bool used = menu_.event(event, pointer);
-    if (showed_controls && !menu_.controls_shown()) {
-        touch_.reset();
-        gestures_.reset();
-        apply_touch();
-    }
     if (used && gamepad) { last_device_ = Device::Pad; pad_style_ = style; }
     if (used && position) last_device_ = Device::Touch;
     if (used && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode != SDL_SCANCODE_AC_BACK)
         last_device_ = Device::Keyboard;
-    if (was_paused != paused()) {
-        if (paused()) { touch_.reset(); gestures_.reset(); apply_touch(); }
-        else resume();
-        layout_menus();
-    }
     return used;
 }
 
@@ -351,12 +337,16 @@ void Host::pad_removed() {
     if (last_device_ == Device::Pad && gameplay_ && !paused()) open_pause();
 }
 
-void Host::focus_lost() {
+void Host::release_controls() {
     touch_.reset();
     gestures_.reset();
     level_pointer_.cancel();
-    menu_.lost();
     apply_touch();
+}
+
+void Host::paused(bool on) {
+    if (!on) resume();
+    layout_menus();
 }
 
 void Host::note_fullscreen(bool on) {
@@ -367,19 +357,16 @@ void Host::note_fullscreen(bool on) {
 void Host::open_overlay() {
     levels_.close();
     menu_.open(Menu::Sheet::settings);
-    focus_lost();
 }
 
 void Host::open_pause() {
     if (paused()) return;
     menu_.open();
-    focus_lost();
 }
 
 void Host::open_touch_editor() {
     levels_.close();
     menu_.open(Menu::Sheet::touch);
-    focus_lost();
 }
 
 void Host::open_level_select() {
@@ -388,7 +375,7 @@ void Host::open_level_select() {
     menu_.open(Menu::Sheet::closed);
     levels_.open(progress_->progress());
     layout_menus();
-    focus_lost();
+    release_controls();
 }
 
 void Host::close_menus() {
@@ -425,7 +412,9 @@ void Host::changed(std::string_view id) {
         pulse(id == "lose_life" ? Key::F1 : Key::F2);
         return;
     }
-    if (Configuration::item(store_.items(), id)) changes_.emplace_back(id);
+    if (id == "fullscreen" && options_.fullscreen)
+        store_.active().fullscreen = options_.fullscreen(settings().fullscreen);
+    else if (Configuration::item(store_.items(), id)) changes_.emplace_back(id);
     update_presentation();
 }
 
@@ -583,8 +572,7 @@ void Host::advance(LogicalDuration wall, Uint64 now) {
     menu_.tick_capture(wall.to_ns());
     const bool was_paused = paused();
     menu_.repeat(menu_now_);
-    if (was_paused && !paused()) resume();
-    if (paused()) return;   // the wall time of a pause is dropped: no catch-up afterwards
+    if (was_paused || paused()) return;   // the elapsed time includes the pause if repeat just closed it
     apply_touch();
     apply_pad();   // the stick upwards depends on what the hero does
     session_.advance(wall);

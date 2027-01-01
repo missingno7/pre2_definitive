@@ -41,12 +41,11 @@ struct Run {
     std::unique_ptr<GameSession> session;
     std::unique_ptr<Configuration> store;
     std::unique_ptr<Host> host;
-    Run(const std::filesystem::path& data, bool touch, bool direct = true) {
+    Run(const std::filesystem::path& data, bool touch, bool direct = true, HostOptions ho = {}) {
         SessionOptions so;
         if (direct) so.direct_start = Game::DirectStart{0, false};
         session = std::make_unique<GameSession>(data, program_config(), so);
         store = std::unique_ptr<Configuration>(new Configuration(configuration({}, default_settings(false))));
-        HostOptions ho;
         store->active().touch = touch ? def::sdl::TouchControls::on : def::sdl::TouchControls::off;
         host = std::make_unique<Host>(*session, *store, ho);
         host->set_window(960, 720);
@@ -68,6 +67,17 @@ int main(int argc, char** argv) {
     if (data.empty()) {
         std::printf("no game data: skipped\n");
         return 2;
+    }
+    {
+        int requests = 0;
+        HostOptions options;
+        options.fullscreen = [&](bool requested) { requests += requested; return false; };
+        Run refused(data, false, true, options);
+        SDL_Event f11{};
+        f11.type = SDL_EVENT_KEY_DOWN;
+        f11.key.scancode = SDL_SCANCODE_F11;
+        check(refused.host->menu_event(f11) && requests == 1 && !refused.store->active().fullscreen,
+              "fullscreen refusal leaves the active setting windowed");
     }
 
     {
@@ -227,7 +237,7 @@ int main(int argc, char** argv) {
         t.host->advance(kFrame);
     }
     check(t.host->touch_gameplay(), "touch in gameplay context");
-    const TouchLayout l = touch_layout(960, 720);
+    const TouchLayout l = t.host->touch_controls().layout();
     test::pointer(*t.host, {PointerInput::Phase::move, 7, 480, 40, true});
     const u64 idle = t.host->ui().version;
     check(t.host->ui().version == idle, "idle controls reuse the same picture");
@@ -275,6 +285,24 @@ int main(int argc, char** argv) {
     const auto resumed = t.host->ui();
     check(resumed.version != paused && std::vector<u32>(resumed.argb.begin(), resumed.argb.end()) == before_pause,
           "resume restores the identical controls after the dialog used their canvas");
+    p = {PointerInput::Phase::down, 20, 200, 500, true};
+    test::pointer(*t.host, p);
+    check(t.host->touch_controls().stick_active(), "stick held before resize");
+    t.host->set_window(720, 960);
+    check(!t.host->touch_controls().stick_active(), "resize releases the old stick contact");
+    t.host->set_window(960, 720);
+    auto& touch = *t.store->layout();
+    touch.begin();
+    touch.toggle(unsigned(TouchPart::Stick));
+    touch.finish(true);
+    t.host->set_window(960, 720);
+    test::pointer(*t.host, p);
+    p.phase = PointerInput::Phase::move;
+    p.x += 130;
+    test::pointer(*t.host, p);
+    check(!t.host->touch_controls().stick_active(), "a hidden floating stick cannot steer");
+    touch.begin(); touch.reset(); touch.finish(true);
+    t.host->set_window(960, 720);
     // The released Menu target is hidden and inactive while the sheet is open.
     corner.phase = PointerInput::Phase::down;
     test::pointer(*t.host, corner);

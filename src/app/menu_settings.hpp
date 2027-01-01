@@ -24,6 +24,7 @@ struct MenuBindings {
     void release_pad(SDL_JoystickID device) {
         std::ranges::replace(trigger_owners_, device, SDL_JoystickID{});
     }
+    void release_triggers() { trigger_owners_ = {}; }
 private:
     std::array<SDL_JoystickID, 2> trigger_owners_{};
 };

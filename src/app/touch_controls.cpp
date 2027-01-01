@@ -23,42 +23,10 @@ TouchSpot default_touch_spot(TouchPart p) {
     }
 }
 
-TouchArrangement::TouchArrangement() {
-    for (std::size_t i = 0; i < kTouchParts; ++i) spots[i] = default_touch_spot(static_cast<TouchPart>(i));
-}
-
-TouchLayout touch_layout(float w, float h, const TouchArrangement& a) {
-    // Landscape is assumed (the game is played sideways); portrait still works, cramped.
-    TouchLayout l;
-    l.w = w;
-    l.h = h;
-    l.unit = std::min(w, h);
-    l.left_handed = a.left_handed;
-    l.fixed_stick = a.fixed_stick;
-    const auto place = [&](TouchPart p) {
-        const auto i = static_cast<std::size_t>(p);
-        const auto c = def::TouchLayout::project_anchor(a.spots[i], kPartRadius[i], {w, h, a.left_handed});
-        return TouchCircle{c.x, c.y, c.radius};
-    };
-    for (std::size_t i = 0; i < kTouchButtons; ++i) {
-        l.buttons[i] = place(static_cast<TouchPart>(i));
-        l.hidden[i] = a.spots[i].hidden;
-    }
-    l.menu = place(TouchPart::Menu);
-    l.stick = place(TouchPart::Stick);
-    l.zone_from = a.left_handed ? 0.52f * w : 0;
-    l.zone_to = a.left_handed ? w : 0.48f * w;
-    l.top_band = 0.16f * h;
-    return l;
-}
-
 bool TouchLayout::takes_stick(float x, float y) const {
+    if (stick_hidden) return false;
     if (fixed_stick) return def::touch::contains({stick.x, stick.y, stick.r}, x, y, 1.5f);
     return x >= zone_from && x <= zone_to && y >= top_band;
-}
-
-TouchSpot touch_spot_at(const TouchLayout& l, float x, float y, const TouchSpot& from) {
-    return def::TouchLayout::anchor_at(from, x, y, {l.w, l.h, l.left_handed});
 }
 
 // ---- the code keypad ----------------------------------------------------------------------------
@@ -114,29 +82,25 @@ TouchButtonRect code_back_button(const TouchLayout& l) {
 
 // ---- gameplay -----------------------------------------------------------------------------------
 
-TouchControls::TouchControls() {
-    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
-}
-
-void TouchControls::set_size(float w, float h) {
-    if (w != layout_.w || h != layout_.h) layout_ = touch_layout(w, h, arrangement_);
-    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
-}
-
-void TouchControls::set_arrangement(const TouchArrangement& a) {
-    if (a == arrangement_) return;
-    arrangement_ = a;
-    layout_ = touch_layout(layout_.w, layout_.h, a);
-    pad_.reset();
-    pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
-}
-
-void TouchControls::project(const def::TouchLayout& layout, int scale) {
+void TouchControls::project(const def::TouchLayout& layout, int scale, float w, float h, bool look_always) {
+    look_always_ = look_always;
+    layout_.w = w;
+    layout_.h = h;
+    layout_.unit = std::min(w, h);
+    layout_.fixed_stick = layout.fixed_stick();
+    layout_.left_handed = layout.mirrored();
+    layout_.stick_hidden = layout.hidden(unsigned(TouchPart::Stick));
+    layout_.zone_from = layout.mirrored() ? .52f * w : 0;
+    layout_.zone_to = layout.mirrored() ? w : .48f * w;
+    layout_.top_band = .16f * h;
     const auto circle = [&](std::size_t i) {
         const auto b = layout.screen(i);
         return TouchCircle{(b.x + b.w * .5f) * scale, (b.y + b.h * .5f) * scale, b.w * .5f * scale};
     };
-    for (std::size_t i = 0; i < kTouchButtons; ++i) layout_.buttons[i] = circle(i);
+    for (std::size_t i = 0; i < kTouchButtons; ++i) {
+        layout_.buttons[i] = circle(i);
+        layout_.hidden[i] = layout.hidden(i);
+    }
     layout_.menu = circle(unsigned(TouchPart::Menu));
     layout_.stick = circle(unsigned(TouchPart::Stick));
     pad_.set_stick({layout_.stick.x, layout_.stick.y, layout_.stick.r});
@@ -147,7 +111,7 @@ bool TouchControls::offered(TouchButton b) const {
     switch (b) {
         case TouchButton::Bash:
         case TouchButton::BashUp: return offer_.strikes;
-        case TouchButton::Look: return offer_.look || arrangement_.look_always;
+        case TouchButton::Look: return offer_.look || look_always_;
         default: return true;
     }
 }

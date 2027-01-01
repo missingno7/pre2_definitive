@@ -19,6 +19,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <span>
 #include <vector>
@@ -44,6 +45,7 @@ struct HostOptions {
     bool audio_available = true;
     bool vsync_supported = true;
     bool direct_start = false;     // the session started in a level (--level): progress is not recorded
+    std::function<bool(bool)> fullscreen; // Applies the request and returns the actual window mode.
 };
 
 // A gamepad's controls: the d-pad, the left stick, the buttons (South.. in the order of PadSlot).
@@ -94,7 +96,8 @@ public:
     bool menu_event(const SDL_Event&, std::optional<def::PointerSample> = {}, PadStyle = PadStyle::Xbox);
     void set_key_chars(const KeyChars& chars);
     void pointer(const PointerInput& p);       // mouse (as one finger with touch on) and fingers
-    void focus_lost();                         // drops touches
+    void release_controls();
+    void paused(bool on);
     void note_fullscreen(bool on);             // the platform toggled it (Alt+Enter): run-only
 
     // Runs the game for `wall` of real time unless paused.

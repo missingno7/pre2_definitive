@@ -140,7 +140,6 @@ public:
 
     // Window state.
     void set_fullscreen(bool on);
-    void toggle_fullscreen();
     bool fullscreen() const;
     void set_frame_scale(def::FrameScale mode);
     void set_integer_scaling(bool on);

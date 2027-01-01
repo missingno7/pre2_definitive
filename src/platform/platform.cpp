@@ -98,7 +98,6 @@ void Platform::delay_ns(i64 ns) {
 AudioOutput& Platform::audio() { return *impl_->audio; }
 
 void Platform::set_fullscreen(bool on) { impl_->set_fullscreen(on); }
-void Platform::toggle_fullscreen() { impl_->set_fullscreen(!impl_->fullscreen); }
 bool Platform::fullscreen() const { return impl_->fullscreen; }
 
 void Platform::Impl::set_fullscreen(bool on) {
@@ -108,12 +107,11 @@ void Platform::Impl::set_fullscreen(bool on) {
     return;
 #endif
     if (def::sdl::fixed_display()) on = true;
-    if (!display->set_fullscreen(on)) {
+    if (!display->set_fullscreen(on) || !SDL_SyncWindow(window)) {
         SDL_Log("fullscreen: %s", SDL_GetError());
         SDL_ClearError();
-        return;
     }
-    fullscreen = on;
+    fullscreen = display->fullscreen();
 }
 
 void Platform::set_frame_scale(def::FrameScale mode) { impl_->cfg.frame_scale = mode; }
