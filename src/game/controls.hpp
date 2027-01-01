@@ -11,6 +11,7 @@
 #pragma once
 
 #include "core/int.hpp"
+#include <definitive/press_latch.hpp>
 
 namespace pre2 {
 
@@ -27,7 +28,7 @@ inline constexpr u8 kInputLook = 0x20;
 // Not original state. With `requested` false nothing else here is written.
 struct ResponsiveControls {
     bool requested = false;     // S: the run input (Game::request_responsive_controls)
-    u8 pressed = 0;             // the inputs whose keys went down since the last poll
+    def::PressLatch<u8> pressed; // the inputs whose keys went down since the last poll
     u8 last_horizontal = 0;     // the newer of Left and Right, by the key press
     u8 last_vertical = 0;       // the newer of Up and Down
     u16 last_poll_tick = 0;     // Clocks::timer_tick_count at the last poll

@@ -41,7 +41,61 @@ int hud_index(render::HudLayout h) {
     return 0;
 }
 
-#define PRE2_KEY(key) {key, ""}, {key "_2", ""}
+// "bottom_right 200 250 100", then " hidden": the corner, the distance from it, the size.
+std::string spot_text(const TouchSpot& t) {
+    return std::string(t.bottom ? "bottom" : "top") + (t.right ? "_right " : "_left ") + std::to_string(t.x) + " " + std::to_string(t.y) + " " +
+           std::to_string(t.size) + (t.hidden ? " hidden" : "");
+}
+bool parse_spot(std::string_view text, TouchSpot& t) {
+    std::vector<std::string_view> words;
+    for (std::size_t at = 0; at <= text.size();) {
+        const std::size_t end = std::min(text.find(' ', at), text.size());
+        words.push_back(text.substr(at, end - at));
+        at = end + 1;
+    }
+    if (words.size() != 4 && !(words.size() == 5 && words[4] == "hidden")) return false;
+    TouchSpot r;
+    r.hidden = words.size() == 5;
+    r.bottom = words[0].substr(0, 7) == "bottom_";
+    r.right = words[0] == "bottom_right" || words[0] == "top_right";
+    if (!r.right && words[0] != "bottom_left" && words[0] != "top_left") return false;
+    int n[3];
+    for (std::size_t i = 0; i < 3; ++i) {
+        const std::string_view w = words[i + 1];
+        const auto [end, error] = std::from_chars(w.data(), w.data() + w.size(), n[i]);
+        if (error != std::errc{} || end != w.data() + w.size()) return false;
+    }
+    if (n[0] < 0 || n[0] > TouchSpot::kMost || n[1] < 0 || n[1] > TouchSpot::kMost || n[2] < TouchSpot::kMinSize || n[2] > TouchSpot::kMaxSize) return false;
+    r.x = static_cast<u16>(n[0]);
+    r.y = static_cast<u16>(n[1]);
+    r.size = static_cast<u8>(n[2]);
+    t = r;
+    return true;
+}
+
+template<TouchPart Part>
+bool read_spot(std::string_view text, TouchSpot& spot) {
+    return parse_spot(text, spot) && (Part != TouchPart::Menu || !spot.hidden);
+}
+bool read_key(std::string_view text, Key& key) {
+    return find_key(text, key) && (key == Key::None || key_can_be_bound(key));
+}
+
+template<Action A, std::size_t Slot>
+constexpr Field key_field(const char* key) {
+    return Field::text_member<[](auto& s) -> auto& { return s.keys[unsigned(A)][Slot]; }, key_name, read_key>(key, "");
+}
+template<Action A, std::size_t Slot>
+constexpr Field pad_field(const char* key) {
+    constexpr auto row = unsigned(A) - unsigned(Action::Jump);
+    return Field::text_member<[](auto& s) -> auto& { return s.buttons[row][Slot]; }, button_key, find_button>(key, "");
+}
+template<TouchPart P>
+constexpr Field spot_field(const char* key) {
+    return Field::text_member<[](auto& s) -> auto& { return s.touch.spots[unsigned(P)]; }, spot_text, read_spot<P>>(key, "");
+}
+#define PRE2_KEY(key, action) key_field<Action::action, 0>(key), key_field<Action::action, 1>(key "_2")
+#define PRE2_PAD(key, action) pad_field<Action::action, 0>(key), pad_field<Action::action, 1>(key "_2")
 constexpr Field kFields[kSettingCount] = {
     choice<&Settings::mode>("mode", "Mode", kModes, "Widescreen shows more of the level."),
     choice<&Settings::aspect>("aspect", "Aspect ratio", kAspects, "Choose Window to follow resizing."),
@@ -76,100 +130,32 @@ constexpr Field kFields[kSettingCount] = {
     Field::member<[](auto& s) -> auto& { return s.touch.left_handed; }>("touch_left_handed", "Left-handed", {Def::toggle}, "Move the stick to the right."),
     Field::member<[](auto& s) -> auto& { return s.touch.look_always; }>("touch_look_always", "Always show LOOK", {Def::toggle}, "Keep LOOK visible when unavailable."),
     Field::member<[](auto& s) -> auto& { return s.touch.fixed_stick; }>("touch_fixed_stick", "Fixed stick", {Def::toggle}, "Off places the stick at first touch."),
-    {"touch_jump", ""},
-    {"touch_bash", ""},
-    {"touch_bash_up", ""},
-    {"touch_look", ""},
-    {"touch_pause", ""},
-    {"touch_menu", ""},
-    {"touch_stick", ""},
-    PRE2_KEY("key_left"),
-    PRE2_KEY("key_right"),
-    PRE2_KEY("key_down"),
-    PRE2_KEY("key_jump"),
-    PRE2_KEY("key_strike"),
-    PRE2_KEY("key_strike_up"),
-    PRE2_KEY("key_look"),
-    PRE2_KEY("key_pause"),
-    PRE2_KEY("button_jump"),
-    PRE2_KEY("button_strike"),
-    PRE2_KEY("button_strike_up"),
-    PRE2_KEY("button_look"),
-    PRE2_KEY("button_pause"),
-    PRE2_KEY("button_menu"),
+    spot_field<TouchPart::Jump>("touch_jump"),
+    spot_field<TouchPart::Bash>("touch_bash"),
+    spot_field<TouchPart::BashUp>("touch_bash_up"),
+    spot_field<TouchPart::Look>("touch_look"),
+    spot_field<TouchPart::Pause>("touch_pause"),
+    spot_field<TouchPart::Menu>("touch_menu"),
+    spot_field<TouchPart::Stick>("touch_stick"),
+    PRE2_KEY("key_left", Left),
+    PRE2_KEY("key_right", Right),
+    PRE2_KEY("key_down", Down),
+    PRE2_KEY("key_jump", Jump),
+    PRE2_KEY("key_strike", Strike),
+    PRE2_KEY("key_strike_up", StrikeUp),
+    PRE2_KEY("key_look", Look),
+    PRE2_KEY("key_pause", Pause),
+    PRE2_PAD("button_jump", Jump),
+    PRE2_PAD("button_strike", Strike),
+    PRE2_PAD("button_strike_up", StrikeUp),
+    PRE2_PAD("button_look", Look),
+    PRE2_PAD("button_pause", Pause),
+    PRE2_PAD("button_menu", Menu),
 };
 #undef PRE2_KEY
+#undef PRE2_PAD
 
 const Field& field(SettingId id) { return kFields[static_cast<std::size_t>(id)]; }
-
-// The place of `id` in the group of bindings that begins at `first` (huge when before it).
-std::size_t binding(SettingId id, SettingId first) { return static_cast<std::size_t>(id) - static_cast<std::size_t>(first); }
-
-// A touch control's place as one number (37 bits) and back.
-double spot_number(const TouchSpot& t) {
-    return static_cast<double>((((static_cast<u64>(t.x) << 16 | t.y) << 8 | t.size) << 3) | (t.right ? 4u : 0u) | (t.bottom ? 2u : 0u) | (t.hidden ? 1u : 0u));
-}
-TouchSpot spot_of(double v) {
-    const auto n = static_cast<u64>(v);
-    return {(n & 4) != 0, (n & 2) != 0, static_cast<u16>(n >> 27), static_cast<u16>(n >> 11), static_cast<u8>(n >> 3), (n & 1) != 0};
-}
-
-// "bottom_right 200 250 100", then " hidden": the corner, the distance from it, the size.
-std::string spot_text(const TouchSpot& t) {
-    return std::string(t.bottom ? "bottom" : "top") + (t.right ? "_right " : "_left ") + std::to_string(t.x) + " " + std::to_string(t.y) + " " +
-           std::to_string(t.size) + (t.hidden ? " hidden" : "");
-}
-bool parse_spot(std::string_view text, TouchSpot& t) {
-    std::vector<std::string_view> words;
-    for (std::size_t at = 0; at <= text.size();) {
-        const std::size_t end = std::min(text.find(' ', at), text.size());
-        words.push_back(text.substr(at, end - at));
-        at = end + 1;
-    }
-    if (words.size() != 4 && !(words.size() == 5 && words[4] == "hidden")) return false;
-    TouchSpot r;
-    r.hidden = words.size() == 5;
-    r.bottom = words[0].substr(0, 7) == "bottom_";
-    r.right = words[0] == "bottom_right" || words[0] == "top_right";
-    if (!r.right && words[0] != "bottom_left" && words[0] != "top_left") return false;
-    int n[3];
-    for (std::size_t i = 0; i < 3; ++i) {
-        const std::string_view w = words[i + 1];
-        const auto [end, error] = std::from_chars(w.data(), w.data() + w.size(), n[i]);
-        if (error != std::errc{} || end != w.data() + w.size()) return false;
-    }
-    if (n[0] < 0 || n[0] > TouchSpot::kMost || n[1] < 0 || n[1] > TouchSpot::kMost || n[2] < TouchSpot::kMinSize || n[2] > TouchSpot::kMaxSize) return false;
-    r.x = static_cast<u16>(n[0]);
-    r.y = static_cast<u16>(n[1]);
-    r.size = static_cast<u8>(n[2]);
-    t = r;
-    return true;
-}
-
-// Every field as a number (choice index, 0/1, integer, real) and back: the one place that knows
-// which member a setting is.
-double get_value(const Settings& s, SettingId id) {
-    if (const auto get = field(id).get) return get(s);
-    if (const std::size_t t = binding(id, SettingId::TouchFirst); t < kTouchParts) return spot_number(s.touch.spots[t]);
-    if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
-        return static_cast<double>(s.keys[k / kBindings][k % kBindings]);
-    if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
-        return static_cast<double>(s.buttons[b / kBindings][b % kBindings]);
-    return 0.0;
-}
-
-void put_value(Settings& s, SettingId id, double v) {
-    if (const auto put = field(id).put) {
-        put(s, static_cast<int>(v));
-        return;
-    }
-    const int i = binding(id, SettingId::TouchFirst) < kTouchParts ? 0 : static_cast<int>(v);
-    if (const std::size_t t = binding(id, SettingId::TouchFirst); t < kTouchParts) s.touch.spots[t] = spot_of(v);
-    else if (const std::size_t k = binding(id, SettingId::KeyFirst); k < kKeyActions * kBindings)
-        s.keys[k / kBindings][k % kBindings] = static_cast<Key>(i);
-    else if (const std::size_t b = binding(id, SettingId::ButtonFirst); b < kButtonActions * kBindings)
-        s.buttons[b / kBindings][b % kBindings] = static_cast<PadSlot>(i);
-}
 
 }  // namespace
 
@@ -203,43 +189,20 @@ bool find_setting(std::string_view key, SettingId& id) {
 }
 
 bool set_setting(Settings& s, SettingId id, std::string_view text) {
-    if (id >= SettingId::Count) return false;
-    if (field(id).put) return field(id).set(s, text);
-    if (id < SettingId::KeyFirst) {
-        TouchSpot spot;
-        if (!parse_spot(text, spot) || (spot.hidden && id == touch_setting(TouchPart::Menu))) return false;
-        put_value(s, id, spot_number(spot));
-    } else if (id < SettingId::ButtonFirst) {
-        Key key{};
-        if (!find_key(text, key) || (key != Key::None && !key_can_be_bound(key))) return false;
-        put_value(s, id, static_cast<double>(key));
-    } else {
-        PadSlot button{};
-        if (!find_button(text, button)) return false;
-        put_value(s, id, static_cast<double>(button));
-    }
-    return true;
+    return id < SettingId::Count && field(id).set(s, text);
 }
-
 std::string setting_text(const Settings& s, SettingId id) {
-    if (id >= SettingId::Count) return {};
-    const double value = get_value(s, id);
-    if (field(id).get) return field(id).number.text(static_cast<int>(value));
-    if (id < SettingId::KeyFirst) return spot_text(spot_of(value));
-    if (id < SettingId::ButtonFirst) return key_name(static_cast<Key>(static_cast<int>(value)));
-    return button_key(static_cast<PadSlot>(static_cast<int>(value)));
+    return id < SettingId::Count ? field(id).text(s) : std::string{};
 }
-
 void adjust_setting(Settings& s, SettingId id, int direction) {
-    if (id < SettingId::Count && field(id).put)
-        field(id).put(s, field(id).number.next(field(id).get(s), direction));
+    if (id < SettingId::Count) field(id).adjust(s, direction);
 }
-
 void copy_setting(Settings& dst, const Settings& src, SettingId id) {
-    if (id < SettingId::Count) put_value(dst, id, get_value(src, id));
+    if (id < SettingId::Count) field(id).copy(dst, src);
 }
-
-bool same_setting(const Settings& a, const Settings& b, SettingId id) { return get_value(a, id) == get_value(b, id); }
+bool same_setting(const Settings& a, const Settings& b, SettingId id) {
+    return id < SettingId::Count && field(id).same(a, b);
+}
 
 // ---- JSON ---------------------------------------------------------------------------------------
 

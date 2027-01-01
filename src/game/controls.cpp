@@ -42,13 +42,6 @@ HeroReadiness readiness(const GameState& s) {
     return r;
 }
 
-void forget(ResponsiveControls& c) {
-    c.pressed = 0;
-    c.looking = false;
-    c.jump_frames = c.jump_wait = 0;
-    c.fire_wait = c.fire_aim = 0;
-}
-
 // Two opposite directions: the newer one counts (the original stops the hero, or ignores a jump
 // while Down is still held). Left and Right pressed together by a hero who stands still keep their
 // original meaning, the look-around.
@@ -122,7 +115,7 @@ u8 with_early_attack(ResponsiveControls& c, const HeroReadiness& hero, u8 inputs
 
 void note_input_press(ResponsiveControls& c, u8 input) {
     if (!c.requested) return;
-    c.pressed |= input;
+    c.pressed.remember(input);
     if ((input & kHorizontal) != 0) c.last_horizontal = input & kHorizontal;
     if ((input & kVertical) != 0) c.last_vertical = input & kVertical;
 }
@@ -133,11 +126,14 @@ u8 responsive_inputs(Sim& g, u8 held) {
     // After a longer gap (a wipe, a screen, a new life) what was pressed meanwhile was not meant
     // for the hero.
     const u16 now = s.clocks.timer_tick_count;
-    if (static_cast<u16>(now - c.last_poll_tick) > kTicksBetweenPolls) forget(c);
+    if (static_cast<u16>(now - c.last_poll_tick) > kTicksBetweenPolls) {
+        c.pressed.clear();
+        c.looking = false;
+        c.jump_frames = c.jump_wait = c.fire_wait = c.fire_aim = 0;
+    }
     c.last_poll_tick = now;
 
-    const u8 pressed = c.pressed;
-    c.pressed = 0;
+    const u8 pressed = c.pressed.take();
     const HeroReadiness hero = readiness(s);
     u8 inputs = held | pressed;   // a tap shorter than a frame counts for one frame
     inputs = without_opposites(c, s, inputs, held, pressed);

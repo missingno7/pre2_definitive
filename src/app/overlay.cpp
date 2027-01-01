@@ -137,7 +137,7 @@ std::string row_unavailable(SettingId id, const Settings& s, const OverlayContex
 
 std::string row_value(SettingId id, const Settings& s) {
     const def::SoundSettings sound{
-        {.music = static_cast<float>(s.music_volume) / 100.f,
+        {.master = static_cast<float>(s.volume) / 100.f, .music = static_cast<float>(s.music_volume) / 100.f,
          .effects = static_cast<float>(s.effects_volume) / 100.f, .mute = s.mute},
         s.spatial_effects};
     std::string v = setting_text(s, id);
@@ -146,7 +146,7 @@ std::string row_value(SettingId id, const Settings& s) {
         case SettingId::Filter: return std::string(def::scaler(s.filter).name);
         case SettingId::TouchOpacity: return v + "%";
         case SettingId::WindowScale: return v + "x";
-        case SettingId::Volume: return v + "%";
+        case SettingId::Volume: return def::sound_setting_row(def::SoundSetting::master, sound).value;
         case SettingId::MusicVolume: return def::sound_setting_row(def::SoundSetting::music, sound).value;
         case SettingId::EffectsVolume: return def::sound_setting_row(def::SoundSetting::effects, sound).value;
         case SettingId::Mute:
