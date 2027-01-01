@@ -62,13 +62,27 @@ Host::Host(GameSession& session, SettingsStore& settings, const HostOptions& opt
     update_context();
 }
 
-void Host::set_window(int width, int height) {
+void Host::set_window(int width, int height, double pixels_per_mm) {
     if (width <= 0 || height <= 0) return;
     window_w_ = width;
     window_h_ = height;
+    touch_pixels_per_mm_ = pixels_per_mm;
     touch_.set_size(static_cast<float>(width), static_cast<float>(height));
     editor_.set_size(static_cast<float>(width), static_cast<float>(height));
     update_presentation();
+}
+
+void Host::set_key_chars(const KeyChars& chars) {
+    key_chars_ = chars;
+    if (overlay_.is_open()) layout_menus();
+}
+
+void Host::layout_menus() {
+    const int scale = ui_scale(window_w_, window_h_, options_.touch);
+    const def::Box output{0, 0, std::max(1, window_w_ / scale), std::max(1, window_h_ / scale)};
+    if (overlay_.is_open()) overlay_.layout(output, store_.active(), overlay_context());
+    else if (pause_.is_open()) pause_.layout(output, 184, options_.touch, touch_pixels_per_mm_ / scale);
+    else if (levels_.is_open()) levels_.layout(output, options_.touch);
 }
 
 // The presentation, the audio mode, and the widescreen simulation's request for the game's next
@@ -86,6 +100,7 @@ void Host::update_presentation() {
     a.effects_gain = static_cast<float>(s.effects_volume) / 100.0f;
     a.spatial = s.spatial_effects;
     session_.set_audio(a);
+    if (paused()) layout_menus();
 }
 
 OverlayContext Host::overlay_context() const {
@@ -200,9 +215,11 @@ void Host::pad(PadInput input, bool down, PadStyle style, unsigned pad) {
         apply_pad();
         return;
     }
+    const bool labels_changed = pad_style_ != style;
     last_device_ = Device::Pad;
     pad_style_ = style;
     if (paused()) {
+        if (labels_changed && overlay_.is_open()) layout_menus();
         menu_pad(input);
         return;
     }
@@ -331,7 +348,10 @@ void Host::focus_lost() {
     apply_touch();
 }
 
-void Host::note_fullscreen(bool on) { store_.active().fullscreen = on; }
+void Host::note_fullscreen(bool on) {
+    store_.active().fullscreen = on;
+    if (overlay_.is_open()) layout_menus();
+}
 
 // ---- menus --------------------------------------------------------------------------------------
 
@@ -341,6 +361,7 @@ void Host::open_overlay() {
     pause_.close();
     levels_.close();
     overlay_.open();
+    layout_menus();
     focus_lost();
 }
 
@@ -350,7 +371,10 @@ void Host::open_pause() {
     focus_lost();
 }
 
-void Host::open_pause_menu() { app::open_pause(pause_, menu_picture_ && macro_ == MacroPhase::Idle, gameplay_, options_.touch); }
+void Host::open_pause_menu() {
+    app::open_pause(pause_, menu_picture_ && macro_ == MacroPhase::Idle, gameplay_, options_.touch);
+    layout_menus();
+}
 
 void Host::open_touch_editor() {
     if (editor_.is_open() || !options_.touch) return;
@@ -367,8 +391,10 @@ void Host::close_touch_editor(bool keep) {
         commit_changed(SettingId::TouchOpacity, SettingId::KeyFirst);
         update_presentation();
     }
-    if (editor_from_overlay_) overlay_.open();
-    else open_pause_menu();
+    if (editor_from_overlay_) {
+        overlay_.open();
+        layout_menus();
+    } else open_pause_menu();
 }
 
 void Host::open_level_select() {
@@ -376,6 +402,7 @@ void Host::open_level_select() {
     levels_from_pause_ = pause_.is_open();
     pause_.close();
     levels_.open(progress_->progress());
+    layout_menus();
     focus_lost();
 }
 
@@ -395,7 +422,7 @@ void Host::resume() {
 void Host::menu_command(UiCommand c) {
     if (editor_.is_open()) {   // it needs a finger; whatever else means yes or back keeps what was done
         if (c == UiCommand::Close || c == UiCommand::Activate) close_touch_editor(true);
-    } else if (overlay_.is_open()) handle(overlay_.command(c, store_.active(), overlay_context()));
+    } else if (overlay_.is_open()) handle(overlay_.command(c, store_.active()));
     else if (levels_.is_open()) handle(levels_.command(c));
     else if (pause_.is_open()) handle(pause_.command(c));
 }
@@ -466,13 +493,14 @@ void Host::pointer(const PointerInput& p) {
         options_.touch |= p.finger;
         const bool hidden = discovered || (options_.touch && pad_in_use() && !paused());
         last_device_ = Device::Touch;
+        if (discovered && paused()) layout_menus();
         if (hidden) return;   // the first finger only brings the touch controls back
     }
     const int scale = ui_scale(window_w_, window_h_, options_.touch);
     if (editor_.is_open()) {
         // One finger at a time.
         if (p.phase == PointerInput::Phase::down && ui_pointer_.acquire(p.id)) {
-            editor_.down(p.x, p.y, scale);
+            editor_.down(p.x, p.y);
         } else if (ui_pointer_.owns(p.id)) {
             if (p.phase == PointerInput::Phase::move) {
                 editor_.move(p.x, p.y);
@@ -505,7 +533,7 @@ void Host::pointer(const PointerInput& p) {
             const int x = static_cast<int>(ui_down_x_) / scale, y = static_cast<int>(ui_down_y_) / scale;
             // The button that opened the pause dialog closes it, too.
             if (options_.touch && pause_.is_open() && touch_hits(touch_.layout().menu, ui_down_x_, ui_down_y_)) back();
-            else if (overlay_.is_open()) handle(overlay_.tap(x, y, store_.active(), overlay_context()));
+            else if (overlay_.is_open()) handle(overlay_.tap(x, y, store_.active()));
             else if (levels_.is_open()) handle(levels_.tap(x, y));
             else if (pause_.is_open()) handle(pause_.tap(x, y));
         } else if (p.phase == PointerInput::Phase::cancel) {
@@ -838,10 +866,10 @@ void Host::step_macro() {
 
 // ---- output -------------------------------------------------------------------------------------
 
-const FrameView& Host::frame() {
-    view_ = session_.frame();
-    view_.pixel_aspect = frame_pixel_aspect(store_.active(), view_.width / view_.density, view_.height / view_.density);
-    return view_;
+FrameView Host::frame() {
+    FrameView frame = session_.frame();
+    frame.pixel_aspect = frame_pixel_aspect(store_.active(), frame.width / frame.density, frame.height / frame.density);
+    return frame;
 }
 
 }  // namespace pre2::app

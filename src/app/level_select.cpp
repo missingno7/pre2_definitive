@@ -12,6 +12,7 @@ using namespace def::dialog_colour;
 constexpr u32 kLockedFill = def::argb(0x242A36);
 constexpr u32 kLockedLine = def::argb(0x3A4150);
 constexpr u32 kLockedText = def::argb(0x505868);
+constexpr int kTop = 36, kNote = 12, kMargin = 6, kGap = 12;
 
 // The furthest unlocked cell of a column, or -1.
 int furthest(const Progress& p, bool expert) { return std::min(expert ? p.expert : p.beginner, level_count(expert) - 1); }
@@ -92,7 +93,7 @@ UiAction LevelSelect::tap(int x, int y) {
     if (back_.contains(x, y)) return {UiAction::Kind::Close};
     for (const bool expert : {false, true}) {
         for (int i = 0; i < level_count(expert); ++i) {
-            if (!cells_[expert ? 1 : 0][i].contains(x, y)) continue;
+            if (!cell(i, expert).contains(x, y)) continue;
             if (!unlocked(i, expert)) return {};
             focus_ = Focus{false, expert, i};
             return activate();
@@ -101,35 +102,38 @@ UiAction LevelSelect::tap(int x, int y) {
     return {};
 }
 
-void LevelSelect::draw(def::Canvas8& c, bool touch) {
+void LevelSelect::layout(def::Box output, bool touch) {
+    // Rows: title, column heads, ten cell rows, a note, BACK. The row height shrinks to fit.
+    const int fixed = kTop + 4 + kNote + kMargin;
+    const int rh = std::clamp((output.h - 4 - fixed) / (kLevelRows + 1), 10, touch ? 24 : 15);
+    const int pw = std::min(output.w - 4, 280);
+    const int ph = std::min(output.h - 4, fixed + (kLevelRows + 1) * rh);
+    panel_ = {output.x + (output.w - pw) / 2, output.y + (output.h - ph) / 2, pw, ph};
+    const int col_w = std::min(96, (pw - 16 - kGap) / 2);
+    back_ = {panel_.x + (pw - col_w) / 2, panel_.y + kTop + kLevelRows * rh + 2 + kNote, col_w, rh};
+}
+
+def::Box LevelSelect::cell(int level, bool expert) const {
+    if (level >= level_count(expert)) return {};
+    const int col_w = back_.w;
+    const int gx = panel_.x + (panel_.w - (2 * col_w + kGap)) / 2;
+    return {gx + (expert ? col_w + kGap : 0), panel_.y + kTop + level * back_.h, col_w, back_.h - 2};
+}
+
+void LevelSelect::draw(def::Canvas8& c, bool touch) const {
     c.fill({0, 0, c.width(), c.height()}, kDim);
     if (!open_) return;
-    // Rows: title, column heads, ten cell rows, a note, BACK. The row height shrinks to fit.
-    constexpr int kTop = 36, kNote = 12, kMargin = 6;
-    const int fixed = kTop + 4 + kNote + kMargin;
-    const int rh = std::clamp((c.height() - 4 - fixed) / (kLevelRows + 1), 10, touch ? 24 : 15);
-    const int pw = std::min(c.width() - 4, 280);
-    const int ph = std::min(c.height() - 4, fixed + (kLevelRows + 1) * rh);
-    panel_ = {(c.width() - pw) / 2, (c.height() - ph) / 2, pw, ph};
-    const int px = panel_.x, py = panel_.y;
+    const int px = panel_.x, py = panel_.y, pw = panel_.w, rh = back_.h, col_w = back_.w;
     c.fill(panel_, kPanel);
     c.frame(panel_, kBorder);
     const auto centred = [&](int centre_x, int y, const std::string& s, u32 color) { c.text(centre_x - def::Canvas8::text_width(s) / 2, y, s, color); };
     centred(px + pw / 2, py + 7, "CONTINUE", kTitle);
 
-    const int gap = 12;
-    const int col_w = std::min(96, (pw - 16 - gap) / 2);
-    const int gx = px + (pw - (2 * col_w + gap)) / 2;
     for (const bool expert : {false, true}) {
-        const int x = gx + (expert ? col_w + gap : 0);
+        const int x = cell(0, expert).x;
         centred(x + col_w / 2, py + 22, expert ? "EXPERT" : "BEGINNER", kValue);
-        for (int i = 0; i < kLevelRows; ++i) {
-            def::Box& r = cells_[expert ? 1 : 0][i];
-            if (i >= level_count(expert)) {
-                r = {};
-                continue;
-            }
-            r = {x, py + kTop + i * rh, col_w, rh - 2};
+        for (int i = 0; i < level_count(expert); ++i) {
+            const def::Box r = cell(i, expert);
             const std::string name = "LEVEL " + std::to_string(i + 1);
             if (!unlocked(i, expert)) {
                 c.fill(r, kLockedFill);
@@ -150,12 +154,11 @@ void LevelSelect::draw(def::Canvas8& c, bool touch) {
         }
     }
 
-    const int ny = py + kTop + kLevelRows * rh + 2;
+    const int ny = back_.y - kNote;
     const bool any = furthest(progress_, false) >= 0 || furthest(progress_, true) >= 0;
     const char* note = !any ? "Levels appear here once reached" : touch ? "Tap a level to start there" : "Enter starts, Esc goes back";
     centred(px + pw / 2, ny, note, any ? kMuted : kText);
 
-    back_ = {px + (pw - col_w) / 2, ny + kNote, col_w, rh};
     if (focus_.back) c.fill(back_, kSelected);
     c.frame(back_, kBorder);
     centred(back_.x + back_.w / 2, back_.y + (rh - 8) / 2, "BACK", kText);

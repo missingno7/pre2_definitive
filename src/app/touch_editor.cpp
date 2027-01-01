@@ -1,4 +1,5 @@
 #include "app/touch_editor.hpp"
+#include "app/display_layout.hpp"
 #include <definitive/bitmap_touch.hpp>
 #include <definitive/settings_menu.hpp>
 
@@ -87,7 +88,9 @@ void TouchEditor::open(const Settings& s, float w, float h) {
 
 void TouchEditor::set_size(float w, float h) {
     layout_ = touch_layout(w, h, arrangement());
+    scale_ = ui_scale(static_cast<int>(w), static_cast<int>(h), true);
     lost();
+    if (is_open()) layout_panel();
 }
 
 TouchArrangement TouchEditor::arrangement() const {
@@ -187,11 +190,12 @@ TouchEditor::Result TouchEditor::press(Button b) {
         case Button::Done: return Result::Done;
         case Button::Count: break;
     }
+    layout_panel();
     return Result::Open;
 }
 
-void TouchEditor::down(float x, float y, int scale) {
-    if (panel_.down(x, y, static_cast<float>(std::max(1, scale)), 0.02f * layout_.unit)) return;
+void TouchEditor::down(float x, float y) {
+    if (panel_.down(x, y, static_cast<float>(scale_), 0.02f * layout_.unit)) return;
     // The nearest control under the finger.
     note_ = nullptr;
     chosen_ = TouchPart::Count;
@@ -206,6 +210,7 @@ void TouchEditor::down(float x, float y, int scale) {
         grip_x_ = at.x - x;
         grip_y_ = at.y - y;
     }
+    layout_panel();
 }
 
 void TouchEditor::move(float x, float y) {
@@ -221,17 +226,20 @@ void TouchEditor::lost() {
     panel_.lost();
 }
 
-void TouchEditor::draw(def::Canvas8& c, int scale) {
-    const double k = 1.0 / std::max(1, scale);
+void TouchEditor::draw(def::Canvas8& c) const {
+    const double k = 1.0 / scale_;
     for (std::size_t i = 0; i < kTouchParts; ++i) {
         const auto p = static_cast<TouchPart>(i);
         if (!on_screen(p)) continue;
         draw_touch_part(c, p, layout_.part(p), k, {panel_.holding_control() && p == chosen_, false, spot(p).hidden, p == chosen_, draft_->opacity()});
     }
-    if (panel_.dragging_control() && chosen_ != TouchPart::Count) return;
+    if (!panel_.dragging_control() || chosen_ == TouchPart::Count) c.paint(panel_.draw());
+}
 
+void TouchEditor::layout_panel() {
     constexpr int width = 216, row_height = 24, header = 34, height = header + 5 * row_height + 10;
-    const def::Box output{0, 0, c.width(), c.height()};
+    const def::Box output{0, 0, std::max(1, static_cast<int>(layout_.w) / scale_),
+                                std::max(1, static_cast<int>(layout_.h) / scale_)};
     panel_.layout(output, {(output.w - width) / 2, (output.h - height) / 2, width, height}, true);
     const bool one = chosen_ != TouchPart::Count;
     panel_.caption({0, 4, width, 14}, one ? kPartNames[static_cast<std::size_t>(chosen_)] : "TOUCH BUTTONS", true);
@@ -261,7 +269,6 @@ void TouchEditor::draw(def::Canvas8& c, int scale) {
     button(Reset, left, row(4) + 6, third, "Reset");
     button(Cancel, left + third + 4, row(4) + 6, third, "Cancel");
     button(Done, left + 2 * (third + 4), row(4) + 6, third, "Done");
-    c.paint(panel_.draw());
 }
 
 } // namespace pre2::app

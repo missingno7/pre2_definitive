@@ -33,14 +33,14 @@ public:
     // Closes it. `keep`: `s` gets the arrangement; returns whether that changed anything.
     bool finish(bool keep, Settings& s);
 
-    // One finger, window pixels; `scale`: window pixels for one of the canvas.
+    // One finger, in window pixels.
     enum class Result : u8 { Open, Done, Cancel };
-    void down(float x, float y, int scale);
+    void down(float x, float y);
     void move(float x, float y);
     Result up(float x, float y);
     void lost();   // the finger is gone without being lifted
 
-    void draw(def::Canvas8& canvas, int scale);
+    void draw(def::Canvas8& canvas) const;
 
     TouchArrangement arrangement() const;
     const TouchLayout& layout() const { return layout_; }
@@ -49,7 +49,7 @@ public:
     // What the panel's buttons do.
     enum class Button : u8 { Smaller, Larger, Hide, Fainter, Stronger, LeftHanded, FixedStick, LookAlways, Reset, Cancel, Done, Count };
     Result press(Button b);
-    def::Box button_rect(Button b) const { return panel_.bounds(static_cast<int>(b)); }   // canvas pixels, of the last draw()
+    def::Box button_rect(Button b) const { return panel_.bounds(static_cast<int>(b)); }
 
 private:
     const TouchSpot& spot(TouchPart p) const { return draft_->anchors()[static_cast<std::size_t>(p)]; }
@@ -59,12 +59,14 @@ private:
     void drag_part(float x, float y);
     bool try_change(const TouchArrangement& next);
     void resize(int by);
+    void layout_panel();
 
     std::optional<def::TouchLayout> draft_;
     bool left_handed_{}, fixed_stick_{}, look_always_{};
     TouchLayout layout_ = touch_layout(1, 1);
     TouchPart chosen_ = TouchPart::Count;
     const char* note_ = nullptr;
+    int scale_ = 1;
 
     float grip_x_ = 0, grip_y_ = 0;         // from the finger to the centre of what it drags
     def::TouchPanel panel_;

@@ -357,8 +357,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     {
         int w = 0, h = 0;
         p->window_size(w, h);
-        host.set_window(w, h);
-        host.touch_pixels_per_mm(p->touch_pixels_per_mm());
+        host.set_window(w, h, p->touch_pixels_per_mm());
     }
 
     std::vector<float> audio_buf;
@@ -374,7 +373,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     struct Window { std::size_t min = ~std::size_t{0}, max = 0; u64 underruns = 0; int trim_min = 0, trim_max = 0; };
     std::vector<Window> windows;
     platform::VideoFrame last_presented;
-    platform::UiLayer last_ui;
     // --selftest-menu: frames shown with the menu open, and the game time when it opened.
     int menu_frames = -1;
     LogicalTime menu_opened_at{};
@@ -426,8 +424,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     hooks.window = [&](const platform::WindowEvent& w) {
         switch (w.kind) {
             case platform::WindowEvent::Kind::Resized:
-                host.set_window(w.width, w.height);
-                host.touch_pixels_per_mm(p->touch_pixels_per_mm());
+                host.set_window(w.width, w.height, p->touch_pixels_per_mm());
                 break;
             case platform::WindowEvent::Kind::FullscreenChanged: host.note_fullscreen(w.fullscreen); break;
             case platform::WindowEvent::Kind::FocusLost:
@@ -470,7 +467,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
 #endif
     };
     hooks.frame = [&] {
-        const app::FrameView& f = host.frame();
+        const app::FrameView f = host.frame();
         const auto picture = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
         black_watch.look(session->game().scene(), f, session->game().now(), host.paused());
 #ifdef PRE2_CLIENT_PROBE
@@ -489,13 +486,8 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     };
 #ifdef PRE2_CLIENT_PROBE
     if (capturing) hooks.fixed_step = [&] { return capture_step; };
-    hooks.ui = [&] {
-        last_ui = host.ui();
-        return last_ui;
-    };
-#else
-    hooks.ui = [&] { return host.ui(); };
 #endif
+    hooks.ui = [&] { return host.ui(); };
     hooks.fill_audio = [&](platform::AudioOutput& a) {
         if (!a.available() || host.paused()) return;
 #ifdef PRE2_CLIENT_PROBE
@@ -660,6 +652,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
             platform::print_out("selftest: wrote %s (%dx%d, pixel aspect %.4f)\n", o.selftest_shot.c_str(), last_presented.width,
                         last_presented.height, last_presented.pixel_aspect);
         }
+        const platform::UiLayer last_ui = (!o.selftest_window_shot.empty() || !o.selftest_screen.empty()) ? host.ui() : platform::UiLayer{};
         if (!o.selftest_window_shot.empty()) {
             int ww = 0, wh = 0;
             p->window_size(ww, wh);

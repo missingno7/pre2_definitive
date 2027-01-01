@@ -88,17 +88,17 @@ public:
     void tick(LogicalDuration wall);   // time passes
 
     // Navigation and editing. Changes `s` for a Changed action.
-    UiAction command(UiCommand c, Settings& s, const OverlayContext& ctx);
-    // A click or tap at canvas pixel (x, y), using the layout of the last draw().
-    UiAction tap(int x, int y, Settings& s, const OverlayContext& ctx);
+    UiAction command(UiCommand c, Settings& s);
+    UiAction tap(int x, int y, Settings& s);
     // The finger moved the list by whole rows (down: positive).
     void scroll(int rows);
     int row_height() const { return menu_.row_height(); }
-    void draw(def::Canvas8& canvas, const Settings& s, const OverlayContext& ctx);
+    def::Box row_bounds() const { return menu_.row_bounds(row()); }
+    void layout(def::Box output, const Settings& s, const OverlayContext& ctx);
+    void draw(def::Canvas8& canvas, const Settings& s, const OverlayContext& ctx) const;
 
 private:
     const OverlayRow* current() const;
-    void pages(const Settings& settings, const OverlayContext& context);
     UiAction change(Settings& s, def::Menu::Result result);
     std::string help(const OverlayContext& ctx, const Settings& settings) const;
 

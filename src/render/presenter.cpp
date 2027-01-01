@@ -247,37 +247,49 @@ int Presenter::resolve_pack(RgbFrame& image) {
     std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
         return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
     });
-    const auto stride = image.width * density;
-    enlarged_.resize(std::size_t(stride) * image.height * density);
-    for (int y = 0; y < image.height * density; ++y)
-        for (int x = 0; x < stride; ++x) {
-            const auto offset = (y / density) * image.width + x / density;
-            const auto original = image.xrgb[offset];
-            u32& out = enlarged_[y * stride + x];
-            out = original;
-            const int address = layer.addresses.empty() ? -1 : layer.addresses[offset];
-            const auto* art = address == -1 ? nullptr : images[index_of(address)];
-            if (art) {
-                const bool background = address < -1;
-                const int width = background ? kScreenWidth : 16;
-                const int height = background ? kScreenHeight : 16;
-                const int texel = background ? -2 - address : address % 256;
-                const int sx = ((texel % width) * density + x % density) * art->width() / (width * density);
-                const int sy = ((texel / width) * density + y % density) * art->height() / (height * density);
-                const auto color = art->pixel(sx, sy, palette);
-                const auto mix = [&](unsigned fg, unsigned shift) {
-                    return u8((fg * color.a + ((original >> shift) & 255) * (255 - color.a) + 127) / 255);
-                };
-                out = def::xrgb({mix(color.r, 16), mix(color.g, 8), mix(color.b, 0)});
-            }
-            if (samples && layer.pack.heads[offset] >= 0) {
-                const def::Color base{u8(out >> 16), u8(out >> 8), u8(out)};
-                out = def::xrgb(layer.pack.color(offset, x % density, y % density, density, base, palette));
-            }
+    const int pitch = image.width * density, rows = image.height * density;
+    if (density > 1) {
+        enlarged_.resize(std::size_t(pitch) * rows);
+        for (int y = 0; y < image.height; ++y) {
+            u32* row = enlarged_.data() + y * density * pitch;
+            for (int x = 0; x < image.width; ++x)
+                std::fill_n(row + x * density, density, image.xrgb[y * image.width + x]);
+            for (int dy = 1; dy < density; ++dy)
+                std::copy_n(row, pitch, row + dy * pitch);
         }
-    image.width *= density;
-    image.height *= density;
-    image.xrgb.swap(enlarged_);
+        image.xrgb.swap(enlarged_);
+    }
+
+    // Consecutive texels from the same material can be placed as a strip.
+    for (std::size_t offset = 0; offset < layer.addresses.size();) {
+        const int address = layer.addresses[offset];
+        const auto* art = address == -1 ? nullptr : images[index_of(address)];
+        if (!art) {
+            ++offset;
+            continue;
+        }
+        const bool background = address < -1;
+        const int width = background ? kScreenWidth : 16, height = background ? kScreenHeight : 16;
+        const int texel = background ? -2 - address : address % 256;
+        const int from_x = texel % width, from_y = texel / width;
+        const int x = static_cast<int>(offset % image.width), y = static_cast<int>(offset / image.width);
+        const int limit = std::min(width - from_x, image.width - x);
+        const int step = background ? -1 : 1;
+        int run = 1;
+        while (run < limit && layer.addresses[offset + run] == address + step * run) ++run;
+        composite_art(image.xrgb, pitch, rows,
+                      {x * density, y * density, run * density, density,
+                       width * density, height * density, from_x * density, from_y * density},
+                      *art, palette);
+        offset += run;
+    }
+    if (samples) {
+        for (std::size_t pixel = 0; pixel < layer.pack.heads.size(); ++pixel)
+            if (layer.pack.heads[pixel] >= 0)
+                layer.pack.composite(static_cast<int>(pixel), density, image.xrgb, pitch, rows, palette);
+    }
+    image.width = pitch;
+    image.height = rows;
     return density;
 }
 

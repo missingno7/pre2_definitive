@@ -11,7 +11,7 @@ namespace pre2::app {
 
 constexpr u32 kButtonBody = def::argb(0x000000, 85);   // under the gamepad's hints
 
-void Host::draw_touch(def::Canvas8& c, int scale) {
+void Host::draw_touch(def::Canvas8& c, int scale) const {
     const TouchLayout& l = touch_.layout();
     const double k = 1.0 / scale;
     const u32 line = def::argb(0xFFFFFF, 150), fill = def::argb(0xFFFFFF, 50), held = def::argb(0xFFE080, 140), label = def::argb(0xFFFFFF, 220);
@@ -92,11 +92,11 @@ UiLayer Host::ui() {
     }
     if (canvas_.width() != w || canvas_.height() != h) canvas_.resize(w, h);
     else canvas_.clear();
-    if (editor_.is_open()) editor_.draw(canvas_, scale);
+    if (editor_.is_open()) editor_.draw(canvas_);
     else if (overlay_.is_open()) overlay_.draw(canvas_, store_.active(), overlay_context());
     else if (levels_.is_open()) levels_.draw(canvas_, options_.touch);
     else if (pause_.is_open()) {
-        pause_.draw(canvas_, 184, options_.touch, touch_pixels_per_mm_ / scale);
+        pause_.draw(canvas_);
         if (options_.touch && !pad_in_use()) draw_menu_corner(canvas_, scale);
     } else draw_touch(canvas_, scale);
     return canvas_.publish();

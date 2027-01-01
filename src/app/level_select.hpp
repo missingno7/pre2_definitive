@@ -34,14 +34,13 @@ public:
     Focus focus() const { return focus_; }
 
     UiAction command(UiCommand c);
-    // A click or tap at canvas pixel (x, y), using the layout of the last draw(). A tap outside
-    // the panel closes; on a locked cell or between the controls it does nothing.
+    // A tap outside the panel closes it. Locked cells and space between controls have no action.
     UiAction tap(int x, int y);
-    void draw(def::Canvas8& canvas, bool touch);
+    void layout(def::Box output, bool touch);
+    void draw(def::Canvas8& canvas, bool touch) const;
 
-    // Layout of the last draw.
     def::Box panel() const { return panel_; }
-    def::Box cell(int level, bool expert) const { return cells_[expert ? 1 : 0][level]; }
+    def::Box cell(int level, bool expert) const;
     def::Box back_button() const { return back_; }
 
 private:
@@ -54,7 +53,6 @@ private:
     Progress progress_;
     Focus focus_;
     def::Box panel_{}, back_{};
-    def::Box cells_[2][kLevelRows]{};
 };
 
 }  // namespace pre2::app

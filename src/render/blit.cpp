@@ -1,4 +1,5 @@
 #include "render/blit.hpp"
+#include <definitive/palette.hpp>
 
 #include <algorithm>
 #include <vector>
@@ -123,12 +124,14 @@ const def::Image* Canvas::replacement(std::uint64_t key, int w, int h, std::uint
 
 void Canvas::paint(const def::Image& art, int x, int y, int w, int h, int bottom, bool mirror,
                    std::optional<std::array<int, 4>> exclude) {
-    for (int dy = std::max(y, 0); dy < std::min(y + h, bottom); ++dy)
-        for (int dx = std::max(x, 0); dx < std::min(x + w, width); ++dx) {
-            if (exclude && dx >= (*exclude)[0] && dy >= (*exclude)[1] && dx < (*exclude)[2] && dy < (*exclude)[3])
-                continue;
-            pack->put(dy * width + dx, art, dx - x, dy - y, w, h, mirror);
-        }
+    // Keep a logical cell even when only some of its eventual HD pixels are opaque.
+    def::place_art(width, std::min(bottom, height), {x, y, w, h, w, h}, w, h,
+        [&](std::size_t pixel, int sx, int sy) {
+            if (exclude && x + sx >= (*exclude)[0] && y + sy >= (*exclude)[1] &&
+                           x + sx < (*exclude)[2] && y + sy < (*exclude)[3])
+                return;
+            pack->put(static_cast<int>(pixel), art, sx, sy, w, h, mirror);
+        });
 }
 
 bool cel_for(const RenderAssets& assets, u16 frame, Cel& out) {
@@ -289,24 +292,33 @@ void PackRaster::put(int pixel, const def::Image& art, int x, int y, int width, 
     density = std::max(density, art.width() / width);
 }
 
-def::Color PackRaster::color(int pixel, int dx, int dy, int scale, def::Color base,
-                            std::span<const def::Color> palette) const {
-    // Collect from front to back, then composite in the original order.
-    // Most pixels have at most one replacement over the native image.
-    const auto blend = [&](const auto& self, int node) -> def::Color {
-        if (node < 0) return base;
+void composite_art(std::span<u32> picture, int width, int height, const def::ArtPlace& place,
+                   const def::Image& art, std::span<const def::Color> palette) {
+    def::place_art(width, height, place, art, [&](std::size_t to, def::Color colour, int index) {
+        if (index >= 0 && !palette.empty()) {
+            const auto ink = palette[static_cast<std::size_t>(index)];
+            colour = {ink.r, ink.g, ink.b, colour.a};
+        }
+        if (colour.a != 255) {
+            const u32 back = picture[to];
+            colour = def::over(colour, {u8(back >> 16), u8(back >> 8), u8(back)});
+        }
+        picture[to] = def::xrgb(colour);
+    });
+}
+
+void PackRaster::composite(int pixel, int scale, std::span<u32> picture, int width, int height,
+                           std::span<const def::Color> palette) const {
+    const int pitch = width / scale, x = pixel % pitch * scale, y = pixel / pitch * scale;
+    const auto paint = [&](const auto& self, int node) -> void {
+        if (node < 0) return;
         const auto& s = samples[node];
-        const int sx = (s.x * scale + dx) * s.art->width() / (s.width * scale);
-        const int sy = (s.y * scale + dy) * s.art->height() / (s.height * scale);
-        const auto color = s.art->pixel(s.mirrored ? s.art->width() - 1 - sx : sx, sy, palette);
-        if (color.a == 255) return color;
-        const auto back = self(self, s.below);
-        const auto mix = [&](unsigned fg, unsigned bg) {
-            return u8((fg * color.a + bg * (255 - color.a) + 127) / 255);
-        };
-        return {mix(color.r, back.r), mix(color.g, back.g), mix(color.b, back.b)};
+        self(self, s.below);
+        composite_art(picture, width, height,
+                      {x, y, scale, scale, s.width * scale, s.height * scale, s.x * scale, s.y * scale, s.mirrored},
+                      *s.art, palette);
     };
-    return blend(blend, heads[pixel]);
+    paint(paint, heads[pixel]);
 }
 
 }  // namespace pre2::render

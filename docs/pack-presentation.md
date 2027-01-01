@@ -14,7 +14,8 @@ Other actors still publish the individual cels their rules select.
 
 The planar compositor records terrain source coordinates after applying the native
 animation, retained tile ring, mask, camera and shake. The enhanced picture
-samples the packed images at those coordinates. Sprites, foreground tiles,
+uses the engine's `place_art` and straight-alpha `over` to sample and blend
+pack images at those coordinates. Sprites, foreground tiles,
 OR-plotted points, HUD and transition cuts still cover the same pixels. The
 live palette includes the current fade. Paint with an alpha channel if a
 replacement should blend into the faithful picture.

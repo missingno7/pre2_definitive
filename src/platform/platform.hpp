@@ -80,7 +80,7 @@ struct WindowEvent {
 
 // Mouse and touch. Positions are normalised window coordinates (0..1, origin top-left);
 // multiply by window_size() for window pixels. Mouse motion is reported with id 0, buttons with
-// their number (1 = left). Platform::window_to_frame converts positions to frame pixels.
+// their number (1 = left).
 using PointerEvent = def::PointerSample;
 
 struct InputEvents {
@@ -158,10 +158,6 @@ public:
     bool take_resume();
     def::Diagnostics& diagnostics();
     u64 frames_presented() const;
-
-    // Where a normalised window position falls in the last presented frame (pixels of the
-    // frame, may be outside 0..width/height on the letterbox bars). False before any frame.
-    bool window_to_frame(float nx, float ny, float& fx, float& fy) const;
 
     // The character the key carries on the player's keyboard layout, 0 when it is none in ASCII.
     char key_char(Key key) const;

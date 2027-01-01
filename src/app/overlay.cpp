@@ -181,7 +181,7 @@ Action Overlay::selected_action() const {
     return r ? r->action : Action::Count;
 }
 
-void Overlay::pages(const Settings& s, const OverlayContext& ctx) {
+void Overlay::layout(def::Box output, const Settings& s, const OverlayContext& ctx) {
     using enum def::MenuRowKind;
     std::vector<def::MenuPage> pages;
     for (int i = 0; i < tab_count(ctx); ++i) {
@@ -208,6 +208,7 @@ void Overlay::pages(const Settings& s, const OverlayContext& ctx) {
         pages.push_back(std::move(page));
     }
     menu_.pages(std::move(pages));
+    menu_.layout(output, {ctx.touch ? 18 : 12, ctx.touch ? 464 : 400, ctx.touch ? 2 : 3});
 }
 
 UiAction Overlay::change(Settings& s, def::Menu::Result result) {
@@ -263,14 +264,12 @@ UiAction Overlay::clear_binding(Settings& s) {
 void Overlay::tick(LogicalDuration wall) { menu_.capture.tick(wall.to_ns()); }
 void Overlay::scroll(int by) { menu_.scroll(by); }
 
-UiAction Overlay::command(UiCommand c, Settings& s, const OverlayContext& ctx) {
-    pages(s, ctx);
+UiAction Overlay::command(UiCommand c, Settings& s) {
     note_.clear();
     return change(s, menu_.command(c));
 }
 
-UiAction Overlay::tap(int x, int y, Settings& s, const OverlayContext& ctx) {
-    pages(s, ctx);
+UiAction Overlay::tap(int x, int y, Settings& s) {
     note_.clear();
     return change(s, menu_.tap(x, y));
 }
@@ -295,10 +294,7 @@ std::string Overlay::help(const OverlayContext& ctx, const Settings& settings) c
     return setting_help(r->id);
 }
 
-void Overlay::draw(def::Canvas8& c, const Settings& s, const OverlayContext& ctx) {
-    pages(s, ctx);
-    const def::Box output{0, 0, c.width(), c.height()};
-    menu_.layout(output, {ctx.touch ? 18 : 12, ctx.touch ? 464 : 400, ctx.touch ? 2 : 3});
+void Overlay::draw(def::Canvas8& c, const Settings& s, const OverlayContext& ctx) const {
     def::MenuHints hints{help(ctx, s), "Arrows: choose and change", "Tab: next page, Esc: close", ctx.save_problem};
     if (ctx.pad) {
         const auto name = [&](PadSlot b) { return std::string(button_name(b, ctx.pad_style)); };
@@ -308,7 +304,7 @@ void Overlay::draw(def::Canvas8& c, const Settings& s, const OverlayContext& ctx
     } else if (ctx.touch) {
         hints.pages = "Tap to change. Drag to scroll.";
     }
-    c.paint(menu_.draw(output, "SETTINGS", hints));
+    c.paint(menu_.draw("SETTINGS", hints));
 }
 void open_pause(PauseMenu& menu, bool levels, bool in_game, bool touch) {
     using Kind = UiAction::Kind;

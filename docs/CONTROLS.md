@@ -8,6 +8,9 @@ with both off the picture and the controls are the original's.
 | `run_ahead` | when the smooth picture shows a frame | untouched, bit for bit |
 | `responsive_controls` | which inputs the hero gets from the keys | the same rules, other inputs |
 
+The pause menu, settings, level selector and touch editor prepare their targets
+when opened and when their layout changes. Drawing reads the prepared geometry.
+
 ## Where the delay comes from
 
 The game runs 24.3 frames a second and reads the keys once per frame. A key therefore waits up to

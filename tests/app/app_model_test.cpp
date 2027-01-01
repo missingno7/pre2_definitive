@@ -369,15 +369,16 @@ void overlay_model(const std::filesystem::path& dir) {
     OverlayContext ctx;
     Overlay o;
     o.open();
+    o.layout({0, 0, 480, 300}, store.active(), ctx);
     check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Mode, "opens on the first row");
-    o.command(UiCommand::Up, store.active(), ctx);
+    o.command(UiCommand::Up, store.active());
     check(o.selected() == SettingId::PixelAspect, "up wraps");
-    o.command(UiCommand::NextTab, store.active(), ctx);
+    o.command(UiCommand::NextTab, store.active());
     check(o.tab() == OverlayTab::Window && o.selected() == SettingId::Fullscreen, "next tab");
-    o.command(UiCommand::PrevTab, store.active(), ctx);
+    o.command(UiCommand::PrevTab, store.active());
     check(o.tab() == OverlayTab::Display && o.selected() == SettingId::Mode, "prev tab");
-    o.command(UiCommand::Down, store.active(), ctx);
-    const UiAction a = o.command(UiCommand::Right, store.active(), ctx);
+    o.command(UiCommand::Down, store.active());
+    const UiAction a = o.command(UiCommand::Right, store.active());
     check(a.kind == UiAction::Kind::Changed && a.id == SettingId::Aspect && store.active().aspect == Aspect::R16x10, "edit aspect");
     store.commit(a.id);
     SettingsDocument saved;
@@ -386,77 +387,72 @@ void overlay_model(const std::filesystem::path& dir) {
     check(saved.values.aspect == Aspect::R16x10 && saved.values.mode == Mode::Faithful, "row edit saves only its field");
     // Unavailable rows cannot be edited.
     store.active().mode = Mode::Faithful;
-    o.command(UiCommand::Down, store.active(), ctx);   // interpolation
-    check(o.selected() == SettingId::Interpolate && o.command(UiCommand::Activate, store.active(), ctx).kind == UiAction::Kind::None,
+    o.layout({0, 0, 480, 300}, store.active(), ctx);
+    o.command(UiCommand::Down, store.active());   // interpolation
+    check(o.selected() == SettingId::Interpolate && o.command(UiCommand::Activate, store.active()).kind == UiAction::Kind::None,
           "faithful blocks interpolation");
     check(!row_unavailable(SettingId::Interpolate, store.active(), ctx).empty(), "with a reason");
     ctx.audio_available = false;
     check(!row_unavailable(SettingId::Volume, store.active(), ctx).empty(), "no audio reason");
     // The controls: information rows are skipped, a row waits for the new key or button.
-    o.command(UiCommand::PrevTab, store.active(), ctx);
+    o.command(UiCommand::PrevTab, store.active());
     check(o.tab() == OverlayTab::Gamepad && o.selected_action() == Action::Jump, "prev tab wraps to the gamepad");
-    o.command(UiCommand::PrevTab, store.active(), ctx);
+    o.command(UiCommand::PrevTab, store.active());
     check(o.tab() == OverlayTab::Keys && o.selected_action() == Action::Left && o.selected_binding() == 0, "the keys, first action");
-    for (int i = 0; i < 3; ++i) o.command(UiCommand::Down, store.active(), ctx);
-    o.command(UiCommand::Right, store.active(), ctx);
+    for (int i = 0; i < 3; ++i) o.command(UiCommand::Down, store.active());
+    o.command(UiCommand::Right, store.active());
     check(o.selected_action() == Action::Jump && o.selected_binding() == 1, "jump, secondary");
     Settings& live = store.active();
-    o.command(UiCommand::Activate, live, ctx);
+    o.command(UiCommand::Activate, live);
     check(o.capturing(), "waits");
     check(o.capture_key(Key::Esc, live).kind == UiAction::Kind::None && !o.capturing() && live.keys == Settings{}.keys, "Esc leaves it as it is");
-    o.command(UiCommand::Activate, live, ctx);
+    o.command(UiCommand::Activate, live);
     check(o.capture_key(Key::W, live).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::W, "the key pressed is the key");
-    o.command(UiCommand::Activate, live, ctx);
+    o.command(UiCommand::Activate, live);
     check(o.capture_button(PadSlot::West, live).kind == UiAction::Kind::None && live.buttons == Settings{}.buttons, "no button on the page of the keys");
-    o.command(UiCommand::Activate, live, ctx);
+    o.command(UiCommand::Activate, live);
     o.tick(Overlay::kCaptureTime);
     check(!o.capturing(), "it does not wait for ever");
-    check(o.command(UiCommand::Clear, live, ctx).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::None, "clear");
+    check(o.command(UiCommand::Clear, live).kind == UiAction::Kind::ControlsChanged && bound_key(live, Action::Jump, 1) == Key::None, "clear");
     // By touch: a tap on a field, in the list and in the box that waits.
     ctx.touch = true;
     def::Canvas8 canvas{&def::font8};
-    canvas.resize(780, 360);
-    o.draw(canvas, live, ctx);
-    const auto selected_y = [&] {
-        for (int y = 0; y < canvas.height(); ++y)
-            if (canvas.at(195, y) == def::argb(0x3A4A70)) return y;
-        return -1;
-    };
-    const int y0 = selected_y();
-    check(y0 > 0, "the selected row is there");
-    o.tap(195 + 8 * 32, y0 + 5, live, ctx);
+    o.layout({0, 0, 780, 360}, live, ctx);
+    const int y0 = o.row_bounds().y;
+    check(y0 > 0, "the selected row has a target before drawing");
+    o.tap(195 + 8 * 32, y0 + 5, live);
     check(o.capturing() && o.selected_binding() == 1, "a tap on the secondary field");
     o.capture_key(Key::B, live);
-    o.tap(195 + 8 * 16, y0 + 5, live, ctx);
+    o.tap(195 + 8 * 16, y0 + 5, live);
     check(o.capturing() && o.selected_binding() == 0, "and on the primary one");
-    o.draw(canvas, live, ctx);
-    o.tap(780 / 2, 360 / 2 + 86 / 2 - 15, live, ctx);
+    o.tap(780 / 2, 360 / 2 + 86 / 2 - 15, live);
     check(!o.capturing() && bound_key(live, Action::Jump, 0) == Key::None && bound_key(live, Action::Jump, 1) == Key::B, "Clear in the box");
     // Reset is the last row that can be chosen.
-    while (o.selected_action() != Action::Pause) o.command(UiCommand::Down, live, ctx);
-    o.command(UiCommand::Down, live, ctx);
-    check(o.command(UiCommand::Activate, live, ctx).kind == UiAction::Kind::ControlsChanged && live.keys == Settings{}.keys, "reset");
+    while (o.selected_action() != Action::Pause) o.command(UiCommand::Down, live);
+    o.command(UiCommand::Down, live);
+    check(o.command(UiCommand::Activate, live).kind == UiAction::Kind::ControlsChanged && live.keys == Settings{}.keys, "reset");
     // A small screen: dragging moves the list, the selection stays in sight.
-    canvas.resize(420, 150);
-    o.command(UiCommand::NextTab, live, ctx);
-    o.draw(canvas, live, ctx);
+    o.layout({0, 0, 420, 150}, live, ctx);
+    o.command(UiCommand::NextTab, live);
     check(o.selected_action() == Action::Jump, "the gamepad's first row");
     o.scroll(-3);
     check(o.selected_action() != Action::Jump, "dragged away");
     o.scroll(20);
-    o.draw(canvas, live, ctx);
     ctx.touch = false;
     // Nothing on these pages is cut off in the default window.
-    canvas.resize(480, 300);
-    o.draw(canvas, live, ctx);
-    check(o.tap(1, 1, store.active(), ctx).kind == UiAction::Kind::Close, "tap outside closes");
-    check(o.command(UiCommand::Close, store.active(), ctx).kind == UiAction::Kind::Close, "close");
+    o.layout({0, 0, 480, 300}, live, ctx);
+    check(o.tap(1, 1, store.active()).kind == UiAction::Kind::Close, "tap outside closes");
+    check(o.command(UiCommand::Close, store.active()).kind == UiAction::Kind::Close, "close");
     // Small canvas: drawing stays inside.
     canvas.resize(160, 100);
+    o.layout({0, 0, 160, 100}, live, ctx);
     o.draw(canvas, store.active(), ctx);
 
     PauseMenu p;
     open_pause(p);
+    p.layout({0, 0, 480, 300}, 184, true);
+    const auto resume = p.row_bounds(0);
+    check(p.tap(resume.x + 1, resume.y + 1).kind == UiAction::Kind::Resume, "pause receives the first tap before drawing");
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::Resume, "pause: resume first");
     p.command(UiCommand::Down);
     check(p.command(UiCommand::Activate).kind == UiAction::Kind::OpenSettings, "pause: settings");
@@ -700,30 +696,38 @@ void touch_editor() {
     const int scale = ui_scale(2340, 1080, true);
     Settings s;
     TouchEditor e;
-    def::Canvas8 canvas{&def::font8};
-    canvas.resize(2340 / scale, 1080 / scale);
     using B = TouchEditor::Button;
     const auto spot = [&](TouchPart p) { return e.arrangement().spots[static_cast<std::size_t>(p)]; };
-    const auto tap = [&](float x, float y) { e.down(x, y, scale); return e.up(x, y); };
+    const auto tap = [&](float x, float y) { e.down(x, y); return e.up(x, y); };
     const auto tap_part = [&](TouchPart p) { tap(e.layout().part(p).x, e.layout().part(p).y); };
     const auto drag = [&](TouchPart p, float x, float y) {
         const TouchCircle at = e.layout().part(p);
-        e.down(at.x, at.y, scale);
+        e.down(at.x, at.y);
         for (int i = 1; i <= 20; ++i) e.move(at.x + (x - at.x) * static_cast<float>(i) / 20, at.y + (y - at.y) * static_cast<float>(i) / 20);
         e.up(x, y);
     };
     const auto press = [&](B b) {
-        e.draw(canvas, scale);
         const def::Box r = e.button_rect(b);
         return tap(static_cast<float>((r.x + r.w / 2) * scale), static_cast<float>((r.y + r.h / 2) * scale));
     };
     e.open(s, w, h);
-    e.draw(canvas, scale);
     for (std::size_t i = 0; i < static_cast<std::size_t>(B::Count); ++i) {
         const def::Box r = e.button_rect(static_cast<B>(i));
-        check(r.x >= 0 && r.y >= 0 && r.x + r.w <= canvas.width() && r.y + r.h <= canvas.height() && r.h * scale >= 54, "the panel's buttons are on the screen and big enough");
+        check(r.x >= 0 && r.y >= 0 && (r.x + r.w) * scale <= w && (r.y + r.h) * scale <= h && r.h * scale >= 54,
+              "the panel's buttons are on the screen and big enough");
     }
     check(arrangement_sound(e), "the default is sound");
+    const auto before_drag = e.button_rect(B::Stronger);
+    e.down(1170, 324);
+    e.move(1290, 354);
+    e.up(1290, 354);
+    const auto after_drag = e.button_rect(B::Stronger);
+    check(after_drag.x == before_drag.x + 120 / scale && after_drag.y == before_drag.y + 30 / scale,
+          "toolbar targets move during a drag without drawing");
+    press(B::Stronger);
+    Settings edited;
+    check(e.finish(true, edited) && edited.touch_opacity == 70, "tap after drag changes opacity before drawing");
+    e.open(s, w, h);
     // A tap chooses, a trembling one too; a drag moves.
     tap_part(TouchPart::Jump);
     check(e.chosen() == TouchPart::Jump && e.arrangement() == TouchArrangement{}, "a tap chooses and moves nothing");
@@ -781,14 +785,12 @@ void touch_editor() {
     const auto random = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return static_cast<int>((seed >> 8) % static_cast<u32>(n)); };
     for (const auto& [sw, sh] : {std::pair{960, 544}, {960, 720}, {1280, 720}, {2340, 1080}, {2048, 1536}}) {
         const int k = ui_scale(sw, sh, true);
-        canvas.resize(sw / k, sh / k);
         e.open(Settings{}, static_cast<float>(sw), static_cast<float>(sh));
         for (int i = 0; i < 600; ++i) {
-            e.draw(canvas, k);
             const def::Box done = e.button_rect(B::Done), first = e.button_rect(B::Smaller);
-            check(first.y >= 0 && done.y + done.h <= canvas.height() && done.x + done.w <= canvas.width(), "the panel fits");
+            check(first.y >= 0 && (done.y + done.h) * k <= sh && (done.x + done.w) * k <= sw, "the panel fits");
             const auto x = static_cast<float>(random(sw)), y = static_cast<float>(random(sh));
-            e.down(x, y, k);
+            e.down(x, y);
             for (int m = random(6); m > 0; --m) e.move(static_cast<float>(random(sw + 200) - 100), static_cast<float>(random(sh + 200) - 100));
             e.up(static_cast<float>(random(sw)), static_cast<float>(random(sh)));
             if (i % 3 == 0) e.press(static_cast<B>(random(static_cast<int>(B::Reset))));
@@ -903,10 +905,8 @@ void level_select_model() {
     // Layout and taps, for the canvases of a 960x720 touch window and of a small one.
     for (const auto& [cw, ch] : {std::pair{480, 360}, std::pair{320, 240}}) {
         for (const bool touch : {true, false}) {
-            def::Canvas8 canvas{&def::font8};
-            canvas.resize(cw, ch);
             ls.open(some);
-            ls.draw(canvas, touch);
+            ls.layout({0, 0, cw, ch}, touch);
             const def::Box panel = ls.panel();
             const auto inside = [&](const def::Box& r) {
                 return r.w > 0 && r.h >= 10 && r.x >= panel.x && r.y >= panel.y && r.x + r.w <= panel.x + panel.w && r.y + r.h <= panel.y + panel.h;
@@ -954,7 +954,8 @@ void level_select_model() {
     def::Canvas8 canvas{&def::font8};
     canvas.resize(320, 240);
     open_pause(p, true);
-    p.draw(canvas, 184, true);
+    p.layout({0, 0, 320, 240}, 184, true);
+    p.draw(canvas);
 
     // The menu's two buttons: side by side, the same size, inside the window.
     for (const auto& [w, h] : {std::pair{960.0f, 720.0f}, std::pair{1600.0f, 900.0f}, std::pair{720.0f, 1280.0f}}) {

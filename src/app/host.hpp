@@ -85,15 +85,13 @@ public:
     Host(GameSession& session, SettingsStore& settings, const HostOptions& options, ProgressStore* progress = nullptr,
          bool command_ui = false);
 
-    void set_options(const HostOptions& options) { options_ = options; }
-    void set_window(int width, int height);   // window pixels
-    void touch_pixels_per_mm(double value) { touch_pixels_per_mm_ = value; }
+    void set_window(int width, int height, double pixels_per_mm = 0);
 
     // Input.
     void key(Key key, bool down);              // the keyboard, repeats as extra downs
     void pad(PadInput input, bool down, PadStyle style = PadStyle::Xbox, unsigned pad = 0);   // gamepad 0..7
     void pad_removed();                        // unplugged (or its battery empty): the game waits
-    void set_key_chars(const KeyChars& chars) { key_chars_ = chars; }   // the player's keyboard layout, for the settings
+    void set_key_chars(const KeyChars& chars);
     void pointer(const PointerInput& p);       // mouse (as one finger with touch on) and fingers
     void back();                               // Android Back
     void focus_lost();                         // drops touches
@@ -118,7 +116,7 @@ public:
 
     // Output: the game picture (pixel_aspect as the settings show it) and the UI layer (empty
     // when nothing is drawn over the picture).
-    const FrameView& frame();
+    FrameView frame();
     UiLayer ui();
     // Settings changed since the last call that the shell applies to the platform.
     std::vector<SettingId> take_changes();
@@ -160,6 +158,7 @@ private:
     void menu_command(UiCommand c);
     void handle(const UiAction& a);
     void update_presentation();
+    void layout_menus();
     void update_context();
     ControlContext control_context() const;
     void menu_key(Key k, bool repeat);
@@ -171,7 +170,7 @@ private:
     void pulse(Key k);
     void leave_code_screen();
     OverlayContext overlay_context() const;
-    void draw_touch(def::Canvas8& c, int scale);
+    void draw_touch(def::Canvas8& c, int scale) const;
     void draw_menu_corner(def::Canvas8& c, int scale) const;
     void close_touch_editor(bool keep);
     void open_pause_menu();
@@ -244,7 +243,6 @@ private:
     Key macro_key_ = Key::None;                   // the digit key down
     LogicalTime macro_start_{}, macro_open_up_{}, macro_retry_{}, macro_key_up_{}, macro_next_{};
 
-    FrameView view_;
     // Inputs to draw_touch. A dialog replaces the same canvas and invalidates this snapshot.
     struct TouchPicture {
         int width, height, level;

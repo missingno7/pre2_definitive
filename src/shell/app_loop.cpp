@@ -1,7 +1,6 @@
 #include "shell/app_loop.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 #include <definitive/host.hpp>
 
 namespace pre2::shell {
@@ -11,8 +10,10 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
     platform::InputEvents events;
     auto& stats = platform.diagnostics();
     bool stepped = false;
+    bool resumed = false;
     auto poll = [&] {
         platform.poll(events);
+        resumed = platform.take_resume();
         for (const auto& k : events.keys) {
             if (hooks.key) hooks.key(k);
         }
@@ -33,7 +34,6 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
     auto frame = [&](std::uint64_t elapsed) {
         const LogicalDuration fixed = hooks.fixed_step ? hooks.fixed_step() : LogicalDuration{};
         stepped = fixed > LogicalDuration{};
-        if (platform.take_resume()) elapsed = 0;
         const auto dt = stepped ? fixed : LogicalDuration::from_ns(static_cast<i64>(std::min<std::uint64_t>(elapsed, 250'000'000)));
         if (hooks.advance) {
             def::Measure timing(&stats, def::Phase::simulation);
@@ -62,7 +62,7 @@ LoopResult run(platform::Platform& platform, const LoopHooks& hooks, unsigned ma
     auto pace = [&] { return def::Pace{platform.vsync_active(), hooks.frame_cap ? hooks.frame_cap() : 0, stepped}; };
     def::run_host(stats, [&] { return static_cast<u64>(platform.now_ns()); },
                   [&](u64 ns) { platform.delay_ns(static_cast<i64>(ns)); }, poll,
-                  [&] { return platform.suspended(); }, frame, done, pace);
+                  [&] { return platform.suspended(); }, frame, done, pace, &resumed);
     platform.audio().report(stats);
     if (!stats.save()) throw std::runtime_error("cannot write DEF_REPORT");
     return result;

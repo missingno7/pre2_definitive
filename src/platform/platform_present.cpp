@@ -100,12 +100,4 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     return true;
 }
 
-bool Platform::window_to_frame(float nx, float ny, float& fx, float& fy) const {
-    const auto point = impl_->presenter->window_to_frame(nx, ny);
-    if (!point) return false;
-    fx = point->x;
-    fy = point->y;
-    return true;
-}
-
 }  // namespace pre2::platform

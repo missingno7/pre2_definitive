@@ -150,11 +150,20 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             push_window(event == AppEvent::suspended ? WindowEvent::Kind::Suspended : WindowEvent::Kind::FocusLost);
             return;
         case AppEvent::focus_gained: push_window(WindowEvent::Kind::FocusGained); return;
-        case AppEvent::resumed: push_window(WindowEvent::Kind::Resumed); return;
+        case AppEvent::resumed:
+            display->reset_present_waits();
+#ifdef PRE2_TTF
+            if (overlay) overlay->update();
+#endif
+            push_window(WindowEvent::Kind::Resumed);
+            return;
         case AppEvent::reset:
             presenter->invalidate();
 #ifdef PRE2_TTF
-            if (overlay) overlay->invalidate();
+            if (overlay) {
+                overlay->invalidate();
+                overlay->update();
+            }
 #endif
             push_window(WindowEvent::Kind::GraphicsReset);
             return;
@@ -182,6 +191,9 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             break;
 
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+#ifdef PRE2_TTF
+            if (overlay) overlay->update();
+#endif
             push_window(WindowEvent::Kind::Resized, e.window.data1, e.window.data2);
             break;
         case SDL_EVENT_WINDOW_MINIMIZED:
