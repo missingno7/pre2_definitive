@@ -56,6 +56,7 @@ endif()
 # Keep the game and progress files out of the user's profile.
 if(PRE2_GAME_DATA AND TARGET pre2-client-probe)
   add_executable(pre2-presentation-independence-test presentation_independence_test.cpp
+    ../../src/shell/app_loop.cpp
     ../../tools/headless/ds_image.cpp ../../tools/headless/labels.cpp ../../tools/headless/scenario.cpp)
   target_link_libraries(pre2-presentation-independence-test PRIVATE pre2-app pre2-platform)
   pre2_warnings(pre2-presentation-independence-test)

@@ -299,11 +299,7 @@ void composite_art(std::span<u32> picture, int width, int height, const def::Art
             const auto ink = palette[static_cast<std::size_t>(index)];
             colour = {ink.r, ink.g, ink.b, colour.a};
         }
-        if (colour.a != 255) {
-            const u32 back = picture[to];
-            colour = def::over(colour, {u8(back >> 16), u8(back >> 8), u8(back)});
-        }
-        picture[to] = def::xrgb(colour);
+        picture[to] = def::over_xrgb(colour, picture[to]);
     });
 }
 

@@ -14,6 +14,7 @@
 #include "app/host.hpp"
 #include "platform/platform.hpp"
 #include "render/pack.hpp"
+#include "shell/app_loop.hpp"
 #include "../../tools/headless/ds_image.hpp"
 #include "../../tools/headless/scenario.hpp"
 
@@ -30,6 +31,7 @@ struct Variant {
     bool packed = false;
     bool sound = false;
     bool hud = true;
+    bool shell_loop = false;
 };
 
 using Sound = std::tuple<AudioCommandKind, u16, AudioSourceKind, bool, u8, DefSoundOriginKind,
@@ -167,16 +169,20 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     host->set_window(w, h);
     if (mode.packed) load_pack(*session, static_cast<unsigned>(scenario.level));
 
+    shell::LoopHooks hooks;
+    hooks.key = [&](const KeyEvent& k) { host->key(k.key, k.down); };
+    hooks.pointer = [&](platform::PointerEvent p) {
+        p.x *= static_cast<float>(w);
+        p.y *= static_cast<float>(h);
+        host->pointer(p);
+    };
+    hooks.pad = [&](const platform::PadEvent& e) { host->pad(pad_input(e.control), e.down, PadStyle::Xbox, e.pad); };
     platform::InputEvents events;
     const auto poll = [&] {
         platform.poll(events);
-        for (const auto& k : events.keys) host->key(k.key, k.down);
-        for (auto p : events.pointers) {
-            p.x *= static_cast<float>(w);
-            p.y *= static_cast<float>(h);
-            host->pointer(p);
-        }
-        for (const auto& e : events.pads) host->pad(pad_input(e.control), e.down, PadStyle::Xbox, e.pad);
+        for (const auto& k : events.keys) hooks.key(k);
+        for (const auto& p : events.pointers) hooks.pointer(p);
+        for (const auto& e : events.pads) hooks.pad(e);
     };
     poll();
     auto* controller = SDL_GetGamepadFromID(id);
@@ -202,49 +208,85 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     std::size_t stalled_frames = 0;
     const auto bash = host->touch_controls().layout().button(TouchButton::Bash);
     constexpr auto tick = render::kPresentationDelay;
+    int n = 0;
+    unsigned part = 0;
+    std::size_t requests = 0;
     unsigned draw_calls = 0;
-    for (int n = 0; n < scenario.max_ticks; ++n) {
+    const auto queue_input = [&] {
         const auto next = headless::scenario_keys(scenario, 0, n);
-        const unsigned draws = mode.draws == 8 ? static_cast<unsigned>((n * 17 + 3) % 8) : mode.draws;
-        for (unsigned part = 0; part < 7; ++part) {
-            if (part == 2) {
-                for (unsigned key = 1; key < held.size(); ++key)
-                    if (next[key] != held[key]) key_event(key, next[key] != 0);
-                held = next;
-                if (n == 33 || n == 34) finger_event(n == 33, bash, w, h);
-                if (n == 35 || n == 36)
-                    require(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_DPAD_LEFT, n == 35),
-                            "SDL pad event rejected");
-                poll();
+        for (unsigned key = 1; key < held.size(); ++key)
+            if (next[key] != held[key]) key_event(key, next[key] != 0);
+        held = next;
+        if (n == 33 || n == 34) finger_event(n == 33, bash, w, h);
+        if (n == 35 || n == 36)
+            require(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_DPAD_LEFT, n == 35),
+                    "SDL pad event rejected");
+    };
+    const auto draws = [&] { return mode.draws == 8 ? static_cast<unsigned>((n * 17 + 3) % 8) : mode.draws; };
+    const auto check_output = [&] {
+        require(std::memcmp(&game.state(), state_before.data(), state_before.size()) == 0,
+                "drawing or audio output wrote GameState");
+        require(std::memcmp(&game.scheduler(), clock_before.data(), clock_before.size()) == 0 &&
+                trace.sounds.size() == requests, "drawing or audio output advanced the game or requested sound");
+    };
+    hooks.fixed_step = [&] { return LogicalDuration::from_units(tick.frac * (part + 1) / 7 - tick.frac * part / 7); };
+    hooks.advance = [&](LogicalDuration dt) {
+        host->advance(dt);
+        if (part == 2) {
+            if (n == 0) key_seen = game.state().input.key_down_table[key_index(Key::Right)] != 0;
+            if (n == 33) touch_seen = game.state().input.key_down_table[key_index(Key::Space)] != 0;
+            if (n == 35) pad_seen = game.state().input.key_down_table[key_index(Key::Left)] != 0;
+        }
+        if (part < draws() || (mode.sound && part == 6)) {
+            std::memcpy(state_before.data(), &game.state(), state_before.size());
+            std::memcpy(clock_before.data(), &game.scheduler(), clock_before.size());
+            requests = trace.sounds.size();
+        }
+    };
+    hooks.frame = [&] {
+        const auto frame = host->frame();
+        ++draw_calls;
+        pack_seen |= frame.density > 1;
+        wide_seen |= frame.width / frame.density > 320;
+        return platform::VideoFrame{frame.width, frame.height, frame.xrgb, frame.pixel_aspect, frame.density, frame.serial};
+    };
+    if (mode.hud) hooks.ui = [&] { return host->ui(); };
+    if (mode.sound) hooks.fill_audio = [&](platform::AudioOutput& out) {
+        if (part != 6) return;
+        const auto queued = out.queued_frames();
+        bool clear = false;
+        session->pump_audio(queued, pcm, clear);
+        if (clear) require(out.clear(), "stalled device did not clear");
+        if (!pcm.empty()) require(out.queue(pcm), "stalled device rejected PCM");
+        if (queued > stalled_frames) stalled_frames = queued;
+    };
+    if (mode.shell_loop) {
+        hooks.done = [&] {
+            check_output();
+            if (++part == 7) {
+                part = 0;
+                ++n;
             }
-            host->advance(LogicalDuration::from_units(tick.frac * (part + 1) / 7 - tick.frac * part / 7));
-            if (n == 0 && part == 2) key_seen = game.state().input.key_down_table[key_index(Key::Right)] != 0;
-            if (n == 33 && part == 2) touch_seen = game.state().input.key_down_table[key_index(Key::Space)] != 0;
-            if (n == 35 && part == 2) pad_seen = game.state().input.key_down_table[key_index(Key::Left)] != 0;
-
-            if (part < draws || (mode.sound && part == 6)) {
-                std::memcpy(state_before.data(), &game.state(), state_before.size());
-                std::memcpy(clock_before.data(), &game.scheduler(), clock_before.size());
-                const auto requests = trace.sounds.size();
-                if (part < draws) {
-                    const auto& frame = host->frame();
-                    ++draw_calls;
-                    if (mode.hud) host->ui();
-                    pack_seen |= frame.density > 1;
-                    wide_seen |= frame.width / frame.density > 320;
+            if (part == 2) queue_input();
+            return n == scenario.max_ticks;
+        };
+        const auto loop = shell::run(platform, hooks, 0);
+        require(loop.frames == 7u * static_cast<unsigned>(scenario.max_ticks) &&
+                platform.frames_presented() == loop.frames, "shell loop missed SDL presents");
+    } else {
+        for (; n < scenario.max_ticks; ++n) {
+            for (part = 0; part < 7; ++part) {
+                if (part == 2) {
+                    queue_input();
+                    poll();
                 }
-                if (mode.sound && part == 6) {
-                    const auto queued = audio.queued_frames();
-                    bool clear = false;
-                    session->pump_audio(queued, pcm, clear);
-                    if (clear) require(audio.clear(), "stalled device did not clear");
-                    if (!pcm.empty()) require(audio.queue(pcm), "stalled device rejected PCM");
-                    if (queued > stalled_frames) stalled_frames = queued;
+                hooks.advance(hooks.fixed_step());
+                if (part < draws()) {
+                    hooks.frame();
+                    if (hooks.ui) hooks.ui();
                 }
-                require(std::memcmp(&game.state(), state_before.data(), state_before.size()) == 0,
-                        "drawing or audio output wrote GameState");
-                require(std::memcmp(&game.scheduler(), clock_before.data(), clock_before.size()) == 0 &&
-                        trace.sounds.size() == requests, "drawing or audio output advanced the game or requested sound");
+                if (hooks.fill_audio) hooks.fill_audio(audio);
+                if (part < draws() || (mode.sound && part == 6)) check_output();
             }
         }
     }
@@ -266,7 +308,9 @@ int main(int argc, char** argv) {
         const auto scenario = headless::load_scenario(argv[2]);
         const auto base = run(argv[1], scenario, {"no drawing", 0});
         require(base.steps.size() > 400 && base.sounds.size() > 10, "recording did not exercise gameplay and sound");
-        for (const Variant mode : {Variant{"one", 1}, Variant{"three", 3, true}, Variant{"seven", 7, true},
+        for (const Variant mode : {Variant{"one", 1}, Variant{"three", 3, true},
+                                   Variant{.name = "seven through shell", .draws = 7, .smooth = true,
+                                           .sound = true, .shell_loop = true},
                                    Variant{"irregular fractional", 8, true},
                                    Variant{"visual widescreen", 1, false, true},
                                    Variant{"generated pack", 1, false, false, true},

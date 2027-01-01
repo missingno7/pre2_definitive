@@ -18,13 +18,10 @@ compare phases on one machine. They say nothing about a real display or a phone.
 at gameplay tick ends, nested frame ends and level restarts. The detector must report a deliberately
 changed PCM byte as `step 32: audio`. The final-state assertions still run.
 
-`presentation_independence` uses the held-key schedule from `level00.scn`. It injects SDL
-keyboard, virtual gamepad and finger events at the same logical times through the platform and
-host. It compares the semantic state digest and ordered sound commands at gameplay and nested
-frame boundaries, and checks the entire live state for writes around every output call. The
-variants cover zero, one, three, seven and irregular draws, fractional interpolation and
-run-ahead, a generated backdrop pack, presentation-only widescreen, hidden HUD and a paused SDL
-audio device with queued PCM.
+`presentation_independence` feeds the `level00.scn` key schedule plus SDL pad and touch
+events at fixed logical times. It compares state digests and ordered sound requests at each
+step and checks live state around output. The seven-draw variant uses the shell loop and SDL
+presents with its fixed-step clock. The pack variant generates art in memory.
 
 The regression baseline is the public port at `e1fdcad`, kept in a detached worktree.
 The integration prototype has an independent Git root (`ccd1bb9`). At that root the
