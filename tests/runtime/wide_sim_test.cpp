@@ -430,6 +430,19 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     check(spawn_effect_burst(g, bones, 0x30, -0x80, 5) == 0, "%s: a burst into an exhausted pool placed particles", tag);
     spawn_drifting_rock(g);
 
+    // Only a pickup projection retires a level pickup when a pop-up is allocated.
+    assets::Pickup& pickup = s.live.pickups[0];
+    pickup.frame = kBonesFrame;
+    const unsigned particle = wide ? kParticleSlots : 0;
+    check(spawn_score_popup(g, kBonesFrame, particle_slot_number(particle)).has_value() && !pickup.is_unused(),
+          "%s: a particle pop-up leaves the level pickup alone", tag);
+    const unsigned projection = wide ? kDrawListSlots : 0;
+    PoolSlot& projected = draw_list_at(s, projection);
+    projected.frame = pickup.frame;
+    projected.link = PickupRef{0};
+    check(spawn_score_popup(g, kBonesFrame, draw_list_slot_number(projection)).has_value() && pickup.is_unused(),
+          "%s: a projected pickup pop-up retires its level pickup", tag);
+
     // Pop-ups: exhaustion leaves LastDebrisSlot unset in the variant (no stale pop-up).
     for (int i = 0; i < 200; ++i) spawn_score_popup(g, 0x50, kSlotPlayer);
     expect_count(PoolKind::Popup, wide ? kWidePopupMax : kPopupSlots, "pop-ups full");

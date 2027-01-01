@@ -79,18 +79,9 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
     popup.life = kScorePopupLife;   // the blink is not reset: stale from the previous occupant
     s.scratch.last_popup_slot = static_cast<u8>(n);   // LastDebrisSlot (see effects.hpp)
 
-    // A popup over a pickup on screen (a draw-list record) collects that pickup.
-    if (s.view.pools_grow()) {
-        // c/effects.c SpawnDebrisElement (variant): only a draw-list record retires its pickup; the
-        // slot roles are no longer ordered by slot number.
-        if (is_draw_list_slot(source_slot)) retire_pickup(s, pool_record(s, source_slot)->link);
-    } else if (source_slot >= kSlotPool0) {
-        // The original tests "at or after the first particle": a particle's link is kNone, so only
-        // a draw-list record retires a pickup. No caller passes a later slot.
-        if (source_slot >= kSlotPopup0)
-            unreachable_quirk("effects: SpawnDebrisElement source past the pool records (no caller)");
-        retire_pickup(s, s.slots.pool[source_slot - kSlotPool0].link);
-    }
+    // Only the pickup's on-screen record has a level pickup to retire.
+    const auto [role, index] = role_of(source_slot);
+    if (role == SlotRole::DrawList) retire_pickup(s, draw_list_at(s, index).link);
     return n;
 }
 

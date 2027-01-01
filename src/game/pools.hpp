@@ -55,9 +55,4 @@ const TerrainSlot& terrain_at(const GameState& s, unsigned n);
 unsigned render_count(const GameState& s);
 unsigned render_slot(const GameState& s, unsigned index);
 
-// The particle or draw-list record behind render slot `slot`, or nullptr when the slot is not
-// one of them (the contact walk's union and SpawnDebrisElement's source test).
-PoolSlot* pool_record(GameState& s, unsigned slot);
-bool is_draw_list_slot(unsigned slot);
-
 }  // namespace pre2

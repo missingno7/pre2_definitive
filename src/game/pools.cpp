@@ -136,13 +136,4 @@ unsigned render_slot(const GameState& s, unsigned index) {
     return kSlotLeaf0 + index;   // 98..115
 }
 
-PoolSlot* pool_record(GameState& s, unsigned slot) {
-    const auto [role, i] = role_of(slot);
-    if (role == SlotRole::Particle) return &particle_at(s, i);
-    if (role == SlotRole::DrawList) return &draw_list_at(s, i);
-    return nullptr;
-}
-
-bool is_draw_list_slot(unsigned slot) { return role_of(slot).role == SlotRole::DrawList; }
-
 }  // namespace pre2
