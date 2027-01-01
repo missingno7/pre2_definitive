@@ -125,6 +125,7 @@ public:
     void open_audio(u32 rate, int channels);
 
     void key(Key key, bool down);
+    void discard_input(std::span<const u8> held_sources = {});
     // Runs the game for dt of logical time (at most options.max_step).
     void advance(LogicalDuration dt);
     // The TRUE WIDESCREEN SIMULATION request (Game::request_wide_simulation): latched at the

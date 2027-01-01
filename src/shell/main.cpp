@@ -343,8 +343,13 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         p->set_fullscreen(requested);
         return p->fullscreen();
     };
+    ho.pause_changed = [&](bool paused) {
+        if (paused) store.bindings().key_chars = key_chars(*p);
+        p->audio().pause(paused);
+    };
 #ifdef PRE2_TTF
     constexpr bool command_ui = true;
+    ho.ui_font = p->ui_font();
 #else
     constexpr bool command_ui = false;
 #endif
@@ -357,8 +362,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
 
     std::vector<float> audio_buf;
     shell::BlackWatch black_watch;
-    bool audio_paused = false;
-    bool mouse_down = false;
     constexpr u64 kMouseFinger = ~u64{0};
 #ifdef PRE2_CLIENT_PROBE
     const bool selftest = o.selftest_seconds > 0.0;
@@ -412,14 +415,8 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         in.x *= static_cast<float>(w);
         in.y *= static_cast<float>(h);
         if (!e.finger) {
-            // The left mouse button is one finger.
+            if (e.phase != def::PointerPhase::move && e.id != SDL_BUTTON_LEFT) return;
             in.id = kMouseFinger;
-            if (e.phase == def::PointerPhase::move) {
-                if (!mouse_down) return;
-            } else {
-                if (e.id != 1) return;
-                mouse_down = e.phase == def::PointerPhase::down;
-            }
         }
         host.pointer(in);
     };
@@ -434,11 +431,6 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     };
     hooks.after_input = [&] {
         for (const auto& id : host.take_changes()) apply_setting(*p, store.active(), id);
-        if (host.paused() != audio_paused) {
-            audio_paused = host.paused();
-            if (audio_paused) host.set_key_chars(key_chars(*p));   // the layout may have changed
-            p->audio().pause(audio_paused);
-        }
     };
     hooks.frame_cap = [&] { return store.active().frame_cap; };
     hooks.advance = [&](LogicalDuration dt) {

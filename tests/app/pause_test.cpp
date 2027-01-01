@@ -4,7 +4,7 @@
 //    not; closing it continues from the same instant with no catch-up burst.
 //  - No key reaches the game while paused: a run that pauses (and presses and releases keys in
 //    the overlay meanwhile) gives the same game as one that never paused, when the key held into
-//    the pause is released at the resume instant in the other run.
+//    the pause is released at the pause instant in the other run.
 //  - The presenter: with faithful settings the presented picture equals the faithful one; a
 //    presentation edit during the pause changes the frozen picture and nothing else.
 //
@@ -123,6 +123,87 @@ int main(int argc, char** argv) {
             });
         }
     }
+    {
+        Run run(data, true);
+        auto& host = *run.host;
+        const auto& game = run.session->game();
+        run.store->active().responsive_controls = true;
+        host.changed("responsive_controls");
+        for (int i = 0; i < 800 && game.state().present.sim_frame < 5; ++i) {
+            if (i % 40 == 0) test::key(host, Key::Space, true);
+            if (i % 40 == 10) test::key(host, Key::Space, false);
+            host.advance(kFrame);
+        }
+        test::key(host, Key::Space, false);
+        check(host.touch_gameplay(), "cut fixture reached gameplay");
+        const auto& jump = host.touch_controls().layout().button(TouchButton::Jump);
+        const auto finger = [&](auto phase) { test::pointer(host, {phase, 1, jump.x, jump.y, true}); };
+        const auto held = [&](Key k) { return game.state().input.key_down_table[key_index(k)] != 0; };
+        for (const auto cut : {SDL_EVENT_KEY_DOWN, SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_WILL_ENTER_BACKGROUND}) {
+            test::key(host, Key::Right, true);
+            test::pad(host, PadInput::Left, true);
+            test::key(host, Key::Space, true);
+            test::key(host, Key::Space, false);
+            finger(PointerInput::Phase::down);
+            finger(PointerInput::Phase::up);
+            check(held(Key::Right) && held(Key::Left) && game.state().controls.pressed.pending() &&
+                  host.touch_controls().held(TouchButton::Jump), "cut fixture has held inputs and both tap latches");
+            if (cut == SDL_EVENT_KEY_DOWN) {
+                test::key(host, Key::F10, true);
+                test::key(host, Key::F10, false);
+                check(host.paused() && !held(Key::Right), "opening pause drops held keys immediately");
+                test::key(host, Key::F10, true);
+                test::key(host, Key::F10, false);
+            } else {
+                SDL_Event event{};
+                event.type = cut;
+                host.menu_event(event);
+            }
+            const auto& state = game.state();
+            check(!host.paused() && !held(Key::Right) && !held(Key::Left) && !state.input.last_scan_code &&
+                  !state.controls.pressed.pending() && !host.touch_controls().held(TouchButton::Jump),
+                  "cut silently drops keyboard, pad, touch and responsive input");
+            test::key(host, Key::Right, true, true);
+            for (int i = 0; i < 6; ++i) host.advance(kFrame);
+            check(!held(Key::Right) && !state.input.input_up && !state.input.input_fire &&
+                  !state.input.input_left && !state.input.input_right, "stale repeat and taps do nothing after a cut");
+            test::key(host, Key::Right, false);
+            test::pad(host, PadInput::Left, false);
+        }
+        const auto press = [&](auto phase, u64 id) { test::pointer(host, {phase, id, jump.x, jump.y, true}); };
+        press(PointerInput::Phase::down, 1);
+        press(PointerInput::Phase::down, 2);
+        press(PointerInput::Phase::cancel, 2);
+        check(host.touch_controls().held(TouchButton::Jump), "a second finger cannot take or cancel Jump");
+        press(PointerInput::Phase::cancel, 1);
+        check(!host.touch_controls().held(TouchButton::Jump), "a cancelled finger makes no tap");
+        run.store->active().touch = def::sdl::TouchControls::off;
+        host.changed("touch_controls");
+        press(PointerInput::Phase::down, 1);
+        press(PointerInput::Phase::up, 1);
+        host.advance(kFrame);
+        check(!held(Key::Up) && !host.touch_controls().held(TouchButton::Jump), "Off disables gameplay touch");
+    }
+
+    {
+        Run run(data, false, false);
+        const auto& state = run.session->game().state();
+        for (int i = 0; i < 8000 && !(state.active_surface == SceneKind::Gameplay && state.input_log.demo_playback); ++i)
+            run.host->advance(kFrame);
+        check(state.active_surface == SceneKind::Gameplay && state.input_log.demo_playback, "cut fixture reached the attract demo");
+        using Phase = PointerInput::Phase;
+        test::pointer(*run.host, {Phase::down, 1, 480, 200, true});
+        test::pointer(*run.host, {Phase::up, 1, 480, 200, true});
+        test::key(*run.host, Key::F10, true);
+        test::key(*run.host, Key::F10, false);
+        test::key(*run.host, Key::F10, true);
+        test::key(*run.host, Key::F10, false);
+        for (int i = 0; i < 15; ++i) run.host->advance(kFrame);
+        check(state.active_surface == SceneKind::Gameplay && !state.input.last_scan_code &&
+              state.input_log.demo_playback && state.per_life.outcome.game_end == GameEnd::None,
+              "a tap before the menu cannot end the demo on resume");
+    }
+
     // Run A: never paused. Right held from frame 30 to frame 90.
     Run a(data, false);
     // Run B: Right held from frame 30; at frame 90 the overlay opens, Right is released inside
@@ -301,6 +382,20 @@ int main(int argc, char** argv) {
     p.x += 130;
     test::pointer(*t.host, p);
     check(!t.host->touch_controls().stick_active(), "a hidden floating stick cannot steer");
+    t.host->open_touch_editor();
+    t.host->system_menu().edit(Host::Menu::Tool::reset_all);
+    t.host->system_menu().edit(Host::Menu::Tool::fixed_stick);
+    t.host->system_menu().edit(Host::Menu::Tool::apply);
+    t.host->set_window(720, 960);
+    const auto home = t.host->touch_controls().layout().stick;
+    test::pointer(*t.host, {PointerInput::Phase::down, 40, home.x, home.y, true}, 720, 960);
+    test::pointer(*t.host, {PointerInput::Phase::move, 40, home.x + home.r, home.y, true}, 720, 960);
+    t.host->advance(kFrame);
+    check(t.host->touch_controls().stick_active() &&
+          t.session->game().state().input.key_down_table[key_index(Key::Right)],
+          "the fixed stick steers from its rotated home");
+    test::pointer(*t.host, {PointerInput::Phase::up, 40, home.x + home.r, home.y, true}, 720, 960);
+    t.host->advance(kFrame);
     touch.begin(); touch.reset(); touch.finish(true);
     t.host->set_window(960, 720);
     // The released Menu target is hidden and inactive while the sheet is open.
@@ -414,13 +509,16 @@ int main(int argc, char** argv) {
     // Touch, from the start of the program: taps pass the start-up screens, the menu's ENTER CODE
     // button opens the code screen, the keypad types into its boxes.
     {
-        Run c(data, true, false);
+        Run c(data, false, false);
         const auto tap = [&](float x, float y) {
             PointerInput d;
             d.id = 21;
             d.x = x;
             d.y = y;
+            d.finger = true;
             test::pointer(*c.host, d);
+            test::pointer(*c.host, {PointerInput::Phase::down, 22, x, y, true});
+            test::pointer(*c.host, {PointerInput::Phase::cancel, 22, x, y, true});
             d.phase = PointerInput::Phase::up;
             test::pointer(*c.host, d);
         };
@@ -431,7 +529,7 @@ int main(int argc, char** argv) {
             if (i % 60 == 30) tap(480, 200);
             c.host->advance(kFrame);
         }
-        check(c.host->touch_menu(), "taps reach the menu");
+        check(c.host->touch_menu(), "the menu appears with Touch Controls Off");
         run(150);   // the fade-in ends; the menu reads keys
         check(c.host->touch_menu(), "the menu waits");
         const TouchButtonRect button = menu_code_button(960, 720);

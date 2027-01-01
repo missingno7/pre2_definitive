@@ -7,10 +7,6 @@ namespace pre2::app {
 
 bool touch_hits(const TouchCircle& c, float x, float y) { return def::touch::contains({c.x, c.y, c.r}, x, y); }
 
-// The buttons lie around the right thumb, measured from the corner it reaches from, so that they are
-// as far apart on every screen: JUMP at its rest, BASH beside it, the strike upwards above JUMP,
-// LOOK, needed only while standing, farthest. The menu is in the opposite corner: nothing for the
-// thumbs is near it. The pause button is there for those who want it.
 TouchSpot default_touch_spot(TouchPart p) {
     switch (p) {
         case TouchPart::Jump: return {true, true, 200, 250, 100, false};
@@ -86,9 +82,7 @@ void TouchControls::project(const def::TouchLayout& layout, int scale, float w, 
     look_always_ = look_always;
     layout_.w = w;
     layout_.h = h;
-    layout_.unit = std::min(w, h);
     layout_.fixed_stick = layout.fixed_stick();
-    layout_.left_handed = layout.mirrored();
     layout_.stick_hidden = layout.hidden(unsigned(TouchPart::Stick));
     layout_.zone_from = layout.mirrored() ? .52f * w : 0;
     layout_.zone_to = layout.mirrored() ? w : .48f * w;
@@ -186,6 +180,12 @@ void MenuGestures::up(u64 id) {
     if (!swiped_) pending_.fire = true;
     owned_ = false;
     swiped_ = false;
+}
+
+void MenuGestures::cancel(u64 id) {
+    if (!owned_ || id != owner_) return;
+    if (swiped_) pending_.arrow = 0;
+    owned_ = swiped_ = false;
 }
 
 void MenuGestures::reset() {

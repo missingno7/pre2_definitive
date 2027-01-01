@@ -245,6 +245,23 @@ void Game::key_event(Key key, bool down) {
     run_machine();
 }
 
+void Game::discard_input(std::span<const u8> held_sources) {
+    auto& input = st_->input;
+    // A window cut is not a keyboard interrupt. Even a break code ends a demo.
+    if (held_sources.empty()) {
+        if (input.source == InputSource::Keyboard) input = {};
+        else input.key_down_table.fill(0);
+    } else {
+        std::ranges::transform(held_sources, input.key_down_table.begin(),
+                               [](u8 sources) -> u8 { return sources ? 0xFF : 0; });
+    }
+    input.last_scan_code = 0;
+    auto& controls = st_->controls;
+    controls.pressed.clear();
+    controls.looking = false;
+    controls.jump_frames = controls.jump_wait = controls.fire_wait = controls.fire_aim = 0;
+}
+
 void Game::debug_keyboard_byte(u8 code) {
     Sim g = sim();
     if (keyboard_byte(g, code).quit) quit_requested_ = true;

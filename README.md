@@ -238,8 +238,9 @@ where the mouse is one finger: a stick where your left thumb lands (down
 crouches), and on the right JUMP, BASH and a second BASH that strikes upwards;
 the thumb can roll from one to another. LOOK, which shows what lies ahead,
 appears when the hero stands still. With the hang glider the strikes go away
-and the stick steers up and down. The button in the left corner opens the
-pause dialog and closes it.
+and the stick steers up and down. The corner button opens Pause.
+Touch Controls Off hides the gameplay controls. Touch still works on the
+original screens, the password keypad and Continue.
 
 <p align="center">
   <img src="docs/media/touch_editor.png" width="78%" alt="The editor of the touch controls: JUMP is chosen, a panel in the middle has its size, Hide, how solid the buttons are, Left-handed, Fixed stick, LOOK always, Reset, Cancel and Done">

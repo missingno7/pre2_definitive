@@ -129,6 +129,11 @@ void GameSession::key(Key key, bool down) {
     drain_audio();
 }
 
+void GameSession::discard_input(std::span<const u8> held_sources) {
+    game_->discard_input(held_sources);
+    ahead_known_ = rendered_ = false;
+}
+
 void GameSession::advance(LogicalDuration dt) {
     ++stats_.steps;
     if (dt > options_.max_step) {

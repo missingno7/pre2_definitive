@@ -58,20 +58,24 @@ struct Run {
     }
     const Game& game() const { return session->game(); }
     bool playing() const { return game().scene().kind == SceneKind::Gameplay && game().state().input_log.demo_playback == 0; }
-    void tap(float x, float y) {
+    void tap(float x, float y, bool second_finger = false) {
         PointerInput d;
         d.id = 21;
         d.x = x;
         d.y = y;
-        host->pointer(d);
+        d.finger = true;
+        test::pointer(*host, d, kW, kH);
+        if (second_finger) {
+            test::pointer(*host, {PointerInput::Phase::down, 22, x, y, true}, kW, kH);
+            test::pointer(*host, {PointerInput::Phase::cancel, 22, x, y, true}, kW, kH);
+        }
         d.phase = PointerInput::Phase::up;
-        host->pointer(d);
+        test::pointer(*host, d, kW, kH);
     }
     // A tap on a cell of the level select shown now (window pixels = canvas * scale).
     void tap_cell(int level, bool expert) {
-        host->ui();   // the layout taps use is the one of the last draw
         const def::Box r = host->level_select().cell(level, expert);
-        const float s = static_cast<float>(ui_scale(kW, kH, true));
+        const float s = static_cast<float>(ui_scale(kW, kH, store->active().touch == def::sdl::TouchControls::on));
         tap((static_cast<float>(r.x) + 0.5f * static_cast<float>(r.w)) * s, (static_cast<float>(r.y) + 0.5f * static_cast<float>(r.h)) * s);
     }
     void run(int frames) {
@@ -116,6 +120,10 @@ Outcome play_until_gameplay(Run& r) {
 void pick_by_touch(const std::filesystem::path& data, int level, bool expert, int want_level, const Progress& progress = Progress{5, 2},
                    bool by_sequence = false) {
     Run r(data, progress);
+    if (level == 5 && !expert) {
+        r.store->active().touch = def::sdl::TouchControls::off;
+        r.host->changed("touch_controls");
+    }
     check(r.reach_menu(), "taps reach the menu");
     const TouchButtonRect b = menu_continue_button(kW, kH);
     r.tap(b.x + b.w / 2, b.y + b.h / 2);
@@ -208,12 +216,15 @@ int main(int argc, char** argv) {
     // tap takes beginner.
     {
         Run r(data, Progress{});
+        r.store->active().touch = def::sdl::TouchControls::off;
+        r.host->changed("touch_controls");
         check(r.reach_menu(), "progress: menu");
         for (int i = 0; i < 3000 && !r.playing(); ++i) {
-            if (i % 60 == 0) r.tap(480, 200);
+            if (i % 60 == 0) r.tap(480, 200, true);
             r.host->advance(kFrame);
         }
-        check(r.playing() && r.game().state().game.current_level == 0, "a game from level 1");
+        check(r.playing() && r.game().state().game.current_level == 0,
+              "the first finger starts level 1 through the original menus with Touch Controls Off");
         check(r.host->progress().progress() == Progress{0, -1}, "beginner level 0 recorded");
     }
     {

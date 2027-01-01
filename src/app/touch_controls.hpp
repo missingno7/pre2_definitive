@@ -1,17 +1,5 @@
-// On-screen touch controls (docs/REUSE.md 1.11), pure math: no SDL, no game state. An idea port
-// of the Python port's pre2/native/touch.py (TouchControls, MenuGestures).
-//
-// Gameplay: a floating, hidden analog stick in the left zone (the base is planted where the thumb
-// lands; dead zone, then a per-axis threshold gives left/right/down, and up only while BASH is
-// held or the hero flies, so walking up a slope never jumps); round buttons on the right for JUMP
-// (up), BASH (fire), the strike upwards (up and fire) and LOOK (look around). Only buttons the hero
-// can use now are there (TouchOffer, from the game's state); one under a finger stays until it is
-// let go, and none ever moves by itself. A finger slides from one of the first three to another.
-// Menus: the whole screen is the input; a tap is one fire pulse, a vertical swipe is one arrow (only
-// where the screen reads arrows). Recognition is edge-driven: a finger that goes down and up between
-// two polls still counts once.
-//
-// Gameplay uses the engine's projected bounds, converted to window pixels.
+// Gameplay uses the engine's projected controls in window pixels.
+// The original screens read taps as fire and the difficulty page reads swipes as arrows.
 #pragma once
 
 #include <array>
@@ -40,12 +28,12 @@ struct TouchCircle {
 };
 
 struct TouchLayout {
-    float w = 0, h = 0, unit = 0;
+    float w = 0, h = 0;
     std::array<TouchCircle, kTouchButtons> buttons{};
     std::array<bool, kTouchButtons> hidden{};
     TouchCircle menu;                      // the button that opens and closes the pause dialog
     TouchCircle stick;                     // its place when it is fixed; its size always
-    bool fixed_stick = false, left_handed = false;
+    bool fixed_stick = false;
     bool stick_hidden = false;
     float zone_from = 0, zone_to = 0;      // a finger between these x may take a stick that is not fixed
     float top_band = 0;                    // y < this does not (the menu corner lives here)
@@ -80,6 +68,7 @@ public:
     void down(u64 id, float x, float y);
     void move(u64 id, float x, float y);
     void up(u64 id);
+    void cancel(u64 id) { pad_.cancel(id); }
     void reset();   // drops every finger (pause, focus loss, context change)
 
     // The keys held now. A button pressed and released since the last poll counts as held for
@@ -160,6 +149,7 @@ public:
     void down(u64 id, float x, float y);
     void move(u64 id, float x, float y, float w, float h);
     void up(u64 id);
+    void cancel(u64 id);
     void reset();
     // What happened since the last poll: at most one tap and one arrow.
     Result poll();

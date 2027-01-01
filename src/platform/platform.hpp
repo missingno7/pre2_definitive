@@ -120,6 +120,9 @@ public:
     using MenuInput = std::function<bool(const SDL_Event&, std::optional<PointerEvent>, PadLabels)>;
     void poll(InputEvents& out, const MenuInput& menu = {}, const std::function<void()>& deliver = {});
     def::Box safe_area() const;
+#ifdef PRE2_TTF
+    def::UiFont ui_font();
+#endif
 
     // Shows a picture (letterboxed, aspect-correct) and, when given, a user-interface layer
     // stretched over the whole window and blended on top; returns once the frame is queued

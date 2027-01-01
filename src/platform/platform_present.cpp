@@ -17,6 +17,11 @@ PixelRect fit_frame(int out_w, int out_h, int frame_w, int frame_h, double pixel
 }
 
 #ifdef PRE2_TTF
+def::UiFont Platform::ui_font() {
+    if (!impl_->overlay) impl_->overlay = std::make_unique<def::sdl::Overlay>(impl_->renderer);
+    return impl_->overlay->font_metrics();
+}
+
 // Software control for the same design-space commands in screenshot tests.
 void paint_ui(std::span<u32> output, int width, int height, const UiLayer& ui) {
     if (output.size() != std::size_t(width) * height) throw std::invalid_argument("window dimensions");

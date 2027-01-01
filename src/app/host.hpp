@@ -1,21 +1,5 @@
-// Host: what stands between the player's devices and a GameSession. Settings in force, the
-// settings overlay and the pause dialog, the touch controls, and the routing of keys. No SDL:
-// the shell turns platform events into the plain inputs below.
-//
-// Rules (docs/REUSE.md 1.10-1.12):
-//  - The game gets key events only. Keyboard and gamepad (through the player's bindings,
-//    app/controls.hpp) and touch are merged per key: down when the first source presses it, up when the last
-//    releases it.
-//  - While the overlay or the pause dialog is open the game is paused: logical time does not
-//    advance, the wall time that passes is dropped (no catch-up afterwards), and no key reaches
-//    the game. A key the game holds that is released meanwhile gets its release on resume; a
-//    key pressed during the pause never reaches the game.
-//  - Settings change presentation, window, audio output and input mapping only.
-//  - The level select (CONTINUE) starts a level the way a player with a keyboard would: the code
-//    macro presses the menu's key 2 and types the level's code into the game's ENTER CODE screen
-//    as ordinary key events (expert level 10, which has no code of its own, takes the screen's
-//    own three-rejections sequence). Progress (the furthest level reached per mode) is recorded from the
-//    scenes the game shows, never from inside the simulation.
+// The system menu receives SDL events first. In play, device inputs merge into original keys.
+// Continue enters the selected level through the original password screen.
 #pragma once
 
 #include <array>
@@ -46,6 +30,8 @@ struct HostOptions {
     bool vsync_supported = true;
     bool direct_start = false;     // the session started in a level (--level): progress is not recorded
     std::function<bool(bool)> fullscreen; // Applies the request and returns the actual window mode.
+    std::function<void(bool)> pause_changed;
+    def::UiFont ui_font;
 };
 
 // A gamepad's controls: the d-pad, the left stick, the buttons (South.. in the order of PadSlot).
@@ -66,10 +52,6 @@ constexpr PadInput pad_input(def::PadControl control) {
 }
 inline constexpr std::size_t kPadInputs = static_cast<std::size_t>(PadInput::Count);
 inline constexpr PadInput pad_input(PadSlot s) { return static_cast<PadInput>(static_cast<unsigned>(PadInput::South) + static_cast<unsigned>(s)); }
-// None (PadSlot::Count) for the directions and Guide.
-inline constexpr PadSlot pad_slot(PadInput p) {
-    return p >= PadInput::South && p < PadInput::Guide ? static_cast<PadSlot>(static_cast<unsigned>(p) - static_cast<unsigned>(PadInput::South)) : PadSlot::Count;
-}
 
 using PointerInput = def::PointerSample;
 
@@ -94,7 +76,6 @@ public:
     void pad(PadInput input, bool down, PadStyle style = PadStyle::Xbox, unsigned pad = 0);   // gamepad 0..7
     void pad_removed();                        // unplugged (or its battery empty): the game waits
     bool menu_event(const SDL_Event&, std::optional<def::PointerSample> = {}, PadStyle = PadStyle::Xbox);
-    void set_key_chars(const KeyChars& chars);
     void pointer(const PointerInput& p);       // mouse (as one finger with touch on) and fingers
     void release_controls();
     void paused(bool on);
@@ -159,12 +140,12 @@ private:
     // takes one code; expert level 10 has none and takes the original's four-code sequence.
     enum class MacroPhase : u8 { Idle, Open, Settle, Fill, WaitClear, Type, Typed };
     void set_source(Key k, Source src, bool down);
-    void forward(Key k);                       // brings the game's view of k in line with its sources
-    void resume();                             // after the menus close
+    void discard_input();
     void handle(LevelResult);
     void update_presentation();
     void layout_menus();
     int menu_scale() const;
+    bool touch_ui() const { return touch_pixels_per_mm_ > 0 || last_device_ == Device::Touch || menu_.controls_shown(); }
     void update_context();
     ControlContext control_context() const;
     bool screen_pad(PadInput input);           // the hints and the code keypad; true: the press is used up
@@ -190,7 +171,6 @@ private:
     int window_w_ = 960, window_h_ = 720;
 
     std::array<u8, kKeyCount> sources_{};      // Source bits per key
-    std::array<bool, kKeyCount> game_down_{};  // what the game was last told
     std::array<bool, kKeyCount> key_down_{};   // the keyboard
     def::HeldKeys<Key, kKeyCount, kKeyCount, 2> key_gives_;
     std::array<u8, kPadInputs> pad_held_{};    // a bit for each gamepad; presses in menus are not here

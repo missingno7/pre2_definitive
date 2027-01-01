@@ -171,6 +171,9 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     if (mode.packed) load_pack(*session, static_cast<unsigned>(scenario.level));
 
     shell::LoopHooks hooks;
+    hooks.menu = [&](const SDL_Event& e, std::optional<def::PointerSample> p, platform::PadLabels) {
+        return host->menu_event(e, p);
+    };
     hooks.key = [&](const KeyEvent& k) { host->key(k.key, k.down); };
     hooks.pointer = [&](platform::PointerEvent p) {
         p.x *= static_cast<float>(w);
@@ -180,7 +183,7 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     hooks.pad = [&](const platform::PadEvent& e) { host->pad(pad_input(e.control), e.down, PadStyle::Xbox, e.pad); };
     platform::InputEvents events;
     const auto poll = [&] {
-        platform.poll(events);
+        platform.poll(events, hooks.menu);
         for (const auto& k : events.keys) hooks.key(k);
         for (const auto& p : events.pointers) hooks.pointer(p);
         for (const auto& e : events.pads) hooks.pad(e);

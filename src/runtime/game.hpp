@@ -119,6 +119,7 @@ public:
     Game& operator=(const Game&) = delete;
 
     void key_event(Key key, bool down);
+    void discard_input(std::span<const u8> held_sources);
     void advance(LogicalDuration dt);
 
     // The next picture the program will publish if no input comes before it, when it does so

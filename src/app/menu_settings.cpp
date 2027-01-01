@@ -98,7 +98,8 @@ PadSlot native_button(SDL_GamepadButton button) {
 } // namespace
 
 bool Host::reserved(SDL_Scancode key) {
-    return key == SDL_SCANCODE_AC_BACK || key == SDL_SCANCODE_F11 || !key_can_be_bound(native_key(key));
+    const auto native = native_key(key);
+    return native == Key::None || native == Key::Esc;
 }
 bool Host::reserved(SDL_GamepadButton button) {
     return native_button(button) == PadSlot::Count;
@@ -138,7 +139,8 @@ bool MenuBindings::load_bindings(std::span<const def::sdl::ActionBinding> rows) 
             const auto one = native_key(b.key), two = native_key(b.alternate);
             if ((b.key != SDL_SCANCODE_UNKNOWN && one == Key::None) ||
                 (b.alternate != SDL_SCANCODE_UNKNOWN && two == Key::None)) return false;
-            next.keys[i] = {one, two};
+            if ((one == Key::None || key_can_be_bound(one)) && (two == Key::None || key_can_be_bound(two)))
+                next.keys[i] = {one, two};
         }
         if (has_button(a)) {
             const auto one = native_button(b.button), two = native_button(b.alternate_button);

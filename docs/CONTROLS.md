@@ -120,8 +120,8 @@ buttons. The settings hold a primary and a secondary binding for each.
   code screen's music, as in the original, which starts the title music only before the front end.
 - **Devices.** The platform layer reports gamepad controls as they are, with the number of the
   gamepad; `Host::pad` gives them a meaning. For a second player that is where the gamepads would
-  part. A button pressed in a menu never reaches the game, one held from a level into a screen
-  or back is let go.
+  part. Opening a menu or losing focus clears held inputs and pending taps without sending
+  keyboard bytes to the game.
 - **The last device used** decides the hints in the menus and whether touch controls are drawn.
 
 ## Tests
@@ -133,7 +133,7 @@ buttons. The settings hold a primary and a secondary binding for each.
 | `run_ahead_response` | the next picture reacts to a key at every phase of a frame |
 | `app_models`, `app_pause` | the touch layout on five screen shapes, each button and the rolls between them; LOOK moves the view; giving up a life and ending the game |
 | `app_models` | the editor: places for both hands and back, what is refused, the settings file; 3,000 random drags and presses on five screen shapes leave every control on the screen and none on another |
-| `app_pause` | JUMP dragged elsewhere works there and is saved; *Cancel*; PAUSE stops the game and lets it go on |
+| `app_pause`, `app_continue` | Touch Controls Off on original screens and dialogs, independent fingers, hidden controls and rotation, and no held input or latches across pause, focus loss or backgrounding |
 | `app_gamepad` | the program with a gamepad alone, from the title screens through a level code to play and new buttons; two gamepads; Nintendo's A and B; new keys; touch controls beside a gamepad |
 | `app_models` | bindings, exchanges and names; 20,000 random changes never lose the menu button; settings of 0.1.1 |
 | `runtime_controls` | taps, early presses, strikes upwards, opposite directions, the comparison with the original controls, the demo |
