@@ -183,7 +183,7 @@ void update_dying_creature(Sim& g, unsigned c) {
         retire_creature(g, c);
         return;
     }
-    const bool on_screen = creature.drawn();
+    const bool on_screen = creature.view_eligible();
     if (!on_screen && player_y(g) < creature.y) {
         retire_creature(g, c);
         return;
@@ -200,7 +200,7 @@ void cull_far_creature(Sim& g, unsigned c, i16 x, i16 y) {
     constexpr u16 kFarY = 300;
     CreatureSlot& creature = creature_slot(g, c);
     if (creature.state == kCreatureDying) return;
-    if (creature.drawn()) return;
+    if (creature.view_eligible()) return;
     // c/objects.c CullChildAt: the widescreen simulation's horizontal distance is its view width.
     const u16 far_x = g.st.view.geo.width_px;
     if (pixel_distance(x, g.st.slots.player.x) <= far_x && pixel_distance(y, g.st.slots.player.y) <= kFarY) return;
@@ -295,7 +295,7 @@ void drain_player_energy(Sim& g) {
         --health.hearts;
         if (PlayerHealth::below_zero(health.hearts)) kill_player(g);
     }
-    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameDrawn | kBonesFrame};
+    const Burst bone{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameViewEligible | kBonesFrame};
     spawn_effect_burst(g, bone, directed(kBonesSpeedX, (health.pieces & 1) != 0), kBonesSpeedY, 1);
 }
 

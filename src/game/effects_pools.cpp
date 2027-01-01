@@ -146,14 +146,14 @@ namespace effects_detail {
 u16 random_pickup_frame(Sim& g) {
     for (;;) {
         const u16 r = next_wind_random(g) & 0x7F;
-        if (r < kRandomPickupFrames) return kFrameDrawn | (kFirstPickupFrame + r);
+        if (r < kRandomPickupFrames) return kFrameViewEligible | (kFirstPickupFrame + r);
     }
 }
 
 // SpawnPlayerBurst.
 bool scatter_player_energy(Sim& g, u8 hearts) {
     GameState& s = g.st;
-    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameDrawn | kBonesFrame};
+    const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameViewEligible | kBonesFrame};
     // The origin is set before the energy is looked at (observed by the trace also when there is
     // none to scatter).
     s.scratch.effect_origin_x = bones.x;

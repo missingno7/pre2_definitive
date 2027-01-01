@@ -140,7 +140,7 @@ void increment_aggression(Sim& g) { g.st.boss.fight.aggression = sat_inc8(g.st.b
 // it overlaps.
 void part_hurts_player(Sim& g, unsigned slot) {
     const SlotHeader& part = g.st.slots.header(slot);
-    if (part.is_free() || !part.drawn() || !test_hitbox_overlap(g, kSlotPlayer, slot)) return;
+    if (part.is_free() || !part.view_eligible() || !test_hitbox_overlap(g, kSlotPlayer, slot)) return;
     const assets::BossBlock& boss = g.st.live.boss;
     // The aggression counter is a byte: a result with its sign bit set (below 0, or a counter
     // that was above 127) becomes 0.
@@ -525,7 +525,7 @@ void update_boss_fight(Sim& g) {
     // The gauge shows while the gorilla was drawn last frame (slot 103, its strike arm) and is
     // not defeated.
     const SlotHeader& front = g.st.slots.boss_parts[0];
-    const bool shown = !front.is_free() && boss.boss_state != kDefeated && front.drawn();
+    const bool shown = !front.is_free() && boss.boss_state != kDefeated && front.view_eligible();
     // The gauge reads the energy unsigned (a sprite per 8 points).
     boss_detail::set_gauge_sprites(g, shown ? as_unsigned(boss.boss_energy) / 8u : 0u);
 

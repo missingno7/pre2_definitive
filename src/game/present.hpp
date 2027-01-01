@@ -33,10 +33,9 @@ void redraw_overlay_tiles(Sim& g);
 // scroll and shifted down by the screen shake. Original: CopyRingWindowToPage.
 void build_world_scene(Sim& g);
 
-// The sprite pass: every render slot, 115 (at the back) to 0. A sprite inside the view is drawn
-// and marked drawn (the gameplay reads the mark: only a drawn pickup can be taken); a flash request
-// is drawn white once; a blinking sprite is drawn black except on every 4th pass. Counts the passes
-// (the counter paces many gameplay timers). Original: DrawSpriteObjects.
+// Advance the sprite clock and age every occupied slot in painter order. The window check sets
+// each slot's eligibility for gameplay. Acceptance consumes a pending flash. The published style
+// can be normal, white (flash), or black (blink). Original: DrawSpriteObjects.
 void advance_sprite_pass(Sim& g);
 
 // The foreground tiles drawn over the sprites around each drawn sprite, when the foreground option

@@ -68,9 +68,8 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index);
 // ---- sprite frames past the frame tables ---------------------------------------------------------
 //
 // A frame's size and hot spot (FrameWidths, FrameHeights, FrameHotX, FrameHotY) by its index
-// (the frame word without the mirror and flash bits; the sprite pass keeps the drawn bit, the
-// hitbox check does not). Past the 460 frames of the tables the original reads the data that
-// follows them; the frame numbers play can produce there are modelled. `size_known` false: only
+// (the frame word without the eligibility, mirror and flash bits). Past the 460 frames of the
+// tables the original reads the data that follows them. `size_known` false: only
 // the hot X is known (the frame stands where the sprite pass culls it before it needs the rest).
 struct FrameMetricsAsRead {
     u8 width = 0;

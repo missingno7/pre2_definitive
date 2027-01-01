@@ -457,7 +457,7 @@ void update_patroller(Sim& g, unsigned c) {
     auto& p = std::get<assets::KindPatroller>(spawner.params);
     const i16 left = p.left_x;
     const i16 right = p.right_x;
-    if (!creature.drawn() && creature.state != kCreatureDying) {
+    if (!creature.view_eligible() && creature.state != kCreatureDying) {
         // c/objects.c UpdatePatrolChild: the widescreen simulation widens the reach by the view's
         // extra width; the vertical distance stays.
         const u16 reach = static_cast<u16>(480 + g.st.view.extra_width_px());
@@ -598,7 +598,7 @@ void update_roller(Sim& g, unsigned c) {
     }
     case kRolling:
         // The spawner's timer counts the frames off screen (wrapping, not saturating).
-        if (creature.drawn()) {
+        if (creature.view_eligible()) {
             spawner.timer = 0;
             return;
         }

@@ -41,7 +41,7 @@ namespace {
 constexpr u16 kFrameGauge = 309;          // the boss gauge: placed in screen space
 constexpr std::size_t kFrameTableSize = tables::kFrameMetrics.size();   // 460
 // The margin pass excludes words with the eligibility bit still set.
-constexpr u16 kFrameMetricsIndexMask = 0x3FFF;
+constexpr u16 margin_frame_index(u16 word) { return word & (kFrameNumberMask | kFrameViewEligible); }
 
 void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
     if (slot == kSlotPlayer) {
@@ -83,16 +83,17 @@ struct SpritePlacement {
     i16 top;
 };
 
-// Original: draw_object. Contacts and object updates use this pass's cel-window result.
-std::optional<SpritePlacement> update_sprite_slot(Sim& g, unsigned slot) {
+// Original: draw_object. Age the slot even when it misses the window. Contacts and object
+// updates use the eligibility flag, including when a blink will paint a black silhouette.
+std::optional<SpritePlacement> advance_sprite_slot(Sim& g, unsigned slot) {
     GameState& s = g.st;
     SlotHeader& h = s.slots.header(slot);
-    h.clear_drawn();
+    h.clear_view_eligibility();
     const u16 frame_word = h.frame;
     const bool mirror = frame_mirrored(frame_word);   // the older mirror bits are never read
 
     h.blink = sat_dec8(h.blink);
-    const u16 frame = static_cast<u16>(frame_word & kFrameMetricsIndexMask);
+    const u16 frame = frame_number(frame_word);
 
     // The hot spot is a signed byte: X from the left edge (from the right one when mirrored), Y
     // from the bottom anchor.
@@ -124,9 +125,14 @@ std::optional<SpritePlacement> update_sprite_slot(Sim& g, unsigned slot) {
     const i16 top = static_cast<i16>(bottom - m.height);
     if (top >= s.view.geo.height_px) return std::nullopt;
 
-    h.mark_drawn();
+    h.accept_in_view();   // the accepted slot consumes its flash even in a black blink pass
 
     return SpritePlacement{frame_word, left, top};
+}
+
+SpritePass sprite_pass_style(const GameState& s, const SlotHeader& slot, bool flash) {
+    if (slot.blink != 0 && (s.per_life.clock.sprite_pass_counter & 3) != 0) return SpritePass::Black;
+    return flash ? SpritePass::Flash : SpritePass::Normal;
 }
 
 void record_sprite(const GameState& s, unsigned slot, const SpritePlacement& placement,
@@ -138,8 +144,7 @@ void record_sprite(const GameState& s, unsigned slot, const SpritePlacement& pla
     sp.id = sprite_id(sp.gen, slot);
     sp.frame = frame_number(placement.frame);
     sp.mirror = frame_mirrored(placement.frame);
-    sp.pass = frame_flashing(placement.frame) ? SpritePass::Flash : SpritePass::Normal;
-    if (h.blink != 0 && (s.per_life.clock.sprite_pass_counter & 3) != 0) sp.pass = SpritePass::Black;
+    sp.pass = sprite_pass_style(s, h, frame_flashing(placement.frame));
     sp.blink_remaining = h.blink;
     sp.effect_step = s.present.sim_step;
     sp.screen_space = sp.frame == kFrameGauge;
@@ -218,7 +223,7 @@ struct MarginCapture {
     // the tables, ShakeRows included), without its culls. False for frames outside the tables,
     // the gauge, and a rectangle that does not touch the window grown by the reaches.
     bool place(u16 fw, i16 x, i16 y, SceneSprite& sp, const tables::FrameMetrics*& fm) const {
-        const u16 f = static_cast<u16>(fw & kFrameMetricsIndexMask);
+        const u16 f = margin_frame_index(fw);
         if (f >= kFrameTableSize || f == kFrameGauge) return false;
         fm = &tables::kFrameMetrics[f];
         sp.frame = frame_number(fw);
@@ -264,14 +269,14 @@ struct MarginCapture {
     // top >= height).
     void live_slot(unsigned slot) {
         const SlotHeader& h = s.slots.header(slot);
-        if (h.is_free() || h.drawn()) return;
+        if (h.is_free() || h.view_eligible()) return;
         SceneSprite sp;
         const tables::FrameMetrics* fm = nullptr;
         if (!place(h.frame, h.x, h.y, sp, fm)) return;
         sp.slot = static_cast<u16>(slot);
         sp.gen = s.present.slot_generation[slot];
         sp.id = sprite_id(sp.gen, slot);
-        sp.pass = h.blink == 0 || (s.per_life.clock.sprite_pass_counter & 3) == 0 ? SpritePass::Normal : SpritePass::Black;
+        sp.pass = sprite_pass_style(s, h, false);   // a pending flash waits for acceptance in the window
         sp.blink_remaining = h.blink;
         sp.effect_step = s.present.sim_step;
         sp.object = slot_world_object(s, slot);
@@ -300,7 +305,7 @@ struct MarginCapture {
         for (unsigned n = 0; n < count; ++n) {
             const TerrainSlot& t = terrain_at(s, n);
             if (t.is_free() || t.link.index != k) continue;
-            if (!drawn_only || t.drawn()) return true;
+            if (!drawn_only || t.view_eligible()) return true;
         }
         return false;
     }
@@ -384,7 +389,7 @@ void advance_sprite_pass(Sim& g) {
     for (unsigned n = render_count(s); n-- > 0;) {
         const unsigned slot = render_slot(s, n);
         if (s.slots.header(slot).is_free()) continue;
-        if (const auto placement = update_sprite_slot(g, slot))
+        if (const auto placement = advance_sprite_slot(g, slot))
             record_sprite(s, slot, *placement, frame_scene, iris);
     }
     // Presentation bookkeeping (scene.hpp): the margin capture of a World image that is not

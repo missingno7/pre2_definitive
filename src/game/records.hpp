@@ -76,20 +76,18 @@ inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // the slot's
 // ---- the sprite frame word ----------------------------------------------------------------
 //
 // What a render slot shows, in one 16-bit word (the trace's and the DS image's RS_FRAME):
-// the sprite frame number in bits 0..12, then three flags: drawn (set by the last sprite pass
-// that placed the sprite inside the window), flash (a request the next pass consumes: drawn white
-// once) and mirror. All sixteen bits set mark a free slot, so a free slot also reads as drawn,
-// flashing and mirrored; the code tests is_free first wherever that matters. The words are kept
-// as u16 (the tables, the script heaps and the trace hold them so); these name the bits.
+// the cel number in bits 0..12, then eligibility for the sprite window, a flash request, and
+// mirror. The sprite pass refreshes eligibility. A writer that replaces the frame word can
+// also set or clear it before the next pass. All bits set mark a free slot, so its flags still
+// read as set. Check the slot's occupancy separately whenever the rule requires it.
 inline constexpr u16 kSlotFree = 0xFFFF;          // the frame word of an empty slot
 inline constexpr u16 kFrameNumberMask = 0x1FFF;
-inline constexpr u16 kFrameDrawn = 0x2000;        // drawn by the last DrawSpriteObjects pass
+inline constexpr u16 kFrameViewEligible = 0x2000; // the original's drawn flag
 inline constexpr u16 kFrameFlash = 0x4000;        // flash request, consumed by the draw
 inline constexpr u16 kFrameMirror = 0x8000;
-inline constexpr u16 kFrameFlags = kFrameDrawn | kFrameFlash | kFrameMirror;
+inline constexpr u16 kFrameFlags = kFrameViewEligible | kFrameFlash | kFrameMirror;
 
 constexpr u16 frame_number(u16 word) { return static_cast<u16>(word & kFrameNumberMask); }
-constexpr bool frame_drawn(u16 word) { return (word & kFrameDrawn) != 0; }
 constexpr bool frame_flashing(u16 word) { return (word & kFrameFlash) != 0; }
 constexpr bool frame_mirrored(u16 word) { return (word & kFrameMirror) != 0; }
 constexpr u16 mirror_bit(bool mirrored) { return mirrored ? kFrameMirror : u16{0}; }
@@ -99,27 +97,25 @@ constexpr u16 mirror_flipped(u16 word) { return static_cast<u16>(word ^ kFrameMi
 constexpr u16 with_frame_number(u16 word, u16 number) {
     return static_cast<u16>((word & kFrameFlags) | (number & kFrameNumberMask));
 }
-// `word` showing frame `number`, mirrored or not; its drawn and flash bits stay.
+// `word` showing frame `number`, with its eligibility and flash flags preserved.
 constexpr u16 with_pose(u16 word, u16 number, bool mirrored) {
-    return static_cast<u16>((word & (kFrameDrawn | kFrameFlash)) | mirror_bit(mirrored) | (number & kFrameNumberMask));
+    return static_cast<u16>((word & (kFrameViewEligible | kFrameFlash)) | mirror_bit(mirrored) | (number & kFrameNumberMask));
 }
 
 struct SlotHeader {
     i16 x = 0;      // world X pixels (left of the map is negative)
     i16 y = 0;      // world Y pixels, bottom anchor (above the map is negative)
     u16 frame = 0;  // the frame word above; kSlotFree = free
-    u8 blink = 0;   // blink countdown, ticked by DrawSpriteObjects
+    u8 blink = 0;   // decremented by the sprite pass, even outside the view
 
     constexpr bool is_free() const { return frame == kSlotFree; }
     constexpr u16 frame_number() const { return pre2::frame_number(frame); }
-    constexpr bool drawn() const { return frame_drawn(frame); }
+    constexpr bool view_eligible() const { return (frame & kFrameViewEligible) != 0; }
     constexpr bool flashing() const { return frame_flashing(frame); }
     constexpr bool mirrored() const { return frame_mirrored(frame); }
     constexpr void request_flash() { frame = static_cast<u16>(frame | kFrameFlash); }
-    // The sprite pass: every slot it visits loses the drawn bit; one it places in the window
-    // gets it back and its flash request is consumed.
-    constexpr void clear_drawn() { frame = static_cast<u16>(frame & ~kFrameDrawn); }
-    constexpr void mark_drawn() { frame = static_cast<u16>((frame | kFrameDrawn) & ~kFrameFlash); }
+    constexpr void clear_view_eligibility() { frame = static_cast<u16>(frame & ~kFrameViewEligible); }
+    constexpr void accept_in_view() { frame = static_cast<u16>((frame | kFrameViewEligible) & ~kFrameFlash); }
     friend constexpr bool operator==(const SlotHeader&, const SlotHeader&) = default;
 };
 

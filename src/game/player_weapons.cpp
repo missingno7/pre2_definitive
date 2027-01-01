@@ -199,7 +199,7 @@ void update_player_projectiles(Sim& g) {
     for (unsigned n = 0; n < kProjectileSlots; ++n) {
         ProjectileSlot& ps = g.st.slots.projectiles[n];
         if (ps.is_free()) continue;
-        if (!ps.drawn()) {
+        if (!ps.view_eligible()) {
             set_slot_frame(g, kSlotProjectile0 + n, kSlotFree);
             continue;
         }

@@ -110,7 +110,7 @@ Pace step_run_level_intro_scene(Sim& g) {
             SlotHeader& creature = s.slots.header(kChaserSlot0);
             creature.x += m.run_frames % 4 == 0 ? 4 : 5;   // falls behind a little
             // Until the hero is no longer drawn: off the right edge.
-            if (hero.drawn()) {
+            if (hero.view_eligible()) {
                 m.phase = AttractScenePhase::RunRight;
                 break;
             }

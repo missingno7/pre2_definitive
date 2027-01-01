@@ -22,6 +22,11 @@ target_link_libraries(pre2-level-segment-test PRIVATE pre2-game)
 pre2_warnings(pre2-level-segment-test)
 add_test(NAME game_level_segment COMMAND pre2-level-segment-test)
 
+add_executable(pre2-sprite-pass-test sprite_pass_test.cpp)
+target_link_libraries(pre2-sprite-pass-test PRIVATE pre2-game)
+pre2_warnings(pre2-sprite-pass-test)
+add_test(NAME game_sprite_pass COMMAND pre2-sprite-pass-test)
+
 # Every authored gorilla op, mirrored state and lowered variant through the production pose solver.
 add_executable(pre2-gorilla-pose-test gorilla_pose_manifest_test.cpp)
 target_link_libraries(pre2-gorilla-pose-test PRIVATE pre2-game def::engine)

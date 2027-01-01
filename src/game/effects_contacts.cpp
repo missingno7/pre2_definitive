@@ -165,7 +165,7 @@ struct PickupContact {
             CreatureSlot& creature = creature_at(g.st, c);
             if (creature.is_free()) continue;
             if (spawner_of(g.st, c).flags & assets::kSpawnerNoHit) continue;
-            if (!creature.drawn()) continue;
+            if (!creature.view_eligible()) continue;
             f(c, creature);
         }
     }
@@ -387,7 +387,7 @@ struct PickupContact {
 Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     if (p.is_free()) return Pass::Next;
     if (p.life > kParticleTouchableLife) return Pass::Next;
-    if (!p.drawn()) return Pass::Next;
+    if (!p.view_eligible()) return Pass::Next;
     if (!test_hitbox_overlap(g, slot, kSlotPlayer)) return Pass::Next;
     const u16 frame_number = p.frame_number();
     if (!can_be_taken(frame_number)) return Pass::Next;
@@ -423,7 +423,7 @@ void process_player_contacts(Sim& g) {
         for (unsigned c = 0; c < pool_count(s, PoolKind::Creature); ++c) {
             CreatureSlot& creature = creature_at(s, c);
             if (creature.is_free()) continue;
-            if (!creature.drawn()) continue;
+            if (!creature.view_eligible()) continue;
             if (spawner_of(g.st, c).flags & assets::kSpawnerNoHit) continue;
             if (creature.state == kCreatureDying) continue;
             const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, creature_slot_number(c));
