@@ -11,16 +11,9 @@ copy of Prehistorik 2.
 
 Getting started
 ---------------
-1. Unpack this folder anywhere (it needs no installation).
-2. Copy the original game files into the "gamedata" folder next to
-   pre2_definitive.exe. gamedata\PUT_GAME_FILES_HERE.txt lists the file names.
-3. Start pre2_definitive.exe.
-
-Or the other way round: copy pre2_definitive.exe and SDL3.dll into the folder
-where your Prehistorik 2 already is; the program then reads the game files
-beside it. You can also copy everything in this folder there: no file in it has
-the name of a file of the original game, and the original program, PRE2.EXE,
-stays as it is.
+1. Put pre2_definitive.exe in your original game folder.
+2. You can also put the original SQZ and TRK files in game_data beside it.
+3. Start pre2_definitive.exe and choose your game folder if prompted.
 
 Your copy is only read, never changed. If the game files are missing or
 damaged the program says which ones and where it looked. A damaged music file
@@ -96,15 +89,13 @@ Start pre2_definitive.exe from a command prompt with:
   --no-vsync           do not wait for the display
   --no-audio           no sound
   --help               list the options
-The environment variable PRE2_GAME_DATA also names the game folder.
 
 
 Where things are kept
 ---------------------
 A log (pre2.log, and pre2.old.log for the run before) is written to
   %APPDATA%\Prehistorik2Definitive\Prehistorik2
-It is the first thing to send with a bug report. A "gamedata" folder there
-is also searched for the game files, after the one next to the program.
+Include the log with a bug report.
 
 
 Notices

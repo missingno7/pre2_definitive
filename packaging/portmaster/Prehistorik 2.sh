@@ -18,11 +18,10 @@ GAMEDIR="/$directory/ports/prehistorik2"
 cd "$GAMEDIR" || exit 1
 exec > >(tee "$GAMEDIR/log.txt") 2>&1
 mkdir -p "$GAMEDIR/conf"
-export PRE2_GAME_DATA="$GAMEDIR/gamedata"
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 
 $ESUDO chmod +x "$GAMEDIR/pre2_definitive"
 $GPTOKEYB "pre2_definitive" &    # only for the keys that end a port; the program reads the controls itself
 pm_platform_helper "$GAMEDIR/pre2_definitive"
-"$GAMEDIR/pre2_definitive" --handheld --settings "$GAMEDIR/conf/settings.json"
+"$GAMEDIR/pre2_definitive" --handheld --data "$GAMEDIR/gamedata" --settings "$GAMEDIR/conf/settings.json"
 pm_finish

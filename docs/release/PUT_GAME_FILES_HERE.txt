@@ -23,7 +23,7 @@ PRE2.EXE and PRE2.SQZ are not needed and are never read.
 
 The program looks for this folder in this order:
   1. --data FOLDER on the command line
-  2. the environment variable PRE2_GAME_DATA
-  3. the "gamedata" folder next to the program (this one)
-  4. the program's own folder, when the game files lie beside the program
-  5. the "gamedata" folder in your user data folder (see pre2_definitive.txt)
+  2. the folder that contains the program
+  3. game_data, gamedata and data beside the program
+  4. the folder you chose last time
+  5. the folder you choose when prompted

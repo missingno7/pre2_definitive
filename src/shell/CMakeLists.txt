@@ -34,7 +34,7 @@ else()
     endif()
     # The file name of the program: pre2_definitive.exe / pre2_definitive. It must differ from the
     # original game's PRE2.EXE (Windows names are case-insensitive). The target stays `pre2`.
-    set_target_properties(pre2 PROPERTIES OUTPUT_NAME pre2_definitive)
+    def_player_executable(pre2 pre2)
     if(MINGW)
         # Only SDL3.dll beside the executable: the compiler runtime and winpthreads are linked in.
         target_link_options(pre2 PRIVATE -static)

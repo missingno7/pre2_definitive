@@ -9,9 +9,9 @@
 #   PRE2_GIT_DESCRIBE   "v0.1.0-3-gabc1234def"  git describe --tags --always; "-modified" is
 #                       appended when tracked files have changes; "unknown" outside git
 #   PRE2_VERSION_FULL   "0.1.0 (v0.1.0-3-gabc1234def)"  for a title bar or a --version line
-set(describe "")
+set(describe "${COMMIT}")
 find_package(Git QUIET)
-if(GIT_FOUND)
+if(GIT_FOUND AND NOT describe)
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" describe --tags --always --abbrev=10
         WORKING_DIRECTORY "${SOURCE_DIR}"

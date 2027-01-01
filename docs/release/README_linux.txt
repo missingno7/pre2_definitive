@@ -94,15 +94,13 @@ Start ./pre2_definitive from a terminal with:
   --no-vsync           do not wait for the display
   --no-audio           no sound
   --help               list the options
-The environment variable PRE2_GAME_DATA also names the game folder.
 
 
 Where things are kept
 ---------------------
 A log (pre2.log, and pre2.old.log for the run before) is written to
   ~/.local/share/Prehistorik2Definitive/Prehistorik2
-It is the first thing to send with a bug report. A "gamedata" folder there
-is also searched for the game files, after the one next to the program.
+Include the log with a bug report.
 
 
 On Linux

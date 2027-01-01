@@ -1,14 +1,12 @@
 #!/bin/sh
-# Start of the AppImage. The game files lie in a folder "gamedata" beside it, or beside it themselves;
-# otherwise the program looks in the user's data folder (pre2_definitive.txt).
 here=$(dirname "$(readlink -f "$0")")
 lies=$(dirname "$(readlink -f "${APPIMAGE:-$0}")")
-if [ -z "$PRE2_GAME_DATA" ]; then
-    for folder in "$lies/gamedata" "$lies"; do
-        if [ -n "$(find "$folder/" -maxdepth 1 -iname sprites.sqz 2>/dev/null)" ]; then
-            export PRE2_GAME_DATA="$folder"
-            break
-        fi
-    done
-fi
+for arg in "$@"; do
+    if [ "$arg" = --data ]; then exec "$here/pre2_definitive" "$@"; fi
+done
+for folder in "$lies" "$lies/game_data" "$lies/gamedata" "$lies/data"; do
+    if [ -n "$(find "$folder/" -maxdepth 1 -iname sprites.sqz 2>/dev/null)" ]; then
+        exec "$here/pre2_definitive" --data "$folder" "$@"
+    fi
+done
 exec "$here/pre2_definitive" "$@"

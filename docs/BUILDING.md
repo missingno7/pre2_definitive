@@ -119,13 +119,9 @@ pre2_definitive_licenses/THIRD_PARTY.md
 pre2_definitive_licenses/SDL3.txt             (when SDL's licence text is next to the SDL3 package)
 ```
 
-`tools/package_release.sh` (Git Bash with MinGW, Python 3) makes
-`dist/Prehistorik2Definitive-<version>-windows-x64.zip` from a clean Release build in
-`build/package-release`; `tools/package_linux.sh [--system-sdl]` makes the Linux `tar.gz`
-(it builds the pinned SDL 3.4.16 from its source archive, fetched once into `build/deps` and
-checked against its SHA-256, unless `--system-sdl`). Both compare the staged files with a fixed
-list, refuse anything else (and any `*.SQZ` / `*.TRK`), and check that every imported or needed
-library is in the package or part of the system. The version comes from `project(... VERSION)`.
+Use the shared engine packager's `desktop` command for Windows. See
+[packaging instructions](../../engine/docs/devices.md).
+`tools/package_linux.sh [--system-sdl]` builds the Linux tarball. It checks the pinned SDL source and the staged files.
 
 ## Version stamp
 

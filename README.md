@@ -1,5 +1,9 @@
 <h1 align="center">Prehistorik 2 Definitive</h1>
 
+1. Put `pre2_definitive.exe` in your original game folder.
+2. You can also put the original SQZ and TRK files in `game_data` beside the program.
+3. Start the program and choose your game folder if prompted.
+
 <p align="center"><b>The same game, tick for tick. Now native, smooth and in widescreen.</b></p>
 
 <p align="center">
@@ -444,9 +448,8 @@ then `cmake --build build --config Release`; the program is
 | `PRE2_GAME_DATA` | empty | the folder with the game files, for the tests that need them |
 | `PRE2_WERROR` | `OFF` | warnings are errors |
 
-`tools/package_release.sh` makes the Windows release ZIP into `dist/`. It
-stages a fixed list of files and stops on anything else, so a package can
-never hold game data.
+Use the shared engine packager for Windows. The newest checked build goes in `latest/`.
+See [packaging instructions](../engine/docs/devices.md).
 
 </details>
 

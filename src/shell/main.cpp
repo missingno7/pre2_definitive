@@ -59,6 +59,7 @@ constexpr int kExitTrap = 4;
 
 // ---- game data ----------------------------------------------------------------------------------
 
+#if defined(__ANDROID__) || defined(__vita__) || defined(__SWITCH__)
 struct DataFolder {
     std::filesystem::path dir;                   // empty: none found
     std::vector<std::filesystem::path> searched;
@@ -114,6 +115,8 @@ DataFolder find_game_data(const shell::Options& o) {
     }
     return r;
 }
+
+#endif
 
 // What check_game_files found, for the log and the error message: the missing files on one line,
 // every other file on its own.
@@ -201,9 +204,8 @@ void show_data_problem(const def::sdl::RunLog&, const std::string& message, cons
 }
 #else
 constexpr bool kTouchDevice = false, kConsole = false;
-constexpr const char* kDataHint = "Copy the original game files there (again, if they are damaged), or use --data DIR or the environment variable PRE2_GAME_DATA.";
+constexpr const char* kDataHint = "Choose a folder with the original Prehistorik 2 files.";
 
-void show_data_problem(const def::sdl::RunLog& log, const std::string& message, const std::string&) { platform::show_fatal_error(log, message); }
 #endif
 
 // The beginning of a long list, for a screen that cannot be scrolled. The log has all of it.
@@ -218,28 +220,22 @@ void show_data_problem(const def::sdl::RunLog& log, const std::string& message, 
 
 int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     const bool small_device = kTouchDevice || o.handheld;
-    DataFolder data = find_game_data(o);
-    // A console's folder is there from the first start on, empty.
-    if (data.dir.empty() || (kConsole && !holds_game_files(data.dir))) {
-        std::string msg = "Prehistorik 2: no game data folder found. Searched:\n";
-        for (const auto& p : data.searched) msg += "  " + p.string() + "\n";
-        msg += kDataHint;
-        const char* configured = std::getenv("PRE2_GAME_DATA");
-        if (!small_device && !log.terminal() && o.data.empty() && (!configured || !*configured) &&
-            o.selftest_seconds <= 0.0 && o.frames <= 0 && o.export_pack.empty() && o.check_pack.empty() && o.test_pack.empty()) {
-            data.dir = def::sdl::recover_data_folder("Prehistorik 2 game data", msg, platform::pref_path(),
-                [](const auto& folder) {
-                    const auto reports = assets::check_game_files(assets::FolderSource(folder));
-                    if (std::ranges::any_of(reports, stops_the_game)) throw std::runtime_error(describe_game_files(reports));
-                    return folder;
-                });
-        }
-        if (data.dir.empty() || (kConsole && !holds_game_files(data.dir))) {
-            platform::print_err("%s\n", msg.c_str());
-            if (o.selftest_seconds <= 0.0 && !log.terminal()) show_data_problem(log, msg, "No game files were found.");
-            return kExitGameData;
-        }
+#if defined(__ANDROID__) || defined(__vita__) || defined(__SWITCH__)
+    const auto data = find_game_data(o).dir;
+    if (data.empty() || (kConsole && !holds_game_files(data))) {
+        show_data_problem(log, kDataHint, "No game files were found.");
+        return kExitGameData;
     }
+#else
+    const bool interactive = o.selftest_seconds <= 0.0 && o.frames <= 0 &&
+                             o.export_pack.empty() && o.check_pack.empty() && o.test_pack.empty();
+    const auto data = def::sdl::player_data("Prehistorik 2 game data", "SPRITES.SQZ and the other Prehistorik 2 files",
+        def::sdl::directory(o.data.c_str()), platform::pref_path(), interactive, [](const auto& folder) {
+            const auto reports = assets::check_game_files(assets::FolderSource(folder));
+            return std::ranges::any_of(reports, stops_the_game) ? std::filesystem::path{} : folder;
+        });
+    if (data.empty()) return kExitGameData;
+#endif
 
     // Settings: defaults < file < command line (the command line is never saved).
     std::filesystem::path settings_path;
@@ -285,14 +281,19 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     std::string notes;   // the files that are not as a known release has them
     auto data_error = [&](const std::string& what) {
         const std::string msg = "Prehistorik 2: some of the original game files are missing or damaged.\n" + (kConsole ? first_lines(what, 8) : what) +
-                                "  folder searched: " + data.dir.string() +
+                                "  folder searched: " + data.string() +
                                 "\n" + kDataHint;
         platform::print_err("%s\n", msg.c_str());
-        if (o.selftest_seconds <= 0.0 && !log.terminal()) show_data_problem(log, msg, what);
+        if (o.selftest_seconds <= 0.0)
+#if defined(__ANDROID__) || defined(__vita__) || defined(__SWITCH__)
+            show_data_problem(log, msg, what);
+#else
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Prehistorik 2 game data", kDataHint, nullptr);
+#endif
         return kExitGameData;
     };
     try {
-        const std::vector<assets::FileReport> reports = assets::check_game_files(assets::FolderSource(data.dir));
+        const std::vector<assets::FileReport> reports = assets::check_game_files(assets::FolderSource(data));
         notes = describe_game_files(reports);
         if (std::any_of(reports.begin(), reports.end(), stops_the_game)) return data_error(notes);
         if (!notes.empty())
@@ -303,7 +304,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         GameConfig config = app::program_config();
         config.clock_year = read_clock_year(static_cast<unsigned>(o.year >= 0 ? o.year : calendar_year()));
         config.skippable_intro = s0.skip_intro;
-        session = std::make_unique<app::GameSession>(data.dir, config, so);
+        session = std::make_unique<app::GameSession>(data, config, so);
     } catch (const assets::AssetError& e) {
         return data_error(std::string("  ") + e.what() + "\n" + notes);
     } catch (const UnreachableQuirk& e) {
@@ -326,7 +327,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         platform::print_err("%s\n", e.what());
         return 2;
     }
-    platform::print_out("game data: %s\n", data.dir.string().c_str());
+    platform::print_out("game data: %s\n", data.string().c_str());
 
     auto p = std::make_unique<platform::Platform>(cfg);
     if (p->diagnostics().enabled) session->set_diagnostics(&p->diagnostics());

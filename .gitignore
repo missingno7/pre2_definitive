@@ -17,3 +17,4 @@ __pycache__/
 /tools/dev/
 /.claude/
 /dist/
+/latest/
