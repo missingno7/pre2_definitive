@@ -139,10 +139,9 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
             f.level_state = LevelStatePhase::ClearThenFinish;
             return true;
         }
-        // The way back out of a bonus room: the level that warps there (warp_return_level's quirk:
-        // from levels 13 and 15 it is no stage, and no warp exists there).
+        // A bonus room returns to the first stage that warps there.
         const u8 back = warp_return_level(level);
-        if (!on_world_map(back)) unreachable_quirk("UpdateLevelState: warp return scan past WarpLevelTable (R11)");
+        if (back == kNoWarpEntry) unreachable_quirk("UpdateLevelState: warp from a room without a return stage");
         s.game.current_level = back;
     }
     // An exit, or the way back from a bonus room: the exit sequence. An exit that the contact

@@ -20,8 +20,6 @@
 
 namespace pre2 {
 
-inline constexpr unsigned kLevelCount = 16;
-
 // The decoded files, loaded before the game starts. The original reads them from disk in the
 // middle of the program; here a load is a lookup, and what it does to the game state is done
 // by the simulation (load_level and friends).

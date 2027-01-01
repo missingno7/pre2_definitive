@@ -22,6 +22,7 @@
 #include "assets/store.hpp"
 #include "core/keys.hpp"
 #include "core/logical_time.hpp"
+#include "core/trap.hpp"
 #include "game/config.hpp"
 #include "runtime/game.hpp"
 
@@ -96,6 +97,19 @@ int main(int argc, char** argv) {
     }
     assets::FolderSource source(dir);
     assets::AssetStore store(source);
+
+    for (u8 level : {u8{kLevelCount}, u8{255}}) {
+        bool rejected = false;
+        try {
+            Game::Options options;
+            options.direct_start = Game::DirectStart{level, true};
+            Game game(store, GameConfig{}, options);
+            run_until(game, ms(2'000));
+        } catch (const UnreachableQuirk& e) {
+            rejected = std::string(e.what()) == "LevelStart: CurrentLevel beyond the 16 levels";
+        }
+        check(rejected, "invalid direct level is caught before entering its view or requesting its music");
+    }
 
     // The shipped demo log, as a game holds it before anything polls input.
     Game reference(store, GameConfig{}, Game::Options{});

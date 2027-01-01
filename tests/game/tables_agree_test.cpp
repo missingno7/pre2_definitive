@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "assets/exe_tables.hpp"
+#include "game/levels.hpp"
 #include "game/tables/frontend.hpp"
 #include "game/tables/level.hpp"
 #include "game/tables/palettes.hpp"
@@ -55,8 +56,16 @@ int main() {
         check(tables::kLevelMapRowsTable[i] == exe::kLevelMapRows[i], "level map rows", i);
         check(static_cast<unsigned char>(tables::kBackFileChar[i]) == exe::kBackFileChar[i], "backdrop file letter", i);
     }
-    for (std::size_t i = 0; i < tables::kWarpLevelTable.size(); ++i)
-        check(tables::kWarpLevelTable[i] == exe::kWarpLevel[i], "warp level", i);
+    for (unsigned stage = 0; stage < kWorldMapLevels; ++stage) {
+        check(warp_destination(stage) == exe::kWarpLevel[stage], "warp level", stage);
+    }
+    for (unsigned room = kWorldMapLevels; room <= kLevelCount; ++room) {
+        unsigned stage = 0;
+        while (stage < kWorldMapLevels && exe::kWarpLevel[stage] != room) ++stage;
+        const unsigned expected = stage < kWorldMapLevels ? stage : kNoWarpEntry;
+        check(warp_return_level(room) == expected, "warp return", room);
+    }
+    check(warp_return_level(kNoWarpEntry) == kNoWarpEntry, "warp return ignores no-entry marker", 0);
     for (std::size_t i = 0; i < tables::kMapNodes.size(); ++i)
         check(tables::kMapNodes[i].x == exe::kMapNode[2 * i] && tables::kMapNodes[i].y == exe::kMapNode[2 * i + 1], "map node", i);
 

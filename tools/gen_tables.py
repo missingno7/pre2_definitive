@@ -886,31 +886,6 @@ def b_bonus_item_class(g, spec):
     g.quirks.append(('kBonusItemClass[0x70]', 'the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0].', 'items-and-scoring.md; MODULE1 comment at StompPopupFrames'))
 
 
-def b_warp_reverse(g, spec):
-    rc = g.rc
-    base = rc.sym['DS']['WarpLevelTable']
-    cur = rc.sym['DS']['CurrentLevel']
-    res = []
-    for lvl in range(0x0A, 0x10):
-        o = base
-        while o < cur and rc.db(o) != lvl:
-            o += 1
-        res.append(o - base)          # at CurrentLevel the byte is lvl itself: always a match
-    L = comment_block(
-        '(ds:%04X.., 6 x u8): quirk: UpdateLevelState maps a warp from level 0Ah..0Fh back with an unbounded '
-        'equality scan of WarpLevelTable from its first byte; the result is the scan distance. Levels 0Dh and 0Fh '
-        'are not in the table: 0Dh matches inside LevelMusicSlot, and 0Fh reaches CurrentLevel (ds:%04X), which '
-        'holds the level itself, so the scan always stops there at the latest (unresolved R11: no warp exists on '
-        'those levels). Index = level - 0Ah.' % (base, cur))
-    L.append('inline constexpr std::array<u8, 6> kWarpReverseScan = {')
-    L += wrap_items(['0x%02X' % v for v in res], 6)
-    L.append('};')
-    g.emit('level', '\n'.join(L))
-    g.row([], 'ds:%04X..%04X' % (base, cur), cur - base + 1, 'kWarpReverseScan', 'std::array<u8, 6>', g.readers(spec),
-          'quirk: effective result of the unbounded reverse scan (R11)')
-    g.quirks.append(('kWarpReverseScan', 'reverse warp lookup scans WarpLevelTable without a bound; emitted as the resulting index per level 0Ah..0Fh (0Dh found in LevelMusicSlot, 0Fh at CurrentLevel itself).', 'level-progression.md; unresolved.md R11'))
-
-
 def b_level_files(g, spec):
     rc = g.rc
     lt = 0x2D8B
@@ -1061,7 +1036,7 @@ def b_sfx_length(g, spec):
 BUILDERS = {
     'idle_windows': b_idle_windows, 'weapons': b_weapons, 'vscroll_window': b_vscroll_window,
     'frame_metrics': b_frame_metrics, 'boss_ops': b_boss_ops, 'l5_row_ff': b_l5_row_ff,
-    'l9_schedule': b_l9_schedule, 'bonus_item_class': b_bonus_item_class, 'warp_reverse': b_warp_reverse,
+    'l9_schedule': b_l9_schedule, 'bonus_item_class': b_bonus_item_class,
     'level_files': b_level_files, 'trap_fill': b_trap_fill, 'stray_tile': b_stray_tile, 'sfx_length': b_sfx_length,
 }
 

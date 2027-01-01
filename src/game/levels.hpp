@@ -9,6 +9,8 @@
 
 namespace pre2 {
 
+inline constexpr unsigned kLevelCount = tables::kLevelMapRowsTable.size();
+
 inline constexpr u8 kLevelGorilla = 2;          // the gorilla; the stage goes on in kLevelGorillaPart2
 inline constexpr u8 kLevelNightForest = 3;      // a forest by night: its broken walls have rubble of their own
 inline constexpr u8 kLevelTower = 5;            // the tower: a sinking view down its shaft, the tree in the
@@ -39,19 +41,20 @@ constexpr bool on_world_map(unsigned level) { return level < kWorldMapLevels; }
 // tables::kWarpLevelTable's entry of a stage that has neither a bonus room nor a second part.
 inline constexpr u8 kNoWarpEntry = 0xFF;
 
-// Stages 1, 2, 3, 6 and 9 have an entry (a second part or a bonus room; stage 6's 0 only marks
-// it as two-part). `level` is on the world map.
-constexpr bool has_warp_entry(unsigned level) { return tables::kWarpLevelTable[level] != kNoWarpEntry; }
+// A stage's destination. Stage 6's zero entry marks it as two-part for the percentage rule.
+constexpr u8 warp_destination(unsigned level) {
+    return on_world_map(level) ? tables::kWarpLevelTable[level] : kNoWarpEntry;
+}
 
-// Where a warp from the stage `level` (on the world map) leads: its bonus room (10..12, 14),
-// or the table's entry when it has none (no warp exists there).
-constexpr u8 warp_destination(unsigned level) { return tables::kWarpLevelTable[level]; }
-
-// The stage a warp from level `level` (10..15) returns to. quirk (unresolved.md R11): the original
-// finds it with an unbounded equality scan of WarpLevelTable and takes the scan distance
-// (tables::kWarpReverseScan); from levels 13 and 15, which have no warp, the scan ends outside
-// the table, past the world map.
-constexpr u8 warp_return_level(unsigned level) { return tables::kWarpReverseScan[level - kWorldMapLevels]; }
+// The first stage whose warp leads here. The original scans past the table on a miss.
+// The second parts (13 and 15) leave by their exits and never ask for a warp back.
+constexpr u8 warp_return_level(unsigned level) {
+    if (level < kWorldMapLevels || level >= kLevelCount) return kNoWarpEntry;
+    for (u8 stage = 0; stage < kWorldMapLevels; ++stage) {
+        if (warp_destination(stage) == level) return stage;
+    }
+    return kNoWarpEntry;
+}
 
 // The level number the open exit leaves in CurrentLevel. The first part of a two-part stage
 // leaves through the number below its second part (the level then advances by one, without the
@@ -74,6 +77,6 @@ constexpr bool keeps_half_of_previous_totals(unsigned level) { return level > kW
 
 // A stage with a second part or a bonus room counts its totals twice, so that what the next level
 // halves is the stage's own share.
-constexpr bool doubles_percent_totals(unsigned level) { return on_world_map(level) && has_warp_entry(level); }
+constexpr bool doubles_percent_totals(unsigned level) { return warp_destination(level) != kNoWarpEntry; }
 
 }  // namespace pre2

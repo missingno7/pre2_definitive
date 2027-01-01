@@ -358,6 +358,7 @@ void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture,
 
 // LoadLevel.
 void load_level(Sim& g, u8 level) {
+    if (level >= kLevelCount) unreachable_quirk("LoadLevel: CurrentLevel beyond the 16 levels");
     GameState& s = g.st;
     s.game.current_level = level;
     if (keeps_half_of_previous_totals(level)) {

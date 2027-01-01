@@ -76,7 +76,6 @@ Other pointer conversions:
 | PowersOfTen | ds:6F5E | 40 | `kPowersOfTen` | `std::array<PowerOfTen, 10>` | FormatDecimal32 |  |
 | BonusLetterPositions | ds:6F86 | 10 | `kBonusLetterPositions` | `std::array<u16, 5>` | UpdateHud |  |
 | WarpLevelTable | ds:2CF6 | 10 | `kWarpLevelTable` | `std::array<u8, 10>` | LoadLevel, UpdateLevelState |  |
-| (no label) | ds:2CF6..2D8A | 149 | `kWarpReverseScan` | `std::array<u8, 6>` | UpdateLevelState | quirk: effective result of the unbounded reverse scan (R11) |
 | LevelPaletteTable | ds:2D00 | 32 | `kLevelPaletteIndex` | `std::array<u8, 16>` | CheckVgaAdapter, SetLevelPalette, SetLevelVideoMode, StepPaletteFade |  |
 | LevelMusicSlot | ds:2D20 | 16 | `kLevelMusicSlot` | `std::array<u8, 16>` | LevelRestart, LevelStart |  |
 | LevelMapRowsTable | ds:2D30 | 16 | `kLevelMapRowsTable` | `std::array<u8, 16>` | LoadLevelTileSet |  |
@@ -186,7 +185,6 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 | `kTreeBranchAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
 | `kTreeBranchAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
 | `kBonusItemClass[0x70]` | the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0]. | items-and-scoring.md; MODULE1 comment at StompPopupFrames |
-| `kWarpReverseScan` | reverse warp lookup scans WarpLevelTable without a bound; emitted as the resulting index per level 0Ah..0Fh (0Dh found in LevelMusicSlot, 0Fh at CurrentLevel itself). | level-progression.md; unresolved.md R11 |
 | `kGliderStateHandlers[8]` | glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
 | `kProjectileKindHandlers[2..3]` | kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them. | player.c header |
 | `kSideTileHandlers[3..12], kGroundTileHandlers[7..9]` | side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables. | physics-and-collision.md 7, 8 |

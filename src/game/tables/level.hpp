@@ -17,15 +17,6 @@ inline constexpr std::array<u8, 10> kWarpLevelTable = {
     0xFF, 0x0C, 0x0B, 0x0A, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0x0E,
 };
 
-// (ds:2CF6.., 6 x u8): quirk: UpdateLevelState maps a warp from level 0Ah..0Fh back with an
-// unbounded equality scan of WarpLevelTable from its first byte; the result is the scan distance.
-// Levels 0Dh and 0Fh are not in the table: 0Dh matches inside LevelMusicSlot, and 0Fh reaches
-// CurrentLevel (ds:2D8A), which holds the level itself, so the scan always stops there at the
-// latest (unresolved R11: no warp exists on those levels). Index = level - 0Ah.
-inline constexpr std::array<u8, 6> kWarpReverseScan = {
-    0x03, 0x02, 0x01, 0x2F, 0x09, 0x94,
-};
-
 // LevelPaletteTable (ds:2D00, 16 x pointer -> u8 block index of kLevelPaletteBank): level -> block
 // of kLevelPaletteBank (the image holds DATA pointers 2AACh + 48 * block); block = (p - 2AACh) / 48
 inline constexpr std::array<u8, 16> kLevelPaletteIndex = {

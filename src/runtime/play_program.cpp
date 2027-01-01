@@ -98,10 +98,12 @@ namespace play {
 // overwrites the slots anyway: omitted.
 void begin_level_start(Sim& g) {
     GameState& s = g.st;
+    const u8 level = s.game.current_level;
+    if (level >= kLevelCount) unreachable_quirk("LevelStart: CurrentLevel beyond the 16 levels");
     // c/game.c LevelStart: the widescreen simulation's request is latched here, once per level.
     begin_level_view(g);
-    activate_resource_slot(g, tables::kLevelMusicSlot[s.game.current_level]);
-    if (on_world_map(s.game.current_level)) reset_level_picture(g);
+    activate_resource_slot(g, tables::kLevelMusicSlot[level]);
+    if (on_world_map(level)) reset_level_picture(g);
     s.flow.level_start = LevelStartPhase::Head;
 }
 
@@ -114,7 +116,6 @@ Pace step_level_start(Sim& g, const FlowHooks& hooks) {
             FlowEvent e;
             e.kind = FlowEventKind::LevelStart;
             hooks.fire(e);
-            if (s.game.current_level >= kLevelCount) unreachable_quirk("LevelStart: CurrentLevel beyond the 16 levels");
             load_level(g, s.game.current_level);
             set_level_palette(g);
             reset_level_state(g);

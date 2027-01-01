@@ -330,7 +330,6 @@ add(kind='array', header='items', name='kBonusLetterPositions', labels=['BonusLe
 add(kind='array', header='level', name='kWarpLevelTable', labels=['WarpLevelTable'], ds=0x2CF6, count=10, elem='u8',
     doc='stage 0..9 -> warp destination level (0Ah..0Eh), FFh = none; entry 6 = 00h only marks stage 6 as two-part for the percent totals',
     readers=['UpdateLevelState', 'LoadLevel'])
-add(kind='custom', header='level', name='kWarpReverseScan', builder='warp_reverse', labels=[], readers=['UpdateLevelState'])
 add(kind='refarray', header='level', name='kLevelPaletteIndex', labels=['LevelPaletteTable'], ds=0x2D00, count=16,
     block=(0x2AAC, 48, 12, 'kLevelPaletteBank'),
     doc='level -> block of kLevelPaletteBank (the image holds DATA pointers 2AACh + 48 * block)',
