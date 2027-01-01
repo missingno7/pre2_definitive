@@ -192,7 +192,6 @@ private:
     std::vector<assets::LevelAssets> levels_;
     SimAssets sim_assets_;
     std::unique_ptr<GameState> st_;
-    std::unique_ptr<SlotIdentityCheck> slot_identity_check_;
     StepOutput out_;
     Scheduler sched_;
     audio::Engine engine_;
@@ -202,6 +201,8 @@ private:
     u64 scene_seen_ = 0;               // StepOutput::scene_serial at the last collect_scene
     std::array<assets::Rgb6, 256> newest_palette_{};   // the palette of the newest collected publication
     std::array<assets::Rgb6, 256> prior_palette_{};    // the palette before the newest collected entry
+    // Keep the optional diagnostic after the hot scheduler and output storage.
+    std::unique_ptr<SlotIdentityCheck> slot_identity_check_;
     bool quit_requested_ = false;
 };
 
