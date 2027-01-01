@@ -973,7 +973,10 @@ def b_stray_tile(g, spec):
     rc = g.rc
     w0 = rc.sym['DS']['FrameWidths']
     off = 0
-    target = 0x27E20
+    with open(os.path.join(ROOT, 'src', 'assets', 'level.hpp'), encoding='utf-8') as header:
+        source = re.search(r'\bkStrayTileSheetOffset\s*=\s*(0x[0-9A-Fa-f]+)', header.read())
+    need(source is not None, 'missing kStrayTileSheetOffset in assets/level.hpp')
+    target = int(source[1], 16)
     frame = None
     i = 0
     while rc.db(w0 + 2 * i) != 0:
@@ -988,21 +991,8 @@ def b_stray_tile(g, spec):
         i += 1
     need(frame == (0x19F, 2, 43), 'stray tile graphic: expected frame 19Fh block 2 byte 43, got %r' % (frame,))
     need(frame[2] + 128 <= wb * ht, 'stray tile graphic crosses a block boundary')
-    L = comment_block(
-        'The stray tile graphic (proximity-trap-residue.md 7.4): every tile id whose TileIndexTable word is FFFFh '
-        '(level 8: 12h; level 0Dh: 64h, 66h, 6Fh, 70h, 74h, D3h) gets the 128 bytes at this byte offset of the '
-        'expanded sprite sheet (frames in kFrameMetrics order, each a mask block then four plane blocks of '
-        'ceil(width / 8) * height bytes). The offset falls at byte 43 of frame 19Fh\'s block 2, the plane-1 '
-        'block (block 0 is the mask, blocks 1..4 planes 0..3); the 128 bytes lie inside that block. Bytes 32p..32p+31 are plane p, two bytes per row '
-        'over 16 rows, bit 7 leftmost. Derived from SPRITES.SQZ, not embedded.')
-    L.append('inline constexpr u32 kStrayTileGraphicSheetOffset = 0x%05X;' % target)
-    L.append('inline constexpr u16 kStrayTileGraphicSize = 128;')
-    L.append('inline constexpr u16 kStrayTileGraphicFrame = 0x%03X;   // checked against kFrameMetrics' % frame[0])
-    L.append('inline constexpr u8 kStrayTileGraphicBlock = %d;         // 0 = mask, 1..4 = planes' % frame[1])
-    L.append('inline constexpr u16 kStrayTileGraphicBlockByte = %d;' % frame[2])
-    g.emit('level', '\n'.join(L))
-    g.row([], 'spec', 128, 'kStrayTileGraphicSheetOffset (+ frame/block/byte)', 'u32 / u16 / u8 constants',
-          ['UploadSpriteTiles'], 'proximity-trap-residue.md 7.4; location derived from kFrameMetrics, pixels come from SPRITES.SQZ')
+    g.row([], 'spec', 128, 'assets::kStrayTileSheetOffset', 'std::size_t',
+          ['UploadSpriteTiles'], 'proximity-trap-residue.md 7.4. The asset loader uses the original sprite sheet.')
 
 
 def b_sfx_length(g, spec):

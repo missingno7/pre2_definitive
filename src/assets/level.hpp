@@ -142,8 +142,8 @@ struct LevelTiles {
     // graphic[t] = pixels of tile id t: TileIndexTable[t] < 100h -> file graphic, else UNION graphic - 100h.
     // 0xFFFF is read like any word >= 0x100 and lands on the stray graphic (kStrayTileSheetOffset): the 128
     // bytes at that offset of the expanded sprite sheet, decoded as any tile; it is classified (and may take a
-    // masked class) like every other tile. This needs the sprite sheet: build_level_tiles without one (or a
-    // UNION index beyond the sheet) leaves the id blank (all colour 0, kTileTransparent), which no map cell uses.
+    // masked class) like every other tile. Building a synthetic level without a sprite sheet leaves
+    // these ids blank.
     std::vector<Tile16> graphic;                 // 256 entries
     std::array<u8, kTileIdCount> tile_class{};   // TileClassTable
     std::vector<TileMask> masks;                 // one per masked class, in class order
@@ -162,8 +162,8 @@ struct LevelTiles {
 constexpr std::size_t kStrayTileSheetOffset = 0x27E20;
 
 // ClassifyTileCache + BuildAnimatedTileTables over the level's graphics. `shared` is UNION.SQZ, `sprites`
-// the decoded SPRITES.SQZ (source of the stray graphic of 0xFFFF ids; nullptr = none, such ids stay blank).
-// Pure function: usable for a level constructed without files.
+// the decoded SPRITES.SQZ (source of the stray graphic of 0xFFFF ids). Throws AssetError(Corrupt)
+// for a missing graphic or an animation triple that extends past the tile table.
 LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, const SpriteSheet* sprites = nullptr);
 
 // ---- typed state block ---------------------------------------------------------------------------

@@ -84,17 +84,4 @@ inline constexpr std::array<std::array<u8, 4>, 6> kTrapFillLevel13Width4 = {{
     {0xDC, 0xBC, 0x33, 0x74}, {0xD3, 0x1F, 0xA6, 0x9C}, {0xDF, 0xE3, 0x0D, 0x9E},
 }};
 
-// The stray tile graphic (proximity-trap-residue.md 7.4): every tile id whose TileIndexTable word
-// is FFFFh (level 8: 12h; level 0Dh: 64h, 66h, 6Fh, 70h, 74h, D3h) gets the 128 bytes at this byte
-// offset of the expanded sprite sheet (frames in kFrameMetrics order, each a mask block then four
-// plane blocks of ceil(width / 8) * height bytes). The offset falls at byte 43 of frame 19Fh's
-// block 2, the plane-1 block (block 0 is the mask, blocks 1..4 planes 0..3); the 128 bytes lie
-// inside that block. Bytes 32p..32p+31 are plane p, two bytes per row over 16 rows, bit 7 leftmost.
-// Derived from SPRITES.SQZ, not embedded.
-inline constexpr u32 kStrayTileGraphicSheetOffset = 0x27E20;
-inline constexpr u16 kStrayTileGraphicSize = 128;
-inline constexpr u16 kStrayTileGraphicFrame = 0x19F;   // checked against kFrameMetrics
-inline constexpr u8 kStrayTileGraphicBlock = 2;         // 0 = mask, 1..4 = planes
-inline constexpr u16 kStrayTileGraphicBlockByte = 43;
-
 }  // namespace pre2::tables

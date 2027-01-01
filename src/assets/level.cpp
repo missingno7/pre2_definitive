@@ -1,6 +1,5 @@
 #include "assets/level.hpp"
 
-#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -134,41 +133,33 @@ LevelFile decode_level_file(std::span<const u8> d, int map_rows, const std::stri
 
 LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, const SpriteSheet* sprites) {
     LevelTiles r;
-    std::optional<Tile16> stray;   // UploadSpriteTiles reads index 0xFFFF as shared graphic 0xFEFF: past the sheet, into the sprites
+    Tile16 stray{};
     if (sprites) {
         const std::vector<u8> b = sprites->expanded_bytes(kStrayTileSheetOffset, kTileBytes);
-        if (b.size() == kTileBytes) stray = decode_tile(b);
+        stray = decode_tile(b);
     }
     r.graphic.resize(kTileIdCount);
-    std::array<bool, kTileIdCount> valid{};
 
     // LoadLevelTileSet + UploadSpriteTiles: tile id t takes the graphic TileIndexTable[t] names.
     for (std::size_t t = 0; t < kTileIdCount; ++t) {
         const u16 index = level.tile_index[t];
         if (index < kSharedGraphicBase) {
-            if (index < level.graphics.size()) {
-                r.graphic[t] = level.graphics[index];
-                valid[t] = true;
-            }
+            if (index >= level.graphics.size())
+                throw AssetError(AssetError::Kind::Corrupt, "level tile cache", "tile index past the level's graphics");
+            r.graphic[t] = level.graphics[index];
         } else if (index == kUnusedTileIndex) {
-            if (stray) {
-                r.graphic[t] = *stray;
-                valid[t] = true;
-            }
-        } else if (static_cast<std::size_t>(index - kSharedGraphicBase) < shared.tiles.size()) {
-            r.graphic[t] = shared.tiles[static_cast<std::size_t>(index - kSharedGraphicBase)];
-            valid[t] = true;
+            r.graphic[t] = stray;
+        } else {
+            const auto shared_index = static_cast<std::size_t>(index - kSharedGraphicBase);
+            if (shared_index >= shared.tiles.size())
+                throw AssetError(AssetError::Kind::Corrupt, "level tile cache", "tile index past UNION.SQZ graphics");
+            r.graphic[t] = shared.tiles[shared_index];
         }
     }
 
     // ClassifyTileCache: the colour-0 mask of each slot, in tile-id order.
     unsigned mixed = 1;
     for (std::size_t t = 0; t < kTileIdCount; ++t) {
-        if (!valid[t]) {
-            r.tile_class[t] = kTileTransparent;
-            r.grid_dirty = true;
-            continue;
-        }
         TileMask m;
         u8 all = 0xFF, any = 0;
         for (std::size_t y = 0; y < 16; ++y) {
@@ -196,33 +187,22 @@ LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, co
 
     // BuildAnimatedTileTables. A tile id flagged as an animation start begins a triple t, t+1,
     // t+2: phase p shows tile t + (k + p) mod 3 at member k, and the three are flagged animated.
-    // The original writes the three phase tables and the flag table back to back, 256 bytes
-    // each, without bounds: replayed on one flat buffer so that a triple at tile id FEh/FFh
-    // overlaps the next table exactly as in the original.
-    constexpr std::size_t kTable = kTileIdCount;
-    constexpr std::size_t kFlagTable = 3 * kTable;
-    std::array<u8, 4 * kTable> tables{};
-    auto put = [&tables](std::size_t at, u8 v) {
-        if (at < tables.size()) tables[at] = v;   // stores beyond the tables hit unrelated memory in the original
-    };
     for (std::size_t tile = 0; tile < kTileIdCount; ++tile) {
         if (!(level.tile_props.flags[tile] & kTileFlagAnimStart)) {
-            for (std::size_t phase = 0; phase < 3; ++phase) put(phase * kTable + tile, static_cast<u8>(tile));
-            put(kFlagTable + tile, 0);
-        } else {
-            r.anim_visible = true;
-            for (std::size_t member = 0; member < 3; ++member) {
-                for (std::size_t phase = 0; phase < 3; ++phase)
-                    put(phase * kTable + tile + member, static_cast<u8>(tile + (member + phase) % 3));
-                put(kFlagTable + tile + member, 1);
-            }
-            tile += 2;
+            for (auto& phase : r.anim_phase) phase[tile] = static_cast<u8>(tile);
+            continue;
         }
+        // A start in the last two entries would overwrite neighbouring tables in the original.
+        if (tile + 2 >= kTileIdCount)
+            throw AssetError(AssetError::Kind::Corrupt, "tile animation", "animated triple extends past tile 255");
+        r.anim_visible = true;
+        for (std::size_t member = 0; member < 3; ++member) {
+            for (std::size_t phase = 0; phase < 3; ++phase)
+                r.anim_phase[phase][tile + member] = static_cast<u8>(tile + (member + phase) % 3);
+            r.anim_flag[tile + member] = 1;
+        }
+        tile += 2;
     }
-    for (std::size_t p = 0; p < 3; ++p) {
-        for (std::size_t t = 0; t < kTileIdCount; ++t) r.anim_phase[p][t] = tables[p * kTable + t];
-    }
-    for (std::size_t t = 0; t < kTileIdCount; ++t) r.anim_flag[t] = tables[kFlagTable + t];
     return r;
 }
 

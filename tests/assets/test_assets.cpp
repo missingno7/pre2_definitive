@@ -602,6 +602,28 @@ void test_errors(const FolderSource& src) {
     const LevelTiles t = build_level_tiles(lf, TileSheet{});   // no sprite sheet: FFFFh ids stay blank
     CHECK_EQ(t.tile_class[0], kTileTransparent);   // an all-colour-0 tile
     CHECK(!t.anim_visible);
+
+    lf.tile_props.flags[253] = kTileFlagAnimStart;
+    lf.tile_props.flags[255] = kTileFlagAnimStart;  // already part of the triple starting at 253
+    const LevelTiles animated = build_level_tiles(lf, TileSheet{});
+    CHECK(animated.anim_visible);
+    CHECK_EQ(animated.anim_phase[1][255], 253);
+    lf.tile_props.flags[253] = 0;
+    try {
+        build_level_tiles(lf, TileSheet{});
+        CHECK(false);
+    } catch (const AssetError& e) {
+        CHECK(e.kind() == AssetError::Kind::Corrupt);
+    }
+
+    lf.tile_props.flags[255] = 0;
+    lf.tile_index[0] = 0x100;
+    try {
+        build_level_tiles(lf, TileSheet{});
+        CHECK(false);
+    } catch (const AssetError& e) {
+        CHECK(e.kind() == AssetError::Kind::Corrupt);
+    }
 }
 
 // ---- typed state block ---------------------------------------------------------------------------

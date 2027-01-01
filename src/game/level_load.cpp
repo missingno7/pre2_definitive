@@ -8,14 +8,12 @@
 #include <vector>
 
 #include "assets/level.hpp"
-#include "assets/sprites.hpp"
 #include "core/trap.hpp"
 #include "game/effects.hpp"
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
 #include "game/sim.hpp"
 #include "game/tables/level.hpp"
-#include "game/tables/sprites.hpp"
 
 namespace pre2 {
 namespace {
@@ -27,64 +25,6 @@ using assets::Tile16;
 constexpr u8 pixel_bit(unsigned b) { return static_cast<u8>(0x80u >> b); }
 constexpr std::size_t kPlaneBytes = 8000;
 constexpr std::size_t kRowBytes = 40;
-
-// ---- the stray cache graphic of TileIndexTable words 0xFFFF (proximity-trap-residue.md 7.4) ------
-
-// Byte offset of the stray graphic in the expanded sprite sheet, recomputed from the frame table:
-// frames in table order, each a mask block and four plane blocks of (width / 8) * height bytes.
-constexpr u32 stray_graphic_sheet_offset() {
-    u32 off = 0;
-    for (u16 f = 0; f < tables::kStrayTileGraphicFrame; ++f) {
-        const tables::FrameMetrics& m = tables::kFrameMetrics[f];
-        off += 5u * ((m.width + 7u) / 8u) * m.height;
-    }
-    const tables::FrameMetrics& m = tables::kFrameMetrics[tables::kStrayTileGraphicFrame];
-    return off + tables::kStrayTileGraphicBlock * ((m.width + 7u) / 8u) * m.height + tables::kStrayTileGraphicBlockByte;
-}
-static_assert(stray_graphic_sheet_offset() == tables::kStrayTileGraphicSheetOffset);
-static_assert(tables::kStrayTileGraphicBlock == 2);   // block 2 = plane 1 (block 0 is the mask)
-
-constexpr u32 stray_block_bytes() {
-    const tables::FrameMetrics& m = tables::kFrameMetrics[tables::kStrayTileGraphicFrame];
-    return ((m.width + 7u) / 8u) * m.height;
-}
-static_assert(tables::kStrayTileGraphicBlockByte + tables::kStrayTileGraphicSize <= stray_block_bytes());
-
-// UploadSpriteTiles with a TileIndexTable word 0xFFFF reads the tile graphic from a sheet offset
-// that wraps into frame 19Fh: 128 bytes from byte 43 of that frame's plane-1 block, taken as a
-// tile graphic (bytes 32p..32p+31 = plane p, two bytes per row, bit 7 leftmost).
-Tile16 stray_tile_graphic(const assets::SpriteSheet& sheet) {
-    const u16 frame = tables::kStrayTileGraphicFrame;
-    if (sheet.size() <= frame) unreachable_quirk("stray tile graphic: sprite sheet without frame 19Fh");
-    const assets::SpriteFrame& fr = sheet[frame];
-    const tables::FrameMetrics& m = tables::kFrameMetrics[frame];
-    if (fr.width != m.width || fr.height != m.height) {
-        unreachable_quirk("stray tile graphic: sprite sheet frame 19Fh differs from kFrameMetrics");
-    }
-    const unsigned row_bytes = fr.row_bytes();
-    // Byte q of the frame's plane-1 block: colour bit 1 of eight pixels.
-    auto plane1_byte = [&](unsigned q) {
-        const unsigned row = q / row_bytes;
-        const unsigned col = (q % row_bytes) * 8;
-        u8 v = 0;
-        for (unsigned b = 0; b < 8; ++b) {
-            const unsigned x = col + b;
-            if (x < fr.width && (fr.at(static_cast<int>(x), static_cast<int>(row)) & 0x02) != 0) v |= pixel_bit(b);
-        }
-        return v;
-    };
-    Tile16 t;
-    for (unsigned i = 0; i < tables::kStrayTileGraphicSize; ++i) {
-        const u8 byte = plane1_byte(tables::kStrayTileGraphicBlockByte + i);
-        const unsigned plane = i / 32;
-        const unsigned row = (i % 32) / 2;
-        const unsigned half = i % 2;
-        for (unsigned b = 0; b < 8; ++b) {
-            if ((byte & pixel_bit(b)) != 0) t.pixels[row * 16 + half * 8 + b] |= static_cast<u8>(1u << plane);
-        }
-    }
-    return t;
-}
 
 // ---- the map's memory (the original's level segment) --------------------------------------------
 
@@ -148,72 +88,6 @@ namespace {
 // MapRows that LoadLevel then overwrites with a word of video memory, beyond any view or map read.
 void overlay_backdrop(Sim& g, const assets::IndexedImage& back) {
     decode_picture_into_map_memory(g, back, std::size_t{g.st.level.map_rows} << 8);
-}
-
-// ---- tile cache classification -------------------------------------------------------------------
-
-// The graphic UploadSpriteTiles / LoadLevelTileSet put into the cache slot of tile id `t`: a tile
-// word below 100h is a graphic of the level file, a larger one a graphic of UNION.SQZ.
-const Tile16& cache_graphic(const Sim& g, const assets::LevelFile& file, const Tile16& stray, unsigned t) {
-    const u16 w = file.tile_index[t];
-    if (w < 0x100) {
-        if (w >= file.graphics.size()) unreachable_quirk("LoadLevelTileSet: tile word past the file graphics");
-        return file.graphics[w];
-    }
-    if (w == assets::kUnusedTileIndex) return stray;   // quirk: proximity-trap-residue.md 7.4
-    const std::vector<Tile16>& shared = g.game_assets().shared_tiles.tiles;
-    if (static_cast<std::size_t>(w - 0x100) >= shared.size()) {
-        unreachable_quirk("UploadSpriteTiles: tile word past UNION.SQZ (cache graphic from unmodelled memory)");
-    }
-    return shared[w - 0x100];
-}
-
-// ClassifyTileCache: per tile id in order, by its colour-0 (transparent) pixels: none = class 0
-// (opaque), all = class 1 (empty), some = the next masked class from 2 on (the count is a byte
-// and wraps). Classes 1 and masked set GridDirtyFlag (never cleared here).
-void classify_tile_cache(Sim& g, const assets::LevelFile& file) {
-    const Tile16 stray = stray_tile_graphic(g.game_assets().sprites);
-    u8 masked_class = 1;
-    for (unsigned t = 0; t < assets::kTileIdCount; ++t) {
-        const Tile16& gfx = cache_graphic(g, file, stray, t);
-        const auto transparent = std::count(gfx.pixels.begin(), gfx.pixels.end(), u8{0});
-        if (transparent == 0) {
-            g.st.level.tile_class_table[t] = 0;
-        } else if (transparent == static_cast<std::ptrdiff_t>(gfx.pixels.size())) {
-            g.st.level.tile_class_table[t] = 1;
-            g.st.tile_view.overlay_tiles_in_view = 1;
-        } else {
-            ++masked_class;
-            g.st.level.tile_class_table[t] = masked_class;
-            g.st.tile_view.overlay_tiles_in_view = 1;
-        }
-    }
-    g.st.tile_view.prev_camera_col = kRedrawRequestAtLoad;   // the next frame redraws everything
-}
-
-// BuildAnimatedTileTables: every tile is its own frame in the three phase tables, except an
-// animated triple: a tile t with kTileFlagAnimStart and the two after it cycle t -> t+1 -> t+2
-// (phase p shows t + (i + p) mod 3 for tile t + i). AnimVisibleFlag = 1 when any triple exists.
-void build_animated_tile_tables(Sim& g) {
-    LevelState& lv = g.st.level;
-    bool any_animated = false;
-    for (unsigned t = 0; t < assets::kTileIdCount; ++t) {
-        if ((lv.tables.tile_flags_table[t] & assets::kTileFlagAnimStart) == 0) {
-            for (auto& phase : lv.anim_phase_tables) phase[t] = static_cast<u8>(t);
-            lv.anim_tile_flags[t] = 0;
-            continue;
-        }
-        // quirk: a triple starting at FEh or FFh writes past the 256-byte tables (into the
-        // next phase table, AnimTileFlags and IrisPointX); no shipped level has one.
-        if (t > 0xFD) unreachable_quirk("BuildAnimatedTileTables: animated triple past tile FDh");
-        any_animated = true;
-        for (unsigned p = 0; p < 3; ++p) {
-            for (unsigned i = 0; i < 3; ++i) lv.anim_phase_tables[p][t + i] = static_cast<u8>(t + (i + p) % 3);
-        }
-        for (unsigned i = 0; i < 3; ++i) lv.anim_tile_flags[t + i] = 1;
-        t += 2;
-    }
-    g.st.tile_view.animated_tiles_in_view = any_animated ? 1 : 0;
 }
 
 // ---- level fix-ups ---------------------------------------------------------------------------------
@@ -386,11 +260,15 @@ void load_level(Sim& g, u8 level) {
     s.level.tables = la.state.tables;
     s.live = la.state.block;
 
-    // The VRAM stash, UNION.SQZ over the level segment, UploadSpriteTiles, the copy-back and the
-    // backdrop load leave no game state but the tile cache, which ClassifyTileCache reads.
+    // The asset loader resolves graphics and tile animation once. Retain the original view's
+    // initial redraw state when this level becomes active.
     overlay_backdrop(g, la.backdrop);
-    build_animated_tile_tables(g);
-    classify_tile_cache(g, la.file);
+    s.level.anim_phase_tables = la.tiles.anim_phase;
+    s.level.anim_tile_flags = la.tiles.anim_flag;
+    s.level.tile_class_table = la.tiles.tile_class;
+    s.tile_view.animated_tiles_in_view = la.tiles.anim_visible;
+    if (la.tiles.grid_dirty) s.tile_view.overlay_tiles_in_view = 1;
+    s.tile_view.prev_camera_col = kRedrawRequestAtLoad;
     s.life.wind = WindLife{tables::kLevelWindScript[s.game.current_level], 0};
     s.level.checkpoint_x = s.live.header.level_start_x;
     s.level.checkpoint_y = s.live.header.level_start_y;
