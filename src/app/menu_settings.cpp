@@ -79,7 +79,7 @@ constexpr std::array fields{
 constexpr std::array pad_codes{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
     SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
     SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
-    SDL_GamepadButton(SDL_GAMEPAD_BUTTON_COUNT), SDL_GamepadButton(SDL_GAMEPAD_BUTTON_COUNT + 1)};
+    def::sdl::left_trigger_button, def::sdl::right_trigger_button};
 
 SDL_Scancode scancode(Key key) {
     const auto* name = def::keyboard::by_pc(key_index(key));
@@ -130,6 +130,7 @@ bool MenuBindings::bind(std::size_t i, std::size_t slot, SDL_GamepadButton butto
 }
 bool MenuBindings::load_bindings(std::span<const def::sdl::ActionBinding> rows) {
     auto next = *settings;
+    std::array<bool, kPadSlots> used{};
     for (const auto& b : rows) {
         const auto i = std::ranges::find(action_ids, b.id) - action_ids.begin();
         const auto a = Action(i);
@@ -144,6 +145,8 @@ bool MenuBindings::load_bindings(std::span<const def::sdl::ActionBinding> rows) 
             if ((b.button != SDL_GAMEPAD_BUTTON_INVALID && one == PadSlot::Count) ||
                 (b.alternate_button != SDL_GAMEPAD_BUTTON_INVALID && two == PadSlot::Count)) return false;
             if (a == Action::Menu && one == PadSlot::Count && two == PadSlot::Count) return false;
+            for (const auto button : {one, two})
+                if (button != PadSlot::Count && std::exchange(used[unsigned(button)], true)) return false;
             next.buttons[i - unsigned(Action::Jump)] = {one, two};
         }
     }
@@ -151,14 +154,4 @@ bool MenuBindings::load_bindings(std::span<const def::sdl::ActionBinding> rows) 
     settings->buttons = next.buttons;
     return true;
 }
-std::optional<SDL_GamepadButton> MenuBindings::axis_button(const SDL_GamepadAxisEvent& e) {
-    if (e.axis != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && e.axis != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) return {};
-    const auto i = e.axis - SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
-    auto& owner = trigger_owners_[i];
-    if (e.value <= 9000 && owner == e.which) owner = 0;
-    if (e.value < 16000 || owner) return {};
-    owner = e.which;
-    return SDL_GamepadButton(SDL_GAMEPAD_BUTTON_COUNT + i);
-}
-
 } // namespace pre2::app

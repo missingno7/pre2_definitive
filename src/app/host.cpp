@@ -93,10 +93,8 @@ void Host::layout_menus() {
 }
 
 bool Host::menu_event(const SDL_Event& event, std::optional<def::PointerSample> position, PadStyle style) {
-    if (event.type == SDL_EVENT_GAMEPAD_REMOVED) store_.bindings().release_pad(event.gdevice.which);
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WILL_ENTER_BACKGROUND ||
         event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
-        store_.bindings().release_triggers();
         return menu_.event(event);
     }
     if ((event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
