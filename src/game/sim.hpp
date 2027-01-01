@@ -28,11 +28,14 @@ struct SimAssets {
     std::array<const assets::LevelAssets*, kLevelCount> levels{};
 };
 
+class SlotIdentityCheck;
+
 struct Sim {
     GameState& st;
     const SimAssets& assets;
     const GameConfig& cfg;
     StepOutput& out;
+    SlotIdentityCheck* slot_identity_check = nullptr;
 
     const assets::GameAssets& game_assets() const { return *assets.game; }
     const assets::LevelAssets& level_assets(unsigned level) const { return *assets.levels[level]; }

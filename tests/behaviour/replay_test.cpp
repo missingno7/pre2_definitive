@@ -559,6 +559,7 @@ public:
         : c_(c), store_(store), catalog_(catalog), route_(route) {
         if (catalog_) catalog_->audit.route(c.id);
         Game::Options o;
+        o.check_slot_identities = true;
         Game::DirectStart ds;
         ds.level = static_cast<u8>(c.from_level >= 0 ? c.from_level : c.level);
         ds.expert = c.from_level >= 0 ? c.from_expert : c.expert;
@@ -877,7 +878,6 @@ std::string fnv64(const std::vector<u8>& d) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    pre2::set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     std::string data, only;
     auto report = def::catalog_report_path();
     std::vector<std::string> paths;

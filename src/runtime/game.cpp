@@ -6,6 +6,7 @@
 
 #include "core/trap.hpp"
 #include "game/input.hpp"
+#include "game/present.hpp"
 
 namespace pre2 {
 
@@ -73,6 +74,7 @@ Game::Game(const assets::AssetStore& store, const GameConfig& config, Options op
       options_(std::move(options)),
       st_(std::make_unique<GameState>()),
       engine_(engine_assets(store)) {
+    if (options_.check_slot_identities) slot_identity_check_ = std::make_unique<SlotIdentityCheck>();
     // Every level decoded up front: the original's loads become zero-time lookups.
     levels_.reserve(kLevelCount);
     for (unsigned i = 0; i < kLevelCount; ++i) levels_.push_back(store_.load_level(static_cast<int>(i)));
@@ -94,7 +96,7 @@ bool Game::request_wide_simulation(u16 width) {
 
 Game::~Game() = default;
 
-Sim Game::sim() { return Sim{*st_, sim_assets_, cfg_, out_}; }
+Sim Game::sim() { return Sim{*st_, sim_assets_, cfg_, out_, slot_identity_check_.get()}; }
 
 void Game::notify(void* context, const FlowEvent& event) {
     Game& game = *static_cast<Game*>(context);

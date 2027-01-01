@@ -108,6 +108,12 @@ public:
         bool modern_camera = false;
         // The responsive controls (game/controls.hpp): requested from the start.
         bool responsive_controls = false;
+        // Check that each live sprite slot changes generation when its occupancy changes.
+#ifdef NDEBUG
+        bool check_slot_identities = false;
+#else
+        bool check_slot_identities = true;
+#endif
     };
 
     // `store` must outlive the Game. Decodes all 16 levels, then runs the program up to its first
@@ -186,6 +192,7 @@ private:
     std::vector<assets::LevelAssets> levels_;
     SimAssets sim_assets_;
     std::unique_ptr<GameState> st_;
+    std::unique_ptr<SlotIdentityCheck> slot_identity_check_;
     StepOutput out_;
     Scheduler sched_;
     audio::Engine engine_;

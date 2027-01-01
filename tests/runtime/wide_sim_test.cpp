@@ -164,6 +164,7 @@ public:
 
     RunResult run() {
         Game::Options go;
+        go.check_slot_identities = true;
         go.direct_start = spec_.start;
         go.collect_scenes = true;
         go.wide_simulation_width = spec_.width;
@@ -352,6 +353,7 @@ struct Fixture {
     GameConfig cfg;
     std::unique_ptr<GameState> st;
     std::unique_ptr<StepOutput> out;
+    SlotIdentityCheck slot_identity_check;
 
     Fixture(const assets::AssetStore& store, const GameState& from) {
         levels.reserve(kLevelCount);
@@ -361,12 +363,13 @@ struct Fixture {
         st = std::make_unique<GameState>(from);
         out = std::make_unique<StepOutput>();
     }
-    Sim sim() { return Sim{*st, sa, cfg, *out}; }
+    Sim sim() { return Sim{*st, sa, cfg, *out, &slot_identity_check}; }
 };
 
 // A running game at `width`, 100 gameplay ticks into level 0.
 std::unique_ptr<GameState> running_state(const assets::AssetStore& store, u16 width) {
     Game::Options go;
+    go.check_slot_identities = true;
     go.direct_start = Game::DirectStart{0, false};
     go.wide_simulation_width = width;
     bool started = false;
@@ -815,7 +818,6 @@ int suite_progression(const assets::AssetStore& store, u16 width) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     if (argc < 3) {
         std::fprintf(stderr, "usage: pre2-wide-sim-test DATA sim WIDTH | pools | geometry | regions | progression WIDTH\n");
         return 2;

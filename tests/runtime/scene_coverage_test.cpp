@@ -195,6 +195,7 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
     std::array<bool, 128> held{};
     PassView view;
     Game::Options go;
+    go.check_slot_identities = true;
     go.direct_start = Game::DirectStart{static_cast<u8>(level), false};
     go.wide_simulation_width = width;
     Game* game = nullptr;
@@ -287,7 +288,6 @@ std::vector<TickState> run(const assets::AssetStore& store, int level, u16 width
 }  // namespace
 
 int main(int argc, char** argv) {
-    set_slot_identity_check(true);   // render-slot identity, in every build (present.hpp)
     const char* env = std::getenv("PRE2_GAME_DATA");
     std::string dir = env ? env : "";
     if (argc > 1) dir = argv[1];

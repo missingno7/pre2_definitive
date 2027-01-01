@@ -3,11 +3,13 @@
 #include <definitive/step_trace.hpp>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <stdexcept>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -32,6 +34,7 @@ struct Variant {
     bool sound = false;
     bool hud = true;
     bool shell_loop = false;
+    bool slow_draw = false;
 };
 
 using Sound = std::tuple<AudioCommandKind, u16, AudioSourceKind, bool, u8, DefSoundOriginKind,
@@ -216,6 +219,7 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     unsigned part = 0;
     std::size_t requests = 0;
     unsigned draw_calls = 0;
+    unsigned delayed_draws = 0;
     const auto queue_input = [&] {
         const auto next = headless::scenario_keys(scenario, 0, n);
         for (unsigned key = 1; key < held.size(); ++key)
@@ -249,6 +253,10 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     };
     hooks.frame = [&] {
         const auto frame = host->frame();
+        if (mode.slow_draw && part == 0 && (n == 0 || n == 33 || n == 35)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            ++delayed_draws;
+        }
         ++draw_calls;
         pack_seen |= frame.density > 1;
         wide_seen |= frame.width / frame.density > 320;
@@ -301,6 +309,7 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     require(!mode.packed || pack_seen, "generated pack did not reach the picture");
     require(!mode.wide || wide_seen, "wide picture did not reach the presenter");
     require(!mode.sound || stalled_frames > 0, "stalled audio device had no queued PCM");
+    require(!mode.slow_draw || delayed_draws == 3, "slow drawing was not exercised");
     return trace;
 }
 
@@ -316,6 +325,7 @@ int main(int argc, char** argv) {
                                    Variant{.name = "seven through shell", .draws = 7, .smooth = true,
                                            .sound = true, .shell_loop = true},
                                    Variant{"irregular fractional", 8, true},
+                                   Variant{.name = "slow and skipped", .draws = 8, .smooth = true, .slow_draw = true},
                                    Variant{"visual widescreen", 1, false, true},
                                    Variant{"generated pack", 1, false, false, true},
                                    Variant{"stalled audio", 1, false, false, false, true},
