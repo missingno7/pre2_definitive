@@ -328,6 +328,7 @@ class Replay {
 public:
     Replay(const assets::AssetStore& store, const Case& c, CatalogRoutes* catalog = nullptr, unsigned route = 0)
         : c_(c), store_(store), catalog_(catalog), route_(route) {
+        if (catalog_) catalog_->audit.route(c.id);
         Game::Options o;
         Game::DirectStart ds;
         ds.level = static_cast<u8>(c.from_level >= 0 ? c.from_level : c.level);
