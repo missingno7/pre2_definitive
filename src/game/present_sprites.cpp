@@ -20,6 +20,7 @@
 #include "game/present_internal.hpp"
 #include "game/sprite_animation.hpp"
 #include "game/tables/boss.hpp"
+#include "game/tables/entities.hpp"
 #include "game/tables/sprites.hpp"
 
 namespace pre2 {
@@ -53,6 +54,7 @@ u32 slot_object(const GameState& s, unsigned slot) {
 void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
     if (slot == kSlotPlayer) {
         const auto cursor = s.slots.player.anim_cursor.index;
+        sp.script_site = cursor;
         for (const auto& clip : player_clips) {
             const auto start = static_cast<u8>(tables::kAnimSeqPtrTable[index_of(clip.action)].index);
             const auto frames = player_clip_frames(start);
@@ -66,11 +68,24 @@ void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
         }
     }
     const auto place = role_of(slot);
+    if (place.role == SlotRole::Creature && s.present.frame.surface == Surface::World) {
+        const auto& creature = creature_at(s, place.index);
+        if (creature.owner.index < std::size(s.live.spawners.records)) {
+            const unsigned kind = s.live.spawners.records[creature.owner.index].kind & assets::kSpawnerKindMask;
+            if (kind < tables::kCreatureHandlers.size()) {
+                sp.creature_handler = static_cast<u8>(tables::kCreatureHandlers[kind]);
+                sp.script_site = creature.script.index;
+                sp.actor_state = creature.state;
+            }
+        }
+    }
     if (place.role == SlotRole::Particle) {
         const auto& particle = particle_at(s, place.index);
         sp.burst_pickup = particle.life <= effects_detail::kParticleTouchableLife &&
                           effects_detail::can_be_taken(sp.frame);
     }
+    if (place.role == SlotRole::BossPart && s.level.loaded_level == kLevelTower)
+        sp.actor_state = static_cast<u8>(index_of(s.level5.tree_phase));
     if (place.role == SlotRole::BossPart &&
         (s.level.loaded_level == kLevelGorilla || s.level.loaded_level == kLevelCastleGorilla)) {
         const auto op = s.boss.boss_op_byte & ~boss_detail::kLoweredPose;
@@ -78,6 +93,11 @@ void describe_actor(const GameState& s, unsigned slot, SceneSprite& sp) {
             sp.gorilla_part = tables::kBossOpTable[op].slot_part[place.index];
             sp.gorilla_pose = s.boss.boss_op_byte;
             sp.gorilla_mirrored = s.boss.boss_mirrored;
+            sp.gorilla_script = s.boss.fight.anim_latch.index;
+            sp.script_site = static_cast<u16>(s.boss.boss_anim_cursor.index - 1);
+            sp.gorilla_root_x = s.boss.boss_pose[0].x;
+            sp.gorilla_root_y = s.boss.boss_pose[0].y;
+            sp.gorilla_generation = s.present.slot_generation[kSlotBossPart0];
         }
     }
 }
@@ -248,7 +268,7 @@ struct MarginCapture {
     }
 
     // A record that the pass did not draw: only when some of it lies outside the window.
-    void push_record(u16 fw, i16 x, i16 y, u32 ordinal, u32 object) {
+    void push_record(u16 fw, i16 x, i16 y, u32 ordinal, u32 object, u8 creature_handler = 0xff) {
         SceneSprite sp;
         const tables::FrameMetrics* fm = nullptr;
         if (!place(fw, x, y, sp, fm)) return;
@@ -260,6 +280,7 @@ struct MarginCapture {
         sp.pass = frame_flashing(fw) ? SpritePass::Flash : SpritePass::Normal;
         sp.effect_step = s.present.sim_step;
         sp.object = object;
+        sp.creature_handler = creature_handler;
         push(sp, kSlotCount);
     }
 
@@ -328,7 +349,9 @@ struct MarginCapture {
         for (u16 i = 0; i < list.count; ++i) {
             const assets::Spawner& e = list.records[i];
             if (!spawner_active(s, e) || !spawns_from_camera_window(e.kind & assets::kSpawnerKindMask)) continue;
-            push_record(e.sprite, e.x, e.y, kMarginSpawnerOrdinal + i, world_object(WorldObjectKind::Spawner, i));
+            const auto kind = e.kind & assets::kSpawnerKindMask;
+            push_record(e.sprite, e.x, e.y, kMarginSpawnerOrdinal + i, world_object(WorldObjectKind::Spawner, i),
+                        static_cast<u8>(tables::kCreatureHandlers[kind]));
         }
     }
 };

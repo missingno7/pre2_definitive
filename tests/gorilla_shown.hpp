@@ -5,13 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <optional>
-#include <string_view>
 
 namespace pre2::inspection {
 using GorillaSlots = std::array<const SceneSprite*, kBossPartSlots>;
 using GorillaRoles = std::array<u8, kBossPartSlots>;
-inline constexpr std::array<std::string_view, kBossPoseCount> roles{
-    "anchor", "body", "head", "guard_arm", "strike_arm"};
 
 // Use the regular sprite pass in faithful.cpp. Margin sources have their
 // own rear pass. Even a single dot can separate two draws in the regular pass.

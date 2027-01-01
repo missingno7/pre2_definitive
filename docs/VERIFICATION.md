@@ -36,10 +36,17 @@ Since `9329a90` the five changed platform files went from 982 to 940 lines
 and from 70 to 66 direct SDL calls. The pose and replay tests added 67 net
 lines separately. All 80 tests and five font-build checks passed on Windows,
 along with 35 reference scenarios, 94 PNGs and 601 frames per display mode.
-The boss replay with `--inspect` matched all 42 cases. The 76 authored pose
-variants also exercise the engine's single-draw decision. A particle or a
+The boss replay now checks the shared catalog. The 76 authored pose variants
+also exercise the engine's single-draw decision. A particle or a
 different sprite between the arms must preserve every original draw.
 These tests leave the faithful renderer and shipped art unchanged.
+
+Run `pre2-behaviour-test <data> <corpus files> --catalog-report <directory>`
+to check all published objects and cues in selected behaviour routes and
+write the JSON report and stand-in captures. The boss test already enables
+this check and requires one complete gorilla pose and one hero pose with
+its animation and hurt blink both active. The replay exits 2 on a catalog
+conflict or invalid reference.
 
 [Platforms at `676d2e0`](https://github.com/missingno7/pre2_definitive/actions/runs/52814124420)
 built and ran the platform self-test on Linux x86-64, Linux ARM64 and macOS
@@ -129,7 +136,7 @@ candidate. Keep all generated captures and traces in ignored build directories.
 | Original display and long runs | 35 frame comparisons, 35 displayed picture comparisons and 16 seeded soak runs passed the existing checks. The original timing and VGA exceptions below still apply. |
 | Other game data | 35 floppy scenarios with frame and PCM hashes matched both native controls. The public port is the control for these data. |
 | Faithful, Enhanced, Widescreen, cameras, prediction, transitions and palette | 94 identical presenter PNGs across three builds. The application additionally matched the public port for 601 frames and a final readback per mode (10 s at 60 Hz). The wide run reached a 352-pixel simulation view. The suite also exercises 480 and 640. |
-| HD graphics and effects | Generated 2x terrain matched 36 frames, then 123,930 changed subpixels stayed within the intended mask and the HUD was unchanged. Boss pose tests write `gorilla-poses.tsv` (parts) and `gorilla-coverage.tsv` (observed script placements). Zero placements do not prove a pose is unreachable. |
+| HD graphics and effects | Generated 2x terrain matched 36 frames, then 123,930 changed subpixels stayed within the intended mask and the HUD was unchanged. The gorilla test checks the joint and painter order for all 76 poses. The boss route report lists the script looks it saw. |
 | Sound | Both boot routes yielded 290,976 identical PCM bytes each across the C control and all three native builds. Device-rate mixing, spatial effects and switching paths have separate tests. See Sound below for the limits of exact PCM comparisons. |
 | Input, settings, progress | Rebinding, controller removal, pause, level selection, run-ahead response and layout tests passed. A v2 profile with integer scaling, secondary bindings and moved touch controls survived an unrelated edit. Application identifiers and storage paths are unchanged. |
 | Menu output and filters | Pause, settings, layout editor and level selector across nearest, linear, pixel-art and contour reported zero mismatching pixels with both bitmap and optional font builds. Readback uses the existing neighbourhood comparison. |

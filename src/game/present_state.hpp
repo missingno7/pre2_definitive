@@ -44,6 +44,7 @@ struct PresentState {
     // ---- bookkeeping for the Scene ------------------------------------------------------------
     // The tile ring as painted, indexed [ring_row * 20 + ring_col] like the original's VRAM ring.
     std::array<TilePaint, kRingColumns * kRingRows> ring{};
+    std::optional<MinotaurPanel> minotaur_panel;
     GameplayScene frame;
     Transition iris;
     StaticList<IrisPass, kMaxIrisPasses> iris_history;

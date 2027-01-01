@@ -199,7 +199,7 @@ void note_main_frame(Sim& g);
 // show the map's tile at row r, column 20 + 6 * glyph + c (no backdrop). The original copies the
 // tiles straight into the view's ring, so the panel stays until a later tile paint covers those
 // cells. Original: DrawLevel9Panel.
-void record_level9_panel(Sim& g, u8 glyph);
+void record_level9_panel(Sim& g, u8 glyph, std::optional<u16> script_site = {});
 
 // Publish changes to the current gameplay picture.
 void publish_gameplay_scene(Sim& g);

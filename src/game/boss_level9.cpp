@@ -21,7 +21,6 @@ namespace {
 
 constexpr u16 kStartEnergy = 24;
 constexpr u8 kStartHitCycle = 3;       // the first hit completes a cycle of four
-constexpr u8 kDefeatedGlyph = 2;       // in no script: the defeated picture
 
 // The hit window: a thrown weapon whose position is inside it hits.
 constexpr int kWindowLeft = 185;
@@ -35,11 +34,6 @@ constexpr u8 kOpSound = 0xFD;
 constexpr u8 kJumpBit = 0x80;
 
 constexpr u16 kSparkleFrame = 0x2137;  // drawn bit already set
-
-// Draws panel picture `glyph` (Original: DrawLevel9Panel): the 6 x 7 tiles of the level map
-// block at column 20 + 6 * glyph, shown in the fixed view. Only the picture changes: the present
-// module records it into the scene.
-void draw_panel(Sim& g, u8 glyph) { record_level9_panel(g, glyph); }
 
 // The four sparkles at the hit window's corner (Original: EmitLevel9Sparkles, its own table of
 // the four speeds): the fan of the other bosses' pickups, of sparkles.
@@ -114,7 +108,7 @@ void run_script(Sim& g) {
         }
         if (!(op & kJumpBit)) {
             ++l9.level9_script.index;
-            draw_panel(g, op);
+            record_level9_panel(g, op, cursor);
             return;
         }
         // A jump back (bytes 80h..FCh: -128..-4), one repeat used up (not below 0).
@@ -138,7 +132,7 @@ void run_level9_script(Sim& g) {
     }
     boss_detail::set_gauge_sprites(g, l9.level9_boss_energy / 4u);   // 6 sprites at full energy
     if (l9.level9_boss_energy == 0) {
-        draw_panel(g, kDefeatedGlyph);
+        record_level9_panel(g, MinotaurPanel::defeated_pose);
         return;
     }
     if (l9.level9_repeats_left == 0) start_next_scheduled_script(l9);

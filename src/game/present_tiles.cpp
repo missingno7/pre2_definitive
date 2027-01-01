@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "game/level.hpp"
+#include "game/levels.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
 #include "game/view.hpp"
@@ -32,13 +33,6 @@ constexpr unsigned kRingRightColumn = kRingColumns - 1;
 constexpr u16 kFarRightLimitCol = 256 - kViewColumns;   // the last camera column of the map (236)
 constexpr u16 kForegroundPageLimit = 160 * 40;    // foreground tiles start in the first 160 lines
 constexpr u16 kStrongWind = 20;                   // tiles animate twice as fast from this wind on
-// The minotaur (level 9) is a picture of 6x7 tiles in the fixed view, one per pose, kept in the
-// top rows of the level 9 map from column 20 on.
-constexpr unsigned kMinotaurRows = 7;
-constexpr unsigned kMinotaurColumns = 6;
-constexpr unsigned kMinotaurRingColumn = 12;
-constexpr u16 kMinotaurPosesColumn = 20;
-
 TilePaint& ring_cell(Sim& g, unsigned ring_row, unsigned ring_col) {
     return g.st.present.ring[ring_row * kRingColumns + ring_col];
 }
@@ -51,6 +45,7 @@ u16 ring_next(u16 index, std::size_t size) { return index + 1u >= size ? u16{0} 
 // FineScroll bytes into the backdrop picture (signed, not wrapped). Recorded as the backdrop pixel
 // at the cell's top-left: line floor(offset / 40), x (offset mod 40) * 8.
 void restore_tile_backdrop(Sim& g, TilePaint& p) {
+    p.minotaur_panel = false;
     const int offset = static_cast<i16>(g.st.present.backdrop_cursor - kPageBytesPerLine * g.st.per_life.follow.fine_scroll);
     int line = offset / kPageBytesPerLine;
     if (offset - line * kPageBytesPerLine < 0) --line;
@@ -175,6 +170,7 @@ void blit_tile_cell(Sim& g, unsigned ring_row, unsigned ring_col, u8 tile) {
     TilePaint& p = ring_cell(g, ring_row, ring_col);
     const u8 tile_class = g.st.level.tile_class_table[tile];
     if (tile_class == 0) {
+        p.minotaur_panel = false;
         p.valid = true;
         p.tile = tile;
         p.tile_class = 0;
@@ -433,6 +429,11 @@ void build_world_scene(Sim& g) {
     // paints (edge loads not yet animated, restored backdrop origins) cover only its left 20
     // columns.
     const bool ring_window = gs.view_width == kViewWidth;
+    gs.minotaur_panel = ring_window && s.level.loaded_level == kLevelMinotaur ? ps.minotaur_panel : std::nullopt;
+    if (gs.minotaur_panel) {
+        gs.minotaur_panel->row = (kRingRows - ps.row_ring) % kRingRows;
+        gs.minotaur_panel->column = (MinotaurPanel::view_column + kRingColumns - ps.column_ring) % kRingColumns;
+    }
     for (unsigned r = 0; r < kRingRows; ++r)
         for (unsigned c = 0; c < kRingColumns; ++c)
             gs.paints[r * kRingColumns + c] =
@@ -462,14 +463,16 @@ void blit_tile_to_ring(Sim& g, u8 tile, u16 cell) {
 // DrawLevel9Panel (objects.c), the picture half: the minotaur's pose `pose` (bosses.md 4.5; 2 is
 // the defeated picture), the map block at columns 20 + 6 * pose on, rows 0..6, copied into ring
 // rows 0..6, columns 12..17. Only the ring changes: the map and the game state do not.
-void record_level9_panel(Sim& g, u8 pose) {
-    const u16 first = static_cast<u16>(kMinotaurPosesColumn + kMinotaurColumns * pose);
-    for (unsigned r = 0; r < kMinotaurRows; ++r) {
-        for (unsigned c = 0; c < kMinotaurColumns; ++c) {
-            TilePaint& p = ring_cell(g, r, kMinotaurRingColumn + c);
+void record_level9_panel(Sim& g, u8 pose, std::optional<u16> script_site) {
+    g.st.present.minotaur_panel = MinotaurPanel{pose, script_site};
+    const unsigned first = MinotaurPanel::source_column + MinotaurPanel::columns * pose;
+    for (unsigned r = 0; r < MinotaurPanel::rows; ++r) {
+        for (unsigned c = 0; c < MinotaurPanel::columns; ++c) {
+            TilePaint& p = ring_cell(g, r, MinotaurPanel::view_column + c);
             p.valid = true;
             p.tile = g.st.level.map[static_cast<u16>(first + r * kMapColumns + c)];
             p.tile_class = 0;
+            p.minotaur_panel = true;
         }
     }
 }
@@ -488,6 +491,7 @@ void enter_level_view(Sim& g) {
     ps.column_ring = 0;
     ps.row_ring = 0;
     ps.ring.fill(TilePaint{});
+    ps.minotaur_panel.reset();
     for (unsigned row = 0; row < kRingRows; ++row) {
         for (unsigned col = 0; col < kRingColumns; ++col) {
             // BlitTileToVram without or_tile_flags; BackdropCursor is the stale value.

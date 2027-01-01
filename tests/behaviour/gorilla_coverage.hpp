@@ -1,5 +1,6 @@
 #pragma once
 #include "game/boss_internal.hpp"
+#include "game/catalog_content.hpp"
 #include "game/state.hpp"
 #include "game/tables/boss.hpp"
 #include <algorithm>
@@ -13,20 +14,8 @@ namespace pre2::inspection {
 // Keep script identity independent of the current pose. Different actions
 // reuse the same frames, sometimes for several consecutive updates.
 class GorillaCoverage {
-    struct Action {
-        BossAnimRef script;
-        const char* name;
-    };
-    static constexpr Action actions[]{
-        {tables::kBossAnimDormant, "dormant"}, {tables::kBossAnimWatch, "watch"},
-        {tables::kBossAnimApproach, "approach"}, {tables::kBossAnimLeap, "leap"},
-        {tables::kBossAnimFallStrong, "fall_strong"}, {tables::kBossAnimFallWeak, "fall_weak"},
-        {tables::kBossAnimAttackFall, "attack_fall"}, {tables::kBossAnimAttackMid, "attack_mid"},
-        {tables::kBossAnimAttackClose, "attack_close"}, {tables::kBossAnimPound, "pound"},
-        {tables::kBossAnimStagger, "stagger"}, {tables::kBossAnimDefeatRise, "defeat_rise"}};
+    static constexpr auto& actions = content::gorilla_scripts;
     static constexpr auto& ops = tables::kBossAnimScripts;
-    std::array<std::array<unsigned, 2>, ops.size()> samples_{};
-    decltype(samples_) unlatched_{};
     unsigned full_flash_{}, partial_flash_{}, hero_black_{}, hero_normal_{};
 
 public:
@@ -77,18 +66,14 @@ public:
         const unsigned pos = unsigned(w.boss_anim_cursor.index) - 1;
         // A close initial spawn can wake the boss without selecting a script.
         // The cursor still advances. Keep those observations separate from named clips.
-        if (w.fight.anim_latch == kNoBossAnim && pos < ops.size() && ops[pos] == w.boss_op_byte) {
-            ++unlatched_[pos][mirrored];
-            return;
-        }
-        const auto action = std::ranges::find(actions, w.fight.anim_latch, &Action::script);
+        if (w.fight.anim_latch == kNoBossAnim && pos < ops.size() && ops[pos] == w.boss_op_byte) return;
+        const auto action = std::ranges::find(actions, w.fight.anim_latch, &content::GorillaScript::start);
         if (action == std::end(actions) || pos >= ops.size() || ops[pos] != w.boss_op_byte ||
-            pos < action->script.index || (action + 1 != std::end(actions) && pos >= action[1].script.index))
+            pos < action->start.index || (action + 1 != std::end(actions) && pos >= action[1].start.index))
             throw std::runtime_error("Unresolved gorilla animation cursor at level " +
                                      std::to_string(s.game.current_level) + ", latch " +
                                      std::to_string(w.fight.anim_latch.index) + ", step " +
                                      std::to_string(pos) + ", op " + std::to_string(w.boss_op_byte));
-        ++samples_[pos][mirrored];
     }
 
     void write(const std::string& path, bool require_effects) const {
@@ -99,30 +84,18 @@ public:
         std::ofstream out(path);
         if (!out)
             throw std::runtime_error("Cannot create gorilla coverage file");
-        out << "object\tclip\tstep\tpose\tvariant\tobserved_ticks\n";
-        auto row = [&](const char* clip, unsigned step, unsigned index, bool mirrored, unsigned count) {
-            const auto op = unsigned(ops[index] & ~boss_detail::kLoweredPose);
-            const bool lowered = (ops[index] & boss_detail::kLoweredPose) != 0;
-            out << "gorilla\t" << clip << '\t' << step << "\top" << (op < 10 ? "0" : "") << op
-                << '\t' << (mirrored ? "mirrored" : "original") << (lowered ? ".lowered" : ".normal")
-                << '\t' << count << '\n';
-        };
+        out << "full_flash\tpartial_flash\thero_blink_black\thero_blink_normal\n"
+            << full_flash_ << '\t' << partial_flash_ << '\t' << hero_black_ << '\t' << hero_normal_ << '\n';
         unsigned pos = 0;
         for (auto action : actions) {
-            if (pos != action.script.index)
+            if (pos != action.start.index)
                 throw std::runtime_error("Unmapped gorilla script");
-            for (; pos < ops.size() && !(ops[pos] & boss_detail::kAnimJump); ++pos)
-                for (bool mirrored : {false, true})
-                    row(action.name, pos - action.script.index, pos, mirrored, samples_[pos][mirrored]);
+            while (pos < ops.size() && !(ops[pos] & boss_detail::kAnimJump)) ++pos;
             // All current scripts loop directly to their first op.
-            if (pos >= ops.size() || int(pos) + int(ops[pos]) - 256 != action.script.index)
+            if (pos >= ops.size() || int(pos) + int(ops[pos]) - 256 != action.start.index)
                 throw std::runtime_error("Unknown gorilla script loop");
             ++pos;
         }
-        for (unsigned index = 0; index < ops.size(); ++index)
-            for (bool mirrored : {false, true})
-                if (const auto count = unlatched_[index][mirrored])
-                    row("unlatched", index, index, mirrored, count);
         if (pos != ops.size() || !out.flush())
             throw std::runtime_error("Incomplete gorilla coverage");
     }

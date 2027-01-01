@@ -149,6 +149,7 @@ struct TilePaint {
     u8 tile_class = 0;      // TileClassTable class of the draw: 0 opaque, 1 backdrop only, >= 2 masked
     i16 backdrop_x = 0;     // classes >= 1: backdrop picture pixel shown at the cell's top-left
     i16 backdrop_y = 0;
+    bool minotaur_panel = false;  // the latest paint of this ring cell came from the boss's script
 };
 
 // Preserve the recorded pass values and the game's clipped planar blits.
@@ -183,6 +184,12 @@ struct SceneSprite {
     bool gorilla_mirrored{};
     u8 player_clip_start{0xff}, player_clip_frame{};
     bool burst_pickup = false;
+    u16 script_site = 0xffff;
+    u16 gorilla_script = 0xffff;
+    i16 gorilla_root_x{}, gorilla_root_y{};
+    u32 gorilla_generation{};
+    u8 creature_handler = 0xff;
+    u8 actor_state{};
 };
 
 // A normal pass between black passes still belongs to the same hurt interval.
@@ -370,6 +377,14 @@ struct ModernCameraView {
     bool operator==(const ModernCameraView&) const = default;
 };
 
+struct MinotaurPanel {
+    static constexpr unsigned rows = 7, columns = 6, view_column = 12, source_column = 20;
+    static constexpr u8 defeated_pose = 2;
+    u8 pose;
+    std::optional<u16> script_site;
+    unsigned row{}, column{};
+};
+
 struct GameplayScene {
     // A view of the level or a black field for the tally.
     Surface surface = Surface::Cleared;
@@ -425,6 +440,7 @@ struct GameplayScene {
     // c = 12..17, r = 0..6 to {valid, map tile at column 20 + 6 * panel + c - 12, class 0}.
     // EnterLevelView / LoadLevel invalidate the grid before refilling it.
     std::array<TilePaint, kPaintColumns * kPaintRows> paints{};
+    std::optional<MinotaurPanel> minotaur_panel;
 
     // ---- sprites, points, foreground ------------------------------------------------------------
     // DrawSpriteObjects (draw_object, i.e. only for a slot that passed the culls and

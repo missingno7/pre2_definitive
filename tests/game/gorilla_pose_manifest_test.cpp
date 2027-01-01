@@ -3,16 +3,12 @@
 #include <definitive/composition.hpp>
 
 #include <array>
-#include <fstream>
 #include <iostream>
-#include <sstream>
 #include <string>
 
 namespace {
 using namespace pre2;
 using boss_detail::GorillaPart;
-
-using inspection::roles;
 
 const tables::BossJoint& joint(u16 parent, u16 child) {
     for (const auto& candidate : tables::kBossJointTable)
@@ -62,7 +58,7 @@ bool validate_replacement_plan(const tables::BossOp& authored) {
     return fallback(def::CompositeStatus::incomplete);
 }
 
-bool validate_case(unsigned op, bool mirrored, bool lowered, std::ostream& manifest) {
+bool validate_case(unsigned op, bool mirrored, bool lowered) {
     constexpr i16 origin_x = 1024;
     constexpr i16 origin_y = 768;
     const auto& authored = tables::kBossOpTable.at(op);
@@ -127,44 +123,15 @@ bool validate_case(unsigned op, bool mirrored, bool lowered, std::ostream& manif
     slots[0] = nullptr;
     if (inspection::shown_roles(slots)) return false;
 
-    std::array<def::PosePart, kBossPoseCount> parts{};
-    // The production sprite pass runs slots 115 down through 0. Boss slots 107..103
-    // therefore appear in the reverse of BossOp::slot_part painter-slot order.
-    for (unsigned draw_order = 0; draw_order < kBossPoseCount; ++draw_order) {
-        const unsigned slot_part = authored.slot_part[kBossPoseCount - 1 - draw_order];
-        const auto semantic = static_cast<GorillaPart>(slot_part);
-        const auto& source = pose[slot_part];
-        const std::string_view parent = semantic == GorillaPart::Anchor ? std::string_view{} :
-            semantic == GorillaPart::Body ? std::string_view{"anchor"} : std::string_view{"body"};
-        parts[draw_order] = {roles[slot_part], parent, frame_number(source.frame),
-                             wrap16(source.x - origin_x), wrap16(source.y - origin_y),
-                             frame_mirrored(source.frame), false};
-    }
-    const std::string pose_key = "op" + (op < 10 ? std::string("0") : std::string()) + std::to_string(op);
-    const std::string variant = std::string(mirrored ? "mirrored" : "original") + "." +
-        (lowered ? "lowered" : "normal");
-    def::write_pose(manifest, {"gorilla", pose_key, variant, parts});
     return true;
 }
 } // namespace
 
-int main(int argc, char** argv) try {
-    if (argc != 1 && (argc != 3 || std::string_view(argv[1]) != "--manifest"))
-        throw std::runtime_error("Usage: pre2-gorilla-pose-test [--manifest path]");
-    std::ofstream file;
-    std::ostringstream checked;
-    std::ostream* manifest = &checked;
-    if (argc == 3) {
-        file.open(argv[2], std::ios::binary);
-        if (!file)
-            throw std::runtime_error("Cannot create gorilla pose manifest");
-        manifest = &file;
-    }
-    def::write_pose_header(*manifest);
+int main() try {
     for (unsigned op = 0; op < tables::kBossOpTable.size(); ++op)
         for (bool mirrored : {false, true})
             for (bool lowered : {false, true})
-                if (!validate_case(op, mirrored, lowered, *manifest))
+                if (!validate_case(op, mirrored, lowered))
                     throw std::runtime_error("Production gorilla pose failed cross-product validation at op " +
                                              std::to_string(op));
 
@@ -173,12 +140,7 @@ int main(int argc, char** argv) try {
         tables::kBossOpTable[17].slot_part[4] != static_cast<unsigned>(GorillaPart::GuardArm) ||
         tables::kBossOpTable[17].slot_part[3] != static_cast<unsigned>(GorillaPart::Anchor))
         throw std::runtime_error("op 18 part ordering changed without inspection update");
-    if (argc == 3) {
-        file.flush();
-        if (!file)
-            throw std::runtime_error("Could not write complete gorilla pose manifest");
-    }
-    std::cout << "Validated 76 gorilla table poses and atomic replacement coverage. Gameplay-observed op coverage is separate.\n";
+    std::cout << "Validated 76 gorilla table poses and atomic replacement coverage.\n";
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
