@@ -15,18 +15,6 @@ namespace pre2::play {
 
 namespace {
 
-// The closing bands: 9 bands of 10 scan lines, each followed by two retraces. The cursors count in
-// display bytes (40 per scan line), as the original's; only the band number is used.
-constexpr u16 kBandBytes = 10 * 40;
-constexpr u16 kBandsFirstOffset = 6640;
-constexpr u16 kBandsOffsetStep = 800;
-
-// The column reveal: 10 steps, from the middle outward, each followed by two retraces.
-constexpr u16 kRevealFirstBase = 20;
-constexpr u16 kRevealBaseStep = 2;
-constexpr u16 kRevealOffsetStep = 4;
-constexpr u16 kRevealEndOffset = 40;
-
 // The iris: a circle round the hero that shrinks from radius 230, a little faster every 20 frames.
 constexpr u16 kIrisStartRadius = 230;
 constexpr u16 kIrisStartSpeed = 4;
@@ -34,32 +22,6 @@ constexpr u16 kIrisSpeedPeriod = 20;
 constexpr u16 kIrisLastAngle = 64;          // a quarter turn of the sine table, both ends included
 constexpr u16 kIrisNoPointAbove = 2000;     // larger than any row
 constexpr u16 kIrisMinBottomRow = 240;
-
-// One step of the wipe, before its two retrace waits.
-void wipe_step(Sim& g) {
-    PlayFlowState& f = g.st.flow;
-    if (f.wipe == WipeKind::StaggeredBlocks) {
-        // Two rows of twenty blocks of band `step` cleared on the picture shown.
-        record_staggered_blocks_step(g, static_cast<u16>(f.wipe_column_base / kBandBytes + 1));
-    } else {
-        // Two columns of the new picture copied onto the picture shown.
-        record_column_reveal_step(g, static_cast<u16>(f.wipe_column_offset / kRevealOffsetStep + 1));
-    }
-}
-
-// After the two waits: the next step. Returns true when the wipe goes on.
-bool wipe_continue(Sim& g) {
-    PlayFlowState& f = g.st.flow;
-    if (f.wipe == WipeKind::StaggeredBlocks) {
-        f.wipe_column_base = static_cast<u16>(f.wipe_column_base + kBandBytes);
-        const u16 offset = f.wipe_column_offset;
-        f.wipe_column_offset = static_cast<u16>(offset - kBandsOffsetStep);
-        return offset >= kBandsOffsetStep;
-    }
-    f.wipe_column_base = static_cast<u16>(f.wipe_column_base - kRevealBaseStep);
-    f.wipe_column_offset = static_cast<u16>(f.wipe_column_offset + kRevealOffsetStep);
-    return f.wipe_column_offset < kRevealEndOffset;
-}
 
 // The iris outline of one frame: points on the lower-right quarter of the circle (angles 0..64),
 // kept while each is above the one before and above the bottom row. Returns the number kept.
@@ -122,8 +84,7 @@ void begin_staggered_blocks(Sim& g) {
     g.st.per_life.follow.fine_scroll = 0;
     f.wipe = WipeKind::StaggeredBlocks;
     f.wipe_phase = WipePhase::Step;
-    f.wipe_column_base = 0;
-    f.wipe_column_offset = kBandsFirstOffset;
+    f.wipe_step = 1;
 }
 
 // Original: RevealLevelColumns, up to its first step.
@@ -131,18 +92,21 @@ void begin_reveal_columns(Sim& g) {
     PlayFlowState& f = g.st.flow;
     f.wipe = WipeKind::RevealColumns;
     f.wipe_phase = WipePhase::Step;
-    f.wipe_column_base = kRevealFirstBase;
-    f.wipe_column_offset = 0;
+    f.wipe_step = 1;
 }
 
 // Both wipes: a step, then two retrace waits (timing.md 7: 9 bands = 18 retraces, 10 reveal steps
 // = 20).
 Pace step_wipe(Sim& g) {
     PlayFlowState& f = g.st.flow;
+    if (f.wipe == WipeKind::None) return Pace::Done;
+    const bool closing = f.wipe == WipeKind::StaggeredBlocks;
+    const u8 steps = closing ? kClosingBandSteps : kColumnRevealSteps;
     for (;;) {
         switch (f.wipe_phase) {
         case WipePhase::Step:
-            wipe_step(g);
+            if (closing) record_staggered_blocks_step(g, f.wipe_step);
+            else record_column_reveal_step(g, f.wipe_step);
             f.wipe_phase = WipePhase::Retrace1;
             return Pace::Retrace;
         case WipePhase::Retrace1:
@@ -150,7 +114,10 @@ Pace step_wipe(Sim& g) {
             return Pace::Retrace;
         case WipePhase::Retrace2:
             f.wipe_phase = WipePhase::Step;
-            if (wipe_continue(g)) break;
+            if (f.wipe_step < steps) {
+                ++f.wipe_step;
+                break;
+            }
             f.wipe = WipeKind::None;
             return Pace::Done;
         }

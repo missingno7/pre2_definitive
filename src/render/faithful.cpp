@@ -688,7 +688,7 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
     case TransitionKind::StaggeredBlocks: {
         // ClearStaggeredBlocks: band k = rows 10k..10k+9 and 166-10k..175-10k,
         // whole rows of the output where the original image lies.
-        const int steps = std::min<int>(t.step, 9);
+        const int steps = std::min<int>(t.step, kClosingBandSteps);
         for (int k = 0; k < steps; ++k) {
             im.fill_rows(std::max(10 * k + image_y, 0), std::min(10 * k + 10 + image_y, kPlayRows), 0, w);
             im.fill_rows(std::max(166 - 10 * k + image_y, 0), std::min(176 - 10 * k + image_y, kPlayRows), 0, w);
@@ -699,7 +699,7 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
         // RevealLevelColumns: step k copied columns 10-k and 10+k; column 0
         // is never copied. Wider outputs map x to the original column floor(x * 20 / width);
         // the whole play field's rows.
-        const int steps = std::min<int>(t.step, 10);
+        const int steps = std::min<int>(t.step, kColumnRevealSteps);
         for (int x = 0; x < w; ++x) {
             const int col = static_cast<int>(static_cast<i64>(x) * 20 / w);
             const int distance = col > 10 ? col - 10 : 10 - col;

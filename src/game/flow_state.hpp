@@ -140,11 +140,7 @@ struct PlayFlowState {
     // ---- ClearStaggeredBlocks / RevealLevelColumns ---------------------------------------
     WipeKind wipe = WipeKind::None;
     WipePhase wipe_phase = WipePhase::Step;
-    // WipeColumnBase / WipeColumnOffset. ClearStaggeredBlocks keeps the base relative to
-    // DisplayPage here (the page offset is presentation; only the band number matters);
-    // RevealLevelColumns uses the original values (column byte offsets).
-    u16 wipe_column_base = 0;
-    u16 wipe_column_offset = 0;
+    u8 wipe_step = 0;    // one band or column pair per step
 
     // ---- EnterLevelView --------------------------------------------------------------------
     EnterViewPhase enter_view = EnterViewPhase::Clear;

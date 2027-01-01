@@ -210,7 +210,7 @@ void record_staggered_blocks_step(Sim& g, u16 step) {
         t.step = step;
     }
     t.phase = TransitionPhase::Closing;
-    t.steps = 9;
+    t.steps = kClosingBandSteps;
     publish_gameplay_scene(g);
 }
 
@@ -223,7 +223,7 @@ void record_column_reveal_step(Sim& g, u16 step) {
     scene.transition.kind = TransitionKind::ColumnReveal;
     scene.transition.phase = TransitionPhase::Opening;
     scene.transition.step = step;
-    scene.transition.steps = 10;
+    scene.transition.steps = kColumnRevealSteps;
     publish_gameplay_scene(g);
 }
 

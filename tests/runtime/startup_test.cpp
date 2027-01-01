@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -25,6 +26,7 @@
 #include "core/trap.hpp"
 #include "game/config.hpp"
 #include "runtime/game.hpp"
+#include "runtime/play.hpp"
 
 namespace {
 
@@ -37,6 +39,26 @@ static_assert(read_clock_year(2066) == 2066 && read_clock_year(2067) == 1980 && 
 int failures = 0;
 void check(bool ok, const char* what) {
     if (!ok && ++failures <= 20) std::printf("FAIL %s\n", what);
+}
+
+void check_wipe(void (*begin)(Sim&), TransitionKind kind, unsigned steps) {
+    auto state = std::make_unique<GameState>();
+    auto output = std::make_unique<StepOutput>();
+    const SimAssets assets;
+    const GameConfig config;
+    Sim sim{*state, assets, config, *output};
+    begin(sim);
+    for (unsigned step = 1; step <= steps; ++step) {
+        check(play::step_wipe(sim) == Pace::Retrace, "a wipe step waits for the first retrace");
+        const Transition& transition = output->scene.transition;
+        check(transition.kind == kind && transition.step == step && transition.steps == steps,
+              "each wipe step publishes the next picture");
+        check(output->scene_serial == step, "exactly one picture per wipe step");
+        check(play::step_wipe(sim) == Pace::Retrace && output->scene_serial == step,
+              "the second retrace keeps the same picture");
+    }
+    check(play::step_wipe(sim) == Pace::Done && output->scene_serial == steps,
+          "the wipe finishes after the last two retraces");
 }
 
 LogicalTime ms(std::int64_t v) { return LogicalDuration::from_ns(v * 1'000'000LL); }
@@ -89,6 +111,9 @@ double menu_after_tap(const assets::AssetStore& store, bool skippable, GameState
 }  // namespace
 
 int main(int argc, char** argv) {
+    check_wipe(play::begin_staggered_blocks, TransitionKind::StaggeredBlocks, 9);
+    check_wipe(play::begin_reveal_columns, TransitionKind::ColumnReveal, 10);
+
     const char* env = std::getenv("PRE2_GAME_DATA");
     const std::string dir = argc > 1 ? argv[1] : env ? env : "";
     if (dir.empty() || !std::filesystem::exists(dir)) {

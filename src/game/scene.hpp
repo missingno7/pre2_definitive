@@ -480,6 +480,9 @@ struct GameplayScene {
 
 // ---- transitions ---------------------------------------------------------------------------------
 
+inline constexpr u8 kClosingBandSteps = 9;
+inline constexpr u8 kColumnRevealSteps = 10;
+
 enum class TransitionKind : u8 {
     None = 0,
     Iris = 1,             // RunIrisClose (exit sequence)
