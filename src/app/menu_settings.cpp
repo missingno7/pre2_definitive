@@ -97,6 +97,7 @@ PadSlot native_button(SDL_GamepadButton button) {
 }
 } // namespace
 
+// The engine handles system shortcuts. Keep the game's Escape and device allowlists.
 bool Host::reserved(SDL_Scancode key) {
     const auto native = native_key(key);
     return native == Key::None || native == Key::Esc;

@@ -22,7 +22,7 @@ const char* action_label(Action a);
 // The game's keys an action holds down, in the order they are pressed (Key::None: unused).
 using GameKeys = std::array<Key, 2>;
 GameKeys action_keys(Action a);
-constexpr bool has_key(Action a) { return a < Action::Menu; }   // the menu's key is F10, always
+constexpr bool has_key(Action a) { return a < Action::Menu; }   // the system menu owns its keyboard shortcut
 constexpr bool has_button(Action a) { return a >= Action::Jump && a < Action::Count; }
 std::array<Key, kBindings> default_keys(Action a);
 std::array<PadSlot, kBindings> default_buttons(Action a);
@@ -35,8 +35,8 @@ bool find_key(std::string_view name, Key& k);
 // The characters the keys carry on the player's own keyboard, 0 where it has none in ASCII.
 using KeyChars = std::array<char, kKeyCount>;
 std::string key_label(Key k, const KeyChars& chars);
-// Esc (leaves a menu, ends the program) and F10 (the settings) keep their meaning.
-constexpr bool key_can_be_bound(Key k) { return k != Key::None && k != Key::Esc && k != Key::F10; }
+// Esc keeps its original meaning on the game's screens.
+constexpr bool key_can_be_bound(Key k) { return k != Key::None && k != Key::Esc; }
 
 // What is printed on the buttons. The names are by position, so "South" is A, Cross or B.
 enum class PadStyle : u8 { Xbox, PlayStation, Nintendo };

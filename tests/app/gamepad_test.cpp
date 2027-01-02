@@ -222,6 +222,13 @@ void keyboard(const std::filesystem::path& data) {
     tap(Key::Enter);
     while (r.host->system_menu().page() != "keys") tap(Key::Tab);
     while (r.host->system_menu().selected() != "jump") tap(Key::Down);
+    tap(Key::Enter);
+    tap(Key::F11);
+    check(r.host->system_menu().capturing() && bound_key(r.host->settings(), Action::Jump, 0) == Key::Up,
+          "F11 leaves capture waiting without changing the binding");
+    tap(Key::F10);
+    check(!r.host->system_menu().capturing() && bound_key(r.host->settings(), Action::Jump, 0) == Key::Up,
+          "F10 cancels capture without changing the binding");
     test::key(*r.host, Key::Enter, true);
     check(r.host->system_menu().capturing(), "waits for a key");
     test::key(*r.host, Key::Enter, true, true);   // Enter still held: its repeats are no answer

@@ -55,7 +55,3 @@ Platform bounds count rectangles that can intersect a projected view after expan
 | 0D | 0/0 | 0/0 | 0/0 | 0 | 0/0 |
 | 0E | 0/0 | 0/0 | 0/0 | 1 | 1/1 |
 | 0F | 0/0 | 0/0 | 0/0 | 1 | 1/1 |
-
-## Engine candidate
-
-`tile_plane_byte` and `decode_picture_into_map_memory` in `game/level_load.cpp` pack indexed pixels into plane-major bytes. The engine already provides the reverse operation. A matching `void def::pack_planes_into(ByteView pixels, int width, int height, int planes, int stride, std::span<std::uint8_t> output)` could own the bit packing for a second user. The game would still decide where to copy the packed bytes and discard any part past its map buffer.

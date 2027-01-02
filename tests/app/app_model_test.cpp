@@ -17,6 +17,7 @@
 
 #include "app/controls.hpp"
 #include "app/display_layout.hpp"
+#include "app/host.hpp"
 #include "app/level_select.hpp"
 #include "app/menu_settings.hpp"
 #include "app/progress.hpp"
@@ -52,6 +53,28 @@ void settings_values() {
     check(config.override_setting("music", "40", error) && config.active().music_volume == 40, "music");
     check(config.override_setting("audio", "original", error) && config.active().audio == AudioMode::Original, "audio mode");
 }
+
+void settings_bindings(const std::filesystem::path& dir) {
+    const auto path = dir / "bindings.json";
+    const auto key = [](SDL_Scancode code) { return "{\"key\":" + std::to_string(code) + "}"; };
+    const auto jump = "{\"key\":" + std::to_string(SDL_SCANCODE_X) + ",\"pad\":" +
+        std::to_string(SDL_GAMEPAD_BUTTON_START) + "}";
+    const auto menu = "{\"pad\":" + std::to_string(SDL_GAMEPAD_BUTTON_LEFT_STICK) + "}";
+    write_file(path, "{\"bindings\":{\"left\":" + key(SDL_SCANCODE_F10) + ",\"right\":" + key(SDL_SCANCODE_AC_BACK) +
+        ",\"down\":" + key(SDL_SCANCODE_ESCAPE) + ",\"strike\":" + key(SDL_SCANCODE_F11) +
+        ",\"jump\":" + jump + ",\"menu\":" + menu + "}}");
+    auto config = configuration(path, {});
+    config.load([](auto code) { return Host::reserved(code); });
+    const auto& settings = config.active();
+    check(bound_key(settings, Action::Left, 0) == Key::Left && bound_key(settings, Action::Right, 0) == Key::Right &&
+          bound_key(settings, Action::Down, 0) == Key::Down && bound_key(settings, Action::Jump, 0) == Key::X,
+          "engine shortcuts and Escape keep defaults without losing another binding");
+    check(bound_key(settings, Action::Strike, 0) == (def::sdl::fixed_display() ? Key::F11 : Key::Space),
+          "a resizable display reserves F11 for Fullscreen");
+    check(button_action(settings, PadSlot::Start) == Action::Jump && button_action(settings, PadSlot::LeftStick) == Action::Menu,
+          "Start stays bindable with a declared Menu action");
+}
+
 void controls_model() {
     const Settings first;
     Settings s;
@@ -74,7 +97,7 @@ void controls_model() {
     check(play(Key::X) == GameKeys{Key::Up, Key::Space}, "strike up is two keys");
     bind_key(s, Action::Left, 1, Key::Left);
     check(bound_key(s, Action::Left, 0) == Key::A && bound_key(s, Action::Left, 1) == Key::Left, "primary and secondary change places");
-    check(!bind_key(s, Action::Menu, 0, Key::M) && !bind_key(s, Action::Jump, 0, Key::F10) && !bind_key(s, Action::Jump, 0, Key::Esc), "fixed keys");
+    check(!bind_key(s, Action::Menu, 0, Key::M) && !bind_key(s, Action::Jump, 0, Key::Esc), "fixed game keys");
     bind_key(s, Action::Pause, 0, Key::None);
     check(play(Key::P) == GameKeys{}, "cleared");
     KeyChars chars{};
@@ -521,6 +544,7 @@ int main(int argc, char** argv) {
     const std::filesystem::path dir = argc > 1 ? argv[1] : std::filesystem::temp_directory_path() / "pre2_app_model_test";
     std::filesystem::create_directories(dir);
     settings_values();
+    settings_bindings(dir);
     controls_model();
     display_layout();
     touch_math();
