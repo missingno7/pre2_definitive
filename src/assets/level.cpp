@@ -133,11 +133,7 @@ LevelFile decode_level_file(std::span<const u8> d, int map_rows, const std::stri
 
 LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, const SpriteSheet* sprites) {
     LevelTiles r;
-    Tile16 stray{};
-    if (sprites) {
-        const std::vector<u8> b = sprites->expanded_bytes(kStrayTileSheetOffset, kTileBytes);
-        stray = decode_tile(b);
-    }
+    const Tile16 missing = sprites ? sprites->missing_tile_graphic : Tile16{};
     r.graphic.resize(kTileIdCount);
 
     // LoadLevelTileSet + UploadSpriteTiles: tile id t takes the graphic TileIndexTable[t] names.
@@ -148,7 +144,7 @@ LevelTiles build_level_tiles(const LevelFile& level, const TileSheet& shared, co
                 throw AssetError(AssetError::Kind::Corrupt, "level tile cache", "tile index past the level's graphics");
             r.graphic[t] = level.graphics[index];
         } else if (index == kUnusedTileIndex) {
-            r.graphic[t] = stray;
+            r.graphic[t] = missing;
         } else {
             const auto shared_index = static_cast<std::size_t>(index - kSharedGraphicBase);
             if (shared_index >= shared.tiles.size())

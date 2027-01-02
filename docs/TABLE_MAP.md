@@ -83,7 +83,7 @@ Other pointer conversions:
 | BackFileCharTable | ds:2D96 | 16 | `kBackFileChar` | `std::array<char, 16>` | LoadLevel | the label's 20-byte row ends with 'BACK', the start of the name template at 2DA6h |
 | (no label) | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | `std::array<std::string_view, 16> x2` | LoadLevel, LoadLevel | derived from the name templates and LoadLevel's character rule |
 | (no label) | spec | 0 | `kTrapFillLevel8Width4, kTrapFillLevel13Width4` | `std::array<std::array<u8, w>, n>` | UpdateProximityTriggers | proximity-trap-residue.md 7.3 (transcribed; level 0Dh bytes checked against UNION.SQZ when present) |
-| (no label) | spec | 128 | `assets::kStrayTileSheetOffset` | `std::size_t` | UploadSpriteTiles | proximity-trap-residue.md 7.4. The asset loader uses the original sprite sheet. |
+| (no label) | spec | 128 | `assets::SpriteSheet::missing_tile_graphic` | `Tile16` | UploadSpriteTiles | proximity-trap-residue.md 7.4. A tile decoded from one sprite plane. |
 | StartupDacTable | ds:287E | 48 | `kStartupDacTable` | `std::array<Rgb6, 16>` | SetStartupPalette |  |
 | LevelPaletteBank | ds:2AAC | 576 | `kLevelPaletteBank` | `std::array<std::array<Rgb6, 16>, 12>` | LoadLzwStream, SetLevelPalette |  |
 | DarkPalette | ds:ACB7 | 48 | `kDarkPalette` | `std::array<Rgb6, 16>` | StepPaletteFade |  |

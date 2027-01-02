@@ -1,13 +1,23 @@
 #include "assets/sprites.hpp"
 
-#include <algorithm>
 #include <string>
 #include <definitive/planar.hpp>
 
 #include "assets/error.hpp"
 #include "assets/exe_tables.hpp"
+#include "assets/tiles.hpp"
 
 namespace pre2::assets {
+
+namespace {
+
+// The missing tile uses part of a single sprite colour plane as a 16x16 tile.
+// The original lookup that selects this slice is documented in proximity-trap-residue.md 7.4.
+constexpr std::size_t kTrapTileSpriteFrame = 0x19F;
+constexpr std::size_t kTrapTileSpritePlane = 1;
+constexpr std::size_t kTrapTileBytesIntoPlane = 43;
+
+}  // namespace
 
 std::size_t sprite_frame_count() { return sizeof(exe::kFrameSize) / 2; }
 
@@ -28,44 +38,18 @@ SpriteSheet decode_sprite_sheet(std::span<const u8> d) {
         }
         if (plane)
             fr.pixels = def::unpack_planes(d.subspan(pos, 4 * plane), fr.width, fr.height, 4, static_cast<int>(row));
+        if (f == kTrapTileSpriteFrame) {
+            const std::size_t tile = pos + kTrapTileSpritePlane * plane + kTrapTileBytesIntoPlane;
+            sheet.missing_tile_graphic = decode_tile(d.subspan(tile, kTileBytes));
+        }
         pos += 4 * plane;
         sheet.frames.push_back(std::move(fr));
     }
-    sheet.raw.assign(d.begin(), d.end());
     if (pos != d.size()) {
         throw AssetError(AssetError::Kind::Corrupt, "SPRITES.SQZ",
                          "decoded size " + std::to_string(d.size()) + " differs from the frame table total " + std::to_string(pos));
     }
     return sheet;
-}
-
-std::vector<u8> SpriteSheet::expanded_bytes(std::size_t offset, std::size_t count) const {
-    std::vector<u8> out;
-    if (raw.empty()) return out;
-    out.assign(count, 0);
-    std::size_t exp = 0, rawpos = 0;   // start of the current frame in the expanded sheet / in `raw`
-    for (const SpriteFrame& fr : frames) {
-        const std::size_t plane = static_cast<std::size_t>(fr.row_bytes()) * fr.height;
-        if (plane == 0) continue;
-        const std::size_t end = exp + 5 * plane;
-        if (end > offset && exp < offset + count) {
-            for (std::size_t k = std::max(exp, offset); k < std::min(end, offset + count); ++k) {
-                const std::size_t block = (k - exp) / plane, at = (k - exp) % plane;
-                u8 v;
-                if (block == 0) {
-                    v = static_cast<u8>(raw[rawpos + at] | raw[rawpos + plane + at] | raw[rawpos + 2 * plane + at] |
-                                        raw[rawpos + 3 * plane + at]);
-                } else {
-                    v = raw[rawpos + (block - 1) * plane + at];
-                }
-                out[k - offset] = v;
-            }
-        }
-        exp = end;
-        rawpos += 4 * plane;
-        if (exp >= offset + count) break;
-    }
-    return out;
 }
 
 }  // namespace pre2::assets

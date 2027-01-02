@@ -972,10 +972,14 @@ def b_stray_tile(g, spec):
     rc = g.rc
     w0 = rc.sym['DS']['FrameWidths']
     off = 0
-    with open(os.path.join(ROOT, 'src', 'assets', 'level.hpp'), encoding='utf-8') as header:
-        source = re.search(r'\bkStrayTileSheetOffset\s*=\s*(0x[0-9A-Fa-f]+)', header.read())
-    need(source is not None, 'missing kStrayTileSheetOffset in assets/level.hpp')
-    target = int(source[1], 16)
+    target = 0x27E20    # Original expanded-sheet offset, derived in proximity-trap-residue.md 7.4.
+    with open(os.path.join(ROOT, 'src', 'assets', 'sprites.cpp'), encoding='utf-8') as source:
+        text = source.read()
+    values = []
+    for name in ('kTrapTileSpriteFrame', 'kTrapTileSpritePlane', 'kTrapTileBytesIntoPlane'):
+        match = re.search(r'\b' + name + r'\s*=\s*(0x[0-9A-Fa-f]+|[0-9]+)', text)
+        need(match is not None, 'missing %s in assets/sprites.cpp' % name)
+        values.append(int(match[1], 0))
     frame = None
     i = 0
     while rc.db(w0 + 2 * i) != 0:
@@ -988,10 +992,11 @@ def b_stray_tile(g, spec):
             break
         off += size
         i += 1
-    need(frame == (0x19F, 2, 43), 'stray tile graphic: expected frame 19Fh block 2 byte 43, got %r' % (frame,))
+    sprite, plane, byte = values
+    need(frame == (sprite, plane + 1, byte), 'stray tile graphic: wrong slice %r' % (frame,))
     need(frame[2] + 128 <= wb * ht, 'stray tile graphic crosses a block boundary')
-    g.row([], 'spec', 128, 'assets::kStrayTileSheetOffset', 'std::size_t',
-          ['UploadSpriteTiles'], 'proximity-trap-residue.md 7.4. The asset loader uses the original sprite sheet.')
+    g.row([], 'spec', 128, 'assets::SpriteSheet::missing_tile_graphic', 'Tile16',
+          ['UploadSpriteTiles'], 'proximity-trap-residue.md 7.4. A tile decoded from one sprite plane.')
 
 
 def b_sfx_length(g, spec):

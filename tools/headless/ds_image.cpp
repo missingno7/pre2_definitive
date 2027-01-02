@@ -406,7 +406,8 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
         d.w8(static_cast<u16>(r + 2), p.cols);
         d.w8(static_cast<u16>(r + 3), p.rows);
         d.w16(static_cast<u16>(r + 4), p.state);
-        d.w16(static_cast<u16>(r + 6), p.bank_cursor);
+        const int rises = s.level.block_template.proximity_triggers[i].steps - p.steps;
+        d.w16(static_cast<u16>(r + 6), static_cast<u16>(0xFFFF - rises * p.cols));   // the original's fill cursor
         d.w8(static_cast<u16>(r + 8), p.steps);
     }
     {

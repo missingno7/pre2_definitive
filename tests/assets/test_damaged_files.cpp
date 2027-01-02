@@ -124,6 +124,7 @@ LevelFile level_for_record_tests() {
     for (std::size_t i = 0; i < proximity.count; ++i) {
         const auto start = proximity.offset + i * proximity.element_size;
         level.state[start] = level.state[start + 1] = 0xFF;
+        level.state[start + 6] = level.state[start + 7] = 0xFF;
     }
     const auto& platforms = state_section_info(StateSection::Platforms);
     for (std::size_t i = 0; i < platforms.count; ++i) {
@@ -175,6 +176,10 @@ void test_platform_and_trigger_records() {
     cols = 0;
     CHECK(throws_corrupt([&] { parse_level_state(level); }));
     cols = 16;
+    auto& fill_cursor = level.state[proximity + 6];
+    --fill_cursor;
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+    ++fill_cursor;
 
     const auto bank = state_section_info(StateSection::SpriteBanks).offset;
     const auto frame = state_section_info(StateSection::Platforms).offset + 4;

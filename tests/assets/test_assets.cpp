@@ -480,7 +480,7 @@ void test_levels(const AssetStore& store) {
 // ---- the stray tile graphic (proximity-trap-residue.md 7.4) -----------------------------------------
 
 // Independent re-derivation: SPRITES.SQZ decoded by the codec, laid out frame by frame as the original's
-// expanded sheet (mask block = OR of the planes, then planes 0..3), without SpriteSheet::expanded_bytes.
+// expanded sheet (mask block = OR of the planes, then planes 0..3), independent of the tile loader.
 std::vector<u8> expanded_sheet_independent(const std::vector<u8>& d, std::size_t* frame_of_offset, std::size_t* block_of_offset,
                                            std::size_t* byte_of_offset, std::size_t probe) {
     std::vector<u8> out;
@@ -549,9 +549,7 @@ void test_stray_tile(const AssetStore& store, const FolderSource& src) {
             want[static_cast<std::size_t>(y * 16 + x)] = static_cast<u8>(c);
         }
     }
-    // The accessor agrees with the independent layout.
-    const std::vector<u8> acc = store.assets().sprites.expanded_bytes(0x27E20, 128);
-    CHECK(acc.size() == 128 && std::equal(acc.begin(), acc.end(), stray_bytes.begin()));
+    CHECK(planar_of(store.assets().sprites.missing_tile_graphic) == stray_bytes);
     const int stray_category = category_of_planar(stray_bytes.data());
     std::size_t stray_ids = 0;
     for (int lv = 0; lv < kLevelCount; ++lv) {
@@ -706,7 +704,7 @@ void serialize_level_state(const LevelStateBlock& s, std::span<u8> out) {
         const std::size_t at = sec(StateSection::ProximityTriggers) + 10 * i;
         const ProximityTrigger& p = b.proximity_triggers[i];
         put16(out, at, p.map_offset); put8(out, at + 2, p.cols); put8(out, at + 3, p.rows);
-        put16(out, at + 4, p.state); put16(out, at + 6, p.bank_cursor); put8(out, at + 8, p.steps);
+        put16(out, at + 4, p.state); put16(out, at + 6, 0xFFFF); put8(out, at + 8, p.steps);
     }
     std::size_t at = sec(StateSection::Spawners);
     for (std::size_t i = 0; i < b.spawners.count; ++i) {

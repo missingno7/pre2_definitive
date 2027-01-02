@@ -148,22 +148,17 @@ namespace {
 inline constexpr u8 kRisingBlockShake = 7;   // ShakeMagnitude while a block rises
 inline constexpr u16 kTriggerReach = 8;      // cells right of the trigger cell that set it off
 
-// The original fills the vacated row using the file's stale cursor. On the first rise it overlaps
-// the saved bank's header. Later rises read memory before the bank (proximity-trap-residue.md 7).
-std::span<const u8> trap_fill_row(u8 level, const assets::ProximityTrigger& block) {
-    const unsigned cols = block.cols;
-    const unsigned back = 0xFFFFu - block.bank_cursor;
-    if (cols == 0 || back % cols != 0) {
-        unreachable_quirk("UpdateProximityTriggers: bank cursor not 0xFFFF-derived (fill outside the D1 tables)");
-    }
-    const unsigned row = back / cols;
+// The tiles a block leaves behind on its rise number `row`. The original meant to keep the cells'
+// own tiles but reads the wrong memory; these are the bytes it finds (DEVIATIONS.md, "Machine
+// values fixed to the reference").
+std::span<const u8> trap_fill_row(u8 level, u8 cols, unsigned row) {
     if (level == kLevelCastleGorilla && (cols == 2 || cols == 4)) {
         return std::span<const u8>(tables::kTrapFillLevel8Width4[row != 0]).first(cols);
     }
     if (level == kLevelGorillaPart2 && cols == 4 && row < tables::kTrapFillLevel13Width4.size()) {
         return tables::kTrapFillLevel13Width4[row];
     }
-    unreachable_quirk("UpdateProximityTriggers: trap shape outside the shipped fill tables");
+    unreachable_quirk("No fill row for this rising block");
 }
 
 // Writes `tile` into the map at `cell` and redraws the cell if it is visible.
@@ -179,7 +174,7 @@ void put_tile(Sim& g, u16 cell, u8 tile) {
 // A fired block rises one row every fourth frame: each cell from the row above the block down to
 // its second-lowest row takes the cell below it (top to bottom, left to right); the lowest row,
 // left behind, takes the reference residue (or, with cfg.trap_fill_bugfix, keeps its tiles).
-void raise_block(Sim& g, assets::ProximityTrigger& block) {
+void raise_block(Sim& g, assets::ProximityTrigger& block, u8 all_steps) {
     GameState& s = g.st;
     s.per_life.shake.magnitude = kRisingBlockShake;
     if ((s.per_life.clock.sprite_pass_counter & 3) != 0) return;
@@ -195,12 +190,11 @@ void raise_block(Sim& g, assets::ProximityTrigger& block) {
     block.map_offset -= 256;
     // `cell` is now the first cell of the row left behind.
     if (!g.cfg.trap_fill_bugfix) {
-        for (u8 tile : trap_fill_row(s.level.loaded_level, block)) {
+        for (u8 tile : trap_fill_row(s.level.loaded_level, cols, all_steps - block.steps)) {
             put_tile(g, cell, tile);
             ++cell;
         }
     }
-    block.bank_cursor -= static_cast<i8>(cols);   // the width read as a signed byte (no block is 128 wide)
     --block.steps;
     if (block.steps == 0) block.state = assets::kProximityIdle;
 }
@@ -213,10 +207,11 @@ void raise_block(Sim& g, assets::ProximityTrigger& block) {
 void update_proximity_triggers(Sim& g) {
     GameState& s = g.st;
     const u16 player = player_cell(g);
-    for (assets::ProximityTrigger& block : s.live.proximity_triggers) {
+    for (unsigned i = 0; i < s.live.proximity_triggers.size(); ++i) {
+        assets::ProximityTrigger& block = s.live.proximity_triggers[i];
         if (block.state == assets::kProximityIdle) continue;
         if (block.state == assets::kProximityFired) {
-            raise_block(g, block);
+            raise_block(g, block, s.level.block_template.proximity_triggers[i].steps);
             continue;
         }
         const u16 cells_after = player - block.state;

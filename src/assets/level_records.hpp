@@ -97,8 +97,7 @@ struct ProximityTrigger {
     u8 cols = 0;          // +2
     u8 rows = 0;          // +3
     u16 state = 0;        // +4: packed trigger cell; 0xFFFF idle, 0xFFFE fired
-    u16 bank_cursor = 0;  // +6: original fill offset; reset restores it, each rise steps it back
-    u8 steps = 0;         // +8
+    u8 steps = 0;         // +8: rows still to rise (+6, the original's fill cursor, is FFFFh in every file)
 
     static constexpr unsigned kSavedCellCount = 256;
     constexpr u8 saved_rows() const { return static_cast<u8>(rows + steps); }

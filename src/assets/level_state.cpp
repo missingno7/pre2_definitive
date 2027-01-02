@@ -100,7 +100,6 @@ ProximityTrigger parse_proximity_trigger(const Reader& r) {
     p.cols = r.u8_at(2);
     p.rows = r.u8_at(3);
     p.state = r.u16_at(4);
-    p.bank_cursor = r.u16_at(6);
     p.steps = r.u8_at(8);   // +9 is read by no routine
     return p;
 }
@@ -270,8 +269,11 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
 
     const Reader prox = section_reader(level, StateSection::ProximityTriggers);
     for (std::size_t i = 0; i < kProximityTriggerCount; ++i) {
-        const ProximityTrigger trigger = parse_proximity_trigger(prox.sub(0x0A * i, 0x0A));
+        const Reader record = prox.sub(0x0A * i, 0x0A);
+        const ProximityTrigger trigger = parse_proximity_trigger(record);
         if (trigger.map_offset != kProximityUnused) {
+            // The rows a rising block leaves behind are known for this fill cursor only.
+            if (record.u16_at(6) != 0xFFFF) fail(level, "proximity trigger " + std::to_string(i) + ": unknown fill cursor");
             const u8 rows = trigger.saved_rows();
             if (rows == 0 || trigger.cols == 0 || unsigned{rows} * trigger.cols > ProximityTrigger::kSavedCellCount) {
                 fail(level, "proximity trigger " + std::to_string(i) + ": saved rectangle outside the supported size");

@@ -18,7 +18,7 @@
 //    2 and 3 (data words 0x0022, 0x003A; no shipped weapon: traps), kVScrollStepReadWindow
 //    (tables/camera.hpp);
 //  - the stray tile graphic: a TileIndexTable word 0xFFFF reads 128 bytes of sprite frame 19Fh
-//    (assets/level.cpp build_level_tiles, kStrayTileSheetOffset);
+//    (assets/sprites.cpp decode_sprite_sheet);
 //  - the level segment past the map: map reads below MapRows read the backdrop's planar bytes
 //    (game/level_load.cpp fill_map_memory, overlay_backdrop; DEVIATIONS.md "Cells above the
 //    map" for the rows above it);

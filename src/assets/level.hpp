@@ -140,10 +140,7 @@ struct TileMask {
 
 struct LevelTiles {
     // graphic[t] = pixels of tile id t: TileIndexTable[t] < 100h -> file graphic, else UNION graphic - 100h.
-    // 0xFFFF is read like any word >= 0x100 and lands on the stray graphic (kStrayTileSheetOffset): the 128
-    // bytes at that offset of the expanded sprite sheet, decoded as any tile; it is classified (and may take a
-    // masked class) like every other tile. Building a synthetic level without a sprite sheet leaves
-    // these ids blank.
+    // 0xFFFF uses the sprite sheet's missing tile graphic, with the same classification as any tile.
     std::vector<Tile16> graphic;                 // 256 entries
     std::array<u8, kTileIdCount> tile_class{};   // TileClassTable
     std::vector<TileMask> masks;                 // one per masked class, in class order
@@ -156,10 +153,6 @@ struct LevelTiles {
     std::array<u8, kTileIdCount> anim_flag{};
     bool anim_visible = false;                   // AnimVisibleFlag: any triple exists
 };
-
-// Byte offset in the expanded sprite sheet (SpriteSheet::expanded_bytes) of the stray tile graphic every
-// TileIndexTable word 0xFFFF resolves to (proximity-trap-residue.md 7.4): byte 43 of frame 19Fh's plane-1 block.
-constexpr std::size_t kStrayTileSheetOffset = 0x27E20;
 
 // ClassifyTileCache + BuildAnimatedTileTables over the level's graphics. `shared` is UNION.SQZ, `sprites`
 // the decoded SPRITES.SQZ (source of the stray graphic of 0xFFFF ids). Throws AssetError(Corrupt)
