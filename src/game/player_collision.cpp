@@ -7,7 +7,6 @@
 // original, and the map holds all 65536 cells, so a wrapped cell is still a map read.
 #include <cstdlib>
 
-#include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
@@ -20,6 +19,10 @@ namespace {
 
 using tables::TileHandler;
 
+static_assert(assets::kSideContactCount == tables::kSideTileHandlers.size());
+static_assert(assets::kGroundContactCount == tables::kGroundTileHandlers.size());
+static_assert(assets::kCeilingContactCount == tables::kCeilingTileHandlers.size());
+static_assert(assets::kGroundContactCount <= assets::kTileFlagDip);
 
 // Side tile classes (SideTileClassTable): 0 open, 1 a wall, 2 deadly. Bit 0 marks the solid wall
 // (the head push and the corner push read only this bit). Above the foot row only classes 2 and 4
@@ -53,16 +56,13 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height);
 
 // Original: RefreshChangedTile. A tile of class 1 or more redraws the whole view; class 0 only
 // the cell.
-void refresh_changed_tile(Sim& g, u16 cell, u16 tile) {
-    // a tile id past FFh would read TileClassTable out of range (a dip on tile FFh or a walk-back
-    // below tile 0 through flags of the preceding table): no shipped tile set does this
-    if (tile >= 0x100) unreachable_quirk("RefreshChangedTile: tile id outside 00h..FFh");
+void refresh_changed_tile(Sim& g, u16 cell, u8 tile) {
     if (g.st.level.tile_class_table[tile] >= 1) {
         g.st.tile_view.overlay_tiles_in_view = 1;
         g.st.tile_view.request_full_redraw();
         return;
     }
-    redraw_tile_if_visible(g, static_cast<u8>(tile), cell);
+    redraw_tile_if_visible(g, tile, cell);
 }
 
 // A bridge sags under the player (Original: the bridge dip of UpdatePlayerTileContact;
@@ -75,22 +75,21 @@ void update_bridge_dip(Sim& g, u16 ground_cell) {
     // it is a cell of the previous level's map, stepped back here in the new one.
     if (dipped_cell != kNoBridgeDip) {
         const u16 cell = dipped_cell;
-        u16 tile = g.st.level.tile_at(cell);
-        for (;;) {
+        u8 tile = g.st.level.tile_at(cell);
+        // DOS reads the last ground class when stepping back from tile 0. No supported ground
+        // class carries the dip bit, so a bridge run can start at tile 0.
+        while (tile != 0 && (g.st.level.tables.tile_flags_table[tile - 1] & assets::kTileFlagDip) != 0) {
             --tile;
-            if ((tile_flags_wide(g, tile) & assets::kTileFlagDip) == 0) {
-                dipped_cell = kNoBridgeDip;
-                break;
-            }
-            g.st.level.map[cell] = static_cast<u8>(tile);
+            g.st.level.map[cell] = tile;
             refresh_changed_tile(g, cell, tile);
         }
+        dipped_cell = kNoBridgeDip;
     }
-    const u16 tile = g.st.level.tile_at(ground_cell);
+    const u8 tile = g.st.level.tile_at(ground_cell);
     if ((g.st.level.tables.tile_flags_table[tile] & assets::kTileFlagDip) != 0) {
         dipped_cell = ground_cell;
-        const u16 dipped_tile = tile + 1;
-        g.st.level.map[ground_cell] = static_cast<u8>(dipped_tile);
+        const u8 dipped_tile = tile + 1;
+        g.st.level.map[ground_cell] = dipped_tile;
         refresh_changed_tile(g, ground_cell, dipped_tile);
     }
 }
@@ -258,7 +257,6 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
 // and ceiling tables (physics-and-collision.md 8); shipped maps use 0..2.
 void dispatch_side_tile_handler(Sim& g, u16 cell) {
     const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
-    if (side_class >= tables::kSideTileHandlers.size()) unreachable_quirk("side tile class past the aliased handler tables");
     u8 discarded_scan_height = 0;
     run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
 }
@@ -289,9 +287,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 ground_tile = s.level.map_rows > (ground_cell >> 8) ? g.st.level.tile_at(ground_cell) : 0;
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
     if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
-    // quirk: types 7..9 alias CeilingTileHandlers; types >= 10 would read the tree leaves' records (L5Projectile)
-    // (physics-and-collision.md 7; not in shipped data)
-    if (ground_type >= tables::kGroundTileHandlers.size()) unreachable_quirk("ground type past the aliased handler tables");
+    // Types 7..9 use the ceiling handlers that follow the ground dispatch table in DOS.
     run_tile_handler(g, tables::kGroundTileHandlers[ground_type], ground_cell, scan_height);
 
     if (foot_cell < kMapRow) return;   // no row above
@@ -300,8 +296,6 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 head_tile = g.st.level.tile_at(head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
-    // quirk: indices >= 3 would read the tree leaves' records (L5Projectile) (physics-and-collision.md 9; not in data)
-    if (ceiling >= tables::kCeilingTileHandlers.size()) unreachable_quirk("ceiling index past CeilingTileHandlers");
     run_tile_handler(g, tables::kCeilingTileHandlers[ceiling], head_cell, scan_height);
     if (!foot_in_wall || p.y <= 0) return;
     // Feet inside a wall: pushed 2 px toward an open neighbour in the foot row, against the motion

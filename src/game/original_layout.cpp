@@ -179,13 +179,4 @@ i16 throw_tail_y_offset(const ProjectileSlot& projectile, i16 rise_px) {
     return static_cast<i16>(word);
 }
 
-// The bridge's ids count down from a dipped tile to the first id of its run; a run that starts at
-// tile 0 goes on to 0xFFFF, 0xFFFE, ..., which read the end of GroundTypeTable, the table before
-// TileFlagsTable in the level's state block.
-u8 tile_flags_wide(const Sim& g, u16 id) {
-    if (id < 0x100) return g.st.level.tables.tile_flags_table[id];
-    if (id >= 0xFF00) return g.st.level.tables.ground_type_table[id & 0xFF];
-    unreachable_quirk("TileFlagsTable read far outside the table");
-}
-
 }  // namespace pre2

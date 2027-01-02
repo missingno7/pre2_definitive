@@ -56,10 +56,19 @@ LevelTileTables parse_tile_tables(const LevelFile& level) {
     const Reader ground = section_reader(level, StateSection::GroundType);
     const Reader flags = section_reader(level, StateSection::TileFlags);
     for (std::size_t i = 0; i < kTileIdCount; ++i) {
-        t.side_tile_class_table[i] = side.u8_at(i);
-        t.ground_type_table[i] = ground.u8_at(i);
-        t.tile_flags_table[i] = flags.u8_at(i);
+        const u8 side_class = side.u8_at(i);
+        const u8 ground_contact = ground.u8_at(i);
+        const u8 tile_flags = flags.u8_at(i);
+        if (side_class >= kSideContactCount || ground_contact >= kGroundContactCount ||
+            (tile_flags & kTileFlagCeilingMask) >= kCeilingContactCount) {
+            fail(level, "tile " + hex(i) + ": contact class outside the supported dispatch tables");
+        }
+        t.side_tile_class_table[i] = side_class;
+        t.ground_type_table[i] = ground_contact;
+        t.tile_flags_table[i] = tile_flags;
     }
+    if ((t.tile_flags_table.back() & kTileFlagDip) != 0)
+        fail(level, "tile FFh: a bridge dip requires a following tile");
     return t;
 }
 

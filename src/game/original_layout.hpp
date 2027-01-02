@@ -97,10 +97,4 @@ i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed);
 // plus its whole-pixel Y speed plus 6 (docs/open-questions.md).
 i16 throw_tail_y_offset(const ProjectileSlot& projectile, i16 rise_px);
 
-// ---- tile properties before the table ------------------------------------------------------------
-
-// TileFlagsTable[id] for an id that counts down in 16 bits (the bridge's walk back to the first
-// tile of its run): below tile 0 it reads the end of the table before it.
-u8 tile_flags_wide(const Sim& g, u16 id);
-
 }  // namespace pre2

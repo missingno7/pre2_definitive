@@ -116,6 +116,31 @@ const FileReport* find(const std::vector<FileReport>& reports, std::string_view 
     return nullptr;
 }
 
+void test_contact_tables() {
+    LevelFile level;
+    level.state.resize(kStateBlockSize);
+    level.state[state_section_info(StateSection::Spawners).offset] = 0xFF;
+    constexpr std::size_t tile = 0xFF;
+    auto& side = level.state[state_section_info(StateSection::SideTileClass).offset + tile];
+    auto& ground = level.state[state_section_info(StateSection::GroundType).offset + tile];
+    auto& flags = level.state[state_section_info(StateSection::TileFlags).offset + tile];
+    side = kSideContactCount - 1;
+    ground = kGroundContactCount - 1;
+    flags = kCeilingContactCount - 1;
+    const LevelStateBlock decoded = parse_level_state(level);
+    CHECK(decoded.tables.side_tile_class_table[tile] == side);
+    CHECK(decoded.tables.ground_type_table[tile] == ground);
+    CHECK(decoded.tables.tile_flags_table[tile] == flags);
+
+    for (u8* field : {&side, &ground, &flags}) {
+        ++*field;
+        CHECK(throws_corrupt([&] { parse_level_state(level); }));
+        --*field;
+    }
+    flags |= kTileFlagDip;
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+}
+
 void test_reports() {
     MemorySource src;
     CHECK(check_game_files(src).size() == kGameFiles.size());
@@ -178,6 +203,7 @@ void test_game_files(const std::string& folder) {
 int main(int argc, char** argv) {
     test_codec_and_music();
     test_reports();
+    test_contact_tables();
     const bool data = argc > 1 && *argv[1] != '\0';
     if (data) test_game_files(argv[1]);
     std::printf("damaged files: %s%s\n", g_failures ? "FAILED" : "ok", data ? "" : " (no game data: synthetic files only)");
