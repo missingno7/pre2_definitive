@@ -1,0 +1,187 @@
+# A dying dropper killed once more by a grenade (level 4, tick 1335): its script reaches the empty
+# entry that ends the sprite tables, a frame of no size. Found by a search with the native game.
+name killed_twice
+start poke 4 expert
+max-ticks 1360
+max-segments 1
+stop-at-frontend yes
+poke 0 0 Lives=09
+poke 0 239 Energy=03
+poke 0 306 Energy=03
+poke 0 1070 Energy=03
+hold 0 1-2 left
+hold 0 3-12 left down
+hold 0 13-13 left
+hold 0 14-14 right
+hold 0 15-16 up
+hold 0 17-24 right up fire
+hold 0 25-27 left down
+hold 0 28-29 left
+hold 0 30-52 right up fire
+hold 0 61-62 down
+hold 0 63-67 right fire
+hold 0 68-68 down fire
+hold 0 69-76 fire
+hold 0 77-78 right up
+hold 0 79-86 left fire
+hold 0 87-94 right
+hold 0 95-102 up fire
+hold 0 103-107 right up
+hold 0 108-135 down fire
+hold 0 136-136 down
+hold 0 137-144 left fire
+hold 0 145-165 down
+hold 0 166-174 right up
+hold 0 175-176 left
+hold 0 177-196 down
+hold 0 197-201 right
+hold 0 202-231 right
+hold 0 232-242 right down
+hold 0 243-267 right up
+hold 0 268-289 right up
+hold 0 290-303 left
+hold 0 305-306 right up
+hold 0 307-313 right
+hold 0 314-321 left
+hold 0 322-324 down fire
+hold 0 325-330 left up
+hold 0 331-331 left fire
+hold 0 332-358 down
+hold 0 359-359 down fire
+hold 0 360-364 right up
+hold 0 365-367 left down
+hold 0 368-368 down fire
+hold 0 369-378 left up
+hold 0 379-382 left up fire
+hold 0 383-383 left
+hold 0 384-386 left up fire
+hold 0 387-391 down
+hold 0 392-392 down fire
+hold 0 393-394 right fire
+hold 0 395-399 left fire
+hold 0 400-400 left
+hold 0 401-405 down
+hold 0 406-409 up fire
+hold 0 410-419 right
+hold 0 420-426 down fire
+hold 0 427-436 right up fire
+hold 0 437-438 down fire
+hold 0 439-444 right down
+hold 0 445-448 right
+hold 0 449-464 right up
+hold 0 465-465 left
+hold 0 466-471 right up
+hold 0 472-489 right
+hold 0 490-493 right
+hold 0 494-502 right up fire
+hold 0 503-506 right up
+hold 0 507-507 down
+hold 0 508-540 fire
+hold 0 541-543 left
+hold 0 544-556 left down
+hold 0 557-560 right up
+hold 0 561-566 fire
+hold 0 567-575 right
+hold 0 576-588 right up
+hold 0 589-592 right up
+hold 0 593-599 left up fire
+hold 0 600-607 right up fire
+hold 0 608-609 left up
+hold 0 610-618 right
+hold 0 619-625 right up
+hold 0 626-630 right
+hold 0 631-636 right up
+hold 0 637-644 up
+hold 0 645-657 up
+hold 0 658-658 left up
+hold 0 659-664 right
+hold 0 665-675 right up
+hold 0 676-679 up fire
+hold 0 680-691 right up
+hold 0 693-695 right
+hold 0 696-698 right
+hold 0 699-706 right fire
+hold 0 707-716 right
+hold 0 717-720 left
+hold 0 721-736 right up
+hold 0 737-745 right up
+hold 0 746-748 right up fire
+hold 0 749-762 fire
+hold 0 763-764 left up fire
+hold 0 765-769 left up
+hold 0 770-779 left up
+hold 0 780-781 right down
+hold 0 782-784 right
+hold 0 785-791 right fire
+hold 0 792-792 right up
+hold 0 793-802 right up
+hold 0 803-810 left up fire
+hold 0 811-813 left up
+hold 0 814-818 right
+hold 0 819-823 fire
+hold 0 824-825 right up
+hold 0 826-853 right up
+hold 0 854-856 right
+hold 0 857-871 left up fire
+hold 0 872-873 right
+hold 0 874-875 down
+hold 0 876-884 right up
+hold 0 885-885 fire
+hold 0 895-896 left up fire
+hold 0 897-900 right up
+hold 0 901-901 right fire
+hold 0 909-917 left up fire
+hold 0 918-922 right fire
+hold 0 923-944 right
+hold 0 945-946 left
+hold 0 947-949 right down
+hold 0 954-959 left up
+hold 0 960-962 left
+hold 0 963-967 right fire
+hold 0 968-975 left up
+hold 0 976-1003 right up
+hold 0 1004-1012 right up
+hold 0 1013-1017 left down
+hold 0 1018-1024 right
+hold 0 1025-1026 up
+hold 0 1027-1029 left up
+hold 0 1030-1039 up fire
+hold 0 1040-1047 right down
+hold 0 1048-1055 right
+hold 0 1061-1064 right up
+hold 0 1065-1070 right up fire
+hold 0 1071-1078 left up fire
+hold 0 1079-1087 fire
+hold 0 1088-1096 left up
+hold 0 1097-1103 right up
+hold 0 1104-1104 left
+hold 0 1105-1112 up
+hold 0 1113-1121 right up
+hold 0 1122-1128 left down
+hold 0 1137-1137 right
+hold 0 1138-1148 right up
+hold 0 1149-1152 fire
+hold 0 1153-1155 up fire
+hold 0 1156-1162 left up fire
+hold 0 1163-1168 right up
+hold 0 1169-1191 right up
+hold 0 1192-1197 up
+hold 0 1198-1206 right fire
+hold 0 1207-1208 left up
+hold 0 1209-1214 right
+hold 0 1215-1224 left
+hold 0 1225-1226 up fire
+hold 0 1227-1232 right fire
+hold 0 1233-1236 left fire
+hold 0 1237-1239 up
+hold 0 1240-1240 down
+hold 0 1241-1242 down
+hold 0 1243-1262 left
+hold 0 1263-1270 right up fire
+hold 0 1271-1274 left up
+hold 0 1275-1276 left up fire
+hold 0 1277-1282 left up fire
+hold 0 1283-1289 right
+hold 0 1290-1291 left up
+hold 0 1292-1303 left fire
+hold 0 1304-1335 left

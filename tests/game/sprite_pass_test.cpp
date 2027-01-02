@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <memory>
 
+#include "game/effects.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
 #include "game/tables/sprites.hpp"
@@ -52,6 +53,17 @@ int main() {
     if (shot.blink != 0 || !shot.view_eligible() || sprites.size() != 1 ||
         sprites[0].pass != SpritePass::Normal) {
         std::puts("A slot whose countdown reached zero must have its normal style.");
+        return 1;
+    }
+
+    // The empty entry that ends the sprite tables: in view, but of no size, so it touches nothing.
+    set_slot_frame(sim, kSlotProjectile0, tables::kFrameCount);
+    state->slots.player.x = shot.x + 1;
+    state->slots.player.y = shot.y;
+    set_slot_frame(sim, kSlotPlayer, 0);
+    advance_sprite_pass(sim);
+    if (!shot.view_eligible() || test_hitbox_overlap(sim, kSlotProjectile0, kSlotPlayer, Reach::Weapon)) {
+        std::puts("A frame of no size is in view and touches nothing.");
         return 1;
     }
 }

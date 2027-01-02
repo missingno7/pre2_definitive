@@ -9,10 +9,11 @@ namespace pre2 {
 
 struct Sim;
 
-// Two frames outside the sprite tables are measured in play: the hero's opening charge
-// (kOpeningChargeWord, player.hpp) and a free slot (a leaf of the tree, tested before its slot
-// shows it). The original reads the data behind its tables for them, and the rules go by what
-// they find there.
+// Three frames outside the sprite tables are measured in play. kFrameCount, the empty entry that
+// ends them, has no size: a dropper killed by a grenade while it dies shows it. For the hero's
+// opening charge (kOpeningChargeWord, player.hpp) and a free slot (a leaf of the tree, tested
+// before its slot shows it) the original reads the data behind its tables, and the rules go by
+// what they find there.
 tables::FrameMetrics frame_metrics(const Sim& g, u16 frame_number);
 
 }  // namespace pre2

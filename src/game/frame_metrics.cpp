@@ -8,6 +8,7 @@ namespace pre2 {
 
 tables::FrameMetrics frame_metrics(const Sim& g, u16 frame) {
     if (frame < tables::kFrameMetrics.size()) return tables::kFrameMetrics[frame];
+    if (frame == tables::kFrameCount) return {};
     if (frame == frame_number(kSlotFree)) return tables::kFreeSlotMetrics;
     if (frame == frame_number(kOpeningChargeWord)) {
         // Two bytes of the level's secret cell 51 and the height of its platform 2.

@@ -61,7 +61,7 @@ FRAME_REF = os.path.join(WORK, "fref")
 ORDER = (["level%02X" % i for i in range(16)] +
          ["respawn", "exit_tally", "warp_bonus", "gameover", "giveup", "expert_new", "attract",
           "fe_beginner", "fe_expert", "fe_code", "fe_castle", "fe_attract", "fe_late_year", "ending", "ending_1993",
-          "boss02", "boss02_defeat", "boss08", "checkpoint", "ropes", "opening"])
+          "boss02", "boss02_defeat", "boss08", "checkpoint", "ropes", "opening", "killed_twice"])
 
 # Documented reference-side differences (docs/VERIFICATION.md "Ignores"). Keep this list short and
 # justified; never add an entry to make a native defect disappear.
