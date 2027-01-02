@@ -10,6 +10,8 @@ int platform_selftest();
 const char* scene_name(const Scene& scene);
 std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui,
                                 def::FrameScale frame_scale, def::Filter filter, bool software = false);
+// The picture in its own pixels, with its transition over it.
+std::vector<u32> flat_picture(const platform::VideoFrame& f);
 
 // Input for --selftest, decided on logical time and on what the game shows. Keys: taps Space and
 // Enter (alternately, once a second) through the start-up screens, the front end and the mode

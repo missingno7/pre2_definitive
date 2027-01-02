@@ -27,7 +27,7 @@ mkdir -p "$out"
 
 # Square pixels, so that an enlarged picture stays crisp; 1995, so that the game
 # starts without its "oldies" page, which waits for a key.
-common=(--data "$game" --no-settings-file --no-audio --no-vsync --year 1995 --pixel-aspect square)
+common=(--data "$game" --no-settings-file --no-audio --no-vsync --year 1995 --pixel-shape square)
 
 run() { "$exe" "${common[@]}" "$@" > "$work/log.txt" 2>&1 || { cat "$work/log.txt" >&2; exit 1; }; }
 
@@ -57,7 +57,7 @@ window() {
     ffmpeg -v error -y -i "$work/$name.png" -frames:v 1 -update 1 "$out/$name.png"
 }
 
-wide=(--mode widescreen --aspect 16:9 --interpolate --smooth-transitions --smooth-fades)
+wide=(--mode widescreen --aspect 16:9 --interpolation --smooth-effects)
 
 # The clip: twelve seconds of the demo in the widescreen picture with smooth
 # movement. 25 pictures a second is a GIF's 4/100 s frame exactly.

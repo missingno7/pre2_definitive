@@ -1,5 +1,5 @@
 // Display layout: how wide the presented picture is, what shape its pixels have and how big the
-// window is, from the settings and the window (docs/REUSE.md 1.5 and 1.13). Pure functions.
+// window is, from the settings and the window. Pure functions.
 //
 // Pixel shape: `square` shows a 320x200 picture 16:10, `crt` shows it 4:3 (each pixel 6/5 taller
 // than wide, as the original's display did). The 640x480 intro picture has square pixels and is

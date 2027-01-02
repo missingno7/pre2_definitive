@@ -638,31 +638,12 @@ void draw_iris_sprites(const Scene& scene, const RenderAssets& a, int image_x, i
     }
 }
 
-// The original's row (0..175) that play-field row y of a field `ph` rows high stands for: the
-// wipes are screen effects, spread over the play field's own rows.
-int original_row(int y, int ph) { return static_cast<int>(static_cast<i64>(y) * kPlayRows / ph); }
-
 // (image_x, image_y): the original image's place in the output, its own shake included.
 void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayRenderOptions& o, int image_x, int image_y, int ph, Canvas& im) {
     const Transition& t = scene.transition;
     const int w = im.width;
-    if (o.transition == TransitionDraw::Off) return;
-    if (o.transition == TransitionDraw::Circle) {
-        if (t.kind != TransitionKind::Iris) return;
-        cut_circle(im, image_x + t.centre_x, image_y + t.centre_y, o.transition_value, 0, im.height);
-        draw_iris_sprites(scene, a, image_x, image_y, ph, im);
-        return;
-    }
-    if (o.transition == TransitionDraw::Curtain) {
-        for (int x = 0; x < w; ++x)
-            if (std::fabs(x + 0.5 - w / 2.0) >= o.transition_value) im.fill_rows(0, ph, x, x + 1);
-        return;
-    }
-    if (o.transition == TransitionDraw::Bands) {
-        for (int y = 0; y < ph; ++y) {
-            const int row = original_row(y, ph);
-            if (row < o.transition_value || row >= kPlayRows - o.transition_value) im.fill_rows(y, y + 1, 0, w);
-        }
+    if (o.transition != TransitionDraw::Steps) {
+        if (t.kind == TransitionKind::Iris) draw_iris_sprites(scene, a, image_x, image_y, ph, im);
         return;
     }
     switch (t.kind) {
@@ -673,8 +654,7 @@ void apply_transition(const Scene& scene, const RenderAssets& a, const GameplayR
         if (w != kScreenWidth || image_x != 0 || image_y != 0) {
             // Beyond the original image the spans say nothing until they reach an edge: the
             // columns beside it and the play-field rows above and below it follow the published
-            // circle (as the smoothed steps do), and so does a moved HUD, which cannot take the
-            // original's spans.
+            // circle, and so does a moved HUD, which cannot take the original's spans.
             const int top = image_y, bottom = image_y + (o.hud == HudLayout::None ? kScreenHeight : kPlayRows);
             const double r2 = static_cast<double>(t.radius) * t.radius;
             for (int y = 0; y < ph; ++y)
@@ -751,7 +731,8 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
     const View v = make_view(g, options, w, ph);
     const int image_x = g.camera_x - v.raster_x;
     const int image_y = g.camera_y - v.raster_y;
-    if (g.world_valid()) {
+    const bool whole = options.transition != TransitionDraw::Kept;
+    if (whole && g.world_valid()) {
         const int backdrop_left = options.backdrop_left.value_or((w - kScreenWidth) / 2);
         draw_tiles(g, assets, v.raster_x, v.raster_y, w, ph, backdrop_left, options.backdrop, im, layers);
     }
@@ -760,9 +741,9 @@ void render_gameplay(const Scene& scene, const RenderAssets& assets, const Gamep
         im.pack = &layers->pack;
     }
     if (layers && layers->mapped_level >= 0) im.terrain_sources = layers->addresses.data();
-    if (!g.world_valid()) draw_panel(g, assets, image_x, image_y, im);
-    draw_objects(g, assets, v, options, im);
-    if (options.hud != HudLayout::None) {
+    if (whole && !g.world_valid()) draw_panel(g, assets, image_x, image_y, im);
+    if (whole) draw_objects(g, assets, v, options, im);
+    if (whole && options.hud != HudLayout::None) {
         u8* strip = &im.at(0, kHudTop);
         const auto size = static_cast<std::size_t>(w) * kHudHeight;
         if (!im.pack && layers && layers->hud.size() == size && layers->layout == options.hud && same_hud(layers->strip, g.hud)) {

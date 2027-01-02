@@ -30,7 +30,7 @@ namespace pre2::render {
 // levels whose picture joins seamlessly repeat it regardless).
 enum class BackdropPolicy : u8 { Black, Mirror, Stretch };
 
-// Where the HUD strip goes in a wider output (docs/REUSE.md 1.9). Anchored moves whole fields:
+// Where the HUD strip goes in a wider output. Anchored moves whole fields:
 // lives keeps the left corner, the score stays centred, energy and BONUS keep the right corner;
 // the gaps show the strip's plain frame pattern. None: no HUD, the play field fills 200 rows.
 enum class HudLayout : u8 { None, Left, Centre, Right, Anchored };
@@ -54,13 +54,10 @@ inline int present_round(double v) {
 // two positions with equal displacement land on the same pixel offset.
 inline int raster_camera(double c) { return -present_round(-c); }
 
-// How Scene::transition is drawn. Endpoint: the original edits of the published step; Off:
-// not at all (the undisturbed image); Circle: everything outside a circle of radius `value`
-// around the iris centre is cleared and the iris sprites are redrawn; Curtain: play-field
-// columns farther than `value` from the centre are cleared; Bands: play-field rows within
-// `value` of the top or bottom edge are cleared (the original's 176 rows mapped onto the play
-// field's own rows).
-enum class TransitionDraw : u8 { Endpoint, Off, Circle, Curtain, Bands };
+// How Scene::transition is drawn. Steps: the original's edits of the published step; Open: the
+// whole image that the transition closes or opens; Kept: only what the iris leaves on top, over
+// black.
+enum class TransitionDraw : u8 { Steps, Open, Kept };
 
 struct GameplayRenderOptions {
     int width = kScreenWidth;   // even, >= 320
@@ -78,8 +75,7 @@ struct GameplayRenderOptions {
     // Between views, regenerate every listed sprite's foreground neighbourhood from the map.
     // At an endpoint, keep the game's published foreground requests.
     bool interpolating = false;
-    TransitionDraw transition = TransitionDraw::Endpoint;
-    double transition_value = 0;
+    TransitionDraw transition = TransitionDraw::Steps;
     bool decoded_sprites = false;  // The faithful control always uses byte passes.
 };
 

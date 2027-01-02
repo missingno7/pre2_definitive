@@ -140,6 +140,8 @@ void Platform::Impl::dispatch(const SDL_Event& e) {
             return;
         case AppEvent::reset:
             presenter->invalidate();
+            if (kept) kept->invalidate();
+            outside.reset();
 #ifdef PRE2_TTF
             if (overlay) {
                 overlay->invalidate();

@@ -16,11 +16,11 @@ namespace {
 
 bool same_settings(const render::PresenterSettings& a, const render::PresenterSettings& b) {
     return a.tile_levels == b.tile_levels && a.interpolation == b.interpolation &&
-           a.smooth_transitions == b.smooth_transitions && a.smooth_fades == b.smooth_fades && a.run_ahead == b.run_ahead && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
+           a.smooth_effects == b.smooth_effects && a.run_ahead == b.run_ahead && a.width == b.width && a.backdrop == b.backdrop && a.hud == b.hud;
 }
 
 // Whether the picture can change with the rendered time alone (between publications).
-bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_transitions || s.smooth_fades; }
+bool time_dependent(const render::PresenterSettings& s) { return s.interpolation || s.smooth_effects; }
 
 }  // namespace
 
@@ -239,7 +239,10 @@ const FrameView& GameSession::frame() {
     if (options_.camera_debug) render::draw_camera_debug(presenter_->camera_debug(), pictures_[1], density);
     ++stats_.renders;
     const render::RgbFrame& old = pictures_[0];
-    const render::RgbFrame& f = pictures_[1];
+    render::RgbFrame& f = pictures_[1];
+    view_.opening = f.opening;
+    kept_.swap(f.kept);
+    view_.kept = kept_;
     if (view_.serial != 0 && density == view_.density && old.width == f.width && old.height == f.height && old.pixel_aspect == f.pixel_aspect && old.xrgb == f.xrgb)
         return view_;
     std::swap(pictures_[0], pictures_[1]);

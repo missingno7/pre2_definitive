@@ -48,7 +48,7 @@ bool map_pack(const char* directory, const def::PackCatalog& catalog) {
     originals.replacements.emplace(marker->binding, *marker);
     def::ScenePack pack;
     render::PresenterSettings settings;
-    settings.smooth_transitions = true;
+    settings.smooth_effects = true;
     render::RgbFrame plain, identity, earlier, later, between;
     int pictures = 0;
     for (int x : {9, 500}) {
@@ -229,7 +229,7 @@ int main(int argc, char** argv) {
         render::PresenterSettings settings;
         if (samples % 2) {
             settings.width = 426;
-            settings.interpolation = settings.smooth_fades = true;
+            settings.interpolation = settings.smooth_effects = true;
         }
         session->set_presentation(settings);
         auto base = session->frame();

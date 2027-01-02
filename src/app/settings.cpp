@@ -14,8 +14,7 @@ Settings default_settings(bool touch_device) {
         s.mode = Mode::Widescreen;
         s.aspect = Aspect::Window;
         s.interpolate = true;
-        s.smooth_transitions = true;
-        s.smooth_fades = true;
+        s.smooth_effects = true;
         s.fullscreen = true;
         s.skip_intro = true;
     }

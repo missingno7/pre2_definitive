@@ -52,9 +52,8 @@ struct Settings {
     Aspect aspect = Aspect::R16x9;
     bool interpolate = false;
     bool modern_camera = false;          // the simulation's modern camera (Game::request_modern_camera); implies interpolation
-    bool smooth_transitions = false;
-    bool smooth_fades = false;           // palette fades blended between their steps
-    bool run_ahead = true;               // the three smooth settings without their delay (Game::look_ahead)
+    bool smooth_effects = false;         // transitions and fades in full colour and detail, between their steps too
+    bool run_ahead = true;               // the two smooth settings without their delay (Game::look_ahead)
     render::HudLayout hud = render::HudLayout::Anchored;
     render::BackdropPolicy backdrop = render::BackdropPolicy::Mirror;
     bool fullscreen = false;

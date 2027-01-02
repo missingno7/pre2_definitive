@@ -163,8 +163,7 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     settings.active().mode = mode.wide ? app::Mode::Widescreen : app::Mode::Enhanced;
     settings.active().simulation = Simulation::Classic;
     settings.active().interpolate = mode.smooth;
-    settings.active().smooth_fades = mode.smooth;
-    settings.active().smooth_transitions = mode.smooth;
+    settings.active().smooth_effects = mode.smooth;
     settings.active().run_ahead = mode.smooth;
     settings.active().hd_tiles = mode.packed;
     settings.active().hud = mode.hud ? render::HudLayout::Anchored : render::HudLayout::None;
@@ -264,7 +263,7 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
         ++draw_calls;
         pack_seen |= frame.density > 1;
         wide_seen |= frame.width / frame.density > 320;
-        return platform::VideoFrame{frame.width, frame.height, frame.xrgb, frame.pixel_aspect, frame.density, frame.serial};
+        return platform::VideoFrame{{frame.width, frame.height, frame.xrgb, frame.pixel_aspect, frame.density, frame.serial}, frame.opening, frame.kept};
     };
     if (mode.hud) hooks.ui = [&] { return host->ui(); };
     if (mode.sound) hooks.fill_audio = [&](platform::AudioOutput& out) {

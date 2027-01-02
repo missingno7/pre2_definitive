@@ -7,6 +7,7 @@
 #include "app/display_layout.hpp"
 #include "game/scene.hpp"
 #include "platform/messages.hpp"
+#include "render/lay_opening.hpp"
 #include "render/regions.hpp"
 #include "shell/app_loop.hpp"
 #include "shell/notice.hpp"
@@ -58,7 +59,7 @@ int platform_selftest() {
         for (int y = 0; y < 576; ++y)
             for (int x = 0; x < 768; ++x)
                 stripes[y * 768 + x] = static_cast<u32>((x % 16) * 0x110000 + (y % 16) * 0x11);
-        const platform::VideoFrame hd{768, 576, stripes, 1.0, 4};
+        const platform::VideoFrame hd{{768, 576, stripes, 1.0, 4}};
         std::vector<u32> actual;
         int w = 0, h = 0;
         if (!p.present_and_read(hd, nullptr, actual, w, h)) return fail_check("HD readback");
@@ -72,7 +73,7 @@ int platform_selftest() {
     for (std::size_t i = 0; i < picture.size(); ++i) picture[i] = static_cast<u32>((i % 320) * 255 / 319) * 0x010101u;
     std::vector<float> silence;
     shell::LoopHooks hooks;
-    hooks.frame = [&] { return platform::VideoFrame{320, 200, picture, pa}; };
+    hooks.frame = [&] { return platform::VideoFrame{{320, 200, picture, pa}}; };
     hooks.fill_audio = [&](platform::AudioOutput& a) {
         if (!a.available() || a.queued_ns() > 50'000'000) return;
         silence.assign(static_cast<std::size_t>(a.sample_rate() / 100 * a.channels()), 0.0f);
@@ -211,6 +212,12 @@ const char* scene_name(const Scene& s) {
     return "?";
 }
 
+std::vector<u32> flat_picture(const platform::VideoFrame& f) {
+    std::vector<u32> out(f.xrgb.begin(), f.xrgb.end());
+    render::lay_opening(out, f.width, f.height, double(f.width) / f.density, double(f.height) / f.density, f.opening, f.kept);
+    return out;
+}
+
 // The window as the player sees it: the picture letterboxed as present() places it, the UI
 // layer stretched over it. For --selftest-window-shot.
 std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, const platform::UiLayer& ui, def::FrameScale frame_scale, def::Filter filter, bool software) {
@@ -249,6 +256,23 @@ std::vector<u32> compose_window(int ww, int wh, const platform::VideoFrame& f, c
             }
             out[(r.y + y) * ww + r.x + x] = 0xFF000000u | (u32(pixel.r) << 16) | (u32(pixel.g) << 8) | pixel.b;
         }
+    }
+    if (f.opening != Opening{}) {
+        const auto cut = [&](const std::vector<u32>& window) {
+            std::vector<u32> picture;
+            for (int y = r.y; y < r.y + r.h; ++y) picture.insert(picture.end(), &window[std::size_t(y) * ww + r.x], &window[std::size_t(y) * ww + r.x] + r.w);
+            return picture;
+        };
+        auto picture = cut(out);
+        std::vector<u32> kept;
+        if (!f.kept.empty()) {
+            auto hero = f;
+            hero.xrgb = f.kept;
+            hero.opening = {};
+            kept = cut(compose_window(ww, wh, hero, {}, frame_scale, filter, software));
+        }
+        render::lay_opening(picture, r.w, r.h, double(f.width) / f.density, double(f.height) / f.density, f.opening, kept);
+        for (int y = 0; y < r.h; ++y) std::copy_n(&picture[std::size_t(y) * r.w], r.w, &out[std::size_t(r.y + y) * ww + r.x]);
     }
     if (ui.width <= 0 || (ui.argb.empty() && ui.drawing.empty())) return out;
 #ifdef PRE2_TTF

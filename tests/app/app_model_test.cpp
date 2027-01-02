@@ -152,9 +152,9 @@ void display_layout() {
     s.mode = Mode::Enhanced;
     check(presentation_width(s, 0, 0) == 320, "enhanced = 320");
     s.mode = Mode::Faithful;
-    s.interpolate = s.smooth_transitions = s.smooth_fades = true;
+    s.interpolate = s.smooth_effects = true;
     const render::PresenterSettings f = presenter_settings(s, 1920, 1080);
-    check(!f.interpolation && !f.smooth_transitions && !f.smooth_fades && f.width == 320, "faithful forces everything off");
+    check(!f.interpolation && !f.smooth_effects && f.width == 320, "faithful forces everything off");
     s.modern_camera = true;
     s.interpolate = false;
     check(presenter_settings(s, 1920, 1080).interpolation, "the modern camera implies interpolation (faithful)");

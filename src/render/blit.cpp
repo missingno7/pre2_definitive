@@ -294,10 +294,14 @@ void PackRaster::put(int pixel, const def::Image& art, int x, int y, int width, 
 
 void composite_art(std::span<u32> picture, int width, int height, const def::ArtPlace& place,
                    const def::Image& art, std::span<const def::Color> palette, const def::ColorShift& light) {
+    if (light.changes() && art.indices().empty()) {
+        def::place_art(width, height, place, art, [&](std::size_t to, def::Color colour, int) {
+            picture[to] = def::over_xrgb(light(colour), picture[to]);
+        });
+        return;
+    }
     def::place_art(width, height, place, art, [&](std::size_t to, def::Color colour, int index) {
-        if (index < 0) {
-            colour = light(colour);
-        } else if (!palette.empty()) {
+        if (index >= 0 && !palette.empty()) {
             const auto ink = palette[static_cast<std::size_t>(index)];
             colour = {ink.r, ink.g, ink.b, colour.a};
         }

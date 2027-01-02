@@ -1,4 +1,4 @@
-// Smooth palette fades (PresenterSettings::smooth_fades) on scenes published by a real Game.
+// Smooth palette fades (PresenterSettings::smooth_effects) on scenes published by a real Game.
 //
 // Each scenario drives the Game through a sequence that changes the palette (start-up, the menu
 // and its screens, a level, in-game fades, the exit tally, the world map, game over, the ending,
@@ -18,11 +18,14 @@
 //   - a fade step is never a jump (no channel moves by more than 4 DAC units between two
 //     publications of one fade);
 //   - two presenters sampled at different rates agree where both are sampled;
-//   - smooth_fades off: the palette is the stepped one (the faithful picture of the record on
-//     screen), also with smooth_transitions on (front-end palette fades are not a transition);
-//   - interpolation + smooth_transitions + smooth_fades together: where nothing fades the picture
-//     equals the same presenter without smooth_fades, and where a fade is active each pixel is
-//     the blend of the stepped pixel's entries.
+//   - smooth_effects off: the faithful picture of the record on screen;
+//   - interpolation + smooth_effects together: where nothing fades the picture equals the same
+//     presenter without smooth_effects, and where a fade is active each pixel is the blend of the
+//     stepped pixel's entries. In a wipe or an iris, which smooth effects lay over the open
+//     picture, interpolation changes nothing.
+//
+// The open picture is the one without the steps of a wipe or an iris; render_openings checks what
+// is laid over it. A screen that scrolls between two records is left to render_wide_screens.
 //
 // The retrace-paced fades (PRESENT, MENU, CASTLE, the exit fades) carry a look-ahead
 // (Scene::palette_ahead). It is validated against the records published afterwards (every
@@ -79,7 +82,7 @@ std::int64_t ns_of(LogicalDuration d) { return d.to_ns(); }
 struct Rec {
     LogicalTime at;
     Scene scene;
-    std::unique_ptr<render::IndexedFrame> frame;   // the faithful picture, rendered on demand
+    std::unique_ptr<render::IndexedFrame> faithful, open;   // rendered on demand
 };
 
 struct Located {
@@ -88,6 +91,7 @@ struct Located {
     bool fade = false;           // a pair blend (no look-ahead on a)
     double u = 0;                // position in [a.at, b.at)
     bool ramp = false;           // a carries a look-ahead: every entry on its own ramp
+    bool moving = false;         // a screen that scrolls from a to b
     std::size_t ai = 0;          // index of a in the model's history
     LogicalTime t{};             // the presentation time
 };
@@ -109,7 +113,7 @@ u32 blend(const assets::Rgb6& a, const assets::Rgb6& b, double u) {
 }
 
 struct Stats {
-    long records = 0, fade_pairs = 0, cut_changes = 0, samples = 0, fade_samples = 0, cut_samples = 0, exact = 0, off_samples = 0, combo_samples = 0,
+    long records = 0, fade_pairs = 0, cut_changes = 0, samples = 0, fade_samples = 0, cut_samples = 0, exact = 0, off_samples = 0, combo_samples = 0, moving = 0,
          pair_compare = 0, long_pairs = 0, fade_outside_morph = 0, ramp_samples = 0, ramp_entry_samples = 0, ramp_moving = 0, ramp_exact = 0, ahead_records = 0,
          ahead_entries = 0, ahead_skipped = 0, ahead_wrong = 0;
     int max_staircase = 0;     // the largest channel jump seen between two samples of one ramp, in 1/1000 of what a linear pass allows
@@ -141,18 +145,27 @@ public:
         return nullptr;
     }
 
-    const render::IndexedFrame& faithful(const Rec& r) {
+    const render::IndexedFrame& picture(const Rec& r, bool open) {
         Rec& m = const_cast<Rec&>(r);
-        if (!m.frame) {
-            m.frame = std::make_unique<render::IndexedFrame>();
+        auto& frame = open ? m.open : m.faithful;
+        if (!frame) {
+            frame = std::make_unique<render::IndexedFrame>();
             render::RenderAssets ra;
             ra.game = pa_.game;
             ra.sprites = pa_.sprites;
             ra.level = r.scene.level < pa_.levels.size() ? &pa_.levels[r.scene.level] : nullptr;
-            render::render_faithful(r.scene, ra, *m.frame);
+            if (open && r.scene.kind == SceneKind::Gameplay) {
+                render::GameplayRenderOptions options;
+                options.transition = render::TransitionDraw::Open;
+                render::render_gameplay(r.scene, ra, options, *frame);
+            } else {
+                render::render_faithful(r.scene, ra, *frame);
+            }
         }
-        return *m.frame;
+        return *frame;
     }
+    // At its own instant the record is shown as published, between two records the open picture.
+    const render::IndexedFrame& shown(const Located& l) { return picture(*l.a, l.t > l.a->at); }
 
     // Where `now` falls, with the presentation delay applied.
     Located locate(LogicalTime now, bool delayed) const {
@@ -168,6 +181,9 @@ public:
         l.t = t;
         if (at + 1 < recs_.size() && recs_[at + 1]->at <= now) l.b = recs_[at + 1].get();
         l.ramp = l.b && l.a->scene.palette_ahead;
+        const auto scrolls = [](const Scene& s) { return s.kind == SceneKind::Screen && s.screen.kind == ScreenKind::Scroll; };
+        l.moving = l.b && t > l.a->at && scrolls(l.a->scene) && scrolls(l.b->scene) &&
+                   (l.a->scene.screen.scroll.x != l.b->scene.screen.scroll.x || l.a->scene.screen.scroll.y != l.b->scene.screen.scroll.y);
         if (!l.ramp && l.b && l.b->scene.palette_change == PaletteChange::Fade && l.a->scene.kind == l.b->scene.kind &&
             l.a->scene.level_epoch == l.b->scene.level_epoch && !l.a->scene.blank && !l.b->scene.blank && l.a->scene.palette != l.b->scene.palette &&
             l.b->at > l.a->at && t > l.a->at) {
@@ -211,10 +227,10 @@ public:
         return (l.t - ri.from).seconds() / (ri.to - ri.from).seconds();
     }
 
-    // The picture the model says is shown: the faithful picture of `a`, coloured through the
-    // palette (blended when fading).
-    void expected(const Located& l, bool fades_on, std::vector<u32>& px, int& w, int& h) {
-        const render::IndexedFrame& f = faithful(*l.a);
+    // The picture the model says is shown: the faithful or the open picture of `a`, coloured
+    // through the palette (blended when fading).
+    void expected(const Located& l, bool smooth, bool fades_on, std::vector<u32>& px, int& w, int& h) {
+        const render::IndexedFrame& f = smooth ? shown(l) : picture(*l.a, false);
         w = f.width;
         h = f.height;
         std::array<u32, 256> lut{};
@@ -256,7 +272,7 @@ struct Scenario {
     GameConfig config;
     LogicalTime length;
     Policy policy;
-    bool combo = false;          // also run the interpolation + transitions + fades presenters
+    bool combo = false;          // also run the presenters with interpolation
     bool no_fades_expected = false;
     long min_fade_pairs = 0;
     long min_cuts = 0;
@@ -385,7 +401,7 @@ void run_scenario(const Scenario& sc, Run& r) {
     Model model(r.pa);
     render::Presenter A(r.pa), B(r.pa), F(r.pa), C(r.pa), D(r.pa);
     render::PresenterSettings fades;
-    fades.smooth_fades = true;
+    fades.smooth_effects = true;
     render::PresenterSettings fades_original = fades;
     const bool check_hd_palette = std::string_view(sc.name) == "level_fades";
     std::vector<def::Image> hd_tiles;
@@ -402,14 +418,11 @@ void run_scenario(const Scenario& sc, Run& r) {
             hd_tiles.emplace_back(32, 32, std::move(indices), opaque);
         }
     }
-    render::PresenterSettings transitions_only;
-    transitions_only.smooth_transitions = true;
     render::PresenterSettings combo_on;
     combo_on.interpolation = true;
-    combo_on.smooth_transitions = true;
-    combo_on.smooth_fades = true;
+    combo_on.smooth_effects = true;
     render::PresenterSettings combo_off = combo_on;
-    combo_off.smooth_fades = false;
+    combo_off.smooth_effects = false;
 
     render::RgbFrame outA, outB, outF, outC, outD;
     std::vector<u32> exp;
@@ -504,18 +517,22 @@ void run_scenario(const Scenario& sc, Run& r) {
         (void)run_len;
     };
 
-    // The check of one sample of presenter A (smooth_fades only).
+    // The check of one sample of presenter A (smooth_effects only).
     const auto check_fades = [&](LogicalTime now) {
         const Located l = model.locate(now, true);
         if (!l.a) return;
+        if (l.moving) {
+            ++r.st.moving;
+            return;
+        }
         ++r.st.samples;
-        model.expected(l, true, exp, ew, eh);
+        model.expected(l, true, true, exp, ew, eh);
         if (outA.width != ew || outA.height != eh || outA.xrgb != exp) {
             std::size_t bad = 0;
             while (bad < exp.size() && bad < outA.xrgb.size() && outA.xrgb[bad] == exp[bad]) ++bad;
             std::string more;
             if (bad < exp.size() && bad < outA.xrgb.size()) {
-                const render::IndexedFrame& ff = model.faithful(*l.a);
+                const render::IndexedFrame& ff = model.shown(l);
                 const std::size_t e = bad < ff.pixels.size() ? ff.pixels[bad] : 0;
                 char b[200];
                 std::snprintf(b, sizeof b, " entry %zu: presenter %06X, model %06X, ramp=%d", e, outA.xrgb[bad] & 0xFFFFFFu, exp[bad] & 0xFFFFFFu, l.ramp ? 1 : 0);
@@ -526,14 +543,14 @@ void run_scenario(const Scenario& sc, Run& r) {
                     more += b;
                 }
             }
-            fail("smooth_fades picture differs from the model (first differing pixel " + std::to_string(bad) + ", u=" + std::to_string(l.u) + ")" + more, now);
+            fail("smooth picture differs from the model (first differing pixel " + std::to_string(bad) + ", u=" + std::to_string(l.u) + ")" + more, now);
             return;
         }
         const bool changing = l.b && l.a->scene.palette != l.b->scene.palette;
         if (l.fade) {
             ++r.st.fade_samples;
             // Properties from the output pixels: one pixel per palette index present.
-            const render::IndexedFrame& f = model.faithful(*l.a);
+            const render::IndexedFrame& f = model.shown(l);
             if (track.a != l.a) {
                 track = Track{};
                 track.a = l.a;
@@ -573,7 +590,7 @@ void run_scenario(const Scenario& sc, Run& r) {
             // last change and the colour of its next one, monotone, exact at its own instants, and
             // no staircase (a jump no larger than a linear pass over its whole length allows for
             // the time since the previous sample, plus one for the rounding).
-            const render::IndexedFrame& f = model.faithful(*l.a);
+            const render::IndexedFrame& f = model.shown(l);
             std::array<int, 256> pos;
             pos.fill(-1);
             for (std::size_t i = 0; i < f.pixels.size(); ++i)
@@ -624,7 +641,7 @@ void run_scenario(const Scenario& sc, Run& r) {
         if (!l.fade && !l.ramp) {
             std::vector<u32> plain;
             int pw, ph;
-            model.expected(l, false, plain, pw, ph);
+            model.expected(l, true, false, plain, pw, ph);
             if (plain != exp) fail("a non-fading sample differs from the faithful picture", now);
         }
     };
@@ -636,14 +653,14 @@ void run_scenario(const Scenario& sc, Run& r) {
         ++r.st.exact;
         std::vector<u32> plain;
         int pw, ph;
-        model.expected(l, false, plain, pw, ph);
+        model.expected(l, true, false, plain, pw, ph);
         if (!l.ramp) {
             if (outA.xrgb != plain) fail("at a step instant the picture is not the faithful one", now);
             return;
         }
         // A fade with a look-ahead: the entries that step here (their ramp starts at this instant)
         // and those that do not change again show their exact colour; the others are on their ramps.
-        const render::IndexedFrame& f = model.faithful(*l.a);
+        const render::IndexedFrame& f = model.shown(l);
         std::array<bool, 256> exact;
         for (std::size_t e = 0; e < 256; ++e) {
             const RampInfo ri = model.ramp_of(l, e);
@@ -746,25 +763,30 @@ void run_scenario(const Scenario& sc, Run& r) {
                 if (outA.width != outB.width || outA.xrgb != outB.xrgb) fail("two sampling rates give different pictures", now);
             }
         }
-        // Fades off: the stepped palette, with smooth_transitions on as well.
+        // Smooth effects off: the faithful picture, without a delay.
         if (on_grid && gms % 10 == 0) {
-            F.render(now, transitions_only, outF);
-            const Located l = model.locate(now, true);
-            const TransitionKind tk = l.a ? l.a->scene.transition.kind : TransitionKind::None;
-            if (l.a && (tk == TransitionKind::None || tk == TransitionKind::PaletteFade) && !(l.a->scene.kind == SceneKind::Screen && l.a->scene.screen.kind == ScreenKind::Scroll)) {
+            F.render(now, render::PresenterSettings{}, outF);
+            const Located l = model.locate(now, false);
+            if (l.a) {
                 ++r.st.off_samples;
-                model.expected(l, false, exp, ew, eh);
-                if (outF.width != ew || outF.xrgb != exp) fail("smooth_fades off: not the stepped picture", now);
+                model.expected(l, false, false, exp, ew, eh);
+                if (outF.width != ew || outF.xrgb != exp) fail("smooth_effects off: not the stepped picture", now);
             }
         }
-        // Everything on together: where nothing fades, equal to the presenter without fades; where
+        // Both on together: where nothing fades, equal to the presenter without smooth effects; where
         // a fade is active, each pixel is the blend of the entries that give the stepped pixel.
         if (sc.combo && on_grid && gms % 6 == 1) {
             C.render(now, combo_on, outC);
             D.render(now, combo_off, outD);
             const Located l = model.locate(now, true);
             ++r.st.combo_samples;
-            if (outC.width != outD.width || outC.height != outD.height) {
+            const bool opens = l.a && l.a->scene.kind == SceneKind::Gameplay && l.a->scene.transition.kind != TransitionKind::None;
+            if (opens || l.moving) {
+                render::RgbFrame alone;
+                A.render(now, fades_original, alone);
+                if (outC.xrgb != alone.xrgb || outC.kept != alone.kept || outC.opening != alone.opening)
+                    fail("combined: interpolation changes a transition", now);
+            } else if (outC.width != outD.width || outC.height != outD.height) {
                 fail("combined presenters differ in size", now);
             } else if (l.ramp) {
                 for (std::size_t i = 0; i < outC.xrgb.size() && i < outD.xrgb.size(); ++i) {
@@ -1010,8 +1032,8 @@ void synthetic() {
     const assets::Rgb6 dark{0, 0, 0}, bright{40, 20, 10};
     const LogicalTime d = render::kPresentationDelay;
     render::PresenterSettings on, off;
-    on.smooth_fades = true;
-    off.smooth_transitions = true;   // delayed like the others, but the palette stays stepped
+    on.smooth_effects = true;
+    off.interpolation = true;   // delayed like the others, but the palette stays stepped
     const auto at = [&](std::int64_t ms_from_start, double fraction_of_interval, std::int64_t interval_ms) {
         return ms(ms_from_start) + d + LogicalDuration::from_ns(static_cast<std::int64_t>(fraction_of_interval * static_cast<double>(interval_ms) * 1e6));
     };
@@ -1024,7 +1046,7 @@ void synthetic() {
         if (first_pixel(p, at(100, 0, 14), on) != colour(dark)) fail("synthetic: step instant is not the faithful colour", at(100, 0, 14));
         if (first_pixel(p, at(114, 0, 14), on) != colour(bright)) fail("synthetic: end instant is not the faithful colour", at(114, 0, 14));
         if (first_pixel(p, at(100, 0.4, 14), on) != blend(dark, bright, 0.4)) fail("synthetic: midpoint is not the blend", at(100, 0.4, 14));
-        if (first_pixel(p, at(100, 0.4, 14), off) != colour(dark)) fail("synthetic: smooth_fades off must stay stepped", at(100, 0.4, 14));
+        if (first_pixel(p, at(100, 0.4, 14), off) != colour(dark)) fail("synthetic: smooth_effects off must stay stepped", at(100, 0.4, 14));
         if (first_pixel(p, ms(107), render::PresenterSettings{}) != colour(dark)) fail("synthetic: faithful presenter shows the older palette until the step", ms(107));
     }
     // A cut and a blank gate are held until their own instant.
@@ -1119,7 +1141,7 @@ void synthetic() {
         }
         if (first_pixel(p, when(0.45), on) == colour(dark) || first_pixel(p, when(0.45), on) == colour(bright)) fail("synthetic: a ramp stays at an endpoint inside its pass", when(0.45));
         if (first_pixel(p, t3 + d, on) != colour(bright)) fail("synthetic: a ramp does not end at its next change", t3 + d);
-        if (first_pixel(p, when(0.45), off) != colour(dark)) fail("synthetic: smooth_fades off must stay stepped with a look-ahead", when(0.45));
+        if (first_pixel(p, when(0.45), off) != colour(dark)) fail("synthetic: smooth_effects off must stay stepped with a look-ahead", when(0.45));
         if (first_pixel(p, when(0.45) - d, render::PresenterSettings{}) != colour(dark)) fail("synthetic: the faithful presenter moved", when(0.45));
     }
     // The ramp of an entry starts at its own last change, not at the start of the fade.
@@ -1173,9 +1195,9 @@ int main(int argc, char** argv) {
         run_scenario(sc, r);
         const Stats& s = r.st;
         std::printf("  %ld records; %ld fade steps (longest run %d, %ld longer than the presentation delay), %ld cuts; samples: %ld (%ld fading, %ld holding a cut), "
-                    "%ld step instants, %ld rate comparisons, %ld stepped (fades off), %ld combined\n",
+                    "%ld step instants, %ld rate comparisons, %ld stepped (effects off), %ld combined, %ld left out while a screen scrolls\n",
                     s.records, s.fade_pairs, s.longest_fade_run, s.long_pairs, s.cut_changes, s.samples, s.fade_samples, s.cut_samples, s.exact, s.pair_compare,
-                    s.off_samples, s.combo_samples);
+                    s.off_samples, s.combo_samples, s.moving);
         std::printf("  look-aheads: %ld records carry one, %ld entry predictions checked (%ld skipped at a cut), %ld wrong; ramps: %ld samples, %ld entry samples, %ld moving, "
                     "%ld exact at their instants, worst jump %d per mille of the linear allowance\n",
                     s.ahead_records, s.ahead_entries, s.ahead_skipped, s.ahead_wrong, s.ramp_samples, s.ramp_entry_samples, s.ramp_moving, s.ramp_exact, s.max_staircase);

@@ -56,7 +56,7 @@ unsigned show_notice(platform::Platform& platform, const std::string& text, unsi
         done = true;
         return true;
     };
-    hooks.frame = [&] { return platform::VideoFrame{kWidth, kHeight, canvas.pixels(), 1.0}; };
+    hooks.frame = [&] { return platform::VideoFrame{{kWidth, kHeight, canvas.pixels(), 1.0}}; };
     hooks.done = [&] { return done; };
     return run(platform, hooks, max_frames).frames;
 }

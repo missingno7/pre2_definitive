@@ -35,6 +35,7 @@ add_library(pre2-platform STATIC
     messages.cpp
     platform.cpp
     platform_input.cpp
+    platform_opening.cpp
     platform_present.cpp
     user_folders.cpp
 )

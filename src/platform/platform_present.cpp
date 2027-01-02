@@ -86,9 +86,13 @@ bool Platform::Impl::draw(const VideoFrame& frame, const UiLayer* ui) {
     Impl& s = *this;
     if (s.lifecycle->suspended()) return false;
     if (frame.density < 1 || frame.density > 4) return false;
-    auto picture = frame;
-    if (!(picture.pixel_aspect > 0.0)) picture.pixel_aspect = 1.0;
-    if (!s.presenter->draw(picture, s.cfg.filter, s.cfg.frame_scale)) return false;
+    const auto at = s.presenter->layout(frame.width / frame.density, frame.height / frame.density,
+                                        frame.pixel_aspect > 0.0 ? frame.pixel_aspect : 1.0, s.cfg.frame_scale);
+    if (!at || !s.presenter->draw(frame, s.cfg.filter, *at)) return false;
+    if (frame.opening != Opening{} && !s.lay_opening(frame, at->bounds)) {
+        SDL_Log("present: cannot draw the transition: %s", SDL_GetError());
+        SDL_ClearError();
+    }
 #ifdef PRE2_TTF
     if (ui && !ui->drawing.empty()) {
         def::Measure timing(&s.stats, def::Phase::ui);

@@ -79,6 +79,8 @@ struct FrameView {
     double pixel_aspect = 1.0;
     u64 serial = 0;
     int density = 1;
+    Opening opening;                // a transition to lay over the picture
+    std::span<const u32> kept;      // with an iris: what stays visible outside of it
 };
 
 // Which audio the device gets. The game's audio commands reach both mixers all the time (the
@@ -220,6 +222,7 @@ private:
     LogicalTime rendered_at_{};
     render::PresenterSettings rendered_settings_;
     FrameView view_;
+    std::vector<u32> kept_;   // FrameView::kept
     SessionStats stats_;
     def::Diagnostics* diagnostics_ = nullptr;
     u32 reported_step_ = 0;

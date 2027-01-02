@@ -100,7 +100,7 @@ void scroll_screens(const assets::AssetStore& store, const render::PresenterAsse
     ra.sprites = pa.sprites;
 
     render::PresenterSettings smooth;
-    smooth.smooth_transitions = true;
+    smooth.smooth_effects = true;
     smooth.width = 428;
 
     const int widths[3] = {356, 428, 640};

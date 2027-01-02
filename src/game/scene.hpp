@@ -11,7 +11,7 @@
 // that scene again at any time. Wipes update the published view, and the closing iris keeps
 // its own history of cuts over a frozen scene.
 
-// ---- Identity of sprites (docs/REUSE.md section 2) -------------------------------------------
+// ---- Identity of sprites ---------------------------------------------------------------------
 // Every render slot (and later every pool record of the true-widescreen variant) carries a u32
 // generation in the simulation. SceneSprite::id = (gen << 11) | slot. The generation of a slot is
 // incremented, in the routine that does it, when:

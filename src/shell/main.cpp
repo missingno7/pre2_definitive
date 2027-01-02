@@ -460,14 +460,14 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     };
     hooks.frame = [&] {
         const app::FrameView f = host.frame();
-        const auto picture = platform::VideoFrame{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
+        const auto picture = platform::VideoFrame{{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial}, f.opening, f.kept};
         black_watch.look(session->game().scene(), f, session->game().now(), host.paused());
 #ifdef PRE2_CLIENT_PROBE
         if (capturing && !capture_failed && session->game().now().seconds() >= o.selftest_from) {
             char name[32];
             std::snprintf(name, sizeof name, "frame-%05u.png", captured);
             const std::string path = (std::filesystem::path(o.selftest_frames) / name).string();
-            if (def::write_png(path, f.width, f.height, f.xrgb)) ++captured;
+            if (def::write_png(path, f.width, f.height, shell::flat_picture(picture))) ++captured;
             else capture_failed = true;
         }
 #endif
@@ -574,10 +574,10 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
                     static_cast<unsigned long long>(st.images), script.taps(), o.touch ? "touch taps" : "key taps");
         const app::Settings& sa = store.active();
         const render::PresenterSettings& ps = session->presentation();
-        platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, modern camera %s, smooth transitions %s, smooth fades %s, run-ahead %s, responsive controls %s\n",
+        platform::print_out("selftest: mode %s, presented %dx%d (pixel aspect %.4f), interpolation %s, modern camera %s, smooth effects %s, run-ahead %s, responsive controls %s\n",
                     app::Configuration::item(app::settings_items(), "mode")->text(sa).c_str(), last_presented.width, last_presented.height,
                     last_presented.pixel_aspect, ps.interpolation ? "on" : "off", sa.modern_camera ? "on" : "off",
-                    ps.smooth_transitions ? "on" : "off", ps.smooth_fades ? "on" : "off", ps.run_ahead ? "on" : "off",
+                    ps.smooth_effects ? "on" : "off", ps.run_ahead ? "on" : "off",
                     sa.responsive_controls ? "on" : "off");
         platform::print_out("selftest: simulation %s, simulation view width %u\n", app::Configuration::item(app::settings_items(), "simulation")->text(sa).c_str(),
                     static_cast<unsigned>(session->game().view_width()));
@@ -637,7 +637,7 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
                         o.selftest_frames.c_str(), o.selftest_fps, o.selftest_from);
         }
         if (!o.selftest_shot.empty()) {
-            if (last_presented.width == 0 || !def::write_png(o.selftest_shot, last_presented.width, last_presented.height, last_presented.xrgb)) {
+            if (last_presented.width == 0 || !def::write_png(o.selftest_shot, last_presented.width, last_presented.height, shell::flat_picture(last_presented))) {
                 platform::print_err("selftest: cannot write %s\n", o.selftest_shot.c_str());
                 return kExitError;
             }

@@ -30,6 +30,10 @@ struct Platform::Impl {
     SDL_Renderer* renderer = nullptr;
     std::unique_ptr<def::sdl::Display> display;
     std::unique_ptr<def::sdl::FramePresenter> presenter;
+    std::unique_ptr<def::sdl::Picture> kept;   // VideoFrame::kept
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> outside{nullptr, SDL_DestroyTexture};
+    static constexpr int kShades = 17;
+    std::array<std::vector<SDL_FRect>, kShades> shades;   // black_circle's, kept between pictures
 #ifdef PRE2_TTF
     std::unique_ptr<def::sdl::Overlay> overlay;
 #endif
@@ -63,6 +67,8 @@ struct Platform::Impl {
     void dispatch(const SDL_Event& e);
     void set_fullscreen(bool on);
     bool draw(const VideoFrame& frame, const UiLayer* ui);
+    bool lay_opening(const VideoFrame& frame, const def::FrameBounds& at);
+    bool black_circle(int width, int height, float x, float y, float radius, float scale_x, float scale_y, bool inside);
     void push_window(WindowEvent::Kind k, int w = 0, int h = 0, bool fs = false);
 };
 

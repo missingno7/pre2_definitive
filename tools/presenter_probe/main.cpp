@@ -42,8 +42,7 @@ render::PresenterSettings smooth(int w) {
     render::PresenterSettings s;
     s.width = w;
     s.interpolation = true;
-    s.smooth_transitions = true;
-    s.smooth_fades = true;
+    s.smooth_effects = true;
     return s;
 }
 

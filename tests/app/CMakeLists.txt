@@ -19,6 +19,15 @@ if(PRE2_GAME_DATA)
   add_test(NAME app_pause COMMAND pre2-app-pause-test "${PRE2_GAME_DATA}")
 endif()
 
+# Wipes and the iris with smooth effects, read back from the display in every image filter.
+add_executable(pre2-app-opening-test opening_test.cpp)
+target_link_libraries(pre2-app-opening-test PRIVATE pre2-app pre2-platform)
+pre2_warnings(pre2-app-opening-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME app_openings COMMAND pre2-app-opening-test "${PRE2_GAME_DATA}")
+  set_tests_properties(app_openings PROPERTIES ENVIRONMENT "SDL_RENDER_DRIVER=software")
+endif()
+
 add_executable(pre2-app-continue-test continue_test.cpp)
 target_link_libraries(pre2-app-continue-test PRIVATE pre2-app)
 pre2_warnings(pre2-app-continue-test)

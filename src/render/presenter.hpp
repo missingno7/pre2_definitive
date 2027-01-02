@@ -1,5 +1,5 @@
 // The enhanced presenter: published Scenes with the logical time each became the picture on
-// screen -> the picture for any logical time (docs/REUSE.md sections 1.3-1.9). Port of the
+// screen -> the picture for any logical time. Port of the
 // consume side of pre2_recon native/presenter.c (presenter_push, presenter_render), commit
 // 314aa21537ec5cef08722405405d7ef663025fdd, on the native Scene. The picture's camera is always
 // the simulation's published camera (with the modern camera, the simulation's dead-zone camera of
@@ -12,7 +12,7 @@
 // Time conventions (native-presenter.md "Ownership and clocks"):
 //  - A pushed scene equal to the previous one (scene_compare.hpp same_picture) is a repeat: it
 //    keeps the time of its first push.
-//  - Interpolation, smooth transitions and smooth fades delay the whole presentation by one gameplay frame
+//  - Interpolation and smooth effects delay the whole presentation by one gameplay frame
 //    (kPresentationDelay), so both endpoints of every interval have been published; nothing is
 //    extrapolated and no unpublished destination is shown.
 //  - With run_ahead there is no delay: the game says what it will publish next (set_ahead,
@@ -36,6 +36,7 @@
 #include "assets/level.hpp"
 #include "assets/store.hpp"
 #include "core/logical_time.hpp"
+#include "core/opening.hpp"
 #include "game/scene.hpp"
 #include "render/assets.hpp"
 #include "render/faithful.hpp"
@@ -51,9 +52,8 @@ inline constexpr int kMaxPresentWidth = 2048;
 
 struct PresenterSettings {
     bool interpolation = false;       // sprite and camera interpolation between published views
-    bool smooth_transitions = false;  // iris, column reveal, staggered wipe, map scroll
-    bool smooth_fades = false;        // palette fades blended between the published palette states
-    bool run_ahead = false;           // the three above without their delay (needs set_ahead)
+    bool smooth_effects = false;      // iris, curtain, bands, map scroll and palette fades between their steps
+    bool run_ahead = false;           // the two above without their delay (needs set_ahead)
     int width = kScreenWidth;         // gameplay output width, even, 320..2048 (presentation only)
     BackdropPolicy backdrop = BackdropPolicy::Black;
     HudLayout hud = HudLayout::Anchored;
@@ -62,12 +62,15 @@ struct PresenterSettings {
 
 // 0xFFRRGGBB pixels, row-major. pixel_aspect = width / height of one pixel as the original
 // showed it (5:6 for the 200-row pictures, 1 for the 640x480 intro picture); a wider gameplay
-// output keeps the pixel shape.
+// output keeps the pixel shape. With smooth effects a transition is not in the pixels: the
+// display lays `opening` over them.
 struct RgbFrame {
     int width = 0;
     int height = 0;
     std::vector<u32> xrgb;
     double pixel_aspect = 1.0;
+    Opening opening;
+    std::vector<u32> kept;   // with an iris: what stays visible outside of it, as large as xrgb
 };
 
 // The immutable assets the presenter draws from; all must outlive it. `levels` is indexed by
@@ -153,7 +156,7 @@ private:
     void render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
     void fill_debug(const Scene& view, const GameplayRenderOptions& o, const RasterOrigin& raster, const WorldRect& visible);
     double render_other(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out);
-    // The colours of the picture at `at` while a palette fade moves them (smooth_fades); false: the faithful ones.
+    // The colours of the picture at `at` while a palette fade moves them (smooth_effects); false: the faithful ones.
     bool fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const;
 
     PresenterAssets assets_;
@@ -166,7 +169,12 @@ private:
     IndexedFrame frame_, next_frame_, layer_;
     std::vector<SpritePlacement> placements_;
     std::vector<u32> enlarged_;
-    int resolve_pack(const Scene& scene, RgbFrame& image);
+    // Lays the pack's art in and returns the picture's density, `at_least` that of its caller.
+    int resolve_pack(const Scene& scene, RgbFrame& image, int at_least = 1);
+    void render_kept(int density, RgbFrame& out);
+    GameplayRenderOptions options_;      // of the gameplay picture drawn last
+    const Scene* transition_ = nullptr;  // the scene that describes the one over it
+    RgbFrame kept_;
 };
 
 }  // namespace pre2::render

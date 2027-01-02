@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
                 const auto name = "pre2-" + std::to_string(output.w) + "x" + std::to_string(output.h) + "-" + std::string(sheet) + ".png";
                 const auto layer = sample.host->ui();
                 const auto f = sample.host->frame();
-                const pre2::platform::VideoFrame picture{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial};
+                const pre2::platform::VideoFrame picture{{f.width, f.height, f.xrgb, f.pixel_aspect, f.density, f.serial}, f.opening, f.kept};
                 std::vector<u32> pixels;
                 int width = 0, height = 0;
                 if (!window->present_and_read(picture, &layer, pixels, width, height))

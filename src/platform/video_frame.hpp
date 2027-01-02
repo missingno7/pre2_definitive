@@ -7,6 +7,7 @@
 #include <definitive/framebuffer.hpp>
 
 #include "core/int.hpp"
+#include "core/opening.hpp"
 
 namespace pre2::platform {
 
@@ -19,7 +20,10 @@ namespace pre2::platform {
 //   5/6       the original's 320x200 mode on a 4:3 display (kPixelAspect320x200On4x3):
 //             the picture is shown 4:3, so each pixel is taller than wide.
 // The displayed shape of the whole frame is therefore (width * pixel_aspect) : height.
-using VideoFrame = def::XrgbFrame;
+struct VideoFrame : def::XrgbFrame {
+    Opening opening{};            // black laid over the picture at the display's own resolution
+    std::span<const u32> kept{};  // with an iris: pixels like `xrgb`, black but for what is seen outside of it
+};
 
 // Either straight-alpha ARGB stretched over the window with nearest sampling
 // or commands for the output-resolution renderer. Version guards bitmap uploads.

@@ -151,7 +151,7 @@ struct Viewer {
 
     Viewer(const assets::AssetStore& store, const render::PresenterAssets& pa, const Game::Options& options, bool run_ahead) : presenter(pa) {
         game = std::make_unique<Game>(store, GameConfig{}, options);
-        settings.interpolation = settings.smooth_transitions = settings.smooth_fades = true;
+        settings.interpolation = settings.smooth_effects = true;
         settings.run_ahead = run_ahead;
         settings.width = 428;
         presenter.push(game->scene(), game->now());

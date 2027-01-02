@@ -155,11 +155,11 @@ std::optional<std::string_view> Host::available(std::string_view name) const {
     const auto& s = settings();
     if (name == "aspect" || name == "backdrop" || name == "simulation")
         return s.mode == Mode::Widescreen ? "" : "Widescreen only";
-    if (name == "interpolation" || name == "smooth_transitions" || name == "smooth_fades" || name == "hud")
+    if (name == "interpolation" || name == "smooth_effects" || name == "hud")
         return s.mode == Mode::Faithful ? "Enhanced or widescreen only" : "";
     if (name == "run_ahead") {
         const auto p = presenter_settings(s, window_w_, window_h_);
-        return p.interpolation || p.smooth_transitions || p.smooth_fades ? "" : "Smoothing is off";
+        return p.interpolation || p.smooth_effects ? "" : "Smoothing is off";
     }
     if (name == "pack_artwork") return session_.has_tiles() ? "" : "No artwork pack installed";
     if (name == "window_scale") {

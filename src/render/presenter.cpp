@@ -25,7 +25,7 @@ double fraction(LogicalTime t, LogicalTime a, LogicalTime b) {
     return (t - a).seconds() / (b - a).seconds();
 }
 
-// Palette fades (setting smooth_fades). Two consecutive published pictures are blended when the
+// Palette fades (setting smooth_effects). Two consecutive published pictures are blended when the
 // later one says its palette continues a fade (Scene::palette_change) and nothing else about the
 // pair makes the colours incomparable: same kind of scene, same level, the video output on in
 // both (the blank gate is a cut), and an actual difference. Every changing entry then moves
@@ -174,6 +174,53 @@ void sample_map_scroll(RgbFrame& out, double fraction, int density) {
     out.xrgb.resize(std::size_t(width) * out.height);
 }
 
+// A transition at time t over a play field `w` x `ph` pixels, in the original's own pace. `next` is the
+// publication after f. Its first step grows from the open picture over the time that leads to it.
+// Returns the scene that describes it, null for none.
+const Scene* open_transition(const Scene& f, LogicalTime shown, const Scene* next, LogicalTime next_shown, LogicalTime t, int w, int ph,
+                             const GameplayRenderOptions& o, Opening& out) {
+    const auto closes = [](TransitionKind k) { return k == TransitionKind::Iris || k == TransitionKind::StaggeredBlocks; };
+    const bool begins = next && f.transition.kind == TransitionKind::None && closes(next->transition.kind) && next->kind == SceneKind::Gameplay &&
+                        next->level_epoch == f.level_epoch && !next->blank;
+    const Scene& scene = begins ? *next : f;
+    const Transition& step = scene.transition;
+    const RasterOrigin raster = gameplay_raster(scene.game, o);
+    const double x = scene.game.camera_x - raster.x + step.centre_x, y = scene.game.camera_y - raster.y + step.centre_y;
+    // How far a step is: the iris by its radius, the wipes by their count.
+    const auto reach = [&](const Transition& s) { return s.kind == TransitionKind::Iris ? double(s.radius) : double(s.step); };
+    double from = reach(step), to = from, part = 0;
+    if (begins) {
+        from = step.kind == TransitionKind::Iris ? std::hypot(std::max(x, w - x), std::max(y, kScreenHeight - y)) : 0;
+        part = fade_fraction(t, shown, next_shown);
+    } else if (same_transition(f, next)) {
+        to = reach(next->transition);
+        part = fraction(t, shown, next_shown);
+    }
+    const double now = from + (to - from) * part;
+    switch (step.kind) {
+    case TransitionKind::Iris:
+        // A circle over the frozen world and the HUD; the sprites of the moment stay on top.
+        out.iris = true;
+        out.x = x;
+        out.y = y;
+        out.radius = now;
+        return &scene;
+    case TransitionKind::StaggeredBlocks: {
+        // Ten of the original's 176 rows per step, from the top and from the bottom.
+        const double rows = std::min(10 * now / kViewHeight, .5) * ph;
+        out.bars = {Opening::Bar{0, 0, double(w), rows}, Opening::Bar{0, ph - rows, double(w), double(ph)}};
+        return &scene;
+    }
+    case TransitionKind::ColumnReveal: {
+        // One curtain that opens from the middle, one of ten columns to each side per step.
+        const double side = std::max(0., 1 - now / kColumnRevealSteps) * w / 2;
+        out.bars = {Opening::Bar{0, 0, side, double(ph)}, Opening::Bar{w - side, 0, double(w), double(ph)}};
+        return &scene;
+    }
+    default: return nullptr;
+    }
+}
+
 }  // namespace
 
 Presenter::Presenter(const PresenterAssets& assets) : assets_(assets) {}
@@ -214,7 +261,7 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     history_.publish(scene, shown_at, view_time(scene, shown_at));
 }
 
-int Presenter::resolve_pack(const Scene& scene, RgbFrame& image) {
+int Presenter::resolve_pack(const Scene& scene, RgbFrame& image, int at_least) {
     GameplayLayers& layer = layers_;
     const auto* pack = layer.pack.pack;
     if (!pack) {
@@ -226,7 +273,7 @@ int Presenter::resolve_pack(const Scene& scene, RgbFrame& image) {
     std::array<bool, backdrop + 1> sampled{};
     const auto index_of = [&](int address) { return address < -1 ? backdrop : address / 256; };
     const bool samples = !layer.pack.samples.empty();
-    int density = layer.pack.density;
+    int density = std::max(at_least, layer.pack.density);
     for (const int address : layer.addresses) {
         if (address == -1) continue;
         const int index = index_of(address);
@@ -242,7 +289,7 @@ int Presenter::resolve_pack(const Scene& scene, RgbFrame& image) {
             density = std::max(density, art->width() / width);
         }
     }
-    if (!samples && std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
+    if (density == 1 && !samples && std::ranges::none_of(images, [](auto* art) { return art != nullptr; })) return 1;
     std::array<def::Color, 256> palette;
     std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
         return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
@@ -298,13 +345,15 @@ int Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& ou
     PresenterSettings s = in;
     s.width = std::clamp(s.width & ~1, kScreenWidth, kMaxPresentWidth);
     debug_.gameplay = false;
+    out.opening = {};
+    out.kept.clear();
     layers_.mapped_level = -1;
     layers_.addresses.clear();
     layers_.pack.reset(0);
     layers_.pack.pack = pack;
     layers_.pack.seconds = pack ? now.seconds() : 0;
 
-    const bool smooth = s.interpolation || s.smooth_transitions || s.smooth_fades;
+    const bool smooth = s.interpolation || s.smooth_effects;
     LogicalTime target = now;
     if (smooth && !s.run_ahead) target = now < kPresentationDelay ? LogicalTime{} : now - kPresentationDelay;
     const auto window = history_.select(now, target, smooth && s.run_ahead);
@@ -320,7 +369,7 @@ int Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& ou
         layers_.mapped_level = f.level;
         layers_.addresses.assign(std::size_t(s.width) * kScreenHeight, -1);
     }
-    if (pack || layers_.mapped_level >= 0) layers_.colours = fade_lut(f, nullptr, 0);
+    layers_.colours = fade_lut(f, nullptr, 0);
     if (!smooth && s.width == kScreenWidth && s.hud != HudLayout::None) {
         // The faithful picture, unchanged.
         render_faithful(f, assets_for(f), frame_, &layers_);
@@ -344,15 +393,29 @@ int Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& ou
         map_fraction = render_other(at, available, t, s, out);
     const int density = resolve_pack(f, out);
     if (map_fraction > 0) sample_map_scroll(out, map_fraction, density);
+    if (out.opening.iris) render_kept(density, out);
     return density;
+}
+
+// What the iris leaves visible: its sprites over black, made like the picture it closes over, in the
+// same camera, palette and density.
+void Presenter::render_kept(int density, RgbFrame& out) {
+    layers_.mapped_level = -1;
+    layers_.addresses.clear();
+    options_.transition = TransitionDraw::Kept;
+    render_gameplay(*transition_, assets_for(*transition_), options_, frame_, &layers_);
+    kept_.width = frame_.width;
+    kept_.height = frame_.height;
+    kept_.xrgb.resize(frame_.pixels.size());
+    std::ranges::transform(frame_.pixels, kept_.xrgb.begin(), [&](u8 ink) { return layers_.colours[ink]; });
+    resolve_pack(*transition_, kept_, density);
+    out.kept.swap(kept_.xrgb);
 }
 
 void Presenter::render_gameplay_view(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, RgbFrame& out) {
     const Record& r = record(at);
     const Scene& f = r.scene;
     const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
-    const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
-    const bool pair = s.smooth_transitions && next && same_transition(f, &next->scene);
     const TransitionKind kind = f.transition.kind;
     const bool world = f.game.world_valid();
     const int w = s.width;
@@ -385,7 +448,8 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     // (interpolated with the sprites), its window centred and placed in the region
     // (pre2_present_window).
     WorldRect visible{};
-    GameplayRenderOptions o;
+    GameplayRenderOptions& o = options_;
+    o = {};
     o.width = w;
     o.backdrop = s.backdrop;
     o.hud = s.hud;
@@ -406,23 +470,10 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     o.interpolating = pose_.interpolated;
     o.decoded_sprites = true;
 
-    // Smooth transitions: the original's own timeline drawn continuously between two published
-    // steps; at a step's own time the published endpoint.
-    if (s.smooth_transitions) {
-        const double advance = pair ? (next->scene.transition.step - f.transition.step) * step_t : 0;
-        if (kind == TransitionKind::Iris && pair && step_t > 0) {
-            // A true circle over the frozen source world, then the retained sprites.
-            o.transition = TransitionDraw::Circle;
-            o.transition_value = f.transition.radius + (next->scene.transition.radius - f.transition.radius) * step_t;
-        } else if (kind == TransitionKind::ColumnReveal) {
-            // One curtain opening from the centre over the whole width; its half-width is the
-            // original's right edge (16 of 320 pixels per step), mirrored on the left.
-            o.transition = TransitionDraw::Curtain;
-            o.transition_value = (f.transition.step + advance) * w / 20.0;
-        } else if (kind == TransitionKind::StaggeredBlocks && pair && step_t > 0) {
-            o.transition = TransitionDraw::Bands;   // ten rows per step from the top and the bottom
-            o.transition_value = 10.0 * (f.transition.step + advance);
-        }
+    // At the instant of a step the published picture itself is shown, as with every other motion.
+    if (s.smooth_effects && !f.blank && t > r.shown_at) {
+        transition_ = open_transition(f, r.shown_at, next ? &next->scene : nullptr, next ? next->shown_at : r.shown_at, t, w, ph, o, out.opening);
+        if (transition_) o.transition = TransitionDraw::Open;
     }
 
     render_gameplay(*view, assets_for(*view), o, frame_, &layers_);
@@ -435,7 +486,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     frame_.blank = f.blank;
     std::array<u32, 256> lut;
     if (fade_lut_at(at, available, t, s, lut)) {
-        if (layers_.mapped_level >= 0 || layers_.pack.pack) layers_.colours = lut;
+        layers_.colours = lut;
         for (std::size_t i = 0; i < frame_.pixels.size() && i < out.xrgb.size(); ++i) out.xrgb[i] = lut[frame_.pixels[i]];
     } else {
         to_xrgb(frame_, out.xrgb);
@@ -519,7 +570,7 @@ void Presenter::fill_debug(const Scene& view, const GameplayRenderOptions& o, co
 bool Presenter::fade_lut_at(std::size_t at, std::size_t available, LogicalTime t, const PresenterSettings& s, std::array<u32, 256>& lut) const {
     const Record& r = record(at);
     const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
-    if (!s.smooth_fades || !next) return false;
+    if (!s.smooth_effects || !next) return false;
     if (!r.scene.palette_ahead) {
         // A fade whose steps are one delay apart or less (gameplay lights): the pair blend.
         const double fade_t = fade_fraction(t, r.shown_at, next->shown_at);
@@ -550,7 +601,7 @@ double Presenter::render_other(std::size_t at, std::size_t available, LogicalTim
     const Scene& f = r.scene;
     const Record* next = at + 1 < available ? &record(at + 1) : nullptr;
     const double step_t = next ? fraction(t, r.shown_at, next->shown_at) : 0;
-    const bool same_scroll = s.smooth_transitions && next && step_t > 0 && same_transition(f, &next->scene) &&
+    const bool same_scroll = s.smooth_effects && next && step_t > 0 && same_transition(f, &next->scene) &&
         f.kind == SceneKind::Screen && f.screen.kind == ScreenKind::Scroll &&
         next->scene.screen.kind == ScreenKind::Scroll && f.transition.kind == TransitionKind::MapScroll &&
         f.screen.scroll.screen == next->scene.screen.scroll.screen;
@@ -579,7 +630,7 @@ double Presenter::render_other(std::size_t at, std::size_t available, LogicalTim
 
     std::array<u32, 256> lut;
     if (!fade_lut_at(at, available, t, s, lut)) lut = fade_lut(f, nullptr, 0);
-    if (layers_.pack.pack) layers_.colours = lut;
+    layers_.colours = lut;
     if (!layers_.pack.heads.empty() && ow != frame_.width) {
         std::vector<int> centered(std::size_t(ow) * oh, -1);
         for (int y = 0; y < oh; ++y)

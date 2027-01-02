@@ -67,7 +67,7 @@ void run(const assets::AssetStore& store, const render::PresenterAssets& pa, std
     render::PresenterSettings smooth_s;
     smooth_s.width = 468;
     smooth_s.interpolation = true;
-    smooth_s.smooth_transitions = true;
+    smooth_s.smooth_effects = true;
     smooth_s.backdrop = render::BackdropPolicy::Mirror;
 
     render::IndexedFrame frame;
