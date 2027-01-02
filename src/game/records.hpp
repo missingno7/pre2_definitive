@@ -177,10 +177,8 @@ struct AnimKey {
 inline constexpr PlayerAnim kNoIdleVariation = PlayerAnim::Idle;
 
 // Body frames the game names (the frame number of PlayerSlot::frame; docs/GLOSSARY.md).
-inline constexpr u8 kFrameIdleFist = 0x0A;      // the idle fidget's raised fist (anim 11h: 09h, 0Ah, 08h)
 inline constexpr u8 kFrameFalling = 0x0C;
 inline constexpr u8 kFrameFallingLong = 0x0D;   // from the 12th frame of falling
-inline constexpr u8 kFrameCrouchWalk = 0x15;
 
 // Slot 1: the player record. blink is PlayerHurtTimer.
 struct PlayerSlot : SlotHeader {

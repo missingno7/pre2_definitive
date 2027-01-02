@@ -46,7 +46,7 @@ int main() {
         // Gone for the rest of the wait: weapons and the hero where it was meet nothing.
         state->slots.player.x = pose[0].x;
         state->slots.player.y = pose[0].y;
-        set_slot_frame(sim, kSlotPlayer, kFrameIdleFist);
+        set_slot_frame(sim, kSlotPlayer, 9);   // standing
         state->slots.player.vel_y = 0;
         while (tree.tree_step_timer != 0) {
             frame(true);

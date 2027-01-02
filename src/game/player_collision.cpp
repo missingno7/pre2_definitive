@@ -7,7 +7,6 @@
 // original, and the map holds all 65536 cells, so a wrapped cell is still a map read.
 #include <cstdlib>
 
-#include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/frame_metrics.hpp"
 #include "game/player_internal.hpp"
@@ -210,23 +209,14 @@ void ground_tile_land_traction(Sim& g, u16 cell, u8 motion_shift) {
 }
 
 // Original: CeilingTileHeadBump. Head class 1 (a low ceiling): a moving player stops and is put
-// back below the ceiling cell.
+// back below the ceiling cell. The original also lets a standing player be pushed when a certain
+// cell is solid, which its never set pointer makes row 149, column 101. That cell is open in every
+// level with low ceilings (game_ceiling_push_cell).
 void ceiling_tile_head_bump(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
-    if (p.vel_y != 0) {
-        p.vel_y = 0;
-        p.y = wrap16((p.y & ~0x0F) + 16);
-        return;
-    }
-    // The original compares the frame word's low byte. Its flags are in the high byte and the
-    // hero's body frames are below 100h (the null animation walk's 1651h reads as 51h, neither of
-    // the two), so this is the body frame.
-    const u8 body = lo8(p.frame);
-    if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
-    // The program starts with words 5651h and B957h at the unset pointer. The low bytes
-    // after shifting them by four select column 65h and row 95h.
-    if (is_solid_side(g, 0x9565))
-        unsupported("A low ceiling refers to a solid cell at row 149, column 101");
+    if (p.vel_y == 0) return;
+    p.vel_y = 0;
+    p.y = wrap16((p.y & ~0x0F) + 16);
 }
 
 // Runs a SideTileHandlers / GroundTileHandlers / CeilingTileHandlers entry for `cell`.
