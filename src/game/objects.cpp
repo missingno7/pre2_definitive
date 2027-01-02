@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <optional>
 
-#include "core/trap.hpp"
 #include "game/boss.hpp"
 #include "game/effects.hpp"
 #include "game/objects_internal.hpp"
@@ -37,9 +36,7 @@ constexpr u16 kRemapFrameBase = 0x35;       // the transformed frames are number
 }  // namespace
 
 u16 creature_script_word(int index) {
-    if (index < 0 || static_cast<std::size_t>(index) >= tables::kCreatureScripts.size())
-        unreachable_quirk("objects: a creature script walk left the script table (entities.md 5)");
-    return tables::kCreatureScripts[static_cast<std::size_t>(index)];
+    return tables::kCreatureScripts.at(static_cast<std::size_t>(index));
 }
 
 // The surface height of ground tile `tile` under creature c, in pixels below the cell top

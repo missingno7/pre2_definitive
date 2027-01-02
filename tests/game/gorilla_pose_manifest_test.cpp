@@ -22,13 +22,11 @@ bool validate_replacement_plan(const tables::BossOp& authored) {
     auto add = [&](unsigned slot) {
         SceneSprite sprite{};
         sprite.slot = static_cast<u16>(slot);
-        return page.sprites.push_back(sprite);
+        page.sprites.push_back(sprite);
     };
-    if (!add(kSlotCount - 1)) return false;
-    for (unsigned slot = kBossPartSlots; slot-- > 0;) {
-        if (!add(kSlotBossPart0 + slot)) return false;
-    }
-    if (!add(kSlotPlayer)) return false;
+    add(kSlotCount - 1);
+    for (unsigned slot = kBossPartSlots; slot-- > 0;) add(kSlotBossPart0 + slot);
+    add(kSlotPlayer);
     const auto plan = inspection::shown_composite_plan(page, authored.slot_part);
     if (plan.status != def::CompositeStatus::ready || plan.first != 1) return false;
     for (std::size_t order = 0; order < page.sprites.size(); ++order) {
@@ -47,7 +45,8 @@ bool validate_replacement_plan(const tables::BossOp& authored) {
     };
     SceneDot particle{};
     particle.before_sprite = 3;
-    if (!page.dots.push_back(particle) || !fallback(def::CompositeStatus::interleaved)) return false;
+    page.dots.push_back(particle);
+    if (!fallback(def::CompositeStatus::interleaved)) return false;
     page.dots.clear();
     std::swap(page.sprites[0], page.sprites[3]);
     if (!fallback(def::CompositeStatus::interleaved)) return false;

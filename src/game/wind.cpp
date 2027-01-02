@@ -50,11 +50,8 @@ void update_snow(Sim& g) {
     GameState& s = g.st;
     const unsigned flakes = s.per_life.world.snow_wind;
     if (flakes == 0) return;
-    // The wind scripts limit the wind to FFh; more than 256 flakes would walk past FlakeTable into
-    // the flies. (c/render.c clamps it to 256 in the widescreen simulation; the scripts never
-    // reach it, so the trap stands in both.) The snow field stays the original 320 x 176
-    // screen-space field; a wider view tiles it (render/faithful.cpp draw_dots).
-    if (flakes > kFlakeCount) unreachable_quirk("UpdateWindAndFlakes: SnowWind past FlakeTable");
+    // (the wind scripts limit the wind to 255, and there are 256 flakes). The snow field stays the
+    // original 320 x 176 screen-space field; a wider view tiles it (render/faithful.cpp draw_dots).
 
     // Each flake falls; the first half (rounded up) are large.
     for (unsigned i = 0; i < flakes; ++i) {

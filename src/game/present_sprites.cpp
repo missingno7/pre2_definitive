@@ -151,9 +151,9 @@ void record_sprite(const GameState& s, unsigned slot, const SpritePlacement& pla
     sp.screen_x = placement.left;
     sp.screen_y = placement.top;
     if (iris.kind == TransitionKind::Iris)
-        push_or_trap(iris.iris_sprites, sp, "DrawSpriteObjects: more iris sprites than Scene capacity");
+        iris.iris_sprites.push_back(sp);
     else
-        push_or_trap(frame_scene.sprites, sp, "DrawSpriteObjects: more sprites than Scene capacity");
+        frame_scene.sprites.push_back(sp);
 }
 
 // ---- widescreen margin sources (docs/WIDESCREEN.md) --------------------------------------------
@@ -212,7 +212,6 @@ struct MarginCapture {
     i32 view_w = kViewWidth;    // the pass's window (draw_object: geo.width_px x geo.height_px)
     i32 view_h = kViewHeight;
     bool rows_only = false;     // SleepingTerrain: the reconstruction's rows (the pass's vertical culls)
-    bool full = false;
 
     // The sprite pass's placement of frame word `fw` at (x, y) (draw_object for the frames of
     // the tables, ShakeRows included), without its culls. False for frames outside the tables,
@@ -240,7 +239,7 @@ struct MarginCapture {
     void push(SceneSprite& sp, unsigned slot) {
         sp.margin_only = true;
         sp.attached = slot == kSlotOverlay;
-        if (!full && !out.sprites.push_back(sp)) full = true;   // presentation extra: dropped when full
+        out.sprites.push_back(sp);
     }
 
     // A record that the pass did not draw: only when some of it lies outside the window.
@@ -333,8 +332,7 @@ struct MarginCapture {
 // Worst case of the sprite list: every render slot once (regular or margin: 116 classic, 627 in
 // the widescreen simulation at every pool maximum), plus the records no slot holds (at most 70
 // effect sources, 16 platforms and kSpawnerCapacity spawners): 116 + 70 + 16 + 157
-// = 359 classic, 627 + 243 = 870 wide, below kMaxSceneSprites. The drop-when-full rule of push()
-// is therefore never reached.
+// = 359 classic, 627 + 243 = 870 wide, below kMaxSceneSprites.
 void record_margin_sources(const GameState& s, const GameConfig& cfg, GameplayScene& out) {
     if (cfg.margin_sources == GameConfig::MarginSources::None || out.surface != Surface::World) return;
     MarginCapture m{s, out};
@@ -391,7 +389,6 @@ void advance_sprite_pass(Sim& g) {
 }
 
 void bump_slot_generation(Sim& g, unsigned slot) {
-    if (slot >= kWideSlotCount) unreachable_quirk("bump_slot_generation: render slot out of range");
     // Slot 0 is freed and rewritten inside every update (UpdatePlayer's head, a hit of the
     // swung weapon): its identity follows the sprite passes alone (scene.hpp rule (e)).
     if (slot == kSlotOverlay) return;

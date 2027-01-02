@@ -3,7 +3,6 @@
 #pragma once
 
 #include "core/int.hpp"
-#include "core/trap.hpp"
 #include "game/present_state.hpp"
 #include "game/scene.hpp"
 #include "game/sim.hpp"
@@ -16,13 +15,6 @@ constexpr u8 cell_column(u16 cell) { return static_cast<u8>(cell); }
 constexpr u8 cell_row(u16 cell) { return static_cast<u8>(cell >> 8); }
 constexpr u16 make_cell(u8 row, u8 column) { return static_cast<u16>(row << 8 | column); }
 constexpr int kMapColumns = 256;
-
-// A Scene list append whose capacity is a proven maximum (scene.hpp): exceeding it means a
-// reachability assumption is wrong.
-template <class List, class T>
-void push_or_trap(List& list, const T& v, const char* what) {
-    if (!list.push_back(v)) unreachable_quirk(what);
-}
 
 // Original: BlitTileCell. The paint ring cell (ring_row, ring_col) receives for `tile`, by its
 // class: 0 the tile; 1 the backdrop (RestoreTileBackdrop); 2 and above the backdrop, then the tile

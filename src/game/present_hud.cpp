@@ -51,14 +51,14 @@ void record_glyph(Sim& g, HudArt art, u8 index, u16 at) {
     const int y = at / kTextCellsPerRow;
     GameplayScene& frame = g.st.present.frame;
     if (y >= kHudTop) {
-        if (!frame.hud.draw(art, index, x, y - kHudTop)) unreachable_quirk("HUD: more elements than Scene capacity");
+        frame.hud.draw(art, index, x, y - kHudTop);
     } else {
         PanelGlyph p;
         p.art = art;
         p.index = index;
         p.x = static_cast<i16>(x);
         p.y = static_cast<i16>(y);
-        push_or_trap(frame.panel, p, "tally panel: more glyphs than Scene capacity");
+        frame.panel.push_back(p);
     }
 }
 
@@ -68,7 +68,7 @@ void record_glyph(Sim& g, HudArt art, u8 index, u16 at) {
 
 // Original: ClearBonusLetterRow. The empty BONUS box art at strip (264, 0).
 void clear_bonus_letter_row(Sim& g) {
-    if (!g.st.present.frame.hud.draw(HudArt::BonusBox, 0, kBonusBoxX, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
+    g.st.present.frame.hud.draw(HudArt::BonusBox, 0, kBonusBoxX, 0);
 }
 
 // Original: BlitHudGlyph. A 16x12 HUD glyph.
@@ -116,8 +116,7 @@ u16 draw_digits(Sim& g, const Digits& digits, std::size_t first, u16 at, Blit bl
 }
 
 void show_hud_update(Sim& g) {
-    if (!g.out.scene.game.hud.copy(g.st.present.frame.hud, 0, 0, kScreenWidth, kHudCopyRows))
-        unreachable_quirk("HUD: more elements than Scene capacity");
+    g.out.scene.game.hud.copy(g.st.present.frame.hud, 0, 0, kScreenWidth, kHudCopyRows);
 }
 
 }  // namespace
@@ -130,7 +129,7 @@ void draw_status_bar_background(Sim& g) {
     ps.hud_cache_lives = kHudCacheInvalidByte;
     ps.hud_cache_hearts = kHudCacheInvalidByte;
     ps.hud_cache_bonus = kHudCacheInvalidByte;
-    if (!g.st.present.frame.hud.draw(HudArt::Background, 0, 0, 0)) unreachable_quirk("HUD: more elements than Scene capacity");
+    g.st.present.frame.hud.draw(HudArt::Background, 0, 0, 0);
     show_hud_update(g);
     publish_gameplay_scene(g);
 }

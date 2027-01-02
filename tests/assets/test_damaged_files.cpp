@@ -116,6 +116,8 @@ const FileReport* find(const std::vector<FileReport>& reports, std::string_view 
     return nullptr;
 }
 
+void set_boss_state(LevelFile& level, u8 state) { level.state[state_section_info(StateSection::Boss).offset + 7] = state; }
+
 LevelFile level_for_record_tests() {
     LevelFile level;
     level.state.resize(kStateBlockSize);
@@ -176,6 +178,9 @@ void test_platform_and_trigger_records() {
     cols = 0;
     CHECK(throws_corrupt([&] { parse_level_state(level); }));
     cols = 16;
+    set_boss_state(level, 3);
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+    set_boss_state(level, 0);
     auto& fill_cursor = level.state[proximity + 6];
     --fill_cursor;
     CHECK(throws_corrupt([&] { parse_level_state(level); }));

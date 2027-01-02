@@ -146,7 +146,7 @@ void draw_foreground_tile(Sim& g, u16 cell, u8 tile) {
     f.column = cell_column(cell);
     f.row = cell_row(cell);
     f.tile = tile;
-    push_or_trap(g.st.present.frame.foreground, f, "DrawForegroundTile: more foreground tiles than Scene capacity");
+    g.st.present.frame.foreground.push_back(f);
 }
 
 // Whether the camera's tile moved since the last call (PrevCameraCol / PrevCameraRow). The row is
@@ -526,7 +526,7 @@ void draw_foreground_over_sprites(Sim& g) {
             f.column = static_cast<u8>(x);
             f.row = static_cast<u8>(y);
             f.tile = t;
-            push_or_trap(g.st.present.frame.foreground, f, "DrawForegroundOverSprites: more foreground tiles than Scene capacity");
+            g.st.present.frame.foreground.push_back(f);
         });
         return;
     }

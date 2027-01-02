@@ -5,7 +5,6 @@
 // A script is a list of frame words in tables::kPlayerAnimScripts; a negative word jumps back
 // (normally to loop). The high byte of a frame word carries script flags (bit 6: the attack's
 // release frame), which the step reports in per_life.player.frame_flags_raw.
-#include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
 #include "game/script.hpp"
@@ -19,17 +18,9 @@ using tables::kNoPlayerAnim;
 using tables::kPlayerAnimScripts;
 using tables::PlayerAnimRef;
 
-u16 script_word(int index) {
-    if (index < 0 || index >= static_cast<int>(kPlayerAnimScripts.size())) {
-        unreachable_quirk("player animation script read outside its table");
-    }
-    return kPlayerAnimScripts[static_cast<std::size_t>(index)];
-}
+u16 script_word(int index) { return kPlayerAnimScripts.at(static_cast<std::size_t>(index)); }
 
-PlayerAnimRef script_start(PlayerAnim script) {
-    if (index_of(script) >= kAnimSeqPtrTable.size()) unreachable_quirk("AnimSeqPtrTable index past the table");
-    return kAnimSeqPtrTable[index_of(script)];
-}
+PlayerAnimRef script_start(PlayerAnim script) { return kAnimSeqPtrTable.at(index_of(script)); }
 
 }  // namespace
 

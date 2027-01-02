@@ -22,13 +22,13 @@
 #include <map>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "core/keys.hpp"
-#include "core/trap.hpp"
 #include "ds_image.hpp"
 #include "labels.hpp"
 #include <definitive/png.hpp>
@@ -796,7 +796,7 @@ int Runner::run() {
             if (advanced >= static_cast<def::Tick>(limit) && !stopped_) reason = "time-limit";
         }
         if (!stats.save()) throw std::runtime_error("cannot write DEF_REPORT");
-    } catch (const UnreachableQuirk& q) {
+    } catch (const std::logic_error& q) {
         std::fprintf(stderr, "%s: TRAP at %d:%d: %s\n", sc_.name.c_str(), seg_, tick_, q.what());
         if (!stopped_) marker("end reason=trap ticks=%d", total_);
         stopped_ = true;

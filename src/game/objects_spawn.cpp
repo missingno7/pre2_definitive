@@ -5,7 +5,6 @@
 #include <optional>
 #include <variant>
 
-#include "core/trap.hpp"
 #include "game/objects_internal.hpp"
 #include "game/present.hpp"
 #include "game/random.hpp"
@@ -236,7 +235,7 @@ std::optional<unsigned> run_spawner_handler(Sim& g, tables::SpawnerHandler handl
     case SpawnerHandler::Ambusher: return spawn_ambusher(g, e);
     case SpawnerHandler::Roller: return spawn_roller(g, e);
     }
-    unreachable_quirk("objects: unknown spawner handler");
+    return std::nullopt;
 }
 
 }  // namespace objects_detail

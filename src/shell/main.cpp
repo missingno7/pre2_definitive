@@ -1,5 +1,6 @@
 #include <definitive/sdl_pack.hpp>
 #include <iostream>
+#include <stdexcept>
 // Prehistorik 2 Definitive: the program.
 //
 // Finds the game files, reads the settings, starts the platform (window, audio, input) and runs
@@ -33,7 +34,6 @@
 #include "assets/error.hpp"
 #include "assets/integrity.hpp"
 #include "assets/source.hpp"
-#include "core/trap.hpp"
 #include "game/scene.hpp"
 #include "platform/messages.hpp"
 #include "platform/entry.hpp"
@@ -300,8 +300,8 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
         session = std::make_unique<app::GameSession>(data, config, so);
     } catch (const assets::AssetError& e) {
         return data_error(std::string("  ") + e.what() + "\n" + notes);
-    } catch (const UnreachableQuirk& e) {
-        platform::print_err("simulation trap (UnreachableQuirk) at start-up: %s\n", e.what());
+    } catch (const std::logic_error& e) {
+        platform::print_err("The game stopped at the start: %s\n", e.what());
         return kExitTrap;
     }
     try {
@@ -554,9 +554,9 @@ int run_program(const shell::Options& o, const def::sdl::RunLog& log) {
     shell::LoopResult r;
     try {
         r = shell::run(*p, hooks, static_cast<unsigned>(o.frames > 0 ? o.frames : 0));
-    } catch (const UnreachableQuirk& e) {
-        platform::print_err("simulation trap (UnreachableQuirk) at logical time %.6f s: %s\n", session->game().now().seconds(), e.what());
-        if (!selftest && !log.terminal()) platform::show_fatal_error(log, std::string("simulation trap: ") + e.what());
+    } catch (const std::logic_error& e) {
+        platform::print_err("The game stopped at logical time %.6f s: %s\n", session->game().now().seconds(), e.what());
+        if (!selftest && !log.terminal()) platform::show_fatal_error(log, std::string("The game stopped: ") + e.what());
         return kExitTrap;
     }
     const double wall = static_cast<double>(p->now_ns() - wall0) * 1e-9;

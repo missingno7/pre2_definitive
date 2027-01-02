@@ -8,7 +8,6 @@
 // it shows its defeated picture and leaves four sparkles, and touching one ends the level.
 #include "game/boss.hpp"
 
-#include "core/trap.hpp"
 #include "game/boss_internal.hpp"
 #include "game/catalog_content.hpp"
 #include "game/effects.hpp"
@@ -40,23 +39,13 @@ constexpr u16 kSparkleFrame = 0x2137;  // drawn bit already set
 // the four speeds): the fan of the other bosses' pickups, of sparkles.
 void emit_sparkles(Sim& g) { spawn_four_particles(g, kWindowLeft, kWindowTop, kSparkleFrame); }
 
-u8 script_byte(u16 index) {
-    if (index >= tables::kLevel9Scripts.size()) unreachable_quirk("Level9ScriptPtr outside Level9Scripts");
-    return tables::kLevel9Scripts[index];
-}
-
-const tables::Level9ScheduleEntry& schedule_entry(u16 index) {
-    if (index >= tables::kLevel9Schedule.size()) unreachable_quirk("Level9ScheduleCursor outside Level9Schedule");
-    return tables::kLevel9Schedule[index];
-}
-
 // The next script of the schedule; the last entry moves back to the first.
 void start_next_scheduled_script(Level9State& l9) {
     u16 index = l9.level9_schedule_cursor.index;
-    const tables::Level9ScheduleEntry* entry = &schedule_entry(index);
+    const tables::Level9ScheduleEntry* entry = &tables::kLevel9Schedule.at(index);
     if (entry->script == tables::kLevel9ScheduleWrap) {
         index = static_cast<u16>(index + entry->count);   // the wrap entry's count is a move in entries
-        entry = &schedule_entry(index);
+        entry = &tables::kLevel9Schedule.at(index);
     }
     l9.level9_script = entry->script;
     l9.level9_repeats_left = static_cast<u8>(entry->count);   // a byte
@@ -89,7 +78,7 @@ void run_script(Sim& g) {
     Level9State& l9 = g.st.level9;
     u16 cursor = l9.level9_script.index;
     for (;;) {
-        const u8 op = script_byte(cursor);
+        const u8 op = tables::kLevel9Scripts.at(cursor);
         // quirk: the three opcodes advance only the local cursor; Level9ScriptPtr stays on the
         // opcode, so the glyph after it shows again next frame (bosses.md 4.2).
         if (op == kOpDriftParticle) {

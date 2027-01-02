@@ -1,7 +1,6 @@
 // The dust, extra lives and collection rewards: UpdatePopupRing and the UpdateHud head of
 // c/level.c; IncrementPlayerLives and ApplyCollectionRewards of c/player.c.
 // items-and-scoring.md, entities.md 4.
-#include "core/trap.hpp"
 #include "game/effects.hpp"
 #include "game/level.hpp"
 #include "game/present.hpp"
@@ -43,14 +42,7 @@ void update_dust(Sim& g) {
 
 // IncrementPlayerLives.
 void increment_player_lives(Sim& g) {
-    const u8 lives = g.st.game.lives;
-    if (lives == kMaxLives) return;
-    // 99 lives is the limit, and this is the only place that adds one. More than 99 can only come
-    // from a trainer poking the counter, and the original punishes it: the next life makes it write
-    // IRET over the first byte of its own DrawSpriteObjects, so the game crashes at the next
-    // picture. Here it means that the state was broken.
-    if (lives > kMaxLives) unreachable_quirk("IncrementPlayerLives: more than 99 lives (the original's anti-trainer trap)");
-    g.st.game.lives = lives + 1;
+    if (g.st.game.lives < kMaxLives) ++g.st.game.lives;
 }
 
 // UpdateHud head: one life for every 25000 points; one extra-life popup at the player per update
@@ -58,7 +50,6 @@ void increment_player_lives(Sim& g) {
 void award_extra_lives(Sim& g) {
     GameState& s = g.st;
     const u32 blocks = s.game.score / kPointsPerExtraLife;
-    if (blocks > 0xFFFFu) unreachable_quirk("UpdateHud: score / 25000 above 0xFFFF (DIV fault)");
     const u16 new_blocks = static_cast<u16>(blocks) - s.game.extra_life_blocks;
     if (new_blocks == 0) return;
     s.game.extra_life_blocks += new_blocks;

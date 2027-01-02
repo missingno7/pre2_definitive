@@ -399,7 +399,7 @@ NAT.pcm` (raw PCM, `pre2-ref-trace --pcm FILE` and `pre2-headless --pcm FILE`).
 All 35 scenarios compare equal in the brief state comparison, with `--frames` (F line of every
 record) and with `--pictures`. The 23 original scenarios also compare equal at full level.
 Several were compared with `--nested-full` (every section on every nested frame): respawn,
-exit_tally, warp_bonus, gameover, level05 and level09. No UnreachableQuirk trap fired in any
+exit_tally, warp_bonus, gameover, level05 and level09. The game stopped in no
 scenario.
 
 | Scenario | Records | Scenario | Records |

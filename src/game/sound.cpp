@@ -4,7 +4,6 @@
 // reads back.
 #include "game/sound.hpp"
 
-#include "core/trap.hpp"
 #include "game/catalog_content.hpp"
 #include "game/levels.hpp"
 #include "game/pools.hpp"
@@ -82,7 +81,6 @@ void start_sound_effect(Sim& g, Sfx id, AudioSource source) {
 // device plumbing is not state). The original's /B option, which would only restart the output,
 // is off in every configuration GameConfig expresses.
 void activate_resource_slot(Sim& g, u8 slot) {
-    if (slot >= kResourceSlotCount) unreachable_quirk("ActivateResourceSlot: slot beyond the 18-entry resource table");
     if (!g.cfg.sound) return;
     if (g.st.audio.resource_flags[slot] & kSlotActive) return;   // already playing: it plays on
     if (g.st.input_log.demo_playback == 1) return;                // a demo keeps the music

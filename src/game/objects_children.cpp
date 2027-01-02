@@ -8,7 +8,6 @@
 #include <cstdlib>
 #include <variant>
 
-#include "core/trap.hpp"
 #include "game/objects_internal.hpp"
 #include "game/present.hpp"
 #include "game/random.hpp"
@@ -634,7 +633,6 @@ void run_creature_handler(Sim& g, tables::CreatureHandler handler, unsigned c, u
     case CreatureHandler::Ambusher: update_ambusher(g, c, script_events); return;
     case CreatureHandler::Roller: update_roller(g, c); return;
     }
-    unreachable_quirk("objects: unknown creature handler");
 }
 
 }  // namespace objects_detail

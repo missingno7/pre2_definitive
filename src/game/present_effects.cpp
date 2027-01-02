@@ -29,7 +29,7 @@ SceneDot make_dot(const GameplayScene& gs, int x, int y, u8 colour, DotKind kind
 }
 
 void record_dot(GameplayScene& scene, int x, int y, u8 colour, DotKind kind) {
-    push_or_trap(scene.dots, make_dot(scene, x, y, colour, kind), "point plot: more dots than Scene capacity");
+    scene.dots.push_back(make_dot(scene, x, y, colour, kind));
 }
 
 }  // namespace

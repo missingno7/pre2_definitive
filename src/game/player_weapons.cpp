@@ -3,7 +3,6 @@
 // UpdatePlayerProjectiles and the kind handlers; player.md 4).
 #include <optional>
 
-#include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
 #include "game/script.hpp"
@@ -17,7 +16,6 @@ using tables::kProjectileLaunches;
 using tables::kProjectileScripts;
 using tables::kWeaponOverlayRows;
 using tables::kWeapons;
-using tables::ProjectileKindHandler;
 using tables::ProjectileScriptRef;
 using tables::WeaponRecord;
 
@@ -37,16 +35,7 @@ Sfx attack_sound(u8 weapon) {
 }
 
 u16 projectile_script_word(int index) {
-    if (index < 0 || index >= static_cast<int>(kProjectileScripts.size())) {
-        unreachable_quirk("projectile script read outside its heap");
-    }
-    return kProjectileScripts[static_cast<std::size_t>(index)];
-}
-
-const WeaponRecord& current_weapon(const Sim& g) {
-    const u8 w = g.st.game.player_weapon_type;
-    if (w >= kWeapons.size()) unreachable_quirk("PlayerWeaponType past the weapon table");
-    return kWeapons[w];
+    return kProjectileScripts.at(static_cast<std::size_t>(index));
 }
 
 // The swung weapon for the body frame being shown, at the player's position after this frame's
@@ -81,27 +70,9 @@ std::optional<unsigned> find_free_projectile_slot(const Sim& g) {
     return std::nullopt;
 }
 
-// Original: ApplyProjectileHeavy / ApplyProjectileLight. Kind 0 falls ever faster (+32 per
-// frame), kind 1 rises ever faster (-16).
-void apply_projectile_heavy(ProjectileSlot& ps) { ps.vel_y += 32; }
-void apply_projectile_light(ProjectileSlot& ps) { ps.vel_y -= 16; }
-
-void run_projectile_kind_handler(ProjectileSlot& ps) {
-    if (ps.kind >= tables::kProjectileKindHandlers.size()) {
-        unreachable_quirk("projectile kind past ProjectileKindHandlers");
-    }
-    switch (tables::kProjectileKindHandlers[ps.kind]) {
-    case ProjectileKindHandler::Falls: apply_projectile_heavy(ps); return;
-    case ProjectileKindHandler::Rises: apply_projectile_light(ps); return;
-    case ProjectileKindHandler::Invalid_0022:
-        // quirk: kind 2 calls the data word 0x0022 (inside WeaponOverlayRows); no shipped weapon
-        // has kind 2 (WeaponFlags 01h / 03h give kinds 0 / 1)
-        unreachable_quirk("projectile kind 2: call to data word 0x0022");
-    case ProjectileKindHandler::Invalid_003A:
-        // quirk: kind 3 calls the data word 0x003A; no shipped weapon has kind 3
-        unreachable_quirk("projectile kind 3: call to data word 0x003A");
-    }
-}
+// A thrown axe (kind 0) falls ever faster, a double axe (kind 1) rises ever faster (Original:
+// ApplyProjectileHeavy, ApplyProjectileLight).
+i16 projectile_pull(u8 kind) { return kind == 0 ? 32 : -16; }
 
 // Launches a projectile from free slot `n` (the throw of the release frame).
 void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
@@ -141,7 +112,7 @@ void update_player_state_attack(Sim& g, AnimKey key, PlayerAnim script) {
     advance_player_anim(g);
     apply_player_friction(g);
     s.per_life.player.action_ticks = sat_inc8(s.per_life.player.action_ticks);
-    const WeaponRecord& weapon = current_weapon(g);
+    const WeaponRecord& weapon = kWeapons.at(s.game.player_weapon_type);
     const u8 weapon_number = s.game.player_weapon_type;
     // a charged attack hits four times as hard (the power is a byte: it wraps)
     s.game.player_attack_power = s.per_life.player.charge_level != 0 ? static_cast<u8>(weapon.power << 2) : weapon.power;
@@ -190,7 +161,7 @@ void update_player_projectiles(Sim& g) {
         const ScriptWord step = read_script_step(ps.script.index, FollowJumps::One, projectile_script_word);
         ps.script = ProjectileScriptRef{static_cast<u16>(step.index + 1)};
         ps.frame = step.word | mirror_bit(ps.vel_x < 0);   // the speed's sign bit
-        run_projectile_kind_handler(ps);
+        ps.vel_y += projectile_pull(ps.kind);
     }
 }
 

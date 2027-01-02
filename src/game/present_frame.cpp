@@ -189,8 +189,7 @@ void record_iris_start(Sim& g, i16 centre_x, i16 centre_y, u16 bottom_row) {
 void record_iris_frame(Sim& g, u16 radius, u16 stale_row, u16 step) {
     PresentState& present = g.st.present;
     Transition& iris = present.iris;
-    if (iris.kind != TransitionKind::Iris) unreachable_quirk("iris cut outside the closing sequence");
-    push_or_trap(present.iris_history, IrisPass{radius, stale_row}, "iris: too many passes");
+    present.iris_history.push_back(IrisPass{radius, stale_row});
     iris.iris_passes.clear();
     // The mask keeps the cuts from every second picture. The sprites are drawn afresh.
     const std::size_t parity = (present.iris_history.size() - 1) % 2;

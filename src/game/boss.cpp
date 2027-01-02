@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cstdlib>
 
-#include "core/trap.hpp"
 #include "game/boss_internal.hpp"
 #include "game/effects.hpp"
 #include "game/objects.hpp"
@@ -119,13 +118,6 @@ constexpr int kHitCooldownFrames = 22;
 // A hit of more attack power than this staggers the gorilla.
 constexpr int kStaggeringDamage = 20;
 
-// A part slot remembered by the last pose (PlaceBossParts), as a render slot number. The value
-// the original starts with is never read in play (docs/open-questions.md).
-unsigned boss_part_slot(u8 slot) {
-    if (slot == kBossPartUnset) unreachable_quirk("Boss*PartSlot read before the first PlaceBossParts");
-    return slot;
-}
-
 AudioSource slot_source(const Sim& g, AudioSourceKind kind, unsigned slot) {
     const SlotHeader& h = g.st.slots.header(slot);
     return {kind, false, h.x, h.y, slot};
@@ -160,9 +152,9 @@ void part_hurts_player(Sim& g, unsigned slot) {
 // higher and with a sound while up is held.
 void check_player_contact(Sim& g) {
     if (g.st.per_life.outcome.respawn.running()) return;
-    part_hurts_player(g, boss_part_slot(g.st.boss.boss_strike_arm_slot));
-    part_hurts_player(g, boss_part_slot(g.st.boss.boss_guard_arm_slot));
-    const unsigned head = boss_part_slot(g.st.boss.boss_head_slot);
+    part_hurts_player(g, g.st.boss.boss_strike_arm_slot);
+    part_hurts_player(g, g.st.boss.boss_guard_arm_slot);
+    const unsigned head = g.st.boss.boss_head_slot;
     const Overlap touch = test_hitbox_overlap(g, kSlotPlayer, head);
     if (!touch || !touch.landing) return;
     i16 bounce = kBounceVelY;
@@ -178,7 +170,7 @@ void check_player_contact(Sim& g) {
 // tree's, these tests measure the weapon with a body's reach (half the width).
 bool weapon_hits_gorilla(Sim& g, unsigned slot) {
     if (g.st.slots.header(slot).is_free()) return false;
-    const unsigned guard = boss_part_slot(g.st.boss.boss_guard_arm_slot);
+    const unsigned guard = g.st.boss.boss_guard_arm_slot;
     const u16 guard_frame = g.st.slots.header(guard).frame_number();
     if (guard_frame == kGuardRaisedFrameB || guard_frame == kGuardRaisedFrameA) {
         if (test_hitbox_overlap(g, slot, guard)) {
@@ -186,7 +178,7 @@ bool weapon_hits_gorilla(Sim& g, unsigned slot) {
             return false;
         }
     }
-    return static_cast<bool>(test_hitbox_overlap(g, slot, boss_part_slot(g.st.boss.boss_head_slot)));
+    return static_cast<bool>(test_hitbox_overlap(g, slot, g.st.boss.boss_head_slot));
 }
 
 // The weapon in `slot` struck the head (Original: BossHit). The gorilla loses the attack
@@ -249,10 +241,7 @@ void aimed_jump(Sim& g, i16 player_x) {
     i16 speed = 48;
     i16 vel_y = -96;
     if (distance <= reach) {
-        // An 8-bit division in the original: a quotient above 255 would be a divide fault (the
-        // shipped reach is at most 240 px, quotient 17).
         const int steps = distance / 14;
-        if (steps > 255) unreachable_quirk("UpdateBossFight: aimed-jump divide overflow (INT 0)");
         speed = wrap16(steps * 8);
         vel_y = wrap16(-steps * 16);
     }
@@ -501,10 +490,7 @@ u8 next_animation_op(Sim& g) {
         g.st.boss.fight.anim_latch = script;
         w.boss_anim_cursor = script;
     }
-    auto byte_at = [](BossAnimRef r) {
-        if (r.index >= tables::kBossAnimScripts.size()) unreachable_quirk("BossAnimCursor outside BossAnimScripts");
-        return tables::kBossAnimScripts[r.index];
-    };
+    const auto byte_at = [](BossAnimRef r) { return tables::kBossAnimScripts.at(r.index); };
     u8 op = byte_at(w.boss_anim_cursor);
     while (op & kAnimJump) {
         const int jump = op - 256;   // bytes 80h..FFh: -128..-1

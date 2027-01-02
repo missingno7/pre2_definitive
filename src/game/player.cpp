@@ -4,7 +4,6 @@
 // physics-and-collision.md 2).
 #include <cstdlib>
 
-#include "core/trap.hpp"
 #include "game/effects.hpp"
 #include "game/input.hpp"
 #include "game/player.hpp"
@@ -167,10 +166,7 @@ void update_glider_pose(Sim& g) {
         if (pose.body_key != body_key) continue;
         i16 offset_x = pose.dx;
         u16 frame = pose.overlay_frame;
-        if (frame >= kPitchPoseFrame) {
-            if (pitch >= tables::kGliderPitchFrames.size()) unreachable_quirk("glider pitch past kGliderPitchFrames");
-            frame = tables::kGliderPitchFrames[pitch];
-        }
+        if (frame >= kPitchPoseFrame) frame = tables::kGliderPitchFrames[pitch];
         if (mirrored) {
             frame |= kFrameMirror;
             offset_x = -offset_x;

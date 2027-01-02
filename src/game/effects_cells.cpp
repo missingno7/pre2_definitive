@@ -17,7 +17,6 @@
 #include <cstddef>
 #include <cstdlib>
 
-#include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
@@ -104,14 +103,8 @@ bool count_hit(Sim& g, CellChange& secret) {
 // projectile's horizontal speed for a thrown weapon.
 bool throw_at_attacker(Sim& g, CellChange& secret, unsigned weapon_slot, u16 frame, u16 count) {
     GameState& s = g.st;
-    bool facing_left;
-    if (weapon_slot >= kSlotPlayer) {
-        if (weapon_slot < kSlotProjectile0 || weapon_slot >= kSlotDust0)
-            unreachable_quirk("effects: secret cell hit from a slot that is not a weapon");
-        facing_left = s.slots.projectiles[weapon_slot - kSlotProjectile0].vel_x < 0;
-    } else {
-        facing_left = s.slots.player.facing < 0;
-    }
+    const bool facing_left = weapon_slot == kSlotOverlay ? s.slots.player.facing < 0
+                                                         : s.slots.projectiles[weapon_slot - kSlotProjectile0].vel_x < 0;
     spawn_effect_burst(g, burst_at_cell(secret, frame), facing_left ? 48 : -48, -112, count);
     return count_hit(g, secret);
 }

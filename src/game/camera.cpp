@@ -43,7 +43,7 @@ u8 vertical_scroll_step(const Sim& g, u16 distance) {
         g.st.tile_view.overlay_tiles_in_view == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_step_table.index;
     const int at = tables::kVScrollStepsBefore + table_start + static_cast<i16>(distance);
     if (at < 0 || at >= static_cast<int>(tables::kVScrollSteps.size()))
-        unreachable_quirk("The hero is too far from the camera for a vertical scroll step");
+        unsupported("The hero is too far from the camera for a vertical scroll step");
     return tables::kVScrollSteps[static_cast<std::size_t>(at)];
 }
 

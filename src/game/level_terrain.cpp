@@ -193,7 +193,6 @@ inline constexpr i16 kRideMinSpeedY = -16;     // a player rising faster than 1 
 void update_platforms(Sim& g) {
     GameState& s = g.st;
     unsigned shown = 0;   // render slots written from 91
-    const bool grows = s.view.pools_grow();
     const ViewGeometry& view = s.view.geo;
     s.per_life.player.on_platform = false;
     for (u16 k = 0; k < assets::kPlatformCount; ++k) {
@@ -212,23 +211,17 @@ void update_platforms(Sim& g) {
         // platform pool (16 records: every platform fits).
         if (screen_x >= view.width_px + kPlatformMarginPx || screen_x <= -kPlatformMarginPx) continue;
         if (!view_terrain_candidate(g, e.x)) continue;
-        // quirk: more than 7 visible records go on into slots 98.. (STATE_MAP "Terrain overflow").
-        const unsigned slot = grows ? terrain_slot_number(shown) : kSlotTerrain0 + shown;
-        SlotHeader& h = s.slots.header(slot);
-        h.x = e.x;   // X is written before the Y test
         const i16 screen_y = static_cast<i16>(e.y - s.camera.row_px());
         if (screen_y >= view.height_px + kPlatformMarginPx || screen_y <= -kPlatformMarginPx) continue;
+        // At most six platforms of a level are ever near one view (game_platforms_in_view).
+        if (shown == pool_count(s, PoolKind::Terrain)) unsupported("Too many platforms in one view");
         pool_note_use(s, PoolKind::Terrain, shown);
-        bool new_owner = false;
-        if (grows) {
-            TerrainSlot& ts = terrain_at(s, shown);
-            new_owner = !(ts.link == TerrainRef{k});
-            ts.link = TerrainRef{k};
-        } else if (shown < kTerrainSlots) {
-            TerrainSlot& ts = s.slots.terrain[shown];
-            new_owner = shown < kTerrainDrawSlots && !(ts.link == TerrainRef{k});
-            ts.link = TerrainRef{k};
-        }
+        const unsigned slot = terrain_slot_number(shown);
+        SlotHeader& h = s.slots.header(slot);
+        TerrainSlot& ts = terrain_at(s, shown);
+        const bool new_owner = !(ts.link == TerrainRef{k});
+        ts.link = TerrainRef{k};
+        h.x = e.x;
         h.y = e.y;
         show_in_render_slot(g, slot, e.sprite, new_owner);
         if (s.slots.player.vel_y > kRideMinSpeedY) {
@@ -242,17 +235,7 @@ void update_platforms(Sim& g) {
         h.y -= 2;   // a platform nobody stands on is shown two pixels higher
         ++shown;
     }
-    if (grows) {
-        // c/level.c (variant): all sixteen platforms fit; the unused records are freed, no
-        // terminator quirk.
-        for (; shown < pool_count(s, PoolKind::Terrain); ++shown) free_render_slot(g, terrain_slot_number(shown));
-        return;
-    }
-    // The rest of slots 91..97 are freed. quirk: the original counts the free slots down from
-    // 7 - shown and tests after the decrement, so with 7 or more visible platforms it wraps and
-    // writes 0xFFFF every 12h bytes across DATA (R2, entities.md 11): not reproducible.
-    if (shown >= kTerrainDrawSlots) unreachable_quirk("UpdateTerrainEntities: 7 or more visible platforms (R2 terminator wipe)");
-    for (unsigned slot = kSlotTerrain0 + shown; slot < kSlotTerrain0 + kTerrainDrawSlots; ++slot) free_render_slot(g, slot);
+    for (; shown < pool_count(s, PoolKind::Terrain); ++shown) free_render_slot(g, terrain_slot_number(shown));
 }
 
 }  // namespace pre2

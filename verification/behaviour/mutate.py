@@ -24,7 +24,7 @@ COPY = ["CMakeLists.txt", "cmake", "src", "tests", "assets", "tools"]
 SKIP_FILE = re.compile(r"present_|/view\.cpp|/pools\.cpp|follow_camera|screens_|play_wipes|/game\.cpp|scheduler")
 # The modern camera's functions, which live beside the original's in camera.cpp.
 SKIP_FUNCTION = re.compile(r"modern|camera_band_row|move_camera_[xy]")
-SKIP_LINE = re.compile(r"^\s*(//|#|using|namespace|inline|constexpr|static|case|return;|\}|struct|template)|unreachable_quirk|static_assert|[Ww]ide|[Mm]odern|generation|"
+SKIP_LINE = re.compile(r"^\s*(//|#|using|namespace|inline|constexpr|static|case|return;|\}|struct|template)|unsupported|static_assert|[Ww]ide|[Mm]odern|generation|"
                        r"scene|publish|view\.|palette|g\.out|source|present|joy|variant|fade|shake|follow::|capture|audio|pool_grow|has_region|trace_only")
 RULES = [(r"(?<![<>=!-])<(?![<=])(?= )", "<="), (r"(?<![<>=!-])>(?![>=])(?= )", ">="), (r" <= ", " < "), (r" >= ", " > "), (r" == ", " != "), (r" != ", " == "),
          (r" && ", " || "), (r" \+ ", " - "), (r" - ", " + "), (r" & ", " | ")]

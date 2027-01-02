@@ -1,18 +1,11 @@
-// Stops for states outside the compatibility model and for broken native invariants.
-// The message identifies the boundary reached. See docs/open-questions.md for the evidence
-// behind the bounds.
+// Stops the game with a message where its rules do not know how to go on. The game's own data never
+// leads there; changed level data can.
 #pragma once
 
 #include <stdexcept>
 
 namespace pre2 {
 
-struct UnreachableQuirk : std::logic_error {
-    using std::logic_error::logic_error;
-};
-
-[[noreturn]] inline void unreachable_quirk(const char* what) {
-    throw UnreachableQuirk(what);
-}
+[[noreturn]] inline void unsupported(const char* what) { throw std::logic_error(what); }
 
 }  // namespace pre2

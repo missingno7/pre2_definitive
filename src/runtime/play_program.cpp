@@ -98,7 +98,7 @@ namespace play {
 void begin_level_start(Sim& g) {
     GameState& s = g.st;
     const u8 level = s.game.current_level;
-    if (level >= kLevelCount) unreachable_quirk("LevelStart: CurrentLevel beyond the 16 levels");
+    if (level >= kLevelCount) unsupported("There is no level of this number");
     // c/game.c LevelStart: the widescreen simulation's request is latched here, once per level.
     begin_level_view(g);
     activate_resource_slot(g, tables::kLevelMusicSlot[level]);

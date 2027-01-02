@@ -32,25 +32,20 @@ inline constexpr u16 kCavePanRightLimitCol = 0xEC;   // the right scroll limit w
 inline constexpr u8 kCavePanRowStep = 16;             // the pan moves whole rows
 
 // Pans the camera to (target_col, target_row), rows first, one row or column at a time; the edges
-// are loaded at every step. The pan compares the low bytes of CameraRow / CameraCol and ignores the
-// scroll's limit report: a target the scroll cannot reach makes the original loop forever.
-void pan_camera(Sim& g, u8 target_col, u8 target_row, bool widescreen) {
+// are loaded at every step. The pan compares the low bytes of CameraRow / CameraCol. Every cave of
+// the game has a target within the scroll's limits; for any other the original loops forever.
+void pan_camera(Sim& g, u8 target_col, u8 target_row) {
+    constexpr const char* kOutOfReach = "The camera cannot scroll to the end of this cave";
     GameState& s = g.st;
     while (s.camera.row_byte() != target_row) {
         const bool down = s.camera.row_byte() < target_row;
         const bool scrolled = down ? scroll_view_down(g, kCavePanRowStep) : scroll_view_up(g, kCavePanRowStep);
-        if (!scrolled) {
-            unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera row target out of scroll range"
-                                         : "TryCaveTrigger: camera row target out of scroll range (endless pan)");
-        }
+        if (!scrolled) unsupported(kOutOfReach);
     }
     while (s.camera.col_byte() != target_col) {
         const bool right = s.camera.col_byte() < target_col;
         const bool scrolled = right ? scroll_view_right(g) : scroll_view_left(g);
-        if (!scrolled) {
-            unreachable_quirk(widescreen ? "TryCaveTrigger: widescreen camera column target out of the region's interval"
-                                         : "TryCaveTrigger: camera column target out of scroll range (endless pan)");
-        }
+        if (!scrolled) unsupported(kOutOfReach);
     }
 }
 
@@ -108,13 +103,13 @@ void try_cave_trigger_finish(Sim& g, u8 index) {
         const u16 max_col = v.camera_max_col;
         if (v.camera_min_col > s.camera.camera_col) v.camera_min_col = s.camera.camera_col;
         if (v.camera_max_col < s.camera.camera_col) v.camera_max_col = s.camera.camera_col;
-        pan_camera(g, target_col, target_row, true);
+        pan_camera(g, target_col, target_row);
         v.camera_min_col = min_col;
         v.camera_max_col = max_col;
         s.tile_view.request_full_redraw();
         s.tile_view.overlay_tiles_in_view = 1;
     } else {
-        pan_camera(g, target_col, target_row, false);
+        pan_camera(g, target_col, target_row);
     }
     s.live.header.camera_right_limit_col = saved_limit;
     s.per_life.follow.scroll_follow_gate = cave.gate;
@@ -158,7 +153,7 @@ std::span<const u8> trap_fill_row(u8 level, u8 cols, unsigned row) {
     if (level == kLevelGorillaPart2 && cols == 4 && row < tables::kTrapFillLevel13Width4.size()) {
         return tables::kTrapFillLevel13Width4[row];
     }
-    unreachable_quirk("No fill row for this rising block");
+    unsupported("No fill row for this rising block");
 }
 
 // Writes `tile` into the map at `cell` and redraws the cell if it is visible.

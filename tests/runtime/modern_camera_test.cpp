@@ -9,7 +9,7 @@
 //   3. while the controller drives an axis (no follow gate, no LevelFlags lock, not held) the
 //      player stays in the picture, and the camera moves at most kMaxStep pixels a tick on each
 //      axis outside a camera cut;
-//   4. no unreachable_quirk in any run (runs, running jumps with thrown weapons, the look-around,
+//   4. the game stops in no run (runs, running jumps with thrown weapons, the look-around,
 //      a long drop, seeded random play, a death with its bounce and the respawn, a cave entry
 //      and exit (a locked room brought to the player as tests/runtime/cave_edge_test.cpp does,
 //      and a free arrival, on level 1; the free arrival of level 5's tower), the exit sequence,
@@ -28,13 +28,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "core/logical_time.hpp"
-#include "core/trap.hpp"
 #include "game/scene.hpp"
 #include "game/state.hpp"
 #include "game/view.hpp"
@@ -389,8 +389,8 @@ struct Run {
                 g.take_scenes();
                 g.take_audio();
             }
-        } catch (const UnreachableQuirk& q) {
-            fail(where() + ": unreachable_quirk: " + q.what());
+        } catch (const std::logic_error& q) {
+            fail(where() + ": the game stopped: " + q.what());
         }
         if (phase != Phase::Done) fail(where() + ": the script did not finish");
     }

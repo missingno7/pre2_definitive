@@ -129,20 +129,17 @@ bool begin_level_state(Sim& g, const FlowHooks& hooks) {
     }
 
     if (outcome.level_end != LevelEnd::Exit) {   // a warp
+        // Into a bonus room, or from there back to the first stage that warps there.
         const u8 level = s.game.current_level;
-        if (on_world_map(level)) {
-            // A warp into a bonus room: no exit sequence, the bands close and the room starts.
-            const u8 destination = warp_destination(level);
-            if (destination >= kLevelCount) unreachable_quirk("UpdateLevelState: warp from a level without a WarpLevelTable destination");
-            s.game.current_level = destination;
+        const bool into_room = on_world_map(level);
+        const u8 destination = into_room ? warp_destination(level) : warp_return_level(level);
+        if (destination >= kLevelCount) unsupported("A warp in a level that leads nowhere");
+        s.game.current_level = destination;
+        if (into_room) {   // no exit sequence: the bands close and the room starts
             begin_staggered_blocks(g);
             f.level_state = LevelStatePhase::ClearThenFinish;
             return true;
         }
-        // A bonus room returns to the first stage that warps there.
-        const u8 back = warp_return_level(level);
-        if (back == kNoWarpEntry) unreachable_quirk("UpdateLevelState: warp from a room without a return stage");
-        s.game.current_level = back;
     }
     // An exit, or the way back from a bonus room: the exit sequence. An exit that the contact
     // rules remapped to level 10 or above (into the second part of a stage) skips it: the bands
@@ -162,8 +159,7 @@ Pace step_level_state(Sim& g, const FlowHooks& hooks) {
     PlayFlowState& f = s.flow;
     for (;;) {
         switch (f.level_state) {
-        case LevelStatePhase::Head:
-            unreachable_quirk("step_level_state without begin_level_state");
+        case LevelStatePhase::Head: return Pace::Done;   // no path was chosen
         case LevelStatePhase::ClearThenFinish: {
             const Pace p = step_wipe(g);
             if (p != Pace::Done) return p;

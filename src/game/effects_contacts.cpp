@@ -3,7 +3,6 @@
 // 2-5 (pickups, hazards, exits, checkpoints, scoring), level-progression.md (exits and warps).
 #include "game/effects.hpp"
 
-#include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/level.hpp"
 #include "game/objects.hpp"
@@ -79,6 +78,7 @@ bool creature_contact(Sim& g, unsigned c, const Overlap& touch) {
         // Not flying: a bounce. Every second bounce up to the 11th shows a growing popup.
         start_sound_effect(g, Sfx::Bounce, slot_sound_source(creature, creature_slot_number(c)));
         const u8 bounces = creature.hit_counter >> 2;
+        static_assert((4 * kMaxBounces + 3) >> 3 < tables::kKillPopupCounts.size());   // kill_creature
         if (bounces != kMaxBounces) {
             creature.hit_counter += 4;
             const unsigned counted = bounces + 1u;
@@ -174,12 +174,9 @@ struct PickupContact {
     // placed in the level), with its score popup.
     Pass tally_item(u16 type) {
         GameState& s = g.st;
-        const int index = type - pickup::kFirstTallyIndexType;
-        // quirk: types 33h..38h would index ItemTallyCounts at -6..-1 (ExtraLifeBlocks and the
-        // score) and BonusItemClass inside BonusPointTable; no data produces them (F11 / R10,
-        // STATE_MAP "Aliasing").
-        if (index < 0) unreachable_quirk("effects: ItemTallyCounts negative index (item types 33h..38h, R10)");
-        ++s.game.item_tally_counts[index];
+        // No level has a big bonus of the types 33h..38h, which the tally does not count.
+        const auto index = static_cast<std::size_t>(type) - pickup::kFirstTallyIndexType;
+        ++s.game.item_tally_counts.at(index);
         ++s.game.item_total;
         const u16 popup = kFirstScoreFrame + tables::kBonusItemClass[index];
         if (p.link.index != PickupRef::kNone) ++s.level.level_items_collected;

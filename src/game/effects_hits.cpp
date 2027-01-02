@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <optional>
 
-#include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/objects.hpp"
 #include "game/frame_metrics.hpp"
@@ -114,9 +113,7 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     CreatureSlot& creature = creature_at(s, c);
     assets::Spawner& spawner = spawner_of(g.st, c);
     const u16 popup_frame = kFirstScoreFrame + spawner.score_class;
-    const unsigned tier = (creature.hit_counter >> 3) & 7;
-    if (tier >= tables::kKillPopupCounts.size())
-        unreachable_quirk("effects: KillPopupCounts index past the table (hit counter above 2Fh)");
+    const unsigned tier = creature.hit_counter >> 3;   // the counter ends at 11 bounces and 3 stomps
     // The popups appear where the creature is: it moves 9 right and 7 down for each, then back.
     const i16 home_x = creature.x;
     const i16 home_y = creature.y;

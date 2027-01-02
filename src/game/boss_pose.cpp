@@ -21,13 +21,12 @@ constexpr unsigned kGuardArm = static_cast<unsigned>(boss_detail::GorillaPart::G
 constexpr unsigned kStrikeArm = static_cast<unsigned>(boss_detail::GorillaPart::StrikeArm);
 
 // The joint of the exact (parent, child) frame pair, mirror bits included (Original:
-// FindBossJointOffset). The original scans without a bound: a missing pair never returns (every
-// pair of the 19 ops is present).
+// FindBossJointOffset). Every pair of the 19 ops is there (game_gorilla_pose).
 const tables::BossJoint& find_joint(u16 parent_frame, u16 child_frame) {
     for (const tables::BossJoint& j : tables::kBossJointTable) {
         if (j.parent_frame == parent_frame && j.child_frame == child_frame) return j;
     }
-    unreachable_quirk("FindBossJointOffset: frame pair not in BossJointTable (endless scan)");
+    unsupported("No joint for these two parts of the gorilla");
 }
 
 // Places `child` (its frame already set) on `parent`; the X offset is mirrored with the gorilla.
@@ -73,8 +72,7 @@ namespace boss_detail {
 
 std::array<BossPose, kBossPoseCount> compute_gorilla_pose(u8 op, i16 anchor_x, i16 anchor_y,
                                                          bool mirrored, bool lowered) {
-    if (op >= tables::kBossOpTable.size()) unreachable_quirk("PlaceBossParts: op past BossOpTable");
-    return compute_pose(tables::kBossOpTable[op], anchor_x, anchor_y, mirrored, lowered);
+    return compute_pose(tables::kBossOpTable.at(op), anchor_x, anchor_y, mirrored, lowered);
 }
 
 void place_boss_parts(Sim& g, u8 op) {

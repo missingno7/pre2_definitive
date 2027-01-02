@@ -17,13 +17,13 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "assets/source.hpp"
 #include "assets/store.hpp"
 #include "core/keys.hpp"
-#include "core/trap.hpp"
 #include "game/effects.hpp"
 #include "game/effects_internal.hpp"
 #include "game/objects.hpp"
@@ -202,7 +202,7 @@ public:
                     }
                 }
             }
-        } catch (const UnreachableQuirk& q) {
+        } catch (const std::logic_error& q) {
             r_.trapped = true;
             r_.trap = q.what();
             fail("%s: TRAP at %d:%d: %s", spec_.name.c_str(), seg_, tick_, q.what());

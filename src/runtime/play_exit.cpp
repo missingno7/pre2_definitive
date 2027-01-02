@@ -8,7 +8,6 @@
 // per step; the tally: a display retrace per step; the iris: a retrace per step).
 #include <optional>
 
-#include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
@@ -94,11 +93,8 @@ unsigned step_tally_flights(Sim& g) {
         flight.y += flight.vel_y >> 4;
         ++falling;
         if (flight.y < kFlightLandY) continue;
-        const u16 item = static_cast<u16>(flight.frame_number() - kTallyItemFrameBase);
-        if (item >= tables::kBonusItemClass.size()) unreachable_quirk("ItemTallyPath: flight frame outside BonusItemClass");
-        const u8 item_class = tables::kBonusItemClass[item];
-        if (item_class >= tables::kBonusPointTable.size()) unreachable_quirk("ItemTallyPath: hazard item class read past BonusPointTable");
-        s.game.add_score(tables::kBonusPointTable[item_class]);
+        const std::size_t item = flight.frame_number() - kTallyItemFrameBase;
+        s.game.add_score(tables::kBonusPointTable.at(tables::kBonusItemClass.at(item)));
         start_sound_effect(g, Sfx::Pickup,
                            AudioSource{AudioSourceKind::Record, true, flight.x, flight.y, static_cast<u8>(kSlotDrawList0 + k)});
         set_slot_frame(g, kSlotDrawList0 + k, kSlotFree);

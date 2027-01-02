@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -22,7 +23,6 @@
 #include "assets/store.hpp"
 #include "core/keys.hpp"
 #include "core/logical_time.hpp"
-#include "core/trap.hpp"
 #include "game/config.hpp"
 #include "runtime/game.hpp"
 #include "runtime/play.hpp"
@@ -153,8 +153,8 @@ int main(int argc, char** argv) {
             options.direct_start = Game::DirectStart{level, true};
             Game game(store, GameConfig{}, options);
             run_until(game, ms(2'000));
-        } catch (const UnreachableQuirk& e) {
-            rejected = std::string(e.what()) == "LevelStart: CurrentLevel beyond the 16 levels";
+        } catch (const std::logic_error& e) {
+            rejected = std::string(e.what()) == "There is no level of this number";
         }
         check(rejected, "invalid direct level is caught before entering its view or requesting its music");
     }

@@ -162,9 +162,12 @@ differences are kept, since they are data:
 
 ## Stops
 
-A stop names a state outside the model or a broken native invariant (`core/trap.hpp`,
-`unreachable_quirk`). Some corresponding DOS paths fault, hang or read neighbouring data.
-The [audit notes](open-questions.md#bounds-still-worth-checking) give the evidence and remaining bounds.
+Changed level data can ask for something the rules do not know, where the original faults, hangs or
+reads neighbouring data. The game then stops with a message (`unsupported`, `core/trap.hpp`, and the
+checks of the level loader). No level of either release gets there.
+
+At 1,638,400,000 points the original's division for the extra lives overflows and the program ends.
+Here the game goes on. A popup or a tally item gives at most 10,000 points.
 
 The vertical camera's step can come from the constant bytes on either side of its tables, as in the
 level 8 boss fight in expert mode (`kVScrollSteps`, `game/camera.cpp`). Every distance that play

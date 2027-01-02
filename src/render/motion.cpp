@@ -102,7 +102,8 @@ void approach(const Scene& a, const Scene& b, double alpha, Scene& live, Pose& o
                 overlay_shown = true;
             }
         }
-        if (overlay && !overlay_shown && !overlay->margin_only && sprites.push_back(SceneSprite{})) {
+        if (overlay && !overlay_shown && !overlay->margin_only) {
+            sprites.push_back(SceneSprite{});
             // The overlay is drawn last of the regular sprites, over the body.
             for (std::size_t i = sprites.size() - 1; i > regular; --i) sprites[i] = sprites[i - 1];
             sprites[regular] = in_this_view(*overlay);

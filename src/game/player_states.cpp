@@ -2,7 +2,6 @@
 // request (recon c/player.c; player.md 2-3, 5.3, 7; physics-and-collision.md 3-4).
 #include <cstdlib>
 
-#include "core/trap.hpp"
 #include "game/level.hpp"
 #include "game/player.hpp"
 #include "game/player_internal.hpp"
@@ -371,7 +370,6 @@ void emit_dust(Sim& g) { emit_dust_at(g, g.st.slots.player.x, g.st.slots.player.
 // from the first to the last.
 void emit_dust_at(Sim& g, i16 x, i16 y) {
     u8& head = g.st.life.dust_head;
-    if (head >= kDustSlots) unreachable_quirk("PopupRingHead outside the dust ring");
     DustSlot& t = g.st.slots.dust[head];
     t.x = x;
     t.y = y;

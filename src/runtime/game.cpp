@@ -1,10 +1,10 @@
 #include "runtime/game.hpp"
 
 #include <algorithm>
-#include <utility>
 #include <definitive/spatial.hpp>
+#include <stdexcept>
+#include <utility>
 
-#include "core/trap.hpp"
 #include "game/input.hpp"
 #include "game/present.hpp"
 
@@ -82,7 +82,7 @@ Game::Game(const assets::AssetStore& store, const GameConfig& config, Options op
     for (unsigned i = 0; i < kLevelCount; ++i) sim_assets_.levels[i] = &levels_[i];
     if (options_.direct_start) arm_direct_start(*st_, options_.direct_start->level, options_.direct_start->expert);
     if (!request_wide_simulation(options_.wide_simulation_width))
-        unreachable_quirk("Game: widescreen simulation width outside 320..640 in steps of 16");
+        throw std::invalid_argument("The widescreen simulation is 320 to 640 pixels wide, in steps of 16");
     request_modern_camera(options_.modern_camera);
     request_responsive_controls(options_.responsive_controls);
     run_machine();
@@ -125,7 +125,6 @@ void Game::run_machine() {
         const Pace pace = step_program(g, hooks);
         drain_audio();
         collect_scene();
-        if (pace == Pace::Done) unreachable_quirk("the program returned (step_program Pace::Done)");
         sched_.begin_wait(pace);
     }
 }
@@ -240,7 +239,7 @@ bool Game::look_ahead(LogicalDuration limit, LookAhead& ahead, const std::functi
                 seen = out.scene_serial;
                 return !published;
             });
-    } catch (const UnreachableQuirk&) {
+    } catch (const std::logic_error&) {
         return false;
     }
     if (published) out.scene.palette_change = out.palette_cut ? PaletteChange::Cut : PaletteChange::Fade;

@@ -13,7 +13,6 @@
 #include <limits>
 #include <optional>
 
-#include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
@@ -306,6 +305,7 @@ void tick_score_popups(Sim& g) {
 void show_pickups_in_view(Sim& g) {
     GameState& s = g.st;
     if (s.view.pools_grow()) {
+        static_assert(kWideDrawListMax == assets::kPickupCount);
         // c/effects.c BuildEffectDrawList (variant): columns -2..cols + 2 around the camera (the
         // original drops a pickup as its anchor tile leaves the left edge while part of the
         // sprite is still on screen; the variant gives the left the right's two-tile slack), rows
@@ -322,8 +322,6 @@ void show_pickups_in_view(Sim& g) {
             if (cols_right < -kWidePickupMarginCols || cols_right > s.view.geo.cols + kWidePickupMarginCols) continue;
             if (row < s.camera.camera_row || rows_down > kPickupWindowRows) continue;
             if (!view_candidate(g, pickup.x, pickup.y)) continue;
-            if (out >= pool_count(s, PoolKind::DrawList))
-                unreachable_quirk("effects: more visible pickups than draw-list records");
             pool_note_use(s, PoolKind::DrawList, out);
             show_pickup(g, pickup, k, draw_list_at(s, out), draw_list_slot_number(out));
             ++out;

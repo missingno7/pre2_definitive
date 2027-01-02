@@ -7,7 +7,6 @@
 #include <cstddef>
 
 #include "assets/level.hpp"
-#include "core/trap.hpp"
 #include "game/effects.hpp"
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
@@ -131,7 +130,6 @@ bool is_collectible(u16 frame) { return (frame >= 0x6E && frame <= 0x75) || (fra
 
 // LoadLevel.
 void load_level(Sim& g, u8 level) {
-    if (level >= kLevelCount) unreachable_quirk("LoadLevel: CurrentLevel beyond the 16 levels");
     GameState& s = g.st;
     s.game.current_level = level;
     if (keeps_half_of_previous_totals(level)) {

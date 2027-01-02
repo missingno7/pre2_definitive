@@ -33,10 +33,11 @@
 // A presenter interpolates only between sprites of equal id (gen included).
 #pragma once
 
-#include <definitive/scene_text.hpp>
 #include <array>
 #include <cstddef>
+#include <definitive/scene_text.hpp>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "assets/level_records.hpp"
@@ -113,11 +114,10 @@ struct StaticList {
     bool empty() const { return count == 0; }
     bool full() const { return count == N; }
     void clear() { count = 0; }
-    // Returns false (and drops the value) when full: the capacities above are the proven maxima.
-    bool push_back(const T& v) {
-        if (count == N) return false;
+    // The capacities above hold all that the game's fixed pools can show.
+    void push_back(const T& v) {
+        if (full()) throw std::length_error("A list of the scene is full");
         items[count++] = v;
-        return true;
     }
     T& operator[](std::size_t i) { return items[i]; }
     const T& operator[](std::size_t i) const { return items[i]; }
@@ -280,7 +280,7 @@ struct HudStrip {
     }
 
     // An opaque art draw with its origin at strip (x, y).
-    bool draw(HudArt art, u8 index, int x, int y) {
+    void draw(HudArt art, u8 index, int x, int y) {
         HudElement e;
         e.art = art;
         e.index = index;
@@ -291,10 +291,10 @@ struct HudStrip {
         e.x1 = static_cast<i16>(x + art_width(art));
         e.y1 = static_cast<i16>(y + art_height(art));
         e.field = art == HudArt::Background ? HudField::Strip : field_of(x, x + art_width(art));
-        return append(e);
+        append(e);
     }
     // Colour 0 over a rectangle (half-open).
-    bool clear(int x0, int y0, int x1, int y1) {
+    void clear(int x0, int y0, int x1, int y1) {
         HudElement e;
         e.art = HudArt::Clear;
         e.x = static_cast<i16>(x0);
@@ -304,30 +304,29 @@ struct HudStrip {
         e.x1 = static_cast<i16>(x1);
         e.y1 = static_cast<i16>(y1);
         e.field = field_of(x0, x1);
-        return append(e);
+        append(e);
     }
     // The rectangle of `from` copied to the same place of this strip.
-    bool copy(const HudStrip& from, int x0, int y0, int x1, int y1) {
-        if (&from == this) return true;
-        bool ok = clear(x0, y0, x1, y1);
+    void copy(const HudStrip& from, int x0, int y0, int x1, int y1) {
+        if (&from == this) return;
+        clear(x0, y0, x1, y1);
         for (const HudElement& src : from.elements) {
             HudElement e = src;
             e.x0 = static_cast<i16>(e.x0 > x0 ? e.x0 : x0);
             e.y0 = static_cast<i16>(e.y0 > y0 ? e.y0 : y0);
             e.x1 = static_cast<i16>(e.x1 < x1 ? e.x1 : x1);
             e.y1 = static_cast<i16>(e.y1 < y1 ? e.y1 : y1);
-            ok = append(e) && ok;
+            append(e);
         }
-        return ok;
     }
 
 private:
-    bool append(HudElement e) {
+    void append(HudElement e) {
         if (e.x0 < 0) e.x0 = 0;
         if (e.y0 < 0) e.y0 = 0;
         if (e.x1 > kScreenWidth) e.x1 = kScreenWidth;
         if (e.y1 > kHudHeight) e.y1 = kHudHeight;
-        if (e.x0 >= e.x1 || e.y0 >= e.y1) return true;
+        if (e.x0 >= e.x1 || e.y0 >= e.y1) return;
         std::size_t kept = 0;
         for (std::size_t i = 0; i < elements.count; ++i) {
             const HudElement& o = elements.items[i];
@@ -335,7 +334,7 @@ private:
             if (!covered) elements.items[kept++] = o;
         }
         elements.count = kept;
-        return elements.push_back(e);
+        elements.push_back(e);
     }
 };
 

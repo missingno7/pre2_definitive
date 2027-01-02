@@ -226,7 +226,7 @@ void ceiling_tile_head_bump(Sim& g) {
     // The program starts with words 5651h and B957h at the unset pointer. The low bytes
     // after shifting them by four select column 65h and row 95h.
     if (is_solid_side(g, 0x9565))
-        unreachable_quirk("A low ceiling refers to a solid cell at row 149, column 101");
+        unsupported("A low ceiling refers to a solid cell at row 149, column 101");
 }
 
 // Runs a SideTileHandlers / GroundTileHandlers / CeilingTileHandlers entry for `cell`.

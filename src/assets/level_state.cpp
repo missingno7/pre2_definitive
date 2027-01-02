@@ -308,6 +308,7 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
     }
 
     b.boss = parse_boss(section_reader(level, StateSection::Boss));
+    if (b.boss.boss_state != 0 && b.boss.boss_state != kBossInactive) fail(level, "the gorilla is not asleep at the start");
     return s;
 }
 
