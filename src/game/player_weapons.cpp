@@ -5,7 +5,6 @@
 
 #include "core/trap.hpp"
 #include "game/player.hpp"
-#include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
 #include "game/script.hpp"
 #include "game/sound.hpp"
@@ -50,37 +49,10 @@ const WeaponRecord& current_weapon(const Sim& g) {
     return kWeapons[w];
 }
 
-// An airborne release still stores an overlay position. Melee reads the player record and
-// a failed throw reads the first dust record. The original applies the weapon's row offset
-// to those records. The next launch can use this stored position.
-i16 airborne_release_offset(const Sim& g, u8 weapon) {
-    const auto& slots = g.st.slots;
-    if (weapon == kWeaponClub) return slots.player.vel_x;
-    if (weapon == kWeaponHammer)
-        return static_cast<i16>(make16(slots.player.current_anim_id.value, player_anim_cursor_low_byte(g)));
-    if (weapon == kWeaponAxe) return static_cast<i16>(make16(0, slots.dust[0].blink));
-    return static_cast<i16>(make16(hi8(as_unsigned(slots.dust[1].y)), lo8(slots.dust[1].frame)));
-}
-
-static_assert(kWeapons.size() == kWeaponDoubleAxe + 1);
-static_assert(kWeapons[kWeaponClub].flags == 0 && kWeapons[kWeaponHammer].flags == 0);
-static_assert(kWeapons[kWeaponAxe].flags == 1 && kWeapons[kWeaponDoubleAxe].flags == 3);
-static_assert(pixel_step(kProjectileLaunches[kWeapons[kWeaponAxe].launch].vel_y) == -4);
-static_assert(pixel_step(kProjectileLaunches[kWeapons[kWeaponDoubleAxe].launch].vel_y) == -2);
-
-// Shows the overlay `frame` (or hides it with kSlotFree) at the player's position after
-// this frame's move, minus the offset (Original: the attack tail of UpdatePlayerStateAttack).
-// The position is written even when the sprite is hidden: the next throw starts there.
-void place_player_overlay(Sim& g, u16 frame, i16 offset_x, i16 offset_y) {
-    const PlayerSlot& p = g.st.slots.player;
-    set_player_overlay(g, frame);
-    g.st.slots.overlay.x = p.x + pixel_step(p.vel_x) - offset_x;
-    g.st.slots.overlay.y = p.y + pixel_step(p.vel_y) - offset_y;
-}
-
-// The club sprite for the body frame being shown: the weapon's row for that frame gives the
-// sprite and its offset (mirrored when the body is). No row for the frame: the sprite stays
-// hidden (Original: the overlay search of UpdatePlayerStateAttack, ending at the 0x55AA word).
+// The swung weapon for the body frame being shown, at the player's position after this frame's
+// move: the weapon's row for that frame gives the sprite and its offset (mirrored when the body
+// is). No row for the frame: the sprite stays hidden (Original: the overlay search of
+// UpdatePlayerStateAttack, ending at the 0x55AA word).
 void show_club(Sim& g, const WeaponRecord& weapon) {
     const PlayerSlot& p = g.st.slots.player;
     const u16 body_key = p.frame_number();
@@ -93,7 +65,9 @@ void show_club(Sim& g, const WeaponRecord& weapon) {
             frame |= kFrameMirror;
             offset_x = -offset_x;
         }
-        place_player_overlay(g, frame, offset_x, row.dy);
+        set_player_overlay(g, frame);
+        g.st.slots.overlay.x = p.x + pixel_step(p.vel_x) - offset_x;
+        g.st.slots.overlay.y = p.y + pixel_step(p.vel_y) - row.dy;
         return;
     }
 }
@@ -146,13 +120,12 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     }
     set_slot_frame(g, kSlotProjectile0 + n, frame);
     ps.vel_x = vel_x;
-    // quirk: the throw starts from the overlay's position of the previous frame
-    // (player.md 4.4)
+    // quirk: the throw starts where the weapon was shown last, on an earlier frame of the swing
+    // (player.md 4.4). A release that hides the weapon stores a stray position there in the
+    // original. No throw starts from it: the next swing shows the weapon again first
+    // (game_tables_agree).
     ps.x = s.slots.overlay.x + pixel_step(vel_x);
     ps.y = s.slots.overlay.y + pixel_step(launch.vel_y);
-    // At -4 px the DOS tail reads the projectile's Y; at -2 px it reads its frame.
-    const i16 offset = ps.kind == 0 ? ps.y : static_cast<i16>(ps.frame);
-    place_player_overlay(g, kSlotFree, pixel_step(vel_x), offset);
 }
 
 }  // namespace
@@ -198,11 +171,7 @@ void update_player_state_attack(Sim& g, AnimKey key, PlayerAnim script) {
             return;
         }
     }
-    if (s.per_life.player.fall_counter != 0) {
-        place_player_overlay(g, kSlotFree, 0, airborne_release_offset(g, weapon_number));
-        return;
-    }
-    show_club(g, weapon);
+    if (s.per_life.player.fall_counter == 0) show_club(g, weapon);
 }
 
 // Original: UpdatePlayerProjectiles. Each projectile in flight moves, steps its frame script

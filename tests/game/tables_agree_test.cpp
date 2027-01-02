@@ -8,9 +8,11 @@
 
 #include "assets/exe_tables.hpp"
 #include "game/levels.hpp"
+#include "game/records.hpp"
 #include "game/tables/frontend.hpp"
 #include "game/tables/level.hpp"
 #include "game/tables/palettes.hpp"
+#include "game/tables/player.hpp"
 #include "game/tables/sprites.hpp"
 
 using namespace pre2;
@@ -68,6 +70,25 @@ int main() {
     check(warp_return_level(kNoWarpEntry) == kNoWarpEntry, "warp return ignores no-entry marker", 0);
     for (std::size_t i = 0; i < tables::kMapNodes.size(); ++i)
         check(tables::kMapNodes[i].x == exe::kMapNode[2 * i] && tables::kMapNodes[i].y == exe::kMapNode[2 * i + 1], "map node", i);
+
+    // A thrown axe starts where the swing last showed the weapon. Every weapon is shown on the first
+    // frames of each attack and on the three that end with the release, so the position always
+    // belongs to this swing (player_weapons.cpp).
+    for (const PlayerAnim attack : {PlayerAnim::Attack, PlayerAnim::JumpAttack, PlayerAnim::CrouchAttack}) {
+        const unsigned first = tables::kAnimSeqPtrTable[index_of(attack)].index;
+        unsigned release = first;
+        while ((tables::kPlayerAnimScripts[release] & 0x4000) == 0) ++release;
+        for (const tables::WeaponRecord& weapon : tables::kWeapons) {
+            const auto shown = [&](unsigned word) {
+                const unsigned body = tables::kPlayerAnimScripts[word] & 0x1FFF;
+                for (unsigned row = weapon.first_row; row < unsigned{weapon.first_row} + weapon.row_count; ++row)
+                    if (tables::kWeaponOverlayRows[row].body_key == body) return true;
+                return false;
+            };
+            check(shown(first) && shown(first + 1) && shown(release - 2) && shown(release - 1) && shown(release),
+                  "weapon shown before the throw", index_of(attack));
+        }
+    }
 
     if (failures) {
         std::printf("%d failure(s)\n", failures);

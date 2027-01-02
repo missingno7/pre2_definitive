@@ -81,14 +81,4 @@ tables::FrameMetrics frame_metrics_as_read(const Sim& g, u16 index) {
     unreachable_quirk("frame number past the sprite tables");
 }
 
-// The scripts start at 0x7B9F in the original's data; the unset cursor is 0 (the null record
-// word) and the one after it 2. Read by the attack tail for the hammer.
-u8 player_anim_cursor_low_byte(const Sim& g) {
-    constexpr u16 kScriptsAddress = 0x7B9F;
-    const tables::PlayerAnimRef cursor = g.st.slots.player.anim_cursor;
-    if (cursor == tables::kNoPlayerAnim) return 0x00;
-    if (cursor == kPlayerAnimPastNullRecord) return 0x02;
-    return lo8(static_cast<u16>(kScriptsAddress + 2 * cursor.index));
-}
-
 }  // namespace pre2

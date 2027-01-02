@@ -58,9 +58,4 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index);
 // tables the original reads the data that follows them.
 tables::FrameMetrics frame_metrics_as_read(const Sim& g, u16 index);
 
-// ---- values that are addresses -------------------------------------------------------------------
-
-// The low byte of the player's animation cursor as the original held it: a data address.
-u8 player_anim_cursor_low_byte(const Sim& g);
-
 }  // namespace pre2
