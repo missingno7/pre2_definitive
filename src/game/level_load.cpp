@@ -89,21 +89,16 @@ void overlay_backdrop(Sim& g, const assets::IndexedImage& back) {
 
 // ---- level fix-ups ---------------------------------------------------------------------------------
 
-// The level's sprites come in two banks, numbered by the level file from SpriteBankA and
-// SpriteBankB; the game draws them from frame 35h and 138h.
-inline constexpr u16 kBankAFirstFrame = 0x35;
-inline constexpr u16 kBankBFirstFrame = 0x138;
-
 // Original: ScrollEffectSources. Every placed pickup and platform frame moves from bank A's file numbering
 // to frame 35h (the plain difference: frames of bank B move by the same amount; RebaseEntity-
 // SpriteRefs resets SpriteBankA afterwards).
 void rebase_pickup_and_platform_frames(Sim& g) {
-    const u16 bank_a = g.st.live.sprite_banks.sprite_bank_a;
+    const auto& banks = g.st.live.sprite_banks;
     for (assets::Pickup& pickup : g.st.live.pickups) {
-        if (!pickup.is_unused()) pickup.frame = pickup.frame - bank_a + kBankAFirstFrame;
+        if (!pickup.is_unused()) pickup.frame = banks.pickup_or_platform_frame(pickup.frame);
     }
     for (assets::Platform& platform : g.st.live.platforms) {
-        if (!platform.is_free()) platform.sprite = platform.sprite - bank_a + kBankAFirstFrame;
+        if (!platform.is_free()) platform.sprite = banks.pickup_or_platform_frame(platform.sprite);
     }
 }
 
@@ -120,12 +115,11 @@ void rebase_spawner_sprite_refs(Sim& g) {
             assets::Spawner& spawner = live.spawners.records[i];
             const u16 sprite = spawner.sprite;
             if (spawner.is_retired()) continue;
-            if (sprite >= bank_b) spawner.sprite = sprite - bank_b + kBankBFirstFrame;
-            else if (sprite >= bank_a) spawner.sprite = sprite - bank_a + kBankAFirstFrame;
+            if (sprite >= bank_b) spawner.sprite = sprite - bank_b + assets::kLevelSpriteBankB;
+            else if (sprite >= bank_a) spawner.sprite = sprite - bank_a + assets::kLevelSpriteBankA;
         }
     }
-    live.sprite_banks.sprite_bank_a = kBankAFirstFrame;
-    live.sprite_banks.sprite_bank_b = kBankBFirstFrame;
+    live.sprite_banks = assets::SpriteBanks{};
 }
 
 // ApplySecretTilePatches: each secret cell shows its camouflage tile; the map's tile is kept in
@@ -180,13 +174,8 @@ void save_rising_block_areas(Sim& g) {
     lv.pristine_block_count = 0;
     for (const assets::ProximityTrigger& block : g.st.live.proximity_triggers) {
         if (block.map_offset == assets::kProximityUnused) continue;
-        const u8 rows = block.rows + block.steps;
+        const u8 rows = block.saved_rows();
         const u8 cols = block.cols;
-        // A zero count runs its loop 256 times in the original and RestoreSceneryMap then copies
-        // 0 bytes per row; no shipped block has one, and none exceeds 256 cells.
-        if (rows == 0 || cols == 0 || unsigned{rows} * cols > 256) {
-            unreachable_quirk("SavePristineTriggerRows: proximity block outside the pristine record model");
-        }
         PristineBlock& saved = lv.pristine_bank[lv.pristine_block_count];
         ++lv.pristine_block_count;
         u16 cell = block.map_offset - block.steps * 256;

@@ -99,6 +99,9 @@ struct ProximityTrigger {
     u16 state = 0;        // +4: packed trigger cell; 0xFFFF idle, 0xFFFE fired
     u16 bank_cursor = 0;  // +6: original fill offset; reset restores it, each rise steps it back
     u8 steps = 0;         // +8
+
+    static constexpr unsigned kSavedCellCount = 256;
+    constexpr u8 saved_rows() const { return static_cast<u8>(rows + steps); }
 };
 inline constexpr std::size_t kProximityTriggerCount = 15;
 inline constexpr u16 kProximityUnused = 0xFFFF;
@@ -230,10 +233,18 @@ struct SpawnerList {
 
 // SpriteBankA of a level whose spawners keep their sprite numbers (RebaseEntitySpriteRefs).
 inline constexpr u16 kNoSpriteBank = 0xFFFF;
+inline constexpr u16 kLevelSpriteBankA = 0x0035;
+inline constexpr u16 kLevelSpriteBankB = 0x0138;
+inline constexpr u16 kSpriteFrameIndexMask = 0x1FFF;
 
 struct SpriteBanks {
-    u16 sprite_bank_a = 0x0035;  // SpriteBankA (image 0x0035)
-    u16 sprite_bank_b = 0x0138;  // SpriteBankB (image 0x0138)
+    u16 sprite_bank_a = kLevelSpriteBankA;
+    u16 sprite_bank_b = kLevelSpriteBankB;
+
+    // Pickups and platforms use one bank delta even when their frames are in bank B.
+    constexpr u16 pickup_or_platform_frame(u16 word) const {
+        return static_cast<u16>(word - sprite_bank_a + kLevelSpriteBankA);
+    }
 };
 
 // ---- cell-change (secret tile) records, 80 x 5 (level-format.md 5.5, triggers.md 4) ---------

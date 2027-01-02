@@ -46,8 +46,8 @@ void update_burst_particles(Sim& g);
 // at life 0.
 void tick_score_popups(Sim& g);
 
-// The rope dots: each steps along its angle, is drawn where it lands (XOR) and is freed: a dot
-// lives for one frame. Original: UpdateEffectParticles.
+// The rope dots: each moves along its angle, plots a white point where it lands and is freed.
+// Original: UpdateEffectParticles.
 void step_rope_dots(Sim& g);
 
 // The flies around the hero: each moves toward him (away while they flee from the water tap) and

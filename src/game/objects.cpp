@@ -100,7 +100,7 @@ std::optional<unsigned> alloc_creature(Sim& g) {
 
 // The first free rope dot, or nullptr when all 20 are taken. Original: AllocDebrisRecord.
 // deviation (DEVIATIONS.md "Rope overflow", unresolved.md R1): the original scan has no bound.
-// A 7th rope in one frame walks on in 6-byte steps to the first 0xFFFF word, which lies in the
+// A 7th rope emission before the dots are plotted walks on to the first 0xFFFF word, which lies in the
 // level's foreground-graphic table, and leaves its dot there: never plotted, never freed before
 // ResetLevelState. Once that table's free positions are used up (39 to 83 of them) the scan
 // reaches the cave triggers and the spawner list. Here a dot past the pool is dropped and the
@@ -221,7 +221,7 @@ void cull_far_creature(Sim& g, unsigned c) {
     cull_far_creature(g, c, creature.x, creature.y);
 }
 
-// This frame's rope: three dots hanging from 24 px above the spawner point at `angle`, a
+// One rope emission: three dots hanging from 24 px above the spawner point at `angle`, a
 // quarter, a half and three quarters of `length` away (rope_dots; plotted and freed by
 // UpdateEffectParticles). Original: SpawnDebrisLine.
 // quirk: the quarter is taken of `length` as a signed byte, so a length of 128 or more gives a
@@ -231,9 +231,7 @@ void spawn_rope_dots(Sim& g, const assets::Spawner& spawner, u8 angle, u8 length
     constexpr u16 kRopeTop = 24;
     const int spacing = static_cast<i8>(length) >> 2;
     for (int dot = 1; dot <= kRopeDots; ++dot) {
-        // A full pool stays full for the rest of the line (nothing frees a dot in between): the
-        // rest of the line is absent (c/objects.c SpawnDebrisLine; the original's loop goes on
-        // and finds no record either).
+        // A full pool drops the rest of the line. No dot is freed between these allocations.
         RopeDot* d = alloc_rope_dot(g);
         if (d == nullptr) return;
         d->x = spawner.x;

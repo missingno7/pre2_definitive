@@ -81,7 +81,7 @@ inline constexpr ProjectileScriptRef kNoProjectileScript{0xFFFF};  // the slot's
 // also set or clear it before the next pass. All bits set mark a free slot, so its flags still
 // read as set. Check the slot's occupancy separately whenever the rule requires it.
 inline constexpr u16 kSlotFree = 0xFFFF;          // the frame word of an empty slot
-inline constexpr u16 kFrameNumberMask = 0x1FFF;
+inline constexpr u16 kFrameNumberMask = assets::kSpriteFrameIndexMask;
 inline constexpr u16 kFrameViewEligible = 0x2000; // the original's drawn flag
 inline constexpr u16 kFrameFlash = 0x4000;        // flash request, consumed by the draw
 inline constexpr u16 kFrameMirror = 0x8000;
@@ -479,7 +479,7 @@ struct PristineBlock {
     u16 map_offset = 0;    // top-left cell of the saved rectangle
     u8 rows = 0;           // rows + steps
     u8 cols = 0;
-    std::array<u8, 256> cells{};   // row-major, rows * cols used
+    std::array<u8, assets::ProximityTrigger::kSavedCellCount> cells{};   // row-major, rows * cols used
 };
 inline constexpr std::size_t kPristineBlockCount = assets::kProximityTriggerCount;
 

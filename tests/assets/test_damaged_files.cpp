@@ -116,10 +116,25 @@ const FileReport* find(const std::vector<FileReport>& reports, std::string_view 
     return nullptr;
 }
 
-void test_contact_tables() {
+LevelFile level_for_record_tests() {
     LevelFile level;
     level.state.resize(kStateBlockSize);
     level.state[state_section_info(StateSection::Spawners).offset] = 0xFF;
+    const auto& proximity = state_section_info(StateSection::ProximityTriggers);
+    for (std::size_t i = 0; i < proximity.count; ++i) {
+        const auto start = proximity.offset + i * proximity.element_size;
+        level.state[start] = level.state[start + 1] = 0xFF;
+    }
+    const auto& platforms = state_section_info(StateSection::Platforms);
+    for (std::size_t i = 0; i < platforms.count; ++i) {
+        const auto frame = platforms.offset + i * platforms.element_size + 4;
+        level.state[frame] = level.state[frame + 1] = 0xFF;
+    }
+    return level;
+}
+
+void test_contact_tables() {
+    LevelFile level = level_for_record_tests();
     constexpr std::size_t tile = 0xFF;
     auto& side = level.state[state_section_info(StateSection::SideTileClass).offset + tile];
     auto& ground = level.state[state_section_info(StateSection::GroundType).offset + tile];
@@ -139,6 +154,42 @@ void test_contact_tables() {
     }
     flags |= kTileFlagDip;
     CHECK(throws_corrupt([&] { parse_level_state(level); }));
+}
+
+void test_platform_and_trigger_records() {
+    LevelFile level = level_for_record_tests();
+    const auto proximity = state_section_info(StateSection::ProximityTriggers).offset;
+    level.state[proximity] = level.state[proximity + 1] = 0;
+    auto& cols = level.state[proximity + 2];
+    auto& rows = level.state[proximity + 3];
+    auto& steps = level.state[proximity + 8];
+    cols = 16;
+    rows = 15;
+    steps = 1;
+    CHECK(parse_level_state(level).block.proximity_triggers[0].saved_rows() == 16);
+    ++steps;
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+    steps = 241;
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+    steps = 1;
+    cols = 0;
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+    cols = 16;
+
+    const auto bank = state_section_info(StateSection::SpriteBanks).offset;
+    const auto frame = state_section_info(StateSection::Platforms).offset + 4;
+    level.state[bank] = 0x55;
+    const auto set_frame = [&](u16 word) {
+        level.state[frame] = lo8(word);
+        level.state[frame + 1] = hi8(word);
+    };
+    const auto first_missing = static_cast<u16>(0x8000 + sprite_frame_count() + 0x55 - kLevelSpriteBankA);
+    set_frame(first_missing - 1);
+    CHECK(parse_level_state(level).block.platforms[0].sprite == first_missing - 1);
+    set_frame(first_missing);
+    CHECK(throws_corrupt([&] { parse_level_state(level); }));
+    set_frame(kPlatformFree);
+    CHECK(parse_level_state(level).block.platforms[0].is_free());
 }
 
 void test_reports() {
@@ -204,6 +255,7 @@ int main(int argc, char** argv) {
     test_codec_and_music();
     test_reports();
     test_contact_tables();
+    test_platform_and_trigger_records();
     const bool data = argc > 1 && *argv[1] != '\0';
     if (data) test_game_files(argv[1]);
     std::printf("damaged files: %s%s\n", g_failures ? "FAILED" : "ok", data ? "" : " (no game data: synthetic files only)");

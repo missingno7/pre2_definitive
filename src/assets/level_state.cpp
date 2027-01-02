@@ -10,6 +10,7 @@
 
 #include "assets/error.hpp"
 #include "assets/level.hpp"
+#include "assets/sprites.hpp"
 
 namespace pre2::assets {
 
@@ -269,7 +270,14 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
 
     const Reader prox = section_reader(level, StateSection::ProximityTriggers);
     for (std::size_t i = 0; i < kProximityTriggerCount; ++i) {
-        b.proximity_triggers[i] = parse_proximity_trigger(prox.sub(0x0A * i, 0x0A));
+        const ProximityTrigger trigger = parse_proximity_trigger(prox.sub(0x0A * i, 0x0A));
+        if (trigger.map_offset != kProximityUnused) {
+            const u8 rows = trigger.saved_rows();
+            if (rows == 0 || trigger.cols == 0 || unsigned{rows} * trigger.cols > ProximityTrigger::kSavedCellCount) {
+                fail(level, "proximity trigger " + std::to_string(i) + ": saved rectangle outside the supported size");
+            }
+        }
+        b.proximity_triggers[i] = trigger;
     }
 
     b.spawners = parse_spawner_list(level);
@@ -289,7 +297,12 @@ LevelStateBlock parse_level_state(const LevelFile& level) {
 
     const Reader terr = section_reader(level, StateSection::Platforms);
     for (std::size_t i = 0; i < kPlatformCount; ++i) {
-        b.platforms[i] = parse_platform(terr.sub(0x0F * i, 0x0F));
+        const Platform platform = parse_platform(terr.sub(0x0F * i, 0x0F));
+        const u16 word = b.sprite_banks.pickup_or_platform_frame(platform.sprite);
+        if (!platform.is_free() && (word & kSpriteFrameIndexMask) >= sprite_frame_count()) {
+            fail(level, "platform " + std::to_string(i) + ": rebased frame outside the sprite sheet");
+        }
+        b.platforms[i] = platform;
     }
 
     b.boss = parse_boss(section_reader(level, StateSection::Boss));
