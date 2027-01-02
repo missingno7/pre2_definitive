@@ -80,11 +80,9 @@ the level's triggers and entities stay intact however long it lasts. The 20 regu
 ropes' owners and everything else in the simulation are the same until the point where the
 original starts overwriting triggers.
 
-Seven live ropes need seven rope emitters inside the box in which CullChildAt keeps a child
-alive (320 pixels to either side of the player, 300 above and below). Counted over all levels
-and both modes, only the second level in expert mode has that many: eight around x 376..882,
-y 274..776. Every other level and mode has at most six. Whether a player can actually bring
-seven of those eight to life at once was not established.
+Only the second level in expert mode has enough ropes near each other. It happens in play:
+`verification/scenarios/ropes.scn` reaches it at tick 907 from the level's start. Both programs
+then show the same 20 dots, and the state and the pictures stay equal to the end of the run.
 
 ### Display with FineScroll of 16 or more
 

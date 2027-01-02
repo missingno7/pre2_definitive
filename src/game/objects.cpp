@@ -98,13 +98,10 @@ std::optional<unsigned> alloc_creature(Sim& g) {
     return std::nullopt;
 }
 
-// The first free rope dot, or nullptr when all 20 are taken. Original: AllocDebrisRecord.
-// deviation (DEVIATIONS.md "Rope overflow", unresolved.md R1): the original scan has no bound.
-// A 7th rope emission before the dots are plotted walks on to the first 0xFFFF word, which lies in the
-// level's foreground-graphic table, and leaves its dot there: never plotted, never freed before
-// ResetLevelState. Once that table's free positions are used up (39 to 83 of them) the scan
-// reaches the cave triggers and the spawner list. Here a dot past the pool is dropped and the
-// level data is left alone; nothing in the simulation reads the dropped dots or that table.
+// The first free rope dot, or nullptr when all 20 are taken: the seventh rope of a frame then
+// lacks its last dot. Original: AllocDebrisRecord.
+// deviation (DEVIATIONS.md "Rope overflow"): the original does not show that dot either, but
+// writes it over the level's data.
 // Widescreen simulation (c/objects.c AllocDebrisRecord, PRE2_POOL_POINT): the first free point
 // of the current capacity, one doubling (up to 256) when they are all taken, else nullptr (the
 // bounded exhaustion).

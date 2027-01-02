@@ -1,0 +1,112 @@
+# Seven ropes at once: stage 2 in expert mode, played from its start to tick 907, where the seventh
+# spider comes down. Six ropes fill the 20 dot records but two, so the seventh loses a dot
+# (docs/DEVIATIONS.md "Rope overflow"). Found by a search with the native game.
+name ropes
+start poke 1 expert
+max-ticks 960
+max-segments 1
+stop-at-frontend yes
+hold 0 0-0 right up
+hold 0 1-16 up
+hold 0 17-18 right
+hold 0 47-53 left up
+hold 0 54-69 right up
+hold 0 70-77 right up fire
+hold 0 78-82 left up
+hold 0 83-83 down fire
+hold 0 84-88 right down
+hold 0 89-99 right
+hold 0 100-121 right up
+hold 0 122-131 right up
+hold 0 132-133 right
+hold 0 134-145 right up
+hold 0 146-152 left up fire
+hold 0 153-161 right fire
+hold 0 172-179 left
+hold 0 180-182 left up fire
+hold 0 183-184 right up fire
+hold 0 185-193 left
+hold 0 194-202 right
+hold 0 203-209 left fire
+hold 0 210-238 right up
+hold 0 239-242 left up
+hold 0 243-264 right up
+hold 0 265-271 left fire
+hold 0 272-275 right up
+hold 0 276-279 left up fire
+hold 0 280-285 left up
+hold 0 286-286 right fire
+hold 0 287-295 right up
+hold 0 296-300 left up fire
+hold 0 301-306 right up
+hold 0 307-312 right up
+hold 0 313-319 up fire
+hold 0 320-329 left fire
+hold 0 330-333 left
+hold 0 334-335 right fire
+hold 0 336-340 right down
+hold 0 341-342 right up
+hold 0 343-347 right fire
+hold 0 348-378 right up
+hold 0 379-379 up
+hold 0 380-381 right up fire
+hold 0 382-412 right up
+hold 0 413-417 fire
+hold 0 418-418 right up
+hold 0 419-419 left
+hold 0 420-427 left fire
+hold 0 428-428 up fire
+hold 0 429-460 right
+hold 0 461-466 up fire
+hold 0 467-475 right down
+hold 0 476-500 up fire
+hold 0 501-506 right
+hold 0 507-512 down fire
+hold 0 513-522 right down
+hold 0 523-529 left up
+hold 0 530-551 right down
+hold 0 552-555 right up
+hold 0 556-575 right up
+hold 0 576-577 left fire
+hold 0 582-584 up fire
+hold 0 585-586 right
+hold 0 587-589 right up
+hold 0 590-590 right down
+hold 0 591-599 left
+hold 0 600-602 up
+hold 0 603-629 left up
+hold 0 630-630 right
+hold 0 631-637 left up fire
+hold 0 638-658 right
+hold 0 659-683 right up
+hold 0 684-691 right
+hold 0 692-694 down
+hold 0 695-701 left up fire
+hold 0 702-708 left up
+hold 0 709-710 right fire
+hold 0 711-711 down
+hold 0 712-717 right fire
+hold 0 718-724 down fire
+hold 0 725-732 left up fire
+hold 0 733-734 right down
+hold 0 735-768 left down
+hold 0 769-772 left up
+hold 0 773-773 right fire
+hold 0 774-779 left
+hold 0 780-794 left
+hold 0 795-802 left up
+hold 0 803-817 fire
+hold 0 818-820 right up
+hold 0 821-829 left down
+hold 0 830-845 up fire
+hold 0 846-850 right up fire
+hold 0 851-859 up
+hold 0 860-862 left
+hold 0 863-863 left fire
+hold 0 864-872 left up
+hold 0 873-878 left
+hold 0 879-881 fire
+hold 0 882-885 up
+hold 0 886-886 up
+hold 0 887-891 right down
+hold 0 892-907 right

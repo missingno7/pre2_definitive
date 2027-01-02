@@ -168,9 +168,8 @@ expression and the effective behaviour:
   TileForegroundGraphic) and writes records there that are never plotted or freed until the
   next ResetLevelState; once that table's free positions are used up the scan goes on into the
   cave triggers and the entity list. Here a dot past the pool is dropped and the level data
-  stays as it is (DEVIATIONS.md "Rope overflow"). Seven live ropes need at least seven rope
-  emitters within the keep-alive box of CullChildAt: only level index 1 in expert mode has
-  that many (eight); every other level and mode has at most six.
+  stays as it is (DEVIATIONS.md "Rope overflow"). It happens in level index 1 in expert mode
+  (verification/scenarios/ropes.scn).
 - **Respawn snapshot over ItemTallyCounts.** RestartFromCheckpoint stores the 70 source frame
   words at 6C12h..6C9Dh and 55AAh at ItemTotal, then ResetItemTally clears the tally. Here:
   `respawn.source_frames`; the tally is untouched by the snapshot and cleared by the same

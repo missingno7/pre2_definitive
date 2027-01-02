@@ -658,8 +658,7 @@ The runs above are all classic. They stay as they are and prove that the default
 
 - Level-segment bytes past the backdrop (see "Soak"), and the VRAM word that LoadLevel pops to
   +2875h.
-- The rope overflow and the null animation walk past its first step (DEVIATIONS.md): no scenario
-  reaches them.
+- The null animation walk past its first step (DEVIATIONS.md): no scenario reaches it by play.
 - The level 9 soak difference above, and any other memory-image dependence that random input
   may reach with other seeds; only seed 1 at 3000 ticks per level was run.
 - PCM equality is exact only for the boot-to-level streams of fe_beginner and fe_expert; the other
