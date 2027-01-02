@@ -119,6 +119,7 @@ void Platform::Impl::push_window(WindowEvent::Kind k, int w, int h, bool fs) {
 }
 
 void Platform::Impl::dispatch(const SDL_Event& e) {
+    lifecycle->device_event(e);
     using def::sdl::AppEvent;
     const auto event = def::sdl::app_event(e.type);
     const auto transition = def::sdl::Lifecycle::transition(event, pause_reasons, 0, background);

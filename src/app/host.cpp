@@ -202,7 +202,7 @@ void Host::key(Key k, bool down) {
     if (levels_.is_open()) {
         const bool shift = key_down_[key_index(Key::LeftShift)] || key_down_[key_index(Key::RightShift)];
         if (const auto* key = def::keyboard::by_pc(key_index(k)))
-            if (const auto command = def::menu_key(key->usage, repeat, shift, false, true)) handle(levels_.command(*command));
+            if (const auto command = def::menu_key(key->usage, repeat, shift)) handle(levels_.command(*command));
         return;
     }
     if (menu_.paused()) return;
@@ -237,7 +237,7 @@ void Host::pad(PadInput input, bool down, PadStyle style, unsigned pad) {
         layout_menus();
     }
     if (levels_.is_open()) {
-        if (const auto command = def::menu_pad(pad_control(input), style == PadStyle::Nintendo, false, true))
+        if (const auto command = def::menu_pad(pad_control(input), style == PadStyle::Nintendo, false))
             handle(levels_.command(*command));
         return;
     }
