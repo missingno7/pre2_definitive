@@ -239,12 +239,8 @@ add(kind='handlers', header='physics', name='kCeilingTileHandlers', labels=['Cei
     notes='indices >= 3 read L5Projectile state (mutable; not in shipped data, physics-and-collision.md 9)')
 
 # ---- camera -------------------------------------------------------------------------------------
-add(kind='array', header='camera', name='kVScrollStepTable', labels=['VScrollStepTable'], ds=0x78C6, count=132, elem='u8',
-    doc='distance to the target row (px) -> scroll step (px), fine steps', readers=['UpdateVerticalCamera', 'RunFrontEnd'])
-add(kind='array', header='camera', name='kVScrollCoarseStepTable', labels=['VScrollCoarseStepTable'], ds=0x794A, count=132, elem='u8',
-    doc='distance (px) -> step (px), coarse steps (VScrollDirtyStepPtr image value)', readers=['UpdateVerticalCamera'])
-add(kind='custom', header='camera', name='kVScrollStepReadWindow', builder='vscroll_window', labels=[],
-    readers=['UpdateVerticalCamera'])
+add(kind='custom', header='camera', name='kVScrollSteps', builder='vscroll_steps',
+    labels=['VScrollStepTable', 'VScrollCoarseStepTable'], readers=['UpdateVerticalCamera', 'RunFrontEnd'])
 
 # ---- sprites ------------------------------------------------------------------------------------
 add(kind='custom', header='sprites', name='kFrameMetrics', builder='frame_metrics',

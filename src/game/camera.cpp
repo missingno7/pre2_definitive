@@ -13,7 +13,6 @@
 #include "game/follow_camera.hpp"
 #include "game/level.hpp"
 #include "game/level_internal.hpp"
-#include "game/original_layout.hpp"
 #include "game/player.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
@@ -29,17 +28,23 @@ constexpr u8 kRowStep = 16;      // a whole tile row: the fixed step of the leve
 // band's top row (compared unsigned).
 u16 band_floor_y(u16 band_top_row) { return static_cast<u16>((band_top_row + kViewRows) << 4); }
 
-// The vertical step table (Original: VScrollStepTable / VScrollCoarseStepTable, picked through
+// The vertical step tables (Original: VScrollStepTable / VScrollCoarseStepTable, picked through
 // VScrollDirtyStepPtr): a pixel distance to the target row gives the step of this frame's
 // scroll. The fine table is used while no overlay tile is in view; the coarse one (bigger steps,
 // fewer overlay redraws) with overlay tiles on a slow CPU, or in the attract demos before the
-// first game (camera.md 3.5). The distance is not bounded: past the table (and before it, for a
-// negative distance) the step is read from the original's neighbouring data
-// (vertical_scroll_step_as_read, original_layout.hpp).
+// first game (camera.md 3.5).
+// quirk: the distance can leave the tables. It is negative when the band pulls the camera up past
+// the target row, and beyond 131 while the hero is above the view; the step is then a byte of
+// other data (tables::kVScrollSteps). A hero more than 11 rows off the camera dies in the same
+// frame, he moves at most a row a frame, and the fine scroll is a byte. So the distance stays
+// within -239..591.
 u8 vertical_scroll_step(const Sim& g, u16 distance) {
     const u16 table_start =
         g.st.tile_view.overlay_tiles_in_view == 0 ? VScrollStepRef::kFine : g.st.session.vscroll_step_table.index;
-    return vertical_scroll_step_as_read(g, static_cast<u16>(table_start + distance));
+    const int at = tables::kVScrollStepsBefore + table_start + static_cast<i16>(distance);
+    if (at < 0 || at >= static_cast<int>(tables::kVScrollSteps.size()))
+        unreachable_quirk("The hero is too far from the camera for a vertical scroll step");
+    return tables::kVScrollSteps[static_cast<std::size_t>(at)];
 }
 
 // The vertical dead zone: the player's row in the view at or beyond `low_edge` (or `high_edge`)

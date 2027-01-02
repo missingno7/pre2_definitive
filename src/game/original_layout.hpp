@@ -15,7 +15,7 @@
 //  - tables that carry the bytes read past their end as extra entries: kBonusItemClass entry 70h
 //    (the low byte of StompPopupFrames, tables/items.hpp), the player state handler 8 ('LE' of a
 //    text, run as a bare return: the glider's hurt state, tables/player.hpp), the projectile kinds
-//    2 and 3 (data words 0x0022, 0x003A; no shipped weapon: traps), kVScrollStepReadWindow
+//    2 and 3 (data words 0x0022, 0x003A; no shipped weapon: traps), kVScrollSteps
 //    (tables/camera.hpp);
 //  - the stray tile graphic: a TileIndexTable word 0xFFFF reads 128 bytes of sprite frame 19Fh
 //    (assets/sprites.cpp decode_sprite_sheet);
@@ -41,15 +41,6 @@
 namespace pre2 {
 
 struct Sim;
-
-// ---- the vertical scroll step past its table -----------------------------------------------------
-//
-// UpdateVerticalCamera indexes the step table with the 16-bit pixel distance and no bound:
-// `index` is the start of the table in use (VScrollStepRef: 0 fine, 132 coarse) plus the
-// distance, both counted from the fine table's first byte. Within the 594 constant bytes from
-// there it reads tables::kVScrollStepReadWindow; a negative distance wraps to the bytes before
-// the table.
-u8 vertical_scroll_step_as_read(const Sim& g, u16 index);
 
 // ---- sprite frames past the frame tables ---------------------------------------------------------
 //

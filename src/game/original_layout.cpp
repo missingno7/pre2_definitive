@@ -6,51 +6,14 @@
 #include "game/player_internal.hpp"
 #include "game/present.hpp"
 #include "game/sim.hpp"
-#include "game/tables/camera.hpp"
 #include "game/tables/sprites.hpp"
 
 namespace pre2 {
-
-// The step table's place in the original's data segment: VScrollDirtyStepPtr holds this offset
-// plus the start index of the table it names. Only the pointer's own bytes, which a negative
-// distance can read, depend on it.
-constexpr u16 kVScrollStepTableOffset = 0x78C6;
 
 // The unset player animation cursor reads this frame. Its height is the timer and flags of
 // the level template's cell change 51.
 constexpr u16 kNullAnimationFrame = frame_number(kOpeningChargeWord);
 constexpr unsigned kNullAnimationCell = 51;
-
-// Reached in play:
-//  - past the table, through the constant bytes after it: from the fine table into the coarse
-//    one, from the coarse one into the jump arc table and the weapon records (camera.md 3.5,
-//    unresolved.md R7, tables::kVScrollStepReadWindow). A down distance up to 143 px when the
-//    player falls fast past row 11; an up distance without bound while the player is far above
-//    the view. Further on the original reads game state: not modelled, it would need a move of a
-//    long way in one step (an edit of the state).
-//  - before the table: a negative distance (the band pulls the camera up while the player is
-//    below the target row, e.g. -5; the level 8 boss fight in expert mode) wraps the 16-bit
-//    offset. Counted back from the table: the two bytes of VScrollDirtyStepPtr itself
-//    (little-endian, the low byte first), the zero word that ends the frame hot-spot table, then
-//    that table's 460 (hot_x, hot_y) byte pairs from the last frame down (hot_y as the sprite
-//    loader rewrote it).
-u8 vertical_scroll_step_as_read(const Sim& g, u16 index) {
-    if (index < tables::kVScrollStepReadWindow.size()) return tables::kVScrollStepReadWindow[index];
-    const unsigned bytes_before = 0x10000u - index;   // 1 = the byte just before the table
-    constexpr unsigned kPointerBytes = 2, kTerminatorBytes = 2;
-    const unsigned hot_bytes = 2 * static_cast<unsigned>(tables::kFrameMetrics.size());
-    if (bytes_before <= kPointerBytes) {
-        const u16 pointer = static_cast<u16>(kVScrollStepTableOffset + g.st.session.vscroll_step_table.index);
-        return bytes_before == 2 ? lo8(pointer) : hi8(pointer);
-    }
-    if (bytes_before <= kPointerBytes + kTerminatorBytes) return 0;
-    if (bytes_before <= kPointerBytes + kTerminatorBytes + hot_bytes) {
-        const unsigned offset = hot_bytes - (bytes_before - kPointerBytes - kTerminatorBytes);
-        const tables::FrameMetrics& m = tables::kFrameMetrics[offset / 2];
-        return (offset & 1) != 0 ? m.hot_y : m.hot_x;
-    }
-    unreachable_quirk("UpdateVerticalCamera: step index past the constant read window");
-}
 
 // The sprite pass culls the wrapped tree branches before reading their metrics. The other
 // out-of-table frames read these values:

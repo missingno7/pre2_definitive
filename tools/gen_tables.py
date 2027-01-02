@@ -694,25 +694,43 @@ def b_weapons(g, spec):
           'std::array<WeaponRecord, 4>', rd, 'overlay pointer 79F0h/7A32h/7A74h/7ABCh -> (first_row, row_count)')
 
 
-def b_vscroll_window(g, spec):
+def b_vscroll_steps(g, spec):
+    """The two step tables with the constant bytes on both sides that a distance outside them reads."""
     rc = g.rc
-    lo = rc.sym['DS']['VScrollStepTable']
+    lo, coarse = rc.sym['DS']['VScrollStepTable'], rc.sym['DS']['VScrollCoarseStepTable']
     hi = rc.sym['DS']['PlayerWeaponType']      # first mutable byte after the step tables
-    vals = list(rc.dbytes(lo, hi - lo))
+    w0, h0 = rc.sym['DS']['FrameWidths'], rc.sym['DS']['FrameHotX']
+    need(coarse == lo + 132, 'the coarse steps follow the fine ones')
+    need(rc.sym['DS']['VScrollDirtyStepPtr'] == lo - 2, 'the table pointer precedes the steps')
+    before = 240
+    vals = []
+    for at in range(lo - before, hi):
+        if at >= lo or at < lo - 4:
+            v = rc.db(at)
+            if at < lo and (at - h0) % 2 == 1:     # a hot Y, as LoadSpriteSheet rewrote it
+                v = (rc.db(at - h0 + w0) - v) & 0xFF
+        else:                                      # the end of the hot spots, then the pointer to the fine steps
+            v = (0, 0, lo & 0xFF, lo >> 8)[at - (lo - 4)]
+        vals.append(v)
+    need(rc.dw(lo - 4) == 0 and (lo - 4 - h0) // 2 == (h0 - w0) // 2 - 1, 'the hot spots end before the pointer')
     lines = comment_block(
-        '(ds:%04X..%04X, %d x u8): what UpdateVerticalCamera reads for a step-table index past 131. quirk: the index '
-        'is the pixel distance with no bound (camera.md 3.5, unresolved R7): the fine table reads window[i], the coarse '
-        'table reads window[132 + i]. The window is the constant bytes from VScrollStepTable up to PlayerWeaponType: '
-        'the two step tables, JumpArcVelTable (with the idle windows), the two ProjectileKindHandlers code-offset '
-        'words, WeaponOverlayRows and the weapon records. Indices beyond it (fine >= %d, coarse >= %d) read game '
-        'state and are not modelled by a table.' % (lo, hi - 1, len(vals), len(vals), len(vals) - 132))
-    lines.append('inline constexpr std::array<u8, %d> kVScrollStepReadWindow = {' % len(vals))
+        'VScrollStepTable and VScrollCoarseStepTable (ds:%04X and ds:%04X, 132 x u8 each): the distance to the '
+        'target row (px) -> the scroll step (px). kVScrollSteps[kVScrollStepsBefore + d] is the fine step for the '
+        'distance d, and the coarse steps start 132 further. quirk: the distance is not bounded (camera.md 3.5). '
+        'The other entries are the constant bytes of the original that a distance outside 0..131 reads: before the '
+        'steps, sprite hot spots and the pointer to the fine steps; after them, the jump arc and the weapon rows.'
+        % (lo, coarse))
+    lines.append('inline constexpr int kVScrollStepsBefore = %d;' % before)
+    lines.append('inline constexpr std::array<u8, %d> kVScrollSteps = {' % len(vals))
     lines += wrap_items(['0x%02X' % v for v in vals], 16)
     lines.append('};')
     g.emit('camera', '\n'.join(lines))
-    g.row([], 'ds:%04X..%04X' % (lo, hi - 1), len(vals), 'kVScrollStepReadWindow', 'std::array<u8, %d>' % len(vals),
-          g.readers(spec), 'quirk read window (R7)')
-    g.quirks.append(('kVScrollStepReadWindow', 'UpdateVerticalCamera indexes the step table by the unbounded distance: index >= 132 reads the next table, then JumpArcVelTable, ProjectileKindHandlers and WeaponOverlayRows. Emitted as one explicit window of the %d constant bytes up to PlayerWeaponType.' % len(vals), 'camera.md 3.5; unresolved.md R7'))
+    g.cover(['VScrollStepTable', 'VScrollCoarseStepTable'], 'kVScrollSteps')
+    g.row(['VScrollStepTable', 'VScrollCoarseStepTable'], 'ds:%04X..%04X' % (lo - before, hi - 1), len(vals),
+          'kVScrollSteps', 'std::array<u8, %d>' % len(vals), g.readers(spec), 'with the constant bytes on both sides')
+    g.quirks.append(('kVScrollSteps', 'UpdateVerticalCamera indexes the step tables by a distance without bounds. '
+                     'The table holds the neighbouring constant bytes that a distance in play can reach.',
+                     'camera.md 3.5; unresolved.md R7'))
 
 
 def b_frame_metrics(g, spec):
@@ -1028,7 +1046,7 @@ def b_sfx_length(g, spec):
 
 
 BUILDERS = {
-    'idle_windows': b_idle_windows, 'weapons': b_weapons, 'vscroll_window': b_vscroll_window,
+    'idle_windows': b_idle_windows, 'weapons': b_weapons, 'vscroll_steps': b_vscroll_steps,
     'frame_metrics': b_frame_metrics, 'boss_ops': b_boss_ops, 'l5_row_ff': b_l5_row_ff,
     'l9_schedule': b_l9_schedule, 'bonus_item_class': b_bonus_item_class,
     'level_files': b_level_files, 'trap_fill': b_trap_fill, 'stray_tile': b_stray_tile, 'sfx_length': b_sfx_length,
@@ -1194,7 +1212,7 @@ def render_map(g, commit, classes, sizes):
           '- `WeaponOverlayTable` pointers (79F0h, 7A32h, 7A74h, 7ABCh) -> `WeaponRecord::first_row`/`row_count` into `kWeaponOverlayRows`; the throwing weapons\' launch words -> `kProjectileLaunches`.',
           '- `BossOpTable` part pointers (A403h + 6k, the BossPart0X..BossPart4X state triples) -> part number k in `BossOp::slot_part`.',
           '- `Level9Schedule` script words -> `Level9ScriptRef`; the wrap entry (FFFFh, FFE8h) -> `kLevel9ScheduleWrap`, -6 entries; `Level9ScheduleCursor` (state, image A4F9h) -> entry index 0.',
-          '- `VScrollDirtyStepPtr` (state, image 794Ah = `kVScrollCoarseStepTable`, set to 78C6h = `kVScrollStepTable` by RunFrontEnd): a choice between the two step tables.',
+          '- `VScrollDirtyStepPtr` (state, image 794Ah = the coarse steps, set to 78C6h = the fine ones by RunFrontEnd): a choice between the two halves of `kVScrollSteps`.',
           '- `AnimRemapPtr` (state, image 6688h) points into the run-time AnimPhase tables (state), not into a constant table.',
           '', '## Emitted tables', '',
           '| Label | Segment:offset | Size | C++ constant | Element type | Readers | Notes |', '|---|---|---|---|---|---|---|']

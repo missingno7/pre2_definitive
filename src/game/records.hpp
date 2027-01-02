@@ -49,7 +49,7 @@ struct Level9ScheduleRef {   // entry index into tables::kLevel9Schedule (4-byte
     u16 index = 0;
     friend constexpr bool operator==(Level9ScheduleRef, Level9ScheduleRef) = default;
 };
-struct VScrollStepRef {      // start index into tables::kVScrollStepReadWindow
+struct VScrollStepRef {      // where a step table starts in tables::kVScrollSteps
     u16 index = kCoarse;
     static constexpr u16 kFine = 0;      // VScrollStepTable
     static constexpr u16 kCoarse = 132;  // VScrollCoarseStepTable (image value)

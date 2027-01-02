@@ -124,7 +124,7 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `boss.boss_anim_cursor`, `boss.boss_anim_request`, `boss.fight.anim_latch` | `tables::BossAnimRef` | into ds:A427..A484 | p - A427h (bytes) | 0000h -> `kNoBossAnim` (FFFFh; records.hpp). Cursor image A427h = `kBossAnimDormant` |
 | `level9.level9_script` | `tables::Level9ScriptRef` | into ds:A51B..A570 | p - A51Bh (bytes) | image A51Bh = `kLevel9ScriptIdle`; FFFFh (ResetLevelState) -> `kLevel9NotStarted` (FFFFh; records.hpp) |
 | `level9.level9_schedule_cursor` | `Level9ScheduleRef` | into ds:A4F9 (4-byte entries) | (p - A4F9h) / 4 | image entry 0; the wrap entry (`kLevel9ScheduleWrap`, FFE8h) moves it -6 entries |
-| `session.vscroll_step_table` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollStepReadWindow[index + i]` (R7 read window) |
+| `session.vscroll_step_table` | `VScrollStepRef` | 78C6h or 794Ah | p - 78C6h = 0 (`kFine`) or 132 (`kCoarse`) | `[ptr + i]` reads `tables::kVScrollSteps[kVScrollStepsBefore + index + i]` |
 | `session.tile_anim_phase` | `AnimPhaseRef` | 6688h, 6788h, 6888h | (p - 6688h) / 100h = 0..2 | the advance compares p with 6988h (AnimTileFlags): index 3 wraps to 0. Reads `level.anim_phase_tables[index][tile]` |
 | `CreatureSlot::owner` (+6) | `SpawnerRef` | entity record in the arena 8489h | position in list order (`live.spawners.records`) | no sentinel; valid while the child is live |
 | `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |

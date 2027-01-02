@@ -86,7 +86,7 @@ then show the same 20 dots, and the state and the pictures stay equal to the end
 
 ### Display with FineScroll of 16 or more
 
-When ScrollViewUp is given a step from the bytes before VScrollStepTable (see "Stops"),
+When ScrollViewUp is given a step from the bytes before the step tables (see "Stops"),
 FineScroll can leave 0..15 (F8h, E8h, ... in the level 8 expert boss fight). The original then
 sets the CRTC start FineScroll rows into the page and shows video memory outside the drawn page
 (camera.md 4.3). The scene renderer here draws only the page, so those frames differ in the rows
@@ -174,12 +174,9 @@ cases of the level 5 fight, which are now reproduced exactly (pose row FEh, and 
 on a free frame word with its flash bit flipped). The reviews read the code against the level
 data; they are not proofs.
 
-UpdateVerticalCamera's step index (unresolved.md R7) is modelled in both directions. A negative
-distance, which the level 8 boss fight produces in expert mode, wraps the 16-bit offset to the
-bytes before VScrollStepTable: VScrollDirtyStepPtr, a zero word and the sprite hot-spot table.
-These are reproduced (`vertical_scroll_step_as_read`, `game/original_layout.cpp`). A forward index past the constant
-bytes after the table would read game state. That case still stops the program. Only edited
-states have reached it in the checks so far.
+The vertical camera's step can come from the constant bytes on either side of its tables, as in the
+level 8 boss fight in expert mode (`kVScrollSteps`, `game/camera.cpp`). Every distance that play
+can reach lies within them.
 
 ## Options that change behaviour
 

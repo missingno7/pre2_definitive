@@ -24,7 +24,7 @@ Other pointer conversions:
 - `WeaponOverlayTable` pointers (79F0h, 7A32h, 7A74h, 7ABCh) -> `WeaponRecord::first_row`/`row_count` into `kWeaponOverlayRows`; the throwing weapons' launch words -> `kProjectileLaunches`.
 - `BossOpTable` part pointers (A403h + 6k, the BossPart0X..BossPart4X state triples) -> part number k in `BossOp::slot_part`.
 - `Level9Schedule` script words -> `Level9ScriptRef`; the wrap entry (FFFFh, FFE8h) -> `kLevel9ScheduleWrap`, -6 entries; `Level9ScheduleCursor` (state, image A4F9h) -> entry index 0.
-- `VScrollDirtyStepPtr` (state, image 794Ah = `kVScrollCoarseStepTable`, set to 78C6h = `kVScrollStepTable` by RunFrontEnd): a choice between the two step tables.
+- `VScrollDirtyStepPtr` (state, image 794Ah = the coarse steps, set to 78C6h = the fine ones by RunFrontEnd): a choice between the two halves of `kVScrollSteps`.
 - `AnimRemapPtr` (state, image 6688h) points into the run-time AnimPhase tables (state), not into a constant table.
 
 ## Emitted tables
@@ -49,9 +49,7 @@ Other pointer conversions:
 | SideTileHandlers | ds:7D95 | 26 | `kSideTileHandlers` | `std::array<TileHandler, 13>` | DispatchSideTileClass24, DispatchSideTileHandler | quirk: classes 3..12 alias the next two tables (physics-and-collision.md 8); shipped maps use 0..2; classes >= 13 read code-offset words of L5Projectile state (not a table) |
 | GroundTileHandlers | ds:7D9B | 20 | `kGroundTileHandlers` | `std::array<TileHandler, 10>` | UpdatePlayerTileContact | quirk: types 7..9 alias CeilingTileHandlers (physics-and-collision.md 7); shipped maps use 0..6; types >= 10 read L5Projectile state |
 | CeilingTileHandlers | ds:7DA9 | 6 | `kCeilingTileHandlers` | `std::array<TileHandler, 3>` | UpdatePlayerTileContact | indices >= 3 read L5Projectile state (mutable; not in shipped data, physics-and-collision.md 9) |
-| VScrollStepTable | ds:78C6 | 132 | `kVScrollStepTable` | `std::array<u8, 132>` | RunFrontEnd, UpdateVerticalCamera |  |
-| VScrollCoarseStepTable | ds:794A | 132 | `kVScrollCoarseStepTable` | `std::array<u8, 132>` | UpdateVerticalCamera |  |
-| (no label) | ds:78C6..7B17 | 594 | `kVScrollStepReadWindow` | `std::array<u8, 594>` | UpdateVerticalCamera | quirk read window (R7) |
+| VScrollStepTable, VScrollCoarseStepTable | ds:77D6..7B17 | 834 | `kVScrollSteps` | `std::array<u8, 834>` | RunFrontEnd, UpdateVerticalCamera | with the constant bytes on both sides |
 | FrameWidths, FrameHeights, FrameHotX, FrameHotY, MapMarkerFrameSize | ds:7190, ds:752A | 1844 | `kFrameMetrics` | `std::array<FrameMetrics, 460>` | BuildFrameOffsets, DrawSpriteObjects, LandPlayerOnGround, LoadSpriteSheet, MoveSpriteDataUp, ShowWorldMapScrollIn, SpriteObjectLoop, TestHitboxOverlap, TestHitboxOverlapInset, TryLandOnTerrainEntity, UpdatePlayerCollision, UpdatePlayerTileContact | two interleaved byte-pair tables merged; FrameHotY emitted as transformed by LoadSpriteSheet; MapMarkerFrameSize = kFrameMetrics[457] |
 | ChildHandlerTable | cs:6AA9 | 26 | `kCreatureHandlers` | `std::array<CreatureHandler, 13>` | UpdateObjects | code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5) |
 | EntityHandlerTable | cs:6AC3 | 26 | `kSpawnerHandlers` | `std::array<SpawnerHandler, 13>` | UpdateObjects | code segment (MODULE3) |
@@ -179,7 +177,7 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 | Constant | What the reader sees | Spec |
 |---|---|---|
 | `kIdleFidgetWindows` | UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator. | timing.md 7; player.md 3 |
-| `kVScrollStepReadWindow` | UpdateVerticalCamera indexes the step table by the unbounded distance: index >= 132 reads the next table, then JumpArcVelTable, ProjectileKindHandlers and WeaponOverlayRows. Emitted as one explicit window of the 594 constant bytes up to PlayerWeaponType. | camera.md 3.5; unresolved.md R7 |
+| `kVScrollSteps` | UpdateVerticalCamera indexes the step tables by a distance without bounds. The table holds the neighbouring constant bytes that a distance in play can reach. | camera.md 3.5; unresolved.md R7 |
 | `kFrameWidthAtIndex1FFF, kFrameHeightAtIndex1FFF` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
 | `kTreeBranchAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
 | `kTreeBranchAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
@@ -571,8 +569,8 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | FrameHotX | 752A | 1 | C | emitted: kFrameMetrics |
 | FrameHotY | 752B | 921 | C | emitted: kFrameMetrics |
 | VScrollDirtyStepPtr | 78C4 | 2 | S (front end) | state: see STATE_MAP |
-| VScrollStepTable | 78C6 | 132 | C | emitted: kVScrollStepTable |
-| VScrollCoarseStepTable | 794A | 132 | - | emitted: kVScrollCoarseStepTable |
+| VScrollStepTable | 78C6 | 132 | C | emitted: kVScrollSteps |
+| VScrollCoarseStepTable | 794A | 132 | - | emitted: kVScrollSteps |
 | JumpArcVelTable | 79CE | 30 | C | emitted: kJumpArcVelTable |
 | ProjectileKindHandlers | 79EC | 4 | C | emitted: kProjectileKindHandlers |
 | WeaponOverlayRows | 79F0 | 276 | - | emitted: kWeaponOverlayRows, kProjectileScripts, kProjectileLaunches |
