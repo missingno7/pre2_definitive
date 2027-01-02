@@ -45,7 +45,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | flying, gliding, diving | `flight` (`PlayerAirFlags` bits) | flight / glide | `player_flying_flag` |
 | hang glider (the owner's word: rogalo); picked up as types 41h..4Ah = frames 76h..7Fh | `glider` mode | alt mode, "flying vehicle" | flying |
 | the hero holding the glider: lower body 27h..34h, upper body with the glider 77h..7Fh (its tilt: `pitch`) | `glider` body and overlay frames | alt-mode frames | |
-| walking crouched (Down held), also walking into the wind on a slippery floor (the snow level): frame 15h | `crouch_walk` (`kFrameCrouchWalk`) | crawl | |
+| walking crouched (Down held), also walking into the wind on a slippery floor (the snow level): frame 15h | `crouch_walk` | crawl | |
 | falling: frame 0Ch, from the 12th frame of a fall 0Dh (also the frame a game over leaves) | `kFrameFalling`, `kFrameFallingLong` | | |
 | bones the hero drops when hurt (46h..49h) | `bones` | energy scatter debris | |
 | standing still: out of breath after running or fighting (anim 10h, frames 06h, 07h: a puff of breath) | `out_of_breath` | anim 10h | |

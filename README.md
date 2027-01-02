@@ -122,7 +122,7 @@ also be [built from source](#build-from-source).
 21:9 or the shape of your window. Movement is smooth between the game's ticks,
 at your display's refresh rate. *Smooth effects* draws the fades, the iris, the
 wipes and the scroll over the world map between the original's steps as well:
-a fade in all colours, and a circle that is round on your display. Each of the
+a fade in all colours, and a circle as fine as your display. Each of the
 two can be switched on its own.
 
 <p align="center">

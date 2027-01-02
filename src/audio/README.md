@@ -60,7 +60,7 @@ Commands (`CommandKind`, the numbers are the reconstruction's `AudioCmdKind`):
 | Kind | id | Meaning |
 |---|---|---|
 | `DeviceInit` (6) | 1 = music path enabled (0 with `/B`) | InitSoundDevices found a Sound Blaster. Enables output; effects only work after it. |
-| `SoundEffect` (1) | effect number, the whole DX | StartSoundEffect. Position and remaining length are set from the table (11 effects, `kSfxLengths`); Other numbers are ignored, and all before `DeviceInit`. |
+| `SoundEffect` (1) | effect number, the whole DX | StartSoundEffect. Position and remaining length are set from the table (11 effects, `kSfxLengths`). Other numbers are ignored, and so is every effect before `DeviceInit`. |
 | `SongBegin` (2) | resource slot | ActivateResourceSlot real activation: clears output readiness. |
 | `SongEnd` (3) | resource slot | the module is rebuilt (instrument headers, order table, sample rescale, note indices) and the tracker reset (order 0, row 0, speed 6, ticks 1, channels silent). Rejected for slots without music. |
 | `OutputStart` (4) | - | StartSbBlock: the chain starts from the current play buffer (stale buffer published first, no pre-mix). |

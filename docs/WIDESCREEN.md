@@ -11,7 +11,7 @@ checked.
   `src/game/present_sprites.cpp`) runs at the end of DrawSpriteObjects. It reads `GameState`
   through a const reference and writes only the scene's sprite list. Nothing in the
   simulation reads that list back. It writes no game state, uses no gameplay RNG and steps no
-  timers. Margin dots (`record_margin_dot`, `present_effects.cpp`) follow the same rule.
+  timers. Margin dots (`record_effect_point`, `present_effects.cpp`) follow the same rule.
 - **The 320 picture is bit-exact.** Margin sprites have `margin_only` set. The renderer draws
   them in a rear pass and only outside the simulation's window (320x176 classic), so every pixel
   of that window is the faithful picture (the F and V lines of the oracle). Margin sprites trail

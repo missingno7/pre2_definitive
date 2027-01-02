@@ -24,7 +24,7 @@
 //     stepped pixel's entries. In a wipe or an iris, which smooth effects lay over the open
 //     picture, interpolation changes nothing.
 //
-// The open picture is the one without the steps of a wipe or an iris; render_openings checks what
+// The open picture is the one without the steps of a wipe or an iris; app_openings checks what
 // is laid over it. A screen that scrolls between two records is left to render_wide_screens.
 //
 // The retrace-paced fades (PRESENT, MENU, CASTLE, the exit fades) carry a look-ahead

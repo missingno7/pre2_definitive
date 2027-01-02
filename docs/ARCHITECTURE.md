@@ -260,10 +260,11 @@ With `smooth_effects` the presenter draws what the transition means, at the time
 between two steps and in the original's pace. It renders the open picture, as it is without the
 transition, and describes the black over it as an `Opening` (`core/opening.hpp`): two bars, or a
 circle with what stays visible outside of it. `platform_opening.cpp` draws that in the pixels of the
-display. So a circle is round on any display, and the picture under it keeps the player's image
-filter and the density of its pack from the first step to the last. An iris has a second picture,
-the hero over black; it goes through the same filter, and the circle divides the two. At the
-instant of a step the published picture itself is shown, as with every other motion.
+display. So its edge is as fine as the display, and the picture under it keeps the player's image
+filter and the density of its pack from the first step to the last. A circle is one in the original's
+pixels: round with square pixels, and as tall as on the monitors of its time with theirs. An iris
+has a second picture, the hero over black; it goes through the same filter, and the circle divides
+the two. At the instant of a step the published picture itself is shown, as with every other motion.
 `render/lay_opening.hpp` does the same in software for captures and for the test `app_openings`.
 
 The scrolls of the world map and of the menu's pattern are blended between two steps at the
@@ -340,7 +341,7 @@ so. All reachable sequences were run against the real game (`tests/render/fade_t
 | Intro scene exit fade, then the demo's start fade | `FadeOutPaletteToBlack` | 15 steps (8..14 ms) and 32 steps (1 R) | 1..15, 1..63 | black | Fade |
 | Mode / code screens, world map: palette load | `set_dac_block_0_15` | once | 0..15 | screen palette | Cut |
 | Mode / code screens, world map: exit fade | `FadeOutPaletteToBlack`, count A0h | 32 steps, 1 R | 0..63 | black | Fade |
-| Mode set of a level / screen (BIOS DAC, video gate) | `set_level_video_mode`, `bios_mode_set` | once | 0..63 | BIOS DAC | Cut |
+| Mode set of a level / screen (BIOS DAC, video gate) | `reset_level_picture`, `bios_mode_set` | once | 0..63 | BIOS DAC | Cut |
 | Level entry, checkpoint respawn, cave | `SetLevelPalette` | once | 0..15 | level palette | Cut |
 | Lights off in play (effect B5h) | `StepPaletteFade` once per frame | up to 56 steps, 1 F | 1..15 (one DAC unit per step) | dark palette | Fade |
 | Lights on in play (effect B4h) | `StepPaletteFade` | up to 56 steps, 1 F | 1..15 | level palette | Fade |

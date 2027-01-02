@@ -70,7 +70,7 @@ constant. Each site carries a comment that names its pre2_recon `c/` site.
 | player right limit (`player.cpp`) | camera limit + 20 columns | the region's world-right edge | c/player.c (`pre2_view.logical_right_px`) |
 | death bounce limit (`play_level_state.cpp`) | camera + 160 | camera + half the view | c/level.c PlayDeathBounce |
 | object activation window (`objects.cpp is_in_camera_window`) | [-2, 16h] x [-2, 0Dh] | [-2, cols+2] x [-2, rows+2], and inside the region's columns | c/objects.c IsInCameraWindow |
-| child retire edge (`objects.cpp cull_child_at`) | 320 | the view's width | c/objects.c |
+| child retire edge (`objects.cpp cull_far_creature`) | 320 | the view's width | c/objects.c |
 | patrol reach (`objects_children.cpp`) | 1E0h | 1E0h + (width - 320) | c/objects.c UpdatePatrolChild |
 | drop-over-player spawn (`objects_spawn.cpp`) | dx 160+32, height 176 | half the width + 20h, the view's height | c/objects.c |
 | approach spawner (`objects_spawn.cpp`) | 320 | the view's width | c/objects.c |
@@ -137,7 +137,7 @@ These rules are this port's own:
   last 320 column (world right - 20). A player at the world's right edge then does not pull
   columns past the world into the exit picture. The resulting stage equals the classic one.
 - **Frozen picture.** When the composing image is reframed to the 320 window, sprites wholly
-  outside it leave the Scene record (`reframe_composing_image`). A 320 picture never holds an
+  outside it leave the Scene record (`reframe_scene`). A 320 picture never holds an
   invisible sprite. Dots keep their place in the draw order.
 
 Unresolved (as in recon): after a return trip through a cave record the region is that record's
