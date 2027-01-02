@@ -66,8 +66,9 @@ CaveTriggerHit try_cave_trigger_begin(Sim& g) {
     if (s.per_life.player.has_glider) return {};
     const u16 cell = player_cell(g);
     for (u8 k = 0; k < assets::kCaveTriggerCount; ++k) {
-        // quirk: an unused record (0xFFFF) matches the player cell (FFh, FFh) (triggers.md 2).
-        if (s.live.cave_triggers[k].source_tile == cell) {
+        // deviation (DEVIATIONS.md "Unused caves"): a hero in the air over the map's last column is
+        // in the cell of an unused record, and the original then pans without end.
+        if (s.live.cave_triggers[k].source_tile == cell && cell != assets::kCaveTriggerUnused) {
             note_camera_cut(g, CameraCut::Room);
             s.slots.player.vel_x = 0;
             s.slots.player.vel_y = 0;

@@ -83,6 +83,13 @@ Only the second level in expert mode has enough ropes near each other. It happen
 `verification/scenarios/ropes.scn` reaches it at tick 907 from the level's start. Both programs
 then show the same 20 dots, and the state and the pictures stay equal to the end of the run.
 
+### Unused caves
+
+An unused cave record holds FFFFh in every field. That is also the cell of a hero who is in the air
+above the last column of the map, and a hero who crouches there takes the passage. Its camera target
+does not exist, so the original pans for ever and the game hangs. The bonus room 0Ch lets him get
+there. Here an unused record leads nowhere and the game goes on.
+
 ### Display with FineScroll of 16 or more
 
 When ScrollViewUp is given a step from the bytes before the step tables (see "Stops"),
