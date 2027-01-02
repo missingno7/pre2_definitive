@@ -39,6 +39,11 @@ target_link_libraries(pre2-tree-branch-test PRIVATE pre2-game)
 pre2_warnings(pre2-tree-branch-test)
 add_test(NAME game_tree_branch COMMAND pre2-tree-branch-test)
 
+add_executable(pre2-score-popup-test score_popup_test.cpp)
+target_link_libraries(pre2-score-popup-test PRIVATE pre2-game)
+pre2_warnings(pre2-score-popup-test)
+add_test(NAME game_score_popup COMMAND pre2-score-popup-test)
+
 add_executable(pre2-unused-cave-test unused_cave_test.cpp)
 target_link_libraries(pre2-unused-cave-test PRIVATE pre2-game)
 pre2_warnings(pre2-unused-cave-test)

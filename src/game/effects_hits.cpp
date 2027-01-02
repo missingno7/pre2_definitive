@@ -33,13 +33,6 @@ constexpr bool all_nonzero(const auto& table) {
 }
 static_assert(all_nonzero(tables::kKillPopupCounts), "kill_creature: a popup count of 0 would wrap");
 
-// The popup LastDebrisSlot still names after a spawn found the pool full: the last one spawned
-// (classic; it may have been freed since), or none (never set, or the widescreen simulation).
-std::optional<unsigned> stale_popup(const GameState& s) {
-    if (s.last_popup_slot == GameState::kNoPreviousPopup) return std::nullopt;
-    return s.last_popup_slot;
-}
-
 }  // namespace
 
 // TestHitboxOverlap. Each sprite's box is its frame's width and height, standing on its Y (the
@@ -118,14 +111,10 @@ void kill_creature(Sim& g, unsigned c, unsigned killer_slot) {
     const i16 home_x = creature.x;
     const i16 home_y = creature.y;
     for (u16 remaining = tables::kKillPopupCounts[tier]; remaining != 0; --remaining) {
-        const std::optional<unsigned> popup = spawn_score_popup(g, popup_frame, creature_slot_number(c));
-        // quirk: with the pool full the original shortens the popup LastDebrisSlot still names,
-        // the one spawned last, of this kill or an earlier one (entities.md 9). Unset and full
-        // would write an unused word of the original's data: no effect (docs/open-questions.md,
-        // unreachable). The widescreen simulation's exhausted popup pool leaves it unset
-        // (c/effects.c DestroyObjectWithDebris: no stale reference).
-        const std::optional<unsigned> shortened = popup ? popup : stale_popup(s);
-        if (shortened) popup_at(s, *shortened).life -= 4 * remaining;
+        spawn_score_popup(g, popup_frame, creature_slot_number(c));
+        // quirk: with the pool full the popup spawned last is shortened again, one of this kill or
+        // an earlier one. Cut below 0 it lasts some 65,500 frames, but it rises out of view.
+        if (s.last_popup_slot != GameState::kNoPreviousPopup) popup_at(s, s.last_popup_slot).life -= 4 * remaining;
         creature.y += 7;
         creature.x += 9;
     }
