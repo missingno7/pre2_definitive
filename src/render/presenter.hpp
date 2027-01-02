@@ -172,7 +172,9 @@ private:
     // Lays the pack's art in and returns the picture's density, `at_least` that of its caller.
     int resolve_pack(const Scene& scene, RgbFrame& image, int at_least = 1);
     void render_kept(int density, RgbFrame& out);
+    void cut_to_world(RgbFrame& out);
     GameplayRenderOptions options_;      // of the gameplay picture drawn last
+    WorldRect visible_;                  // the world that it shows
     const Scene* transition_ = nullptr;  // the scene that describes the one over it
     RgbFrame kept_;
 };

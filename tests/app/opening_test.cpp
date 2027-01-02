@@ -5,7 +5,7 @@
 //     the display shows the very pixels it showed before the transition began;
 //   - the display draws what render/lay_opening.hpp says: black, and outside of an iris the hero as
 //     the same filter draws him; only on the edge of a circle the two may round differently;
-//   - an iris only shrinks, bands only grow, a curtain only opens, in small moves;
+//   - an iris only shrinks, bands only grow, a curtain only opens, in small moves and alike on both sides;
 //   - bands lie between the original's step on the screen and its next one.
 //
 // Usage: pre2-opening-test <game-data-folder>
@@ -13,9 +13,11 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "app/game_session.hpp"
+#include "game/levels.hpp"
 #include "platform/platform.hpp"
 #include "render/lay_opening.hpp"
 #include "render/pack.hpp"
@@ -25,17 +27,18 @@ using namespace pre2;
 namespace {
 
 constexpr int kWindowW = 960, kWindowH = 600, kFilters = 4;
+constexpr double kFirstCircle = 230;   // the original's first step of an iris, from an open picture
 int failures = 0;
 void fail(const char* what, int density, int filter, double t) {
     if (++failures <= 20) std::printf("FAIL pack %dx, filter %d, t=%.4f: %s\n", density, filter, t, what);
 }
 
-def::PackLayer painted(const def::PackCatalog& catalog, std::span<const assets::Rgb6> palette, int density) {
+def::PackLayer painted(const def::PackCatalog& catalog, std::span<const assets::Rgb6> palette, int density, bool hero) {
     def::PackLayer layer;
     for (const auto& [key, original] : catalog.items()) {
         const bool level = original.name.starts_with("level-");
         if (original.frames.empty() || original.kind == def::PackKind::music || original.kind == def::PackKind::sound ||
-            (level && !original.name.starts_with("level-1/"))) continue;
+            (level && !original.name.starts_with("level-1/")) || (!hero && !level)) continue;
         auto item = original;
         for (auto& frame : item.frames) {
             const int w = frame->width() * density, h = frame->height() * density;
@@ -56,24 +59,37 @@ def::PackLayer painted(const def::PackCatalog& catalog, std::span<const assets::
 
 struct Counts {
     int iris = 0, bands = 0, curtain = 0;
+    int begins = 0;   // pictures of an iris before its first step (the look ahead cannot know of an exit made here)
 };
 
-Counts run(const char* data, platform::Platform& display, int density, int width) {
+enum class Look { Whole, LevelOnly };   // LevelOnly: the pack leaves the hero as he was, and no look ahead
+
+// The first level, where the hero loses a life first; or the exit of `level` with the hero at column
+// `at_x` of the view.
+Counts run(const char* data, platform::Platform& display, int density, int width, Look look = Look::Whole, u8 level = 0, std::optional<i16> at_x = {}) {
     Counts seen;
+    const bool whole = look == Look::Whole;
+    const int filters = whole && !at_x ? kFilters : 1;
     bool exit_now = false;
     app::SessionOptions options;
-    options.direct_start = Game::DirectStart{0, false};
+    options.direct_start = Game::DirectStart{level, level >= kFirstExpertOnlyLevel};
     options.observer = [&](const FlowEvent& e, const Game& game) {
         if (!exit_now || e.kind != FlowEventKind::TickBegin) return;
         exit_now = false;
-        const_cast<Game&>(game).debug_state().per_life.outcome.level_end = LevelEnd::Exit;
+        GameState& state = const_cast<Game&>(game).debug_state();
+        state.per_life.outcome.level_end = LevelEnd::Exit;
+        if (at_x) {
+            state.slots.player.x = static_cast<i16>(state.camera.col_px() + *at_x);
+            state.per_life.lights.off = true;   // they go on during the iris
+        }
     };
     auto session = std::make_unique<app::GameSession>(data, app::program_config(), options);
-    if (density > 1) session->use_pack({painted(session->pack_catalog(), session->game().levels()[0].info.palette, density)});
+    if (density > 1) session->use_pack({painted(session->pack_catalog(), session->game().levels()[0].info.palette, density, whole)});
     render::PresenterSettings exact, smooth;
     exact.width = smooth.width = width;
     exact.tile_levels = smooth.tile_levels = density > 1 ? 1u : 0u;
-    exact.run_ahead = smooth.run_ahead = smooth.smooth_effects = true;
+    smooth.smooth_effects = true;
+    exact.run_ahead = smooth.run_ahead = whole;
 
     const auto at = platform::fit_frame(kWindowW, kWindowH, width, kScreenHeight, 1.0, def::FrameScale::fit);
     const auto shown = [&](const platform::VideoFrame& frame, int filter) {
@@ -91,7 +107,7 @@ Counts run(const char* data, platform::Platform& display, int density, int width
     app::FrameView normal;
     Opening last;
     double last_t = 0;
-    bool killed = false, left = false;
+    bool killed = at_x.has_value(), left = false;
     const auto sample = [&] {
         const Scene& scene = session->game().scene();
         const double t = session->game().now().seconds();
@@ -104,7 +120,7 @@ Counts run(const char* data, platform::Platform& display, int density, int width
         if (f.opening == Opening{}) {
             if (scene.kind == SceneKind::Gameplay && scene.transition.kind == TransitionKind::None && scene.game.world_valid()) {
                 normal = f;
-                for (int filter = 0; filter < kFilters; ++filter) before[filter] = shown(frame, filter);
+                for (int filter = 0; !at_x && filter < filters; ++filter) before[filter] = shown(frame, filter);
             }
             last = {};
             return;
@@ -113,14 +129,27 @@ Counts run(const char* data, platform::Platform& display, int density, int width
         const double columns = double(f.width) / f.density, rows = double(f.height) / f.density;
         const bool curtain = !o.iris && o.bars[0].y1 == kViewHeight && o.bars[0].x1 < columns;
         ++(o.iris ? seen.iris : curtain ? seen.curtain : seen.bands);
+        const double one = curtain ? o.bars[0].x1 : o.bars[0].y1, other = curtain ? columns - o.bars[1].x0 : kViewHeight - o.bars[1].y0;
+        if (!o.iris && std::abs(one - other) > 1e-9) fail("the two sides of a wipe are not alike", density, -1, t);
+        seen.begins += o.iris && o.radius > kFirstCircle;
         if (normal.width && (f.width != normal.width || f.height != normal.height || f.density != normal.density))
             fail("the transition changes the picture's size or density", density, -1, t);
         if (o.iris && f.kept.size() != f.xrgb.size()) fail("nothing stays on top of the iris", density, -1, t);
+        // What stays outside of the iris is a part of the picture: it ends where the level ends, and
+        // the lights that go on light it too.
+        if (o.iris && density == 1 && scene.transition.kind == TransitionKind::Iris) {
+            for (std::size_t i = 0; i < f.kept.size(); ++i)
+                if ((f.kept[i] & 0xFFFFFFu) != 0 && f.kept[i] != f.xrgb[i]) {
+                    fail("a part of the hero that is not in the picture stays outside of the iris", density, -1, t);
+                    break;
+                }
+        }
         if (last != Opening{} && last.iris == o.iris && t - last_t < 0.02) {
             const double by = o.iris ? last.radius - o.radius : curtain ? last.bars[0].x1 - o.bars[0].x1 : o.bars[0].y1 - last.bars[0].y1;
             const bool new_wipe = curtain && last.bars[0].x1 == columns;
+            const bool first_step = o.iris && last.radius > kFirstCircle;
             if (!new_wipe && by < -1e-9) fail("the transition goes back", density, -1, t);
-            if (!new_wipe && by > (t - last_t) * (o.iris ? 450 : 800) + 1) fail("the transition jumps", density, -1, t);
+            if (!new_wipe && !first_step && by > (t - last_t) * (o.iris ? 450 : 800) + 1) fail("the transition jumps", density, -1, t);
         }
         last = o;
         last_t = t;
@@ -141,7 +170,7 @@ Counts run(const char* data, platform::Platform& display, int density, int width
             session->set_presentation(smooth);
         }
 
-        for (int filter = 0; filter < kFilters; ++filter) {
+        for (int filter = 0; filter < filters; ++filter) {
             auto open = frame;
             open.opening = {};
             auto hero = open;
@@ -205,6 +234,12 @@ int main(int argc, char** argv) {
         const auto seen = run(argv[1], display, density, density == 2 ? 384 : 320);
         std::printf("pack %dx: %d pictures of an iris, %d of bands, %d of a curtain, in %d filters\n", density, seen.iris, seen.bands, seen.curtain, kFilters);
         if (seen.iris < 30 || seen.bands < 10 || seen.curtain < 10) ++failures, std::printf("FAIL too few pictures\n");
+    }
+    // Art of two densities, and a picture one frame late, which knows the first step of the iris before it is there.
+    if (run(argv[1], display, 3, 320, Look::LevelOnly).begins < 1) ++failures, std::printf("FAIL the iris does not begin with the open picture\n");
+    // A level as wide as the original's picture in a wider one, with the hero at either end of it and the lights off.
+    for (const i16 x : {i16{2}, i16{318}}) {
+        if (run(argv[1], display, 1, 426, Look::Whole, kLevelMinotaur, x).iris < 30) ++failures, std::printf("FAIL no iris in the narrow level\n");
     }
     std::printf(failures ? "FAILED (%d)\n" : "ok\n", failures);
     return failures ? 1 : 0;

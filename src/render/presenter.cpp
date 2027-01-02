@@ -408,6 +408,7 @@ void Presenter::render_kept(int density, RgbFrame& out) {
     kept_.height = frame_.height;
     kept_.xrgb.resize(frame_.pixels.size());
     std::ranges::transform(frame_.pixels, kept_.xrgb.begin(), [&](u8 ink) { return layers_.colours[ink]; });
+    if (transition_->game.world_valid()) cut_to_world(kept_);
     resolve_pack(*transition_, kept_, density);
     out.kept.swap(kept_.xrgb);
 }
@@ -447,7 +448,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     // The camera and the world the region lets the picture show: the simulation's camera
     // (interpolated with the sprites), its window centred and placed in the region
     // (pre2_present_window).
-    WorldRect visible{};
+    visible_ = {};
     GameplayRenderOptions& o = options_;
     o = {};
     o.width = w;
@@ -457,7 +458,7 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     if (world) {
         const double sw = std::max<int>(view->game.view_width, kViewWidth);
         const PresentWindow window = present_window(*view, pose_.x - (w - sw) / 2.0, pose_.y, w, ph);
-        visible = window.visible;
+        visible_ = window.visible;
         lerp = pose_.interpolated;
         o.camera_set = true;
         o.camera_x = window.x;
@@ -493,16 +494,21 @@ void Presenter::render_gameplay_view(std::size_t at, std::size_t available, Logi
     }
     if (!world) return;
     const RasterOrigin raster = gameplay_raster(view->game, o);
-    fill_debug(*view, o, raster, visible);
+    fill_debug(*view, o, raster, visible_);
     debug_.camera_interpolated = lerp;
-    if (f.blank) return;
-    // Outside the region's visible world: literal black, not DAC entry 0. The world pixel of a
-    // picture pixel is the tile raster's (the same integer camera as the renderer's).
-    const int left = std::clamp(visible.x0 - raster.x, 0, w);
-    const int right = std::clamp(visible.x1 - raster.x, left, w);
+    if (!f.blank) cut_to_world(out);
+}
+
+// Outside the region's visible world: literal black, not DAC entry 0. The world pixel of a
+// picture pixel is the tile raster's (the same integer camera as the renderer's).
+void Presenter::cut_to_world(RgbFrame& out) {
+    const int w = out.width, ph = options_.hud == HudLayout::None ? kScreenHeight : kViewHeight;
+    const int raster_x = raster_camera(options_.camera_x), raster_y = raster_camera(options_.camera_y);
+    const int left = std::clamp(visible_.x0 - raster_x, 0, w);
+    const int right = std::clamp(visible_.x1 - raster_x, left, w);
     for (int y = 0; y < ph; ++y) {
         u32* row = out.xrgb.data() + y * w;
-        const bool clipped = raster.y + y < visible.y0 || raster.y + y >= visible.y1;
+        const bool clipped = raster_y + y < visible_.y0 || raster_y + y >= visible_.y1;
         if (layers_.mapped_level >= 0) {
             auto* map = layers_.addresses.data() + y * w;
             std::fill_n(map, clipped ? w : left, -1);
