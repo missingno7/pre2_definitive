@@ -162,7 +162,7 @@ columns are the border colour, palette entry 0.
   window keeps the art's final row before the wave starts, and the displaced final row
   at each crest. A moving seam sometimes clips the tail of a caption glyph. The wide
   renderer keeps the classic centre and extends the repeating motif to either side.
-- Smooth transitions place the motif between scroll steps and keep the wide captions
+- Smooth effects place the motif between scroll steps and keep the wide captions
   in place.
 
 `render_wide_screens` checks the classic aperture at three wide sizes, translation of the

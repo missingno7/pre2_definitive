@@ -35,7 +35,7 @@ and optional SDL services are described below.
 | `game` | `pre2` | the game: `GameState`, the embedded tables as typed constants, every simulation routine, the per-tick presentation output (`Scene`) and audio commands. No I/O, no clock, no floating point | `assets` |
 | `audio` | `pre2::audio` | the original tracker and mixer driven by audio commands; produces 8403 Hz PCM blocks on logical time. The enhanced engine beside it: the same sequencer, a float stereo mixer at the device rate; it reads copies of the same commands (with a stereo position for effects) | `assets` |
 | `runtime` | `pre2` | `Game`: the logical clocks and the complete lifecycle as explicit state machines (start-up screens, front end, map, level play and its nested sequences, game over, ending); the input log and demo; replays | `game`, `audio` |
-| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, widescreen, smooth transitions, smooth palette fades) | `game`, `assets` |
+| `render` | `pre2::render` | faithful software renderer: `Scene` + assets -> 320x200 indexed frame + palette; the enhanced presenter (interpolation, widescreen, smooth effects, the light on painted art) | `game`, `assets` |
 | `app` | `pre2::app` | `GameSession` (the assets, the `Game`, the presenter and the audio queue of one run), settings and their file, the settings overlay and pause dialog, the level select and the progress file it reads (levels are started by key events typed into the game's own code screen; the game never reads the file), touch-control and gamepad models, the display layout. No SDL | all of the above |
 | `platform` | `pre2::platform` | everything that calls SDL3: window, presentation, input devices, audio output, user folders | `app` |
 | `shell` | - | the program: options, start-up, the main loop | `platform` |
@@ -50,69 +50,39 @@ Rules:
 
 ## Definitive Engine boundaries
 
-- `assets` decodes the game's files. Indexed bitmaps, tile storage, palette expansion
-  and colour blending use engine primitives. Sprite offsets, the original byte windows,
-  palette indices, visibility and foreground masks remain game data.
-- `render::Presenter` uses `def::FrameHistory<Scene, LogicalTime>` and the engine
-  motion sampler. Prehistorik chooses which sprites correspond, when to predict,
-  how to handle camera jumps and which animation phase to draw. Replacing terrain
-  changes the texture density only. The faithful indexed output remains available
-  for comparison even with enhancements selected.
-- Enhanced and widescreen gameplay borrow the decoded sprite pixels directly.
-  `def::stamp_sprite` handles transparency, mirror, silhouette ink and clipping.
-  The game accounts for mirrored row padding and preserves the high bits of
-  coverage probes. A clipped flash can read beyond the intended mask, even
-  when a sprite ends exactly on the last byte column. That case and wrapped
-  frame sources still go through `draw_sprite`. Faithful rendering uses the
-  original byte passes throughout. HUD glyphs and transitions retain their
-  original source rules.
-- `app` owns the two audio timelines, tracker events and effect positions. The engine
-  supplies stereo gain calculations, queue control and the SDL output stream. Audio
-  startup is accounted for before the host advances gameplay. A device queue is
-  measured in sample frames and excludes latency after SDL consumes those frames.
-- `shell/app_loop.cpp` uses `def::run_host` for pacing and diagnostics. The game
-  retains its logical clocks, pause rules, input sampling and replay decisions.
-  The platform adapter maps lifecycle, keyboard, controller and touchscreen events.
-  The engine owns gamepad handles, enumeration, physical edges and hysteresis.
-  Prehistorik keeps four player slots, device labels and its direction and button
-  events. Focus loss and removal drain the corresponding held controls in order.
-  Display sizes cross this boundary in output pixels.
-  The app retains the two binding slots, menu pages, touch layout and level selector.
-  The engine reads bounded text and replaces files via a temporary file (see the console
-  exceptions in [Platforms](PLATFORMS.md)). The app owns the JSON
-  schema, migration rules and existing application-specific storage paths.
-- On consoles and with `--handheld`, the application presents the initial scene
-  at logical time zero before starting the real-time loop. This keeps first-use GPU
-  work from emptying the initial audio queue. Frame-limited runs and fixed-step
-  captures still present exactly their requested frames.
-- The display adapter places one opaque picture, then the UI. The default UI uses
-  the public bitmap font. A font build emits commands for output-resolution drawing.
-  An HD sheet never changes input coordinates or collision geometry.
+The engine ([its architecture](https://github.com/missingno7/definitive_engine/blob/main/docs/ARCHITECTURE.md))
+does the input and output of every game. What stays here is what only this game knows.
 
-For one process, set `DEF_REPORT` to a JSON output path or `PRE2_AUDIO_TRACE` to a
-CSV path. Use distinct files for concurrent runs. With the optional font build,
-`DEF_DEBUG=1` shows the timing bar. The engine's `tools/audio_report.py --rate HZ FILE`
-uses the device rate printed by the application.
+- `assets` decodes the game's files. Indexed bitmaps, tile storage, palette expansion and colour
+  blending are the engine's. Sprite offsets, the original byte windows, visibility and foreground
+  masks are game data.
+- `render::Presenter` samples motion with the engine and keeps its own history of scenes, because
+  palette and HUD steps publish a view again without restarting its motion. The game chooses which
+  sprites correspond, when to predict, where the camera jumps and which animation phase to draw.
+- Enhanced pictures stamp decoded sprite pixels with `def::stamp`. A clipped flash can read beyond
+  its own mask, even when a sprite ends exactly on the last byte column. That case and wrapped
+  frame sources go through `draw_sprite`, the original's byte passes, as the faithful picture always
+  does.
+- Packs replace pictures and music by the names of the catalog
+  ([packs](pack-presentation.md)). They never change input coordinates or collision.
+- `app` owns the two audio timelines, tracker events and effect positions. The engine supplies
+  stereo gain, queue control and the SDL output stream. Audio startup is accounted for before the
+  host advances gameplay.
+- `shell/app_loop.cpp` uses `def::run_host` for pacing and diagnostics. The game keeps its logical
+  clocks, pause rules, input sampling and replay decisions.
+- The engine owns the system menu, the settings file, gamepad handles and the editor of the touch
+  controls. `app` declares the rows, the actions with their first keys and buttons, and where the
+  touch controls lie at first. The level select and the code keypad are the game's.
+- On consoles and with `--handheld` the program presents the first scene at logical time zero before
+  the real-time loop starts, so that the first work of the graphics chip does not empty the audio
+  queue. Runs with a frame limit and captures present exactly their requested frames.
+- The display places one opaque picture, lays a transition over it ([below](#transitions)), then the
+  interface. The interface uses the engine's bitmap font, or with `PRE2_TTF` a scalable one.
 
-### Ownership after the second extraction
-
-| Area | Shared now | Game responsibility and next boundary |
-|---|---|---|
-| Application | `run_host`, display, lifecycle, pacing, diagnostics and stream lifetime | Startup, data search, settings effects, pause, replay and logical clocks stay in the shell. `shell/selftest.cpp` owns scripted input, black-frame diagnostics and an independent window compositor. |
-| UI | `Canvas8` emits straight-alpha pixels with the borrowed 8x8 font, or only drawing commands for the optional scalable backend | `app/host_ui.cpp` lays out touch controls and hints. Content, glyphs, passwords, cheat sequences, progress and layout policies stay here. The engine versions the published `UiLayer` and caches its SDL bitmap texture via `BitmapOverlay`, now also used by Aladdin. |
-| Input | SDL device slots, held keys, stick and trigger threshold evaluation, pointer classification and window normalization | Preserve physical key identity, negative-before-positive ordering, the two release thresholds and source arbitration in `Host`. A connected pad alone must not replace touch prompts. Revisit shared source selection only with matching menu and capture rules. |
-| Audio | `AudioQueue::write` applies padding and silent cuts, maps mono/stereo to output lanes and counts emitted frames, even for standby playback | `AudioPipe` owns block overlap and resampling. `EnhancedPipe` owns logical coverage and event submission. The session owns mixer selection and crossfade. A producer can skip standby work only inside the controller's budget and must retain the boundary sample. |
-| Artwork | Bounded indexed BMP decoding, grid validation, palette lookup and tile expansion | The shell probes names. Only the displayed level, chosen **after** delayed presentation, requests a file. One decoded file is cached. Changing levels or disabling HD evicts it. Failed candidates stop retrying until the source is reset. Explicit test sheets have separate lifetime and retain their last valid contents. First use is synchronous. |
-| Display | `sdl::FramePresenter` owns texture reuse, projection, bitmap UI and inverse pointer mapping. `XrgbFrame` borrows the opaque picture. | Select pixel alignment, scene dimensions, HD density, command UI and swap here. CPU filters still require conversion. Software readback models the SDL nearest step in 16.16 fixed point. Logical window captures retain mathematical pixel centres. The indexed renderer never reads either result. |
-
-### Moving from frames to objects
-
-Dave's `src/scene.cpp` publishes stable objects and samples motion separately from its page data. Overkill's `src/game.cpp` and `src/live.cpp` sample actors and scrolling terrain at the same instant, with a separate HUD. Prehistorik already publishes an immutable game scene, but a draw-list index can change owners, foreground tiles can cover parts of a sprite, and look-ahead can choose a different scene from the live simulation.
-
-1. Keep the faithful indexed renderer as an independent control. Start with a read-only export from the **selected** scene. Record layer, owner and generation, part identity, pose, anchor, palette variant, flash state and draw order. Separate attachment from ordering. Mark unknown ownership explicitly.
-2. Start with the gorilla pose manifest in `tests/game/gorilla_pose_manifest_test.cpp`. Require coverage of authored part placements, including hidden parts and facing changes. Check masks, priority, camera cuts and palette cycles against exact indexed output before switching any layer. A missing observation is a reconstruction gap.
-3. For an optional replacement, resolve whole object, clip, pose and part coverage before drawing. An accepted complete replacement suppresses all owned originals. If required coverage is missing, draw the original group atomically. Partial replacements must name the parts they replace. Keep independent hit effects and global fades separate.
-4. Sample an artist's clip from game phase and synchronization points. Additional frames or model poses may interpolate between those points. Damage, contact, sound events, prediction and collision remain on the existing timeline. Defer a general scene graph, pack lifecycle and model runtime until an actual replacement exercises them.
+For one process, set `DEF_REPORT` to a JSON output path or `PRE2_AUDIO_TRACE` to a CSV path. Use
+distinct files for concurrent runs. With the optional font build, `DEF_DEBUG=1` shows the timing
+bar. The engine's `tools/audio_report.py --rate HZ FILE` uses the device rate printed by the
+application.
 
 ## Build
 
@@ -279,7 +249,30 @@ number of discarded frames and compute only the final sample for the next juncti
 the input history and drift controller running. Crossfades, active output filters, gain ramps
 and queue corrections that require individual samples use the full resampler.
 
+### Transitions
+
+The closing bands, the opening curtain and the iris are state machines of the play flow
+(`runtime/play_wipes.cpp`). Each step publishes a scene that says which transition runs, how far it
+is and what it is made of. The faithful picture repeats the original's pixel work from that, with
+its bytes, stale rows and the column it forgets.
+
+With `smooth_effects` the presenter draws what the transition means, at the time of the picture
+between two steps and in the original's pace. It renders the open picture, as it is without the
+transition, and describes the black over it as an `Opening` (`core/opening.hpp`): two bars, or a
+circle with what stays visible outside of it. `platform_opening.cpp` draws that in the pixels of the
+display. So a circle is round on any display, and the picture under it keeps the player's image
+filter and the density of its pack from the first step to the last. An iris has a second picture,
+the hero over black; it goes through the same filter, and the circle divides the two. At the
+instant of a step the published picture itself is shown, as with every other motion.
+`render/lay_opening.hpp` does the same in software for captures and for the test `app_openings`.
+
+The scrolls of the world map and of the menu's pattern are blended between two steps at the
+density of the picture.
+
 ### Palette fades
+
+Painted art of a pack cannot take the palette. It takes the change of light instead, in every mode
+([packs](pack-presentation.md)). No entry of the palette turns for another reason than light.
 
 Every change of the DAC the simulation makes is published as a new `Scene::palette`; a fade is a
 series of such states, one per step of the original's loop. The faithful presentation shows each
@@ -291,7 +284,7 @@ disabled, and the first step of a `StepPaletteFade` that does not start from the
 away from), and `Game::collect_scene` turns that into the flag of the collected scene (a palette
 load and a fade step in the same instant make a cut). Nothing in the simulation reads it.
 
-With `smooth_fades` (`PresenterSettings`, setting "Smooth palette fades") the presenter blends
+With `smooth_effects` the presenter blends
 two consecutive pictures whenever the later one is a `Fade`, the palettes differ, both scenes are
 of one kind and level, and the video output is on in both (the blank gate is a cut). Every
 entry is interpolated in floating point between the exact colours of the two endpoints (8-bit
@@ -299,11 +292,10 @@ expansion of the 6-bit DAC values) and rounded once, over the logical interval b
 publications; an entry that does not change does not move, and at a publication's own instant
 the colours are exactly the faithful ones. The blend is independent of the indexed image: a step
 that also changes the picture (gameplay frames, a map scroll step, the PRESENT logo) keeps the
-image the other settings give (stepped, interpolated, iris, wipe) and only the colours are
-continuous. A longer interval than one `kPresentationDelay` blends over its last
+image the other settings give and only the colours are continuous. A longer interval than one `kPresentationDelay` blends over its last
 `kPresentationDelay` only (the destination is only known that long before its instant, and the
-presentation never shows ahead of what has been published). Smooth fades apply the same
-presentation delay as the other interpolating settings, so a fade ends at its original instant
+presentation never shows ahead of what has been published). Smooth effects apply the same
+presentation delay as interpolation, so a fade ends at its original instant
 plus that delay, exactly when the stepped palette would have reached its final state.
 A cut is held until its own instant. The blend is a function of the logical time only, so the
 rendering rate does not matter; `Presenter::reset` and out-of-order pushes drop the history
@@ -378,8 +370,8 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
 - Where the original's behaviour depends on the contents of DOS memory that this program does
   not have, the difference is written down in `docs/DEVIATIONS.md`. A difference that is not
   listed there is a defect.
-- Presentation enhancements (interpolation, run-ahead, widescreen margins, smooth
-  transitions, smooth palette fades, filters, volume) live in `render`, `app` and `platform` and cannot reach the
+- Presentation enhancements (interpolation, run-ahead, widescreen margins, smooth effects, packs,
+  filters, volume) live in `render`, `app` and `platform` and cannot reach the
   simulation. The one exception is the widescreen margin capture: it reads the state at the
   end of DrawSpriteObjects and appends `margin_only` sprites to the published scene
   (docs/WIDESCREEN.md).

@@ -30,7 +30,7 @@ The reference is the GOG release (docs/DEVIATIONS.md, "The floppy release's prog
 
 ## Commands
 
-    source tools/dev/env.sh
+    export PRE2_GAME_DATA=<folder with the game files> PRE2_RECON_DIR=<checkout of pre2_recon>
     python verification/behaviour/discover.py --list            # the scenarios
     python verification/behaviour/discover.py                   # the sweep; <work>/result.tsv
     python verification/behaviour/discover.py --family item --match '_3b_' --sample 5

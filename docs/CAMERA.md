@@ -17,9 +17,9 @@ rules of the game that depend on the camera use it.
 | Enemies wake, sprites are culled, weapons end, spawners work | at the camera's window | at the camera's window, which is the picture |
 | Demo recordings, oracle traces | exact | not kept: the camera is an input of the game, so play differs |
 
-A modern camera for the picture alone (the earlier `smooth_camera`) left the game's rules at the
-window of a camera nobody saw: an enemy stood still inside the picture until the hidden window
-reached it, and a thrown weapon ended at an invisible line. That camera is gone.
+A modern camera for the picture alone would leave the game's rules at the window of a camera nobody
+sees: an enemy would stand still inside the picture until the hidden window reached it, and a thrown
+weapon would end at an invisible line.
 
 ## One camera
 
@@ -130,7 +130,7 @@ from the raster camera `ceil(camera - 0.5)`, for which that rounding is exactly
 camera moves by exactly the player's displacement of the tick, the interpolated player stands
 still in the picture to the pixel while the world scrolls, at any refresh rate.
 
-`modern_camera` implies `interpolate`.
+`modern_camera` implies `interpolation`.
 
 ## Developer overlay
 
@@ -143,17 +143,14 @@ The overlay is limited to gameplay world pictures, where the camera and its boun
 ## Foreground tiles
 
 Independent of the camera. The original draws foreground tiles over the sprites only around each
-drawn sprite and only into the first 160 rows of its page, and the scene carries that list. With
-`interpolate` (which the modern camera implies) the renderer used to replay the list in pictures
-in which no sprite had moved and to draw the neighbourhoods from the map in pictures in which one
-had. The two do not cover the same tiles, so the foreground over a sprite flickered, for example
-while objects moved on alternate ticks.
+drawn sprite and only into the first 160 rows of its page, and the scene carries that list. Without
+interpolation the picture is the original's, with the original's list.
 
-With interpolation every picture now uses one rule: the neighbourhood of every listed sprite at
-its presented place, from the map, with no row limit. Without interpolation the picture is the
-original's, with the original's list.
+With interpolation every picture uses one rule: the neighbourhood of every listed sprite at its
+presented place, from the map, with no row limit. The list and the map do not cover the same tiles,
+so changing between them from picture to picture would make the foreground over a sprite flicker.
 
-Drawing every foreground tile of the picture instead was checked and rejected: for 8 of the 124
+Drawing every foreground tile of the picture instead is no way out: for 8 of the 124
 foreground tiles (levels 2 and 8) the front graphic differs from the tile beneath it, so the
 tiles would look different where no sprite is near (`tests/render/foreground_test.cpp` lists
 them).

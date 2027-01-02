@@ -24,7 +24,7 @@ read from the map) or `extra_width_px()`. Only `view.cpp` and `pools.cpp` read t
 
 | Where | How |
 |---|---|
-| program setting | `simulation` = `classic` (default) or `widescreen`. Overlay tab "Gameplay". |
+| program setting | `simulation` = `classic` (default) or `widescreen`. In the settings on the page Game. |
 | width | The widescreen presentation width of the chosen aspect (`mode` = `widescreen`), rounded down to a multiple of 16 and clamped to 320..640. With any other `mode` the game runs classic. |
 | `Game` | `Game::Options::wide_simulation_width` (first level start), `Game::request_wide_simulation(width)` (later level starts), `Game::view_width()` (the width in effect). |
 | headless | `pre2-headless ... --wide-sim WIDTH` (336..640 in steps of 16) |

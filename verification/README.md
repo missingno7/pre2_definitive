@@ -25,7 +25,7 @@ Requirements:
   run `python tools/hostbuild.py` in the recon checkout.
 
 ```sh
-source tools/dev/env.sh
+export PRE2_GAME_DATA=<folder with the game files> PRE2_RECON_DIR=<checkout of pre2_recon>
 cmake -S . -B build/verification -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DPRE2_BUILD_APP=OFF -DPRE2_BUILD_TESTS=OFF \
       -DPRE2_BUILD_VERIFICATION=ON -DPRE2_RECON_DIR="$PRE2_RECON_DIR"

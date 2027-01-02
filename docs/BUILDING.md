@@ -16,10 +16,9 @@ Only `pre2-platform` and `pre2` (the program) need SDL3.
 
 ## Definitive Engine
 
-All builds link the static C++20 library. On first configure CMake downloads the
-public source archive of [65f5d2b1](https://github.com/missingno7/definitive_engine/commit/65f5d2b14c63221d4c972014beb1058475809638)
-and checks its SHA-256 against `cmake/engine.cmake`. No sibling project is
-searched. The game has no separate engine DLL, runtime download or font requirement.
+All builds link the static C++20 library. On first configure CMake downloads the public source
+archive of the revision that `cmake/engine.cmake` names and checks its SHA-256. No sibling project
+is searched. The game has no separate engine DLL, runtime download or font requirement.
 
 For development or an offline build, point `-DDEF_ENGINE=/path/to/definitive_engine`
 at an unpacked source tree. Use the same revision to reproduce the pinned build.
@@ -120,7 +119,7 @@ pre2_definitive_licenses/SDL3.txt             (when SDL's licence text is next t
 ```
 
 Use the shared engine packager's `desktop` command for Windows. See
-[packaging instructions](../../engine/docs/devices.md).
+[packaging instructions](https://github.com/missingno7/definitive_engine/blob/main/docs/devices.md).
 `tools/package_linux.sh [--system-sdl]` builds the Linux tarball. It checks the pinned SDL source and the staged files.
 
 ## Version stamp

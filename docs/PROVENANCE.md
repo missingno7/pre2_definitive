@@ -69,8 +69,7 @@ copy: they show the original's artwork, as any screenshot of the game does. They
 
 ## Reused code
 
-Files copied from `pre2_recon` keep a header naming the file and commit they came from. See
-`docs/REUSE.md` for what was reused and how.
+Files that follow one of `pre2_recon` name that file and its commit in their first lines.
 
 ## Concerns
 

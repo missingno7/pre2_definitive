@@ -1,7 +1,6 @@
 # Platforms
 
-The table below records the public release history. See the [integration matrix](VERIFICATION.md#definitive-engine-migration)
-for the builds and devices checked since the engine change.
+What has been started or played where:
 
 | Target | Package | State |
 |---|---|---|
@@ -43,12 +42,10 @@ Switch. [CONTROLS.md](CONTROLS.md) has the rest.
 - **Vita.** VitaSDK's compiler and SDL3 itself, whose renderer for the console has its shaders
   ready, so `libshacccg.suprx` is not needed. The touch pad on the back is off, the processor runs
   at 444 MHz.
-- **Memory.** The earlier Linux measurement of 32 MB excluded optional HD art.
-  The Vita reserves 128 MB. Sixteen 1024-square indexed sheets alone take 16 MiB,
-  before output buffers and GPU textures. Leave custom packs off for baseline tests.
-  Peak usage with a full pack on physical consoles has not been measured.
+- **Memory.** On Linux the program takes about 95 MB with the graphics driver. The Vita reserves
+  128 MB. What a pack of artwork adds there has not been measured, so leave packs off for first tests.
 - **Their file systems** do not rename onto a file that is there, so settings are written with one
-  step more (Definitive Engine, `src/settings_file.cpp`).
+  step more (Definitive Engine, `src/player_files.cpp`).
 
 ### What the emulators showed
 

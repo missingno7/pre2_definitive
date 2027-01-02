@@ -120,9 +120,10 @@ also be [built from source](#build-from-source).
 
 **The widescreen picture** shows more of the level to both sides: 16:9, 16:10,
 21:9 or the shape of your window. Movement is smooth between the game's ticks,
-at your display's refresh rate; the iris, the wipes and the scroll over the
-world map are drawn continuously, and palette fades are blended between the
-original's steps. Each of these can be switched on its own.
+at your display's refresh rate. *Smooth effects* draws the fades, the iris, the
+wipes and the scroll over the world map between the original's steps as well:
+a fade in all colours, and a circle that is round on your display. Each of the
+two can be switched on its own.
 
 <p align="center">
   <img src="docs/media/original.png" width="78%" alt="The same moment in the original 320x200 picture">
@@ -246,12 +247,12 @@ original screens, the password keypad and Continue.
   <img src="docs/media/touch_editor.png" width="78%" alt="The editor of the touch controls: JUMP is chosen, a panel in the middle has its size, Hide, how solid the buttons are, Left-handed, Fixed stick, LOOK always, Reset, Cancel and Done">
 </p>
 
-*Touch buttons* in the pause dialog (also *Settings, Touch*) lets you arrange
-them over your game: drag a button to its place, tap it to change its size or
-hide it. Hidden ones stay faintly visible there, also a PAUSE button that is
-hidden at first. The panel has more: how solid the buttons are, everything
-mirrored for the left hand, a stick that stays in one place, LOOK at all times,
-and *Reset*. The panel itself can be dragged out of the way.
+*Touch layout* (in the settings, on the page *Touch*) lets you arrange them over
+your game: drag a button to its place, or choose one and change its size or hide
+it. Hidden ones stay faintly visible there, also a PAUSE button that is hidden at
+first. The panel has more: how solid the buttons are, everything mirrored for the
+left hand, a stick that stays in one place, and the first arrangement again. The
+panel itself can be dragged out of the way.
 
 In a game the pause dialog can also give up the life or end the game, the
 original's F1 and F2. The menu gains a level select for the levels you have
@@ -319,51 +320,48 @@ take `on`/`off`, `true`/`false` or `1`/`0`, and alone mean on.
 |---|---|---|
 | `mode` | `faithful` (the original picture), `enhanced` (320 wide with the smooth settings), `widescreen` (enhanced and wider) | `faithful` (Android: `widescreen`) |
 | `aspect` | widescreen shape: `16:9`, `16:10`, `21:9`, `window` | `16:9` (Android: `window`) |
-| `interpolate`, `smooth_transitions`, `smooth_fades` | smooth movement between the game's frames; the iris, wipes and map scroll drawn continuously; palette fades blended between the original's steps | off (Android: on) |
-| `modern_camera` | the modern camera (above); implies `interpolate`; demos keep the original camera | off |
+| `interpolation` | smooth movement between the game's frames | off (Android: on) |
+| `smooth_effects` | fades, iris, wipes and map scroll between the original's steps, in full colour and detail; not in `faithful` | off (Android: on) |
+| `modern_camera` | the modern camera (above); implies `interpolation`; demos keep the original camera | off |
 | `run_ahead` | the smooth settings without their delay of one game frame (above) | on |
 | `responsive_controls` | taps and early presses count (above); demos keep the original controls | on |
 | `simulation` | `classic` (the original game), `widescreen` (above); takes effect at the next level start | `classic` |
 | `hud` | `anchored`, `left`, `centre`, `right`, `none` | `anchored` |
 | `backdrop` | beyond the backdrop picture in widescreen: `black`, `mirror`, `stretch` | `mirror` |
-| `pixel_aspect` | `crt`: 320x200 shown 4:3 as on the original's display; `square`: 16:10 | `square` |
+| `pixel_shape` | `original`: 320x200 shown 4:3 as on the original's display; `square`: 16:10 | `square` |
 | `fullscreen` | Boolean | off (Android: on) |
-| `window_scale` | 1..6: window height 200 (240 with `crt`) times this | `3` |
+| `window_scale` | 1..6: window height 200 (240 with the `original` pixel shape) times this | `3` |
 | `vsync` | Boolean | on |
 | `frame_cap` | presents per second, 0 = no cap | `0` |
-| `scaling` | `fit` preserves proportions, `integer` uses whole steps when possible, `stretch` fills the window | `fit` |
+| `scale` | `fit` preserves proportions, `integer` uses whole steps when possible, `stretch` fills the window | `fit` |
 | `filter` | `nearest`, `linear`, `pixel-art`, `contour` | `nearest` |
-| `hd_tiles` | use a named pack's level tiles and backdrops | off |
+| `pack_artwork` | use the pictures of a pack | off |
 | `audio` | `enhanced`, `original` | `enhanced` |
-| `volume`, `music_volume`, `effects_volume` | 0..100 (the last two with `enhanced` audio) | `100` |
+| `volume`, `music`, `effects` | 0..100 (the last two with `enhanced` audio) | `100` |
 | `mute` | Boolean | off |
-| `spatial_effects` | with `enhanced` audio: effects are placed left or right by where they happen on screen | on |
+| `directional_sound` | with `enhanced` audio: effects are placed left or right by where they happen on screen | on |
 | `skip_intro` | a fire key or a tap during the two title pictures goes straight on to the menu; the original shows both for their fixed time | off (on for touch) |
-| `key_left`, `key_right`, `key_down`, `key_jump`, `key_strike`, `key_strike_up`, `key_look`, `key_pause`; each also with `_2` for the secondary key | a letter or digit (its place on a US keyboard), `space`, `enter`, `ctrl`, `alt`, `left_shift`, `up`, `keypad_5`, `f1` and so on, or `none` | as described above |
-| `button_jump`, `button_strike`, `button_strike_up`, `button_look`, `button_pause`, `button_menu`; each also with `_2` | `south`, `east`, `west`, `north`, `back`, `start`, `left_stick`, `right_stick`, `left_shoulder`, `right_shoulder`, `left_trigger`, `right_trigger`, `none` | as described above |
 | `stick_jumps` | the gamepad's stick jumps when pushed up | off |
-| `touch_opacity` | 20..100: how solid the touch controls are | `60` |
-| `touch_left_handed`, `touch_look_always`, `touch_fixed_stick` | the touch controls mirrored; LOOK at all times; the stick in one place | off |
-| `touch_jump`, `touch_bash`, `touch_bash_up`, `touch_look`, `touch_pause`, `touch_menu`, `touch_stick` | the nearest corner (`top_left`, `bottom_right`...), the distance from it across and down in thousandths of the screen's shorter side, the size in percent (60..200), and `hidden` if it is: `bottom_right 200 250 100`. Easier with the editor | as in the picture above |
+| `look_always` | LOOK stays visible when the hero cannot look | off |
+| `touch_controls` | `auto` (after a touch), `on`, `off` | `auto` |
+
+Keys, buttons and the places of the touch controls are changed in the game and kept in the same
+file.
 
 In widescreen the picture is 200 rows high and as wide as the shape asks: 356
-columns for 16:9 with square pixels, 428 with `crt` pixels, up to 2048. Rooms
+columns for 16:9 with square pixels, 428 with the original pixel shape, up to 2048. Rooms
 the original shows as one fixed screen stay 320 wide, centred.
 [docs/WIDESCREEN.md](docs/WIDESCREEN.md) says what the picture shows beside
 the original screen.
 
 </details>
 
-The game reads existing `integer_scaling` preferences and still accepts
-`--integer`, `--integer-scaling on|off` and `--linear`. The settings file uses
-`scaling` the next time you save. Settings and unlocked levels stay in their usual folder.
+### Packs of artwork
 
-### Optional HD tiles
-
-Load a pack with `--pack DIR` and enable **HD tiles** or use `--hd-tiles on`.
-Packs can replace each level's tiles and backdrop. Missing entries retain the
-original art. Export, validation and generated test packs are documented in
-[Named level art](docs/pack-presentation.md).
+Load a pack with `--pack DIR` and switch **Pack artwork** on. A pack can replace level tiles and
+backdrops, sprites, the world map, the HUD, text and music. What it leaves out stays original, and
+painted pictures follow the game's fades and its dark rooms. [Packs](docs/pack-presentation.md)
+says how to export, check and test one.
 
 ## How accurate is it?
 
@@ -386,10 +384,9 @@ byte. The details matter, so here they are without rounding up:
   a respawn, the level exit and tally, game over and the ending. Compared in
   each: the game's whole state at every tick, the picture of every frame, and
   the sequence of pictures shown, fades and screens included.
-- **Random input**: with seeded random key presses, 15 of 16 levels stay
-  equal for thousands of ticks. One differs: a particle above the top of the
-  screen takes another path, because in the original its path depends on what
-  was in memory before the level loaded.
+- **Random input**: with seeded random key presses, all 16 levels stay equal for
+  thousands of ticks. One thing is set for that: the memory above the map,
+  which the original leaves to chance, is empty in both.
 - **Sound**: which song and which effect starts when is compared at every
   tick of every scenario. The mixed output of the original audio mode is
   byte-identical with the reference from start-up through the first level in
@@ -450,7 +447,7 @@ then `cmake --build build --config Release`; the program is
 | `PRE2_WERROR` | `OFF` | warnings are errors |
 
 Use the shared engine packager for Windows. The newest checked build goes in `latest/`.
-See [packaging instructions](../engine/docs/devices.md).
+See [packaging instructions](https://github.com/missingno7/definitive_engine/blob/main/docs/devices.md).
 
 </details>
 

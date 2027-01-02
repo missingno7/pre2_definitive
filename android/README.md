@@ -1,6 +1,6 @@
 # Prehistorik 2 packages
 
-Use the [engine packager](../../engine/docs/devices.md) with `android/package.json`.
+Use the [engine packager](https://github.com/missingno7/definitive_engine/blob/main/docs/devices.md) with `android/package.json`.
 The public ID is `org.pre2.definitive`. Choose `--application-id org.missingno7.pre2engine`
 for the tablet build. That choice defaults to ARMv7. Use `--abi` to select an ABI.
 Use `--ttf-source` for the SDL_ttf variant.

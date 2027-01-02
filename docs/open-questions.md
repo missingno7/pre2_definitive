@@ -27,3 +27,11 @@ They are rules of the game, and a comparison with the original fails without the
 | `level_triggers.cpp`, `trap_fill_row` | A rising block leaves foreign tiles behind. |
 | `assets/level.cpp`, `level_cells` | Creatures and pieces above the map meet walls made of the backdrop's bytes. |
 | `audio/core/quirks.hpp` | The mixer reads past a sample and writes a loop end into another channel. |
+
+## To do
+
+- The README's pictures of the settings, the gamepad page, the touch controls and their editor show
+  the interface from before the shared menu. `tools/capture_media.sh` makes the first and the third
+  again, the other two need a capture of their own.
+- Smooth effects and painted packs have been seen on Windows only, in software and with Direct3D. In
+  the dark room a pack of 4x costs about 5 ms more for each wide picture there; no phone was measured.

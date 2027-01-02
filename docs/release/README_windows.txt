@@ -37,38 +37,42 @@ keypad + and -, and the backslash key.
 A gamepad works too: D-pad or left stick move, A jumps, X and the right
 trigger strike, B and the left shoulder strike upwards, Y and the right
 shoulder look around, Start opens the pause dialog, Back pauses. The stick
-pushed up aims a strike but does not jump (Gamepad: Stick up jumps).
+pushed up aims a strike but does not jump (Game: Jump with stick).
 
 
 Settings
 --------
 F10 opens the settings while the game is paused; changes apply at once and
-are saved. The tabs:
-  Display    Mode: faithful (the original picture), enhanced, or widescreen
+are saved. The pages:
+  Picture    fullscreen, image filter, scaling, pixel shape, vsync, frame cap;
+             Interpolation (smooth movement) and Smooth effects (fades, wipes
+             and the iris between the original's steps, in full colour and
+             detail), and Pack artwork.
+  Sound      the volumes, Directional sound (effects come from where they
+             happen on screen) and Audio: enhanced (default; the original's
+             music and effects, note for note, mixed in stereo at your sound
+             device's quality) or original (the DOS game's own 8-bit mix,
+             exactly).
+  Game       Mode: faithful (the original picture), enhanced, or widescreen
              (a wider picture that shows more of the level beside the
-             original screen). Smooth movement, smooth transitions and
-             smooth palette fades can be switched on here, and so can the
-             modern camera: a camera that follows the hero closely and looks
+             original screen). Interpolation and Smooth effects need one of
+             the last two.
+             Modern camera: a camera that follows the hero closely and looks
              ahead, in place of the original's. It is the game's own camera,
              so the game plays a little differently with it; it is off by
              default.
-  Window     fullscreen, window size, vsync, scaling and filtering.
-  Game       Simulation: classic (the original game, the default) or
+             Simulation: classic (the original game, the default) or
              widescreen. Widescreen changes the game itself: with the
              widescreen picture, creatures wake and fight across the whole
              wide view. It takes effect at the next level start.
              Responsive controls: short taps and early presses count (on by
              default); off reads the keys as the original does.
-             Skip intro: fire ends the two title screens at start-up
+             Allow intro skip: fire ends the two title screens at start-up
              (off by default).
-  Audio      Audio: enhanced (default; the original's music and effects,
-             note for note, mixed in stereo at your sound device's quality)
-             or original (the DOS game's own 8-bit mix, exactly). With
-             enhanced audio: music volume, effects volume, and spatial
-             effects (sounds come from where they happen on screen).
   Keys       what the hero can do, with a primary and a secondary key each.
              Choose a field, press the new key. Delete clears it.
   Gamepad    the same for the buttons of a gamepad.
+  Touch      whether the touch controls are shown, and where they lie.
 Every setting can also be given for one run on the command line, for example
   --mode widescreen --aspect 21:9 --audio original
 (pre2_definitive.txt lists them all).
@@ -79,11 +83,10 @@ Options
 Start pre2_definitive.exe from a command prompt with:
   --data DIR           folder with the original game files
   --fullscreen         start fullscreen
-  --integer            integer scaling
   --linear             linear filtering (default: nearest)
-  --scaling MODE       fit (default), integer or stretch
+  --scale MODE         fit (default), integer or stretch
   --filter MODE        nearest, linear, pixel-art or contour
-  --hd-tiles on        use optional indexed tile sheets where available
+  --pack DIR --pack-artwork on   use a pack of artwork
   --no-vsync           do not wait for the display
   --no-audio           no sound
   --help               list the options

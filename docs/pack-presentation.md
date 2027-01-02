@@ -1,90 +1,60 @@
-# Named game art
+# Packs of artwork
 
-Run `pre2_definitive --data DIR --export-pack OUT` to make a private catalog
-from your local data. Use `--test-pack OUT` for generated replacements at 1×,
-2× and 4×. Use `--check-pack OUT` to validate a directory. Supply one or more
-`--pack DIR` arguments and enable **HD tiles** or pass `--hd-tiles on`.
-The original numbered BMP sheets have been removed.
+The format and the commands are the engine's
+([packs](https://github.com/missingno7/definitive_engine/blob/main/docs/packs.md)). This page says
+what this game adds.
 
-The catalog declares each level's background tiles and backdrop, sprite cels,
-the world map, the gorilla's five roles and whole poses, HUD art, and credits and menu glyphs.
-The named player clips follow the original script cursor, including its
-repeated frames. Their shared canvas is anchored on the player's native pivot.
-Other actors still publish the individual cels their rules select.
+`pre2_definitive --data DIR --export-pack OUT` writes a private catalog of your own game files.
+`--test-pack OUT` makes generated art of 1x, 2x and 4x, `--check-pack DIR` checks a pack. Load one or
+more with `--pack DIR` and switch **Pack artwork** on (`--pack-artwork on`).
 
-The planar compositor records terrain source coordinates after applying the native
-animation, retained tile ring, mask, camera and shake. The enhanced picture
-uses the engine's `place_art` and straight-alpha `over` to sample and blend
-pack images at those coordinates. Sprites, foreground tiles,
-OR-plotted points, HUD and transition cuts still cover the same pixels. The
-live palette includes the current fade. Paint with an alpha channel if a
-replacement should blend into the faithful picture.
+## What can be replaced
 
-Painted art keeps its colours in full light and needs no version for the dark. When the palette
-differs from the one of the level or screen, `render/painted_light` finds the change of light with
-the engine's `ColorShift` and applies it to the art: fades end in black, and the dark room turns
-blue. The change is found once per palette for each of three kinds of art (terrain with backdrops
-and the map, sprites, HUD and text), and the original's colours count as often as they occur there.
-`render_painted_light` holds how near the result is to the live picture.
+Background tiles and backdrop of each level, every sprite cel, the clips of the hero, the five
+parts of the gorilla and its whole poses, the world map, the art of the HUD, and the letters of the
+credits and menus. Foreground tiles, points, the title pictures and the pattern behind the menus
+stay original.
 
-The gorilla replaces as one draw only when all five parts share an uninterrupted
-native draw pass. An intervening dot, missing part, rear-margin clip or special
-planar pass falls back to the parts. Original flash and blink use the indexed
-passes so their masks keep the VGA effects.
+- **Terrain** keeps the original's animation, masks, camera and shake: the picture remembers for
+  each pixel which place of which tile or backdrop it shows, and the pack's art is laid there.
+  Sprites, points, the HUD and transitions cover the same pixels as before.
+- **The hero's clips** follow the original script, with its repeated frames. Their shared canvas is
+  anchored on his own pivot. Other actors show the single cels that their rules choose.
+- **The gorilla** is one picture only when all five parts are drawn in one go. A point between them,
+  a missing part or a special drawing pass falls back to the parts.
+- **Flash and blink** use the original's masks, never the pack.
+- **The world map** lies behind the stage marker, which uses the cel of its own. Between two steps
+  of the scroll both move by a fraction at the density of the pack. The narrow map keeps its right
+  margin of eight columns.
 
-`world-map` replaces the background. The stage marker uses its regular actor
-cel binding. The renderer samples this map at its logical scroll position,
-composites both layers with the live palette, then filters the fractional
-offset at the active pack density. The narrow map keeps its eight-column
-right margin. Smooth transitions governs these screen scrolls. MODE and
-ENTER CODE captions stay anchored over the moving motif.
+Packs work in every mode. Art that is denser than the original is not put through the image filters
+that enlarge pixels.
 
-Faithful mode keeps the authored viewport, HUD and stepped timing. It accepts
-packs and interpolates a requested modern camera so its fine steps remain
-visible. Higher-density pack art bypasses the pixel-art enlarger because it
-already supplies the additional pixels. Hidden HUD expands the gameplay
-view and suppresses the strip on the fixed game-over picture.
-Blanked frames suppress all art through the original display gate. Gameplay
-interpolation stops at cuts and wipes because those views have no continuous
-sprite motion between them.
+## Light
 
-`Scene::objects()` exposes the render slot and generation, the authored level
-record, the gorilla's part roles, owner and painter order, overlay attachment,
-blink and hit clocks, and the HUD positions. `Scene::text()` exposes credits,
-HUD numbers, tally lines and mode and code captions at their original
-advances. Debris carries the pickup role once it is eligible for contact. Sound commands keep
-their position at the trigger and add the source's slot, generation and
-level epoch where available. The enhanced mix stays the default for fresh
-settings. Saved choices still apply.
+Indexed art takes the live palette. Painted art keeps its own colours in full light and needs no
+version for the dark: when the palette differs from the one of the level or screen,
+`render/painted_light` finds the change of light with the engine's `ColorShift` and applies it, with
+exact and with smooth effects. Fades end in black, and the dark rooms turn blue.
 
-Motion uses the engine's scalar, camera and attachment sampling. Pre2 keeps
-its pose selection in `render/motion.cpp`. A regular sprite can take over
-from a margin record of the same authored object, and the old record that
-reappears after a creature dies starts fresh. Run-ahead keeps the published
-sprite list while borrowing the player's next cel. It can insert the
-overlay ahead of the published picture and shift the dot order with it.
-The general scene sampler instead uses the newer list and matches live
-identities. Using it directly would change which cels are visible before
-the next publication and where foreground tiles are drawn.
+The change is found once for each palette and for each of three kinds of art: terrain with
+backdrops and the map, sprites, and the HUD with text. The original's colours count as often as they
+occur in that kind, with a small share for every other, so that art with more colours than the
+original keeps to the whole palette. With each colour counted once the terrain would be about half
+as near, with one change for all kinds the HUD. `render_painted_light` says how near it is: about 15 to 20 of 255 on average in the darkest
+room, where art left alone is 60 to 110 away.
 
-The `engine_tiles` test checks a 2× copy pixel for pixel in the faithful and
-wider views. It then changes every other subpixel and checks that the HUD
-stays intact. It also checks a backdrop-only pack, removal of the pack, a
-2× whole gorilla and pixel-exact fallback when a dot interrupts the parts.
-The test checks fractional map translations at densities 1× through 4× in narrow and
-wide views, and requires exact equality for a native-density pack of the
-original map and marker. It also checks camera debug with a pack in faithful
-and interpolated wide views.
+Transitions cover painted art like any other ([transitions](ARCHITECTURE.md#transitions)).
 
 ## Music
 
-The pack catalog names each original tracker module under `music/`. Exports
-use the game's enhanced stereo mixer at 48 kHz through the first repeated
-tracker row, with the return frame in `loopStart`. The score still runs on
-the original tracker clock during replacement playback.
+The catalog names each tune under `music/`. An export is the enhanced stereo mix at 48 kHz up to
+the first repeated row, with the place where it returns in `loopStart`. The score still runs on the
+original's clock while a replacement plays.
 
-A replacement follows the song change and the normal volume, fade and
-pause controls. The original faithful mixer combines music and effects into
-one 8-bit block. A song with replacement music uses the enhanced effects
-mixer during playback so the original music is absent from the mix. The
-saved mixer choice applies again with the next unmodified tune.
+A replacement follows the change of songs and the normal volume, fade and pause. The original mixer
+makes one block of music and effects, so a song with a replacement uses the enhanced mixer for the
+effects while it plays. The player's choice holds again with the next tune that has none.
+
+The catalog lists the sound effects under `sound/` to listen to. The program does not play
+replacements for them.

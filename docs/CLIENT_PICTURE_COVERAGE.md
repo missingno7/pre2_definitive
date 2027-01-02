@@ -1,19 +1,23 @@
-# Original picture coverage at the SDL renderer
+# Pictures at the display
 
-| Player path | Before | After |
+The engine's pictures are compared with the original before they reach SDL
+([verification](VERIFICATION.md)). This page says what is checked of the pixels that a player sees.
+
+| Path | What holds it to the original | Not compared |
 | --- | --- | --- |
-| Desktop default | Faithful at 320×200. `frames.py` compares the original tracer's palette indices and DAC state. `pictures.py` compares displayed RGB hash sequences with documented VGA latch exceptions. Both use the native faithful compositor before SDL. | `client_rgb_desktop` checks the settled SDL pixels against the saved original RGB hashes. |
-| Android default | Window-aspect wide view, classic simulation, motion, transitions, fades and run-ahead on. `render_presenter`, `render_fades` and `run_ahead_pictures` compare native buffers or presentation timing. No default-path original readback. | `client_rgb_touch` exercises the touch presentation defaults on an SDL software 400×200 output, with original coverage for menus, map, play, exit and level 8 boss. The scenario runner uses the original input rules and the saved input sequence. Device GPU output, touch controls and the optional intro skip are outside the picture comparison. |
-| Smooth motion / modern camera | Motion is off on desktop. `render_presenter` checks the earlier endpoint against native faithful pixels. The run-ahead checks compare native delayed and predicted views. Modern camera changes the simulation view. | Settled classic-camera motion is covered by `client_rgb_touch`. Fractional samples and the optional modern camera have no original RGB oracle. |
-| Enhanced 320 / wide view | `render_presenter` checks enhanced 320 with enhancements disabled against native faithful. `render_wide_screens` checks native map/motif apertures and anchored HUD geometry. | The touch test checks the original wide viewport and maps each anchored HUD field back to its original location. Enhanced 320 has no independent new original-output case. |
-| Wide simulation | `headless_margin_state_independent` holds classic simulation fixed and compares state/hash/audio across different margin sources. Widescreen simulation tests cover admission and camera rules. | Same scope. A different simulation has no equivalent original picture sequence. |
-| HD tiles | `engine_tiles` checks generated HD replacements, unchanged elements and the replacement mask against the native picture. | Same coverage. No original HD output exists. |
-| Transitions and fades | The original F/V trace tools use the faithful compositor. `render_fades` checks native fade steps and ranges. | Both SDL tests compare the world-map scroll and exit transition. Between-step RGB interpolation is outside the original comparison. |
-| Filter | `screen_*` and `platform_selftest` exercise SDL scaling with native expectations or synthetic input. | Default nearest at native scale uses original RGB. Linear, pixel-art and contour have no original output comparison. |
-| Pixel shape | Square by default. `platform_selftest` checks 4:3 and wide target rectangles and `screen_*` exercises scaling. | Native-scale square output is covered. CRT pixel shape and resampled output have no original comparison. |
+| Desktop default (faithful, 320 wide) | `client_rgb_desktop`: the pixels read back from SDL against the saved RGB hashes of the original | |
+| Android default (wide, interpolation, smooth effects, run-ahead) | `client_rgb_touch`: the same at 400x200, for menus, map, play, exit and the boss of level 8, at the instant of each of the game's steps | The graphics chip of a device, the touch controls and the skipped intro |
+| Between two steps | `render_presenter` (motion), `render_fades` (colours), `app_openings` (wipes and the iris, for every filter and packs of 1x to 3x), `run_ahead_pictures` | The original has no such pictures |
+| Packs | `engine_tiles` (an equal copy, changed details, the map, the gorilla), `render_painted_light` (painted art in fades and in the dark) | The original has no such pictures |
+| Widescreen | `render_wide_screens` (map, menus, HUD fields), and `client_rgb_touch` for the part the original shows | What lies beside it |
+| Filters, scaling, pixel shape | `screen_*` and `platform_selftest` compare SDL's pixels with a second compositor | |
 
-The wide map adds columns on the left. MODE and ENTER CODE extend their motif on both sides. In these screens the original VGA's eight overscan columns are replaced by artwork. The test hashes the original 312 visible columns from SDL and supplies the known palette-zero overscan to use the unchanged original hash. The gameplay viewport can move within its region when the wide camera clamps. Anchored HUD groups move independently. Dark region borders, mirrored or stretched backdrops, a wide column reveal, and sprites continuing beyond the old blitter edge are distinct options or extensions. The test does not use a pixel tolerance.
+The wide map adds columns on the left, MODE and ENTER CODE extend their motif on both sides, and
+artwork replaces the eight overscan columns of the original's screens. The test hashes the original
+312 visible columns and supplies the known border colour for the rest. In play the part that the
+original shows can move within a wide picture, and the HUD's fields move on their own; the test maps
+each back to its place. It has no tolerance.
 
-Set `PRE2_CLIENT_RGB_REFERENCES` to the saved `build/ht/pref` directory and configure `PRE2_GAME_DATA`. `ctest -R '^client_rgb_' --output-on-failure` selects the two checks. They use read-only original VGA traces and write under the selected build directory. The scenario runner retains the original input and timing pins. The readback reaches the production `Presenter` and `Platform::present_and_read`.
-
-Three settled-frame bugs were fixed. A camera clamped against the map edge moved the classic aperture while the wide backdrop stayed centred. The backdrop now follows the aperture. The interpolating presenter also rebuilt foreground requests at the settled endpoint, changing 29 matched level 8 observations. The endpoint now uses the published requests, including the regression witnesses at ticks 192 and 193. The level 8 boss gauge was anchored to the wide frame edge even with classic simulation. It now follows the classic aperture, including camera-shake and settled samples. Both readback tests detect the player sprite colour swap and one-pixel displacement used in the mutation checks.
+Set `PRE2_CLIENT_RGB_REFERENCES` to the saved `build/ht/pref` directory and configure
+`PRE2_GAME_DATA`. `ctest -R '^client_rgb_' --output-on-failure` selects the two checks. They read
+original VGA traces and write under the build directory.

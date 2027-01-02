@@ -14,7 +14,7 @@ when opened and when their layout changes. Drawing reads the prepared geometry.
 ## Where the delay comes from
 
 The game runs 24.3 frames a second and reads the keys once per frame. A key therefore waits up to
-41 ms until the game sees it. The smooth settings (interpolation, transitions, fades) add one
+41 ms until the game sees it. The smooth settings (interpolation, smooth effects) add one
 whole frame: to move between two pictures the presenter must have both, so it shows the past.
 
 ## Run-ahead
@@ -87,16 +87,14 @@ A button that is of no use is not there, none ever moves by itself, and one unde
 let go. A finger counts on a button up to a third beyond its picture, the nearest one wins, and a
 thumb that rolls from JUMP or either BASH onto another lets go of the first.
 
-`app/touch_editor.hpp` arranges them over the frozen game. Every control has a `TouchSpot`: the corner
-of the screen it is nearest to, its distance from there in thousandths of the screen's shorter side,
-and a size. So an arrangement made on a phone keeps its distances to the thumbs on a tablet.
-Mirroring for the left hand is applied after that; the spots stay as they are.
+The engine's editor arranges them over the frozen game, from the places that
+`app/touch_controls.cpp` gives each at first. A place is the corner of the screen it is nearest to
+and its distance from there, so an arrangement made on a phone keeps its distances to the thumbs on
+a tablet.
 
-- What is dragged slides along the others and the edge of the screen. What grows, or is shown again,
-  pushes the others aside; if there is no room, nothing changes and the panel says so.
-- The menu button cannot be hidden, neither here nor in `settings.json`, so the settings can always
-  be reached. Hidden controls are faint in the editor and may lie anywhere.
-- Nothing counts before *Done*. Back, or a gamepad's button, is *Done* as well; *Cancel* is not.
+- The menu button cannot be hidden, so the settings can always be reached. Hidden controls are
+  faint in the editor.
+- *Cancel* throws the changes away; *Done* and Back keep them.
 - There are no buttons with a free choice of action: every action already has one.
 
 ## Keys and buttons
@@ -131,9 +129,8 @@ buttons. The settings hold a primary and a secondary binding for each.
 | `run_ahead_exact_*` | every level, classic and wide with the modern camera: each picture looked ahead to is the one published, at the same instant, and looking changes nothing |
 | `run_ahead_pictures` | run-ahead shows the delayed presentation's pictures one delay earlier, from the title screens to play |
 | `run_ahead_response` | the next picture reacts to a key at every phase of a frame |
-| `app_models`, `app_pause` | the touch layout on five screen shapes, each button and the rolls between them; LOOK moves the view; giving up a life and ending the game |
-| `app_models` | the editor: places for both hands and back, what is refused, the settings file; 3,000 random drags and presses on five screen shapes leave every control on the screen and none on another |
+| `app_models`, `app_pause` | the touch layout on five screen shapes, each button and the rolls between them; mirrored, hidden and fixed controls; LOOK moves the view; giving up a life and ending the game |
 | `app_pause`, `app_continue` | Touch Controls Off on original screens and dialogs, independent fingers, hidden controls and rotation, and no held input or latches across pause, focus loss or backgrounding |
 | `app_gamepad` | the program with a gamepad alone, from the title screens through a level code to play and new buttons; two gamepads; Nintendo's A and B; new keys; touch controls beside a gamepad |
-| `app_models` | bindings, exchanges and names; 20,000 random changes never lose the menu button; settings of 0.1.1 |
+| `app_models` | bindings, exchanges and names; 20,000 random changes never lose the menu button; the settings file |
 | `runtime_controls` | taps, early presses, strikes upwards, opposite directions, the comparison with the original controls, the demo |
