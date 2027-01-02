@@ -96,7 +96,16 @@ bool Game::request_wide_simulation(u16 width) {
 
 Game::~Game() = default;
 
-Sim Game::sim() { return Sim{*st_, sim_assets_, cfg_, out_, slot_identity_check_.get()}; }
+Sim Game::sim() {
+    Sim result{*st_, sim_assets_, cfg_, out_, slot_identity_check_.get()};
+    if (options_.rule_observer) {
+        result.observer_context = this;
+        result.observe_rule = [](void* context, const RuleObservation& event, const GameState& state) {
+            static_cast<Game*>(context)->options_.rule_observer(event, state);
+        };
+    }
+    return result;
+}
 
 void Game::notify(void* context, const FlowEvent& event) {
     Game& game = *static_cast<Game*>(context);

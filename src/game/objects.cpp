@@ -87,6 +87,7 @@ std::optional<unsigned> alloc_creature(Sim& g) {
             if (creature_slot(g, c).is_free()) {
                 pool_note_use(s, PoolKind::Creature, c);
                 bump_slot_generation(g, creature_slot_number(c));
+                g.report(CreatureSlotReserved{c});
                 return c;
             }
         }
@@ -389,7 +390,7 @@ ScriptStep step_creature_script(Sim& g, CreatureSlot& creature) {
     // quirk: the transform timer's low byte joins the event flags, so while creatures are
     // transformed nearly every frame carries an event for kinds 10 and 11 (entities.md 5 step 4).
     const u8 events = static_cast<u8>(((command >> 8) & 0xE0) | (transform & 0xFF));
-    g.st.scratch.script_frame_flags = events;   // observed by the trace (ScriptFrameFlags)
+    g.report(CreatureScriptStepped{events});
     const u16 frame = frame_number(static_cast<u16>(command + kScriptFrameBase));
     if (transform != 0) {
         if (transform == kTransformShakeAt) g.st.per_life.shake.magnitude = kTransformShake;

@@ -130,8 +130,8 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.dust_head` | `u8` | dust slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
-| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
-| `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
+| `TraceHistory::last_spawned_child` | `u16` | child slot 4FD0h + 12h k | k = 0..11 | starts at 0000h; updated before the charger ground search, which may still fail |
+| `last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `GameState::kNoPreviousPopup` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh), until the first pose places the parts |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
 | `input_log.input_log_cursor` | `u16` | byte offset into the log | kept as the byte offset (entry = cursor / 2) | the 7FCh bound compares the byte offset |

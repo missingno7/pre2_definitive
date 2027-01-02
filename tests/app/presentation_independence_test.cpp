@@ -60,12 +60,12 @@ struct Trace {
     std::vector<Sound> sounds;
 };
 
-u64 digest(const Game& game) {
+u64 digest(const Game& game, const headless::TraceHistory& history) {
     const auto& s = game.state();
     const auto levels = game.levels();
     const auto level = s.level.loaded_level;
     headless::DsImage image;
-    headless::build_ds_image(s, level < levels.size() ? &levels[level] : nullptr, image);
+    headless::build_ds_image(s, level < levels.size() ? &levels[level] : nullptr, history, image);
     def::Digest d;
     for (u8 byte : image.b) d.add(byte);
     for (u8 tile : s.level.map) d.add(tile);
@@ -144,12 +144,16 @@ Trace run(const char* data, const headless::Scenario& scenario, const Variant& m
     require(id != 0, "could not attach virtual pad");
 
     Trace trace;
+    headless::TraceHistory history;
     SessionOptions options;
     options.direct_start = Game::DirectStart{static_cast<u8>(scenario.level), scenario.expert != 0};
     options.audio_observer = [&](const AudioCommand& command) { trace.sounds.push_back(sound(command)); };
+    options.rule_observer = [&](const RuleObservation& event, const GameState& state) {
+        history.observe(event, state);
+    };
     options.observer = [&](const FlowEvent& e, const Game& game) {
         if (e.kind == FlowEventKind::TickEnd || e.kind == FlowEventKind::NestedFrameEnd)
-            trace.steps.push_back({e.kind, game.now(), digest(game), trace.sounds.size()});
+            trace.steps.push_back({e.kind, game.now(), digest(game, history), trace.sounds.size()});
     };
     auto session = std::make_unique<GameSession>(data, program_config(), options);
     auto& audio = platform.audio();

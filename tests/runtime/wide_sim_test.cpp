@@ -449,7 +449,7 @@ void pools_case(const assets::AssetStore& store, u16 width) {
     busy = 0;
     for (unsigned n = 0; n < pool_count(s, PoolKind::Popup); ++n) busy += !popup_at(s, n).is_free();
     check(busy == pool_count(s, PoolKind::Popup), "%s: %u of the pop-ups taken", tag, busy);
-    if (wide) check(s.scratch.last_popup_slot == Scratch::kLastPopupUnset, "wide: LastDebrisSlot after exhaustion %u", s.scratch.last_popup_slot);
+    if (wide) check(s.last_popup_slot == GameState::kNoPreviousPopup, "wide: LastDebrisSlot after exhaustion %u", s.last_popup_slot);
 
     // Points: AllocDebrisRecord until nullptr; SpawnDebrisLine on an exhausted pool.
     unsigned points = 0;

@@ -16,6 +16,7 @@
 #include "game/config.hpp"
 #include "game/levels.hpp"
 #include "game/output.hpp"
+#include "game/rule_observation.hpp"
 #include "game/state.hpp"
 
 namespace pre2 {
@@ -36,6 +37,13 @@ struct Sim {
     const GameConfig& cfg;
     StepOutput& out;
     SlotIdentityCheck* slot_identity_check = nullptr;
+
+    void (*observe_rule)(void*, const RuleObservation&, const GameState&) = nullptr;
+    void* observer_context = nullptr;
+
+    void report(const auto& event) const {
+        if (observe_rule) observe_rule(observer_context, event, st);
+    }
 
     const assets::GameAssets& game_assets() const { return *assets.game; }
     const assets::LevelAssets& level_assets(unsigned level) const { return *assets.levels[level]; }

@@ -146,17 +146,9 @@ const Scalar kScalars[] = {
     // FollowerOverlapMode: the Reach argument of test_hitbox_overlap; the original sets it to 1
     // only while UpdateFollowerSlots or the tree's hit test runs, so it is 0 at every observation.
     {"FollowerOverlapMode", 1, [](const GameState&) -> u32 { return 0; }, nullptr},
-    RO("LastSpawnedChild", 2,
-       s.scratch.last_spawned_child == Scratch::kLastSpawnedUnset ? u16{0} : slot_addr(kSlotCreature0 + s.scratch.last_spawned_child)),
-    RW8("LandingFlag", s.scratch.landing_flag),
-    RW8("LandingDepth", s.scratch.landing_depth),
-    RW16("EffectOriginX", s.scratch.effect_origin_x),
-    RW16("EffectOriginY", s.scratch.effect_origin_y),
-    RW16("EffectFrame", s.scratch.effect_frame),
     RW16("LastEffectTick", s.session.last_effect_tick),
     RO("LastDebrisSlot", 2,
-       s.scratch.last_popup_slot == Scratch::kLastPopupUnset ? u16{0} : slot_addr(kSlotPopup0 + s.scratch.last_popup_slot)),
-    RW8("ScriptFrameFlags", s.scratch.script_frame_flags),
+       s.last_popup_slot == GameState::kNoPreviousPopup ? u16{0} : slot_addr(kSlotPopup0 + s.last_popup_slot)),
     RO("PlayerBoxSpawnIndex", 2, static_cast<u16>(2 * s.level.player_box_spawn_index)),
     // the per-life block 6BC4h..6C0Bh
     RW8("FineScroll", s.per_life.follow.fine_scroll),
@@ -179,7 +171,6 @@ const Scalar kScalars[] = {
     RW16("SpritePassCounter", s.per_life.clock.sprite_pass_counter),
     RW8("ScrollFollowGate", s.per_life.follow.scroll_follow_gate),
     RW8("HorizontalInputHeld", s.per_life.player.horizontal_input_held),
-    RW8("VerticalInputHeld", s.per_life.trace_only.vertical_input_held),
     RW8("JumpCooldown", s.per_life.player.jump_cooldown),
     RW8("LandingBlockTimer", s.per_life.player.landing_block_timer),
     RW16("EnemyTransformTimer", s.per_life.world.enemy_transform_timer),
@@ -187,9 +178,7 @@ const Scalar kScalars[] = {
     RW8("EndSignal", s.per_life.outcome.game_end),
     RW8("LevelEndMode", s.per_life.outcome.level_end),
     RW8("FrameKeptPace", s.per_life.clock.frame_kept_pace),
-    RW8("UnusedCountdown", s.per_life.trace_only.unused_countdown),
     RW8("ShakeMagnitude", s.per_life.shake.magnitude),
-    RW16("StateFrameCounter", s.per_life.trace_only.state_frame_counter),
     RW8("HScrollDir", s.per_life.follow.h_scroll_dir),
     RW8("VScrollActive", s.per_life.follow.v_scroll_active),
     RW16("VScrollTargetRow", s.per_life.follow.v_scroll_target_row),
@@ -199,7 +188,6 @@ const Scalar kScalars[] = {
     RW16("PlatformDeltaX", s.per_life.player.platform_delta_x),
     RW16("PlatformDeltaY", s.per_life.player.platform_delta_y),
     RW8("PlayerOnPlatform", s.per_life.player.on_platform),
-    RW8("BonusCompleteFlag", s.per_life.trace_only.bonus_complete),
     RW8("BonusFlashTimer", s.per_life.bonus.flash_timer),
     fade_flag<LightFade::Darken>("FadeOutActive"),
     fade_flag<LightFade::Brighten>("FadeInActive"),
@@ -488,9 +476,62 @@ void put_level_block(const GameState& s, const assets::LevelAssets* level, DsIma
     d.w16(0x9201, b.boss.boss_y);
 }
 
+struct HistoryField {
+    const char* name;
+    u16 TraceHistory::*value;
+    int width;
+};
+
+constexpr HistoryField kHistoryFields[] = {
+    {"LastSpawnedChild", &TraceHistory::last_spawned_child, 2},
+    {"LandingFlag", &TraceHistory::landing_flag, 1},
+    {"LandingDepth", &TraceHistory::landing_depth, 1},
+    {"EffectOriginX", &TraceHistory::effect_origin_x, 2},
+    {"EffectOriginY", &TraceHistory::effect_origin_y, 2},
+    {"EffectFrame", &TraceHistory::effect_frame, 2},
+    {"ScriptFrameFlags", &TraceHistory::script_frame_flags, 1},
+    {"VerticalInputHeld", &TraceHistory::vertical_input_held, 1},
+    {"UnusedCountdown", &TraceHistory::unused_countdown, 1},
+    {"StateFrameCounter", &TraceHistory::state_frame_counter, 2},
+    {"BonusCompleteFlag", &TraceHistory::bonus_complete, 1},
+};
+
+u32 replace_low_bytes(u32 saved, u32 value, int width) {
+    for (int k = 0; k < width; ++k)
+        saved = (saved & ~(0xFFu << (8 * k))) | (((value >> (8 * k)) & 0xFF) << (8 * k));
+    return saved;
+}
+
 }  // namespace
 
-void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImage& d) {
+void TraceHistory::observe(const RuleObservation& event, const GameState& state) {
+    std::visit([&](const auto& observed) {
+        using Event = std::decay_t<decltype(observed)>;
+        if constexpr (std::is_same_v<Event, LifeReset>) {
+            vertical_input_held = unused_countdown = state_frame_counter = bonus_complete = 0;
+        } else if constexpr (std::is_same_v<Event, PlayerActionSelected>) {
+            vertical_input_held = state.input.held_byte(state.input.input_up || state.input.input_down);
+            state_frame_counter = observed.changed ? 1 : sat_inc16(state_frame_counter);
+            unused_countdown = sat_dec8(static_cast<u8>(unused_countdown));
+        } else if constexpr (std::is_same_v<Event, BonusCompleted>) {
+            bonus_complete = 1;
+        } else if constexpr (std::is_same_v<Event, CreatureSlotReserved>) {
+            last_spawned_child = slot_addr(kSlotCreature0 + observed.index);
+        } else if constexpr (std::is_same_v<Event, CreatureScriptStepped>) {
+            script_frame_flags = observed.events;
+        } else if constexpr (std::is_same_v<Event, HitboxTested>) {
+            landing_flag = observed.landing;
+            if (observed.landing) landing_depth = observed.depth;
+        } else if constexpr (std::is_same_v<Event, ParticleOriginSelected>) {
+            effect_origin_x = observed.x;
+            effect_origin_y = observed.y;
+        } else if constexpr (std::is_same_v<Event, ParticleFrameSelected>) {
+            effect_frame = observed.frame;
+        }
+    }, event);
+}
+
+void build_ds_image(const GameState& s, const assets::LevelAssets* level, const TraceHistory& history, DsImage& d) {
     d.b.fill(0);
     put_level_block(s, level, d);
     for (const Scalar& sc : kScalars) {
@@ -498,6 +539,12 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImag
         const u32 v = sc.get(s);
         if (sc.width == 1) d.w8(off, static_cast<u8>(v));
         else d.w16(off, static_cast<u16>(v));
+    }
+    for (const HistoryField& field : kHistoryFields) {
+        const u16 off = label_off(field.name);
+        const u16 value = history.*field.value;
+        if (field.width == 1) d.w8(off, static_cast<u8>(value));
+        else d.w16(off, value);
     }
     put_slots(s, d);
     const u16 tally = label_off("ItemTallyCounts");
@@ -536,15 +583,23 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImag
     }
 }
 
-int poke_label(GameState& s, const std::string& label, u32 value, int width) {
+int poke_label(GameState& s, TraceHistory& history, const std::string& label, u32 value, int width) {
+    const Label* l = find_label(label);
+    const int w = width ? width : (l && l->width ? l->width : 1);
+    for (const HistoryField& field : kHistoryFields) {
+        if (label != field.name) continue;
+        if (field.value == &TraceHistory::last_spawned_child)
+            throw std::runtime_error("poke: the tool cannot write label " + label);
+        if (w > field.width) throw std::runtime_error("poke: " + label + " wider than its field");
+        u16& saved = history.*field.value;
+        saved = static_cast<u16>(replace_low_bytes(saved, value, w));
+        if (field.value == &TraceHistory::bonus_complete) saved = saved != 0;
+        return w;
+    }
     const Scalar* sc = find_scalar(label);
     if (!sc || !sc->set) throw std::runtime_error("poke: the tool cannot write label " + label);
-    const Label* l = find_label(label);
-    int w = width ? width : (l && l->width ? l->width : 1);
     if (w > sc->width) throw std::runtime_error("poke: " + label + " wider than its field");
-    u32 v = sc->get(s);
-    for (int k = 0; k < w; ++k) v = (v & ~(0xFFu << (8 * k))) | (((value >> (8 * k)) & 0xFF) << (8 * k));
-    sc->set(s, v);
+    sc->set(s, replace_low_bytes(sc->get(s), value, w));
     return w;
 }
 

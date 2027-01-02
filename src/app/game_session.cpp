@@ -34,6 +34,7 @@ GameSession::GameSession(const std::filesystem::path& data_dir, const GameConfig
     game_options.modern_camera = options_.modern_camera;
     game_options.responsive_controls = options_.responsive_controls;
     game_options.observer = options_.observer;
+    game_options.rule_observer = options_.rule_observer;
     game_options.audio_observer = options_.audio_observer;
     game_ = std::make_unique<Game>(store_, config, std::move(game_options));
     render::PresenterAssets pa;

@@ -87,7 +87,7 @@ struct InputState {
 
     // A held input as the original stores it: the source's byte. Every game rule reads only
     // whether an input is held; the byte shows only in the trace and in the per-life copies of
-    // the last poll (PlayerLife::horizontal_input_held, TraceOnlyLife::vertical_input_held).
+    // the last poll (PlayerLife::horizontal_input_held).
     constexpr u8 held_byte(bool held) const {
         if (!held) return 0x00;
         return source == InputSource::Keyboard ? u8{0xFF} : u8{0x01};
@@ -352,16 +352,6 @@ struct WorldLife {
     u16 snow_wind = 0;                // SnowWind: the wind's strength
 };
 
-// Kept for the trace: per-life values the original writes and nothing in the game reads. They
-// are written where the original writes them only because the trace prints them; they go when
-// it stops printing them.
-struct TraceOnlyLife {
-    u16 state_frame_counter = 0;      // StateFrameCounter: frames in the current player state
-    u8 unused_countdown = 0;          // UnusedCountdown: counted down, never set
-    u8 vertical_input_held = 0;       // VerticalInputHeld: up or down held at the last update (as horizontal_input_held)
-    bool bonus_complete = false;      // BonusCompleteFlag: all five BONUS letters taken
-};
-
 struct PerLifeBlock {
     PlayerHealth health{};
     PlayerLife player{};
@@ -372,7 +362,6 @@ struct PerLifeBlock {
     LifeOutcome outcome{};
     FrameClock clock{};
     WorldLife world{};
-    TraceOnlyLife trace_only{};
 };
 
 // ---- F: the rest of the per-life state (ResetLevelState) ------------------------------------
@@ -477,29 +466,6 @@ struct Level9State {
     u16 level9_boss_energy = 0;                   // the hits decrement the low byte only
 };
 
-// ---- T: the original's parameter and result words -------------------------------------------
-//
-// The original passes these between routines in its data segment. The game passes them as
-// parameters and return values; the words are kept here, written where the original writes them,
-// only because the trace observes them. Nothing in the game reads them, except LastDebrisSlot:
-// with a full popup pool the original reads a stale one (kill_creature's quirk).
-// (FollowerOverlapMode is not kept: it is the Reach argument of test_hitbox_overlap, and the
-// original sets it back to 0 before every observation.)
-
-struct Scratch {
-    u8 landing_flag = 0;              // LandingFlag / LandingDepth: the last hitbox test's Overlap
-    u8 landing_depth = 0;
-    u8 last_spawned_child = kLastSpawnedUnset;  // LastSpawnedChild: the last creature placed (written before the charger's ground search)
-    i16 effect_origin_x = 0;          // EffectOriginX/Y, EffectFrame: the last Burst
-    i16 effect_origin_y = 0;
-    u16 effect_frame = 0;
-    u8 last_popup_slot = kLastPopupUnset;  // LastDebrisSlot: popup 0..15; stale when the pool is full
-    u8 script_frame_flags = 0;        // ScriptFrameFlags (F*): the events of the last creature script step
-
-    static constexpr u8 kLastPopupUnset = 0xFF;  // image 0x0000: no popup allocated yet (STATE_MAP)
-    static constexpr u8 kLastSpawnedUnset = 0xFF;  // image 0x0000: no creature spawned yet
-};
-
 // ---- the checkpoint-restart snapshot (RestartFromCheckpoint; level.c) --------------------------
 // The original stores it over ItemTallyCounts..ItemTotal and CellChangeMarks; here it has fields
 // of its own (STATE_MAP.md "Aliasing").
@@ -574,7 +540,9 @@ struct GameState {
     Level5State level5{};
     Level9State level9{};
     // T
-    Scratch scratch{};
+    // If the classic popup pool is full, a later kill still modifies the last allocated slot.
+    static constexpr u8 kNoPreviousPopup = 0xFF;
+    u8 last_popup_slot = kNoPreviousPopup;
     RespawnSnapshot respawn{};
     // X: screen bodies of reused render slots
     ScreenSlotBodies screens{};

@@ -14,6 +14,7 @@
 
 #include "assets/level.hpp"
 #include "core/int.hpp"
+#include "game/rule_observation.hpp"
 #include "game/state.hpp"
 
 namespace pre2::headless {
@@ -42,14 +43,31 @@ inline constexpr u16 kRenderSlots = 0x4F0A;
 inline constexpr u16 kLevelBlock = 0x815E;   // .. 9202h
 inline constexpr u16 kStateBlock = 0x7E5E;   // LoadLevel's copy target (13A5h bytes)
 
+// The comparison remembers values written by DOS but unused by gameplay.
+struct TraceHistory {
+    u16 last_spawned_child = 0;
+    u16 landing_flag = 0;
+    u16 landing_depth = 0;
+    u16 effect_origin_x = 0;
+    u16 effect_origin_y = 0;
+    u16 effect_frame = 0;
+    u16 script_frame_flags = 0;
+    u16 vertical_input_held = 0;
+    u16 unused_countdown = 0;
+    u16 state_frame_counter = 0;
+    u16 bonus_complete = 0;
+
+    void observe(const RuleObservation& event, const GameState& state);
+};
+
 // `level` is the level whose files are loaded (GameState::level.loaded_level), or null before
 // the first LoadLevel. `dots` is the chain-dot snapshot (or null): DebrisRecord as
 // UpdateEffectParticles found it.
-void build_ds_image(const GameState& s, const assets::LevelAssets* level, DsImage& out);
+void build_ds_image(const GameState& s, const assets::LevelAssets* level, const TraceHistory& history, DsImage& out);
 
 // A scenario poke (verification/README.md): writes `width` bytes of `value` at the label, through
 // the typed field it maps to. Throws std::runtime_error for a label the tool cannot write.
 // Returns the width used.
-int poke_label(GameState& s, const std::string& label, u32 value, int width);
+int poke_label(GameState& s, TraceHistory& history, const std::string& label, u32 value, int width);
 
 }  // namespace pre2::headless

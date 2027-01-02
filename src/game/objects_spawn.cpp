@@ -44,7 +44,6 @@ void init_creature(Sim& g, unsigned c, SpawnerRef ref, i16 x, i16 y) {
     const assets::Spawner& spawner = spawner_at(g, ref);
     CreatureSlot& creature = creature_slot(g, c);
     creature.hit_counter = 0;
-    g.st.scratch.last_spawned_child = static_cast<u8>(c);   // observed by the trace (LastSpawnedChild)
     creature.x = x;
     creature.y = y;
     creature.frame = spawner.sprite;
@@ -162,7 +161,6 @@ Placed spawn_charger(Sim& g, SpawnerRef ref) {
     // with them, the offset has advanced and the timer keeps running, so it retries every frame.
     CreatureSlot& creature = creature_slot(g, *c);
     creature.hit_counter = 0;
-    g.st.scratch.last_spawned_child = static_cast<u8>(*c);   // observed by the trace, also when the search fails
     u8& next_offset = g.st.level.player_box_spawn_index;
     const i16 player = player_x(g);
     const i16 x = wrap16(player + tables::kPlayerBoxSpawnOffsets[next_offset & 7]);

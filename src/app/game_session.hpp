@@ -57,6 +57,7 @@ struct SessionOptions {
     // Verification observes the same flow and sound commands as the standalone runtime.
     std::function<void(const FlowEvent&, const Game&)> observer;
     std::function<void(const AudioCommand&)> audio_observer;
+    std::function<void(const RuleObservation&, const GameState&)> rule_observer;
 };
 
 // The picture: 0xFFRRGGBB pixels. pixel_aspect is the presenter's (5:6 for the 200-row pictures,

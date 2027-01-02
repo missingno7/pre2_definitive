@@ -53,6 +53,7 @@ void restore_rising_blocks(Sim& g) {
 void reset_level_state(Sim& g) {
     GameState& s = g.st;
     reset_life_block(s);
+    g.report(LifeReset{});
     restore_level_block(s);     // the level's state block from its template
     s.slots.player.sub_anim_key = kNoIdleVariation;
     s.tile_view.request_full_redraw();

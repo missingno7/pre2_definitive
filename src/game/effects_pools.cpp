@@ -65,7 +65,7 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
         // quirk: pool full: no popup, and LastDebrisSlot keeps the previous one (entities.md 10),
         // which kill_creature then shortens. With growing pools the failure is reported there
         // too (LastDebrisSlot FFh), so no stale popup is shortened.
-        if (s.view.pools_grow()) s.scratch.last_popup_slot = Scratch::kLastPopupUnset;
+        if (s.view.pools_grow()) s.last_popup_slot = GameState::kNoPreviousPopup;
         return std::nullopt;
     }
     const unsigned n = *found;
@@ -77,7 +77,7 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
     popup.x = source.x;
     popup.y = source.y;
     popup.life = kScorePopupLife;   // the blink is not reset: stale from the previous occupant
-    s.scratch.last_popup_slot = static_cast<u8>(n);   // LastDebrisSlot (see effects.hpp)
+    s.last_popup_slot = static_cast<u8>(n);   // LastDebrisSlot (see effects.hpp)
 
     // Only the pickup's on-screen record has a level pickup to retire.
     const auto [role, index] = role_of(source_slot);
@@ -88,10 +88,8 @@ std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slo
 // SpawnEffectBurst.
 unsigned spawn_effect_burst(Sim& g, const Burst& burst, i16 vel_x, i16 vel_y, u16 count) {
     GameState& s = g.st;
-    // The original's parameter words, observed by the trace.
-    s.scratch.effect_origin_x = burst.x;
-    s.scratch.effect_origin_y = burst.y;
-    s.scratch.effect_frame = burst.frame;
+    g.report(ParticleOriginSelected{burst.x, burst.y});
+    g.report(ParticleFrameSelected{burst.frame});
     // Speeds in 1/16 pixel per frame; the fan is computed in 16 bits like the original's.
     i16 speed_x = vel_x;
     i16 speed_y = vel_y;
@@ -145,10 +143,7 @@ u16 random_pickup_frame(Sim& g) {
 bool scatter_player_energy(Sim& g, u8 hearts) {
     GameState& s = g.st;
     const Burst bones{s.slots.player.x, wrap16(s.slots.player.y - kBonesAbovePlayer), kFrameViewEligible | kBonesFrame};
-    // The origin is set before the energy is looked at (observed by the trace also when there is
-    // none to scatter).
-    s.scratch.effect_origin_x = bones.x;
-    s.scratch.effect_origin_y = bones.y;
+    g.report(ParticleOriginSelected{bones.x, bones.y});
     // Six bones per heart plus one per loose piece. quirk: the pieces are added to the low byte
     // only (no carry), and a low byte of 0 scatters nothing. That is not always the plain sum:
     // at full energy the food pieces keep counting past five (food in effects_contacts.cpp), so

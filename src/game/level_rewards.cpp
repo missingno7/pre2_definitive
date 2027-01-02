@@ -77,8 +77,8 @@ void apply_collection_rewards(Sim& g) {
     if (s.game.bonus_letter_mask == kAllBonusLetters) {
         spawn_effect_burst(g, Burst{s.slots.player.x, wrap16(s.slots.player.y - kFridgeDropHeight), kFridgeFrame}, 0, 0, 1);
         s.game.bonus_letter_mask = 0;
-        s.per_life.trace_only.bonus_complete = true;   // observed by the trace
         s.per_life.bonus.flash_timer = kBonusFlashFrames;
+        g.report(BonusCompleted{});
         return;
     }
     if ((s.game.special_item_mask & kUtensilBits) == kUtensilBits) {

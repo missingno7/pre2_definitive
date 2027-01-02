@@ -69,8 +69,7 @@ struct Overlap {
 };
 
 // TestHitboxOverlap: do the sprites in render slots `slot_a` and `slot_b` touch (their frames
-// select FrameWidths / FrameHeights / FrameHotX)? The trace observes the last test's landing in
-// scratch.landing_flag / landing_depth.
+// select FrameWidths / FrameHeights / FrameHotX)?
 Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reach = Reach::Body);
 
 // SpawnDebrisElement: a score popup of sprite `frame` in the first free popup slot (75..90) at the
@@ -78,13 +77,11 @@ Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reac
 // BonusPointTable value to the score (also when the pool is full). Returns the popup's index in
 // the popup pool, or nothing when the pool is full. A popup over a pickup on screen collects that
 // pickup. The original also leaves the index in LastDebrisSlot, which a full pool does not change
-// (the widescreen simulation sets it to "none"): scratch.last_popup_slot, read by kill_creature's
+// (the widescreen simulation sets it to "none"): GameState::last_popup_slot, read by kill_creature's
 // quirk and the trace.
 std::optional<unsigned> spawn_score_popup(Sim& g, u16 frame, unsigned source_slot);
 
-// Where a burst starts and the frame word its particles show (the original passes them in
-// EffectOriginX/Y and EffectFrame, which the trace observes: scratch.effect_origin_x/y and
-// scratch.effect_frame keep the last burst's).
+// Where a burst starts and the frame word its particles show.
 struct Burst {
     i16 x = 0;
     i16 y = 0;

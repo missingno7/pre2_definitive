@@ -182,17 +182,17 @@ plb = [('FineScroll', 'follow.fine_scroll', 'u8'), ('PlayerAltModeFlag', 'player
        ('JumpFrame', 'player.jump_frame', 'u8'), ('FallCounter', 'player.fall_counter', 'u8'),
        ('PlayerActionTicks', 'player.action_ticks', 'u8'), ('AnimTickCounter', 'clock.anim_tick_counter', 'u8'),
        ('SpritePassCounter', 'clock.sprite_pass_counter', 'u16'), ('ScrollFollowGate', 'follow.scroll_follow_gate', 'u8'),
-       ('HorizontalInputHeld', 'player.horizontal_input_held', 'u8'), ('VerticalInputHeld', 'trace_only.vertical_input_held', 'u8'),
+       ('HorizontalInputHeld', 'player.horizontal_input_held', 'u8'),
        ('JumpCooldown', 'player.jump_cooldown', 'u8'), ('LandingBlockTimer', 'player.landing_block_timer', 'u8'),
        ('EnemyTransformTimer', 'world.enemy_transform_timer', 'u16'), ('RespawnState', 'outcome.respawn.frames', 'u8'),
        ('EndSignal', 'outcome.game_end', 'GameEnd'), ('LevelEndMode', 'outcome.level_end', 'LevelEnd'),
-       ('FrameKeptPace', 'clock.frame_kept_pace', 'u8'), ('UnusedCountdown', 'trace_only.unused_countdown', 'u8'),
-       ('ShakeMagnitude', 'shake.magnitude', 'u8'), ('StateFrameCounter', 'trace_only.state_frame_counter', 'u16'),
+       ('FrameKeptPace', 'clock.frame_kept_pace', 'u8'),
+       ('ShakeMagnitude', 'shake.magnitude', 'u8'),
        ('HScrollDir', 'follow.h_scroll_dir', 'FollowDir'), ('VScrollActive', 'follow.v_scroll_active', 'u8'),
        ('VScrollTargetRow', 'follow.v_scroll_target_row', 'i16'), ('AirborneFlag', 'player.ground_contact', 'GroundContact'),
        ('SnowWind', 'world.snow_wind', 'u16'), ('ShakeRows', 'shake.rows', 'i16'),
        ('PlatformDeltaX', 'player.platform_delta_x', 'i16'), ('PlatformDeltaY', 'player.platform_delta_y', 'i16'),
-       ('PlayerOnPlatform', 'player.on_platform', 'bool'), ('BonusCompleteFlag', 'trace_only.bonus_complete', 'bool'),
+       ('PlayerOnPlatform', 'player.on_platform', 'bool'),
        ('BonusFlashTimer', 'bonus.flash_timer', 'u8'), ('FadeOutActive', 'lights.fade', 'LightFade'),
        ('FadeInActive', 'lights.fade', 'LightFade'), ('PaletteFadeStep', 'lights.fade_step', 'u8'),
        ('LightsOffFlag', 'lights.off', 'bool'), ('BossCounter', '@boss.fight.aggression', 'u8'),
@@ -204,8 +204,6 @@ for lab, f, t in plb:
         note += '; byte reads = low byte'
     if lab == 'BossAnimLatch':
         note += '; 0000h -> kNoBossAnim'
-    if lab == 'UnusedCountdown':
-        note += '; written, never read'
     if t == 'bool':
         note += '; the game writes 0 and 1 only'
     if lab == 'RespawnState':
@@ -217,6 +215,10 @@ for lab, f, t in plb:
     if lab == 'FadeInActive':
         note = 'set during LightFade::Brighten'
     st(lab, S + (f[1:] if f.startswith('@') else 'per_life.' + f), t, note)
+own('VerticalInputHeld', 'TraceHistory', 'up or down at player input selection')
+own('UnusedCountdown', 'TraceHistory', 'zero unless set by a scenario poke')
+own('StateFrameCounter', 'TraceHistory', 'steps since facing or selected action changed')
+own('BonusCompleteFlag', 'TraceHistory', 'set by the BONUS reward, cleared at life reset')
 st('ExtraLifeBlocks', S + 'game.extra_life_blocks', 'u16', '')
 st('ScoreLow', S + 'game.score', 'u32', 'low word')
 st('ScoreHigh', S + 'game.score', 'u32', 'high word')
@@ -260,17 +262,17 @@ for lab, f, t in [('Level5HitRecoil', 'tree_hit_recoil', 'u8'), ('Level5HitsLeft
                   ('Level5PartBPose', 'tree_branch_b_pose', 'u8'), ('Level5PartAPose', 'tree_branch_a_pose', 'u8'),
                   ('Level5StepTimer', 'tree_step_timer', 'u8'), ('Level5StepsLeft', 'tree_steps_left', 'u8')]:
     st(lab, S + 'level5.' + f, t, 'L5')
-st('LastSpawnedChild', S + 'scratch.last_spawned_child', 'u8', 'child index; see Pointer-valued fields; trace only (the spawners return the creature)')
-st('LandingFlag', S + 'scratch.landing_flag', 'u8', 'trace only (test_hitbox_overlap returns Overlap)')
-st('LandingDepth', S + 'scratch.landing_depth', 'u8', 'trace only (test_hitbox_overlap returns Overlap)')
+own('LastSpawnedChild', 'TraceHistory', 'last creature slot reserved, even when the charger search fails')
+own('LandingFlag', 'TraceHistory', 'whether the last hitbox test registered a landing')
+own('LandingDepth', 'TraceHistory', 'depth of the last registered landing, unchanged by a miss')
 st('BiosSeed', 'cfg.password_seed', 'u16', 'GameConfig, reference 0020h (unresolved.md M1)')
 ns('BiosSeedReady', 'cache flag of the BIOS hash; the seed is the GameConfig constant')
-st('EffectOriginX', S + 'scratch.effect_origin_x', 'i16', 'trace only (spawn_effect_burst takes a Burst)')
-st('EffectOriginY', S + 'scratch.effect_origin_y', 'i16', 'trace only (spawn_effect_burst takes a Burst)')
-st('EffectFrame', S + 'scratch.effect_frame', 'u16', 'trace only (Burst; the taken pickup\'s word)')
+own('EffectOriginX', 'TraceHistory', 'last particle origin selected')
+own('EffectOriginY', 'TraceHistory', 'last particle origin selected')
+own('EffectFrame', 'TraceHistory', 'last burst or taken pickup frame word')
 st('LastEffectTick', S + 'session.last_effect_tick', 'u16', 'never reset')
-st('LastDebrisSlot', S + 'scratch.last_popup_slot', 'u8', 'popup index; see Pointer-valued fields')
-st('ScriptFrameFlags', S + 'scratch.script_frame_flags', 'u8', 'F*; trace only (run_creature_handler takes the events)')
+st('LastDebrisSlot', S + 'last_popup_slot', 'u8', 'popup index; see Pointer-valued fields')
+own('ScriptFrameFlags', 'TraceHistory', 'events from the last creature script step')
 st('PlayerBoxSpawnIndex', S + 'level.player_box_spawn_index', 'u8', 'entry 0..7 (= byte offset / 2)')
 st('BossStateTimer', S + 'boss.boss_state_timer', 'u16', 'L*')
 st('BossOpByte', S + 'boss.boss_op_byte', 'u8', 'L*')

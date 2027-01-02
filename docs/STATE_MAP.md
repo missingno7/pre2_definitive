@@ -346,7 +346,7 @@ Conventions:
 | SpritePassCounter | F | `s.per_life.clock.sprite_pass_counter` | `u16` | per-life block; byte reads = low byte |
 | ScrollFollowGate | F | `s.per_life.follow.scroll_follow_gate` | `u8` | per-life block |
 | HorizontalInputHeld | F | `s.per_life.player.horizontal_input_held` | `u8` | per-life block; InputState::held_byte (FFh or 01h) |
-| VerticalInputHeld | F | `s.per_life.trace_only.vertical_input_held` | `u8` | per-life block |
+| VerticalInputHeld | F | owned by TraceHistory |  | up or down at player input selection |
 | JumpCooldown | F | `s.per_life.player.jump_cooldown` | `u8` | per-life block |
 | LandingBlockTimer | F | `s.per_life.player.landing_block_timer` | `u8` | per-life block |
 | EnemyTransformTimer | F | `s.per_life.world.enemy_transform_timer` | `u16` | per-life block; byte reads = low byte |
@@ -354,9 +354,9 @@ Conventions:
 | EndSignal | F | `s.per_life.outcome.game_end` | `GameEnd` | per-life block |
 | LevelEndMode | F | `s.per_life.outcome.level_end` | `LevelEnd` | per-life block |
 | FrameKeptPace | F | `s.per_life.clock.frame_kept_pace` | `u8` | per-life block |
-| UnusedCountdown | F | `s.per_life.trace_only.unused_countdown` | `u8` | per-life block; written, never read |
+| UnusedCountdown | F | owned by TraceHistory |  | zero unless set by a scenario poke |
 | ShakeMagnitude | F | `s.per_life.shake.magnitude` | `u8` | per-life block |
-| StateFrameCounter | F | `s.per_life.trace_only.state_frame_counter` | `u16` | per-life block |
+| StateFrameCounter | F | owned by TraceHistory |  | steps since facing or selected action changed |
 | HScrollDir | F | `s.per_life.follow.h_scroll_dir` | `FollowDir` | per-life block |
 | VScrollActive | F | `s.per_life.follow.v_scroll_active` | `u8` | per-life block |
 | VScrollTargetRow | F | `s.per_life.follow.v_scroll_target_row` | `i16` | per-life block |
@@ -366,7 +366,7 @@ Conventions:
 | PlatformDeltaX | F | `s.per_life.player.platform_delta_x` | `i16` | per-life block |
 | PlatformDeltaY | F | `s.per_life.player.platform_delta_y` | `i16` | per-life block |
 | PlayerOnPlatform | F | `s.per_life.player.on_platform` | `bool` | per-life block; the game writes 0 and 1 only |
-| BonusCompleteFlag | F | `s.per_life.trace_only.bonus_complete` | `bool` | per-life block; the game writes 0 and 1 only |
+| BonusCompleteFlag | F | owned by TraceHistory |  | set by the BONUS reward, cleared at life reset |
 | BonusFlashTimer | F | `s.per_life.bonus.flash_timer` | `u8` | per-life block |
 | FadeOutActive | F | `s.per_life.lights.fade` | `LightFade` | set during LightFade::Darken |
 | FadeInActive | F | `s.per_life.lights.fade` | `LightFade` | set during LightFade::Brighten |
@@ -454,17 +454,17 @@ Conventions:
 | Level5PartAPose | L5 | `s.level5.tree_branch_a_pose` | `u8` | L5 |
 | Level5StepTimer | L5 | `s.level5.tree_step_timer` | `u8` | L5 |
 | Level5StepsLeft | L5 | `s.level5.tree_steps_left` | `u8` | L5 |
-| LastSpawnedChild | T | `s.scratch.last_spawned_child` | `u8` | child index; see Pointer-valued fields; trace only (the spawners return the creature) |
-| LandingFlag | T | `s.scratch.landing_flag` | `u8` | trace only (test_hitbox_overlap returns Overlap) |
-| LandingDepth | T | `s.scratch.landing_depth` | `u8` | trace only (test_hitbox_overlap returns Overlap) |
+| LastSpawnedChild | T | owned by TraceHistory |  | last creature slot reserved, even when the charger search fails |
+| LandingFlag | T | owned by TraceHistory |  | whether the last hitbox test registered a landing |
+| LandingDepth | T | owned by TraceHistory |  | depth of the last registered landing, unchanged by a miss |
 | BiosSeed | S | `cfg.password_seed` | `u16` | GameConfig, reference 0020h (unresolved.md M1) |
 | BiosSeedReady | S | not state |  | cache flag of the BIOS hash; the seed is the GameConfig constant |
-| EffectOriginX | T | `s.scratch.effect_origin_x` | `i16` | trace only (spawn_effect_burst takes a Burst) |
-| EffectOriginY | T | `s.scratch.effect_origin_y` | `i16` | trace only (spawn_effect_burst takes a Burst) |
-| EffectFrame | T | `s.scratch.effect_frame` | `u16` | trace only (Burst; the taken pickup's word) |
+| EffectOriginX | T | owned by TraceHistory |  | last particle origin selected |
+| EffectOriginY | T | owned by TraceHistory |  | last particle origin selected |
+| EffectFrame | T | owned by TraceHistory |  | last burst or taken pickup frame word |
 | LastEffectTick | S (never reset) | `s.session.last_effect_tick` | `u16` | never reset |
-| LastDebrisSlot | T | `s.scratch.last_popup_slot` | `u8` | popup index; see Pointer-valued fields |
-| ScriptFrameFlags | F* | `s.scratch.script_frame_flags` | `u8` | F*; trace only (run_creature_handler takes the events) |
+| LastDebrisSlot | T | `s.last_popup_slot` | `u8` | popup index; see Pointer-valued fields |
+| ScriptFrameFlags | F* | owned by TraceHistory |  | events from the last creature script step |
 | PlayerBoxSpawnIndex | L | `s.level.player_box_spawn_index` | `u8` | entry 0..7 (= byte offset / 2) |
 | PlayerBoxSpawnOffsets | C | table -> see TABLE_MAP |  | emitted: kPlayerBoxSpawnOffsets |
 | BonusPointTable | C | table -> see TABLE_MAP |  | emitted: kBonusPointTable |
@@ -653,8 +653,8 @@ s8(b); `p += 2` in a word heap is `index += 1`. The others are defined in record
 | `PoolSlot::link` (+9) | `PickupRef` | effect source 8F1Dh + 7k | (p - 8F1Dh) / 7 | FFFFh = `PickupRef::kNone` (particles) |
 | `TerrainSlot::link` (+9) | `TerrainRef` | terrain record 9107h + 0Fh k | (p - 9107h) / 0Fh | never read; L5 fill writes FFFFh |
 | `life.dust_head` | `u8` | dust slot 4F76h + 12h k | k = 0..4 (slot 6 + k) | ResetLevelState: 4F76h -> 0 |
-| `scratch.last_spawned_child` | `u8` | child slot 4FD0h + 12h k | k = 0..11 | image 0000h -> `Scratch::kLastSpawnedUnset` (FFh); written before SpawnChildOnPlayerBox's ground search, which may still fail; read only by the trace (the spawners return the creature) |
-| `scratch.last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `Scratch::kLastPopupUnset` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
+| `TraceHistory::last_spawned_child` | `u16` | child slot 4FD0h + 12h k | k = 0..11 | starts at 0000h; updated before the charger ground search, which may still fail |
+| `last_popup_slot` | `u8` | popup slot 5450h + 12h k | k = 0..15 | image 0000h -> `GameState::kNoPreviousPopup` (FFh); stale (previous popup) when the pool is full: DestroyObjectWithDebris then shortens that popup's life. Unset + full pool: the original writes ds:000Ch (unused DATA), a no-op here |
 | `boss.boss_strike_arm_slot`, `boss_guard_arm_slot`, `boss_head_slot` | `u8` | render slot 5648h + 12h k | render slot number 103 + k | image 0000h -> `kBossPartUnset` (FFh), until the first pose places the parts |
 | `level.player_box_spawn_index` | `u8` | byte offset 0..0Eh into PlayerBoxSpawnOffsets | offset / 2 | `(bx + 2) & 0Fh` -> `(i + 1) & 7` |
 | `input_log.input_log_cursor` | `u16` | byte offset into the log | kept as the byte offset (entry = cursor / 2) | the 7FCh bound compares the byte offset |

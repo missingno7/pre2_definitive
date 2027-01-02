@@ -51,18 +51,19 @@ static_assert(all_nonzero(tables::kKillPopupCounts), "kill_creature: a popup cou
 // The popup LastDebrisSlot still names after a spawn found the pool full: the last one spawned
 // (classic; it may have been freed since), or none (never set, or the widescreen simulation).
 std::optional<unsigned> stale_popup(const GameState& s) {
-    if (s.scratch.last_popup_slot == Scratch::kLastPopupUnset) return std::nullopt;
-    return s.scratch.last_popup_slot;
+    if (s.last_popup_slot == GameState::kNoPreviousPopup) return std::nullopt;
+    return s.last_popup_slot;
 }
 
 }  // namespace
 
 // TestHitboxOverlap. Each sprite's box is its frame's width and height, standing on its Y (the
 // feet) around its hot spot. Coordinates are 16-bit words compared as signed.
-Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reach_mode) {
-    GameState& s = g.st;
+namespace {
+
+Overlap measure_overlap(const Sim& g, unsigned slot_a, unsigned slot_b, Reach reach_mode) {
+    const GameState& s = g.st;
     Overlap result;
-    s.scratch.landing_flag = 0;   // LandingFlag / LandingDepth: observed by the trace
     const SlotHeader& a = s.slots.header(slot_a);
     const SlotHeader& b = s.slots.header(slot_b);
     if (distance(a.x, b.x) >= kHitboxReachX) return result;
@@ -90,8 +91,6 @@ Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reac
         if (falling_fast || shallow) {
             result.landing = true;
             result.landing_depth = depth;
-            s.scratch.landing_flag = 1;
-            s.scratch.landing_depth = result.landing_depth;
         }
     }
 
@@ -107,6 +106,14 @@ Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reac
     if (reach_mode == Reach::Body) reach >>= 1;
     const i16 left_end = left + reach;
     result.touching = left_end > right;
+    return result;
+}
+
+}  // namespace
+
+Overlap test_hitbox_overlap(Sim& g, unsigned slot_a, unsigned slot_b, Reach reach_mode) {
+    const Overlap result = measure_overlap(g, slot_a, slot_b, reach_mode);
+    g.report(HitboxTested{result.landing, result.landing_depth});
     return result;
 }
 

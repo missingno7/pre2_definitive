@@ -390,7 +390,7 @@ Pass pickup_contact(Sim& g, PoolSlot& p, unsigned slot) {
     // The record is taken (a bouncing big bonus puts its frame word back). The original keeps the
     // word in EffectFrame, observed by the trace.
     const u16 taken_frame = p.frame;
-    g.st.scratch.effect_frame = taken_frame;
+    g.report(ParticleFrameSelected{taken_frame});
     // The identity is settled once the handler has decided (scene.hpp (b)): the record is gone
     // unless the handler put it back, and one put back keeps its identity. So the word is
     // written here without set_slot_frame.

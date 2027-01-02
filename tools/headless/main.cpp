@@ -216,6 +216,7 @@ private:
     std::size_t records_ = 0;        // T/N/P records written here
     bool past_ref_records_ = false;  // all but the reference's last written: the assist is not pinned
     DsImage ds_;
+    TraceHistory history_;
     TraceInput in_;
     std::vector<AudioCommand> audio_;
 
@@ -287,7 +288,7 @@ void Runner::record(char tag, const std::string& key, bool nested) {
     }
     if (ref_records_ != 0 && ++records_ + 1 >= ref_records_) past_ref_records_ = true;
     const GameState& s = game_->state();
-    build_ds_image(s, level_assets(s.level.loaded_level), ds_);
+    build_ds_image(s, level_assets(s.level.loaded_level), history_, ds_);
     in_.ds = &ds_;
     in_.st = &s;
     in_.audio = &audio_;
@@ -319,7 +320,7 @@ void Runner::tick_begin() {
     last_tick_ns_ = now_ns_ + ref_load_ns_;
     for (const Poke& p : sc_.pokes) {
         if (p.seg != seg_ || p.tick != tick_) continue;
-        const int w = poke_label(s, p.label, p.value, p.width);
+        const int w = poke_label(s, history_, p.label, p.value, p.width);
         marker("poke %s=%0*X", p.label.c_str(), 2 * w, static_cast<unsigned>(p.value));
     }
     if (auto it = pins_.find({seg_, tick_}); it != pins_.end()) s.clocks.slow_tick_count = it->second;
@@ -729,6 +730,9 @@ int Runner::run() {
         go.direct_start = ds;
     }
     go.observer = [this](const FlowEvent& e, const Game&) { on_event(e); };
+    go.rule_observer = [this](const RuleObservation& event, const GameState& state) {
+        history_.observe(event, state);
+    };
     go.collect_scenes = opt_.pictures;
     go.wide_simulation_width = static_cast<u16>(opt_.wide_sim);
     for (const TimedKey& k : sc_.timed) keys_.push_back({k.at_ms * kMs, static_cast<Key>(k.code), k.down});

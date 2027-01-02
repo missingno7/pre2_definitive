@@ -95,6 +95,8 @@ public:
         // Verification and tooling: every audio command, in program order, when the runtime
         // hands it to the engine (with an observer, before each observation point).
         std::function<void(const AudioCommand&)> audio_observer;
+        // Rule events needed by the original-state comparison.
+        std::function<void(const RuleObservation&, const GameState&)> rule_observer;
         // Presentation: keep every publication for take_scenes() (the last one of each instant).
         // Off by default: a caller that only reads scene() needs no history.
         bool collect_scenes = false;
