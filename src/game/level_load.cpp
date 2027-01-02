@@ -248,9 +248,7 @@ void load_level(Sim& g, u8 level) {
     const assets::LevelAssets& la = g.level_assets(level);
     s.level.loaded_level = level;
 
-    // LoadSqzFile(LEVELn) + LoadLevelTileSet: MapRows from LevelMapRowsTable[CurrentLevel].
-    s.level.map_rows = tables::kLevelMapRowsTable[s.game.current_level];
-    if (s.level.map_rows != la.file.map_rows) unreachable_quirk("LoadLevel: level file rows differ from LevelMapRowsTable");
+    s.level.map_rows = la.file.map_rows;
     fill_map_memory(g.st.level, la.file);
 
     // The level's state block.

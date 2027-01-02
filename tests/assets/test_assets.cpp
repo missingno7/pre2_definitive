@@ -67,7 +67,7 @@ const LevelMeta kLevelMeta[] = {
 #include "expected_levels.inc"
 };
 
-u64 fnv1a(const std::vector<u8>& d) {
+u64 fnv1a(std::span<const u8> d) {
     u64 h = 0xCBF29CE484222325ULL;
     for (u8 b : d) h = (h ^ b) * 0x100000001B3ULL;
     return h;
@@ -91,7 +91,7 @@ const Expected* find_expected(const std::string& key) {
 
 std::set<std::string> g_seen;
 
-void check_hash(const std::string& key, const std::vector<u8>& bytes) {
+void check_hash(const std::string& key, std::span<const u8> bytes) {
     const Expected* e = find_expected(key);
     ++g_checks;
     if (!e) {

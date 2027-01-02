@@ -22,17 +22,16 @@ namespace pre2 {
 namespace {
 
 constexpr u8 kMusicTitle = 3;                     // resource slot of PRESENTA.TRK
-constexpr std::size_t kInputLogSeedBytes = 2048;
 
 // The demo shipped with the game (KEYB.SQZ): the input log (value and repeat count per entry,
 // then the end word), the difficulty and the level, in its last two bytes.
 void seed_input_log(Sim& g) {
-    const std::vector<u8>& seed = g.game_assets().input_log_seed;
-    if (seed.size() < kInputLogSeedBytes) unreachable_quirk("ProgramEntry: KEYB.SQZ shorter than 2048 bytes");
+    const auto& seed = g.game_assets().input_log_seed;
+    static_assert(std::tuple_size_v<decltype(assets::GameAssets::input_log_seed)> == 2 * kInputLogEntries + 2);
     InputLog& log = g.st.input_log;
     for (std::size_t i = 0; i < kInputLogEntries; ++i) log.entries[i] = InputLogEntry{seed[2 * i], seed[2 * i + 1]};
-    log.demo_expert_flag = seed[kInputLogSeedBytes - 2];
-    log.demo_start_level = seed[kInputLogSeedBytes - 1];
+    log.demo_expert_flag = seed[seed.size() - 2];
+    log.demo_start_level = seed.back();
 }
 
 // GameConfig::skippable_intro: a fire key (the keyboard group of InputFire) is held. The title

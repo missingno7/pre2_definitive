@@ -1,5 +1,6 @@
 #include "assets/store.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "assets/codec.hpp"
@@ -31,10 +32,11 @@ const char* resource_slot_file(int slot) {
 
 AssetStore::AssetStore(const AssetSource& source) : source_(source) {
     GameAssets& a = assets_;
-    a.input_log_seed = load(source, "KEYB.SQZ");
-    if (a.input_log_seed.size() != 2048) {
+    const std::vector<u8> seed = load(source, "KEYB.SQZ");
+    if (seed.size() != a.input_log_seed.size()) {
         throw AssetError(AssetError::Kind::Corrupt, "KEYB.SQZ", "expected 2048 decoded bytes");
     }
+    std::ranges::copy(seed, a.input_log_seed.begin());
     a.font = decode_font_sheet(load(source, "ALLFONTS.SQZ"));
     a.sprites = decode_sprite_sheet(load(source, "SPRITES.SQZ"));
     a.shared_tiles = decode_tile_sheet(load(source, "UNION.SQZ"), "UNION.SQZ");

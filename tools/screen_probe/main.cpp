@@ -328,7 +328,7 @@ int main(int argc, char** argv) {
             Probe p{store.assets(), sprites, argv[2]};
             p.sa.game = &store.assets();
             // A plausible start-up state: the KEYB.SQZ demo log (level 0, expert 1 in the seed).
-            const std::vector<u8>& seed = store.assets().input_log_seed;
+            const auto& seed = store.assets().input_log_seed;
             for (std::size_t k = 0; k + 1 < 0x7FC && k / 2 < kInputLogEntries; k += 2)
                 p.st->input_log.entries[k / 2] = InputLogEntry{seed[k], seed[k + 1]};
             p.st->input_log.demo_expert_flag = seed[0x7FE];

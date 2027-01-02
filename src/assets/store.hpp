@@ -25,7 +25,8 @@ struct MusicTrack {
 // Everything that does not depend on the level being played. A plain value: replacement assets can
 // be assembled by filling the fields without any file.
 struct GameAssets {
-    std::vector<u8> input_log_seed;   // KEYB.SQZ, 2048 bytes: the attract-demo input log (input.md); first 800h bytes are the log
+    // KEYB.SQZ: input/count pairs, followed by the demo difficulty and stage.
+    std::array<u8, 2048> input_log_seed{};
     FontSheet font;                   // ALLFONTS.SQZ
     SpriteSheet sprites;              // SPRITES.SQZ + frame table
     TileSheet shared_tiles;           // UNION.SQZ, 544 graphics (TileIndexTable values 100h..)
