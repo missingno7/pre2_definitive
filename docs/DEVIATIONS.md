@@ -150,19 +150,13 @@ differences are kept, since they are data:
 
 - File loads take no game time. The original blocks in DOS while the timer interrupt keeps
   running, so the tick counters advance by a machine-dependent amount during a load.
-- The key that opens the MODE or ENTER CODE screen is not that screen's first typed key. On the
-  original machine the load of the screen takes longer than a key press, so the screen starts
-  after the key was released; with loads that take no time it would start with the key still
-  down, and "2" on the title would put a 2 into the code. The program therefore starts these
-  screens as if the key had been released (`GameConfig::load_outlasts_key`, set by the program,
-  clear in the reference configuration that the verification runs use).
-- The late-year credits page (clock year 1996 or later, so on any present-day date) does not
-  damage the attract demo. Its key wait polls the input before any front end, so the original
-  records the idle polls and the key over the head of the shipped demo log; how much depends on
-  the machine's speed, and the first demo is then stage 0 in expert mode with an empty or
-  misaligned recording. The program restores the shipped log when the page ends
-  (`GameConfig::late_year_wait_keeps_demo`, set by the program; clear in the reference
-  configuration, whose year 1995 shows no such page).
+- Live MODE and ENTER CODE screens consume their opening key (`GameConfig::consume_map_opening_key`).
+  They accept a new press on the destination screen. In the reference configuration the scan
+  byte survives the transition as in DOS, where the actual disk and video setup determines
+  whether its release has arrived by the first screen update.
+- The live late-year credits wait reads keys without recording (`GameConfig::record_late_year_input`
+  is clear). DOS uses the same polling routine as gameplay, so the reference mode still writes
+  the wait over the shipped demo. The amount it writes depends on the number of polls.
 - Optional, off by default (`skip_intro`, `GameConfig::skippable_intro`): a fire key held during
   the TITUS picture or the PRESENT title ends it and continues at the point where the titles end
   anyway (fade to black, title music, menu). The original reads no key on either screen.

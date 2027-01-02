@@ -63,14 +63,12 @@ struct SessionOptions {
 // The picture: 0xFFRRGGBB pixels. pixel_aspect is the presenter's (5:6 for the 200-row pictures,
 // the original's 4:3 display; 1 for the 640x480 intro picture); the display settings may show
 // it otherwise (app/display_layout.hpp). `serial` changes whenever the picture does.
-// The configuration the program plays with: the reference configuration, the keyboard rule of
-// live play (GameConfig::load_outlasts_key) and the shipped demo kept across the late-year
-// credits page (GameConfig::late_year_wait_keeps_demo). The program then sets the clock year
-// from the calendar and the skippable intro from the settings (shell/main.cpp).
+// Live menus consume their opening key and the start-up credits leave the demo log alone.
+// The shell sets the calendar year and the intro setting.
 inline GameConfig program_config() {
     GameConfig c;
-    c.load_outlasts_key = true;
-    c.late_year_wait_keeps_demo = true;
+    c.consume_map_opening_key = true;
+    c.record_late_year_input = false;
     return c;
 }
 

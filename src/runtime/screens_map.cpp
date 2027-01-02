@@ -188,8 +188,9 @@ namespace screens_detail {
 void begin_run_callback_map_screen(Sim& g, MapScreenCallback callback) {
     FrontendState& f = g.st.frontend;
     f.frame_callback = callback;
-    // The loads below (CODE.TRK, MOTIF.SQZ) outlast the key press that led here (config.hpp).
-    if (g.cfg.load_outlasts_key) g.st.input.last_scan_code |= kKeyReleasedBit;
+    // Mark the opening key as consumed in the menu's scan byte. Physical key state still
+    // changes only when the player presses or releases a key.
+    if (g.cfg.consume_map_opening_key) g.st.input.last_scan_code |= kKeyReleasedBit;
     activate_resource_slot(g, kMusicFrontEndScreens);
     g.st.video.display_blanked = true;
     f.map_scroll_x = 0;

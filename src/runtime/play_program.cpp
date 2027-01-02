@@ -174,11 +174,6 @@ Pace step_program(Sim& g, const FlowHooks& hooks) {
         case ProgramPhase::LateYearCredits: {
             const Pace p = step_show_late_year_credits(g);
             if (p != Pace::Done) return p;
-            if (g.cfg.late_year_wait_keeps_demo) {
-                // GameConfig::late_year_wait_keeps_demo: the wait's recording is dropped.
-                seed_input_log(g);
-                s.input_log.input_log_cursor = 0;
-            }
             init_sound_devices(g);
             begin_show_titus_screen(g);
             f.program = ProgramPhase::Titus;

@@ -5,8 +5,7 @@
 //       fire key press and release; with clock year 1995 it does not appear.
 //       After it the titles and the menu follow.
 //   (c) That wait records over the head of the shipped demo log, as in the original, each direction
-//       with its own bit; with GameConfig::late_year_wait_keeps_demo the log is as shipped again
-//       when the page ends.
+//       with its own bit. When recording is off, the log stays as shipped throughout the wait.
 //   (d) GameConfig::skippable_intro: a fire key during the title screens goes on to the menu;
 //       without it the same key changes nothing, and both reach the same menu.
 //
@@ -169,18 +168,20 @@ int main(int argc, char** argv) {
     for (const bool keep : {false, true}) {
         GameConfig config;
         config.clock_year = read_clock_year(2026);
-        config.late_year_wait_keeps_demo = keep;
+        config.record_late_year_input = !keep;
         Game game(store, config, Game::Options{});
         run_until(game, ms(2'000));
         check(text_page(game), "(b) clock year 2026: the late-year page is the first screen");
         run_until(game, ms(6'000));
         check(text_page(game), "(b) the late-year page waits for a key");
-        check(!same_log(game.state().input_log, shipped), "(c) the wait records over the demo log");
+        check(same_log(game.state().input_log, shipped) == keep, "(c) only DOS mode records the wait");
         for (const auto& [key, bit] : {std::pair{Key::Left, 0x01}, {Key::Right, 0x02}, {Key::Up, 0x04}, {Key::Down, 0x08}}) {
             game.key_event(key, true);
             run_until(game, game.now() + ms(200));
             const InputLog& log = game.state().input_log;
-            check(log.input_log_cursor >= 2 && log.entries[log.input_log_cursor / 2u - 1].value == bit, "(c) the wait records the held direction");
+            if (keep) check(same_log(log, shipped), "(c) live credits leave the log alone while a direction is held");
+            else check(log.input_log_cursor >= 2 && log.entries[log.input_log_cursor / 2u - 1].value == bit,
+                       "(c) DOS credits record the held direction");
             game.key_event(key, false);
             run_until(game, game.now() + ms(100));
         }

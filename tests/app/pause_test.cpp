@@ -546,7 +546,7 @@ int main(int argc, char** argv) {
         press(0xA);
         press(6);
         const auto& box = c.session->game().scene().screen.scroll.code_box;
-        // The menu's "2" is not typed (GameConfig::load_outlasts_key): the boxes start empty.
+        // The menu's "2" is not typed (GameConfig::consume_map_opening_key): the boxes start empty.
         const bool typed = box[0] == 'A' && box[1] == '6' && box[2] == '[' && box[3] == '[';
         check(typed, "the keypad types into the boxes");
         if (!typed) std::printf("  boxes: %c%c%c%c\n", box[0], box[1], box[2], box[3]);

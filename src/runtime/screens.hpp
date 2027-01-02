@@ -21,6 +21,7 @@
 #pragma once
 
 #include "core/int.hpp"
+#include "game/input.hpp"
 #include "runtime/pace.hpp"
 
 namespace pre2 {
@@ -83,7 +84,7 @@ Pace step_fade_out_palette_to_black(Sim& g);
 
 // The wait for F4 or fire to be pressed and released (original: WaitForButtonPressRelease).
 void begin_wait_for_button_press_release(Sim& g);
-Pace step_wait_for_button_press_release(Sim& g);
+Pace step_wait_for_button_press_release(Sim& g, InputPoll poll = InputPoll::Screen);
 
 // The intro picture after the ending (original: ShowIntroPicture) when the clock year is 1994 or
 // later; begin returns false before. It shares one machine with the keyed intro picture.

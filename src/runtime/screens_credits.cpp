@@ -155,7 +155,8 @@ bool begin_show_late_year_credits(Sim& g) {
 Pace step_show_late_year_credits(Sim& g) {
     TextPageMachine& m = g.st.frontend.late_year_credits;
     if (m.phase != TextPagePhase::Wait) return Pace::Done;
-    const Pace p = step_wait_for_button_press_release(g);
+    const InputPoll poll = g.cfg.record_late_year_input ? InputPoll::Screen : InputPoll::WithoutRecording;
+    const Pace p = step_wait_for_button_press_release(g, poll);
     if (p != Pace::Done) return p;
     clear_text_page(g);
     publish_screen(g);

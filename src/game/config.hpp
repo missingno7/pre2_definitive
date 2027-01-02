@@ -50,21 +50,13 @@ struct GameConfig {
     // rising block vacates unchanged instead of the reference fill tables.
     bool trap_fill_bugfix = false;
 
-    // File loads take no game time (DEVIATIONS.md "Timing"), so the key that brings up the MODE
-    // or ENTER CODE screen is still the last scan code on that screen's first frame and is taken
-    // as its first typed key. On the original machine the load of the screen outlasts the key
-    // press: the screen starts after the key's break code. Set: the screen starts as after that
-    // break code (the typed-key byte only; the held-key table is not touched). The program sets
-    // it for live play; the reference configuration does not.
-    bool load_outlasts_key = false;
+    // MODE and ENTER CODE consume the key that opened the screen. The reference mode
+    // preserves DOS key carryover when the key is still pending after the load.
+    bool consume_map_opening_key = false;
 
-    // The late-year credits wait (ShowLateYearCredits, ClockYear >= 1996) polls PollInputState
-    // before any front end, so the original records its idle polls and the key over the head of
-    // the shipped demo log; the first attract demo is then stage 0 in expert mode with a
-    // misaligned or empty recording (input.md 6 "Late-year date bug"). Set: the demo log is as
-    // shipped again when that screen ends. The program sets it; the reference configuration
-    // (clock year 1995: no such screen) is not affected either way.
-    bool late_year_wait_keeps_demo = false;
+    // DOS records the late-year credits wait over the attract demo. Live play reads those
+    // keys without recording them.
+    bool record_late_year_input = true;
 
     // Skippable intro: a fire key held during the TITUS picture or the PRESENT title ends it and
     // goes on to the menu (the original reads no key on either; both run for their fixed time).

@@ -16,7 +16,7 @@
 //   (c) The cleared images of the exit sequence are interpolated: between two views in which a
 //       sprite moved, the picture at the middle of the interval differs from both endpoints.
 //   (d) The key that opens the ENTER CODE screen is not typed into the code
-//       (GameConfig::load_outlasts_key).
+//       (GameConfig::consume_map_opening_key).
 //   (f) The world map begins black at every width, wherever the display start of the screen before
 //       it was: the wide picture shows no strip of the map before it scrolls in.
 //   (e) In random play on every level, on foot and flying, a wide window never hides half or more
@@ -92,7 +92,7 @@ void scroll_screens(const assets::AssetStore& store, const render::PresenterAsse
     Game::Options options;
     options.collect_scenes = true;
     GameConfig config;
-    config.load_outlasts_key = true;   // as the program runs: the menu's key does not leave the MODE screen
+    config.consume_map_opening_key = true;   // as the program runs: the menu's key does not leave the MODE screen
     Game game(store, config, options);
     render::Presenter presenter(pa);
     render::RenderAssets ra;
@@ -374,13 +374,13 @@ long exit_interpolation(const assets::AssetStore& store, const render::Presenter
 
 // ---- (d) ------------------------------------------------------------------------------------------
 
-// "2" on the title opens ENTER CODE; with GameConfig::load_outlasts_key that key press is not the
+// "2" on the title opens ENTER CODE; with GameConfig::consume_map_opening_key that key press is not the
 // screen's first typed digit, and a "2" pressed on the screen is.
 void code_screen_key(const assets::AssetStore& store) {
     Game::Options options;
     options.collect_scenes = true;
     GameConfig config;
-    config.load_outlasts_key = true;
+    config.consume_map_opening_key = true;
     Game game(store, config, options);
     auto on_code = [&] {
         const Scene& s = game.scene();

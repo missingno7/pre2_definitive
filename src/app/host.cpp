@@ -593,7 +593,7 @@ void Host::record_progress() {
 // ---- the code macro -----------------------------------------------------------------------------
 //
 // The menu reads key 2 from the held-key table and opens ENTER CODE. With the program's
-// configuration (GameConfig::load_outlasts_key) the screen starts with empty boxes. Without it
+// configuration (GameConfig::consume_map_opening_key) the screen starts with empty boxes. Without it
 // the code screen types the last keyboard byte on its first frame, which is still key 2's make
 // code ('2'), unless a later byte replaced it: Tab, pressed at the same instant, is such a byte
 // and is "not a code key". The macro handles both: boxes that are not empty are filled up to a

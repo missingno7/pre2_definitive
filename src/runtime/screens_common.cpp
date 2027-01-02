@@ -497,18 +497,18 @@ void begin_wait_for_button_press_release(Sim& g) { g.st.frontend.button_wait.pha
 
 // Original: WaitForButtonPressRelease. Two busy loops without a clock (timing.md 7 "Button
 // waits"): each iteration is one turn, first until F4 or fire is down, then until both are up.
-Pace step_wait_for_button_press_release(Sim& g) {
+Pace step_wait_for_button_press_release(Sim& g, InputPoll poll) {
     ButtonWaitMachine& m = g.st.frontend.button_wait;
     switch (m.phase) {
     case ButtonWaitPhase::FirstTurn:
         m.phase = ButtonWaitPhase::WaitPress;
         return Pace::Turn;
     case ButtonWaitPhase::WaitPress:
-        poll_input_state(g);
+        poll_input_state(g, poll);
         if (button_down(g)) m.phase = ButtonWaitPhase::WaitRelease;
         return Pace::Turn;
     case ButtonWaitPhase::WaitRelease:
-        poll_input_state(g);
+        poll_input_state(g, poll);
         if (button_down(g)) return Pace::Turn;
         m.phase = ButtonWaitPhase::Done;
         return Pace::Done;

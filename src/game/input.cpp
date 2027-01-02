@@ -164,7 +164,7 @@ void timer_tick(Sim& g) {
 // Original: PollInputState. In demo playback (DemoPlayback 1) the inputs come from the log; live
 // (0) they come from the keyboard (no joystick: see the top of the file) and are recorded. Any
 // other value does both.
-void poll_input_state(Sim& g, bool hero) {
+void poll_input_state(Sim& g, InputPoll poll) {
     InputState& in = g.st.input;
     const InputLog& log = g.st.input_log;
     if (log.demo_playback != 0) play_back_inputs(g);
@@ -178,9 +178,9 @@ void poll_input_state(Sim& g, bool hero) {
     in.input_fire = any_key_held(g, kFireKeys);
     in.input_look = any_key_held(g, kLookKeys);
 
-    if (hero && g.st.controls.requested) set_inputs(in, InputSource::Keyboard, responsive_inputs(g, encode_inputs(in)));
+    if (poll == InputPoll::Hero && g.st.controls.requested) set_inputs(in, InputSource::Keyboard, responsive_inputs(g, encode_inputs(in)));
 
-    record_inputs(g);
+    if (poll != InputPoll::WithoutRecording) record_inputs(g);
 }
 
 bool life_keys_end_frame(Sim& g) {
