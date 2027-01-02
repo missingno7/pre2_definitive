@@ -17,9 +17,9 @@ enum class ArtKind : u8 { Terrain, Sprite, Print };
 
 class PaintedLight {
 public:
-    // `shown`: the 0xFFRRGGBB of the palette the picture is drawn in. Does nothing while neither
-    // the palette nor the picture's own colours change.
-    void update(const Scene& scene, const RenderAssets& assets, std::span<const u32, 256> shown);
+    // `shown`: the palette the picture is drawn in. Does nothing while neither it nor the picture's
+    // own colours change.
+    void update(const Scene& scene, const RenderAssets& assets, std::span<const def::Color, 256> shown);
     const def::ColorShift& operator[](ArtKind kind) const { return shift_[static_cast<std::size_t>(kind)]; }
 
 private:

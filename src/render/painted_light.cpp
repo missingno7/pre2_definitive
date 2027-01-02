@@ -55,16 +55,18 @@ PaintedLight::Sample PaintedLight::sample(const Count& pixels) {
 }
 
 void PaintedLight::look_at(const Scene& scene, const RenderAssets& assets) {
-    const auto count = [](Count& into, const auto& pixels) {
-        for (const u8 ink : pixels) ++into[ink % kInks];
+    const auto count = [](Count& into, const auto& pixels, std::size_t times = 1) {
+        for (const u8 ink : pixels) into[ink % kInks] += times;
     };
     if (const void* ground = ground_of(scene, assets); ground != ground_) {
         ground_ = ground;
         Count pixels{};
         if (scene.kind == SceneKind::Gameplay) {
             count(pixels, assets.level->backdrop.pixels);
-            for (const u8 tile : assets.level->file.map)
-                if (assets.level->tiles.tile_class[tile] != assets::kTileTransparent) count(pixels, assets.level->tiles.graphic[tile].pixels);
+            std::array<std::size_t, assets::kTileIdCount> cells{};
+            for (const u8 tile : assets.level->file.map) ++cells[tile];
+            for (std::size_t tile = 0; tile < cells.size(); ++tile)
+                if (assets.level->tiles.tile_class[tile] != assets::kTileTransparent) count(pixels, assets.level->tiles.graphic[tile].pixels, cells[tile]);
         } else {
             count(pixels, assets.game->world_map.image.pixels);
         }
@@ -81,14 +83,14 @@ void PaintedLight::look_at(const Scene& scene, const RenderAssets& assets) {
     samples_[static_cast<std::size_t>(ArtKind::Print)] = sample(print);
 }
 
-void PaintedLight::update(const Scene& scene, const RenderAssets& assets, std::span<const u32, 256> shown) {
+void PaintedLight::update(const Scene& scene, const RenderAssets& assets, std::span<const def::Color, 256> shown) {
     std::array<def::Color, kInks> full{}, now{};
     if (!assets.game || !full_light(scene, assets, full)) {
         shift_ = {};
         full_ = shown_ = {};
         return;
     }
-    std::ranges::transform(shown.first<kInks>(), now.begin(), [](u32 colour) { return def::detail::unpack_rgb(colour); });
+    std::ranges::copy(shown.first<kInks>(), now.begin());
     if (full == full_ && now == shown_ && ground_of(scene, assets) == ground_) return;
     full_ = full;
     shown_ = now;

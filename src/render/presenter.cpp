@@ -294,7 +294,7 @@ int Presenter::resolve_pack(const Scene& scene, RgbFrame& image, int at_least) {
     std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
         return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
     });
-    layer.light.update(scene, assets_for(scene), layer.colours);
+    layer.light.update(scene, assets_for(scene), palette);
     const int pitch = image.width * density, rows = image.height * density;
     if (density > 1) {
         enlarged_.resize(std::size_t(pitch) * rows);
