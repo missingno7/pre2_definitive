@@ -33,8 +33,6 @@ struct SpriteFrame {
     i8 hot_x_for(bool mirror) const { return mirror ? static_cast<i8>(static_cast<u8>(width - static_cast<u8>(hot_x))) : hot_x; }
 
     u8 at(int x, int y) const { return pixels[static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)]; }
-    // Pixel of a horizontally mirrored draw.
-    u8 at_mirrored(int x, int y) const { return at(width - 1 - x, y); }
 };
 
 struct SpriteSheet {

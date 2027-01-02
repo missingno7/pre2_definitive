@@ -349,7 +349,6 @@ void test_shared(const GameAssets& a, const FolderSource& src) {
         CHECK_EQ(s[0].hot_x_for(true), 20);
         CHECK_EQ(s[3].hot_y, -2);                  // height 34, stored 36
         CHECK_EQ(s[1].hot_x_for(true), 32 - 16);   // frame 1: width 32, hot X 16
-        CHECK_EQ(s[2].at_mirrored(0, 0), s[2].at(s[2].width - 1, 0));
     }
 
     // Tile sheets.

@@ -75,25 +75,6 @@ GameKeys action_keys(Action a) { return info(a).game; }
 std::array<Key, kBindings> default_keys(Action a) { return info(a).keys; }
 std::array<PadSlot, kBindings> default_buttons(Action a) { return info(a).buttons; }
 
-const char* key_name(Key k) {
-    const auto* row = def::keyboard::by_pc(key_index(k));
-    return row ? row->legacy : "none";
-}
-
-bool find_key(std::string_view name, Key& k) {
-    if (name == "none") {
-        k = Key::None;
-        return true;
-    }
-    for (const auto& row : def::keyboard::names) {
-        if (*row.legacy && name == row.legacy) {
-            k = static_cast<Key>(row.pc_make);
-            return true;
-        }
-    }
-    return false;
-}
-
 std::string key_label(Key k, const KeyChars& chars) {
     if (const char c = chars[key_index(k)]; c > ' ' && c < 0x7F) return std::string(1, c);
     const auto* row = def::keyboard::by_pc(key_index(k));
@@ -101,18 +82,6 @@ std::string key_label(Key k, const KeyChars& chars) {
 }
 
 const char* button_name(PadSlot s, PadStyle style) { return kButtonNames[static_cast<std::size_t>(s)].label[static_cast<std::size_t>(style)]; }
-const char* button_key(PadSlot s) {
-    return s == kNoButton ? "none" : def::pad_control_name(kButtonNames[static_cast<std::size_t>(s)].control);
-}
-
-bool find_button(std::string_view name, PadSlot& s) {
-    for (std::size_t i = 0; i < std::size(kButtonNames); ++i) {
-        if (name != button_key(static_cast<PadSlot>(i))) continue;
-        s = static_cast<PadSlot>(i);
-        return true;
-    }
-    return false;
-}
 
 Key bound_key(const Settings& s, Action a, std::size_t which) { return s.keys[static_cast<std::size_t>(a)][which]; }
 PadSlot bound_button(const Settings& s, Action a, std::size_t which) { return s.buttons[button_row(a)][which]; }

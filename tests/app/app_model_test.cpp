@@ -104,9 +104,7 @@ void controls_model() {
     chars[key_index(Key::Y)] = 'Z';
     check(key_label(Key::Y, chars) == "Z" && key_label(Key::Y, {}) == "Y" && key_label(Key::Space, chars) == "Space", "the player's own keyboard");
     for (unsigned i = 1; i < kKeyCount; ++i) {
-        const Key k = static_cast<Key>(i);
-        Key back{};
-        if (std::string(key_name(k)) != "none") check(find_key(key_name(k), back) && back == k && key_label(k, {}).size() <= 11, "each key's name, short enough for its field");
+        check(key_label(static_cast<Key>(i), {}).size() <= 11, "each key's name is short enough for its field");
     }
 
     // Buttons. No binding, clearing or exchange may leave the menu without one.

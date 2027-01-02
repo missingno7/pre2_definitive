@@ -115,13 +115,11 @@ void Platform::Impl::set_fullscreen(bool on) {
 }
 
 void Platform::set_frame_scale(def::FrameScale mode) { impl_->cfg.frame_scale = mode; }
-void Platform::set_integer_scaling(bool on) { set_frame_scale(on ? def::FrameScale::integer : def::FrameScale::fit); }
 
 void Platform::set_filter(Filter f) {
     impl_->cfg.filter = f;
 }
 
-void Platform::set_title(const std::string& title) { SDL_SetWindowTitle(impl_->window, title.c_str()); }
 
 void Platform::set_vsync(bool on) {
     Impl& s = *impl_;

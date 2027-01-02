@@ -84,9 +84,7 @@ public:
         return view;
     }
     float base_x() const { return pad_.base_x(); }
-    float base_y() const { return pad_.base_y(); }
     float knob_x() const { return pad_.knob_x(); }
-    float knob_y() const { return pad_.knob_y(); }
     const TouchOffer& offer() const { return offer_; }
     bool held(TouchButton b) const { return pad_.held(static_cast<std::size_t>(b)); }
     bool shown(TouchButton b) const { return offered(b) || held(b); }

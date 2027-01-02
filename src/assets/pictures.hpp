@@ -1,5 +1,5 @@
 // Full-screen pictures (docs/specification/assets.md section 5) decoded to 8-bit indexed pixels.
-// Palettes are kept as stored: 6-bit VGA DAC components (convert with to_rgb8).
+// Palettes are kept as stored: 6-bit VGA DAC components.
 #pragma once
 
 #include <span>

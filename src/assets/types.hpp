@@ -15,15 +15,6 @@ struct Rgb6 {
     friend bool operator==(const Rgb6&, const Rgb6&) = default;
 };
 
-struct Rgb8 {
-    u8 r = 0, g = 0, b = 0;
-};
-
-// 6-bit DAC component to 8 bit: c * 255 / 63.
-constexpr Rgb8 to_rgb8(Rgb6 c) {
-    return Rgb8{static_cast<u8>(c.r * 255 / 63), static_cast<u8>(c.g * 255 / 63), static_cast<u8>(c.b * 255 / 63)};
-}
-
 // A palette of 16 or 256 entries (empty when the picture carries none).
 using Palette = std::vector<Rgb6>;
 

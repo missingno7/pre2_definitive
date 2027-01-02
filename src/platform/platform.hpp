@@ -145,9 +145,7 @@ public:
     void set_fullscreen(bool on);
     bool fullscreen() const;
     void set_frame_scale(def::FrameScale mode);
-    void set_integer_scaling(bool on);
     void set_filter(Filter f);
-    void set_title(const std::string& title);
     void set_vsync(bool on);
     // Resizes the window (not while fullscreen; pixels are logical window units scaled by the
     // display's density).

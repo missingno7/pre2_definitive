@@ -29,9 +29,6 @@ std::array<PadSlot, kBindings> default_buttons(Action a);
 
 // ---- names --------------------------------------------------------------------------------------
 
-// A key's name in the settings file ("space", "a": the letter's place on a US keyboard) and back.
-const char* key_name(Key k);
-bool find_key(std::string_view name, Key& k);
 // The characters the keys carry on the player's own keyboard, 0 where it has none in ASCII.
 using KeyChars = std::array<char, kKeyCount>;
 std::string key_label(Key k, const KeyChars& chars);
@@ -41,9 +38,6 @@ constexpr bool key_can_be_bound(Key k) { return k != Key::None && k != Key::Esc;
 // What is printed on the buttons. The names are by position, so "South" is A, Cross or B.
 enum class PadStyle : u8 { Xbox, PlayStation, Nintendo };
 const char* button_name(PadSlot s, PadStyle style);   // "-" for none
-// A button's name in the settings file ("south", "none") and back.
-const char* button_key(PadSlot s);
-bool find_button(std::string_view name, PadSlot& s);
 
 // ---- bindings -----------------------------------------------------------------------------------
 
