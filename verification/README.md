@@ -293,7 +293,8 @@ unsupported path was hit.
 Further scenarios (docs/VERIFICATION.md lists what each covers): `fe_beginner`, `fe_expert`,
 `fe_code`, `fe_castle`, `fe_attract` (front end by timed keys, `start keys`, `timing fast`),
 `ending`, `ending_1993` (EndSignal FFh on level 0Eh), `boss02`, `boss02_defeat`, `boss08`
-(the sprite boss) and `checkpoint` (respawn at a touched checkpoint).
+(the sprite boss), `checkpoint` (respawn at a touched checkpoint), `opening`, `ropes` and
+`killed_twice`.
 
 The pokes stand in for things that are slow to reach by play, such as touching an exit or a
 warp object (LevelEndMode) or a level the front end cannot select (`start poke`). A poke writes

@@ -381,7 +381,7 @@ Real Switch lifecycle verification remains open.
     source tools/dev/env.sh                                 # PRE2_GAME_DATA, tool paths
     cmake --build build/verification                        # pre2-ref-trace
     cmake --build build/verification --target ref-traces   # brief reference traces, once
-    python tools/headless/run_all.py                        # state, 35 scenarios, about 4 minutes
+    python tools/headless/run_all.py                        # state, 38 scenarios, about 4 minutes
     python tools/headless/run_all.py --full                 # full level: needs build/ht/ref/<name>.full
                                                             # (pre2-ref-trace --trace-level full)
     python tools/headless/run_all.py --frames               # state + F line per record (fresh tracer runs)
@@ -396,11 +396,11 @@ NAT.pcm` (raw PCM, `pre2-ref-trace --pcm FILE` and `pre2-headless --pcm FILE`).
 
 ## Result
 
-All 35 scenarios compare equal in the brief state comparison, with `--frames` (F line of every
-record) and with `--pictures`. The 23 original scenarios also compare equal at full level.
+All 38 scenarios compare equal in the brief state comparison and with `--frames` (F line of every
+record), and the first 35 with `--pictures`. The 23 original scenarios also compare equal at full
+level.
 Several were compared with `--nested-full` (every section on every nested frame): respawn,
-exit_tally, warp_bonus, gameover, level05 and level09. The game stopped in no
-scenario.
+exit_tally, warp_bonus, gameover, level05 and level09.
 
 | Scenario | Records | Scenario | Records |
 |---|---|---|---|
@@ -421,7 +421,8 @@ scenario.
 | level0E | 609 | boss02 | 967 |
 | level0F | 735 | boss02_defeat | 668 |
 | fe_late_year | 101 | boss08 | 1030 |
-| | | checkpoint | 965 |
+| ropes | 1022 | checkpoint | 965 |
+| killed_twice | 1364 | opening | 60 |
 
 Soak (`--soak 3000`, seeds 1 and 2): all 16 levels compare equal with both (281 to 4270 records
 each; level0B ends early with a game over, level0E finishes the level and runs the ending).
@@ -457,6 +458,9 @@ each; level0B ends early with a game over, level0E finishes the level and runs t
   the boss dies, state 6 to FFh at 0:69, and the level ends), **boss08** (level 8 boss, expert).
   The level 9 fight is in level09. The level 5 fight is in the generated scenarios only (family
   `tree`): it starts behind the cave passage, which level05 does not take.
+- Found by a search with the native game as the model: **ropes** (seven ropes in one frame, which
+  need more dots than there are) and **killed_twice** (a grenade kills a creature that is already
+  dying, which then shows a frame of no size). **opening** is the charge in the first frame of a life.
 - **checkpoint**: the level 0 checkpoint at X 0747h is touched at 0:632, the player is then
   killed (F1) and respawns there.
 - Cave transitions: attract and fe_attract (24 cave N records each, with F lines and pictures).

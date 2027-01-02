@@ -109,7 +109,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | Level 0 to 0Fh, beginner and expert where they exist | yes | yes | |
 | Titles, menu, codes, map, demo, the late-year credits page | partly | no | VERIFICATION.md; CASTLE by one route only |
 | Credits by key, intro by key | no | no | needs a date or keys no scenario gives |
-| Camera: follows, rest band, locks, shake | yes | position of the view | a forward index past the step table stops the program (DEVIATIONS.md) |
+| Camera: follows, rest band, locks, shake | yes | position of the view | the step table holds every distance that play can reach (`camera.cpp`) |
 | Joystick | no | no | the original's port reading was never run in any test; the native pad has its own code |
 
 ### Data
@@ -121,7 +121,7 @@ kind also with each weapon, flying, gliding, while transformed, and with the las
 | The tables in the program equal those in the GOG PRE2.EXE | table generation, `game_tables_agree` | yes |
 | The floppy release has the same data format and tables | byte comparison of both programs and all level files | yes, apart from moved addresses and the four level files |
 | The floppy release's levels play correctly | 462 generated scenarios on levels 3, 4, 7, 0Dh with those files | equal to the reference with the same files |
-| Level data stays inside the model | bounds checks and comparisons | No recorded route hit a stop. See the [limits and open bounds](open-questions.md#bounds-still-worth-checking). |
+| Level data stays inside the model | bounds checks and comparisons | No recorded route hit a stop (DEVIATIONS.md, "Stops"). |
 
 ## Findings
 

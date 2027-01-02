@@ -233,7 +233,7 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | SfxPlayPos | 1004 | 2 | P | platform: not needed |
 | SfxBytesLeft | 1006 | 3 | P | platform: not needed |
 | SfxStart | 1009 | 2 | P | derived: the running sum of kSfxLengths |
-| SfxLength | 100B | 42 | P | audio/engine.hpp kSfxLengths |
+| SfxLength | 100B | 42 | P | derived: kSfxLengths (audio/engine.hpp) |
 | SpeakerSequencePtr | 1035 | 132 | P | platform: not needed |
 | MixSavedVolumeRow | 10B9 | 2 | P | platform: not needed |
 | DmaPageA | 10BB | 1 | P | platform: not needed |
@@ -533,7 +533,7 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | VScrollStepTable | 78C6 | 132 | C | emitted: kVScrollSteps |
 | VScrollCoarseStepTable | 794A | 132 | - | emitted: kVScrollSteps |
 | JumpArcVelTable | 79CE | 30 | C | emitted: kJumpArcVelTable |
-| ProjectileKindHandlers | 79EC | 4 | C | code: projectile_pull (game/player_weapons.cpp) |
+| ProjectileKindHandlers | 79EC | 4 | C | derived: projectile_pull (game/player_weapons.cpp) |
 | WeaponOverlayRows | 79F0 | 276 | - | emitted: kWeaponOverlayRows, kProjectileScripts, kProjectileLaunches |
 | WeaponOverlayTable | 7B04 | 2 | C | emitted: kWeapons |
 | WeaponRecoveryTime | 7B06 | 1 | C | emitted: kWeapons |

@@ -381,7 +381,7 @@ byte. The details matter, so here they are without rounding up:
   that assembles to the original `PRE2.EXE` byte for byte, with a C
   translation shown equal to it in 5864 differential cases. This engine is
   compared with that translation, run under a model of the original machine.
-- **35 scenarios compare equal**: every level, the start-up and the menus,
+- **38 scenarios compare equal**: every level, the start-up and the menus,
   level codes, the recorded demo (2842 ticks), boss fights, a checkpoint and
   a respawn, the level exit and tally, game over and the ending. Compared in
   each: the game's whole state at every tick, the picture of every frame, and
@@ -522,7 +522,7 @@ A skipped test has checked nothing.
 ```text
 pre2-client-probe --selftest 3           three seconds of the real game through the whole
                                          program; exit code 0 on success
-python tools/headless/run_all.py         the comparison with the reconstruction: 35 scenarios
+python tools/headless/run_all.py         the comparison with the reconstruction: 38 scenarios
                                          (needs a checkout of pre2_recon; docs/VERIFICATION.md)
 ctest --test-dir build -L behaviour      the recorded behaviour of the original: 528 short scenes,
                                          a few seconds, needs only the game files
