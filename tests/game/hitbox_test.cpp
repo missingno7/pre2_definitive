@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "game/effects.hpp"
-#include "game/original_layout.hpp"
+#include "game/player.hpp"
 #include "game/sim.hpp"
 
 int main() {
@@ -22,7 +22,7 @@ int main() {
     // exercise the full byte range of a sprite's height.
     state->level.block_template.cell_changes[51].saved_tile = 16;
     state->level.block_template.cell_changes[51].timer_flags = height;
-    lower.frame = hero.frame = frame_number(kNullRecordImageX);
+    lower.frame = hero.frame = frame_number(kOpeningChargeWord);
     hero.vel_y = 160;
     const auto test = [&] { return test_hitbox_overlap(sim, kSlotProjectile0, kSlotPlayer); };
 

@@ -11,8 +11,6 @@
 
 namespace pre2 {
 
-u16& null_record_x(Sim& g) { return g.st.session.null_record_x; }
-
 // The step table's place in the original's data segment: VScrollDirtyStepPtr holds this offset
 // plus the start index of the table it names. Only the pointer's own bytes, which a negative
 // distance can read, depend on it.
@@ -20,7 +18,7 @@ constexpr u16 kVScrollStepTableOffset = 0x78C6;
 
 // The unset player animation cursor reads this frame. Its height is the timer and flags of
 // the level template's cell change 51.
-constexpr u16 kNullAnimationFrame = frame_number(kNullRecordImageX);
+constexpr u16 kNullAnimationFrame = frame_number(kOpeningChargeWord);
 constexpr unsigned kNullAnimationCell = 51;
 
 // Reached in play:
@@ -81,32 +79,6 @@ tables::FrameMetrics frame_metrics_as_read(const Sim& g, u16 index) {
                 raw[tables::kFrameHotXAtIndex1FFFFontSheetOffset], raw[tables::kFrameHotYAtIndex1FFFFontSheetOffset]};
     }
     unreachable_quirk("frame number past the sprite tables");
-}
-
-// Past the table the read lands in later data of the original. The heights are the odd bytes of a
-// table at 0x7191 (stride 2); the level template, a copy of the level's state block, lies at 0x9203
-// with its secret-cell records at offset B2Fh, five bytes each. The unset animation cursor's frame
-// 0x1651 reads byte 2 (the timer and flags) of record 51. A ceiling push (CeilingTileHeadBump)
-// can move the null record word by 16 px steps, and so the frame number the unset cursor reads:
-// any frame whose height byte falls in those records is read there; others are not reachable.
-u8 frame_height_as_read(const Sim& g, u16 frame) {
-    const u16 index = frame_number(frame);
-    if (index < tables::kFrameMetrics.size()) return tables::kFrameMetrics[index].height;
-    constexpr int kCellChangeBytes = 5;
-    constexpr int kTimerByte = 2;
-    const int offset = kCellChangeBytes * static_cast<int>(kNullAnimationCell) + kTimerByte +
-                       2 * (static_cast<int>(index) - kNullAnimationFrame);
-    if (offset >= 0 && offset < kCellChangeBytes * static_cast<int>(assets::kCellChangeCount)) {
-        const auto& c = g.st.level.block_template.cell_changes[offset / kCellChangeBytes];
-        switch (offset % kCellChangeBytes) {
-        case 0: return c.camouflage_tile;
-        case 1: return c.saved_tile;
-        case 2: return c.timer_flags;
-        case 3: return lo8(c.cell);
-        default: return hi8(c.cell);
-        }
-    }
-    unreachable_quirk("FrameHeights read past the table outside the template cell-change records");
 }
 
 // The scripts start at 0x7B9F in the original's data; the unset cursor is 0 (the null record

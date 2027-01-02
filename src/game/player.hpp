@@ -26,9 +26,9 @@ struct Sim;
 //   game                  for the whole game: lives, the weapon, its attack power, the score
 //   session.glider_pitch  the glider's tilt (0..6, 3 is level flight); never reset
 
-// The animation cursor after one step from kNoPlayerAnim (no script loaded): the original
-// pointer to the second word of its data (docs/open-questions.md). Its low byte (02h) is
-// what the attack tail reads for weapon 1; a further step from it is not reachable and traps.
+// Charge at zero speed on the first update of a life can show one frame before a script is loaded.
+inline constexpr u16 kOpeningChargeWord = 0x5651;
+// The cursor after that frame. The next animation selection loads a script.
 inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
 
 // The crouched walk's top speed (1/16 px per frame).

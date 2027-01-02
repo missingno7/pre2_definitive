@@ -9,7 +9,9 @@
 #include <vector>
 
 #include "assets/level.hpp"
+#include "assets/source.hpp"
 #include "game/level.hpp"
+#include "game/sim.hpp"
 #include "game/state.hpp"
 
 namespace {
@@ -57,9 +59,44 @@ struct Lcg {
     }
 };
 
+int check_ceiling_push_cell(const char* data) {
+    using namespace pre2;
+    constexpr u16 cell = 0x7565;
+    const assets::FolderSource source(data);
+    const assets::AssetStore store(source);
+    auto state = std::make_unique<GameState>();
+    auto output = std::make_unique<StepOutput>();
+    SimAssets sim_assets{&store.assets()};
+    const GameConfig config;
+    Sim sim{*state, sim_assets, config, *output};
+    for (u8 level = 0; level < kLevelCount; ++level) {
+        const auto loaded = store.load_level(level);
+        sim_assets.levels[level] = &loaded;
+        load_level(sim, level);
+        const u8 tile = state->level.tile_at(cell);
+        const auto& tables = state->level.tables;
+        bool stable = tables.side_tile_class_table[tile] == 0 &&
+                      (tables.tile_flags_table[tile] & assets::kTileFlagDip) == 0;
+        for (const auto& change : state->level.block_template.cell_changes)
+            stable &= change.cell != cell;
+        for (unsigned index = 0; index < state->level.pristine_block_count; ++index) {
+            const auto& saved = state->level.pristine_bank[index];
+            for (unsigned row = 0; row < saved.rows; ++row)
+                for (unsigned column = 0; column < saved.cols; ++column)
+                    stable &= static_cast<u16>(saved.map_offset + row * 256 + column) != cell;
+        }
+        if (!stable) {
+            std::printf("FAIL: the ceiling-push cell can be solid or change in level %02X\n", level);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2) return check_ceiling_push_cell(argv[1]);
     constexpr int kMapRows = 20;
     constexpr std::size_t kGraphics = 256;
     constexpr std::size_t kBackdropBytes = 32000;

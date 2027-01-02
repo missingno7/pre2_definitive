@@ -7,7 +7,6 @@
 // release frame), which the step reports in per_life.player.frame_flags_raw.
 #include "core/trap.hpp"
 #include "game/player.hpp"
-#include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
 #include "game/script.hpp"
 
@@ -40,17 +39,8 @@ void advance_player_anim(Sim& g) {
     u16 word = 0;
     PlayerAnimRef next{};
     if (p.anim_cursor == kNoPlayerAnim) {
-        // quirk: no script loaded in this life (the reset leaves none; a first SetPlayerAnim with
-        // key 0 keeps it). The original reads the word at the start of its data (0x5651,
-        // non-negative: no jump) as the frame word and moves on to the next word
-        // (docs/open-questions.md).
-        word = null_record_x(g);
-        if (static_cast<i16>(word) < 0) unreachable_quirk("AdvancePlayerAnim: jump word in the null data word");
+        word = kOpeningChargeWord;
         next = kPlayerAnimPastNullRecord;
-    } else if (p.anim_cursor == kPlayerAnimPastNullRecord) {
-        // set_player_anim replaces this cursor before any caller can step it (DEVIATIONS.md,
-        // "null animation walk").
-        unreachable_quirk("AdvancePlayerAnim: step from the cursor past the null data word");
     } else {
         const ScriptWord step = read_script_step(p.anim_cursor.index, FollowJumps::One, script_word);
         word = step.word;
@@ -96,10 +86,7 @@ void show_first_frame_of_script(Sim& g, PlayerAnim script) {
     PlayerSlot& p = g.st.slots.player;
     const PlayerAnimRef start = script_start(script);
     p.anim_cursor = start;
-    // quirk: a script without words would show the data word the unset cursor reads (the idle
-    // scripts 0, 2 and 4 that reach this all have words; kept for completeness)
-    const u16 word = (start == kNoPlayerAnim) ? null_record_x(g) : script_word(start.index);
-    p.frame = word | mirror_bit(faces_left(p));
+    p.frame = script_word(start.index) | mirror_bit(faces_left(p));
     p.sub_anim_key = kNoIdleVariation;
 }
 

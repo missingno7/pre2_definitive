@@ -6,6 +6,7 @@
 // Map cells are u16: cell = row * 256 + column. Cell arithmetic wraps at 16 bits, as in the
 // original, and the map holds all 65536 cells, so a wrapped cell is still a map read.
 #include <cstdlib>
+#include <stdexcept>
 
 #include "game/player.hpp"
 #include "game/original_layout.hpp"
@@ -52,7 +53,7 @@ bool is_solid_side(const Sim& g, u16 cell) { return (side_class_of(g, g.st.level
 // Neighbouring cells; wrapping at 16 bits.
 u16 cell_beside(u16 cell, int columns) { return static_cast<u16>(cell + columns); }
 
-void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height);
+void run_tile_handler(Sim& g, TileHandler h, u16 cell);
 
 // Original: RefreshChangedTile. A tile of class 1 or more redraws the whole view; class 0 only
 // the cell.
@@ -210,7 +211,7 @@ void ground_tile_land_traction(Sim& g, u16 cell, u8 motion_shift) {
 
 // Original: CeilingTileHeadBump. Head class 1 (a low ceiling): a moving player stops and is put
 // back below the ceiling cell.
-void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
+void ceiling_tile_head_bump(Sim& g) {
     PlayerSlot& p = g.st.slots.player;
     if (p.vel_y != 0) {
         p.vel_y = 0;
@@ -222,21 +223,13 @@ void ceiling_tile_head_bump(Sim& g, u8& scan_height) {
     // the two), so this is the body frame.
     const u8 body = lo8(p.frame);
     if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
-    // quirk: a standing player would be pushed along by a record the original never set up: its
-    // pointer is 0, so the record is the first two words of its data (X 0x5651, Y 0x5756), cell
-    // 0x7565 in the shipped image (physics-and-collision.md 9, docs/open-questions.md). If that
-    // cell is solid, the record's X moves 16 px away from a solid cell on its left (else toward it), and
-    // the scan height becomes the push's high byte (00h / FFh).
-    const u16 cell = cell_at(static_cast<i16>(null_record_x(g)), static_cast<i16>(kNullRecordY));
-    if (!is_solid_side(g, cell)) return;
-    const i16 push = is_solid_side(g, cell_beside(cell, -1)) ? 16 : -16;
-    null_record_x(g) = static_cast<u16>(null_record_x(g) + push);
-    scan_height = push < 0 ? 0xFF : 0x00;
+    // The unset ceiling-push pointer tests cell 7565h. It stays open in the shipped maps.
+    if (is_solid_side(g, 0x7565))
+        throw std::logic_error("A low ceiling refers to a solid cell at row 117, column 101");
 }
 
 // Runs a SideTileHandlers / GroundTileHandlers / CeilingTileHandlers entry for `cell`.
-// `scan_height` is the side scan's height, which only the head bump overwrites.
-void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
+void run_tile_handler(Sim& g, TileHandler h, u16 cell) {
     switch (h) {
     case TileHandler::OpenSide: side_tile_wall_impact_handler(g, cell); return;
     case TileHandler::Wall: block_player_horizontal(g); return;
@@ -248,7 +241,7 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
     case TileHandler::Slippery3: ground_tile_land_traction(g, cell, 3); return;
     case TileHandler::DropThroughFloor: ground_tile_release_land(g, cell); return;
     case TileHandler::NoCeiling: return;
-    case TileHandler::LowCeiling: ceiling_tile_head_bump(g, scan_height); return;
+    case TileHandler::LowCeiling: ceiling_tile_head_bump(g); return;
     }
 }
 
@@ -257,8 +250,7 @@ void run_tile_handler(Sim& g, TileHandler h, u16 cell, u8& scan_height) {
 // and ceiling tables (physics-and-collision.md 8); shipped maps use 0..2.
 void dispatch_side_tile_handler(Sim& g, u16 cell) {
     const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
-    u8 discarded_scan_height = 0;
-    run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
+    run_tile_handler(g, tables::kSideTileHandlers[side_class], cell);
 }
 
 // A side cell above the foot row (the body's cells): only the deadly class and the ground alias
@@ -266,8 +258,7 @@ void dispatch_side_tile_handler(Sim& g, u16 cell) {
 void dispatch_upper_body_side_tile(Sim& g, u16 cell) {
     const u8 side_class = side_class_of(g, g.st.level.tile_at(cell));
     if (side_class != kSideClassGroundAlias && side_class != kSideClassDeadly) return;
-    u8 discarded_scan_height = 0;
-    run_tile_handler(g, tables::kSideTileHandlers[side_class], cell, discarded_scan_height);
+    run_tile_handler(g, tables::kSideTileHandlers[side_class], cell);
 }
 
 // Original: UpdatePlayerTileContact. The ground under the foot cell (with the bridge dip), then,
@@ -288,7 +279,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 ground_type = s.level.tables.ground_type_table[ground_tile];
     if (s.session.bridge_dip_cell != ground_cell) update_bridge_dip(g, ground_cell);
     // Types 7..9 use the ceiling handlers that follow the ground dispatch table in DOS.
-    run_tile_handler(g, tables::kGroundTileHandlers[ground_type], ground_cell, scan_height);
+    run_tile_handler(g, tables::kGroundTileHandlers[ground_type], ground_cell);
 
     if (foot_cell < kMapRow) return;   // no row above
     const u16 head_cell = cell_above(foot_cell);
@@ -296,7 +287,7 @@ void update_player_tile_contact(Sim& g, u16 foot_cell, u8& scan_height) {
     const u8 head_tile = g.st.level.tile_at(head_cell);
     const bool foot_in_wall = is_solid_side(g, foot_cell);
     const u8 ceiling = s.level.tables.tile_flags_table[head_tile] & assets::kTileFlagCeilingMask;
-    run_tile_handler(g, tables::kCeilingTileHandlers[ceiling], head_cell, scan_height);
+    run_tile_handler(g, tables::kCeilingTileHandlers[ceiling], head_cell);
     if (!foot_in_wall || p.y <= 0) return;
     // Feet inside a wall: pushed 2 px toward an open neighbour in the foot row, against the motion
     // first. quirk: the scan height becomes the high byte of the push (or of the direction tried
@@ -330,7 +321,7 @@ void update_player_collision(Sim& g) {
     // cell to the left in row 0, not in the row above the map.
     const u16 foot_row = static_cast<u16>(tile_of(p.y) - 1);
     const u16 foot_row_cells = static_cast<u16>(foot_row << 8 | foot_row >> 8);
-    u8 scan_height = frame_height_as_read(g, p.frame);
+    u8 scan_height = frame_metrics_as_read(g, p.frame_number()).height;
     const i16 leading_edge = p.vel_x > 0 ? kSideScanReach : p.vel_x < 0 ? -kSideScanReach : 0;
 
     // Out of view: more than the view's rows / columns from the camera (absolute values compared

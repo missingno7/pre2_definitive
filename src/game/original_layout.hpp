@@ -43,19 +43,6 @@ namespace pre2 {
 
 struct Sim;
 
-// ---- the word at the start of the data segment ---------------------------------------------------
-//
-// The original's data segment starts with the last two words of its code segment: 0x5651, 0x5756.
-// Two of its pointers are 0 until set, and they address those words: the player's animation
-// cursor before the first script of a life (docs/open-questions.md), and the ceiling push
-// record (CeilingPushPtr), which is never set. An unset animation cursor reads 0x5651 as its frame
-// word (non-negative: not a jump); the ceiling push (CeilingPushPtr) reads 0x5651 as its X and
-// 0x5756 as its Y and can move the X by 16 px (physics-and-collision.md 9). The X is session state
-// (SessionState::null_record_x), never reset; nothing writes the Y.
-inline constexpr u16 kNullRecordImageX = 0x5651;
-inline constexpr u16 kNullRecordY = 0x5756;
-u16& null_record_x(Sim& g);
-
 // ---- the vertical scroll step past its table -----------------------------------------------------
 //
 // UpdateVerticalCamera indexes the step table with the 16-bit pixel distance and no bound:
@@ -71,10 +58,6 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index);
 // (the frame word without the eligibility, mirror and flash bits). Past the 460 frames of the
 // tables the original reads the data that follows them.
 tables::FrameMetrics frame_metrics_as_read(const Sim& g, u16 index);
-
-// The height of a body frame as UpdatePlayerCollision reads it (FrameHeights[frame number]): the
-// table, or past it the bytes of the level template's secret-cell records it reaches.
-u8 frame_height_as_read(const Sim& g, u16 frame);
 
 // ---- values that are addresses -------------------------------------------------------------------
 
