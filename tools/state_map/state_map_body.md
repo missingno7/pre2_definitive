@@ -55,7 +55,7 @@ tables"): not state.
 | Original | C++ expression | Type | Notes |
 |---|---|---|---|
 | level map (LevelSegment, row-major 256 columns) | `s.level.map[row << 8 \| col]` | `u8[65536]` | cell reads can reach the decoded backdrop and the level file tail |
-| the word at ds:0000 (code-segment tail 5651h) | `kOpeningChargeWord` | `u16` | Read by the unset animation cursor. The unset ceiling push tests cell 7565h, which stays open in the shipped maps. |
+| the word at ds:0000 (code-segment tail 5651h) | `kOpeningChargeWord` | `u16` | Read by the unset animation cursor. The unset ceiling push tests cell 9565h, which stays open wherever shipped maps use that handler. |
 | level whose files are loaded | `s.level.loaded_level` | `u8` | FFh before the first LoadLevel; CurrentLevel moves ahead of it at a level exit |
 | pristine bank (SavePristineTriggerRows) | `s.level.pristine_bank`, `s.level.pristine_block_count` | `PristineBlock[15]` | RestoreSceneryMap source |
 | flies ds:6EA9 (20 x 8, unlabelled) | `s.life.flies` | `Fly[20]` | 55AAh words when free |

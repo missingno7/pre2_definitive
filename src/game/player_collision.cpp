@@ -6,8 +6,8 @@
 // Map cells are u16: cell = row * 256 + column. Cell arithmetic wraps at 16 bits, as in the
 // original, and the map holds all 65536 cells, so a wrapped cell is still a map read.
 #include <cstdlib>
-#include <stdexcept>
 
+#include "core/trap.hpp"
 #include "game/player.hpp"
 #include "game/original_layout.hpp"
 #include "game/player_internal.hpp"
@@ -223,9 +223,10 @@ void ceiling_tile_head_bump(Sim& g) {
     // the two), so this is the body frame.
     const u8 body = lo8(p.frame);
     if (body == kFrameIdleFist || body == kFrameCrouchWalk) return;
-    // The unset ceiling-push pointer tests cell 7565h. It stays open in the shipped maps.
-    if (is_solid_side(g, 0x7565))
-        throw std::logic_error("A low ceiling refers to a solid cell at row 117, column 101");
+    // The program starts with words 5651h and B957h at the unset pointer. The low bytes
+    // after shifting them by four select column 65h and row 95h.
+    if (is_solid_side(g, 0x9565))
+        unreachable_quirk("A low ceiling refers to a solid cell at row 149, column 101");
 }
 
 // Runs a SideTileHandlers / GroundTileHandlers / CeilingTileHandlers entry for `cell`.

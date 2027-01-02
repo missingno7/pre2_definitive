@@ -13,6 +13,7 @@
 #include "game/level.hpp"
 #include "game/sim.hpp"
 #include "game/state.hpp"
+#include "game/tables/physics.hpp"
 
 namespace {
 
@@ -61,7 +62,7 @@ struct Lcg {
 
 int check_ceiling_push_cell(const char* data) {
     using namespace pre2;
-    constexpr u16 cell = 0x7565;
+    constexpr u16 cell = cell_at(i16{0x5651}, static_cast<i16>(0xB957));
     const assets::FolderSource source(data);
     const assets::AssetStore store(source);
     auto state = std::make_unique<GameState>();
@@ -74,9 +75,19 @@ int check_ceiling_push_cell(const char* data) {
         sim_assets.levels[level] = &loaded;
         load_level(sim, level);
         const u8 tile = state->level.tile_at(cell);
-        const auto& tables = state->level.tables;
-        bool stable = tables.side_tile_class_table[tile] == 0 &&
-                      (tables.tile_flags_table[tile] & assets::kTileFlagDip) == 0;
+        const auto& tile_tables = state->level.tables;
+        bool low_ceiling = false;
+        for (u8 flags : tile_tables.tile_flags_table)
+            low_ceiling |= tables::kCeilingTileHandlers[flags & assets::kTileFlagCeilingMask] ==
+                           tables::TileHandler::LowCeiling;
+        for (u8 ground : tile_tables.ground_type_table)
+            low_ceiling |= tables::kGroundTileHandlers[ground] == tables::TileHandler::LowCeiling;
+        for (u8 side : tile_tables.side_tile_class_table)
+            low_ceiling |= tables::kSideTileHandlers[side] == tables::TileHandler::LowCeiling;
+        if (!low_ceiling) continue;
+        bool stable = tile_tables.side_tile_class_table[tile] == 0 &&
+                      (tile_tables.tile_flags_table[tile] & assets::kTileFlagDip) == 0;
+        stable &= cell < loaded.file.map.size() + 32000;
         for (const auto& change : state->level.block_template.cell_changes)
             stable &= change.cell != cell;
         for (unsigned index = 0; index < state->level.pristine_block_count; ++index) {
