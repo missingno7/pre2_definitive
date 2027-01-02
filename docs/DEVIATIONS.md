@@ -25,17 +25,18 @@ After a level start or a respawn no animation script is loaded. If the first pla
 the charge state (Down and a direction held) at speed 0, SetPlayerAnim finds its key already
 current and AdvancePlayerAnim steps a null pointer. The first such step reads the word at
 ds:0000 and shows frame 1651h; this is reproduced exactly, including the frame's size, which the
-original reads from the level template.
+original reads from the level template (`verification/scenarios/opening.scn`).
 
 If the player is flush against a wall in the held direction, the speed is back at 0 on the next
 frame and the original steps again, from ds:0002: a jump word into the font sheet, about 75 frame
 words of font bytes, 50 of palette and map-node tables, and from then on live state. The size of
 each of those frames is read from tables, level data and state fields that have no relation to
-sprites.
+sprites. It happens in play where a checkpoint stands by a wall. One way, confirmed in the original:
+drop along the wall left of the first level's second checkpoint, give up the life (F1) and hold
+Down and Left.
 
 This program has no memory image, so the walk is not reproduced. From the second step on,
-`set_player_anim` loads the script the caller names, as it does for any other key
-(`game/player_anim.cpp`). Visible difference: the original shows a changing garbage sprite for as
+`set_player_anim` starts the animation (`game/player_anim.cpp`). Visible difference: the original shows a changing garbage sprite for as
 long as the keys are held; here the player shows the ordinary charge animation. The player's
 hitbox differs from the original's during those frames.
 
@@ -57,11 +58,9 @@ read them.
 
 ### Sprite frames past the sprite sheet
 
-Frame numbers past the 460 frames of the sheet have no picture here: 1651h above, and three that
-the level 5 fight can produce (0D2Dh and 1938h of branch A pose rows FFh and FEh, which stand far
-off the map, and 1FFFh, a free frame word with one bit flipped by a hit). The original draws
-whatever bytes the out-of-range table entry points at. Their position, size and the drawn flag
-are computed as in the original; only the pixels are missing.
+Frame 1651h above lies past the 460 frames of the sheet. The original draws whatever bytes the
+out-of-range table entry points at for that one frame. Its position and size are computed as in the
+original; only the pixels are missing.
 
 ### Rope overflow
 
@@ -166,13 +165,6 @@ differences are kept, since they are data:
 A stop names a state outside the model or a broken native invariant (`core/trap.hpp`,
 `unreachable_quirk`). Some corresponding DOS paths fault, hang or read neighbouring data.
 The [audit notes](open-questions.md#bounds-still-worth-checking) give the evidence and remaining bounds.
-
-The stops of the player, effects, level, objects and boss modules were each reviewed for
-reachability against the shipped data. Four were found reachable or possibly reachable, and
-none of them is a stop any more: the null animation walk and the rope overflow (above), and two
-cases of the level 5 fight, which are now reproduced exactly (pose row FEh, and the sprite pass
-on a free frame word with its flash bit flipped). The reviews read the code against the level
-data; they are not proofs.
 
 The vertical camera's step can come from the constant bytes on either side of its tables, as in the
 level 8 boss fight in expert mode (`kVScrollSteps`, `game/camera.cpp`). Every distance that play

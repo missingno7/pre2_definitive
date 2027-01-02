@@ -10,7 +10,6 @@
 // pad. A wall at the right of the arena hurts.
 #include "game/boss.hpp"
 
-#include "core/trap.hpp"
 #include "game/boss_internal.hpp"
 #include "game/effects.hpp"
 #include "game/objects.hpp"
@@ -84,15 +83,14 @@ void place_part(Sim& g, unsigned slot, const tables::TreePose& pose) {
     h.y = pose.y;
 }
 
-// Branch A's pose row (8-bit row offset in the original).
+// Branch A's pose row. quirk: a hit in the last phase at pose 0 takes the pose below 0 (to FFh,
+// and a second hit in the same recoil to FEh). The branch is then gone, out of reach of everything,
+// until the next step starts the pose cycle again (the original reads other data as the row, which
+// puts both parts far off the map; bosses.md 3.3).
 const std::array<tables::TreePose, 2>& branch_a_row(u8 pose) {
-    // quirk: row FFh after a phase-2 hit at pose 0 reads the scan-code text (bosses.md 3.3); a
-    // second hit on the frame the pose becomes FFh takes it to FEh. Both rows place the parts off
-    // the map, out of reach of any weapon, so the pose cannot go lower.
-    if (pose == 0xFF) return tables::kTreeBranchAPoseRowFF;
-    if (pose == 0xFE) return tables::kTreeBranchAPoseRowFE;
-    if (pose >= tables::kTreeBranchAPoses.size()) unreachable_quirk("Level5PartAPose outside 0..3, FEh and FFh");
-    return tables::kTreeBranchAPoses[pose];
+    constexpr i16 kOffMap = 11565;   // maps are 4096 px wide
+    static constexpr std::array<tables::TreePose, 2> kGone{{{kOffMap, kOffMap, kSlotFree}, {kOffMap, kOffMap, kSlotFree}}};
+    return pose < tables::kTreeBranchAPoses.size() ? tables::kTreeBranchAPoses[pose] : kGone;
 }
 
 // The parts in this frame's poses: branch B until phase 2, branch A always, the foliage in phase 0.
@@ -101,8 +99,6 @@ void place_parts(Sim& g) {
     u16 b1_frame = kSlotFree;
     u16 b2_frame = kSlotFree;
     if (l5.tree_phase < TreePhase::BranchA) {
-        if (l5.tree_branch_b_pose >= tables::kTreeBranchBPoses.size())
-            unreachable_quirk("Level5PartBPose outside 0..3");
         const auto& row = tables::kTreeBranchBPoses[l5.tree_branch_b_pose];
         place_part(g, kSlotBranchB1, row[0]);
         b1_frame = row[0].frame;
@@ -118,7 +114,6 @@ void place_parts(Sim& g) {
     place_part(g, kSlotBranchA2, a_row[1]);
     set_slot_frame(g, kSlotBranchA2, a_row[1].frame);
 
-    if (l5.tree_foliage_frame >= tables::kTreeFoliageFrames.size()) unreachable_quirk("Level5PartCFrame outside 0..2");
     const tables::TreePose& c = tables::kTreeFoliageFrames[l5.tree_foliage_frame];
     place_part(g, kSlotFoliage, c);
     set_slot_frame(g, kSlotFoliage, l5.tree_phase == TreePhase::Foliage ? c.frame : kSlotFree);
@@ -151,8 +146,8 @@ void drop_leaf(Sim& g) {
 bool step_poses(Sim& g) {
     Level5State& l5 = g.st.level5;
     if (l5.tree_hit_recoil == 1) {
-        // The recoil's last frame: branch A goes back a pose (quirk: from pose 0 to 255 in phase 2,
-        // which has no hit pose; bosses.md 3.3) and the next step waits 5 frames more.
+        // The recoil's last frame: branch A goes back a pose (quirk: also from pose 0 in the last phase,
+        // which has no hit pose: branch_a_row) and the next step waits 5 frames more.
         l5.tree_branch_b_pose = 2;
         --l5.tree_branch_a_pose;
         l5.tree_step_timer = static_cast<u8>(l5.tree_step_timer + 5);
@@ -281,8 +276,6 @@ void start_tree_fight(Sim& g) {
 // Original: UpdateLevel5Sequence.
 void update_level5_sequence(Sim& g) {
     Level5State& l5 = g.st.level5;
-    if (l5.tree_phase > TreePhase::BranchA) unreachable_quirk("UpdateLevel5Sequence with Level5Phase > 2");
-
     boss_detail::set_gauge_sprites(g, 2u * (index_of(TreePhase::BranchA) - index_of(l5.tree_phase)));   // 4, 2, 0
     update_leaves(g);
     place_parts(g);

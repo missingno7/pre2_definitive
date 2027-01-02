@@ -103,19 +103,9 @@ inline constexpr std::array<FrameMetrics, 460> kFrameMetrics = {{
 }};
 inline constexpr u16 kFrameCount = 460;  // the zero terminator entry
 inline constexpr u16 kMapMarkerFrame = 457;  // MapMarkerFrameSize (ds:7522) is this frame's width/height word
-// quirk: frame word FFFFh masks to index 1FFFh (TestHitboxOverlap on a freed level-5 leaf mirror
-// slot, bosses.md 3.3). Width and height then read ds:B18E/B18F, the text " EXPERT " of the mode
-// screen. Its hot_x reads ds:B528, past the DATA image: the start-up heap begins at ds:B1C0
-// (NextFreeSegment = DATA + B1Ch), where ALLFONTS.SQZ is decoded, so it is byte 0368h of the
-// decoded ALLFONTS.SQZ (asset data, not a table).
-inline constexpr u8 kFrameWidthAtIndex1FFF = 0x20;
-inline constexpr u8 kFrameHeightAtIndex1FFF = 0x45;
-inline constexpr u16 kFrameHotXAtIndex1FFFFontSheetOffset = 0x0368;  // byte offset in decoded ALLFONTS.SQZ
-inline constexpr u16 kFrameHotYAtIndex1FFFFontSheetOffset = 0x0369;  // FrameHotY, the next byte (untransformed)
-// quirk: frame 1938h (Level5PartAPoses row FEh, slot 107, frame word 3938h with the drawn bit
-// cleared; bosses.md 3.3). The sprite pass reads its hot_x at ds:A79A = the dy byte of
-// BossJointTable record 28. The slot stands at X 3534h, right of every view, so its width, height
-// and hot_y are never read.
-inline constexpr u16 kFramePoseRowFESlot107 = 0x1938;
+// quirk: a free slot (frame word FFFFh) that is measured reads past the tables: the size from the
+// text " EXPERT " (ds:B18E), the hot spot from the font file loaded behind the data. The tree's
+// leaves do this (bosses.md 3.3).
+inline constexpr FrameMetrics kFreeSlotMetrics{32, 69, 187, 215};
 
 }  // namespace pre2::tables

@@ -26,10 +26,13 @@ struct Sim;
 //   game                  for the whole game: lives, the weapon, its attack power, the score
 //   session.glider_pitch  the glider's tilt (0..6, 3 is level flight); never reset
 
-// Charge at zero speed on the first update of a life can show one frame before a script is loaded.
+// The opening charge. quirk: a life begins with the key of speed 0 and without a script. Down with
+// a direction at rest asks for that key, so no script starts, and for one frame the hero shows this
+// word (the first of the original's data). No sprite has its number: he is not seen, but he has a
+// size (frame_metrics).
 inline constexpr u16 kOpeningChargeWord = 0x5651;
-// The cursor after that frame. The next animation selection loads a script.
-inline constexpr tables::PlayerAnimRef kPlayerAnimPastNullRecord{0xFFFE};
+// The script position after that frame: the next animation loads its script.
+inline constexpr tables::PlayerAnimRef kAfterOpeningCharge{0xFFFE};
 
 // The crouched walk's top speed (1/16 px per frame).
 inline constexpr i16 kCrouchWalkSpeed = 32;
@@ -65,7 +68,7 @@ void update_player_projectiles(Sim& g);
 // Original: AdvancePlayerAnim. One step of the player's animation script: sets the body frame
 // (mirrored when facing left) and the script flags (per_life.player.frame_flags_raw), and moves the
 // cursor past the frame. A negative script word jumps back once. With no script loaded
-// (kNoPlayerAnim) it reads the original's null data word (docs/open-questions.md).
+// (kNoPlayerAnim) it shows the opening charge.
 void advance_player_anim(Sim& g);
 
 // Original: ApplyPlayerFriction. The X speed shrinks toward 0 by 12 >> motion_shift, keeping its

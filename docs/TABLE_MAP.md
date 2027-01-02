@@ -62,8 +62,6 @@ Other pointer conversions:
 | Level5PartAPoses | ds:A485 | 48 | `kTreeBranchAPoses` | `std::array<std::array<TreePose, 2>, 4>` | UpdateLevel5Sequence |  |
 | Level5PartBPoses | ds:A4B5 | 48 | `kTreeBranchBPoses` | `std::array<std::array<TreePose, 2>, 4>` | UpdateLevel5Sequence |  |
 | Level5PartCFrames | ds:A4E5 | 18 | `kTreeFoliageFrames` | `std::array<TreePose, 3>` | UpdateLevel5Sequence |  |
-| (no label) | ds:B079 | 12 | `kTreeBranchAPoseRowFF` | `std::array<TreePose, 2>` | UpdateLevel5Sequence | quirk read of row FFh (inside CodeScanCharTable) |
-| (no label) | ds:B06D | 12 | `kTreeBranchAPoseRowFE` | `std::array<TreePose, 2>` | UpdateLevel5Sequence | quirk read of row FEh (inside CodeScanCharTable) |
 | Level9Schedule | ds:A4F9 | 28 | `kLevel9Schedule` | `std::array<Level9ScheduleEntry, 7>` | RunLevel9Script | script pointers -> Level9ScriptRef; wrap word FFE8h -> -6 entries |
 | Level9Scripts | ds:A51B..A570 | 86 | `kLevel9Scripts` | `std::array<u8, 86> (heap, Level9ScriptRef)` | RunLevel9Script |  |
 | BonusPointTable | ds:A353 | 34 | `kBonusPointTable` | `std::array<u16, 17>` | ItemTallyPath, SpawnDebrisElement |  |
@@ -124,8 +122,6 @@ Other pointer conversions:
 | ds:7B9F..7CDE | 320 | `kPlayerAnimScripts` | unlabeled: follows InputAnimTable (ds:7B9F..7CDE) |
 | ds:79E0 | 12 | `kIdleFidgetWindows` | idle fidget windows (literal address in UpdatePlayerStateIdle) |
 | ds:7B29 | 84 | `kGliderPoseTable` | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
-| ds:B079 | 12 | `kTreeBranchAPoseRowFF` | Level5PartAPoses row FFh (read past) |
-| ds:B06D | 12 | `kTreeBranchAPoseRowFE` | Level5PartAPoses row FEh (read past) |
 | ds:2D60..2D89 | 42 | `kWindScripts` | unlabeled: follows LevelScriptTable (ds:2D60..2D89); 2D62h is an unused copy of the level-15 script |
 | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | file name templates LEVEL?.SQZ / BACK?.SQZ |
 | ds:28B0 | 17 | `kPictureAttributePaletteRegs` | unlabeled: the 17 bytes after the PictureSegment word |
@@ -178,9 +174,7 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 |---|---|---|
 | `kIdleFidgetWindows` | UpdatePlayerStateIdle reads word pairs from 79E0h (tail of JumpArcVelTable) until a pair whose first word exceeds every key: that pair is ProjectileKindHandlers (code offsets). Emitted as 3 windows; the end of the list is the terminator. | timing.md 7; player.md 3 |
 | `kVScrollSteps` | UpdateVerticalCamera indexes the step tables by a distance without bounds. The table holds the neighbouring constant bytes that a distance in play can reach. | camera.md 3.5; unresolved.md R7 |
-| `kFrameWidthAtIndex1FFF, kFrameHeightAtIndex1FFF` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: width/height from the " EXPERT " text, hot_x from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
-| `kTreeBranchAPoseRowFF` | Level5PartAPose = FFh reads 12 bytes at ds:B079 (CodeScanCharTable). | bosses.md 3.3 |
-| `kTreeBranchAPoseRowFE` | Level5PartAPose = FEh reads 12 bytes at ds:B06D (CodeScanCharTable). | bosses.md 3.3 |
+| `kFreeSlotMetrics` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: the size from the " EXPERT " text, the hot spot from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
 | `kBonusItemClass[0x70]` | the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0]. | items-and-scoring.md; MODULE1 comment at StompPopupFrames |
 | `kGliderStateHandlers[8]` | glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
 | `kProjectileKindHandlers[2..3]` | kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them. | player.c header |

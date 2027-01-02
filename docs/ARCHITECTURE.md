@@ -398,9 +398,9 @@ smoothed like the others; with fades disabled every other picture fade is a cut 
   profile: a rule that differs between the modes reads its active window (`geo`) or asks it
   (`pools_grow()`, `has_region()`, `summaries_from_map()`, `modern_camera()`); only view.cpp and
   pools.cpp read the mode flags themselves.
-- Where the original reads past a table into its neighbouring data, the read is one named,
-  bounded function in `game/original_layout.hpp`, whose comment says what lies there and when
-  it is reached; that header also lists the layout dependencies kept beside their subsystem.
+- Where the original reads past a table into its neighbouring data and play gets there, the
+  values are named constants beside the rule that uses them, and the comment says when it
+  happens (`frame_metrics.hpp`, `kVScrollSteps`).
 
 ## Provenance and comments
 

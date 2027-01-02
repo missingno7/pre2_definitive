@@ -9,7 +9,7 @@
 #include "core/trap.hpp"
 #include "game/effects_internal.hpp"
 #include "game/objects.hpp"
-#include "game/original_layout.hpp"
+#include "game/frame_metrics.hpp"
 #include "game/sound.hpp"
 #include "game/tables/items.hpp"
 #include "game/tables/sprites.hpp"
@@ -61,7 +61,7 @@ Overlap measure_overlap(const Sim& g, unsigned slot_a, unsigned slot_b, Reach re
     const unsigned low_slot = a_is_low ? slot_a : slot_b;
     const SlotHeader& low = a_is_low ? a : b;
     const SlotHeader& high = a_is_low ? b : a;
-    const tables::FrameMetrics low_box = frame_metrics_as_read(g, low.frame_number());
+    const tables::FrameMetrics low_box = frame_metrics(g, low.frame_number());
     const i16 low_top = wrap16(low.y - low_box.height);
     if (low_top >= high.y) return result;
 
@@ -82,7 +82,7 @@ Overlap measure_overlap(const Sim& g, unsigned slot_a, unsigned slot_b, Reach re
 
     // Horizontally: the sprite whose box starts further left (the low one on a tie) must reach
     // past the other's left edge, with half its width for a body contact, all of it for a weapon.
-    const tables::FrameMetrics high_box = frame_metrics_as_read(g, high.frame_number());
+    const tables::FrameMetrics high_box = frame_metrics(g, high.frame_number());
     const i16 low_left = low.x - low_box.hot_x;
     const i16 high_left = high.x - high_box.hot_x;
     const bool low_is_left = high_left >= low_left;

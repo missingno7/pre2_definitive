@@ -30,6 +30,11 @@ target_link_libraries(pre2-sprite-pass-test PRIVATE pre2-game)
 pre2_warnings(pre2-sprite-pass-test)
 add_test(NAME game_sprite_pass COMMAND pre2-sprite-pass-test)
 
+add_executable(pre2-tree-branch-test tree_branch_test.cpp)
+target_link_libraries(pre2-tree-branch-test PRIVATE pre2-game)
+pre2_warnings(pre2-tree-branch-test)
+add_test(NAME game_tree_branch COMMAND pre2-tree-branch-test)
+
 add_executable(pre2-rising-block-test rising_block_test.cpp)
 target_link_libraries(pre2-rising-block-test PRIVATE pre2-game)
 pre2_warnings(pre2-rising-block-test)

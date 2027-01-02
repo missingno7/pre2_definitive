@@ -17,7 +17,7 @@ u16 slot_addr(unsigned slot) { return static_cast<u16>(kRenderSlots + 0x12 * slo
 
 u16 player_anim_ptr(tables::PlayerAnimRef r) {
     if (r == tables::kNoPlayerAnim) return 0x0000;
-    if (r == kPlayerAnimPastNullRecord) return 0x0002;   // one step past the null record (ds:0000)
+    if (r == kAfterOpeningCharge) return 0x0002;   // one step past ds:0000
     return static_cast<u16>(0x7B9F + 2 * r.index);
 }
 // kProjectileScripts holds the two scripts of WeaponOverlayRows: words 0..4 at 7AB2h (weapon 2),
@@ -251,9 +251,26 @@ void put_header(DsImage& d, u16 r, const SlotHeader& h) {
     d.w8(static_cast<u16>(r + 0x11), h.blink);
 }
 
-void put_slots(const GameState& s, DsImage& d) {
+// The tree's branch A below pose 0: the game hides both parts; the original shows what it reads
+// behind its pose table (ds:B079 and ds:B06D), far off the map.
+void put_lost_branch(u8 pose, DsImage& d) {
+    struct Part { i16 x, y; u16 frame; };   // without the in-view bit, which the sprite pass clears
+    constexpr std::array<Part, 2> kRowFF{{{17709, 11565, 0x0D2D}, {11565, 11565, 0x0D2D}}};
+    constexpr std::array<Part, 2> kRowFE{{{13620, 14134, 0x1938}, {11568, 11565, 0x412D}}};
+    const auto& row = pose == 0xFF ? kRowFF : kRowFE;
+    for (unsigned n = 0; n < row.size(); ++n) {
+        const u16 r = slot_addr(kSlotBossPart0 + 4 - n);
+        d.w16(r, as_unsigned(row[n].x));
+        d.w16(static_cast<u16>(r + 2), as_unsigned(row[n].y));
+        d.w16(static_cast<u16>(r + 4), row[n].frame);
+    }
+}
+
+void put_slots(const GameState& s, const TraceHistory& history, DsImage& d) {
     const RenderSlots& rs = s.slots;
     for (unsigned i = 0; i < kSlotCount; ++i) put_header(d, slot_addr(i), rs.header(i));
+    const SlotHeader& branch = rs.header(kSlotBossPart0 + 4);
+    if (history.tree_branch_a_pose >= 0xFE && branch.is_free() && branch.x != 0) put_lost_branch(history.tree_branch_a_pose, d);
     {
         const PlayerSlot& p = rs.player;
         const u16 r = slot_addr(kSlotPlayer);
@@ -547,7 +564,7 @@ void build_ds_image(const GameState& s, const assets::LevelAssets* level, const 
         if (field.width == 1) d.w8(off, static_cast<u8>(value));
         else d.w16(off, value);
     }
-    put_slots(s, d);
+    put_slots(s, history, d);
     const u16 tally = label_off("ItemTallyCounts");
     for (unsigned i = 0; i < kItemTallyCount; ++i) d.w8(static_cast<u16>(tally + i), s.game.item_tally_counts[i]);
     const u16 flakes = label_off("FlakeTable");

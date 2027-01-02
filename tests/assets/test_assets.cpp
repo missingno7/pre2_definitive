@@ -23,6 +23,7 @@
 #include "assets/error.hpp"
 #include "assets/exe_tables.hpp"
 #include "assets/store.hpp"
+#include "game/tables/sprites.hpp"
 
 using namespace pre2;
 using namespace pre2::assets;
@@ -310,6 +311,9 @@ void test_shared(const GameAssets& a, const FolderSource& src) {
         for (const auto& g : a.font.hud_digits) append(v, g.pixels);
         check_hash("font:hud_digits", v);
         CHECK_EQ(a.font.raw.size(), 10528);
+        // The hot spot of a free slot (bosses.md 3.3) is two bytes of this file.
+        CHECK_EQ(a.font.raw[0x368], tables::kFreeSlotMetrics.hot_x);
+        CHECK_EQ(a.font.raw[0x369], tables::kFreeSlotMetrics.hot_y);
         CHECK_EQ(glyph_for_char('0'), 0);
         CHECK_EQ(glyph_for_char('A'), 15);
         CHECK_EQ(glyph_for_char('Z'), 40);

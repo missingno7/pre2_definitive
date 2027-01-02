@@ -295,8 +295,6 @@ add(kind='records', header='boss', name='kTreeBranchBPoses', labels=['Level5Part
     struct='TreePose', doc='branch B pose row 0..3 (3 = hit) -> {slot 105, slot 104}', readers=['UpdateLevel5Sequence'])
 add(kind='records', header='boss', name='kTreeFoliageFrames', labels=['Level5PartCFrames'], ds=0xA4E5, count=3,
     struct='TreePose', doc='foliage frame 0..2 -> slot 103', readers=['UpdateLevel5Sequence'])
-add(kind='custom', header='boss', name='kTreeBranchAPoseRowFF', builder='l5_row_ff', labels=[],
-    readers=['UpdateLevel5Sequence'])
 add(kind='custom', header='boss', name='kLevel9Schedule', builder='l9_schedule', labels=['Level9Schedule'],
     readers=['RunLevel9Script'])
 add(kind='heap', header='boss', name='kLevel9Scripts', labels=['Level9Scripts'],

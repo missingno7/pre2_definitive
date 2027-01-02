@@ -8,7 +8,7 @@
 #include "game/level_internal.hpp"
 #include "game/levels.hpp"
 #include "game/objects.hpp"
-#include "game/original_layout.hpp"
+#include "game/frame_metrics.hpp"
 #include "game/pools.hpp"
 #include "game/present.hpp"
 #include "game/present_internal.hpp"
@@ -95,19 +95,9 @@ std::optional<SpritePlacement> advance_sprite_slot(Sim& g, unsigned slot) {
     h.blink = sat_dec8(h.blink);
     const u16 frame = frame_number(frame_word);
 
-    // Both wrapped tree poses put these unmirrored parts far to the right of the map.
-    // Cull before reading their stray metrics when no signed-byte hot spot can reach the view.
-    constexpr u16 kWrappedTreeFrame = frame_number(tables::kTreeBranchAPoseRowFF[0].frame);
-    if (!mirror && (frame == kWrappedTreeFrame || frame == tables::kFramePoseRowFESlot107)) {
-        const int distance = h.x - camera_px_x(s);
-        if (distance - std::numeric_limits<i8>::max() >= s.view.geo.width_px &&
-            distance <= std::numeric_limits<i16>::max() + std::numeric_limits<i8>::min())
-            return std::nullopt;
-    }
-
     // The hot spot is a signed byte: X from the left edge (from the right one when mirrored), Y
     // from the bottom anchor.
-    const tables::FrameMetrics m = frame_metrics_as_read(g, frame);
+    const tables::FrameMetrics m = frame_metrics(g, frame);
     const u8 hot_x = mirror ? static_cast<u8>(m.width - m.hot_x) : m.hot_x;
     const int hot_y = static_cast<i8>(m.hot_y);
     // The placement is 16-bit screen arithmetic: positions wrap and are compared signed.

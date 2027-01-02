@@ -1,0 +1,8 @@
+# The opening charge: Down and a direction held from the first tick of a life, before any animation
+# script is loaded. For one tick the hero shows a frame without a picture, measured by bytes of the
+# level (docs/DEVIATIONS.md "Null animation walk").
+name opening
+start code 1 beginner
+max-ticks 60
+max-segments 1
+hold 0 0-40 down right

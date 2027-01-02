@@ -325,6 +325,7 @@ void Runner::tick_begin() {
     }
     if (auto it = pins_.find({seg_, tick_}); it != pins_.end()) s.clocks.slow_tick_count = it->second;
     in_.slow_begin = s.clocks.slow_tick_count;
+    history_.tree_branch_a_pose = s.level5.tree_branch_a_pose;
     std::array<u8, 128> want{};
     if (!s.input_log.demo_playback) want = scenario_keys(sc_, seg_, tick_);
     for (int c = 2; c < 128; ++c)

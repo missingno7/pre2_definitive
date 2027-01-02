@@ -56,6 +56,7 @@ struct TraceHistory {
     u16 unused_countdown = 0;
     u16 state_frame_counter = 0;
     u16 bonus_complete = 0;
+    u8 tree_branch_a_pose = 0;   // as the tick began: the pose its parts were placed from
 
     void observe(const RuleObservation& event, const GameState& state);
 };

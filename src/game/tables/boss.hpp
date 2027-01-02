@@ -133,18 +133,6 @@ inline constexpr std::array<TreePose, 3> kTreeFoliageFrames = {{
     {996, 1907, 0x01B2},
 }};
 
-// (ds:B079, 2 x TreePose): quirk: Level5PartAPoses row FFh. After a phase-2 hit at pose 0
-// Level5PartAPose becomes FFh and UpdateLevel5Sequence reads row FFh (8-bit mul: FFh * 0Ch = 0BF4h)
-// from the CodeScanCharTable text: slots 107/106 move off the map until the next step wraps the
-// pose (bosses.md 3.3).
-inline constexpr std::array<TreePose, 2> kTreeBranchAPoseRowFF = {{{17709, 11565, 0x2D2D}, {11565, 11565, 0x2D2D}}};
-
-// (ds:B06D, 2 x TreePose): quirk: Level5PartAPoses row FEh. A second phase-2 hit on the frame the
-// pose becomes FFh (the parts are still placed from row 0 on that frame) takes it to FEh six frames
-// later (FEh * 0Ch = 0BE8h), again in the CodeScanCharTable text. Both rows stand off the map,
-// where no weapon reaches the target, so FEh is the lowest pose.
-inline constexpr std::array<TreePose, 2> kTreeBranchAPoseRowFE = {{{13620, 14134, 0x3938}, {11568, 11565, 0x412D}}};
-
 // Level-9 schedule entry {script, repeat count} (4 bytes).
 struct Level9ScheduleEntry {
     Level9ScriptRef script;  // script to run; kLevel9ScheduleWrap marks the wrap entry

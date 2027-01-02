@@ -40,7 +40,7 @@ void advance_player_anim(Sim& g) {
     PlayerAnimRef next{};
     if (p.anim_cursor == kNoPlayerAnim) {
         word = kOpeningChargeWord;
-        next = kPlayerAnimPastNullRecord;
+        next = kAfterOpeningCharge;
     } else {
         const ScriptWord step = read_script_step(p.anim_cursor.index, FollowJumps::One, script_word);
         word = step.word;
@@ -56,14 +56,9 @@ void advance_player_anim(Sim& g) {
 void set_player_anim(Sim& g, AnimKey key, PlayerAnim script) {
     PlayerSlot& p = g.st.slots.player;
     if (p.current_anim_id == key) {
-        // deviation (DEVIATIONS.md, "null animation walk"): with no script loaded since
-        // ResetRenderSlots and key 0 on two frames running (charge held against a wall from the
-        // first frame of a life), the original steps on from its data word 2: a jump word into the font
-        // sheet, then font bytes, palette and map tables and finally live state as frame words,
-        // each frame's size read from unrelated memory. That walk is a property of the DOS
-        // memory image, which this program does not have; the script the caller names is loaded
-        // instead, as for any other key.
-        if (p.anim_cursor == kPlayerAnimPastNullRecord) p.anim_cursor = script_start(script);
+        // deviation (DEVIATIONS.md, "null animation walk"): at rest again on the next frame (against
+        // a wall), the original goes on through its data and shows garbage. Here the script starts.
+        if (p.anim_cursor == kAfterOpeningCharge) p.anim_cursor = script_start(script);
         return;
     }
     p.current_anim_id = key;

@@ -9,7 +9,7 @@
 
 #include "core/trap.hpp"
 #include "game/player.hpp"
-#include "game/original_layout.hpp"
+#include "game/frame_metrics.hpp"
 #include "game/player_internal.hpp"
 #include "game/present.hpp"
 #include "game/tables/sprites.hpp"
@@ -322,7 +322,7 @@ void update_player_collision(Sim& g) {
     // cell to the left in row 0, not in the row above the map.
     const u16 foot_row = static_cast<u16>(tile_of(p.y) - 1);
     const u16 foot_row_cells = static_cast<u16>(foot_row << 8 | foot_row >> 8);
-    u8 scan_height = frame_metrics_as_read(g, p.frame_number()).height;
+    u8 scan_height = frame_metrics(g, p.frame_number()).height;
     const i16 leading_edge = p.vel_x > 0 ? kSideScanReach : p.vel_x < 0 ? -kSideScanReach : 0;
 
     // Out of view: more than the view's rows / columns from the camera (absolute values compared
