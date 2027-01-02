@@ -142,7 +142,7 @@ name and the mechanism goes in the comment. The original's labels (`UpdateObject
 | "my game is still working in <year>" page | `late_year_page` | late-year credits |
 | where the level loop goes after a level: the next level or the front end | `LevelRestart` (`EnterLevel`, `FrontEnd`; `flow.level_restart`) | LevelRestart's argument (AX) |
 | the nested frames a level-state sequence runs in: the exit, a bounce, the cave passage, the game over | `SequenceKind` | nested kind |
-| the map's memory: the 64K the map lives in, with the level's data past its last row | `level.map`, `fill_map_memory`, `decode_picture_into_map_memory` | the level segment |
+| the cells: the map and the level's data behind its last row, 64K in all | `level.map`, `assets::level_cells` | the level segment |
 
 ## Settled by looking at the sprites
 

@@ -123,6 +123,13 @@ struct LevelFile {
 // when the size does not equal rows*256 + 512 + 128*N + kStateBlockSize. `file_name` is for messages.
 LevelFile decode_level_file(std::span<const u8> decoded, int map_rows, const std::string& file_name);
 
+// The tile of every cell an object can ask for: 65536 cells of 256 a row. The level's map comes
+// first. Behind it lies what the original has loaded there: the rest of the level file, then over it
+// the backdrop's picture. quirk: nothing stops a creature, a thrown weapon or a loose piece above
+// the first row or below the last one, and the original takes those bytes for tiles, so they meet
+// walls and floors there. Cells behind all of it are 0 (DEVIATIONS.md "Cells above the map").
+std::vector<u8> level_cells(std::span<const u8> decoded_level, std::span<const u8> decoded_backdrop, int map_rows);
+
 // ---- what LoadLevel derives from the graphics --------------------------------------------------
 
 // Transparency class of a tile (ClassifyTileCache). A value >= 2 is a "masked" class whose colour-0
@@ -172,6 +179,7 @@ LevelStateBlock parse_level_state(const LevelFile& level);
 struct LevelAssets {
     LevelInfo info;
     LevelFile file;
+    std::vector<u8> cells;   // level_cells
     LevelTiles tiles;
     IndexedImage backdrop;   // 320x200 BACKn picture (no palette of its own: info.palette)
     LevelStateBlock state;   // parse_level_state(file)

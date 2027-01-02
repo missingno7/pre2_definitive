@@ -17,76 +17,6 @@
 namespace pre2 {
 namespace {
 
-using assets::Tile16;
-
-// Planar graphics: a byte holds one bit-plane of eight pixels, the leftmost in bit 7. A planar
-// picture is four planes of 8000 bytes, 40 bytes a row.
-constexpr u8 pixel_bit(unsigned b) { return static_cast<u8>(0x80u >> b); }
-constexpr std::size_t kPlaneBytes = 8000;
-constexpr std::size_t kRowBytes = 40;
-
-// ---- the map's memory (the original's level segment) --------------------------------------------
-
-// The planar byte of colour bit `plane` of pixels 8 * half .. 8 * half + 7 of a tile row.
-u8 tile_plane_byte(const Tile16& t, unsigned plane, unsigned row, unsigned half) {
-    u8 v = 0;
-    for (unsigned b = 0; b < 8; ++b) {
-        if (((t.pixels[row * 16 + half * 8 + b] >> plane) & 1) != 0) v |= pixel_bit(b);
-    }
-    return v;
-}
-
-}  // namespace
-
-// The 64K of the map's memory (the original's level segment) as LoadLevel leaves it. The original
-// stashes it in video memory while UNION.SQZ is decoded over it and copies it back so that every
-// byte gets back its value:
-// the decoded level file (level-format.md 7 step 6): the map (MapRows x 256), TileIndexTable (256
-// little-endian words), the file graphics (128 planar bytes each: plane 0..3, 16 rows x 2 bytes)
-// and the level's state block. The backdrop load then overwrites it from row MapRows on
-// (overlay_backdrop). In every shipped level the backdrop's 32000 bytes cover TileIndexTable and the
-// file graphics (level 7 comes closest: its graphics end 256 bytes before the backdrop does), so
-// only the state block's tail outlasts it (level 7: its last 4773 bytes); a level with more
-// graphics would leave the planar bytes of its last ones readable, and they are written.
-// Past the end of the decoded file the segment holds what the decoder's work area and earlier
-// loads left there (for the LZSS files the compressed file from offset 11h, one paragraph after
-// the allocation; before and beyond it, memory of earlier screens): not part of the decoded
-// assets. Value 0 here. The player dies below row MapRows + 1, but everything that goes above the
-// map's top (loose pieces, creatures, thrown weapons, the player) uses row -1 and below. Those
-// offsets wrap to the segment end and can still land in the level data or backdrop.
-void fill_map_memory(LevelState& level, const assets::LevelFile& file) {
-    std::array<u8, kMapBytes>& seg = level.map;
-    seg.fill(0);
-    std::size_t pos = 0;
-    auto put = [&](unsigned byte) {
-        if (pos < seg.size()) seg[pos] = static_cast<u8>(byte);
-        ++pos;
-    };
-    for (u8 v : file.map) put(v);
-    for (u16 w : file.tile_index) {
-        put(lo8(w));
-        put(hi8(w));
-    }
-    for (const Tile16& t : file.graphics) {
-        for (unsigned plane = 0; plane < 4; ++plane) {
-            for (unsigned row = 0; row < 16; ++row) {
-                for (unsigned half = 0; half < 2; ++half) put(tile_plane_byte(t, plane, row, half));
-            }
-        }
-    }
-    for (u8 v : file.state) put(v);
-}
-
-namespace {
-
-// LoadLevel, after the copy-back: LoadSqzFile(BACKn) decodes the backdrop right after the map
-// (render.c LoadLevel, NextFreeSegment): its 32000 planar bytes (plane 0..3, 8000 each, 40-byte
-// rows) overwrite the segment from offset MapRows * 256. Not modelled: one word 40 rows past
-// MapRows that LoadLevel then overwrites with a word of video memory, beyond any view or map read.
-void overlay_backdrop(Sim& g, const assets::IndexedImage& back) {
-    decode_picture_into_map_memory(g, back, std::size_t{g.st.level.map_rows} << 8);
-}
-
 // ---- level fix-ups ---------------------------------------------------------------------------------
 
 // Original: ScrollEffectSources. Every placed pickup and platform frame moves from bank A's file numbering
@@ -199,23 +129,6 @@ bool is_collectible(u16 frame) { return (frame >= 0x6E && frame <= 0x75) || (fra
 
 }  // namespace
 
-// LoadSqzFile of a planar picture into the map's memory (the level segment).
-void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture, std::size_t offset) {
-    std::array<u8, kMapBytes>& seg = g.st.level.map;
-    for (unsigned plane = 0; plane < 4; ++plane) {
-        for (int y = 0; y < picture.height; ++y) {
-            for (int xb = 0; xb < picture.width / 8; ++xb) {
-                u8 v = 0;
-                for (unsigned b = 0; b < 8; ++b) {
-                    if (((picture.at(xb * 8 + static_cast<int>(b), y) >> plane) & 1) != 0) v |= pixel_bit(b);
-                }
-                const std::size_t pos = offset + plane * kPlaneBytes + static_cast<std::size_t>(y) * kRowBytes + static_cast<std::size_t>(xb);
-                if (pos < seg.size()) seg[pos] = v;   // bytes past the segment are lost
-            }
-        }
-    }
-}
-
 // LoadLevel.
 void load_level(Sim& g, u8 level) {
     if (level >= kLevelCount) unreachable_quirk("LoadLevel: CurrentLevel beyond the 16 levels");
@@ -238,7 +151,7 @@ void load_level(Sim& g, u8 level) {
     s.level.loaded_level = level;
 
     s.level.map_rows = la.file.map_rows;
-    fill_map_memory(g.st.level, la.file);
+    std::ranges::copy(la.cells, s.level.map.begin());
 
     // The level's state block.
     s.level.tables = la.state.tables;
@@ -246,7 +159,6 @@ void load_level(Sim& g, u8 level) {
 
     // The asset loader resolves graphics and tile animation once. Retain the original view's
     // initial redraw state when this level becomes active.
-    overlay_backdrop(g, la.backdrop);
     s.level.anim_phase_tables = la.tiles.anim_phase;
     s.level.anim_tile_flags = la.tiles.anim_flag;
     s.level.tile_class_table = la.tiles.tile_class;

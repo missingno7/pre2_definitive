@@ -373,6 +373,7 @@ void Runner::on_event(const FlowEvent& e) {
     const GameState& s = game_->state();
     switch (e.kind) {
     case FlowEventKind::LevelStart:
+        in_.picture_over_map = nullptr;
         if (!stopped_) {
             pending_level_start_ = true;
             gameplay_started_ = true;
@@ -394,7 +395,10 @@ void Runner::on_event(const FlowEvent& e) {
     case FlowEventKind::SequenceBegin:
         if (e.sequence == SequenceKind::GameOver) {
             // RunGameOverScreen: PageInResource(0Bh) loads GAMEOVER.SQZ (not in a demo).
-            if (s.input_log.demo_playback == 0) load_service(0x0B);
+            if (s.input_log.demo_playback == 0) {
+                load_service(0x0B);
+                in_.picture_over_map = &store_.assets().game_over.image;
+            }
 
             if (stopped_ || !in_tick_) break;
             saved_kind_ = nested_kind_;

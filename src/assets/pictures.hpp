@@ -12,6 +12,7 @@ namespace pre2::assets {
 // The file has no palette (BACKn use the level palette, GAMEOVER game_over_palette()); the result's
 // palette is empty. MOTIF takes whatever palette is current when it is shown.
 // Source: ShowPlanarPicture / LoadLevel backdrop copy; assets.md 5.1, level-format.md 6.
+inline constexpr std::size_t kPlanarPictureBytes = 32000;
 Picture decode_planar_picture(std::span<const u8> decoded);
 
 // MENU2: the planar picture followed by a 48-byte palette (16 x RGB, 6-bit) at offset 32000 (32048 bytes).

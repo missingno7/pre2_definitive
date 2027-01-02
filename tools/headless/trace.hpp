@@ -26,6 +26,7 @@ struct TraceInput {
     bool dots_valid = false;            // a chain-dot snapshot was taken this tick
     std::array<RopeDot, kRopeDotCount> dots{};
     const std::vector<AudioCommand>* audio = nullptr;
+    const assets::IndexedImage* picture_over_map = nullptr;   // the game-over screen decodes its picture there
 };
 
 class TraceWriter {

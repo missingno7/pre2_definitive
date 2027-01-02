@@ -24,23 +24,11 @@ struct LevelState;
 // LoadLevel: the state effects of loading level `level` (all files are preloaded:
 // g.level_assets(level)). CurrentLevel = level, level.loaded_level = level; collect totals (above
 // level 0Ah halved, else cleared); the level's state block (level.tables, live) and its template
-// copy; the 64K map exactly as the original's copy-back leaves its level segment (content beyond
-// MapRows is level data, then the backdrop, not zero); MapRows; tile classes, animated-tile
+// copy; the map with the cells around it (assets::level_cells); MapRows; tile classes, animated-tile
 // tables, secret cells, sprite rebasing, the level-code digits (effects compute_password_code),
 // the pristine bank of the rising blocks, CheckpointX/Y = LevelStartX/Y, the wind script at its
 // start (life.wind: ScriptPointer, ScriptFrameCounter).
 void load_level(Sim& g, u8 level);
-
-// The map's memory (level.map: 64 KiB, the original's level segment) as LoadLevel's copy-back
-// leaves it, before the backdrop: the map, then past its last row the level's data that cell
-// reads below the map can see (TileIndexTable, the file graphics in the planar layout, the state
-// block), then 0.
-void fill_map_memory(LevelState& level, const assets::LevelFile& file);
-
-// LoadSqzFile of a 320x200 planar picture (BACKn, GAMEOVER) into the map's memory at `offset`
-// (the original's level segment): its 32000 bytes (plane 0..3, 8000 each, 40-byte rows, bit 7
-// leftmost) overwrite level.map there (bytes past the 64K are lost).
-void decode_picture_into_map_memory(Sim& g, const assets::IndexedImage& picture, std::size_t offset);
 
 // ResetLevelState: game-state.md 2 in order: reset_life_block, restore_level_block,
 // SubAnimKey 0, PrevCameraCol 0x55AA (present state), PopupRingHead = dust slot 0, reset_render_slots,

@@ -4,6 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "assets/pictures.hpp"
 #include "labels.hpp"
 
 namespace pre2::headless {
@@ -104,6 +105,16 @@ std::string TraceWriter::sym(u16 p) const {
     if (best->off == p) return best->name;
     std::snprintf(out, sizeof out, "%s+%X", best->name, static_cast<unsigned>(p - best->off));
     return out;
+}
+
+// A 320x200 picture as its file stores it: four planes of 40-byte rows, bit 7 leftmost.
+void put_planes(const assets::IndexedImage& picture, std::array<u8, kMapBytes>& bytes) {
+    for (std::size_t at = 0; at < assets::kPlanarPictureBytes; ++at) {
+        const int plane = static_cast<int>(at / 8000), x = static_cast<int>(at % 40) * 8, y = static_cast<int>(at % 8000 / 40);
+        u8 v = 0;
+        for (int b = 0; b < 8; ++b) v = static_cast<u8>(v << 1 | (picture.at(x + b, y) >> plane & 1));
+        bytes[at] = v;
+    }
 }
 
 // ---- line assembly -------------------------------------------------------------------------
@@ -483,7 +494,9 @@ void TraceWriter::record(char tag, const std::string& key, const TraceInput& in,
         addf(" %s=%016llX", groups[g].name, static_cast<unsigned long long>(h[g]));
     const u16 flakes = label_off("FlakeTable");
     const u64 hf = fnv(d_->b.data() + flakes, 0x200, kFnv0);
-    const u64 hm = fnv(in.st->level.map.data(), static_cast<std::size_t>(in.st->level.map_rows) * 256u, kFnv0);
+    std::array<u8, kMapBytes> map = in.st->level.map;
+    if (in.picture_over_map) put_planes(*in.picture_over_map, map);
+    const u64 hm = fnv(map.data(), static_cast<std::size_t>(in.st->level.map_rows) * 256u, kFnv0);
     addf(" flakes=%016llX map=%016llX", static_cast<unsigned long long>(hf), static_cast<unsigned long long>(hm));
     std::fprintf(f_, "%c %s %s\n", tag_, key_.c_str(), body_.c_str());
 }

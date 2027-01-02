@@ -1,5 +1,6 @@
 #include "assets/level.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -127,6 +128,16 @@ LevelFile decode_level_file(std::span<const u8> d, int map_rows, const std::stri
         f.tile_props.foreground_graphic[t] = rd16(f.section(StateSection::TileForegroundGraphic), 2 * t);
     }
     return f;
+}
+
+std::vector<u8> level_cells(std::span<const u8> decoded_level, std::span<const u8> decoded_backdrop, int map_rows) {
+    std::vector<u8> cells(std::size_t{256} * kMapColumns);
+    const auto put = [&](std::size_t at, std::span<const u8> bytes) {
+        std::ranges::copy(bytes.first(std::min(bytes.size(), cells.size() - at)), cells.begin() + static_cast<std::ptrdiff_t>(at));
+    };
+    put(0, decoded_level);
+    put(static_cast<std::size_t>(map_rows) * kMapColumns, decoded_backdrop.first(kPlanarPictureBytes));
+    return cells;
 }
 
 // ---- LevelTiles --------------------------------------------------------------------------------

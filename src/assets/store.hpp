@@ -32,6 +32,7 @@ struct GameAssets {
     TileSheet shared_tiles;           // UNION.SQZ, 544 graphics (TileIndexTable values 100h..)
     TileSheet front_tiles;            // FRONT.SQZ, 163 foreground overlay graphics
     std::array<IndexedImage, 6> backdrops;   // BACK0..BACK5, 320x200 (palette: the level's)
+    std::array<std::vector<u8>, 6> backdrop_bytes;   // the same as stored (level_cells)
     Picture titus;                    // TITUS.SQZ
     PresentScreen present;            // PRESENT.SQZ
     Picture menu;                     // MENU.SQZ (the front end picture)

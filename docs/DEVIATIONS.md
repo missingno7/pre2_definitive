@@ -102,9 +102,9 @@ The map has no row above row 0, and the original does not check for one: a row o
   Sound Blaster and the music is loaded.
 
 So the original reads a "solid" or "empty" cell there by accident, and the same level behaves
-differently on a machine with another sound card. The native map keeps its decoded level and
-backdrop bytes wherever the address wraps into them. Other bytes are zero
-(`fill_map_memory` and `overlay_backdrop`, `game/level_load.cpp`).
+differently on a machine with another sound card. Here the cells behind the map are the level's own
+data, which every machine has there: the rest of the level file and the backdrop's picture. All
+others are empty (`level_cells`, `assets/level.cpp`).
 
 Four routines look at such cells: the creatures' and the loose pieces' wall and floor tests, the
 thrown weapon's, and the hero's when a jump takes him above the top row. It is gameplay, not only

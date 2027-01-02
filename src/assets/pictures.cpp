@@ -20,13 +20,13 @@ void need(std::span<const u8> d, std::size_t n, const char* what) {
 }  // namespace
 
 Picture decode_planar_picture(std::span<const u8> d) {
-    need(d, 32000, "planar picture");
-    return Picture{def::planar_bitmap(d.first(32000), 320, 200, 4, 40), {}};
+    need(d, kPlanarPictureBytes, "planar picture");
+    return Picture{def::planar_bitmap(d.first(kPlanarPictureBytes), 320, 200, 4, 40), {}};
 }
 
 Picture decode_planar_picture_with_palette(std::span<const u8> d) {
-    need(d, 32048, "planar picture with palette");
-    return Picture{def::planar_bitmap(d.first(32000), 320, 200, 4, 40), palette_from_dac(d.subspan(32000, 48), 16)};
+    need(d, kPlanarPictureBytes + 48, "planar picture with palette");
+    return Picture{def::planar_bitmap(d.first(kPlanarPictureBytes), 320, 200, 4, 40), palette_from_dac(d.subspan(kPlanarPictureBytes, 48), 16)};
 }
 
 Picture decode_mode13_picture(std::span<const u8> d) {

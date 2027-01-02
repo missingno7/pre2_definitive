@@ -43,7 +43,9 @@ AssetStore::AssetStore(const AssetSource& source) : source_(source) {
     a.front_tiles = decode_tile_sheet(load(source, "FRONT.SQZ"), "FRONT.SQZ");
     for (int i = 0; i < 6; ++i) {
         const std::string name = "BACK" + std::to_string(i) + ".SQZ";
-        a.backdrops[static_cast<std::size_t>(i)] = decode_planar_picture(load(source, name.c_str())).image;
+        std::vector<u8>& bytes = a.backdrop_bytes[static_cast<std::size_t>(i)];
+        bytes = load(source, name.c_str());
+        a.backdrops[static_cast<std::size_t>(i)] = decode_planar_picture(bytes).image;
     }
     a.titus = decode_mode13_picture(load(source, "TITUS.SQZ"));
     a.present = decode_present_screen(load(source, "PRESENT.SQZ"));
@@ -75,10 +77,13 @@ const MusicTrack* AssetStore::music_for_slot(int slot) const {
 LevelAssets AssetStore::load_level(int level) const {
     LevelAssets l;
     l.info = level_info(level);   // throws std::out_of_range
-    l.file = decode_level_file(load(source_, l.info.file_name.c_str()), l.info.map_rows, l.info.file_name);
+    const auto backdrop = static_cast<std::size_t>(l.info.backdrop_id);
+    const std::vector<u8> level_bytes = load(source_, l.info.file_name.c_str());
+    l.file = decode_level_file(level_bytes, l.info.map_rows, l.info.file_name);
+    l.cells = level_cells(level_bytes, assets_.backdrop_bytes[backdrop], l.info.map_rows);
     l.tiles = build_level_tiles(l.file, assets_.shared_tiles, &assets_.sprites);
     l.state = parse_level_state(l.file);
-    l.backdrop = assets_.backdrops[static_cast<std::size_t>(l.info.backdrop_id)];
+    l.backdrop = assets_.backdrops[backdrop];
     return l;
 }
 

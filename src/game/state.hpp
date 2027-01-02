@@ -170,7 +170,7 @@ struct LevelState {
                                                       // CurrentLevel moves ahead of it at an exit
     assets::LevelTileTables tables{};                 // the level's tile tables
     assets::LevelBlock block_template{};              // LevelTemplate: restore source
-    std::array<u8, kMapBytes> map{};                  // the level map (LevelSegment); rows >= map_rows read stale/0
+    std::array<u8, kMapBytes> map{};                  // the level's cells (LevelSegment, assets::level_cells)
     u8 map_rows = 0;                                  // MapRows
     std::array<u8, assets::kTileIdCount> tile_class_table{};  // TileClassTable: ClassifyTileCache
     std::array<std::array<u8, assets::kTileIdCount>, kAnimPhaseCount> anim_phase_tables{};  // AnimPhase0..2Table
