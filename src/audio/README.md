@@ -20,18 +20,14 @@ gain ramps, DC blocking and limiting.
     in turn and the third that a mix's spill can reach), the module window and the effect bank.
   - `tracker.cpp` (TrackerTick), `mixer.cpp` (SbMixBlock, MixChannel), `loader.cpp`
     (PageInResource, ActivateResourceSlot, the effect bank conversion).
-  - `quirks.hpp`: every place where the original reads or writes outside the record it means,
-    one function each, with what the shipped music reaches: a sample byte of 64 or more through
-    the volume table (`scaled_sample`), BOULA's order 128 (`pattern_at_order`), the loop end a
+  - `quirks.hpp`: the places where the original reads or writes outside the record it means and
+    the shipped music gets there, one function each: a sample byte of 64 or more through the
+    volume table (`scaled_sample`), BOULA's order 128 (`pattern_at_order`) and the loop end that a
     wrapping loop stores at the instrument's offset in the channel array
     (`store_loop_end_at_instrument_index`: channel 0's note or volume slide, or another
-    instrument's length), and, only for damaged modules or effect numbers past the table, notes
-    past the step table, volumes above 40h, song lengths of 0 or above 128 and the effect table.
-  - `data_segment.hpp`: the original's data segment reconstructed from the typed state, for the
-    parity test (`Engine::debug_view`) and for the unchecked reads that leave every table.
+    instrument's length). What only a damaged module could reach there is silent or 0.
   - `reference_data.hpp`: tables of the original (periods, steps, the program-image bytes after
-    the order and volume tables, the songs' stale tails). `audio_core.h` keeps the names the
-    parity test reads them by.
+    the order and volume tables, the songs' stale tails).
   The arithmetic is the original's, apart from a bound on the loop wraps of one block that only a
   damaged module reaches (docs/DEVIATIONS.md).
 
@@ -64,9 +60,9 @@ Commands (`CommandKind`, the numbers are the reconstruction's `AudioCmdKind`):
 | Kind | id | Meaning |
 |---|---|---|
 | `DeviceInit` (6) | 1 = music path enabled (0 with `/B`) | InitSoundDevices found a Sound Blaster. Enables output; effects only work after it. |
-| `SoundEffect` (1) | effect number, the whole DX | StartSoundEffect. Position and remaining length are set from the table (11 effects, `kSfxLengths`); ids are not range checked (the original indexes with `id << 2` too). Ignored before `DeviceInit`. |
+| `SoundEffect` (1) | effect number, the whole DX | StartSoundEffect. Position and remaining length are set from the table (11 effects, `kSfxLengths`); Other numbers are ignored, and all before `DeviceInit`. |
 | `SongBegin` (2) | resource slot | ActivateResourceSlot real activation: clears output readiness. |
-| `SongEnd` (3) | resource slot | the module is rebuilt (instrument headers, order table, sample rescale, note indices) and the tracker reset (order 0, row 0, speed 6, ticks 1, channels silent). Rejected for slots without music. Optional `tail`, see below. |
+| `SongEnd` (3) | resource slot | the module is rebuilt (instrument headers, order table, sample rescale, note indices) and the tracker reset (order 0, row 0, speed 6, ticks 1, channels silent). Rejected for slots without music. |
 | `OutputStart` (4) | - | StartSbBlock: the chain starts from the current play buffer (stale buffer published first, no pre-mix). |
 | `OutputToggle` (5) | new bit 0 of SoundState | F3. Off stops rearming after the pending block; on does not restart by itself. |
 | `OutputReady` (7) | new readiness bit | the sound-update tail of ActivateResourceSlot; also on the `/B` path where no module is rebuilt. |
@@ -89,16 +85,13 @@ reproduces this from explicit inputs, not from a memory model:
 - `reference::kAfterOrderTable` (32 bytes) and `reference::kAfterVolumeTable` (0C0h bytes): the
   linked program image at DS:0E47h and DS:2301h. Constants (`core/reference_data.hpp`), read from
   the reference.
-- the module tail (`SongEnd` `tail`): sixteen bytes after the last sample of the module. It is
-  the loader's stale memory, i.e. history, and **it changes the PCM** of most songs through
-  its first bytes (the parity test prints which). The default is `reference::kSongTails[slot]`: the
-  value of the reference's first load of that module in a full run from boot (slots 1, 2, 3, 9,
-  15, 16, 17) or after a clean boot (0, 4, 10, 13, 14, the setup of `audio_songs.c`); later
-  loads in the real game differ (slot 3 has four variants in the reference scenarios). A caller
-  that tracks the loader can pass the exact bytes. The tail offset is derived from the module
-  header (verified against the offsets the reference reported).
-- the effect bank tail: derived from the converted bank (the padding converts to 20h); `DeviceInit`
-  accepts an override.
+- the module tail: sixteen bytes after the last sample of the module. It is the loader's stale
+  memory, i.e. history, and its first bytes change the PCM of most songs.
+  `reference::kSongTails[slot]` is what the reference has at its first load of that module in a full
+  run from boot (slots 1, 2, 3, 9, 15, 16, 17) or after a clean boot (0, 4, 10, 13, 14, the setup
+  of `audio_songs.c`); later loads in the real game differ (docs/DEVIATIONS.md). The tail offset is
+  derived from the module header (verified against the offsets the reference reported).
+- the effect bank tail: derived from the converted bank (the padding converts to 20h).
 - `SongFile::packed` (optional): the .TRK as stored. The loader copies a fixed 105B0h window, so
   the decoder's input follows the decoded module in the module image; with it the module image is
   byte-equal to the reference's. With it omitted that region is zero; the PCM of all twelve
@@ -109,8 +102,8 @@ reproduces this from explicit inputs, not from a memory model:
 `tests/audio` (CTest, game data and a recon checkout needed for the last two):
 
 - `audio_faithful_quirks`: every function of `core/quirks.hpp` against the same read or write at
-  the original's offset in the reconstructed data segment, over every index and random state;
-  the two readers of that segment agree; a mix's spill republished by a restarted chain; the
+  the original's offset in its data segment (`tests/audio/data_segment.cpp`), over every index a
+  song can reach and random state; a mix's spill republished by a restarted chain; the
   one-shot fade. Needs no game files.
 
 - `audio_output_stage`: lengths for seven rates, chunking invariance, tone amplitude and frequency,
@@ -121,8 +114,8 @@ reproduces this from explicit inputs, not from a memory model:
   of its nominal timestamp (previous + 19992 us), of the chain state and of the **whole 64 KiB
   DATA arena**; after every load, of the module and effect-bank images. Covers every shipped song
   for two order loops (about 175k blocks), 2000 stressed blocks per song (effects at every
-  phase, repeated triggers, out-of-range effect numbers, F3 off/on, song change during an
-  effect, reload), `/B`, the gating and chain lifecycle, explicit tails, and two interleaved
+  phase, repeated triggers, F3 off/on, song change during an
+  effect, reload), `/B`, the gating and chain lifecycle, and two interleaved
   engines. Not covered: anything the original does outside these commands (the runtime must
   emit them; tests cannot check what the simulation emits).
 

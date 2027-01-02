@@ -25,41 +25,15 @@ constexpr std::size_t kInstrumentWordsBytes = 8;
 constexpr std::size_t kSignatureAt = 0x438;        // "M.K." marks 31 instruments
 constexpr u16 kSignatureMK[2] = {0x2E4D, 0x2E4B};  // "M." "K." as little-endian words
 constexpr std::size_t kSignatureBytes = 4;
-// The order overrun: the vector table (32 bytes) and 14 zero bytes lie between the order table
-// and the period table.
-constexpr std::size_t kPeriodTableAfterOrders = 46;
 
 u16 swap16(u16 w) { return static_cast<u16>((w << 8) | (w >> 8)); }
-
-// What an order position beyond the 128-byte table reads in the original's data.
-// The vector table of the program image (32 bytes), 14 zero bytes, the period table (35 words)
-// and the step table (37 words). Further bytes are other tables of the original and read as 0
-// here; no shipped song gets that far.
-const std::vector<u8>& order_overrun() {
-    static const std::vector<u8> table = [] {
-        std::vector<u8> t;
-        for (u8 b : reference::kAfterOrderTable) t.push_back(b);
-        while (t.size() < kPeriodTableAfterOrders) t.push_back(0);
-        for (u16 p : reference::kPeriods) {
-            t.push_back(static_cast<u8>(p));
-            t.push_back(static_cast<u8>(p >> 8));
-        }
-        for (u16 s : reference::kSteps) {
-            t.push_back(static_cast<u8>(s));
-            t.push_back(static_cast<u8>(s >> 8));
-        }
-        return t;
-    }();
-    return table;
-}
 
 }  // namespace
 
 u8 Module::order_byte(u16 position) const {
     if (position < kOrderTableSize) return orders_[position];
-    const std::vector<u8>& over = order_overrun();
-    const std::size_t j = static_cast<std::size_t>(position) - kOrderTableSize;
-    return j < over.size() ? over[j] : u8{0};
+    const std::size_t past = static_cast<std::size_t>(position) - kOrderTableSize;   // as core::pattern_at_order
+    return past < std::size(reference::kAfterOrderTable) ? reference::kAfterOrderTable[past] : u8{0};
 }
 
 ModuleCell Module::cell(u8 pattern, u16 offset) const {

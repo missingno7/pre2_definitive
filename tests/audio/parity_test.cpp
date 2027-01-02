@@ -13,8 +13,9 @@
 #include <string>
 #include <vector>
 
-#include "audio/core/audio_core.h"
+#include "audio/core/reference_data.hpp"
 #include "audio/engine.hpp"
+#include "data_segment.hpp"
 #include "ref_shim.h"
 extern "C" {
 #include "sqz.h"
@@ -109,21 +110,18 @@ public:
     Engine& engine() { return eng_; }
     std::uint64_t blocks() const { return blocks_; }
 
-    // Sends one command to both. `tail` is used for both when given, else the reference
-    // constants (engine defaults) are given to the reference explicitly.
-    void cmd(CommandKind k, unsigned id, std::optional<Tail> tail = std::nullopt, bool expect_ok = true) {
-        Command c{k, static_cast<u16>(id), tail};
+    // Sends one command to both. The reference takes the loader's stale tail from the engine's
+    // constants.
+    void cmd(CommandKind k, unsigned id, bool expect_ok = true) {
+        const Command c{k, static_cast<u16>(id)};
         u32 off = 0;
         const u8* rt = nullptr;
-        Tail dflt{};
         if (k == CommandKind::SongEnd) {
             off = ref_tail_offset(id);
-            if (id < kSongSlots) std::memcpy(dflt.data(), ac_ref_song_tail[id], 16);
-            rt = tail ? tail->data() : dflt.data();
-            if (!off) rt = nullptr;
+            if (off) rt = reference::kSongTails[id];
         } else if (k == CommandKind::DeviceInit) {
             off = kDeviceTailOffset;
-            rt = tail ? tail->data() : kDeviceTail;
+            rt = kDeviceTail;
         }
         pub_.clear();
         const int rs = ref_command(ref_, static_cast<unsigned>(k), id, off, rt, now_);
@@ -165,17 +163,17 @@ public:
         return true;
     }
 
-    u16 order() const { return rd16(0x0B86); }
-    u16 row() const { return rd16(0x0B88); }
+    u16 order() const { return eng_.state().song.order; }
 
     void compare_images() {
-        const Engine::DebugView v = eng_.debug_view();
+        const struct { const std::array<u8, core::kModuleWindowBytes>& module; const std::array<u8, core::kEffectBankBytes>& sample; } v{
+            eng_.state().module, eng_.state().effect_bank};
         CHECK(std::memcmp(v.module.data(), ref_module(ref_), v.module.size()) == 0, "module image differs (first diff at %zu)", first_diff(v.module.data(), ref_module(ref_), v.module.size()));
         CHECK(std::memcmp(v.sample.data(), ref_sample(ref_), v.sample.size()) == 0, "sample image differs (first diff at %zu)", first_diff(v.sample.data(), ref_sample(ref_), v.sample.size()));
     }
     void compare_state() {
-        const Engine::DebugView v = eng_.debug_view();
-        CHECK(std::memcmp(v.data.data(), ref_data(ref_), v.data.size()) == 0, "DATA arena differs at %04zx", first_diff(v.data.data(), ref_data(ref_), v.data.size()));
+        core::write_data_segment(eng_.state(), std::span<u8, core::kDataSegmentBytes>(data_.data(), data_.size()));
+        CHECK(std::memcmp(data_.data(), ref_data(ref_), data_.size()) == 0, "DATA arena differs at %04zx", first_diff(data_.data(), ref_data(ref_), data_.size()));
     }
 
     void set_now(std::uint64_t t) { now_ = t; }
@@ -188,10 +186,6 @@ private:
         while (i < n && a[i] == b[i]) ++i;
         return i;
     }
-    u16 rd16(std::size_t off) const {
-        const auto d = eng_.debug_view().data;
-        return static_cast<u16>(d[off] | d[off + 1] << 8);
-    }
     static void on_pcm(void* user, std::uint64_t t, const u8* pcm) {
         auto* self = static_cast<Pair*>(user);
         Pub p{t, {}};
@@ -201,6 +195,7 @@ private:
     }
 
     Engine eng_;
+    std::vector<u8> data_ = std::vector<u8>(core::kDataSegmentBytes, u8{0});
     RefAudio* ref_ = nullptr;
     std::vector<Pub> pub_;
     std::uint64_t now_ = 0, last_pub_t_ = 0, blocks_ = 0;
@@ -250,13 +245,12 @@ void test_song(const Assets& a, unsigned slot, std::uint64_t& total) {
     const unsigned clean = blocks;
 
     // stress: effects at every phase, identical retriggers, F3 off/on, song change during an
-    // effect, odd/out-of-range effect numbers.
+    // effect.
     const unsigned next_slot = kSlots[(slot + 5) % 12];
     for (unsigned i = 0; i < 2000; ++i) {
         if (i % 31 == 0) { g.sfx(i % 11); g.sfx(i % 11); g.sfx((i + 3) % 11); }
         if (i % 137 == 0) g.f3();
         if (i % 137 == 3) g.f3();
-        if (i == 700) { g.sfx(11); g.sfx(255); g.sfx(0x4001); g.sfx(0xFFFF); }
         if (i == 999) { g.sfx(7); g.activate(next_slot); }
         if (i == 1500) { g.sfx(2); g.activate(slot); }
         p.block();
@@ -288,11 +282,11 @@ void test_gating(const Assets& a) {
     p.cmd(CommandKind::SoundEffect, 3);
     p.cmd(CommandKind::OutputStart, 0);
     CHECK(!p.engine().block_chain_armed(), "armed without device");
-    p.cmd(CommandKind::SongEnd, 5, std::nullopt, false);     // slot without music
-    p.cmd(CommandKind::SongEnd, 18, std::nullopt, false);    // out of range
-    p.cmd(CommandKind::SongEnd, 200, std::nullopt, false);
-    p.cmd(static_cast<CommandKind>(99), 0, std::nullopt, false);
-    p.cmd(static_cast<CommandKind>(0), 0, std::nullopt, false);
+    p.cmd(CommandKind::SongEnd, 5, false);     // slot without music
+    p.cmd(CommandKind::SongEnd, 18, false);    // out of range
+    p.cmd(CommandKind::SongEnd, 200, false);
+    p.cmd(static_cast<CommandKind>(99), 0, false);
+    p.cmd(static_cast<CommandKind>(0), 0, false);
     Game g{p};
     g.init_devices();
     p.cmd(CommandKind::SongBegin, 4);
@@ -332,38 +326,6 @@ void test_gating(const Assets& a) {
     std::printf("gating and lifecycle: byte-equal\n");
 }
 
-// The loader's stale padding is an input: an explicit tail overrides the reference constants.
-// Values: clean-boot tails (differing from the engine's defaults for slots 1, 2, 9, 17) and
-// later loads of the reference's full game run (slot 3's variants, slot 4's).
-void test_tail_override(const Assets& a) {
-    struct T { unsigned slot; Tail t; };
-    const T cases[] = {
-        {1, {0x00, 0x00, 0x00, 0x00, 0x3f, 0x5c, 0x63, 0x6f, 0x64, 0x65, 0x00, 0x00, 0xfe, 0xfc, 0x87, 0x7f}},
-        {2, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0xb8, 0x63, 0x61, 0x72, 0x74, 0x65, 0x00}},
-        {3, {0x4c, 0xe4, 0xc7, 0x30, 0x30, 0xe7, 0xbf, 0x8e, 0x78, 0x8b, 0x03, 0x36, 0x1c, 0xfc, 0xb1, 0x95}},
-        {3, {0x0c, 0x00, 0x0f, 0x00, 0x07, 0xb8, 0x87, 0xb8, 0xe3, 0x33, 0xe0, 0x27, 0xec, 0x07, 0xcf, 0x07}},
-        {9, {0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0x30, 0x38, 0x50, 0x72, 0x65, 0x68, 0x69, 0x73, 0x74, 0x6f}},
-        {17, {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0xb8, 0x62, 0x6f, 0x75, 0x6c, 0x61, 0x00, 0x00, 0xfe}},
-        {4, {0x07, 0xcc, 0x1f, 0xef, 0xff, 0x7f, 0x30, 0x38, 0x47, 0x6c, 0x61, 0x63, 0x65, 0x20, 0x26, 0x20}},
-    };
-    for (const T& c : cases) {
-        Pair p(a);
-        Game g{p};
-        g.init_devices();
-        p.cmd(CommandKind::SongBegin, c.slot);
-        p.cmd(CommandKind::SongEnd, c.slot, c.t);
-        p.cmd(CommandKind::OutputStart, 0);
-        p.cmd(CommandKind::OutputReady, 1);
-        for (int i = 0; i < 3000; ++i) p.block();
-    }
-    // a device tail override
-    Pair p(a);
-    Tail dt{};
-    dt.fill(0x11);
-    p.cmd(CommandKind::DeviceInit, 1, dt);
-    std::printf("explicit tails: byte-equal\n");
-}
-
 // Two engines are independent objects (no global state), driven interleaved.
 void test_two_engines(const Assets& a) {
     Pair p1(a), p2(a);
@@ -395,10 +357,7 @@ void report_packed_sensitivity(const Assets& a) {
             e->apply(Command::output_ready(true));
             e->apply(Command::output_start());
         }
-        auto order = [](const Engine& e) {
-            const auto d = e.debug_view().data;
-            return static_cast<u16>(d[0x0B86] | d[0x0B87] << 8);
-        };
+        auto order = [](const Engine& e) { return e.state().song.order; };
         bool differs = false;
         unsigned loops = 0;
         u16 prev = 0;
@@ -412,44 +371,6 @@ void report_packed_sensitivity(const Assets& a) {
     std::printf("songs whose first two order loops depend on the packed decoder window:%s\n", diff.empty() ? " none" : diff.c_str());
 }
 
-// Does the stale loader padding reach the PCM? Two order loops of every song with the reference
-// tail against a tail that differs in its first four bytes (the bytes the reference's history
-// changes) and against a tail that differs in all sixteen. Informational.
-void report_tail_sensitivity(const Assets& a) {
-    for (int variant = 0; variant < 2; ++variant) {
-        std::string diff;
-        for (unsigned slot : kSlots) {
-            Engine base(a.view()), alt(a.view());
-            Tail t{};
-            std::memcpy(t.data(), ac_ref_song_tail[slot], 16);
-            for (std::size_t i = 0; i < (variant == 0 ? 4u : 16u); ++i) t[i] = static_cast<u8>(0x3f ^ t[i] ^ (i * 37));
-            for (Engine* e : {&base, &alt}) {
-                e->apply(Command::device_init(true));
-                e->apply(Command::song_begin(static_cast<u16>(slot)));
-                Command c = Command::song_end(static_cast<u16>(slot));
-                if (e == &alt) c.tail = t;
-                e->apply(c);
-                e->apply(Command::output_ready(true));
-                e->apply(Command::output_start());
-            }
-            auto order = [](const Engine& e) {
-                const auto d = e.debug_view().data;
-                return static_cast<u16>(d[0x0B86] | d[0x0B87] << 8);
-            };
-            bool differs = false;
-            unsigned loops = 0;
-            u16 prev = 0;
-            for (int i = 0; i < 120000 && loops < 2 && !differs; ++i) {
-                differs = base.mix_block() != alt.mix_block();
-                if (order(base) < prev) ++loops;
-                prev = order(base);
-            }
-            if (differs) { diff += ' '; diff += std::to_string(slot); }
-        }
-        std::printf("songs whose PCM depends on %s of the module tail:%s\n", variant == 0 ? "the first 4 bytes" : "all 16 bytes", diff.empty() ? " none" : diff.c_str());
-    }
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -458,18 +379,16 @@ int main(int argc, char** argv) {
     try {
         CHECK(kAudioBlock.to_ns() == static_cast<std::int64_t>(kBlockNs), "block period");
         u8 irq[32], chars[192];
-        std::memcpy(irq, ac_ref_irq_table, 32);
-        std::memcpy(chars, ac_ref_char_table, 192);
+        std::memcpy(irq, reference::kAfterOrderTable, 32);
+        std::memcpy(chars, reference::kAfterVolumeTable, 192);
         ref_init_image(irq, chars);
         const Assets a = load_assets();
         std::uint64_t total = 0;
         for (unsigned slot : kSlots) test_song(a, slot, total);
         test_slash_b(a, total);
         test_gating(a);
-        test_tail_override(a);
         test_two_engines(a);
         report_packed_sensitivity(a);
-        report_tail_sensitivity(a);
         std::printf("audio_parity: %llu PCM blocks in the song and /B runs; byte-equal\n", (unsigned long long)total);
     } catch (const Abort&) {
         std::printf("audio_parity: FAILED\n");

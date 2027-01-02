@@ -57,7 +57,7 @@ void mix_channel(State& s, unsigned channel) {
     for (;;) {
         const u8 sample = module_byte(s, paragraph, read);
         ++read;
-        s.blocks.bytes[out] = static_cast<u8>(s.blocks.bytes[out] + scaled_sample(s, volume, sample));
+        s.blocks.bytes[out] = static_cast<u8>(s.blocks.bytes[out] + scaled_sample(volume, sample));
         ++out;
         // The pitch: the step's 8.8 sum, whose high byte is a signed extra advance.
         phase = static_cast<u16>(phase + step);

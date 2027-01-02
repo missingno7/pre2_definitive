@@ -20,6 +20,12 @@ target_include_directories(audio_test_util PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(audio_test_util PUBLIC pre2-audio audio_test_sqz)
 pre2_warnings(audio_test_util)
 
+# The original's data segment, laid out from the engine's state.
+add_library(audio_test_segment STATIC data_segment.cpp)
+target_include_directories(audio_test_segment PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(audio_test_segment PUBLIC pre2-audio)
+pre2_warnings(audio_test_segment)
+
 # The enhanced engine on synthetic assets: needs no game files.
 add_executable(audio_enhanced_render_test enhanced_render_test.cpp)
 target_link_libraries(audio_enhanced_render_test PRIVATE audio_test_util def::engine)
@@ -35,13 +41,13 @@ set_tests_properties(audio_damaged_module PROPERTIES TIMEOUT 120)
 
 # The faithful core's quirks against the original's memory layout: needs no game files.
 add_executable(audio_faithful_quirks_test faithful_quirks_test.cpp)
-target_link_libraries(audio_faithful_quirks_test PRIVATE pre2-audio)
+target_link_libraries(audio_faithful_quirks_test PRIVATE audio_test_segment)
 pre2_warnings(audio_faithful_quirks_test)
 add_test(NAME audio_faithful_quirks COMMAND audio_faithful_quirks_test)
 
 if(PRE2_GAME_DATA)
     add_executable(audio_enhanced_sequencer_test enhanced_sequencer_test.cpp)
-    target_link_libraries(audio_enhanced_sequencer_test PRIVATE audio_test_util)
+    target_link_libraries(audio_enhanced_sequencer_test PRIVATE audio_test_util audio_test_segment)
     pre2_warnings(audio_enhanced_sequencer_test)
     add_test(NAME audio_enhanced_sequencer COMMAND audio_enhanced_sequencer_test ${PRE2_GAME_DATA})
     set_tests_properties(audio_enhanced_sequencer PROPERTIES TIMEOUT 900)
@@ -73,7 +79,7 @@ if(PRE2_GAME_DATA)
         endif()
 
         add_executable(audio_parity parity_test.cpp)
-        target_link_libraries(audio_parity PRIVATE pre2-audio audio_recon_reference)
+        target_link_libraries(audio_parity PRIVATE audio_test_segment audio_recon_reference)
         pre2_warnings(audio_parity)
         add_test(NAME audio_parity COMMAND audio_parity ${PRE2_GAME_DATA})
         set_tests_properties(audio_parity PROPERTIES TIMEOUT 1200)

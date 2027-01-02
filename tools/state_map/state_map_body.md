@@ -159,10 +159,8 @@ expression and the effective behaviour:
   slots 55..74 (`slots.draw_list(i)`) with `vel_y` as the fall speed. Same types, no aliasing.
 - **Level-5 FFh fill** of 5570h..55D8h: `fill_platform_slots` in boss_level5.cpp, called by `start_tree_fight` (slots 91..95 whole, slot 96
   +0..+0Eh: header words and link; blink kept).
-- **Terrain overflow.** More than 7 visible terrain records write slots 98..106 in order: use
-  `slots.header(i)` (+9 link only on 98..102; on 103..106 it is never read). Exactly 7 visible
-  makes the terminator loop write FFFFh across DATA (R2, static estimate at most 5): not
-  reproducible; a translator traps it.
+- **Terrain overflow (R2).** Seven visible terrain records make the terminator loop write FFFFh
+  across DATA. At most six are ever near one view (`game_platforms_in_view`).
 - **Chain-dot overflow (R1).** AllocDebrisRecord has no bound: a 7th rope in one frame scans past
   DebrisRecord to the first FFFFh word at a 6-byte step (816Ah with shipped data, inside
   TileForegroundGraphic) and writes records there that are never plotted or freed until the
@@ -184,16 +182,12 @@ expression and the effective behaviour:
 - **ResetItemTally with ES = A000h** (exit path): the counts survive, only ItemTotal is cleared
   (`reset_item_tally(s, false)`).
 - **ItemTallyCounts negative index** (F11 / R10, item types 33h..38h on the big-bonus path): no
-  data produces it; a translator traps it.
-- **Attack release.** `attack_tail_y_offset` and `throw_tail_y_offset` say which record supplies the
-  original hidden overlay's offset.
+  data produces it.
+- **Attack release.** The position that a release writes for the hidden overlay is never used
+  (`player_weapons.cpp`).
 - **SpawnDebrisElement** retires the source when `si >= 50A8h` (pool slot or later): with a
   draw-list source, `live.pickups[link].frame = FFFFh` unless `link == kNone`.
 - **AllocChildRecord** returns 50A8h (slot 23) with CF on failure; callers return on CF, so it
   is never stored.
 - **Stale fields on allocation** are kept: child and popup blink are not reset by allocation,
   `last_popup_slot` keeps the previous popup when the pool is full.
-
-## Compatibility evidence
-
-See [the audit notes](open-questions.md) for the exceptional reads and their coverage.

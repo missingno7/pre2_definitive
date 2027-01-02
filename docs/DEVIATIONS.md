@@ -15,7 +15,7 @@ The original takes these from the machine. Here they are constants or `GameConfi
 | Password seed | hash of the BIOS ROM | `GameConfig::password_seed`, default 0020h |
 | Two rows of the digit '1' glyph | ProgramEntry overwrites two bytes with the font's load segment | the two rows of the reference text glyph (`render/screens.cpp`) |
 | Cells a rising proximity-trap block vacates | residue of the scene heap | the reference residue as explicit tables (`game/tables/level.hpp`, decision D1) |
-| Tail bytes of the sound driver's stale buffers | memory left by earlier loads | the audio engine's reference values (`audio/engine.cpp`) |
+| Tail bytes of the sound driver's stale buffers | memory left by earlier loads | the reference values (`audio/core/reference_data.hpp`) |
 
 ## Behaviour that depends on the DOS memory image
 
@@ -240,8 +240,7 @@ standard tracker would play differently, which are kept). What the enhanced mixe
   the original's mixer; it changes the volume of some notes of the songs GLACE and MYSTERY);
 - starts and stops are de-clicked, a soft limiter keeps the sum in range;
 - the tracker tick is heard one block (20 ms) earlier than in the original path, which holds
-  every block back one block period;
-- effect numbers of 11 and above are ignored.
+  every block back one block period.
 
 ## Damaged game files
 
@@ -251,7 +250,7 @@ reserves memory (LoadSqzFile), and a damaged file is used as it decodes. Here:
 - A music file (`*.TRK`) that decodes to another size than it declares is played as it came out, as
   in the original. If it does not decode, or describes no module (no orders or more than 128,
   patterns past the 64 KiB the loader walks), the track is silent; the original would read memory
-  it does not own (`assets/music.cpp`).
+  it does not own (`assets/music.cpp`). Notes, volumes and orders behind its tables are 0.
 - An instrument whose loop starts past its own end keeps the original's mixer inside one block
   forever, and the game hangs. Here the note ends (`mix_channel`, `audio/core/mixer.cpp`). No
   shipped song has such a loop; the mix of all of them is unchanged.

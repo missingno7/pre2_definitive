@@ -23,8 +23,7 @@ audio::EngineAssets engine_assets(const assets::AssetStore& store) {
 }
 
 audio::Command engine_command(const AudioCommand& c) {
-    // SongEnd / DeviceInit carry no loader tail: the engine uses the reference constants.
-    return audio::Command{static_cast<audio::CommandKind>(static_cast<u16>(c.kind)), c.id, std::nullopt};
+    return audio::Command{static_cast<audio::CommandKind>(static_cast<u16>(c.kind)), c.id};
 }
 
 namespace {

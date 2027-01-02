@@ -21,13 +21,16 @@
 
 namespace pre2::audio {
 
+namespace core {
+struct State;
+}
+
 inline constexpr int kBlockSamples = kAudioBlockSamples;   // 168
 inline constexpr int kSongSlots = 18;                       // resource slots 0..17
 inline constexpr int kSfxCount = 11;                        // effect numbers 0..10
 inline constexpr int kTailBytes = 16;
 
 using PcmBlock = std::array<u8, kBlockSamples>;
-using Tail = std::array<u8, kTailBytes>;
 
 // The module file of each resource slot (the ASM resource table as the reconstruction's
 // native/audio_assets.c names it); nullptr: the slot holds no music.
@@ -58,7 +61,7 @@ struct EngineAssets {
 
 // The semantic commands (the reconstruction's AudioCmdKind, same numbers).
 enum class CommandKind : u16 {
-    SoundEffect = 1,    // StartSoundEffect: id = effect number (the whole 16-bit word, as the original indexes)
+    SoundEffect = 1,    // StartSoundEffect: id = effect number, 0..10
     SongBegin = 2,      // ActivateResourceSlot, real activation: output readiness cleared
     SongEnd = 3,        // the module of slot `id` is rebuilt and the tracker reset (order 0, row 0, speed 6)
     OutputStart = 4,    // StartSbBlock: the block chain (re)starts from the current play buffer
@@ -70,17 +73,14 @@ enum class CommandKind : u16 {
 struct Command {
     CommandKind kind{};
     u16 id = 0;
-    // SongEnd / DeviceInit only: the sixteen bytes of stale loader padding that follow the
-    // last sample of the module (resp. of the effect bank). Absent: the reference constants.
-    std::optional<Tail> tail;
 
-    static Command sound_effect(u16 id) { return {CommandKind::SoundEffect, id, {}}; }
-    static Command song_begin(u16 slot) { return {CommandKind::SongBegin, slot, {}}; }
-    static Command song_end(u16 slot) { return {CommandKind::SongEnd, slot, {}}; }
-    static Command output_start() { return {CommandKind::OutputStart, 0, {}}; }
-    static Command output_toggle(bool on) { return {CommandKind::OutputToggle, on ? u16{1} : u16{0}, {}}; }
-    static Command device_init(bool music_enabled) { return {CommandKind::DeviceInit, music_enabled ? u16{1} : u16{0}, {}}; }
-    static Command output_ready(bool ready) { return {CommandKind::OutputReady, ready ? u16{1} : u16{0}, {}}; }
+    static Command sound_effect(u16 id) { return {CommandKind::SoundEffect, id}; }
+    static Command song_begin(u16 slot) { return {CommandKind::SongBegin, slot}; }
+    static Command song_end(u16 slot) { return {CommandKind::SongEnd, slot}; }
+    static Command output_start() { return {CommandKind::OutputStart, 0}; }
+    static Command output_toggle(bool on) { return {CommandKind::OutputToggle, on ? u16{1} : u16{0}}; }
+    static Command device_init(bool music_enabled) { return {CommandKind::DeviceInit, music_enabled ? u16{1} : u16{0}}; }
+    static Command output_ready(bool ready) { return {CommandKind::OutputReady, ready ? u16{1} : u16{0}}; }
 };
 
 struct CommandResult {
@@ -115,15 +115,8 @@ public:
     // boundary's block; its logical start time is the boundary instant.
     std::optional<PcmBlock> mix_block();
 
-    // Verification only: read-only views of the engine's private state (not a stable interface).
-    // The data segment is reconstructed from the typed state (core/data_segment.hpp) and valid
-    // until the next apply() or mix_block().
-    struct DebugView {
-        std::span<const u8> data;     // 64 KiB, laid out like the audio part of the original DATA
-        std::span<const u8> module;   // the destructive playback image of the current module
-        std::span<const u8> sample;   // the converted effect bank
-    };
-    DebugView debug_view() const;
+    // Verification only: the engine's private state (core/state.hpp).
+    const core::State& state() const;
 
 private:
     struct Impl;

@@ -1,10 +1,10 @@
 // The faithful core's quirks (src/audio/core/quirks.hpp) against the original's memory layout.
 //
-// The original keeps the driver's state in its data segment and a few of its reads and one
-// write index past the record they mean. The engine keeps typed state and names each of those
-// places; data_segment.hpp reconstructs the original's layout from the typed state. Each check
-// below does what the original does on that reconstructed segment (the read or write at the
-// original's offset) and compares it with the named function, over every index and random state.
+// The original keeps the driver's state in its data segment, and two of its reads and one write
+// index past the record they mean. The engine keeps typed state and names each of those places;
+// data_segment.hpp lays the typed state out as the original does. Each check below does what the
+// original does on that segment (the read or write at the original's offset) and compares it with
+// the named function, over every index that a song can reach and random state.
 // Then two of the mixer's layout effects through the engine: the spill of loop wraps past the
 // block, which a restarted chain publishes, and the one-shot fade. Needs no game files.
 #include <cstdio>
@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "audio/core/core.hpp"
-#include "audio/core/data_segment.hpp"
 #include "audio/core/quirks.hpp"
 #include "audio/engine.hpp"
+#include "data_segment.hpp"
 
 using namespace pre2;
 using namespace pre2::audio;
@@ -69,49 +69,28 @@ std::vector<u8> image_of(const State& s) {
     return image;
 }
 
-u16 word_at(const std::vector<u8>& image, u16 at) {
-    return static_cast<u16>(image[at] | image[static_cast<u16>(at + 1)] << 8);
-}
-
-// The bulk image and the single-byte reader describe the same layout.
-void test_layout_readers_agree() {
-    for (int run = 0; run < 4; ++run) {
-        const auto s = random_state();
-        const std::vector<u8> image = image_of(*s);
-        for (u32 at = 0; at < kDataSegmentBytes; ++at)
-            CHECK(data_segment_byte(*s, static_cast<u16>(at)) == image[at], "offset %04x", at);
-    }
-}
-
 // The original's XLAT: the byte at volume table + volume * 64 + sample, 16-bit.
 void test_scaled_sample() {
     const auto s = random_state();
     const std::vector<u8> image = image_of(*s);
-    for (u32 volume = 0; volume < 0x10000; volume += volume < 0x100 ? 1 : 251) {
+    for (u32 volume = 0; volume <= kFullVolume; ++volume) {
         for (u32 sample = 0; sample < 256; ++sample) {
             const u16 at = static_cast<u16>(data_offset::kVolumeTable + (volume << 6) + sample);
-            CHECK(scaled_sample(*s, static_cast<u16>(volume), static_cast<u8>(sample)) == image[at], "volume %u sample %u", volume, sample);
+            CHECK(scaled_sample(static_cast<u16>(volume), static_cast<u8>(sample)) == image[at], "volume %u sample %u", volume, sample);
         }
     }
     // The table itself, and what the shipped songs reach past it.
-    CHECK(scaled_sample(*s, 64, 63) == 63, "full volume");
-    CHECK(scaled_sample(*s, 10, 64 + 5) == 11 * 5 / 64, "a byte of 64 or more reads the next row");
-    CHECK(scaled_sample(*s, 64, 64) == reference::kAfterVolumeTable[0], "past the table at volume 64");
+    CHECK(scaled_sample(64, 63) == 63, "full volume");
+    CHECK(scaled_sample(10, 64 + 5) == 11 * 5 / 64, "a byte of 64 or more reads the next row");
+    CHECK(scaled_sample(64, 64) == reference::kAfterVolumeTable[0], "past the table at volume 64");
 }
 
 void test_pattern_at_order() {
     const auto s = random_state();
     const std::vector<u8> image = image_of(*s);
-    for (u32 order = 0; order < 0x10000; ++order)
+    for (u32 order = 0; order < kOrderTableBytes + sizeof reference::kAfterOrderTable; ++order)
         CHECK(pattern_at_order(*s, static_cast<u16>(order)) == image[static_cast<u16>(data_offset::kOrderTable + order)], "order %u", order);
     CHECK(pattern_at_order(*s, 128) == 0xFF, "BOULA's order 128 plays pattern 255");
-}
-
-void test_step_of_note() {
-    const auto s = random_state();
-    const std::vector<u8> image = image_of(*s);
-    for (u32 note = 0; note < 0x8000; ++note)
-        CHECK(step_of_note(*s, static_cast<u16>(note)) == word_at(image, static_cast<u16>(data_offset::kStepTable + 2 * note)), "note %u", note);
 }
 
 // The original stores at ChannelEnd + 16 * instrument; the rest of the segment is unchanged.
@@ -133,37 +112,6 @@ void test_loop_end_store() {
     CHECK(s->channels[0].volume_slide == 0x1234, "instrument 3: channel 0's volume slide");
     store_loop_end_at_instrument_index(*s, 9, 0x4321);
     CHECK(s->instruments[5].length == 0x4321, "instrument 9: instrument 5's length");
-}
-
-// The loader's scan counts song_length bytes from the order table (65536 for 0).
-void test_pattern_count() {
-    const auto s = random_state();
-    const std::vector<u8> image = image_of(*s);
-    for (u32 length = 0; length < 256; ++length) {
-        const u32 count = length != 0 ? length : 0x10000u;
-        u8 highest = 0;
-        for (u32 i = 0; i < count; ++i) {
-            const u8 b = image[static_cast<u16>(data_offset::kOrderTable + i)];
-            if (b > highest) highest = b;
-        }
-        CHECK(pattern_count_of(*s, static_cast<u8>(length)) == static_cast<u8>(highest + 1), "song length %u", length);
-    }
-}
-
-// StartSoundEffect: position from the start word, stored, then the length word (read after).
-void test_start_effect() {
-    const auto s = random_state();
-    const EffectVoice before = s->effect;
-    for (u32 id = 0; id < 0x10000; id += id < 0x400 ? 1 : 7) {
-        const u16 index = static_cast<u16>(id << 2);
-        s->effect = before;
-        const u16 position = word_at(image_of(*s), static_cast<u16>(data_offset::kEffectStarts + index));
-        s->effect.position = position;
-        const u16 length = word_at(image_of(*s), static_cast<u16>(data_offset::kEffectLengths + index));
-        s->effect = before;
-        start_effect(*s, static_cast<u16>(id));
-        CHECK(s->effect.position == position && s->effect.bytes_left == length, "id %u", id);
-    }
 }
 
 // A module whose instrument 2 has 128 bytes and plays at one sample byte per output byte.
@@ -199,7 +147,7 @@ void test_spill_republished() {
         const std::optional<PcmBlock> published = e.mix_block();
         CHECK(published.has_value(), "block %d", i);
         // The play buffer is the second one: the block just mixed went into the first.
-        if (e.debug_view().data[0x10C1] != 0x71) continue;
+        if (e.state().blocks.play != kBlockBytes) continue;
         const std::optional<PcmBlock> again = e.apply(Command::output_start()).block;
         CHECK(again.has_value(), "restart");
         // Only the spill differs: at most one byte per wrap, at the start of the buffer.
@@ -217,33 +165,28 @@ void test_one_shot_fade() {
     const std::vector<u8> module = looping_module(0);
     EngineAssets a;
     a.sample_bank = bank;
-    a.songs[4].decoded = module;
+    a.songs[17].decoded = module;   // the byte after this song's last sample is FFh
     Engine e(a);
-    Tail tail;
-    tail.fill(0x30);   // the byte after the sample, played as the inclusive end: 30h at volume 64
-    for (const Command& c : {Command::device_init(true), Command::song_begin(4), Command{CommandKind::SongEnd, 4, tail},
-                             Command::output_ready(true), Command::output_start()})
+    for (const Command& c : {Command::device_init(true), Command::song_begin(17), Command::song_end(17), Command::output_ready(true),
+                             Command::output_start()})
         e.apply(c);
     e.mix_block();   // tick 1 plays row 0 and mixes the block
     const std::optional<PcmBlock> b = e.mix_block();   // that block, published
     CHECK(b.has_value(), "published");
     // The sample's 128 bytes and the byte after it, then the fade.
     const unsigned end = 129;
-    CHECK((*b)[end - 1] == 0x30, "the byte after the sample: %u", (*b)[end - 1]);
+    const u8 last = scaled_sample(64, reference::kSongTails[17][0]);
+    CHECK(last > kBlockBytes - end && (*b)[end - 1] == last, "the byte after the sample: %u", (*b)[end - 1]);
     for (unsigned k = 0; end + k < kBlockBytes; ++k)
-        CHECK((*b)[end + k] == 0x30 - k, "fade byte %u: %u", k, (*b)[end + k]);
+        CHECK((*b)[end + k] == last - k, "fade byte %u: %u", k, (*b)[end + k]);
 }
 
 }  // namespace
 
 int main() {
-    test_layout_readers_agree();
     test_scaled_sample();
     test_pattern_at_order();
-    test_step_of_note();
     test_loop_end_store();
-    test_pattern_count();
-    test_start_effect();
     test_spill_republished();
     test_one_shot_fade();
     if (g_failures) {

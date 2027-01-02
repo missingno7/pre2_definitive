@@ -6,30 +6,15 @@
 #include <vector>
 
 #include "audio/core/core.hpp"
-#include "audio/core/data_segment.hpp"
 #include "audio/core/quirks.hpp"
 
 namespace pre2::audio {
-
-namespace {
-
-// Where the effect bank's padding starts: after the eleven effects.
-constexpr u32 effect_bank_end() {
-    u32 n = 0;
-    for (u16 length : kSfxLengths) n += length;
-    return n;
-}
-
-}  // namespace
 
 struct Engine::Impl {
     core::State state;
     // The pristine module files: a song is loaded from them again at every SongEnd.
     std::array<std::vector<u8>, kSongSlots> decoded;
     std::array<std::vector<u8>, kSongSlots> packed;
-    // The original's data segment as reconstructed for debug_view, refreshed when stale.
-    mutable std::vector<u8> data_segment = std::vector<u8>(core::kDataSegmentBytes, u8{0});
-    mutable bool data_segment_stale = true;
 
     // Original: StartSbBlock. The chain (re)starts from the current play buffer, published as it
     // is: zeros at first, later the last block published (plus what a later mix spilled into it).
@@ -80,14 +65,12 @@ Engine& Engine::operator=(Engine&&) noexcept = default;
 
 CommandResult Engine::apply(const Command& c) {
     core::State& s = impl_->state;
-    impl_->data_segment_stale = true;
     CommandResult r;
     switch (c.kind) {
         case CommandKind::DeviceInit:
             s.device = true;
             s.sound_on = true;
             s.music = c.id != 0;
-            if (c.tail) std::copy(c.tail->begin(), c.tail->end(), s.effect_bank.begin() + effect_bank_end());
             break;
         case CommandKind::SoundEffect:
             if (s.device) core::start_effect(s, c.id);
@@ -98,9 +81,7 @@ CommandResult Engine::apply(const Command& c) {
                 r.accepted = false;
                 break;
             }
-            const std::span<const u8, kTailBytes> tail = c.tail ? std::span<const u8, kTailBytes>(*c.tail)
-                                                                : std::span<const u8, kTailBytes>(reference::kSongTails[c.id]);
-            core::load_song(s, impl_->decoded[c.id], impl_->packed[c.id], tail);
+            core::load_song(s, impl_->decoded[c.id], impl_->packed[c.id], reference::kSongTails[c.id]);
             break;
         }
         case CommandKind::OutputReady: s.ready = c.id != 0; break;
@@ -113,18 +94,8 @@ CommandResult Engine::apply(const Command& c) {
 
 bool Engine::block_chain_armed() const { return impl_->state.armed; }
 
-std::optional<PcmBlock> Engine::mix_block() {
-    impl_->data_segment_stale = true;
-    return impl_->complete_block();
-}
+std::optional<PcmBlock> Engine::mix_block() { return impl_->complete_block(); }
 
-Engine::DebugView Engine::debug_view() const {
-    const Impl& m = *impl_;
-    if (m.data_segment_stale) {
-        core::write_data_segment(m.state, std::span<u8, core::kDataSegmentBytes>(m.data_segment.data(), core::kDataSegmentBytes));
-        m.data_segment_stale = false;
-    }
-    return {m.data_segment, m.state.module, m.state.effect_bank};
-}
+const core::State& Engine::state() const { return impl_->state; }
 
 }  // namespace pre2::audio

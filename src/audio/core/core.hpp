@@ -22,6 +22,9 @@ void mix_block(State& s);
 // the original's 64 KiB segment. Original: the SB branch of InitSoundDevices.
 bool load_effect_bank(State& s, std::span<const u8> bank);
 
+// Starts effect `id` (0..10) in the one effect voice. Original: StartSoundEffect.
+void start_effect(State& s, u16 id);
+
 // Loads a module into the module window and resets the song. `decoded` is the SQZ-decoded TRK,
 // `packed` the file as stored (may be empty), `tail` the sixteen bytes after the last sample.
 // Original: PageInResource and ActivateResourceSlot.

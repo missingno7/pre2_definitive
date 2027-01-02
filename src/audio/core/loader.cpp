@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "audio/core/core.hpp"
-#include "audio/core/quirks.hpp"
+#include "audio/core/reference_data.hpp"
 
 namespace pre2::audio::core {
 
@@ -56,6 +56,13 @@ bool load_effect_bank(State& s, std::span<const u8> bank) {
     return true;
 }
 
+void start_effect(State& s, u16 id) {
+    if (id >= kSfxCount) return;
+    u16 start = 0;
+    for (unsigned i = 0; i < id; ++i) start = static_cast<u16>(start + kSfxLengths[i]);
+    s.effect = {start, kSfxLengths[id]};
+}
+
 void load_song(State& s, std::span<const u8> decoded, std::span<const u8> packed, std::span<const u8, kTailBytes> tail) {
     // PageInResource copies a fixed window: the decoded module (truncated to the window), then,
     // from the next paragraph, the SQZ decoder's input (the file after its 17-byte header); the
@@ -81,7 +88,8 @@ void load_song(State& s, std::span<const u8> decoded, std::span<const u8> packed
         Instrument& r = s.instruments[i];
         at = static_cast<u16>(at + kInstrumentNameBytes);
         r.length = static_cast<u16>(big_endian_word(s, at) << 1);
-        r.volume = big_endian_word(s, static_cast<u16>(at + 2));   // finetune byte, volume byte
+        // The original takes the finetune byte with the volume. No song has one.
+        r.volume = std::min<u16>(big_endian_word(s, static_cast<u16>(at + 2)), kFullVolume);
         r.loop_start = static_cast<u16>(big_endian_word(s, static_cast<u16>(at + 4)) << 1);
         r.loop_length = static_cast<u16>(big_endian_word(s, static_cast<u16>(at + 6)) << 1);
         at = static_cast<u16>(at + 8);
@@ -93,7 +101,9 @@ void load_song(State& s, std::span<const u8> decoded, std::span<const u8> packed
     std::copy_n(s.module.begin() + at, kOrderTableBytes, song.orders.begin());
     at = static_cast<u16>(at + kOrderTableBytes);
     if (signature) at = static_cast<u16>(at + 4);
-    song.pattern_count = pattern_count_of(s, song.length);
+    // One more than the highest pattern that is played.
+    const auto played = std::span(song.orders).first(std::clamp<std::size_t>(song.length, 1, kOrderTableBytes));
+    song.pattern_count = static_cast<u8>(*std::ranges::max_element(played) + 1);
     song.pattern_data_offset = at;
 
     // The samples follow the patterns, in instrument order. Each gets a paragraph and an offset

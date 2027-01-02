@@ -1,7 +1,7 @@
 // The layout of the audio driver's part of the original's DATA segment (src/MODULE1.ASM; the
 // reconstruction's audit, build/audit/audio_native.md section 4). The offsets are the data being
 // modelled.
-#include "audio/core/data_segment.hpp"
+#include "data_segment.hpp"
 
 #include <cstring>
 
@@ -41,8 +41,6 @@ constexpr u16 kMixSavedVolumeRow = 0x10B9;
 constexpr u16 kPlayBuffer = 0x10C1;            // offset of the block being played
 constexpr u16 kMixBuffer = 0x10C5;             // offset of the block being mixed
 constexpr u16 kPcmBuffers = 0x10C9;            // buffers A, B, C
-constexpr u16 kModelledBegin = 0x0B5E;
-constexpr std::size_t kModelledEnd = data_offset::kVolumeTable + kVolumeTable.size();
 
 // The effect jump table holds code offsets; only which handler an entry names matters.
 constexpr u16 kIgnoreEffect = 0x2390;
@@ -124,21 +122,6 @@ struct ImageSink {
     void bytes(unsigned at, const u8* p, std::size_t n) { std::memcpy(image.data() + at, p, n); }
 };
 
-struct ByteSink {
-    unsigned wanted;
-    u8 value = 0;
-    void byte(unsigned at, u8 v) {
-        if (at == wanted) value = v;
-    }
-    void word(unsigned at, u16 v) {
-        if (at == wanted) value = static_cast<u8>(v);
-        if (at + 1 == wanted) value = static_cast<u8>(v >> 8);
-    }
-    void bytes(unsigned at, const u8* p, std::size_t n) {
-        if (wanted >= at && wanted - at < n) value = p[wanted - at];
-    }
-};
-
 }  // namespace
 
 void write_data_segment(const State& s, std::span<u8, kDataSegmentBytes> out) {
@@ -146,15 +129,8 @@ void write_data_segment(const State& s, std::span<u8, kDataSegmentBytes> out) {
     describe(s, sink);
 }
 
-u8 data_segment_byte(const State& s, u16 offset) {
-    if (offset < kModelledBegin || offset >= kModelledEnd) return 0;
-    ByteSink sink{offset};
-    describe(s, sink);
-    return sink.value;
-}
-
-u16 data_segment_word(const State& s, u16 offset) {
-    return static_cast<u16>(data_segment_byte(s, offset) | data_segment_byte(s, static_cast<u16>(offset + 1)) << 8);
+DataSegment::DataSegment(const Engine& engine) : bytes(kDataSegmentBytes, u8{0}) {
+    write_data_segment(engine.state(), std::span<u8, kDataSegmentBytes>(bytes.data(), bytes.size()));
 }
 
 }  // namespace pre2::audio::core

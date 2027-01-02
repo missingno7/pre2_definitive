@@ -79,7 +79,7 @@ void play_cell(State& s, unsigned channel, u32 pattern_base, u16 cell) {
     const u16 note = note_word & 0x7FFFu;
     if (note != 0) {   // a note alone changes only the pitch
         c.note = note;
-        c.step = step_of_note(s, note);
+        c.step = note < std::size(reference::kSteps) ? reference::kSteps[note] : u16{0};   // every converted cell has one
     }
     switch (command) {
         case 0xA: volume_slide(c, parameter); break;

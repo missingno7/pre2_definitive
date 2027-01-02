@@ -6,7 +6,6 @@ add_library(pre2-audio STATIC
     sequencer.cpp
     enhanced_engine.cpp
     pack.cpp
-    core/data_segment.cpp
     core/loader.cpp
     core/mixer.cpp
     core/quirks.cpp

@@ -20,13 +20,14 @@
 #include "audio/enhanced_engine.hpp"
 #include "audio/module.hpp"
 #include "audio/sequencer.hpp"
+#include "data_segment.hpp"
 #include "test_util.hpp"
 
 using namespace audio_test;
 
 namespace {
 
-// DATA offsets of the faithful engine (src/audio/core/audio_core_private.h).
+// DATA offsets of the faithful engine (data_segment.cpp).
 constexpr unsigned kSongSpeed = 0x0B84, kSongTick = 0x0B85, kOrderPos = 0x0B86, kRow = 0x0B88;
 constexpr unsigned kChInstrument = 0x0B9A, kChEffect = 0x0BA2, kChStep = 0x0BAA, kChNote = 0x0BB2, kChVolume = 0x0BBA,
                    kChSlide = 0x0BC2;
@@ -68,7 +69,8 @@ constexpr std::size_t kChunkFrames = 479;   // one tracker tick: the engine's fr
 // and effect are compared strictly only for songs in which instruments 1..3 never loop, and
 // counted otherwise (`ch0_diverged`).
 bool compare_tick(const Engine& f, const EnhancedEngine& e, const char* name, long k, bool strict_channel0, long& ch0_diverged) {
-    const std::span<const u8> d = f.debug_view().data;
+    const core::DataSegment segment(f);
+    const std::span<const u8> d = segment.bytes;
     const TrackerView v = e.tracker_view();
     const SequencerState& s = v.state;
     auto fail = [&](const char* what, unsigned a, unsigned b) {
@@ -210,7 +212,8 @@ int main(int argc, char** argv) {
         // 1. the typed module equals the faithful loader's derivation
         {
             const Module m(decoded);
-            const std::span<const u8> d = f.debug_view().data;
+            const core::DataSegment segment(f);
+            const std::span<const u8> d = segment.bytes;
             CHECK(m.song_length() == d[kSongLength], "%s song length", name);
             CHECK(m.pattern_count() == d[kPatternCount], "%s pattern count", name);
             for (std::size_t i = 0; i < m.instrument_count(); ++i) {
@@ -238,7 +241,7 @@ int main(int argc, char** argv) {
             e.render(buf, kAudioBlock);
             ++k;
             ok = compare_tick(f, e, name, k, strict0, ch0_diverged);
-            const u16 order = w(f.debug_view().data, kOrderPos);
+            const u16 order = f.state().song.order;
             if (order < prev_order) ++loops;
             prev_order = order;
         }
