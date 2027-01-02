@@ -37,11 +37,11 @@
 #pragma once
 
 #include "core/int.hpp"
+#include "game/tables/sprites.hpp"
 
 namespace pre2 {
 
 struct Sim;
-struct ProjectileSlot;
 
 // ---- the word at the start of the data segment ---------------------------------------------------
 //
@@ -69,16 +69,8 @@ u8 vertical_scroll_step_as_read(const Sim& g, u16 index);
 //
 // A frame's size and hot spot (FrameWidths, FrameHeights, FrameHotX, FrameHotY) by its index
 // (the frame word without the eligibility, mirror and flash bits). Past the 460 frames of the
-// tables the original reads the data that follows them. `size_known` false: only
-// the hot X is known (the frame stands where the sprite pass culls it before it needs the rest).
-struct FrameMetricsAsRead {
-    u8 width = 0;
-    u8 height = 0;
-    u8 hot_x = 0;
-    u8 hot_y = 0;
-    bool size_known = true;
-};
-FrameMetricsAsRead frame_metrics_as_read(const Sim& g, u16 index);
+// tables the original reads the data that follows them.
+tables::FrameMetrics frame_metrics_as_read(const Sim& g, u16 index);
 
 // The height of a body frame as UpdatePlayerCollision reads it (FrameHeights[frame number]): the
 // table, or past it the bytes of the level template's secret-cell records it reaches.
@@ -88,13 +80,5 @@ u8 frame_height_as_read(const Sim& g, u16 frame);
 
 // The low byte of the player's animation cursor as the original held it: a data address.
 u8 player_anim_cursor_low_byte(const Sim& g);
-
-// The attack's release frame while falling: the Y offset the original reads for the hidden player
-// sprite, from a word it never meant to read (docs/open-questions.md).
-i16 attack_tail_y_offset(const Sim& g, u8 weapon, bool throw_failed);
-
-// The throw: the Y offset of the hidden overlay, the word at the new projectile's record
-// plus its whole-pixel Y speed plus 6 (docs/open-questions.md).
-i16 throw_tail_y_offset(const ProjectileSlot& projectile, i16 rise_px);
 
 }  // namespace pre2

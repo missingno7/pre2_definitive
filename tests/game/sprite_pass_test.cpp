@@ -3,6 +3,7 @@
 
 #include "game/present.hpp"
 #include "game/sim.hpp"
+#include "game/tables/boss.hpp"
 #include "game/tables/sprites.hpp"
 
 int main() {
@@ -53,5 +54,24 @@ int main() {
         sprites[0].pass != SpritePass::Normal) {
         std::puts("A slot whose countdown reached zero must have its normal style.");
         return 1;
+    }
+
+    set_slot_frame(sim, kSlotProjectile0, kSlotFree);
+    state->view.geo = view_geometry(kWideViewMaxWidth);
+    state->camera.camera_col = 236;
+    for (const auto& branch : {tables::kTreeBranchAPoseRowFF, tables::kTreeBranchAPoseRowFE}) {
+        for (const auto& pose : branch) {
+            const auto part = kSlotBossPart0;
+            SlotHeader& slot = state->slots.header(part);
+            slot.x = pose.x;
+            slot.y = pose.y;
+            slot.blink = 2;
+            set_slot_frame(sim, part, pose.frame | kFrameViewEligible | kFrameFlash);
+            advance_sprite_pass(sim);
+            if (slot.view_eligible() || !slot.flashing() || slot.blink != 1 || !sprites.empty()) {
+                std::puts("A wrapped tree branch stays outside the widest view and still ages.");
+                return 1;
+            }
+        }
     }
 }

@@ -50,6 +50,24 @@ const WeaponRecord& current_weapon(const Sim& g) {
     return kWeapons[w];
 }
 
+// An airborne release still stores an overlay position. Melee reads the player record and
+// a failed throw reads the first dust record. The original applies the weapon's row offset
+// to those records. The next launch can use this stored position.
+i16 airborne_release_offset(const Sim& g, u8 weapon) {
+    const auto& slots = g.st.slots;
+    if (weapon == kWeaponClub) return slots.player.vel_x;
+    if (weapon == kWeaponHammer)
+        return static_cast<i16>(make16(slots.player.current_anim_id.value, player_anim_cursor_low_byte(g)));
+    if (weapon == kWeaponAxe) return static_cast<i16>(make16(0, slots.dust[0].blink));
+    return static_cast<i16>(make16(hi8(as_unsigned(slots.dust[1].y)), lo8(slots.dust[1].frame)));
+}
+
+static_assert(kWeapons.size() == kWeaponDoubleAxe + 1);
+static_assert(kWeapons[kWeaponClub].flags == 0 && kWeapons[kWeaponHammer].flags == 0);
+static_assert(kWeapons[kWeaponAxe].flags == 1 && kWeapons[kWeaponDoubleAxe].flags == 3);
+static_assert(pixel_step(kProjectileLaunches[kWeapons[kWeaponAxe].launch].vel_y) == -4);
+static_assert(pixel_step(kProjectileLaunches[kWeapons[kWeaponDoubleAxe].launch].vel_y) == -2);
+
 // Shows the overlay `frame` (or hides it with kSlotFree) at the player's position after
 // this frame's move, minus the offset (Original: the attack tail of UpdatePlayerStateAttack).
 // The position is written even when the sprite is hidden: the next throw starts there.
@@ -115,7 +133,6 @@ void run_projectile_kind_handler(ProjectileSlot& ps) {
 void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     GameState& s = g.st;
     const PlayerSlot& p = s.slots.player;
-    if (weapon.launch >= kProjectileLaunches.size()) unreachable_quirk("throwing weapon without launch words");
     const tables::ProjectileLaunch& launch = kProjectileLaunches[weapon.launch];
     ProjectileSlot& ps = s.slots.projectiles[n];
     ps.kind = static_cast<u8>((weapon.flags >> 1) & 3);
@@ -133,9 +150,9 @@ void throw_projectile(Sim& g, const WeaponRecord& weapon, unsigned n) {
     // (player.md 4.4)
     ps.x = s.slots.overlay.x + pixel_step(vel_x);
     ps.y = s.slots.overlay.y + pixel_step(launch.vel_y);
-    // quirk: the overlay is hidden, with a Y offset read from the projectile's record
-    // (throw_tail_y_offset, original_layout.hpp)
-    place_player_overlay(g, kSlotFree, pixel_step(vel_x), throw_tail_y_offset(ps, pixel_step(launch.vel_y)));
+    // At -4 px the DOS tail reads the projectile's Y; at -2 px it reads its frame.
+    const i16 offset = ps.kind == 0 ? ps.y : static_cast<i16>(ps.frame);
+    place_player_overlay(g, kSlotFree, pixel_step(vel_x), offset);
 }
 
 }  // namespace
@@ -175,18 +192,14 @@ void update_player_state_attack(Sim& g, AnimKey key, PlayerAnim script) {
     if (!s.per_life.player.on_platform) p.vel_y += hop;
 
     const bool throws = (weapon.flags & 1) != 0;
-    bool throw_failed = false;
     if (throws) {
         if (const std::optional<unsigned> n = find_free_projectile_slot(g)) {
             throw_projectile(g, weapon, *n);
             return;
         }
-        throw_failed = true;
     }
     if (s.per_life.player.fall_counter != 0) {
-        // quirk: falling, the overlay is hidden, with a Y offset the original reads from a record
-        // it never meant to (attack_tail_y_offset, original_layout.hpp)
-        place_player_overlay(g, kSlotFree, 0, attack_tail_y_offset(g, weapon_number, throw_failed));
+        place_player_overlay(g, kSlotFree, 0, airborne_release_offset(g, weapon_number));
         return;
     }
     show_club(g, weapon);

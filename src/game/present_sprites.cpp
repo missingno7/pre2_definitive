@@ -1,6 +1,7 @@
 // The original sprite step updates slot timers and eligibility before recording the picture.
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 
 #include "game/boss_internal.hpp"
@@ -94,14 +95,20 @@ std::optional<SpritePlacement> advance_sprite_slot(Sim& g, unsigned slot) {
     h.blink = sat_dec8(h.blink);
     const u16 frame = frame_number(frame_word);
 
+    // Both wrapped tree poses put these unmirrored parts far to the right of the map.
+    // Cull before reading their stray metrics when no signed-byte hot spot can reach the view.
+    constexpr u16 kWrappedTreeFrame = frame_number(tables::kTreeBranchAPoseRowFF[0].frame);
+    if (!mirror && (frame == kWrappedTreeFrame || frame == tables::kFramePoseRowFESlot107)) {
+        const int distance = h.x - camera_px_x(s);
+        if (distance - std::numeric_limits<i8>::max() >= s.view.geo.width_px &&
+            distance <= std::numeric_limits<i16>::max() + std::numeric_limits<i8>::min())
+            return std::nullopt;
+    }
+
     // The hot spot is a signed byte: X from the left edge (from the right one when mirrored), Y
     // from the bottom anchor.
-    const FrameMetricsAsRead m = frame_metrics_as_read(g, frame);
-    u8 hot_x = m.hot_x;
-    if (mirror) {
-        if (!m.size_known) unreachable_quirk("DrawSpriteObjects: mirrored frame with unknown width");
-        hot_x = static_cast<u8>(m.width - hot_x);
-    }
+    const tables::FrameMetrics m = frame_metrics_as_read(g, frame);
+    const u8 hot_x = mirror ? static_cast<u8>(m.width - m.hot_x) : m.hot_x;
     const int hot_y = static_cast<i8>(m.hot_y);
     // The placement is 16-bit screen arithmetic: positions wrap and are compared signed.
     i16 left = wrap16(h.x - static_cast<i8>(hot_x));
@@ -116,7 +123,6 @@ std::optional<SpritePlacement> advance_sprite_slot(Sim& g, unsigned slot) {
         // c/sprites.c draw_object (variant): the view's width (320 classic) and, below, its
         // height (176) bound the window tests.
         if (left >= s.view.geo.width_px) return std::nullopt;
-        if (!m.size_known) unreachable_quirk("DrawSpriteObjects: a level-5 pose-row frame inside the view");
         if (static_cast<i16>(left + m.width) < 0) return std::nullopt;
         bottom = wrap16(h.y + hot_y + s.per_life.shake.rows - camera_px_y(s));
         if (bottom <= 0) return std::nullopt;

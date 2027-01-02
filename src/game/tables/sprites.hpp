@@ -117,6 +117,5 @@ inline constexpr u16 kFrameHotYAtIndex1FFFFontSheetOffset = 0x0369;  // FrameHot
 // BossJointTable record 28. The slot stands at X 3534h, right of every view, so its width, height
 // and hot_y are never read.
 inline constexpr u16 kFramePoseRowFESlot107 = 0x1938;
-inline constexpr u8 kFrameHotXAtIndex1938 = 0xEC;
 
 }  // namespace pre2::tables

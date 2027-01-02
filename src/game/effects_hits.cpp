@@ -26,20 +26,6 @@ inline constexpr i16 kLandingFallSpeed = 128;   // a player falling this fast la
 inline constexpr u16 kMaxKnockbackPower = 25;
 inline constexpr i16 kClubBounceSpeed = -80;    // the player's rebound when the club hits something
 
-// The hitbox of a frame word (FrameWidths / FrameHeights / FrameHotX at frame & 1FFFh): the
-// tables, or past them what the original reads there (frame_metrics_as_read).
-struct HitMetrics {
-    u16 width;    // FrameWidths
-    u16 height;   // FrameHeights
-    u16 hot_x;    // FrameHotX: the sprite's anchor, in pixels from its left edge
-};
-
-HitMetrics frame_hit_metrics(const Sim& g, u16 frame_word) {
-    const FrameMetricsAsRead m = frame_metrics_as_read(g, frame_number(frame_word));
-    if (!m.size_known) unreachable_quirk("effects: hitbox test on a frame outside the frame tables");
-    return {m.width, m.height, m.hot_x};
-}
-
 // The distance of two coordinates; the difference wraps at 16 bits.
 int distance(i16 a, i16 b) { return std::abs(wrap16(a - b)); }
 
@@ -75,7 +61,7 @@ Overlap measure_overlap(const Sim& g, unsigned slot_a, unsigned slot_b, Reach re
     const unsigned low_slot = a_is_low ? slot_a : slot_b;
     const SlotHeader& low = a_is_low ? a : b;
     const SlotHeader& high = a_is_low ? b : a;
-    const HitMetrics low_box = frame_hit_metrics(g, low.frame);
+    const tables::FrameMetrics low_box = frame_metrics_as_read(g, low.frame_number());
     const i16 low_top = wrap16(low.y - low_box.height);
     if (low_top >= high.y) return result;
 
@@ -96,7 +82,7 @@ Overlap measure_overlap(const Sim& g, unsigned slot_a, unsigned slot_b, Reach re
 
     // Horizontally: the sprite whose box starts further left (the low one on a tie) must reach
     // past the other's left edge, with half its width for a body contact, all of it for a weapon.
-    const HitMetrics high_box = frame_hit_metrics(g, high.frame);
+    const tables::FrameMetrics high_box = frame_metrics_as_read(g, high.frame_number());
     const i16 low_left = low.x - low_box.hot_x;
     const i16 high_left = high.x - high_box.hot_x;
     const bool low_is_left = high_left >= low_left;

@@ -766,7 +766,6 @@ def b_frame_metrics(g, spec):
         'The slot stands at X 3534h, right of every view, so its width, height and hot_y are never read.'
         % (hx2, (hx2 - jt) // 6))
     L.append('inline constexpr u16 kFramePoseRowFESlot107 = 0x%04X;' % f2)
-    L.append('inline constexpr u8 kFrameHotXAtIndex1938 = 0x%02X;' % rc.db(hx2))
     g.emit('sprites', '\n'.join(L))
     labels = ['FrameWidths', 'FrameHeights', 'FrameHotX', 'FrameHotY', 'MapMarkerFrameSize']
     g.cover(labels, 'kFrameMetrics')
