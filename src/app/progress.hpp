@@ -50,13 +50,10 @@ public:
     const Progress& progress() const { return progress_; }
     void set(const Progress& p) { progress_ = p; }
     const std::filesystem::path& path() const { return path_; }
-    // Why the last save failed ("" when it did not).
-    const std::string& save_problem() const { return save_problem_; }
 
 private:
     std::filesystem::path path_;
     Progress progress_;
-    std::string save_problem_;
 };
 
 }  // namespace pre2::app

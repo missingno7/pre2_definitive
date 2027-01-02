@@ -4,7 +4,6 @@
 #pragma once
 
 #include <array>
-#include <string_view>
 
 #include "core/int.hpp"
 #include "game/tables/refs.hpp"
@@ -54,22 +53,6 @@ inline constexpr std::array<WindScriptRef, 16> kLevelWindScript = {
 // BackFileCharTable (ds:2D96, 16 x char): level -> backdrop digit of BACK<c>.SQZ
 inline constexpr std::array<char, 16> kBackFileChar = {
     '0', '0', '0', '1', '1', '1', '2', '3', '3', '0', '4', '4', '4', '5', '0', '2',
-};
-
-// (templates ds:2D8B "LEVEL?.SQZ" and ds:2DA6 "BACK?.SQZ"): level 0..0Fh -> level file. LoadLevel
-// writes LevelFileChar = level + '1', skipping from '9' to 'A'.
-inline constexpr std::array<std::string_view, 16> kLevelFileNames = {
-    "LEVEL1.SQZ", "LEVEL2.SQZ", "LEVEL3.SQZ", "LEVEL4.SQZ",
-    "LEVEL5.SQZ", "LEVEL6.SQZ", "LEVEL7.SQZ", "LEVEL8.SQZ",
-    "LEVEL9.SQZ", "LEVELA.SQZ", "LEVELB.SQZ", "LEVELC.SQZ",
-    "LEVELD.SQZ", "LEVELE.SQZ", "LEVELF.SQZ", "LEVELG.SQZ",
-};
-// level 0..0Fh -> backdrop file: LoadLevel writes BackFileChar = BackFileCharTable[level].
-inline constexpr std::array<std::string_view, 16> kBackFileNames = {
-    "BACK0.SQZ", "BACK0.SQZ", "BACK0.SQZ", "BACK1.SQZ",
-    "BACK1.SQZ", "BACK1.SQZ", "BACK2.SQZ", "BACK3.SQZ",
-    "BACK3.SQZ", "BACK0.SQZ", "BACK4.SQZ", "BACK4.SQZ",
-    "BACK4.SQZ", "BACK5.SQZ", "BACK0.SQZ", "BACK2.SQZ",
 };
 
 // Proximity-trap fill bytes, transcribed from proximity-trap-residue.md 7.3 (the normative rule of

@@ -136,7 +136,7 @@ void ProgressStore::load() {
 bool ProgressStore::record(int level, bool expert) {
     if (!record_reached(progress_, level, expert)) return false;
     std::string error;
-    save_problem_ = save(error) ? std::string() : error;
+    save(error);
     return true;
 }
 

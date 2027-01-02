@@ -38,7 +38,6 @@ HEADERS = {
     'palettes': ('palettes.hpp', 'Palettes: 6-bit DAC triples as stored, and attribute-controller registers.'),
     'frontend': ('frontend.hpp', 'Front end, world map, code entry and game-over screen (frontend.md, passwords.md).'),
     'text': ('text.hpp', 'Text of the credits and the HUD, and the file names the game loads.'),
-    'audio': ('audio.hpp', 'Sound-effect lengths and the AdLib sample level table (audio.md).'),
 }
 
 # ---- heaps: pointer-linked script ranges -------------------------------------------------------
@@ -110,7 +109,6 @@ STRUCTS = {
 # ---- enums for dispatch tables ------------------------------------------------------------------
 ENUMS = {
     'PlayerStateHandler': ('player', 'Player state handlers (StateHandlers / AltStateHandlers targets; Alt = the glider).'),
-    'ProjectileKindHandler': ('player', 'Projectile kind handlers (ProjectileKindHandlers targets).'),
     'TileHandler': ('physics', 'Tile contact handlers (SideTileHandlers, GroundTileHandlers, CeilingTileHandlers targets).'),
     'CreatureHandler': ('entities', 'What a creature does each frame, by its kind (ChildHandlerTable targets, code segment).'),
     'SpawnerHandler': ('entities', 'How a spawner places its creature, by its kind (EntityHandlerTable targets, code segment).'),
@@ -128,9 +126,6 @@ HANDLER_NAMES = {
     'UpdatePlayerStateCrouch': 'Crouch',
     'UpdatePlayerStateHurt': 'Hurt',
     'UpdatePlayerAltStateBounce': 'GliderUp',
-    # ProjectileKindHandler: a thrown weapon's vertical pull
-    'ApplyProjectileHeavy': 'Falls',
-    'ApplyProjectileLight': 'Rises',
     # TileHandler: the player against a tile's side, ground and ceiling classes
     'SideTileWallImpactHandler': 'OpenSide',
     'SideTileBlockStop': 'Wall',
@@ -182,9 +177,6 @@ add(kind='array', header='math', name='kSineTable', labels=['SineTable'], ds=0x6
     doc='64 * sin(2*pi*i/256), signed bytes; index is a byte angle (256 per turn)')
 add(kind='array', header='math', name='kCosineTable', labels=['CosineTable'], ds=0x7090, count=256, elem='i8',
     doc='64 * cos(2*pi*i/256), signed bytes; the companion of kSineTable')
-add(kind='array', header='math', name='kBitReverseTable', labels=['BitReverseTable'], cs=0x2F34, count=256, elem='u8',
-    doc='byte i = i with its bit order reversed (XLAT table of the sprite mirror path)', seg='cs',
-    notes='code segment (MODULE2); equals reverse8(i)')
 
 # ---- player -------------------------------------------------------------------------------------
 add(kind='array', header='player', name='kInputAnimTable', labels=['InputAnimTable'], ds=0x7B7F, count=32, elem='u8',
@@ -212,11 +204,6 @@ add(kind='array', header='player', name='kJumpArcVelTable', labels=['JumpArcVelT
     notes='the label spans 30 bytes; words 9..14 are the idle-fidget windows (kIdleFidgetWindows)')
 add(kind='custom', header='player', name='kIdleFidgetWindows', builder='idle_windows', labels=[],
     readers=['UpdatePlayerStateIdle'])
-add(kind='handlers', header='player', name='kProjectileKindHandlers', labels=['ProjectileKindHandlers'], ds=0x79EC, count=4,
-    enum='ProjectileKindHandler', doc='projectile kind (WeaponFlags >> 1) & 3 -> per-frame velocity handler',
-    overrides={2: ('Invalid_0022', 'quirk: kind 2 reads past the table into WeaponOverlayRows (data word 0022h); no shipped weapon has it'),
-               3: ('Invalid_003A', 'quirk: kind 3 reads data word 003Ah; no shipped weapon has it')},
-    readers=['UpdatePlayerProjectiles'], notes='kinds 2 and 3 are data words (player.c header)')
 add(kind='custom', header='player', name='kWeapons', builder='weapons',
     labels=['WeaponOverlayRows', 'WeaponOverlayTable', 'WeaponRecoveryTime', 'WeaponPower', 'WeaponFlags'],
     readers=['UpdatePlayerStateAttack', 'UpdatePlayerStateCharge'])
@@ -341,7 +328,6 @@ add(kind='refarray', header='level', name='kLevelWindScript', labels=['LevelScri
 add(kind='array', header='level', name='kBackFileChar', labels=['BackFileCharTable'], ds=0x2D96, count=16, elem='char',
     doc="level -> backdrop digit of BACK<c>.SQZ", readers=['LoadLevel'],
     notes="the label's 20-byte row ends with 'BACK', the start of the name template at 2DA6h")
-add(kind='custom', header='level', name='kLevelFileNames', builder='level_files', labels=[], readers=['LoadLevel'])
 add(kind='custom', header='level', name='kTrapFillLevel8Width4', builder='trap_fill', labels=[], readers=['UpdateProximityTriggers'])
 add(kind='custom', header='level', name='kStrayTileGraphic', builder='stray_tile', labels=[], readers=['UploadSpriteTiles'])
 
@@ -360,12 +346,6 @@ add(kind='rgb', header='palettes', name='kWorldMapPalette', labels=['WorldMapPal
     doc='DAC 0..15 of the world map (MAP.SQZ)', readers=['ShowWorldMapScrollIn'])
 add(kind='rgb', header='palettes', name='kMapScreenPalette', labels=['MapScreenPalette'], ds=0xB118, count=16,
     doc='DAC 0..15 of the callback map screens (MODE, ENTER CODE)', readers=['RunCallbackMapScreen'])
-add(kind='array', header='palettes', name='kAttributePaletteRegs', labels=['AttributePaletteRegs'], ds=0x2A63, count=17, elem='u8',
-    doc='attribute-controller palette registers 0..15 (identity) + overscan 0 (INT 10h AX=1002h) of the level video mode',
-    readers=['SetLevelVideoMode'])
-add(kind='array', header='palettes', name='kPictureAttributePaletteRegs', labels=[], ds=0x28B0, count=17, elem='u8',
-    doc='the same identity registers + overscan, set by the 640x480 intro picture (ShowIntroBody)',
-    readers=['ShowIntroBody'], notes='unlabeled: the 17 bytes after the PictureSegment word')
 
 # ---- frontend -----------------------------------------------------------------------------------
 add(kind='records', header='frontend', name='kMapNodes', labels=['MapNodeTable', 'MapNodeTableY'], ds=0xB148, count=10,
@@ -401,27 +381,6 @@ add(kind='strings', header='text', name='kLateYearCreditsText', labels=[], ds=[0
 add(kind='strings', header='text', name='kCreditsText', labels=[],
     ds=[0x2930, 0x2955, 0x2960, 0x297F, 0x2990, 0x29A5, 0x29B6, 0x29C0, 0x29E4],
     doc='credits screen lines in print order', readers=['ShowCreditsScreen'])
-add(kind='strings', header='text', name='kResourceFileNames', labels=[], ds='resource_names',
-    doc='resource slot 0..17 -> file name (music modules and pictures)', readers=['ResourceNameAt', 'PageInResource', 'InitResourceMemory'])
-add(kind='string', header='text', name='kFileKeyb', labels=[], ds=0x000C, term=0, doc='startup: demo input log and keyboard data', readers=['ProgramEntry'])
-add(kind='string', header='text', name='kFileAllFonts', labels=[], ds=0x0015, term=0, doc='startup: fonts and HUD graphics', readers=['ProgramEntry'])
-add(kind='string', header='text', name='kFileFront', labels=[], ds=0x0022, term=0, doc='startup: foreground tile graphics (OptionBits bit 1)', readers=['ProgramEntry'])
-add(kind='string', header='text', name='kFileCastle', labels=[], ds=0x002C, term=0, doc='picture shown before levels 8..9 in beginner mode', readers=['LevelRestart'])
-add(kind='string', header='text', name='kFileSample', labels=[], ds=0x0859, term=0, doc='sound-effect sample bank', readers=['InitSoundDevices'])
-add(kind='string', header='text', name='kFileSprites', labels=[], ds=0x2A2E, term=0, doc='sprite sheet', readers=['LoadSpriteSheet'])
-add(kind='strings', header='text', name='kIntroPictureFiles', labels=[], ds=[0x2A0C, 0x2A17, 0x2A22],
-    doc='ShowIntroBody loads in order (the first load is overwritten by the second)', readers=['ShowIntroBody'])
-add(kind='string', header='text', name='kFileTheEnd', labels=[], ds=0x6BA0, term=0, doc='ending picture', readers=['ShowEndingPicture'],
-    notes='unlabeled, inside the IrisPointY range')
-add(kind='string', header='text', name='kFilePresent', labels=[], ds=0xA2F8, term=0, doc='title picture', readers=['ShowPresentTitle'])
-add(kind='string', header='text', name='kFileTitus', labels=[], ds=0xA304, term=0, doc='publisher picture', readers=['ShowTitusScreen'])
-
-# ---- audio --------------------------------------------------------------------------------------
-add(kind='custom', header='audio', name='kSfxLength', builder='sfx_length', labels=['SfxLength', 'SfxStart'],
-    readers=['StartSoundEffect', 'InitSoundDevices'])
-add(kind='array', header='audio', name='kAdlibLevelTable', labels=['AdlibLevelTable'], ds=0x0F05, count=128, elem='u8',
-    doc='AdLib sample output: OPL attenuation for index (sample xor 80h) >> 1', readers=['SampleTimerIsr'],
-    notes='AdLib sample path only (not the reference configuration); bytes 0F85h..0FEEh after index 127 are unreachable')
 
 # ---- dispositions of the DATA labels that are not emitted -----------------------------------------
 # Labels absent from the inventory (game-state.md section 8) or whose inventory class needs a note.
@@ -430,6 +389,12 @@ DISPOSITION = {
     'MapMarkerFrameSegment': 'derived: FrameDataSegments[457], written by LoadSpriteSheet (BuildFrameOffsets); sprite-sheet layout, not a table',
     'VgaProbePalette': 'platform: not needed (CheckVgaAdapter writes 10 colours to DAC 40h..49h and reads them back)',
     'XmsHeaderBuffer': 'platform: not needed',
+    'BitReverseTable': 'not needed: mirrored sprites are drawn from pixels',
+    'ProjectileKindHandlers': 'code: projectile_pull (game/player_weapons.cpp)',
+    'AttributePaletteRegs': 'platform: not needed',
+    'SfxLength': 'audio/engine.hpp kSfxLengths',
+    'SfxStart': 'derived: the running sum of kSfxLengths',
+    'AdlibLevelTable': 'platform: not needed',
     'EffectJumpTable': 'platform: not needed (tracker effect dispatch; the audio port has its own: IgnoreEffect x11, EffectVolumeSlide, EffectPositionJump, EffectSetVolume, EffectPatternBreak, EffectSetSpeed)',
     'PeriodTable': 'platform: not needed (tracker; read only by the pattern rewrite, which reads 36 words: index 35 = StepTable[0])',
     'StepTable': 'platform: not needed (tracker)',

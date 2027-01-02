@@ -169,7 +169,6 @@ public:
     // Chooses the audio (see AudioSettings); switching crossfades over kAudioFadeMs. When the
     // enhanced engine is unavailable the original's audio plays and audio_status().enhanced is false.
     void set_audio(const AudioSettings& settings);
-    const AudioSettings& audio_settings() const { return audio_settings_; }
     // The path in use; empty without a device.
     std::optional<AudioStatus> audio_status() const;
     static constexpr double kAudioFadeMs = 30.0;

@@ -33,7 +33,6 @@ Other pointer conversions:
 |---|---|---|---|---|---|---|
 | SineTable | ds:6F90 | 256 | `kSineTable` | `std::array<i8, 256>` | AdvanceMapFrame, RunIrisClose, SetChildOrbitPosition, UpdateEffectParticles, UpdateGameOverSprites |  |
 | CosineTable | ds:7090 | 256 | `kCosineTable` | `std::array<i8, 256>` | RunIrisClose, SetChildOrbitPosition, UpdateEffectParticles, UpdateGameOverSprites |  |
-| BitReverseTable | cs:2F34 | 256 | `kBitReverseTable` | `std::array<u8, 256>` |  | code segment (MODULE2); equals reverse8(i) |
 | InputAnimTable | ds:7B7F | 32 | `kInputAnimTable` | `std::array<u8, 32>` | UpdatePlayer |  |
 | StateHandlers | ds:7D2F | 18 | `kStateHandlers` | `std::array<PlayerStateHandler, 9>` | UpdatePlayer | entries 9..31 (46 zero bytes up to AltStateHandlers) are never indexed: states are 0..8 |
 | AltStateHandlers | ds:7D6F | 18 | `kGliderStateHandlers` | `std::array<PlayerStateHandler, 9>` |  | entry 8 = text 'LE' read as code (BareReturn) |
@@ -41,7 +40,6 @@ Other pointer conversions:
 | AnimSeqPtrTable | ds:7CDF | 80 | `kAnimSeqPtrTable` | `std::array<PlayerAnimRef, 40>` | DetectSbFail, SetPlayerAnim, SetPlayerAnimLocked, ShowMode13PictureFadeIn, ShowWorldMapScrollIn, SkipScriptToMarker, UpdateObjects, UpdatePlayerStateIdle |  |
 | JumpArcVelTable | ds:79CE | 18 | `kJumpArcVelTable` | `std::array<i16, 9>` | UpdatePlayerStateJump | the label spans 30 bytes; words 9..14 are the idle-fidget windows (kIdleFidgetWindows) |
 | (no label) | ds:79E0 | 12 | `kIdleFidgetWindows` | `std::array<IdleFidgetWindow, 3>` | UpdatePlayerStateIdle | inside the JumpArcVelTable label (words 9..14) |
-| ProjectileKindHandlers | ds:79EC | 8 | `kProjectileKindHandlers` | `std::array<ProjectileKindHandler, 4>` | UpdatePlayerProjectiles | kinds 2 and 3 are data words (player.c header) |
 | WeaponOverlayRows | ds:79F0..7B03 | 276 | `kWeaponOverlayRows, kProjectileScripts, kProjectileLaunches` | `WeaponOverlayRow / u16 / ProjectileLaunch arrays` | UpdatePlayerStateAttack, UpdatePlayerStateCharge | pointer-linked: WeaponOverlayTable pointers -> row ranges; projectile scripts extracted (ProjectileScriptRef) |
 | WeaponOverlayTable, WeaponRecoveryTime, WeaponPower, WeaponFlags | ds:7B04 | 20 | `kWeapons` | `std::array<WeaponRecord, 4>` | UpdatePlayerStateAttack, UpdatePlayerStateCharge | overlay pointer 79F0h/7A32h/7A74h/7ABCh -> (first_row, row_count) |
 | AltPitchFrames | ds:7B1B | 14 | `kGliderPitchFrames` | `std::array<u16, 7>` | UpdatePlayerRenderSlot |  |
@@ -77,7 +75,6 @@ Other pointer conversions:
 | (no label) | ds:2D60..2D89 | 42 | `kWindScripts` | `std::array<u16, 21> (heap, WindScriptRef)` | UpdateWindAndFlakes | unlabeled: follows LevelScriptTable (ds:2D60..2D89); 2D62h is an unused copy of the level-15 script |
 | LevelScriptTable | ds:2D40 | 32 | `kLevelWindScript` | `std::array<WindScriptRef, 16>` | LoadLevel, ResetLevelState |  |
 | BackFileCharTable | ds:2D96 | 16 | `kBackFileChar` | `std::array<char, 16>` | LoadLevel | the label's 20-byte row ends with 'BACK', the start of the name template at 2DA6h |
-| (no label) | ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | `std::array<std::string_view, 16> x2` | LoadLevel, LoadLevel | derived from the name templates and LoadLevel's character rule |
 | (no label) | spec | 0 | `kTrapFillLevel8Width4, kTrapFillLevel13Width4` | `std::array<std::array<u8, w>, n>` | UpdateProximityTriggers | proximity-trap-residue.md 7.3 (transcribed; level 0Dh bytes checked against UNION.SQZ when present) |
 | (no label) | spec | 128 | `assets::SpriteSheet::missing_tile_graphic` | `Tile16` | UploadSpriteTiles | proximity-trap-residue.md 7.4. A tile decoded from one sprite plane. |
 | StartupDacTable | ds:287E | 48 | `kStartupDacTable` | `std::array<Rgb6, 16>` | SetStartupPalette |  |
@@ -87,8 +84,6 @@ Other pointer conversions:
 | GameOverPalette | ds:AFE8 | 48 | `kGameOverPalette` | `std::array<Rgb6, 16>` | RunGameOverScreen |  |
 | WorldMapPalette | ds:B0E8 | 48 | `kWorldMapPalette` | `std::array<Rgb6, 16>` | ShowWorldMapScrollIn |  |
 | MapScreenPalette | ds:B118 | 48 | `kMapScreenPalette` | `std::array<Rgb6, 16>` | RunCallbackMapScreen |  |
-| AttributePaletteRegs | ds:2A63 | 17 | `kAttributePaletteRegs` | `std::array<u8, 17>` | SetLevelVideoMode |  |
-| (no label) | ds:28B0 | 17 | `kPictureAttributePaletteRegs` | `std::array<u8, 17>` | ShowIntroBody | unlabeled: the 17 bytes after the PictureSegment word |
 | MapNodeTable, MapNodeTableY | ds:B148 | 40 | `kMapNodes` | `std::array<MapNode, 10>` | ShowWorldMapScrollIn | no bound: levels >= 0Ah have no node and are never shown on the map |
 | CodeScanCharTable | ds:B068 | 128 | `kCodeScanCharTable` | `std::string_view` | UpdateCodeEntryFrame | an identical unreferenced copy lies at ds:2301 (padding after VolumeTable) |
 | GameOverLetters | ds:B018 | 8 | `kGameOverLetters` | `std::string_view` | RunGameOverScreen |  |
@@ -101,19 +96,6 @@ Other pointer conversions:
 | (no label) | ds:7D8F | 6 | `kTextScore` | `std::string_view` | RenderTallyPanel |  |
 | (no label) | ds:28CA..292F | 102 | `kLateYearCreditsText` | `std::array<std::string_view, 5>` | ShowLateYearCredits |  |
 | (no label) | ds:2930..2A0B | 220 | `kCreditsText` | `std::array<std::string_view, 9>` | ShowCreditsScreen |  |
-| (no label) | ds:09E0..0A97 | 184 | `kResourceFileNames` | `std::array<std::string_view, 18>` | InitResourceMemory, PageInResource, ResourceNameAt |  |
-| (no label) | ds:000C | 9 | `kFileKeyb` | `std::string_view` | ActivateResourceSlot, AllocChildRecord, AnimateTiles, ApplyAirMotionAnim, ApplyCellChangeRecord, ApplyFollowerHitToObjects, ApplyPlayerFriction, ApplyPlayerGravity, ApplyProjectileHeavy, ApplyProjectileLight, BlitHudDigit, BlitHudGlyph, BlitHudSpriteGlyph, BlitTileCell, BuildDecorList, BuildEffectDrawList, BuildFrameOffsets, CalibrateJoystick, CeilingTileHeadBump, CheckBossHits, CheckVgaAdapter, ClearBonusLetterRow, ClearStaggeredBlocks, ComputeBobOffset, CopyRingWindowToPage, CopySpriteRecord, CriticalErrorHandler, CullChildAt, DecodeLzssStream, DestroyObjectWithDebris, DetectSbFail, DetectSoundBlaster, DrawFontChar, DrawFontString, DrawForegroundOverSprites, DrawForegroundTile, DrawLevel9Panel, DrawSpriteMirrored, DrawSpriteStraight, DrawStatusBarBackground, DrawTileColumn, DrawTileRow, DspWriteChecked, EmitLevel9Sparkles, EmitPlayerTrail, EmitPlayerTrailAt, EnterLevelView, ExpandSpriteFrames, FindFreeProjectileSlot, FlipDisplayPage, GameOverPath, GetFacingFrontX, GroundTileSnapOrFall, InitResourceMemory, IsInCameraWindow, ItemTallyPath, KeyboardIsr, LandPlayerOnGround, LevelRestart, LevelTransitionStart, LinearDmaAddress, LoadLevel, LoadLevelTileSet, LoadLzssStream, LoadLzwStream, LoadResourceToEms, LoadSqzFile, LzssNextBitWord, MainFrameLoop, MoveSpriteDataUp, NextSpriteObject, PageInResource, PlaceBossParts, PlayDeathBounce, ProbeVideoMemory, ProcessChannelCell, ProcessPlayerContacts, ProgramEntry, ReadLzwCode, RedrawOverlayTiles, RedrawTileIfVisible, RefillHuffmanBuffer, RefillXmsChunk, ReportOpenError, ReportReadError, ReportSqzError, ReportXmsError, ResetLzwDictionary, ResetRenderSlots, RestartFromCheckpoint, RevealLevelColumns, RunCallbackMapScreen, RunFrontEnd, RunGameOverScreen, RunIrisClose, RunLevel9Script, RunLevelIntroScene, SavePristineTriggerRows, SbIrqPlay, ScriptStepBack, ScriptStepForward, ScrollEffectSources, ScrollViewDown, ScrollViewLeft, ScrollViewRight, ScrollViewUp, SetChildOrbitPosition, SetDacBlock0To15IfFlag, SetGaugeSprites, SetLevelPalette, SetLevelVideoMode, ShowCreditsScreen, ShowEndingPicture, ShowIntroBody, ShowMode13PictureFadeIn, ShowPlanarPicture, ShowTitusScreen, ShowWorldMapScrollIn, SideTileWallImpactHandler, SkipScriptToMarker, SlopeHeightOffset, SpawnChildAtOwner, SpawnChildOnPlayerBox, SpawnChildResetCounters, SpawnChildWithFlags, SpawnDebrisElement, SpawnDriftParticle, SpawnDropOverPlayer, SpawnEffectBurst, SpawnFallingParticle, SpawnFixedChild, SpawnFourDebrisParticles, SpawnPlayerBurst, SpriteObjectLoop, StartSbBlock, StepSpriteAnimation, SwapInt08Int09Vectors, SwapSpriteRecords, TickCellChangeTimer, TickDebrisSlots, TriggerCellChangeGroup, TryCaveTrigger, TryShowCredits, TryShowIntroKeyed, UnusedPrintHexWord, UnusedProtectionCheck, UnusedProtectionDiskProbe, UpdateBobChild, UpdateBossFight, UpdateBurstParticles, UpdateChargerChild, UpdateCodeEntryFrame, UpdateEffectParticles, UpdateFireflies, UpdateFollowerSlots, UpdateGameOverSprites, UpdateGroundChild, UpdateHopChild, UpdateHorizontalCamera, UpdateHud, UpdateLaunchedChild, UpdateLeapChild, UpdateLeaperChild, UpdateLevel5Sequence, UpdateObjectTerrain, UpdateObjects, UpdateOrbitChild, UpdatePatrolChild, UpdatePlayer, UpdatePlayerCollision, UpdatePlayerProjectiles, UpdatePlayerStateAttack, UpdatePlayerStateIdle, UpdatePlayerTileContact, UpdatePopupRing, UpdatePounceChild, UpdateProximityTriggers, UpdateTerrainEntities, UpdateVerticalCamera, UpdateWalkerChild, UpdateWanderingChild, UploadSpriteTiles |  |
-| (no label) | ds:0015 | 13 | `kFileAllFonts` | `std::string_view` | ActivateResourceSlot, AdvancePlayerAnim, AnimateTallyPotFlame, ApplyBossPartContact, ApplyCollectionRewards, ApplyProjectileHeavy, BlitHudSpriteGlyph, BlitTileCell, BuildDecorList, BuildEffectDrawList, BuildFrameOffsets, CeilingTileHeadBump, CheckBossHits, CheckHazardHitsBoss, CheckVgaAdapter, ClassifyTileCache, ClearBonusLetterRow, ComputePasswordCode, CountSbIrq2, CountSbIrq3, CountSbIrq5, CountSbIrq7, CpuProbeInt06Handler, CriticalErrorHandler, CullChildAt, DecodeHuffmanRle, DecodeLzssStream, DestroyObjectWithDebris, DetectAdLib, DetectSbFail, DetectSbNextBase, DrawFontChar, DrawFontString, DrawForegroundOverSprites, DrawForegroundTile, DrawHudText, DrawLevel9Panel, DspWriteChecked, EmitLevel9Sparkles, EnableVideoOutput, ExpandSpriteFrames, FadeOutPaletteToBlack, HaltWithMessage, HuffmanStreamEnd, InitAdlibSampler, InitResourceMemory, InitSoundDevices, IsInCameraWindow, ItemTallyPath, KeyboardIsr, LandPlayerOnGround, LoadLevelTileSet, LoadLzssStream, LoadLzwStream, LoadRawFile, LoadSqzFile, PageInResource, PlayDeathBounce, PrintDecimalWord, ProbeCpuClass, ProcessPlayerContacts, ProgramEntry, ReadClockYear, ReadLzwCode, RefillFileChunk, RefillHuffmanBuffer, RenderTallyPercent, ReportOpenError, ReportReadError, ReportSqzError, ReportXmsError, RunCallbackMapScreen, RunGameOverScreen, RunLevel9Script, RunLevelIntroScene, SampleTimerIsr, SbIrqExit, ShowMode13PictureFadeIn, ShowWorldMapScrollIn, SpawnChildAtOwner, SpawnChildOnPlayerBox, SpawnDebrisLine, SpawnDriftParticle, SpawnFallingParticle, SpawnFourDebrisParticles, SpawnPlayerBurst, SpeakerTimerIsr, SpriteObjectLoop, StepSpriteAnimation, SwapInt08Int09Vectors, TestHitboxOverlap, TestHitboxOverlapInset, TickCellChangeTimer, ToggleIrqProbeHooks, TryLandOnTerrainEntity, TryShowCredits, TryShowIntroKeyed, UnusedProtectionCheck, UpdateBossFight, UpdateBurstParticles, UpdateCameraShake, UpdateChargerChild, UpdateFireflies, UpdateGameOverSprites, UpdateGroundChild, UpdateHud, UpdateLaunchedChild, UpdateLevel5Sequence, UpdateObjectTerrain, UpdateObjects, UpdatePatrolChild, UpdatePlayer, UpdatePlayerAltStateBounce, UpdatePlayerCollision, UpdatePlayerProjectiles, UpdatePlayerRenderSlot, UpdatePlayerStateAttack, UpdatePlayerStateCharge, UpdatePlayerStateIdle, UpdatePlayerStateRun, UpdatePlayerTileContact, UpdatePopupRing, UpdateTerrainEntities, UpdateWalkerChild, UpdateWanderingChild, UpdateWindAndFlakes, UploadSpriteTiles, WaitRetryPrompt |  |
-| (no label) | ds:0022 | 10 | `kFileFront` | `std::string_view` | ActivateResourceSlot, AnimateTiles, ApplyCellChangeRecord, BlackoutSpan, BlitHudDigit, BlitHudGlyph, BlitHudSpriteGlyph, BlitTileCell, BuildEffectDrawList, BuildFrameOffsets, ClearBlock16x10, ClearBonusLetterRow, CopyBackdropStrip, CopyColumnStrip, CopyRingWindowToPage, DrawFontChar, DrawFontString, DrawForegroundTile, DrawHudText, DrawLevel9Panel, DrawTileColumn, DrawTileRow, FormatDecimal32, InitAdlibSampler, LevelStart, OplWriteRegister, ProcessPlayerContacts, ProgramEntry, RedrawOverlayTiles, RedrawTileIfVisible, RenderTallyPanel, RenderTallyPercent, ReportOpenError, RestoreTileBackdrop, RevealLevelColumns, RunCallbackMapScreen, ShowWorldMapScrollIn, SpriteObjectLoop, UpdateBossFight, UpdateEffectParticles, UpdateFireflies, UpdateHud, UpdateLevel5Sequence, UpdatePlayerStateIdle, UpdateWindAndFlakes |  |
-| (no label) | ds:002C | 11 | `kFileCastle` | `std::string_view` | ApplyAirMotionAnim, ApplyBossPartContact, ApplyCollectionRewards, BuildFrameOffsets, CheckBossHits, ComputeBobOffset, DestroyObjectWithDebris, DrainPlayerEnergy, DrawFontChar, DrawFontString, EmitPlayerTrail, EmitPlayerTrailAt, FormatDecimal32, IncrementChargeLevel, InitResourceMemory, LevelExitNoTally, LevelRestart, LoadLevel, PrintDecimalWord, ProcessPlayerContacts, ProgramEntry, ReadJoystickTimes, RebaseEntitySpriteRefs, RenderTallyPanel, RenderTallyPercent, RestartFromCheckpoint, RunCallbackMapScreen, RunGameOverScreen, RunLevel9Script, RunLevelIntroScene, ScrollEffectSources, SetPictureCopyPointers, ShowMode13PictureFadeIn, ShowPlanarPicture, ShowWorldMapScrollIn, SlopeHeightOffset, SpawnDebrisElement, SpawnPlayerBurst, StepPaletteFade, TickCellChangeTimer, UnusedPrintHexWord, UnusedProtectionCheck, UpdateBossFight, UpdateBurstParticles, UpdateChargerChild, UpdateCodeEntryFrame, UpdateHopChild, UpdateHud, UpdateLevel5Sequence, UpdateObjects, UpdatePlayerRenderSlot, UpdatePlayerStateJump, UpdateWalkerChild, UpdateWanderingChild |  |
-| (no label) | ds:0859 | 11 | `kFileSample` | `std::string_view` | InitSoundDevices |  |
-| (no label) | ds:2A2E | 12 | `kFileSprites` | `std::string_view` | LoadSpriteSheet |  |
-| (no label) | ds:2A0C..2A2C | 33 | `kIntroPictureFiles` | `std::array<std::string_view, 3>` | ShowIntroBody |  |
-| (no label) | ds:6BA0 | 11 | `kFileTheEnd` | `std::string_view` | ShowEndingPicture | unlabeled, inside the IrisPointY range |
-| (no label) | ds:A2F8 | 12 | `kFilePresent` | `std::string_view` | ShowPresentTitle |  |
-| (no label) | ds:A304 | 10 | `kFileTitus` | `std::string_view` | ShowTitusScreen |  |
-| SfxStart, SfxLength | ds:1009 | 44 | `kSfxStart, kSfxLength` | `std::array<u16, 11> x2` | InitSoundDevices, RunCallbackMapScreen, RunGameOverScreen, SetDacBlock0To15IfFlag, SetLevelPalette, SetLevelVideoMode, ShowPresentTitle, ShowWorldMapScrollIn, StartSoundEffect | SfxStart derived (running sum written by InitSoundDevices) |
-| AdlibLevelTable | ds:0F05 | 128 | `kAdlibLevelTable` | `std::array<u8, 128>` | ClassifyTileCache, SampleTimerIsr | AdLib sample path only (not the reference configuration); bytes 0F85h..0FEEh after index 127 are unreachable |
 
 ## Unlabeled regions read by literal address
 
@@ -123,8 +105,6 @@ Other pointer conversions:
 | ds:79E0 | 12 | `kIdleFidgetWindows` | idle fidget windows (literal address in UpdatePlayerStateIdle) |
 | ds:7B29 | 84 | `kGliderPoseTable` | unlabeled: follows AltPitchFrames; 14 rows + key word 0 |
 | ds:2D60..2D89 | 42 | `kWindScripts` | unlabeled: follows LevelScriptTable (ds:2D60..2D89); 2D62h is an unused copy of the level-15 script |
-| ds:2D8B, ds:2DA6 | 22 | `kLevelFileNames, kBackFileNames` | file name templates LEVEL?.SQZ / BACK?.SQZ |
-| ds:28B0 | 17 | `kPictureAttributePaletteRegs` | unlabeled: the 17 bytes after the PictureSegment word |
 | ds:B175 | 11 | `kTextEnterCode` | map-font text of the code screen |
 | ds:B180 | 5 | `kTextMode` | map-font text of the mode screen |
 | ds:B185 | 9 | `kTextBeginner` | mode choice, ExpertFlag 0 |
@@ -133,17 +113,6 @@ Other pointer conversions:
 | ds:7D8F | 6 | `kTextScore` | HUD text of the tally panel ('$'-terminated in the image) |
 | ds:28CA..292F | 102 | `kLateYearCreditsText` | late-year credits lines in print order (the year is printed between lines 1 and 2) |
 | ds:2930..2A0B | 220 | `kCreditsText` | credits screen lines in print order |
-| ds:09E0..0A97 | 184 | `kResourceFileNames` | resource slot 0..17 -> file name (music modules and pictures) |
-| ds:000C | 9 | `kFileKeyb` | startup: demo input log and keyboard data |
-| ds:0015 | 13 | `kFileAllFonts` | startup: fonts and HUD graphics |
-| ds:0022 | 10 | `kFileFront` | startup: foreground tile graphics (OptionBits bit 1) |
-| ds:002C | 11 | `kFileCastle` | picture shown before levels 8..9 in beginner mode |
-| ds:0859 | 11 | `kFileSample` | sound-effect sample bank |
-| ds:2A2E | 12 | `kFileSprites` | sprite sheet |
-| ds:2A0C..2A2C | 33 | `kIntroPictureFiles` | ShowIntroBody loads in order (the first load is overwritten by the second) |
-| ds:6BA0 | 11 | `kFileTheEnd` | unlabeled, inside the IrisPointY range |
-| ds:A2F8 | 12 | `kFilePresent` | title picture |
-| ds:A304 | 10 | `kFileTitus` | publisher picture |
 | ds:0B49 | 8 | - | platform: EMS device name EMMXXXX0 (InitResourceMemory) |
 | ds:1037..10B8 | 130 | - | platform: speaker-sequence records (StartSoundEffect without SB/AdLib; not the reference configuration) |
 | ds:2301..2380 | 128 | - | unreferenced copy of CodeScanCharTable (padding after VolumeTable) |
@@ -161,7 +130,6 @@ Other pointer conversions:
 
 | Label | Segment:offset | Size | C++ constant | Notes |
 |---|---|---|---|---|
-| BitReverseTable | cs:2F34 | 256 | `kBitReverseTable` | code segment (MODULE2); equals reverse8(i) |
 | ChildHandlerTable | cs:6AA9 | 26 | `kCreatureHandlers` | code segment (MODULE3); kinds 13..127 would index past the table, no shipped data uses them (entities.md 5) |
 | EntityHandlerTable | cs:6AC3 | 26 | `kSpawnerHandlers` | code segment (MODULE3) |
 | (all other CS labels) | | | - | code-segment variables (sprite blitter scratch, sound/driver state, options): state or platform, not tables |
@@ -177,7 +145,6 @@ Reads past a table or into a neighbouring one, emitted as what the reader effect
 | `kFreeSlotMetrics` | frame index 1FFFh (frame word FFFFh) reads the frame tables 3FFEh bytes on: the size from the " EXPERT " text, the hot spot from the decoded ALLFONTS.SQZ past the DATA image. | bosses.md 3.3 (leaf mirror quirk) |
 | `kBonusItemClass[0x70]` | the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0]. | items-and-scoring.md; MODULE1 comment at StompPopupFrames |
 | `kGliderStateHandlers[8]` | glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`). | player.md 2 |
-| `kProjectileKindHandlers[2..3]` | kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them. | player.c header |
 | `kSideTileHandlers[3..12], kGroundTileHandlers[7..9]` | side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables. | physics-and-collision.md 7, 8 |
 | `kCreatureScripts` | the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there. | entities.md 5 |
 | `kBossJointTable` | FindBossJointOffset has no bound; every pair used is present. | bosses.md 2.6 |
@@ -262,11 +229,11 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | SbSavedIrqSegment | 0E73 | 2 | P | platform: not needed |
 | PeriodTable | 0E75 | 70 | P | platform: not needed (tracker; read only by the pattern rewrite, which reads 36 words: index 35 = StepTable[0]) |
 | StepTable | 0EBB | 74 | P | platform: not needed (tracker) |
-| AdlibLevelTable | 0F05 | 255 | - | emitted: kAdlibLevelTable |
+| AdlibLevelTable | 0F05 | 255 | - | platform: not needed |
 | SfxPlayPos | 1004 | 2 | P | platform: not needed |
 | SfxBytesLeft | 1006 | 3 | P | platform: not needed |
-| SfxStart | 1009 | 2 | P | emitted: kSfxLength, kSfxStart |
-| SfxLength | 100B | 42 | P | emitted: kSfxLength, kSfxStart |
+| SfxStart | 1009 | 2 | P | derived: the running sum of kSfxLengths |
+| SfxLength | 100B | 42 | P | audio/engine.hpp kSfxLengths |
 | SpeakerSequencePtr | 1035 | 132 | P | platform: not needed |
 | MixSavedVolumeRow | 10B9 | 2 | P | platform: not needed |
 | DmaPageA | 10BB | 1 | P | platform: not needed |
@@ -356,7 +323,7 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | StartupDacTable | 287E | 48 | - | emitted: kStartupDacTable |
 | PictureSegment | 28AE | 19 | X | state: see STATE_MAP |
 | RandomSeed | 28C1 | 418 | S (never reset) | state: see STATE_MAP |
-| AttributePaletteRegs | 2A63 | 17 | - | emitted: kAttributePaletteRegs |
+| AttributePaletteRegs | 2A63 | 17 | - | platform: not needed |
 | SecretCellTotal | 2A74 | 2 | L | state: see STATE_MAP |
 | SecretCellsRevealed | 2A76 | 2 | L | state: see STATE_MAP |
 | LevelItemTotal | 2A78 | 2 | L | state: see STATE_MAP |
@@ -566,7 +533,7 @@ Disposition of every `DS_` label of `c/pre2_sym.h` (class from game-state.md sec
 | VScrollStepTable | 78C6 | 132 | C | emitted: kVScrollSteps |
 | VScrollCoarseStepTable | 794A | 132 | - | emitted: kVScrollSteps |
 | JumpArcVelTable | 79CE | 30 | C | emitted: kJumpArcVelTable |
-| ProjectileKindHandlers | 79EC | 4 | C | emitted: kProjectileKindHandlers |
+| ProjectileKindHandlers | 79EC | 4 | C | code: projectile_pull (game/player_weapons.cpp) |
 | WeaponOverlayRows | 79F0 | 276 | - | emitted: kWeaponOverlayRows, kProjectileScripts, kProjectileLaunches |
 | WeaponOverlayTable | 7B04 | 2 | C | emitted: kWeapons |
 | WeaponRecoveryTime | 7B06 | 1 | C | emitted: kWeapons |

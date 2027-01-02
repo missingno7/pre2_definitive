@@ -140,9 +140,8 @@ call (scratch that the original keeps between calls is state and lives in `GameS
   field may be renamed freely.
 - A field's type says what it holds: signed quantities (positions, speeds, distances) are
   signed, bit sets and ids unsigned. Where the game depends on a 16-bit wrap or an 8-bit
-  truncation, the width is kept and the operation that relies on it is named
-  (docs/MODERNIZATION.md). Some fields are still stored in the original's unsigned width and
-  converted at the point of use; that is being removed record by record.
+  truncation, the width is kept and the operation that relies on it is named. Some fields are
+  still stored in the original's unsigned width and converted at the point of use.
 - Positions are whole pixels (Y = bottom anchor); velocities are 1/16 pixel per frame
   (`pos += sar(vel, 4)`); tiles are 16x16.
 - Original pointers become typed references: an index into the pool, table or script the
@@ -182,8 +181,8 @@ immutable decoded data of the running game and level), `g.cfg` (the `GameConfig`
   `bool` results; table dispatch becomes `switch` or a function table.
 - Keep every observable result: the order of effects (random draws, sound commands, writes a
   later step reads), truncation, arithmetic shifts, wraps, saturation, unsigned compares. An
-  intermediate computation may differ when its result is provably the same; the gate in
-  docs/MODERNIZATION.md decides, not resemblance to the C translation.
+  intermediate computation may differ when its result is provably the same; the comparisons in
+  docs/VERIFICATION.md decide, not resemblance to the C translation.
 - Do not fix, tune, simplify or generalise gameplay. A bug of the original is part of the
   game; mark it `// quirk:`.
 - A routine never blocks, waits, sleeps or loops on input. Where the original waits in the

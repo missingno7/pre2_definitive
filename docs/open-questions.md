@@ -1,48 +1,29 @@
 # Open questions
 
-The reconstruction references below are under `docs/specification` in the reference checkout.
-The game uses the GOG program as its reference. [Observable deviations](DEVIATIONS.md)
+The game follows the GOG program as the reconstruction describes it. The sections named here are
+under `docs/specification` in the reconstruction's checkout. What differs on purpose is in
+[Deviations](DEVIATIONS.md).
 
-## Compatibility cases
+## Not known
 
-| Class and code | Original rule and why it stays | Reach, coverage and open question |
+| Question | What is known | The missing observation |
 |---|---|---|
-| Kept fault. `spawn_score_popup`, `kill_creature`, `tick_score_popups` | A full classic pool leaves the previous popup index and can shorten that popup again. Some pickups wait for a popup slot to free. A countdown written below zero wraps. | Full pools are reachable. `wide_pools`, `runtime_pickup_popups` and the item and enemy corpus exercise exhaustion and collection. The exact original popup carryover across unusual combinations of kills has partial route coverage. See `entities.md` §9–10. |
-| Technical limit. `screens_credits.cpp`, `load_level`, `screens_gameover.cpp` | The DOS load segment changes two font bytes. A stale segment can fill unused slot bodies, and game over reuses bodies with old fields. The port uses the reference glyph bytes and keeps the unused fields bounded. | The late-year page and game-over routes are visible. `fe_late_year`, `gameover` and `giveup` cover them. Other load addresses and interrupt histories can give other unused bytes. See `unresolved.md` M6 and [verification](VERIFICATION.md). |
+| The cells that the rising blocks of level 8 leave behind on a real machine | They are bytes of memory that the program never writes. They are 0 here, as in the reconstruction (`proximity-trap-residue.md` §7). | A picture or a memory dump of that level on a real machine or an emulator with a known boot. |
+| The sound after the last sample of a song when the song is loaded for the second time | The first sixteen bytes behind it come from earlier loads. The values of the first load are used each time (`kSongTails`, [sound notes](../src/audio/README.md)). | The bytes at each later load, in the order in which a player meets the songs. |
+| A kill while all sixteen score popups are on the screen | The rule is the reconstruction's line by line, and `game_score_popup` holds it. Searches reached sixteen popups in level 8, but no creature died in those 44 frames. | One play of that moment in both programs. |
 
-## Bounds still worth checking
+## Faults of the original that look like mistakes here
 
-| Class and code | Original behaviour and current evidence |
+They are rules of the game, and a comparison with the original fails without them.
+
+| Where | What happens |
 |---|---|
-| Technical limit. `update_platforms` | DOS with seven projected platforms underflows the clearing loop. The checked motion ranges of all GOG platforms give an upper bound of six in any view, including the 640-pixel variant. A custom placement can still reach the classic stop. See the table below and `entities.md` §11. |
-| Technical limit. `boss.cpp`, `boss_pose.cpp`, `boss_level5.cpp`, `boss_level9.cpp` | The original's bad script entries and missing joints read or scan other data. Pose manifests cover all authored gorilla ops and the authored scripts are checked by the generator. The part-slot readers follow initial placement. Leap reach is bounded by the shipped boss factor. The remaining coverage gap is a route through every tree counter edge and minotaur repeat. |
-| Technical limit. `objects.cpp`, `objects_children.cpp`, `objects_spawn.cpp`, `player_anim.cpp`, `player_weapons.cpp`, `original_layout.cpp`, `wind.cpp` | Script or dispatch escapes would run other instructions or read neighbouring data. Decoded kinds and the authored jump, weapon and wind tables bound the ordinary paths. The two launch rises and all four release variants have fixed callers. The wind never exceeds 255 flakes. The generator and enemy, controls, flight and wind corpus cover these rules. Unusual script entry points from modified data are outside that evidence. |
-| Technical limit. `effects_cells.cpp`, `effects_contacts.cpp`, `effects_hits.cpp`, `effects_pools.cpp`, `level_rewards.cpp`, `play_exit.cpp` | Only real weapon slots call the secret hit path. Eleven counted bounces and two stomps bound the kill-popup tier. Tally underflow and out-of-table classes require item kinds absent from the reference data. The wide draw list holds every pickup. The original deliberately crashes above 99 lives and divides by 25,000 into a word. The corpus checks the lives cap and scoring. Cumulative score above the divide limit has no proved play bound. |
-| Technical limit. `level_triggers.cpp` | An altered fill cursor can read other memory. An invalid cave target can hang the pan. The trap and cave routes exercise the supported cases. A new level or changed region could violate those bounds. |
-| Technical limit. `present_*.cpp`, `present_internal.hpp`, `sound.cpp`, `player.cpp`, `player_states.cpp` | Scene capacities bound the possible sprites, ropes, flakes, foreground cells and HUD elements. Original drawing had no corresponding lists. Authored music slots and pitch and dust-ring writers define the other limits. The pool, fade, margin, audio and scene tests check known maxima. New scene producers must keep the capacity proofs in `scene.hpp` valid. |
-| Technical limit. `runtime/game.cpp`, `play_program.cpp`, `play_level_state.cpp` | Level, demo and flow guards reject bad inputs before indexing or resuming a nonexistent phase. The original's warp return can scan beyond its table. Shipped second parts leave by exits and the first-match return lookup now stays within the route table. `runtime_startup`, `game_tables_agree` and the leave and carry routes check these cases. |
-
-## Rope and platform bounds
-
-The rope columns count all rope spawners and then the maximum in one spawn window, in beginner/expert order. The windows are 25 or 45 columns by 16 rows, with inclusive edges. Spawners from earlier windows can still have live children. Between dot passes there are at most two object updates, including a cave arrival. Even if both updates emit for every expert spawner in the largest level, that is 120 dots, below the wide pool's 256.
-
-Platform bounds count rectangles that can intersect a projected view after expanding it by 31 pixels on each side. Each moving platform's full speed and reversal cycle returns to its starting position. A rider can release a pause at zero speed. A falling platform keeps its X and stays above the bottom-map limit plus its last step. The rectangles ignore which platforms can be ridden together, so this is an upper bound across all camera positions.
-
-| Level | Rope total B/E | One 320 window B/E | One 640 window B/E | Platforms total | Upper bound 320/640 |
-|---|---:|---:|---:|---:|---:|
-| 00 | 4/4 | 2/2 | 2/2 | 3 | 2/2 |
-| 01 | 10/20 | 3/6 | 3/6 | 9 | 4/5 |
-| 02 | 3/4 | 3/3 | 3/3 | 5 | 2/4 |
-| 03 | 0/0 | 0/0 | 0/0 | 7 | 2/3 |
-| 04 | 15/16 | 4/4 | 5/5 | 1 | 1/1 |
-| 05 | 3/5 | 3/3 | 3/3 | 2 | 2/2 |
-| 06 | 9/11 | 3/4 | 3/4 | 14 | 5/5 |
-| 07 | 9/10 | 3/3 | 5/5 | 4 | 2/2 |
-| 08 | 16/16 | 3/3 | 5/5 | 13 | 6/6 |
-| 09 | 0/0 | 0/0 | 0/0 | 0 | 0/0 |
-| 0A | 0/0 | 0/0 | 0/0 | 0 | 0/0 |
-| 0B | 0/0 | 0/0 | 0/0 | 0 | 0/0 |
-| 0C | 0/0 | 0/0 | 0/0 | 0 | 0/0 |
-| 0D | 0/0 | 0/0 | 0/0 | 0 | 0/0 |
-| 0E | 0/0 | 0/0 | 0/0 | 1 | 1/1 |
-| 0F | 0/0 | 0/0 | 0/0 | 1 | 1/1 |
+| `player.hpp`, `kOpeningChargeWord` | Down and a direction on the first frame of a life show a frame without a picture, but with a size. |
+| `player_weapons.cpp`, `throw_projectile` | An axe starts where the swing showed it one frame earlier. |
+| `effects_hits.cpp`, `kill_creature` | A full popup pool shortens the last popup again. |
+| `effects_contacts.cpp`, the grenade | It also kills creatures that are already dying, which moves their script on to another creature's death. |
+| `boss_level5.cpp`, `branch_a_row` | A hit at the wrong moment of the last phase removes the branch for up to 190 frames. |
+| `camera.cpp`, `vertical_scroll_step` | Outside its table the camera's step is a byte of other data. |
+| `level_triggers.cpp`, `trap_fill_row` | A rising block leaves foreign tiles behind. |
+| `assets/level.cpp`, `level_cells` | Creatures and pieces above the map meet walls made of the backdrop's bytes. |
+| `audio/core/quirks.hpp` | The mixer reads past a sample and writes a loop end into another channel. |

@@ -178,8 +178,7 @@ found were wrong beliefs about the tests, faults of the tools, and unexplained p
 - **The corpus is a sample.** It holds about 5 % of the generated scenarios. In the last test it
   noticed 206 of 279 deliberate faults. The other 73 were read one by one: 40 are caught by the long
   scenarios, the sweep or the unit tests; 33 show in no gameplay fact (values overwritten, limits
-  the shipped levels never reach, pictures, the widescreen branches). MODERNIZATION.md, "After the
-  phase", has the list by kind. The weakness that remains is a limit that is off by one: the cases of
+  the shipped levels never reach, pictures, the widescreen branches). The weakness that remains is a limit that is off by one: the cases of
   such limits are those of the faults that were sampled, not of every limit in the code.
   Run the sweep after any change of gameplay code, not only the corpus.
 - **The cracked floppy program** was compared as code and data, not played. Which of its known bugs

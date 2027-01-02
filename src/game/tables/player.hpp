@@ -25,17 +25,6 @@ enum class PlayerStateHandler : u8 {
     BareReturn,
 };
 
-// Projectile kind handlers (ProjectileKindHandlers targets).
-enum class ProjectileKindHandler : u8 {
-    Falls,  // Original: ApplyProjectileHeavy
-    Rises,  // Original: ApplyProjectileLight
-    // quirk: kind 2 reads past the table into WeaponOverlayRows (data word 0022h); no shipped
-    // weapon has it
-    Invalid_0022,
-    // quirk: kind 3 reads data word 003Ah; no shipped weapon has it
-    Invalid_003A,
-};
-
 // InputAnimTable (ds:7B7F, 32 x u8): input index R<<4 | L<<3 | U<<2 | D<<1 | F -> player state 0..7
 // (player.md 2)
 inline constexpr std::array<u8, 32> kInputAnimTable = {
@@ -233,15 +222,6 @@ inline constexpr std::array<PlayerStateHandler, 9> kGliderStateHandlers = {
     PlayerStateHandler::Crouch,  // 6
     PlayerStateHandler::Crouch,  // 7
     PlayerStateHandler::BareReturn,  // 8
-};
-
-// ProjectileKindHandlers (ds:79EC, 4 x code offset -> ProjectileKindHandler): projectile kind
-// (WeaponFlags >> 1) & 3 -> per-frame velocity handler
-inline constexpr std::array<ProjectileKindHandler, 4> kProjectileKindHandlers = {
-    ProjectileKindHandler::Falls,  // 0
-    ProjectileKindHandler::Rises,  // 1
-    ProjectileKindHandler::Invalid_0022,  // 2
-    ProjectileKindHandler::Invalid_003A,  // 3
 };
 
 }  // namespace pre2::tables

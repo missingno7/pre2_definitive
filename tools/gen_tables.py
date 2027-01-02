@@ -292,8 +292,6 @@ def k_array(g, spec):
     lab = spec['labels'][0] if spec['labels'] else '(no label)'
     head = '// %s (%s, %d x %s): %s' % (lab, where_of(spec), n, t, spec['doc'])
     lines = comment_block(head[3:])
-    if spec['name'] == 'kBitReverseTable':
-        need(vals == [int('{:08b}'.format(i)[::-1], 2) for i in range(256)], 'BitReverseTable is not reverse8')
     lines.append('inline constexpr std::array<%s, %d> %s = {' % (tname(t), n, spec['name']))
     lines += wrap_items([fmt_num(v, t) for v in vals], per_line(t))
     lines.append('};')
@@ -858,38 +856,6 @@ def b_bonus_item_class(g, spec):
     g.quirks.append(('kBonusItemClass[0x70]', 'the tally reads class index 70h, one past the table: the low byte of StompPopupFrames[0].', 'items-and-scoring.md; MODULE1 comment at StompPopupFrames'))
 
 
-def b_level_files(g, spec):
-    rc = g.rc
-    lt = 0x2D8B
-    need(rc.dbytes(lt, 5) == b'LEVEL' and rc.dbytes(lt + 6, 5) == b'.SQZ\x00', 'level name template')
-    need(rc.sym['DS']['LevelFileChar'] == lt + 5, 'LevelFileChar')
-    bt = 0x2DA6
-    need(rc.dbytes(bt, 4) == b'BACK' and rc.dbytes(bt + 5, 5) == b'.SQZ\x00', 'back name template')
-    need(rc.sym['DS']['BackFileChar'] == bt + 4, 'BackFileChar')
-    lv, bk = [], []
-    bft = rc.sym['DS']['BackFileCharTable']
-    for level in range(16):
-        c = level + 0x31
-        if c > 0x39:
-            c += 7
-        lv.append('LEVEL%s.SQZ' % chr(c))
-        bk.append('BACK%s.SQZ' % chr(rc.db(bft + level)))
-    L = comment_block('(templates ds:%04X "LEVEL?.SQZ" and ds:%04X "BACK?.SQZ"): level 0..0Fh -> level file. LoadLevel '
-                      'writes LevelFileChar = level + \'1\', skipping from \'9\' to \'A\'.' % (lt, bt))
-    L.append('inline constexpr std::array<std::string_view, 16> kLevelFileNames = {')
-    L += wrap_items(['"%s"' % s for s in lv], 4)
-    L.append('};')
-    L += comment_block('level 0..0Fh -> backdrop file: LoadLevel writes BackFileChar = BackFileCharTable[level].')
-    L.append('inline constexpr std::array<std::string_view, 16> kBackFileNames = {')
-    L += wrap_items(['"%s"' % s for s in bk], 4)
-    L.append('};')
-    g.needs_sv.add('level')
-    g.emit('level', '\n'.join(L))
-    g.row([], 'ds:%04X, ds:%04X' % (lt, bt), 22, 'kLevelFileNames, kBackFileNames', 'std::array<std::string_view, 16> x2',
-          g.readers(spec, lt, lt + 11) + ['LoadLevel'], 'derived from the name templates and LoadLevel\'s character rule')
-    g.unlabeled.append(('ds:%04X, ds:%04X' % (lt, bt), 22, 'kLevelFileNames, kBackFileNames', 'file name templates LEVEL?.SQZ / BACK?.SQZ'))
-
-
 def parse_trap_tables(rc):
     """proximity-trap-residue.md 7.3: the fill tables, as bytes."""
     txt = rc.text(os.path.join('docs', 'specification', 'proximity-trap-residue.md'))
@@ -972,39 +938,11 @@ def b_stray_tile(g, spec):
           ['UploadSpriteTiles'], 'proximity-trap-residue.md 7.4. A tile decoded from one sprite plane.')
 
 
-def b_sfx_length(g, spec):
-    rc = g.rc
-    st = rc.sym['DS']['SfxStart']
-    need(rc.sym['DS']['SfxLength'] == st + 2, 'SfxTable layout')
-    starts = [rc.dw(st + 4 * k) for k in range(11)]
-    lens = [rc.dw(st + 2 + 4 * k) for k in range(11)]
-    need(all(s == 0 for s in starts), 'SfxStart image values are not zero')
-    acc, run = 0, []
-    for l in lens:
-        run.append(acc)
-        acc = (acc + l) & 0xFFFF
-    L = comment_block('SfxLength (ds:%04X, 11 x u16, stride 4): sound effect id -> sample length in bytes (id 6 is empty '
-                      'and never triggered).' % (st + 2))
-    L.append('inline constexpr std::array<u16, 11> kSfxLength = {')
-    L += wrap_items(['0x%04X' % v for v in lens], 6)
-    L.append('};')
-    L += comment_block('SfxStart (ds:%04X, 11 x u16, stride 4): offset of each sample in SAMPLE.SQZ. The image words are 0; '
-                       'InitSoundDevices writes the running sum of kSfxLength (only when sound is enabled), emitted here '
-                       'as that sum.' % st)
-    L.append('inline constexpr std::array<u16, 11> kSfxStart = {')
-    L += wrap_items(['0x%04X' % v for v in run], 6)
-    L.append('};')
-    g.emit('audio', '\n'.join(L))
-    g.cover(['SfxLength', 'SfxStart'], 'kSfxLength, kSfxStart')
-    g.row(['SfxStart', 'SfxLength'], 'ds:%04X' % st, 44, 'kSfxStart, kSfxLength', 'std::array<u16, 11> x2',
-          g.readers(spec, st, st + 44), 'SfxStart derived (running sum written by InitSoundDevices)')
-
-
 BUILDERS = {
     'idle_windows': b_idle_windows, 'weapons': b_weapons, 'vscroll_steps': b_vscroll_steps,
     'frame_metrics': b_frame_metrics, 'boss_ops': b_boss_ops,
     'l9_schedule': b_l9_schedule, 'bonus_item_class': b_bonus_item_class,
-    'level_files': b_level_files, 'trap_fill': b_trap_fill, 'stray_tile': b_stray_tile, 'sfx_length': b_sfx_length,
+    'trap_fill': b_trap_fill, 'stray_tile': b_stray_tile,
 }
 
 KINDS = {'array': k_array, 'rgb': k_rgb, 'handlers': k_handlers, 'heap': k_heap, 'refarray': k_refarray,
@@ -1204,7 +1142,6 @@ def render_map(g, commit, classes, sizes):
           '| Constant | What the reader sees | Spec |', '|---|---|---|']
     extra_quirks = [
         ('kGliderStateHandlers[8]', "glider state 8 reads the text 'LE' (454Ch) after the table: executed as a bare ret (`PlayerStateHandler::BareReturn`).", 'player.md 2'),
-        ('kProjectileKindHandlers[2..3]', 'kinds 2 and 3 read WeaponOverlayRows words 0022h and 003Ah (`Invalid_0022`, `Invalid_003A`); no shipped weapon has them.', 'player.c header'),
         ('kSideTileHandlers[3..12], kGroundTileHandlers[7..9]', 'side classes 3..12 and ground types 7..9 read the following handler tables; emitted as longer effective tables.', 'physics-and-collision.md 7, 8'),
         ('kCreatureScripts', 'the section/key search has no bound; ScriptStepBack from the first entry can reach the loop script at A863h, so the heap starts there.', 'entities.md 5'),
         ('kBossJointTable', 'FindBossJointOffset has no bound; every pair used is present.', 'bosses.md 2.6'),

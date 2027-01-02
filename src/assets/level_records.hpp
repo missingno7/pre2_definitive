@@ -293,7 +293,6 @@ struct MovingPlatform {
     i8 cur_speed = 0;      // +0Eh: current speed
 
     constexpr u8 target_speed() const { return lo8(target); }
-    constexpr void set_target_speed(u8 v) { target = with_lo8(target, v); }
 };
 using PlatformMotion = std::variant<FallingPlatform, MovingPlatform>;
 
