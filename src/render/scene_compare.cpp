@@ -53,7 +53,7 @@ bool eq_game(const GameplayScene& a, const GameplayScene& b) {
 
 bool eq_screen(const ScreenScene& a, const ScreenScene& b) {
     if (a.kind != b.kind || a.width != b.width || a.height != b.height || a.picture != b.picture || a.present_logo != b.present_logo ||
-        a.text_count != b.text_count || a.font_segment_word != b.font_segment_word || a.fine_scroll != b.fine_scroll)
+        a.text_count != b.text_count || a.fine_scroll != b.fine_scroll)
         return false;
     for (std::size_t i = 0; i < a.text_count && i < a.text.size(); ++i)
         if (!eq(a.text[i], b.text[i])) return false;

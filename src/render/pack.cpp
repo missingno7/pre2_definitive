@@ -238,7 +238,7 @@ def::PackCatalog level_pack(std::span<const assets::LevelAssets> levels, const R
     for (unsigned glyph = 32; glyph < 127; ++glyph) {
         std::vector<u8> pixels(8 * 12);
         Canvas canvas{pixels.data(), 8, 12};
-        credits_cell({static_cast<u8>(glyph), 0, 0}, assets.game->font.raw, 0, canvas);
+        credits_cell({static_cast<u8>(glyph), 0, 0}, assets.game->font.raw, false, canvas);
         add(credits_key(glyph), "credits/glyph-" + std::to_string(glyph), def::PackKind::glyph,
             glyph, 8, 12, std::move(pixels), false);
     }

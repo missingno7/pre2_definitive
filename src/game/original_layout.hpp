@@ -24,8 +24,7 @@
 //    map" for the rows above it);
 //  - the cells a rising trap block vacates: the scene heap's residue as tables
 //    (tables/level.hpp, decision D1);
-//  - the digit '1' glyph's two bytes overwritten with the font's load segment
-//    (runtime/screens_credits.cpp);
+//  - the reference shape of the digit '1' on the credits pages (render/screens.cpp);
 //  - the map screens' font reads past the 10528-byte font (read 0) and their display ring
 //    (runtime/screens_map.cpp);
 //  - the sprite blitter's unchecked source arithmetic reading past a frame into its neighbours

@@ -83,11 +83,9 @@ struct ScreenScene {
     // Picture/Present: the 320x93 logo strip (PRESENT.SQZ) copied over rows 0..92.
     bool present_logo = false;
 
-    // TextPage: the cells in print order; font_segment_word = the two bytes that replace
-    // ALLFONTS bytes 3Dh..3Eh (assets.md 8.1: glyph '1', plane 1 rows 1..2).
+    // TextPage: the cells in print order.
     std::array<ScreenTextCell, kMaxScreenTextCells> text{};
     u16 text_count = 0;
-    u16 font_segment_word = 0;
 
     // GameOver: FineScroll. Screen row r < 176 shows strip row s = fine_scroll + r: colour 0
     // for s < 200 (the cleared block), picture row s - 200 for 200 <= s < 400.

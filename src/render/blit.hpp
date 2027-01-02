@@ -66,6 +66,6 @@ bool draw_indexed(const SceneSprite& sprite, const Cel& cel, const assets::Sprit
 
 // Pixel (x, y) of an opaque HUD art draw, relative to the art's origin (0 outside it).
 u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y);
-void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 segment_word, Canvas& im);
+void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, bool reference_shape, Canvas& im);
 
 }  // namespace pre2::render

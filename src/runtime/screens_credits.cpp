@@ -19,12 +19,6 @@ using namespace screens_detail;
 
 namespace {
 
-// The word the original program writes into the font data at start-up (ALLFONTS bytes 3Dh..3Eh,
-// assets.md 8.1): the memory segment the font was loaded at, 0x252B in the reference load (the
-// reconstruction's model of the shipped program loaded at PSP 0x1000, c/game.c ProgramEntry). It
-// shows in two glyphs of the text pages. Machine-dependent in the original.
-constexpr u16 kFontSegmentWord = 0x252B;
-
 constexpr u16 kTextPageFirstYear = 1996;
 
 // Where the next character goes: a byte column (8 pixels) and a row offset in bytes (40 per
@@ -80,7 +74,6 @@ void start_text_page(Sim& g) {
     FrontendState& f = g.st.frontend;
     f.display = ScreenScene{};
     f.display.kind = ScreenKind::TextPage;
-    f.display.font_segment_word = kFontSegmentWord;
     f.transition_kind = 0;
 }
 

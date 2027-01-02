@@ -13,7 +13,7 @@ The original takes these from the machine. Here they are constants or `GameConfi
 | Clock year | RTC | `GameConfig::clock_year`, default 1995; the program sets it from the calendar (`read_clock_year`, with ReadClockYear's decoding), `--year N` overrides |
 | CPU class | CPU test | `GameConfig::cpu_class`, default 3 |
 | Password seed | hash of the BIOS ROM | `GameConfig::password_seed`, default 0020h |
-| Two bytes of the digit '1' glyph | the font's load segment, written over the font sheet by ProgramEntry | the segment of the reference load, 252Bh (`runtime/screens_credits.cpp`) |
+| Two rows of the digit '1' glyph | ProgramEntry overwrites two bytes with the font's load segment | the two rows of the reference text glyph (`render/screens.cpp`) |
 | Cells a rising proximity-trap block vacates | residue of the scene heap | the reference residue as explicit tables (`game/tables/level.hpp`, decision D1) |
 | Tail bytes of the sound driver's stale buffers | memory left by earlier loads | the audio engine's reference values (`audio/engine.cpp`) |
 

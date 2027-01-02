@@ -75,11 +75,10 @@ void copy_picture(const assets::IndexedImage* img, int rows, IndexedFrame& out, 
 // rows of one byte. Bytes past the font read 0 (no printed character reaches them).
 constexpr int kFontGlyphRows = 12;
 constexpr unsigned kFontGlyphBytes = 4 * kFontGlyphRows;
-// quirk (assets.md 8.1): the font segment's word replaces the two ALLFONTS bytes at 3Dh..3Eh
-// (glyph '1', plane 1, rows 1 and 2), low byte first.
-constexpr u16 kFontSegmentWordAt = 0x3D;
+// In the reference text font, the digit 1 has these two rows in its second colour plane.
+constexpr std::array<u8, 2> kDigitOnePlaneRows{0x2B, 0x25};
 
-void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 segment_word, Canvas& im) {
+void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& font, bool reference_shape, Canvas& im) {
     u8 glyph = static_cast<u8>(cell.character - '0');
     if (glyph > 9) glyph = static_cast<u8>(glyph - 2);
     const u16 glyph_at = static_cast<u16>(glyph * kFontGlyphBytes);
@@ -90,11 +89,10 @@ void draw_text_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16
         if (cell.character != ' ') {   // a space clears the cell
             for (unsigned p = 0; p < 4; ++p) {
                 const u16 at = static_cast<u16>(glyph_at + p * kFontGlyphRows + static_cast<unsigned>(row));
-                u8 b = at < font.size() ? font[at] : u8{0};
-                if (at == kFontSegmentWordAt) b = static_cast<u8>(segment_word & 0xFF);
-                if (at == kFontSegmentWordAt + 1) b = static_cast<u8>(segment_word >> 8);
-                planes[p] = b;
+                planes[p] = at < font.size() ? font[at] : u8{0};
             }
+            if (cell.character == '1' && (row == 1 || row == 2))
+                planes[1] = reference_shape ? kDigitOnePlaneRows[row - 1] : 0;
         }
         for (int i = 0; i < 8; ++i) {
             const int x = cell.x + i;
@@ -234,8 +232,8 @@ u8 caption_pixel(const assets::GameAssets& art, unsigned glyph, int x, int y) {
     return static_cast<u8>(((ink(at) >> bit) & 1) * 4 + ((ink(at + kSecondColour) >> bit) & 1) * 8);
 }
 
-void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, u16 font_word, Canvas& im) {
-    draw_text_cell(cell, font, font_word, im);
+void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, bool reference_shape, Canvas& im) {
+    draw_text_cell(cell, font, reference_shape, im);
     if (const auto* art = im.replacement(credits_key(cell.character), 8, kFontGlyphRows))
         im.paint(*art, cell.x, cell.y, 8, kFontGlyphRows, im.height);
 }
@@ -276,7 +274,8 @@ void render_screen(const Scene& scene, const RenderAssets& assets, IndexedFrame&
         if (sc.present_logo) copy_picture(&a.present.logo, a.present.logo.height, out);
         break;
     case ScreenKind::TextPage:
-        for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i) credits_cell(sc.text[i], a.font.raw, sc.font_segment_word, im);
+        for (u16 i = 0; i < sc.text_count && i < kMaxScreenTextCells; ++i)
+            credits_cell(sc.text[i], a.font.raw, true, im);
         break;
     case ScreenKind::Scroll: draw_scroll(sc.scroll, a, ScrollLayers::All, im, im.width); break;
     case ScreenKind::IntroScene:
