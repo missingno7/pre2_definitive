@@ -15,7 +15,7 @@ What has been started or played where:
 
 `.github/workflows/platforms.yml` builds all but Windows, Android and the first `tar.gz` and keeps the
 packages as artifacts of the run. `release.yml` calls it, so a release has them all. It has every source at a fixed commit and no game data; where the system
-allows it, it shows that the program starts (`--platform-selftest`).
+allows it, it shows that the program starts with its libraries (`--version`).
 
 ## Where the game files go
 

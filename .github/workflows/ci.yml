@@ -93,5 +93,5 @@ jobs:
         run: cmake --build build/ci
       - name: Tests (those that need game data are skipped)
         run: ctest --test-dir build/ci --output-on-failure -j 4
-      - name: The program starts with dummy drivers
-        run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/ci/src/shell/pre2_definitive.exe --platform-selftest
+      - name: The platform layer works with dummy drivers
+        run: SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/ci/src/shell/pre2-client-probe.exe --platform-selftest

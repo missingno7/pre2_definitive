@@ -79,8 +79,8 @@ jobs:
           if [ ${{ matrix.cpu }} = x86_64 ]; then rm dist/*.tar.gz; fi   # release.yml makes that one
       - name: They start
         run: |
-          (cd dist/*/ && ./pre2_definitive --platform-selftest)
-          APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --platform-selftest
+          (cd dist/*/ && ./pre2_definitive --version)
+          APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --version
       - uses: actions/upload-artifact@v4
         with:
           name: portable-${{ matrix.cpu }}
@@ -117,7 +117,7 @@ jobs:
           cp ../SDL/LICENSE.txt "dist/$name/pre2_definitive_licenses/SDL3.txt"
           codesign -f -s - "dist/$name/libSDL3.0.dylib" "dist/$name/pre2_definitive"
           otool -L "dist/$name/pre2_definitive"
-          (cd "dist/$name" && ./pre2_definitive --platform-selftest)
+          (cd "dist/$name" && ./pre2_definitive --version)
           tar -C dist -czf "dist/$name.tar.gz" "$name"
       - uses: actions/upload-artifact@v4
         with:

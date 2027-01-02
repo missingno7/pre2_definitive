@@ -104,7 +104,7 @@ Android: `android/README.md`.
 `ctest --test-dir build --output-on-failure` (`-C Release` with a multi-configuration generator).
 Tests that need the game files take them from `PRE2_GAME_DATA`: either they are not registered
 when it is empty or they report "skipped" (exit code 77). CI has no game files. The headless
-platform check, `pre2_definitive --platform-selftest`, needs no game files and may be run with
+platform check, `pre2-client-probe --platform-selftest`, needs no game files and may be run with
 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` on a machine without a display.
 
 ## Install and release packages
