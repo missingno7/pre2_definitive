@@ -1,6 +1,7 @@
 #pragma once
 #include "assets/level.hpp"
 #include "render/assets.hpp"
+#include "render/painted_light.hpp"
 #include "game/scene.hpp"
 #include "game/scene_asset_keys.hpp"
 #include <definitive/pack.hpp>
@@ -19,14 +20,16 @@ constexpr std::uint64_t gorilla_key(unsigned pose) { return (std::uint64_t{5} <<
 using pre2::gorilla_part_key;
 def::PackCatalog level_pack(std::span<const assets::LevelAssets> levels, const RenderAssets& assets);
 
+// Indexed art takes `palette`, art with colours of its own the change of `light`.
 void composite_art(std::span<u32> picture, int width, int height, const def::ArtPlace& place,
-                   const def::Image& art, std::span<const def::Color> palette);
+                   const def::Image& art, std::span<const def::Color> palette, const def::ColorShift& light);
 
 struct PackRaster {
     struct Sample {
         const def::Image* art;
         int x, y, width, height, below;
         bool mirrored;
+        ArtKind kind;
     };
     const def::ScenePack* pack{};
     double seconds{};
@@ -39,8 +42,8 @@ struct PackRaster {
         heads.assign(pixels, -1);
         samples.clear();
     }
-    void put(int pixel, const def::Image& art, int x, int y, int width, int height, bool mirrored = false);
+    void put(int pixel, const def::Image& art, int x, int y, int width, int height, ArtKind kind, bool mirrored = false);
     void composite(int pixel, int scale, std::span<u32> picture, int width, int height,
-                   std::span<const def::Color> palette) const;
+                   std::span<const def::Color> palette, const PaintedLight& light) const;
 };
 }

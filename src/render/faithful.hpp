@@ -110,6 +110,7 @@ struct GameplayLayers {
     std::vector<int> addresses;
     std::array<u32, 256> colours{};
     PackRaster pack;
+    PaintedLight light;
     const assets::LevelAssets* level = nullptr;
     BackdropPolicy policy = BackdropPolicy::Black;
     int backdrop_left = 0;

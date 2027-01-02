@@ -214,8 +214,8 @@ void Presenter::push(const Scene& scene, LogicalTime shown_at) {
     history_.publish(scene, shown_at, view_time(scene, shown_at));
 }
 
-int Presenter::resolve_pack(RgbFrame& image) {
-    const GameplayLayers& layer = layers_;
+int Presenter::resolve_pack(const Scene& scene, RgbFrame& image) {
+    GameplayLayers& layer = layers_;
     const auto* pack = layer.pack.pack;
     if (!pack) {
         if (!enlarged_.empty()) std::vector<u32>().swap(enlarged_);
@@ -247,6 +247,7 @@ int Presenter::resolve_pack(RgbFrame& image) {
     std::ranges::transform(layer.colours, palette.begin(), [](u32 xrgb) {
         return def::Color{u8(xrgb >> 16), u8(xrgb >> 8), u8(xrgb)};
     });
+    layer.light.update(scene, assets_for(scene), layer.colours);
     const int pitch = image.width * density, rows = image.height * density;
     if (density > 1) {
         enlarged_.resize(std::size_t(pitch) * rows);
@@ -280,13 +281,13 @@ int Presenter::resolve_pack(RgbFrame& image) {
         composite_art(image.xrgb, pitch, rows,
                       {x * density, y * density, run * density, density,
                        width * density, height * density, from_x * density, from_y * density},
-                      *art, palette);
+                      *art, palette, layer.light[ArtKind::Terrain]);
         offset += run;
     }
     if (samples) {
         for (std::size_t pixel = 0; pixel < layer.pack.heads.size(); ++pixel)
             if (layer.pack.heads[pixel] >= 0)
-                layer.pack.composite(static_cast<int>(pixel), density, image.xrgb, pitch, rows, palette);
+                layer.pack.composite(static_cast<int>(pixel), density, image.xrgb, pitch, rows, palette, layer.light);
     }
     image.width = pitch;
     image.height = rows;
@@ -334,14 +335,14 @@ int Presenter::render(LogicalTime now, const PresenterSettings& in, RgbFrame& ou
         out.xrgb.resize(frame_.pixels.size());
         to_xrgb(frame_, out.xrgb);
         out.pixel_aspect = pixel_aspect(frame_.width, frame_.height);
-        return resolve_pack(out);
+        return resolve_pack(f, out);
     }
     double map_fraction = 0;
     if (f.kind == SceneKind::Gameplay && assets_for(f).level)
         render_gameplay_view(at, available, t, s, out);
     else
         map_fraction = render_other(at, available, t, s, out);
-    const int density = resolve_pack(out);
+    const int density = resolve_pack(f, out);
     if (map_fraction > 0) sample_map_scroll(out, map_fraction, density);
     return density;
 }

@@ -31,7 +31,7 @@ struct Canvas {
     }
     const def::Image* replacement(std::uint64_t key, int w, int h, std::uint64_t place = 0,
                                   std::optional<def::AnimationPhase> phase = {}) const;
-    void paint(const def::Image& art, int x, int y, int w, int h, int bottom, bool mirror = false,
+    void paint(const def::Image& art, int x, int y, int w, int h, int bottom, ArtKind kind, bool mirror = false,
                std::optional<std::array<int, 4>> exclude = {});
     // Colour 0 over rows [y0, y1) and columns [x0, x1), clipped to the picture.
     void fill_rows(int y0, int y1, int x0, int x1);

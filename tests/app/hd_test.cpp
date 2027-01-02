@@ -174,7 +174,7 @@ bool gorilla_pack(const char* directory, const def::PackCatalog& catalog) {
     render::render_gameplay(*scene, assets, {}, probe, &layers);
     const int origin = (y - item.pivot_y) * kScreenWidth + x - item.pivot_x;
     std::vector<u32> composed(kScreenWidth * kScreenHeight * 4, 0xFF000000);
-    layers.pack.composite(origin, 2, composed, kScreenWidth * 2, kScreenHeight * 2, {});
+    layers.pack.composite(origin, 2, composed, kScreenWidth * 2, kScreenHeight * 2, {}, {});
     const int subpixel = (origin / kScreenWidth * 2 + 1) * kScreenWidth * 2 + (origin % kScreenWidth * 2 + 1);
     if (layers.pack.density != 2 || layers.pack.heads[origin] < 0 ||
         composed[subpixel] != def::xrgb(ink) ||

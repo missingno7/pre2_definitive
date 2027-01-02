@@ -41,3 +41,11 @@ endif()
 add_executable(pre2-frame-history-test frame_history_test.cpp)
 target_link_libraries(pre2-frame-history-test PRIVATE pre2-render)
 add_test(NAME render_frame_history COMMAND pre2-frame-history-test)
+
+# Painted art of a pack in the dark room and in fades to black.
+add_executable(pre2-painted-light-test painted_light_test.cpp)
+target_link_libraries(pre2-painted-light-test PRIVATE pre2-runtime pre2-render)
+pre2_warnings(pre2-painted-light-test)
+if(PRE2_GAME_DATA)
+  add_test(NAME render_painted_light COMMAND pre2-painted-light-test "${PRE2_GAME_DATA}")
+endif()

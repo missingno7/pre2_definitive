@@ -167,7 +167,7 @@ void paint_hud_art(const HudElement& e, const RenderAssets& a, int x0, int x1, i
             if (x + ox < 0 || x + ox >= im.width) continue;
             im.at(x + ox, top + y) = hud_pixel(a, e.art, e.index, x - e.x, y - e.y);
             if (art)
-                im.pack->put((top + y) * im.width + x + ox, *art, x - e.x, y - e.y, w, h);
+                im.pack->put((top + y) * im.width + x + ox, *art, x - e.x, y - e.y, w, h, ArtKind::Print);
         }
     }
 }
@@ -215,7 +215,7 @@ void draw_panel(const GameplayScene& g, const RenderAssets& a, int ox, int oy, C
                 const int px = p.x + x + ox, py = p.y + y + oy;
                 if (px < 0 || px >= im.width || py < 0 || py >= im.height) continue;
                 im.at(px, py) = hud_pixel(a, p.art, p.index, x, y);
-                if (art) im.pack->put(py * im.width + px, *art, x, y, w, h);
+                if (art) im.pack->put(py * im.width + px, *art, x, y, w, h, ArtKind::Print);
             }
         }
     }
@@ -459,7 +459,7 @@ void draw_objects(const GameplayScene& g, const RenderAssets& a, const View& v,
                 const auto action = whole->run.draws.draw(i, true);
                 if (action == def::CompositeDraw::replacement) {
                     im.paint(*whole->image, int(whole->origin.x), int(whole->origin.y),
-                             int(whole->run.extent.size.width), int(whole->run.extent.size.height), ph, whole->mirror_x);
+                             int(whole->run.extent.size.width), int(whole->run.extent.size.height), ph, ArtKind::Sprite, whole->mirror_x);
                 }
                 if (action != def::CompositeDraw::original) continue;
             }

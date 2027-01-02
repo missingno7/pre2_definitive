@@ -40,7 +40,7 @@ void draw_hud(const HudStrip& hud, const RenderAssets& a, Canvas& im) {
             for (int x = e.x0; x < e.x1; ++x) {
                 if (x < 0 || x >= kWidth) continue;
                 im.at(x, kHudTop + y) = hud_pixel(a, e.art, e.index, x - e.x, y - e.y);
-                if (art) im.pack->put((kHudTop + y) * im.width + x, *art, x - e.x, y - e.y, w, h);
+                if (art) im.pack->put((kHudTop + y) * im.width + x, *art, x - e.x, y - e.y, w, h, ArtKind::Print);
             }
         }
     }
@@ -122,7 +122,7 @@ void draw_world_map(const ScrollView& v, const assets::GameAssets& a, int left, 
         std::copy_n(map.pixels.data() + source, last - first, out.px + row + first);
         if (art) {
             for (int x = first; x < last; ++x)
-                out.pack->put(row + x, *art, x + left, y + 1, map.width, map.height);
+                out.pack->put(row + x, *art, x + left, y + 1, map.width, map.height, ArtKind::Terrain);
         }
     }
     if (v.marker_frame >= a.sprites.size()) return;
@@ -132,7 +132,7 @@ void draw_world_map(const ScrollView& v, const assets::GameAssets& a, int left, 
     for (int y = std::max(0, my); y < std::min(rows, my + marker.height); ++y)
         for (int x = std::max(first, mx); x < std::min(last, mx + (marker.width & ~7)); ++x) {
             if (replacement) {
-                out.pack->put(y * out.width + x, *replacement, x - mx, y - my, marker.width, marker.height);
+                out.pack->put(y * out.width + x, *replacement, x - mx, y - my, marker.width, marker.height, ArtKind::Sprite);
             } else if (const u8 ink = marker.pixels[(y - my) * marker.width + x - mx]) {
                 out.at(x, y) = ink;
             }
@@ -168,7 +168,7 @@ void draw_caption(const assets::GameAssets& art, CaptionSeam seam, int align, st
                 const int glyph_left = x - (x + align) % 8;
                 const int end = row + y == seam.y && glyph_left < seam.x ? std::min(16, seam.x - x) : 16;
                 for (int pixel = 0; pixel < end && x + pixel < kClassicScrollWidth; ++pixel) {
-                    if (image) out.pack->put((y + row) * out.width + left + x + pixel, *image, pixel, row, 16, 12);
+                    if (image) out.pack->put((y + row) * out.width + left + x + pixel, *image, pixel, row, 16, 12, ArtKind::Print);
                     else out.at(left + x + pixel, y + row) |= caption_pixel(art, glyph, pixel, row);
                 }
             }
@@ -235,7 +235,7 @@ u8 caption_pixel(const assets::GameAssets& art, unsigned glyph, int x, int y) {
 void credits_cell(const ScreenTextCell& cell, const std::vector<u8>& font, bool reference_shape, Canvas& im) {
     draw_text_cell(cell, font, reference_shape, im);
     if (const auto* art = im.replacement(credits_key(cell.character), 8, kFontGlyphRows))
-        im.paint(*art, cell.x, cell.y, 8, kFontGlyphRows, im.height);
+        im.paint(*art, cell.x, cell.y, 8, kFontGlyphRows, im.height, ArtKind::Print);
 }
 
 bool render_scroll(const Scene& scene, const RenderAssets& assets, int width, ScrollLayers layers,

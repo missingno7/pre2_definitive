@@ -122,7 +122,7 @@ const def::Image* Canvas::replacement(std::uint64_t key, int w, int h, std::uint
     return pack->pack->frame(key, w, h, phase, pack->seconds, place);
 }
 
-void Canvas::paint(const def::Image& art, int x, int y, int w, int h, int bottom, bool mirror,
+void Canvas::paint(const def::Image& art, int x, int y, int w, int h, int bottom, ArtKind kind, bool mirror,
                    std::optional<std::array<int, 4>> exclude) {
     // Keep a logical cell even when only some of its eventual HD pixels are opaque.
     def::place_art(width, std::min(bottom, height), {x, y, w, h, w, h}, w, h,
@@ -130,7 +130,7 @@ void Canvas::paint(const def::Image& art, int x, int y, int w, int h, int bottom
             if (exclude && x + sx >= (*exclude)[0] && y + sy >= (*exclude)[1] &&
                            x + sx < (*exclude)[2] && y + sy < (*exclude)[3])
                 return;
-            pack->put(static_cast<int>(pixel), art, sx, sy, w, h, mirror);
+            pack->put(static_cast<int>(pixel), art, sx, sy, w, h, kind, mirror);
         });
 }
 
@@ -154,7 +154,7 @@ bool paint_packed_sprite(const RenderAssets& assets, const SceneSprite& sprite, 
                 const def::Point2 root{double(x + original.hot_x_for(sprite.mirror)), double(y + cel.h - original.hot_y)};
                 const auto origin = def::extent_origin({phase->clip, {double(item->width), double(item->height)},
                     {double(item->pivot_x), double(item->pivot_y)}}, root, sprite.mirror, false);
-                canvas.paint(*image, int(origin.x), int(origin.y), item->width, item->height, bottom, sprite.mirror, exclude);
+                canvas.paint(*image, int(origin.x), int(origin.y), item->width, item->height, bottom, ArtKind::Sprite, sprite.mirror, exclude);
                 return true;
             }
         }
@@ -163,7 +163,7 @@ bool paint_packed_sprite(const RenderAssets& assets, const SceneSprite& sprite, 
         canvas.replacement(gorilla_part_key(sprite.gorilla_part, sprite.frame), cel.w, cel.h, sprite.slot);
     if (!image) image = canvas.replacement(sprite.frame, cel.w, cel.h, sprite.slot);
     if (!image) return false;
-    canvas.paint(*image, x, y, cel.w, cel.h, bottom, sprite.mirror, exclude);
+    canvas.paint(*image, x, y, cel.w, cel.h, bottom, ArtKind::Sprite, sprite.mirror, exclude);
     return true;
 }
 
@@ -286,16 +286,18 @@ u8 hud_pixel(const RenderAssets& assets, HudArt art, u8 index, int x, int y) {
     return colour;
 }
 
-void PackRaster::put(int pixel, const def::Image& art, int x, int y, int width, int height, bool mirrored) {
-    samples.push_back({&art, x, y, width, height, heads[pixel], mirrored});
+void PackRaster::put(int pixel, const def::Image& art, int x, int y, int width, int height, ArtKind kind, bool mirrored) {
+    samples.push_back({&art, x, y, width, height, heads[pixel], mirrored, kind});
     heads[pixel] = static_cast<int>(samples.size()) - 1;
     density = std::max(density, art.width() / width);
 }
 
 void composite_art(std::span<u32> picture, int width, int height, const def::ArtPlace& place,
-                   const def::Image& art, std::span<const def::Color> palette) {
+                   const def::Image& art, std::span<const def::Color> palette, const def::ColorShift& light) {
     def::place_art(width, height, place, art, [&](std::size_t to, def::Color colour, int index) {
-        if (index >= 0 && !palette.empty()) {
+        if (index < 0) {
+            colour = light(colour);
+        } else if (!palette.empty()) {
             const auto ink = palette[static_cast<std::size_t>(index)];
             colour = {ink.r, ink.g, ink.b, colour.a};
         }
@@ -304,7 +306,7 @@ void composite_art(std::span<u32> picture, int width, int height, const def::Art
 }
 
 void PackRaster::composite(int pixel, int scale, std::span<u32> picture, int width, int height,
-                           std::span<const def::Color> palette) const {
+                           std::span<const def::Color> palette, const PaintedLight& light) const {
     const int pitch = width / scale, x = pixel % pitch * scale, y = pixel / pitch * scale;
     const auto paint = [&](const auto& self, int node) -> void {
         if (node < 0) return;
@@ -312,7 +314,7 @@ void PackRaster::composite(int pixel, int scale, std::span<u32> picture, int wid
         self(self, s.below);
         composite_art(picture, width, height,
                       {x, y, scale, scale, s.width * scale, s.height * scale, s.x * scale, s.y * scale, s.mirrored},
-                      *s.art, palette);
+                      *s.art, palette, light[s.kind]);
     };
     paint(paint, heads[pixel]);
 }

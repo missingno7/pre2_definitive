@@ -4,6 +4,7 @@ add_library(pre2-render STATIC
     frame.cpp
     assets.cpp
     pack.cpp
+    painted_light.cpp
     blit.cpp
     faithful.cpp
     screens.cpp

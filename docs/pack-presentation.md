@@ -20,6 +20,13 @@ OR-plotted points, HUD and transition cuts still cover the same pixels. The
 live palette includes the current fade. Paint with an alpha channel if a
 replacement should blend into the faithful picture.
 
+Painted art keeps its colours in full light and needs no version for the dark. When the palette
+differs from the one of the level or screen, `render/painted_light` finds the change of light with
+the engine's `ColorShift` and applies it to the art: fades end in black, and the dark room turns
+blue. The change is found once per palette for each of three kinds of art (terrain with backdrops
+and the map, sprites, HUD and text), and the original's colours count as often as they occur there.
+`render_painted_light` holds how near the result is to the live picture.
+
 The gorilla replaces as one draw only when all five parts share an uninterrupted
 native draw pass. An intervening dot, missing part, rear-margin clip or special
 planar pass falls back to the parts. Original flash and blink use the indexed

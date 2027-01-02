@@ -166,7 +166,7 @@ private:
     IndexedFrame frame_, next_frame_, layer_;
     std::vector<SpritePlacement> placements_;
     std::vector<u32> enlarged_;
-    int resolve_pack(RgbFrame& image);
+    int resolve_pack(const Scene& scene, RgbFrame& image);
 };
 
 }  // namespace pre2::render
